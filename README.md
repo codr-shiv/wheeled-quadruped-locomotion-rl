@@ -213,23 +213,13 @@ interesting part of the problem.
 (45 rad/s is the no-load intercept, where torque is zero — not a reachable
 speed. `45 × 0.086 = 3.87 m/s` is a trap.)
 
-What matters more than the ceiling is **surplus torque at the speed you
-command**, per wheel:
+What matters more than the ceiling is the **surplus torque left at the speed
+you command**, which falls to zero as the wheels approach 40 rad/s. Budget for
+that: near the top there is little left for slopes or acceleration.
 
-| wheel speed | robot speed | net propulsive torque |
-|---|---|---|
-| 0 rad/s | 0.00 m/s | 13.80 N·m |
-| 20 | 1.72 | 6.90 |
-| 30 | 2.58 | 3.45 |
-| 40 | 3.44 | 0.00 |
-
-At 3.0 m/s that leaves 1.77 N·m per wheel — 82 N of thrust on a ~23 kg robot,
-3.6 m/s². Fine on flat, little spare for slopes.
-
-**Legs:** hip and thigh 40 N·m at 19.03 rad/s no-load; the knee is the same
-motor behind a 2:1 reduction, so 80 N·m at 9.52 rad/s. Leg curves rarely bind —
-at a realistic 2 rad/s a leg still has 89% of stall torque. The wheel curve is
-the one that bites.
+**Legs:** hip and thigh 40 N·m at 19.03 rad/s no-load, the knee 80 N·m at
+9.52 rad/s (same motor, 2:1 reduction). Leg limits rarely bind. The wheel is
+what constrains you.
 
 ### Actuator torque falls with speed
 
