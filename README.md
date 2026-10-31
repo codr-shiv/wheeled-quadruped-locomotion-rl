@@ -297,17 +297,11 @@ alone by default, and **ask us** before changing anything hardware-coupled.
 **An idle GPU is wasted GPU.** Queue the next experiment before you analyse
 the last one. Treat a gap between runs as a bug.
 
-**Warm-start — the highest-leverage trick here.** Training for speed, on rough
-terrain, under payload, across a wide command range from random init asks the
-optimiser to solve four problems at once, and it usually solves them by
-standing still. Instead: train something that walks reliably at modest speed
-on easy terrain, warm-start from it, raise *one* difficulty, repeat. Each
-stage spends its gradient on the new problem instead of rediscovering
-locomotion.
-
-Two catches: the observation and action widths must be unchanged between
-stages or the weights do not transfer, and anything scheduled on iteration
-count restarts from zero on a warm start.
+**Warm-start.** Train something that walks reliably at modest speed on easy
+terrain, warm-start from it, raise *one* difficulty, repeat. Far faster than
+going at the full problem from random init. Two catches: observation and
+action widths must be unchanged between stages, and anything scheduled on
+iteration count restarts from zero.
 
 **Kill converged runs.** If reward and curriculum have both plateaued, you are
 burning hours. **~2 hours is enough to see whether an idea works** — a good
@@ -332,10 +326,8 @@ the speed you want. If penalties win, standing still is optimal and the policy
 will find that. It looks like a stable run that goes nowhere, and it is the
 most common way a high-speed run fails.
 
-**Curriculum design will be vital.** What ships is deliberately simple and we
-expect you to replace it. Check yours can actually promote — if its lower
-bound is a hard floor the policy cannot yet track, every environment is graded
-on something impossible and it never moves.
+**Curriculum design will be vital**, in our experience. What ships is
+deliberately simple; we expect you to replace it.
 
 **Before blaming the reward table, check the plant** (§5), then the net torque
 at your command, then the rewards.
