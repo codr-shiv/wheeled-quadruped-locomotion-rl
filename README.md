@@ -284,43 +284,28 @@ alone by default, and **ask us** before changing anything hardware-coupled.
 
 ## 6. Training guidance
 
-**An idle GPU is wasted GPU.** Queue the next experiment before you analyse
-the last one. Treat a gap between runs as a bug.
+**Any time you are not training a policy is wasted GPU time.** Queue the next
+experiment before you analyse the last one.
 
-**Warm-start.** Train something that walks reliably at modest speed on easy
-terrain, warm-start from it, raise *one* difficulty, repeat. Far faster than
-going at the full problem from random init. Two catches: observation and
+**Warm-starting helps a lot.** Train something that works at modest difficulty,
+warm-start from it, raise one thing, repeat. Two catches: observation and
 action widths must be unchanged between stages, and anything scheduled on
 iteration count restarts from zero.
 
-**Kill converged runs.** If reward and curriculum have both plateaued, you are
-burning hours. **~2 hours is enough to see whether an idea works** — a good
-idea looks good early. Use that for more experiments, not longer ones.
+**Stop once the reward and curriculum have converged.** Training on in hope of
+improvement wastes resources. **~2 hours is usually enough to see whether an
+idea works.**
 
-**Tune PPO when you make big changes** — a new architecture, a different
-observation, a reworked reward structure. Those shift what the old
-hyperparameters were tuned for. Sweeping PPO on its own, against a fixed
-setup, is rarely where the wins are.
+**Tune PPO when you make big changes** — a new architecture, for instance.
+Sweeping it against a fixed setup is rarely where the wins are.
 
-**Keep decimation at 2 or 4** (we run 2). Control rate is fixed at 50 Hz, so
-decimation sets your physics timestep. Too high and contact dynamics go mushy;
-too low and you pay for simulation you do not need.
+**Keep decimation at 2 or 4.** We use 2.
 
-**Domain randomisation has an optimum.** Randomise too hard and the policy
-solves the average of every world you showed it — which means hedging, which
-means slow. If adding randomisation drops training speed and it never
-recovers, you overdid it.
-
-**Watch the reward economics.** Add up tracking income against penalty cost at
-the speed you want. If penalties win, standing still is optimal and the policy
-will find that. It looks like a stable run that goes nowhere, and it is the
-most common way a high-speed run fails.
+**Too much domain randomisation hurts.** Randomise too hard and the policy
+hedges across every world you showed it, which means slow.
 
 **Curriculum design will be vital**, in our experience. What ships is
 deliberately simple; we expect you to replace it.
-
-**Before blaming the reward table, check the plant** (§5), then the net torque
-at your command, then the rewards.
 
 ## 7. Evaluation guidance
 
