@@ -313,10 +313,10 @@ count restarts from zero on a warm start.
 burning hours. **~2 hours is enough to see whether an idea works** — a good
 idea looks good early. Use that for more experiments, not longer ones.
 
-**Tune PPO in big steps.** 1e-3 → 9e-4 tells you nothing; run-to-run noise is
-larger than the effect. Move by 2×, 5×, 10×, or change something structurally.
-Same for reward weights: a term that changes nothing is probably 10× too
-small, not 10% too small.
+**Tune PPO when you make big changes** — a new architecture, a different
+observation, a reworked reward structure. Those shift what the old
+hyperparameters were tuned for. Sweeping PPO on its own, against a fixed
+setup, is rarely where the wins are.
 
 **Keep decimation at 2 or 4** (we run 2). Control rate is fixed at 50 Hz, so
 decimation sets your physics timestep. Too high and contact dynamics go mushy;
@@ -331,11 +331,6 @@ recovers, you overdid it.
 the speed you want. If penalties win, standing still is optimal and the policy
 will find that. It looks like a stable run that goes nowhere, and it is the
 most common way a high-speed run fails.
-
-**Watch the tracking kernel at high command.** `exp(−e²/σ²)` goes flat when σ
-is small relative to the command: at 3 m/s with σ = 0.25, a 1 m/s error pays
-`exp(−16)` and so does its gradient. Only the penalties then have slope. Scale
-σ with the command.
 
 **Curriculum design will be vital.** What ships is deliberately simple and we
 expect you to replace it. Check yours can actually promote — if its lower
@@ -380,10 +375,13 @@ the real run is 60%. A great top speed with one fall scores zero on that run.
   layout. The evaluator reads it. If you change the action or observation
   structure, make sure that file still describes it, or your eval silently grades
   something other than what you trained.
-- **Observation ordering is not arbitrary.** The actor observation packs a
-  multi-frame history. If you rebuild that vector anywhere yourself, match the
-  layout exactly — a wrong ordering produces no error at all, just a policy that
-  behaves like noise.
+- **Change the history length if you want; do not change the ordering.** The
+  number of frames the actor sees is yours to tune — more history gives the
+  policy more to infer contact and slip from, at the cost of input width. The
+  *layout* is not: the observation is term-major, each term holding its own
+  frames contiguously, oldest first. If you rebuild that vector anywhere
+  yourself, match it exactly. A wrong ordering raises no error at all — it just
+  produces a policy that behaves like noise.
 - **Check your GPU is not throttling.** If iterations are slower than you expect,
   look at clocks and memory before optimizing code.
 - **Keep checkpoints you care about.** Copy a good `model_N.pt` somewhere safe,
