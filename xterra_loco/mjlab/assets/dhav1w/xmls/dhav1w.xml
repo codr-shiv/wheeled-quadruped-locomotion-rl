@@ -123,7 +123,7 @@
             <geom name="FL_calf_collision3" class="collision" type="cylinder" size="0.015 0.03" pos="0.017 0 -0.205" quat="0.988771 0 0.149438 0"/>
             <site name="FL_axle" pos="0 0.04596966 -0.22088353" type="sphere" size="0.01" group="5"/>
             <body name="FL_wheel" pos="0 0.04596966 -0.22088353">
-              <inertial pos="0 -0.0035258 0" mass="0.562" fullinertia="0.00120080 0.00220646 0.00120080 0 0 0"/>
+              <inertial pos="0 -0.0035258 0" mass="0.562" fullinertia="0.0007 0.0012 0.0007 0 0 0"/>
               <joint name="FL_wheel_joint" class="wheel"/>
               <geom class="visual" material="black" mesh="FL_wheel"/>
               <geom name="FL_wheel_collision" class="collision" type="cylinder" size="0.086 0.027" pos="0 0 0" quat="0.707107 0.707107 0 0" priority="1" condim="6" friction="0.8 0.02 0.01"/>
@@ -152,7 +152,7 @@
             <geom name="FR_calf_collision3" class="collision" type="cylinder" size="0.015 0.03" pos="0.017 0 -0.205" quat="0.988771 0 0.149438 0"/>
             <site name="FR_axle" pos="0 -0.04596966 -0.22088353" type="sphere" size="0.01" group="5"/>
             <body name="FR_wheel" pos="0 -0.04596966 -0.22088353">
-              <inertial pos="0 0.0035258 0" mass="0.562" fullinertia="0.00120080 0.00220646 0.00120080 0 0 0"/>
+              <inertial pos="0 0.0035258 0" mass="0.562" fullinertia="0.0007 0.0012 0.0007 0 0 0"/>
               <joint name="FR_wheel_joint" class="wheel"/>
               <geom class="visual" material="black" mesh="FR_wheel"/>
               <geom name="FR_wheel_collision" class="collision" type="cylinder" size="0.086 0.027" pos="0 0 0" quat="0.707107 0.707107 0 0" priority="1" condim="6" friction="0.8 0.02 0.01"/>
@@ -181,7 +181,7 @@
             <geom name="RL_calf_collision3" class="collision" type="cylinder" size="0.015 0.03" pos="0.017 0 -0.205" quat="0.988771 0 0.149438 0"/>
             <site name="RL_axle" pos="0 0.04596966 -0.22088353" type="sphere" size="0.01" group="5"/>
             <body name="RL_wheel" pos="0 0.04596966 -0.22088353">
-              <inertial pos="0 -0.0035258 0" mass="0.562" fullinertia="0.00120080 0.00220646 0.00120080 0 0 0"/>
+              <inertial pos="0 -0.0035258 0" mass="0.562" fullinertia="0.0007 0.0012 0.0007 0 0 0"/>
               <joint name="RL_wheel_joint" class="wheel"/>
               <geom class="visual" material="black" mesh="RL_wheel"/>
               <geom name="RL_wheel_collision" class="collision" type="cylinder" size="0.086 0.027" pos="0 0 0" quat="0.707107 0.707107 0 0" priority="1" condim="6" friction="0.8 0.02 0.01"/>
@@ -210,7 +210,7 @@
             <geom name="RR_calf_collision3" class="collision" type="cylinder" size="0.015 0.03" pos="0.017 0 -0.205" quat="0.988771 0 0.149438 0"/>
             <site name="RR_axle" pos="0 -0.04596966 -0.22088353" type="sphere" size="0.01" group="5"/>
             <body name="RR_wheel" pos="0 -0.04596966 -0.22088353">
-              <inertial pos="0 0.0035258 0" mass="0.562" fullinertia="0.00120080 0.00220646 0.00120080 0 0 0"/>
+              <inertial pos="0 0.0035258 0" mass="0.562" fullinertia="0.0007 0.0012 0.0007 0 0 0"/>
               <joint name="RR_wheel_joint" class="wheel"/>
               <geom class="visual" material="black" mesh="RR_wheel"/>
               <geom name="RR_wheel_collision" class="collision" type="cylinder" size="0.086 0.027" pos="0 0 0" quat="0.707107 0.707107 0 0" priority="1" condim="6" friction="0.8 0.02 0.01"/>
