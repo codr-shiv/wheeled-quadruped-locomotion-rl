@@ -25,39 +25,31 @@ cannot score you.
 
 ### What you submit: the `submission/` folder
 
-Your current policy and its contract live in `submission/`, always up to date:
-
 ```
 submission/
-  final.pt        your latest policy checkpoint
-  deploy.yaml     its contract — written next to the checkpoint by the trainer
-  agent.yaml      the runner config it trained under
-  MODEL_CARD.md   what the policy is, how it was trained, what it cannot do
+  final.pt           your policy as TorchScript
+  final_weights.pt   the raw checkpoint, weights only
+  deploy.yaml        the contract the evaluator reads your policy through
+  agent.yaml         the runner config it trained under
+  MODEL_CARD.md      what the policy is and what it cannot do
 ```
 
-`MODEL_CARD.md` ships filled in for the example policy; keep its structure and
-replace the content. Write the **Known limitations** section honestly — we
-will find the gaps by running your policy, and a card that admits them reads
-as competence, not weakness. It also does most of the work of your technical
-report, which is separately worth 10%.
+All from the same run. `final.pt` must be **TorchScript** — we do not import
+code from your repository, so a bare checkpoint only loads while your
+architecture matches ours.
 
-Copy all three out of the run directory together, from the **same run**:
+`scripts/export_final.py` produces both files and copies the two yamls:
 
 ```bash
-cp logs/.../<run>/model_<N>.pt      submission/final.pt
-cp logs/.../<run>/params/deploy.yaml submission/
-cp logs/.../<run>/params/agent.yaml  submission/
+python scripts/export_final.py logs/.../<run>/model_<N>.pt
+python scripts/export_final.py --check submission/final.pt
 ```
 
-`deploy.yaml` is the contract we and the evaluator read your policy through —
-joint order, action scales, PD gains, per-joint clips, observation layout,
-velocity limits. `agent.yaml` carries things the weights cannot encode, the
-activation function most of all: a ReLU-trained network rebuilt as ELU keeps
-every weight and computes a different function, and nothing about the
-checkpoint reveals the mistake. Ship them from the same run as the checkpoint
-or they describe a policy you are not submitting.
+It only knows the stock MLP actor, so if you changed the architecture you will
+need to adapt it. Its docstring has the three-line recipe and the input/output
+contract.
 
-The folder ships with an example so you can see the shape. Replace it.
+Replace the example that ships here.
 
 Practically:
 
