@@ -12,6 +12,58 @@ Read `xTerra Robotics.pdf` in this repo for the full problem statement.
 
 ---
 
+## Leaderboard
+
+_Generated 2026-11-04 19:06:29 UTC · 22 teams · 18 evaluated._
+
+**xTerra baseline** is the organisers' reference policy, shown for scale and re-measured on every run. It is not an entrant: it takes no rank and is not counted in the totals above.
+
+### Ranked
+
+Fastest forward speed reached without falling.
+
+| Team | Fell | Self-collision | Max vx (m/s) |
+| --- | :-: | :-: | --: |
+| xTerra baseline | no | no | 5.54 |
+| 7882 | no | no | 5.15 |
+| 4389 | no | no | 3.70 |
+| 5624 | no | no | 3.26 |
+| 2152 | no | no | 3.13 |
+| 1960 | no | no | 3.08 |
+| 5709 | no | no | 2.99 |
+| IIT_8511 | no | no | 1.19 |
+| 9309 | no | no | 0.97 |
+| 6522 | no | no | 0.54 |
+| 9786 | no | no | 0.52 |
+| 7532 | no | no | 0.51 |
+| 6739 | no | no | 0.51 |
+| 8914 | no | no | 0.51 |
+| 4860 | no | no | 0.51 |
+| 3962 | no | no | 0.51 |
+| 3089 | no | no | 0.51 |
+| 6621 | no | no | 0.40 |
+
+### Fell (not ranked)
+
+The run ended on the floor, so it does not place — but the speed it reached before that is still shown.
+
+| Team | Fell | Self-collision | Max vx (m/s) |
+| --- | :-: | :-: | --: |
+| 7114 | yes | no | 0.55 |
+
+### Not evaluated
+
+No result to report — listed so that the roll call is complete.
+
+| Team | Fell | Self-collision | Max vx (m/s) |
+| --- | :-: | :-: | --: |
+| 2259 | — | — | — |
+| 7669 | — | — | — |
+| 9984 | — | — | — |
+| IIT_2477 | — | — | — |
+
+---
+
 ## 1. Submission contract — read this first
 
 **The architecture in your committed code must match the weights in your
