@@ -14,9 +14,9 @@ Only three things are added on top of the stock runner:
 1. ``params/deploy.yaml`` at construction, so the sim2sim driver and the eval
    suite read this run's true action, obs and gain contract instead of
    guessing it.
-2. The speed curriculum state (the env's ``_xt_speed*`` attributes) is
-   carried through save/load, or a ``--resume`` silently restarts the speed
-   ramp at its floor while keeping a large ``common_step_counter``.
+2. The curriculum state (the env's ``_xt_speed*`` attributes and the command
+   grid) is carried through save/load, or a ``--resume`` silently restarts the
+   speed ramp at its floor while keeping a large ``common_step_counter``.
 3. The organized console log block (``logging.OrganizedLogger``), a
    presentation-only class swap that leaves every TB/W&B tag untouched.
 """
@@ -53,6 +53,10 @@ _WARM_START_LOAD_CFG = {
 # round-trip it without enumeration.
 _CURRICULUM_PREFIXES = ("_xt_speed",)
 
+# Checkpoint key for the command grid. It holds whole networks and a per-bin
+# weight vector, which the per-env buffer handling above would drop.
+_GRID_CKPT_KEY = "xt_grid_curriculum"
+
 
 class XTerraOnPolicyRunner(MjlabOnPolicyRunner):
     """Stock actor-critic runner + deploy descriptor + curriculum persistence."""
@@ -73,25 +77,35 @@ class XTerraOnPolicyRunner(MjlabOnPolicyRunner):
 
         self.logger.__class__ = OrganizedLogger
 
-        # Deploy descriptor (shared deploy.yaml schema). Non-fatal: without it
-        # the run simply has no deploy.yaml, and the eval suite says so.
-        if log_dir is not None:
-            try:
-                _tc = train_cfg if isinstance(train_cfg, dict) else vars(train_cfg)
-                dump_deploy_descriptor(
-                    self.env.unwrapped,
-                    log_dir,
-                    num_one_step_obs=self._num_one_step_obs(),
-                    raw_action_clip=_tc.get("clip_actions"),
-                )
-            except Exception as e:  # noqa: BLE001
-                print(f"[WARN] deploy.yaml not written: {e}")
+        self._deploy_log_dir = log_dir
+        _tc = train_cfg if isinstance(train_cfg, dict) else vars(train_cfg)
+        self._raw_action_clip = _tc.get("clip_actions")
+        self._write_deploy_descriptor()
 
         # Warm start AFTER deploy.yaml: the descriptor must describe THIS run's
         # env, not the one the donor checkpoint came from.
         warm = os.environ.get(_WARM_START_ENV)
         if warm:
             self.warm_start(warm)
+
+    # --------------------------------------------------------------- deploy
+    def _write_deploy_descriptor(self) -> None:
+        """Write ``params/deploy.yaml``.
+
+        Non-fatal: without it the run simply has no deploy.yaml, and the eval
+        suite says so.
+        """
+        if self._deploy_log_dir is None:
+            return
+        try:
+            dump_deploy_descriptor(
+                self.env.unwrapped,
+                self._deploy_log_dir,
+                num_one_step_obs=self._num_one_step_obs(),
+                raw_action_clip=self._raw_action_clip,
+            )
+        except Exception as e:  # noqa: BLE001
+            print(f"[WARN] deploy.yaml not written: {e}")
 
     # ----------------------------------------------------------- warm start
     def warm_start(self, path: str) -> None:
@@ -178,6 +192,15 @@ class XTerraOnPolicyRunner(MjlabOnPolicyRunner):
             and (not torch.is_tensor(v) or v.ndim <= 1)
         }
 
+    def _grid_command_term(self):
+        """The twist command term if it runs a grid curriculum, else None."""
+        uenv = getattr(self.env, "unwrapped", self.env)
+        manager = uenv.command_manager
+        if "twist" not in getattr(manager, "active_terms", ()):
+            return None
+        term = manager.get_term("twist")
+        return term if hasattr(term, "grid") else None
+
     def _restore_curriculum(self, xt: dict) -> None:
         uenv = getattr(self.env, "unwrapped", self.env)
         skipped = []
@@ -213,11 +236,20 @@ class XTerraOnPolicyRunner(MjlabOnPolicyRunner):
     # ----------------------------------------------------------- checkpoint
     def save(self, path: str, infos=None) -> None:
         super().save(path, infos)
+        grid_term = self._grid_command_term()
+        if grid_term is not None:
+            # The command range grows during training, and the file was first
+            # written at the starting range. Keep it describing the range the
+            # latest checkpoint was trained to.
+            self._write_deploy_descriptor()
         xt = self._curriculum_state()
-        if not xt:
+        if not xt and grid_term is None:
             return
         ckpt = torch.load(path, map_location="cpu", weights_only=False)
-        ckpt["xt_curriculum"] = xt
+        if xt:
+            ckpt["xt_curriculum"] = xt
+        if grid_term is not None:
+            ckpt[_GRID_CKPT_KEY] = grid_term.grid.state_dict()
         torch.save(ckpt, path)
 
     def load(
@@ -236,4 +268,9 @@ class XTerraOnPolicyRunner(MjlabOnPolicyRunner):
         xt = loaded.get("xt_curriculum") or {}
         if xt:
             self._restore_curriculum(xt)
+        grid_term = self._grid_command_term()
+        if grid_term is not None and _GRID_CKPT_KEY in loaded:
+            grid_term.grid.load_state_dict(loaded[_GRID_CKPT_KEY])
+            grid_term.sync_ranges()
+            print(f"[INFO] restored grid curriculum: {grid_term.grid.stats()}")
         return infos
