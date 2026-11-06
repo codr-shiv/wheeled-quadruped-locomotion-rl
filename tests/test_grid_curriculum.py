@@ -1,0 +1,189 @@
+"""Unit tests for the grid curriculum. Needs no simulator or GPU.
+
+    python -m unittest tests.test_grid_curriculum -v
+"""
+
+import dataclasses
+import unittest
+
+import torch
+
+from xterra_loco.mjlab.tasks.velocity.config.dhav1w.grid_curriculum_cfg import (
+    GridCurriculumCfg,
+)
+from xterra_loco.mjlab.tasks.velocity.mdp.grid_curriculum import CommandGrid
+
+
+def make_grid(**overrides):
+    return CommandGrid(dataclasses.replace(GridCurriculumCfg(), **overrides))
+
+
+def frontier_episodes(grid, n, score):
+    commands = torch.zeros(n, 3)
+    commands[:, 0] = grid.active[0, 1]
+    full = torch.full((n,), float(score))
+    yes = torch.ones(n, dtype=torch.bool)
+    return commands, full, full, yes, yes
+
+
+class GeometryTests(unittest.TestCase):
+    def test_paper_default_is_4000_bins(self):
+        self.assertEqual(make_grid().num_bins, 4000)
+
+    def test_bin_index_matches_bin_bounds(self):
+        grid = make_grid()
+        commands = grid.limits[:, 0] + torch.rand(500, 3) * (
+            grid.limits[:, 1] - grid.limits[:, 0]
+        )
+        idx = grid.bin_index(commands)
+        self.assertTrue((commands >= grid.bin_lo[idx] - 1e-5).all())
+        self.assertTrue((commands <= grid.bin_hi[idx] + 1e-5).all())
+
+    def test_upper_limit_stays_in_last_bin(self):
+        grid = make_grid()
+        top = grid.limits[:, 1].unsqueeze(0)
+        self.assertEqual(int(grid.bin_index(top)), grid.num_bins - 1)
+
+    def test_start_outside_limits_is_rejected(self):
+        with self.assertRaises(ValueError):
+            make_grid(x_start=(-1.0, 9.0))
+
+
+class SamplingTests(unittest.TestCase):
+    def test_commands_stay_inside_active_range(self):
+        grid = make_grid()
+        commands, _ = grid.sample(5000)
+        self.assertTrue((commands >= grid.active[:, 0] - 1e-5).all())
+        self.assertTrue((commands <= grid.active[:, 1] + 1e-5).all())
+
+    def test_frontier_is_straight_and_at_top_speed(self):
+        grid = make_grid(frontier_frac=1.0, uniform_frac=0.0)
+        commands, is_frontier = grid.sample(1000)
+        self.assertTrue(is_frontier.all())
+        self.assertTrue((commands[:, 1:] == 0).all())
+        top = grid.active[0, 1]
+        self.assertTrue((commands[:, 0] >= top - grid.cfg.frontier_band - 1e-5).all())
+        self.assertTrue((commands[:, 0] <= top + 1e-5).all())
+
+    def test_lane_shares_match_config(self):
+        grid = make_grid(frontier_frac=0.3, uniform_frac=0.1)
+        _, is_frontier = grid.sample(50_000)
+        self.assertAlmostEqual(is_frontier.float().mean().item(), 0.3, delta=0.02)
+
+    def test_weights_steer_sampling(self):
+        grid = make_grid(frontier_frac=0.0, uniform_frac=0.0, epsilon=1e-6)
+        target = int(grid.eligible().nonzero()[7])
+        grid.weights[:] = 0.0
+        grid.weights[target] = 1.0
+        commands, _ = grid.sample(200)
+        self.assertTrue((grid.bin_index(commands) == target).all())
+
+
+class ExpansionTests(unittest.TestCase):
+    def test_good_tracking_raises_top_speed(self):
+        grid = make_grid(gate_min_episodes=10)
+        moved = grid.observe(*frontier_episodes(grid, 10, 0.9))
+        self.assertIn("x_hi", moved)
+        self.assertAlmostEqual(float(grid.active[0, 1]), 1.25)
+
+    def test_poor_tracking_holds_top_speed(self):
+        grid = make_grid(gate_min_episodes=10)
+        self.assertEqual(grid.observe(*frontier_episodes(grid, 10, 0.2)), [])
+        self.assertAlmostEqual(float(grid.active[0, 1]), 1.0)
+
+    def test_gate_waits_for_enough_episodes(self):
+        grid = make_grid(gate_min_episodes=10)
+        self.assertEqual(grid.observe(*frontier_episodes(grid, 9, 0.9)), [])
+
+    def test_excluded_terrain_does_not_count(self):
+        grid = make_grid(gate_min_episodes=10)
+        commands, r_lin, r_ang, frontier, _ = frontier_episodes(grid, 50, 0.9)
+        none = torch.zeros(50, dtype=torch.bool)
+        self.assertEqual(grid.observe(commands, r_lin, r_ang, frontier, none), [])
+
+    def test_range_never_passes_hard_limit(self):
+        grid = make_grid(gate_min_episodes=1)
+        for _ in range(100):
+            grid.observe(*frontier_episodes(grid, 1, 0.9))
+        self.assertAlmostEqual(float(grid.active[0, 1]), grid.cfg.x_limit[1])
+
+    def test_lower_edge_moves_down(self):
+        grid = make_grid(gate_min_episodes=5)
+        commands = torch.zeros(5, 3)
+        commands[:, 0] = grid.active[0, 0]
+        score = torch.full((5,), 0.9)
+        yes = torch.ones(5, dtype=torch.bool)
+        moved = grid.observe(commands, score, score, ~yes, yes)
+        self.assertIn("x_lo", moved)
+        self.assertAlmostEqual(float(grid.active[0, 0]), -1.25)
+
+
+class ModelTests(unittest.TestCase):
+    def _train(self, grid, score, rounds=3):
+        n = grid.cfg.update_every_episodes
+        for _ in range(rounds):
+            commands = torch.zeros(n, 3)
+            scores = torch.full((n,), float(score))
+            no = torch.zeros(n, dtype=torch.bool)
+            grid.observe(commands, scores, scores, no, no)
+
+    def test_trains_inside_inference_mode(self):
+        """rsl_rl calls env.step under inference_mode; this must still learn."""
+        grid = make_grid(update_every_episodes=32)
+        before = [p.clone() for p in grid.head.parameters()]
+        with torch.inference_mode():
+            self._train(grid, 0.8)
+        changed = any(
+            not torch.equal(a, b) for a, b in zip(before, grid.head.parameters())
+        )
+        self.assertTrue(changed)
+        self.assertGreater(grid.last_loss, 0.0)
+
+    def test_prediction_error_falls(self):
+        grid = make_grid(update_every_episodes=64)
+        self._train(grid, 0.9, rounds=1)
+        first = grid.last_loss
+        self._train(grid, 0.9, rounds=200)
+        self.assertLess(grid.last_loss, first * 0.5)
+
+    def test_weights_can_rise_and_fall(self):
+        high = make_grid(update_every_episodes=32)
+        self._train(high, 0.95, rounds=100)
+        low = make_grid(update_every_episodes=32)
+        self._train(low, 0.05, rounds=100)
+        self.assertGreater(high.weights[high.eligible()].mean(), 0.5)
+        self.assertLess(low.weights[low.eligible()].mean(), 0.5)
+
+    def test_all_rnn_types_run(self):
+        for kind in ("gru", "rnn", "lstm"):
+            with self.subTest(kind=kind):
+                grid = make_grid(rnn_type=kind, update_every_episodes=16)
+                with torch.inference_mode():
+                    self._train(grid, 0.7, rounds=2)
+                self.assertGreater(grid.last_loss, 0.0)
+
+
+class CheckpointTests(unittest.TestCase):
+    def test_round_trip_keeps_everything(self):
+        for kind in ("gru", "lstm"):
+            with self.subTest(kind=kind):
+                grid = make_grid(
+                    rnn_type=kind, gate_min_episodes=4, update_every_episodes=4
+                )
+                grid.observe(*frontier_episodes(grid, 4, 0.9))
+                other = make_grid(rnn_type=kind)
+                other.load_state_dict(grid.state_dict())
+                self.assertTrue(torch.equal(other.active, grid.active))
+                self.assertTrue(torch.equal(other.weights, grid.weights))
+                self.assertIsNotNone(other.hidden)
+                # A resumed grid must keep training.
+                other.observe(*frontier_episodes(other, 4, 0.9))
+
+    def test_changing_bin_counts_is_refused(self):
+        state = make_grid().state_dict()
+        with self.assertRaises(ValueError):
+            make_grid(x_bins=10).load_state_dict(state)
+
+
+if __name__ == "__main__":
+    unittest.main()
