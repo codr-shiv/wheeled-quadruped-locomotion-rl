@@ -203,15 +203,18 @@ class CommandGrid:
         """Eq. 10, per edge, with a tracking score as the success signal."""
         moved = []
         for name, (axis, side) in EDGES.items():
-            if name == "x_hi":
-                # Top speed is judged only on the straight-line frontier lane.
-                sel = is_frontier & counts_for_gate
+            # Only commands past the edge's previous position count. Episodes
+            # started before the last expansion are still finishing, and letting
+            # them vote would open the range again on the same evidence.
+            edge = self.active[axis, side]
+            step = self.steps[axis]
+            if side == 1:
+                in_band = commands[:, axis] > edge - step
             else:
-                band = float(self.steps[axis])
-                edge = self.active[axis, side]
-                sel = ((commands[:, axis] - edge).abs() <= band) & (
-                    counts_for_gate & ~is_frontier
-                )
+                in_band = commands[:, axis] < edge + step
+            # Top speed is judged only on the straight-line frontier lane.
+            lane = is_frontier if name == "x_hi" else ~is_frontier
+            sel = in_band & lane & counts_for_gate
             score = r_ang if axis == _YAW_AXIS else r_lin
             self.edge_sum[name] += float(score[sel].sum())
             self.edge_count[name] += int(sel.sum())
@@ -277,7 +280,10 @@ class CommandGrid:
                 pred = self.head(torch.cat([h, self.bin_coords[ids]], dim=1))
                 alpha = self.cfg.alpha
                 utility = alpha * pred[:, 0] + (1.0 - alpha) * pred[:, 1]
-                delta = self.cfg.kappa * (utility - self.cfg.utility_baseline)
+                # Centred on the active bins' mean, so bins are always ranked
+                # against each other. A fixed baseline sent every weight to 0
+                # while tracking was still poor, which made sampling uniform.
+                delta = self.cfg.kappa * (utility - utility.mean())
                 updated = self.weights.clone()
                 updated[ids] = (updated[ids] + delta).clamp(0.0, 1.0)
                 self.weights = updated

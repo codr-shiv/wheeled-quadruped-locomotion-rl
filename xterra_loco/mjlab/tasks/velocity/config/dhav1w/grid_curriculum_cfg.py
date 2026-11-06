@@ -55,7 +55,10 @@ class GridCurriculumCfg:
     yaw_step: float = 0.1  # rad/s
 
     # ---- gate: when does an edge move out? -----------------------------------
-    gate_threshold: float = 0.6  # mean tracking score (0-1) needed to expand
+    # Mean tracking score (0-1) needed to expand. Scores count falls as zeros.
+    # A 4096-env calibration plateaued near 0.52-0.56 at 1 m/s by iteration 160,
+    # so 0.6 risked holding the range shut. Raise it if speed outruns control.
+    gate_threshold: float = 0.5
     gate_min_episodes: int = 64  # episodes collected before each decision
     # Only episodes on easier ground count, so the hardest terrain cannot hold
     # back the speed range. Rows run 0-19.
@@ -82,10 +85,9 @@ class GridCurriculumCfg:
     alpha: float = 0.8  # utility = alpha * r_lin + (1 - alpha) * r_ang
     kappa: float = 0.2  # [paper] weight learning rate
     epsilon: float = 1e-3  # [paper] sampling floor, so no bin is unreachable
-    # Predicted utility above this raises a bin's weight, below lowers it. The
-    # paper has no baseline, but positive rewards would then drive every weight
-    # to 1 and turn sampling uniform.
-    utility_baseline: float = 0.5
+    # A bin's weight rises when its predicted utility beats the active bins'
+    # mean, and falls when below it. The paper adds raw utility, but positive
+    # rewards would then drive every weight to 1 and turn sampling uniform.
     init_weight: float = 0.5
 
     # ---- history model (RNN) -------------------------------------------------

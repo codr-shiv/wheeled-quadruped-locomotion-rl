@@ -107,6 +107,15 @@ class ExpansionTests(unittest.TestCase):
             grid.observe(*frontier_episodes(grid, 1, 0.9))
         self.assertAlmostEqual(float(grid.active[0, 1]), grid.cfg.x_limit[1])
 
+    def test_episodes_from_before_an_expansion_cannot_expand_again(self):
+        """Regression: x_hi once ran 1 -> 4 m/s on one batch's still-running episodes."""
+        grid = make_grid(gate_min_episodes=10)
+        stale = frontier_episodes(grid, 10, 0.9)
+        self.assertIn("x_hi", grid.observe(*stale))
+        for _ in range(20):
+            self.assertEqual(grid.observe(*stale), [])
+        self.assertAlmostEqual(float(grid.active[0, 1]), 1.25)
+
     def test_lower_edge_moves_down(self):
         grid = make_grid(gate_min_episodes=5)
         commands = torch.zeros(5, 3)
@@ -146,13 +155,22 @@ class ModelTests(unittest.TestCase):
         self._train(grid, 0.9, rounds=200)
         self.assertLess(grid.last_loss, first * 0.5)
 
-    def test_weights_can_rise_and_fall(self):
-        high = make_grid(update_every_episodes=32)
-        self._train(high, 0.95, rounds=100)
-        low = make_grid(update_every_episodes=32)
-        self._train(low, 0.05, rounds=100)
-        self.assertGreater(high.weights[high.eligible()].mean(), 0.5)
-        self.assertLess(low.weights[low.eligible()].mean(), 0.5)
+    def test_weights_separate_easy_bins_from_hard_ones(self):
+        """Works even when every score is low, as it is early in training."""
+        grid = make_grid(update_every_episodes=128, rnn_lr=3e-3)
+        for _ in range(150):
+            commands = grid.active[:, 0] + torch.rand(128, 3) * (
+                grid.active[:, 1] - grid.active[:, 0]
+            )
+            # Forward bins track a little better than reverse ones.
+            scores = torch.where(commands[:, 0] > 0, 0.3, 0.05)
+            no = torch.zeros(128, dtype=torch.bool)
+            grid.observe(commands, scores, scores, no, no)
+        active = grid.eligible()
+        forward = grid.bin_coords[:, 0] > (2.0 * 2.0 / 7.0 - 1.0)  # vx > 0
+        easy = grid.weights[active & forward].mean()
+        hard = grid.weights[active & ~forward].mean()
+        self.assertGreater(easy, hard + 0.2)
 
     def test_all_rnn_types_run(self):
         for kind in ("gru", "rnn", "lstm"):
