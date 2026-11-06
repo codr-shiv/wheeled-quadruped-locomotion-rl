@@ -62,6 +62,9 @@ _GRID_CKPT_KEY = "xt_grid_curriculum"
 
 # <run>/best/ holds the best policy with the params/ that describe it.
 _BEST_DIR = "best"
+# <run>/best_fast/ is the same, under a looser fall limit.
+_BEST_FAST_DIR = "best_fast"
+_BEST_TAGS = {_BEST_DIR: "Best/speed", _BEST_FAST_DIR: "Best/fast_speed"}
 _BEST_CKPT = "model_best.pt"
 _BEST_INFO = "best_info.yaml"
 
@@ -91,9 +94,14 @@ class XTerraOnPolicyRunner(MjlabOnPolicyRunner):
             self.logger.grid_summary_every = grid_cfg.print_every_iters
             self.logger.grid_gate_threshold = grid_cfg.gate_threshold
             self.cfg["save_interval"] = grid_cfg.checkpoint_every_iters
-            self._best_tracker = BestPolicyTracker(
-                grid_cfg.best_max_fall_frac, grid_cfg.best_min_improvement
-            )
+            self._best_trackers = {
+                _BEST_DIR: BestPolicyTracker(
+                    grid_cfg.best_max_fall_frac, grid_cfg.best_min_improvement
+                ),
+                _BEST_FAST_DIR: BestPolicyTracker(
+                    grid_cfg.best_fast_max_fall_frac, grid_cfg.best_min_improvement
+                ),
+            }
             self.logger.iteration_hook = self._check_best_policy
 
         self._deploy_log_dir = log_dir
@@ -136,12 +144,15 @@ class XTerraOnPolicyRunner(MjlabOnPolicyRunner):
         writer = self.logger.writer
         writer.add_scalar("Best/window_speed", window["speed"], it)
         writer.add_scalar("Best/window_fall_frac", window["fall_frac"], it)
-        if self._best_tracker.consider(window["speed"], window["fall_frac"]):
-            self._save_best_policy(it, window, qualified=True)
-        if self._best_tracker.best_speed is not None:
-            writer.add_scalar("Best/speed", self._best_tracker.best_speed, it)
+        for slot, tracker in self._best_trackers.items():
+            if tracker.consider(window["speed"], window["fall_frac"]):
+                self._save_best_policy(slot, it, window, qualified=True)
+            if tracker.best_speed is not None:
+                writer.add_scalar(_BEST_TAGS[slot], tracker.best_speed, it)
 
-    def _save_best_policy(self, it: int, window: dict | None, qualified: bool) -> None:
+    def _save_best_policy(
+        self, slot: str, it: int, window: dict | None, qualified: bool
+    ) -> None:
         """Write the checkpoint and the yamls describing it, as one unit.
 
         The layout is what ``scripts/export_final.py`` and the evaluator expect
@@ -150,7 +161,7 @@ class XTerraOnPolicyRunner(MjlabOnPolicyRunner):
         policy paired with another policy's deploy.yaml.
         """
         run_dir = self._deploy_log_dir
-        best_dir = os.path.join(run_dir, _BEST_DIR)
+        best_dir = os.path.join(run_dir, slot)
         tmp_dir = best_dir + ".tmp"
         old_dir = best_dir + ".old"
         shutil.rmtree(tmp_dir, ignore_errors=True)
@@ -186,35 +197,41 @@ class XTerraOnPolicyRunner(MjlabOnPolicyRunner):
             os.rename(best_dir, old_dir)
         os.rename(tmp_dir, best_dir)
         shutil.rmtree(old_dir, ignore_errors=True)
-        self._describe_best_policy(info)
-        print(f"[BEST] new best policy: {self.logger.best_policy_text}", flush=True)
+        text = self._describe_best_policy(slot, info)
+        print(f"[BEST] new {slot} policy: {text}", flush=True)
 
-    def _describe_best_policy(self, info: dict) -> None:
+    def _describe_best_policy(self, slot: str, info: dict) -> str:
         if info["speed_mps"] is None:
-            self.logger.best_policy_text = (
-                f"iteration {info['iteration']} (none met the fall limit)"
+            text = f"iteration {info['iteration']} (none met the fall limit)"
+        else:
+            text = (
+                f"{info['speed_mps']:.2f} m/s at iteration {info['iteration']}, "
+                f"falls {info['fall_frac'] * 100:.0f}%"
             )
-            return
-        self.logger.best_policy_text = (
-            f"{info['speed_mps']:.2f} m/s at iteration {info['iteration']}, "
-            f"falls {info['fall_frac'] * 100:.0f}%"
-        )
+        if slot == _BEST_DIR:
+            self.logger.best_policy_text = text
+        else:
+            self.logger.best_fast_text = text
+        return text
 
     def _restore_best_policy(self, checkpoint_path: str) -> None:
-        """On resume, carry the earlier run's best over, so it can only be beaten."""
-        source = os.path.join(os.path.dirname(checkpoint_path), _BEST_DIR)
-        info_path = os.path.join(source, _BEST_INFO)
-        if not os.path.exists(info_path):
-            return
-        with open(info_path) as f:
-            info = yaml.safe_load(f)
-        if info["qualified"]:
-            self._best_tracker.best_speed = info["speed_mps"]
-        self._describe_best_policy(info)
-        target = os.path.join(self._deploy_log_dir or "", _BEST_DIR)
-        if self._deploy_log_dir and os.path.abspath(source) != os.path.abspath(target):
-            shutil.copytree(source, target, dirs_exist_ok=True)
-        print(f"[BEST] restored: {self.logger.best_policy_text}", flush=True)
+        """On resume, carry the earlier run's bests over, so they can only be beaten."""
+        for slot, tracker in self._best_trackers.items():
+            source = os.path.join(os.path.dirname(checkpoint_path), slot)
+            info_path = os.path.join(source, _BEST_INFO)
+            if not os.path.exists(info_path):
+                continue
+            with open(info_path) as f:
+                info = yaml.safe_load(f)
+            if info["qualified"]:
+                tracker.best_speed = info["speed_mps"]
+            text = self._describe_best_policy(slot, info)
+            target = os.path.join(self._deploy_log_dir or "", slot)
+            if self._deploy_log_dir and os.path.abspath(source) != os.path.abspath(
+                target
+            ):
+                shutil.copytree(source, target, dirs_exist_ok=True)
+            print(f"[BEST] restored {slot}: {text}", flush=True)
 
     def learn(self, *args, **kwargs) -> None:
         super().learn(*args, **kwargs)
@@ -229,8 +246,9 @@ class XTerraOnPolicyRunner(MjlabOnPolicyRunner):
                 flush=True,
             )
             self._save_best_policy(
-                self.current_learning_iteration, None, qualified=False
+                _BEST_DIR, self.current_learning_iteration, None, qualified=False
             )
+        fast_ckpt = os.path.join(self._deploy_log_dir, _BEST_FAST_DIR, _BEST_CKPT)
         print(
             f"\n{' BEST POLICY ':=^80}\n"
             f"  {self.logger.best_policy_text}\n"
@@ -238,7 +256,9 @@ class XTerraOnPolicyRunner(MjlabOnPolicyRunner):
             f"  details    : {os.path.join(best_dir, _BEST_INFO)}\n"
             f"  export     : python scripts/export_final.py "
             f"{os.path.join(best_dir, _BEST_CKPT)}\n"
-            f"{'=' * 80}",
+            f"  fastest    : {self.logger.best_fast_text or 'none'}"
+            + (f"\n  checkpoint : {fast_ckpt}" if os.path.exists(fast_ckpt) else "")
+            + f"\n{'=' * 80}",
             flush=True,
         )
 

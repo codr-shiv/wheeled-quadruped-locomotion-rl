@@ -15,12 +15,17 @@ How to read a run in TensorBoard (``Curriculum/grid/*``):
   gate_n_x_hi     episodes collected towards the next x_hi decision.
 And ``Best/*``: speed and falls per measurement, and the best speed so far.
 
+  gate_x_hi_ratio speed reached / commanded, compared to gate_min_speed_ratio.
+  gate_x_hi_falls fall rate, compared to gate_max_fall_frac.
+
 If x_hi stalls:
   - gate_x_hi just under gate_threshold: lower gate_threshold or raise sigma_rel.
+  - gate_x_hi_ratio or gate_x_hi_falls just missing: loosen the matching limit.
   - gate_n_x_hi rarely reaches gate_min_episodes: raise frontier_frac or
-    gate_max_terrain_row.
-  - stalled near 3.44 m/s (the wheel rolling ceiling): the policy must start
-    using its legs. Look at the `wheel_air_dwell` reward in phase1_env_cfg.py.
+    gate_max_terrain_row, or lower gate_min_episodes.
+  - stalled near 3.44 m/s (the wheel rolling ceiling): this is the expected top
+    for rolling. Going further needs legs, a higher x_limit, and probably a look
+    at the `wheel_air_dwell` reward in phase1_env_cfg.py.
 """
 
 from __future__ import annotations
@@ -36,10 +41,12 @@ class GridCurriculumCfg:
     yaw_bins: int = 20  # [paper]
 
     # ---- hard limits: the grid spans these and the range never passes them ---
-    # Wheels alone top out near 3.44 m/s (40 rad/s x 0.086 m). The 5.0 ceiling
-    # leaves room for leg-assisted speed. Raising it past 5.0 also retunes the
-    # reward values derived below, and the terrain border may need to grow.
-    x_limit: tuple[float, float] = (-2.0, 5.0)  # m/s
+    # Wheels alone top out near 3.44 m/s (40 rad/s x 0.086 m). With a 5.0 limit,
+    # a run opened the range to 4.0 while reaching about 2.9, and speed and falls
+    # then got worse. Raising this also retunes the reward values derived below,
+    # and past 5.0 the terrain border may need to grow. Try a higher limit only
+    # as a deliberate leg-propulsion experiment.
+    x_limit: tuple[float, float] = (-2.0, 3.5)  # m/s
     y_limit: tuple[float, float] = (-1.0, 1.0)  # m/s
     yaw_limit: tuple[float, float] = (-1.0, 1.0)  # rad/s
 
@@ -60,7 +67,15 @@ class GridCurriculumCfg:
     # A 4096-env calibration plateaued near 0.52-0.56 at 1 m/s by iteration 160,
     # so 0.6 risked holding the range shut. Raise it if speed outruns control.
     gate_threshold: float = 0.5
-    gate_min_episodes: int = 64  # episodes collected before each decision
+    gate_min_episodes: int = 256  # episodes collected before each decision
+    # x_hi must also pass these. The score alone let the range open at about 12%
+    # speed error, which outran the robot.
+    gate_min_speed_ratio: float = 0.92  # speed reached / speed commanded
+    gate_max_fall_frac: float = 0.15
+    # x_hi steps back down if either of these is crossed, so the fleet is not
+    # stuck on commands it cannot do. It never goes below x_start.
+    gate_retreat_score: float = 0.3
+    gate_retreat_fall_frac: float = 0.30
     # Only episodes on easier ground count, so the hardest terrain cannot hold
     # back the speed range. Rows run 0-19.
     gate_max_terrain_row: int = 9
@@ -105,7 +120,7 @@ class GridCurriculumCfg:
     # use about 1.8 GB at 100, or 9 GB at 20.
     checkpoint_every_iters: int = 100
 
-    # ---- best policy, saved to <run>/best/ for submission ---------------------
+    # ---- best policies, saved to <run>/best/ and <run>/best_fast/ --------------
     # Judged on forward speed actually reached on top-speed commands, on the
     # same easier terrain as the gates. Mean reward cannot be used: it can drop
     # as the range opens even while the policy improves.
@@ -113,6 +128,10 @@ class GridCurriculumCfg:
     # Any fall ends a hardware run, so a faster policy that falls more than this
     # never counts as best. Measured over the window above.
     best_max_fall_frac: float = 0.10
+    # best_fast/ keeps the fastest policy under this looser limit, so a fast
+    # policy that just misses the limit above (one measured 2.91 m/s at 10.1%
+    # falls) is still there to evaluate.
+    best_fast_max_fall_frac: float = 0.20
     best_min_improvement: float = 0.02  # m/s needed to replace the current best
 
     # ---- environment ---------------------------------------------------------

@@ -56,6 +56,7 @@ class OrganizedLogger(Logger):
     grid_gate_threshold = 0.0
     last_checkpoint = None
     best_policy_text = None
+    best_fast_text = None
     iteration_hook = None  # called once per iteration, after the policy update
     _previous_edges = None
 
@@ -94,7 +95,9 @@ class OrganizedLogger(Logger):
             f"{grid('frontier_cmd')} m/s",
             f"  x_hi gate         : last score {grid('gate_x_hi')} "
             f"(needs {self.grid_gate_threshold:.2f}), "
-            f"{grid('gate_n_x_hi', '.0f')} episodes towards next decision",
+            f"reached/commanded {grid('gate_x_hi_ratio')}, "
+            f"falls {grid('gate_x_hi_falls')}, "
+            f"{grid('gate_n_x_hi', '.0f')} episodes to next decision",
             f"  reward / length   : {reward:.2f} / {length:.0f} steps",
             f"  episode endings   : {ends or 'n/a'}",
             "  terrain level     : "
@@ -107,6 +110,7 @@ class OrganizedLogger(Logger):
             lines.append(f"  action noise      : legs {std_legs:.2f}, wheels {std_wheels:.2f}")
         lines.append(f"  latest checkpoint : {self.last_checkpoint or 'none yet'}")
         lines.append(f"  best policy       : {self.best_policy_text or 'none yet'}")
+        lines.append(f"  fastest (best_fast): {self.best_fast_text or 'none yet'}")
         lines.append("=" * 80)
         print("\n".join(lines), flush=True)
 

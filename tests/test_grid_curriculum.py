@@ -121,6 +121,67 @@ class ExpansionTests(unittest.TestCase):
             self.assertEqual(grid.observe(*stale), [])
         self.assertAlmostEqual(float(grid.active[0, 1]), 1.25)
 
+    def _x_hi_batch(self, grid, n, score, reached_ratio=1.0, falls=0):
+        commands, r_lin, r_ang, frontier, gate = frontier_episodes(grid, n, score)
+        fell = torch.zeros(n, dtype=torch.bool)
+        fell[:falls] = True
+        return grid.observe(
+            commands, r_lin, r_ang, frontier, gate,
+            reached_vx=commands[:, 0] * reached_ratio, fell=fell,
+        )
+
+    def _grid_at(self, top, **overrides):
+        grid = make_grid(gate_min_episodes=100, **overrides)
+        grid.active[0, 1] = top
+        return grid
+
+    def test_range_stays_shut_when_speed_lags_the_command(self):
+        """Regression: x_hi reached 4.0 with the robot near 2.9 m/s."""
+        grid = self._grid_at(3.0)
+        self.assertEqual(self._x_hi_batch(grid, 100, 0.8, reached_ratio=0.85), [])
+        self.assertAlmostEqual(float(grid.active[0, 1]), 3.0)
+
+    def test_range_stays_shut_when_falling_too_often(self):
+        grid = self._grid_at(3.0)
+        self.assertEqual(self._x_hi_batch(grid, 100, 0.8, falls=20), [])
+        self.assertAlmostEqual(float(grid.active[0, 1]), 3.0)
+
+    def test_range_opens_when_every_check_passes(self):
+        grid = self._grid_at(3.0)
+        self.assertIn("x_hi", self._x_hi_batch(grid, 100, 0.8, 0.95, falls=10))
+        self.assertAlmostEqual(float(grid.active[0, 1]), 3.25)
+
+    def test_limit_caps_top_speed_below_wheel_overrun(self):
+        grid = make_grid(gate_min_episodes=1)
+        for _ in range(100):
+            grid.observe(*frontier_episodes(grid, 1, 0.9))
+        self.assertAlmostEqual(float(grid.active[0, 1]), 3.5)
+
+    def test_poor_tracking_steps_back(self):
+        grid = self._grid_at(3.0)
+        self.assertIn("x_hi", self._x_hi_batch(grid, 100, 0.1))
+        self.assertAlmostEqual(float(grid.active[0, 1]), 2.75)
+
+    def test_many_falls_step_back(self):
+        grid = self._grid_at(3.0)
+        self.assertIn("x_hi", self._x_hi_batch(grid, 100, 0.8, falls=40))
+        self.assertAlmostEqual(float(grid.active[0, 1]), 2.75)
+
+    def test_step_back_stops_at_the_starting_range(self):
+        grid = self._grid_at(1.0)
+        self.assertEqual(self._x_hi_batch(grid, 100, 0.1), [])
+        self.assertAlmostEqual(float(grid.active[0, 1]), 1.0)
+
+    def test_episodes_from_before_a_step_back_do_not_count(self):
+        grid = self._grid_at(3.0)
+        self._x_hi_batch(grid, 100, 0.1)  # steps back to 2.75
+        commands = torch.zeros(100, 3)
+        commands[:, 0] = 3.0  # still running at the old top speed
+        low = torch.full((100,), 0.1)
+        yes = torch.ones(100, dtype=torch.bool)
+        self.assertEqual(grid.observe(commands, low, low, yes, yes), [])
+        self.assertAlmostEqual(float(grid.active[0, 1]), 2.75)
+
     def test_lower_edge_moves_down(self):
         grid = make_grid(gate_min_episodes=5)
         commands = torch.zeros(5, 3)

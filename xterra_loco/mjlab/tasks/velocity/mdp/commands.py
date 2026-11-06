@@ -552,12 +552,15 @@ class XTerraGridVelocityCommand(XTerraVelocityCommand):
         denom = max(int(self._env.max_episode_length) - self._settle_steps, 1)
         gate_mask = self._gate_terrain_mask(keep)
         self._track_frontier_speed(keep, gate_mask)
+        scored_steps = (self._episode_steps[keep] - self._settle_steps).clamp(min=1)
         moved = self.grid.observe(
             self.vel_command_b[keep],
             (self._score_lin[keep] / denom).clamp(0.0, 1.0),
             (self._score_ang[keep] / denom).clamp(0.0, 1.0),
             self._is_frontier[keep],
             gate_mask,
+            reached_vx=self._vx_sum[keep] / scored_steps,
+            fell=self._env.termination_manager.terminated[keep],
         )
         if moved:
             self.sync_ranges()

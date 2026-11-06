@@ -32,6 +32,7 @@ EDGES: dict[str, tuple[int, int]] = {
     "yaw_lo": (2, 0),
 }
 _YAW_AXIS = 2
+_EDGE_TOLERANCE = 1e-4  # float32 rounding when comparing a command to an edge
 
 _RNNS = {"gru": nn.GRU, "rnn": nn.RNN, "lstm": nn.LSTM}
 
@@ -114,6 +115,9 @@ class CommandGrid:
         self.edge_sum = {name: 0.0 for name in EDGES}
         self.edge_count = {name: 0 for name in EDGES}
         self.edge_score = {name: 0.0 for name in EDGES}
+        self._x_hi_window = {"reached": 0.0, "commanded": 0.0, "falls": 0}
+        self.x_hi_ratio = 0.0
+        self.x_hi_falls = 0.0
 
         # Input: bin coordinates + the two observed scores (Eq. 3).
         self.rnn = _RNNS[cfg.rnn_type](
@@ -202,14 +206,24 @@ class CommandGrid:
         r_ang: torch.Tensor,
         is_frontier: torch.Tensor,
         counts_for_gate: torch.Tensor,
+        reached_vx: torch.Tensor | None = None,
+        fell: torch.Tensor | None = None,
     ) -> list[str]:
         """Record finished episodes. Returns the names of any edges that moved.
 
         ``counts_for_gate`` marks episodes on terrain that may decide expansion.
+        ``reached_vx`` and ``fell`` feed the x_hi gate; if omitted, the episode
+        is treated as having reached its command without falling.
         """
         if commands.shape[0] == 0:
             return []
-        moved = self._update_edges(commands, r_lin, r_ang, is_frontier, counts_for_gate)
+        if reached_vx is None:
+            reached_vx = commands[:, 0]
+        if fell is None:
+            fell = torch.zeros_like(is_frontier)
+        moved = self._update_edges(
+            commands, r_lin, r_ang, is_frontier, counts_for_gate, reached_vx, fell
+        )
 
         coords = self.bin_coords[self.bin_index(commands)]
         self._buffer.append(
@@ -220,34 +234,74 @@ class CommandGrid:
             self._update_model()
         return moved
 
-    def _update_edges(self, commands, r_lin, r_ang, is_frontier, counts_for_gate):
+    def _update_edges(
+        self, commands, r_lin, r_ang, is_frontier, counts_for_gate, reached_vx, fell
+    ):
         """Eq. 10, per edge, with a tracking score as the success signal."""
         moved = []
         for name, (axis, side) in EDGES.items():
-            # Only commands past the edge's previous position count. Episodes
-            # started before the last expansion are still finishing, and letting
-            # them vote would open the range again on the same evidence.
+            # Only commands between the edge's previous position and the edge
+            # count. Episodes started before the last move are still finishing,
+            # and letting them vote would move it again on stale evidence.
             edge = self.active[axis, side]
             step = self.steps[axis]
             if side == 1:
-                in_band = commands[:, axis] > edge - step
+                in_band = (commands[:, axis] > edge - step) & (
+                    commands[:, axis] <= edge + _EDGE_TOLERANCE
+                )
             else:
-                in_band = commands[:, axis] < edge + step
+                in_band = (commands[:, axis] < edge + step) & (
+                    commands[:, axis] >= edge - _EDGE_TOLERANCE
+                )
             # Top speed is judged only on the straight-line frontier lane.
             lane = is_frontier if name == "x_hi" else ~is_frontier
             sel = in_band & lane & counts_for_gate
             score = r_ang if axis == _YAW_AXIS else r_lin
             self.edge_sum[name] += float(score[sel].sum())
             self.edge_count[name] += int(sel.sum())
+            if name == "x_hi":
+                window = self._x_hi_window
+                window["reached"] += float(reached_vx[sel].sum())
+                window["commanded"] += float(commands[sel, 0].sum())
+                window["falls"] += int(fell[sel].sum())
 
             if self.edge_count[name] < self.cfg.gate_min_episodes:
                 continue
-            mean = self.edge_sum[name] / self.edge_count[name]
+            count = self.edge_count[name]
+            mean = self.edge_sum[name] / count
             self.edge_score[name] = mean
             self.edge_sum[name], self.edge_count[name] = 0.0, 0
-            if mean >= self.cfg.gate_threshold and self._expand(axis, side):
+            if name == "x_hi":
+                changed = self._decide_x_hi(mean, count)
+            else:
+                changed = mean >= self.cfg.gate_threshold and self._expand(axis, side)
+            if changed:
                 moved.append(name)
         return moved
+
+    def _decide_x_hi(self, score: float, count: int) -> bool:
+        """Open, hold or step back the top speed. True if it moved."""
+        window = self._x_hi_window
+        self.x_hi_ratio = window["reached"] / max(window["commanded"], 1e-6)
+        self.x_hi_falls = window["falls"] / count
+        self._x_hi_window = {"reached": 0.0, "commanded": 0.0, "falls": 0}
+        cfg = self.cfg
+        if score < cfg.gate_retreat_score or self.x_hi_falls > cfg.gate_retreat_fall_frac:
+            return self._retreat_x_hi()
+        if (
+            score >= cfg.gate_threshold
+            and self.x_hi_ratio >= cfg.gate_min_speed_ratio
+            and self.x_hi_falls <= cfg.gate_max_fall_frac
+        ):
+            return self._expand(0, 1)
+        return False
+
+    def _retreat_x_hi(self) -> bool:
+        """Step the top speed back by one step, but not below where it started."""
+        old = float(self.active[0, 1])
+        new = max(old - float(self.steps[0]), self.cfg.x_start[1])
+        self.active[0, 1] = new
+        return new != old
 
     def _expand(self, axis: int, side: int) -> bool:
         """Move one edge out by its step, stopping at the hard limit."""
@@ -315,6 +369,8 @@ class CommandGrid:
         for name in EDGES:
             out[f"gate_{name}"] = self.edge_score[name]
         out["gate_n_x_hi"] = float(self.edge_count["x_hi"])
+        out["gate_x_hi_ratio"] = self.x_hi_ratio
+        out["gate_x_hi_falls"] = self.x_hi_falls
         out["rnn_loss"] = self.last_loss
         mask = self.eligible()
         out["active_bins"] = float(mask.sum())
@@ -329,6 +385,7 @@ class CommandGrid:
             "edge_sum": dict(self.edge_sum),
             "edge_count": dict(self.edge_count),
             "edge_score": dict(self.edge_score),
+            "x_hi_window": dict(self._x_hi_window),
             "rnn": {k: v.cpu() for k, v in self.rnn.state_dict().items()},
             "head": {k: v.cpu() for k, v in self.head.state_dict().items()},
             "optimizer": self.optimizer.state_dict(),
@@ -353,6 +410,8 @@ class CommandGrid:
         self.edge_sum = dict(state["edge_sum"])
         self.edge_count = dict(state["edge_count"])
         self.edge_score = dict(state["edge_score"])
+        if "x_hi_window" in state:
+            self._x_hi_window = dict(state["x_hi_window"])
         self.rnn.load_state_dict(state["rnn"])
         self.head.load_state_dict(state["head"])
         self.optimizer.load_state_dict(state["optimizer"])
