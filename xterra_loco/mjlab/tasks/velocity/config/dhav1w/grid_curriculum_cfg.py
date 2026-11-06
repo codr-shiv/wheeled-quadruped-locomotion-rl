@@ -13,6 +13,7 @@ How to read a run in TensorBoard (``Curriculum/grid/*``):
   frontier_vx     forward speed actually reached on top-speed commands.
   gate_x_hi      latest top-speed tracking score, compared to gate_threshold.
   gate_n_x_hi     episodes collected towards the next x_hi decision.
+And ``Best/*``: speed and falls per measurement, and the best speed so far.
 
 If x_hi stalls:
   - gate_x_hi just under gate_threshold: lower gate_threshold or raise sigma_rel.
@@ -103,6 +104,16 @@ class GridCurriculumCfg:
     # Saved as model_<N>.pt. A checkpoint is about 9 MB, so 20,000 iterations
     # use about 1.8 GB at 100, or 9 GB at 20.
     checkpoint_every_iters: int = 100
+
+    # ---- best policy, saved to <run>/best/ for submission ---------------------
+    # Judged on forward speed actually reached on top-speed commands, on the
+    # same easier terrain as the gates. Mean reward cannot be used: it can drop
+    # as the range opens even while the policy improves.
+    best_window_episodes: int = 512  # top-speed episodes per measurement
+    # Any fall ends a hardware run, so a faster policy that falls more than this
+    # never counts as best. Measured over the window above.
+    best_max_fall_frac: float = 0.10
+    best_min_improvement: float = 0.02  # m/s needed to replace the current best
 
     # ---- environment ---------------------------------------------------------
     # One bin holds for a whole episode [paper]. Every episode also starts from

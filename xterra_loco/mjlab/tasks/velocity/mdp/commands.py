@@ -467,6 +467,8 @@ class XTerraGridVelocityCommand(XTerraVelocityCommand):
         self._vx_sum = z()
         self.frontier_vx = 0.0
         self.frontier_cmd = 0.0
+        self._window = {"episodes": 0, "falls": 0, "moving": 0, "vx": 0.0, "cmd": 0.0}
+        self._finished_window: dict[str, float] | None = None
         self._episode_steps = torch.zeros(
             self.num_envs, dtype=torch.long, device=self.device
         )
@@ -562,17 +564,47 @@ class XTerraGridVelocityCommand(XTerraVelocityCommand):
 
     def _track_frontier_speed(self, ids: torch.Tensor, gate_mask: torch.Tensor) -> None:
         """Smoothed speed reached vs commanded on top-speed episodes, for logging."""
-        scored_steps = self._episode_steps[ids] - self._settle_steps
-        sel = ids[self._is_frontier[ids] & gate_mask & (scored_steps > 0)]
+        frontier = ids[self._is_frontier[ids] & gate_mask]
+        if frontier.numel() == 0:
+            return
+        window = self._window
+        window["episodes"] += frontier.numel()
+        window["falls"] += int(self._env.termination_manager.terminated[frontier].sum())
+
+        scored_steps = self._episode_steps[frontier] - self._settle_steps
+        sel = frontier[scored_steps > 0]
         if sel.numel() == 0:
+            self._close_window_if_full()
             return
         reached = self._vx_sum[sel] / (self._episode_steps[sel] - self._settle_steps)
         commanded = self.vel_command_b[sel, 0]
+        window["moving"] += sel.numel()
+        window["vx"] += float(reached.sum())
+        window["cmd"] += float(commanded.sum())
+        self._close_window_if_full()
         rate = _FRONTIER_LOG_RATE
         if self.frontier_cmd == 0.0:
             rate = 1.0  # first batch: start from the data rather than from zero
         self.frontier_vx += rate * (float(reached.mean()) - self.frontier_vx)
         self.frontier_cmd += rate * (float(commanded.mean()) - self.frontier_cmd)
+
+    def _close_window_if_full(self) -> None:
+        window = self._window
+        if window["episodes"] < self.cfg.grid.best_window_episodes:
+            return
+        moving = max(window["moving"], 1)
+        self._finished_window = {
+            "speed": window["vx"] / moving,
+            "commanded": window["cmd"] / moving,
+            "fall_frac": window["falls"] / window["episodes"],
+            "episodes": window["episodes"],
+        }
+        self._window = {"episodes": 0, "falls": 0, "moving": 0, "vx": 0.0, "cmd": 0.0}
+
+    def take_finished_window(self) -> dict[str, float] | None:
+        """The latest completed speed measurement, once. None if there is none."""
+        finished, self._finished_window = self._finished_window, None
+        return finished
 
     def stats(self) -> dict[str, float]:
         """Everything worth logging about the curriculum."""

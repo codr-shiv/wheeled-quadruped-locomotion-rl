@@ -11,7 +11,10 @@ import torch
 from xterra_loco.mjlab.tasks.velocity.config.dhav1w.grid_curriculum_cfg import (
     GridCurriculumCfg,
 )
-from xterra_loco.mjlab.tasks.velocity.mdp.grid_curriculum import CommandGrid
+from xterra_loco.mjlab.tasks.velocity.mdp.grid_curriculum import (
+    BestPolicyTracker,
+    CommandGrid,
+)
 
 
 def make_grid(**overrides):
@@ -75,8 +78,10 @@ class SamplingTests(unittest.TestCase):
         target = int(grid.eligible().nonzero()[7])
         grid.weights[:] = 0.0
         grid.weights[target] = 1.0
-        commands, _ = grid.sample(200)
-        self.assertTrue((grid.bin_index(commands) == target).all())
+        commands, _ = grid.sample(2000)
+        # Not exactly 1.0: epsilon deliberately keeps every bin reachable.
+        share = (grid.bin_index(commands) == target).float().mean()
+        self.assertGreater(share, 0.98)
 
 
 class ExpansionTests(unittest.TestCase):
@@ -179,6 +184,33 @@ class ModelTests(unittest.TestCase):
                 with torch.inference_mode():
                     self._train(grid, 0.7, rounds=2)
                 self.assertGreater(grid.last_loss, 0.0)
+
+
+class BestPolicyTests(unittest.TestCase):
+    def setUp(self):
+        self.tracker = BestPolicyTracker(max_fall_frac=0.10, min_improvement=0.02)
+
+    def test_first_acceptable_policy_is_best(self):
+        self.assertTrue(self.tracker.consider(1.0, 0.05))
+
+    def test_faster_policy_replaces_best(self):
+        self.tracker.consider(1.0, 0.05)
+        self.assertTrue(self.tracker.consider(1.5, 0.05))
+        self.assertEqual(self.tracker.best_speed, 1.5)
+
+    def test_degrading_policy_keeps_best(self):
+        self.tracker.consider(3.0, 0.05)
+        self.assertFalse(self.tracker.consider(2.0, 0.05))
+        self.assertEqual(self.tracker.best_speed, 3.0)
+
+    def test_fast_policy_that_falls_too_much_is_rejected(self):
+        self.tracker.consider(2.0, 0.05)
+        self.assertFalse(self.tracker.consider(4.0, 0.30))
+        self.assertEqual(self.tracker.best_speed, 2.0)
+
+    def test_noise_sized_gains_do_not_replace_best(self):
+        self.tracker.consider(3.0, 0.05)
+        self.assertFalse(self.tracker.consider(3.01, 0.05))
 
 
 class CheckpointTests(unittest.TestCase):

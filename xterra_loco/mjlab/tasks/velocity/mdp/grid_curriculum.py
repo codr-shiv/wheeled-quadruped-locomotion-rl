@@ -42,6 +42,27 @@ def _detach(state):
     return state.detach()
 
 
+class BestPolicyTracker:
+    """Decides whether a measured policy beats the best one so far."""
+
+    def __init__(self, max_fall_frac: float, min_improvement: float) -> None:
+        self.max_fall_frac = max_fall_frac
+        self.min_improvement = min_improvement
+        self.best_speed: float | None = None
+
+    def consider(self, speed: float, fall_frac: float) -> bool:
+        """True if this measurement is the new best."""
+        if fall_frac > self.max_fall_frac:
+            return False
+        if (
+            self.best_speed is not None
+            and speed < self.best_speed + self.min_improvement
+        ):
+            return False
+        self.best_speed = speed
+        return True
+
+
 class CommandGrid:
     """Bin weights, the active range, and the RNN that predicts bin scores."""
 

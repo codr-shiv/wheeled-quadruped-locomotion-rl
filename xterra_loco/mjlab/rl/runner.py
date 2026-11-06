@@ -24,13 +24,16 @@ Only three things are added on top of the stock runner:
 from __future__ import annotations
 
 import os
+import shutil
 
 import torch
+import yaml
 from rsl_rl.env import VecEnv
 
 from mjlab.rl import MjlabOnPolicyRunner
 
 from xterra_loco.deploy.mjlab_writer import dump_deploy_descriptor
+from xterra_loco.mjlab.tasks.velocity.mdp.grid_curriculum import BestPolicyTracker
 
 # ``scripts/mjlab/train.py --warm_start <ckpt.pt>`` passes the path through this
 # env var. mjlab builds runners as ``runner_cls(env, train_cfg, log_dir,
@@ -56,6 +59,11 @@ _CURRICULUM_PREFIXES = ("_xt_speed",)
 # Checkpoint key for the command grid. It holds whole networks and a per-bin
 # weight vector, which the per-env buffer handling above would drop.
 _GRID_CKPT_KEY = "xt_grid_curriculum"
+
+# <run>/best/ holds the best policy with the params/ that describe it.
+_BEST_DIR = "best"
+_BEST_CKPT = "model_best.pt"
+_BEST_INFO = "best_info.yaml"
 
 
 class XTerraOnPolicyRunner(MjlabOnPolicyRunner):
@@ -83,6 +91,10 @@ class XTerraOnPolicyRunner(MjlabOnPolicyRunner):
             self.logger.grid_summary_every = grid_cfg.print_every_iters
             self.logger.grid_gate_threshold = grid_cfg.gate_threshold
             self.cfg["save_interval"] = grid_cfg.checkpoint_every_iters
+            self._best_tracker = BestPolicyTracker(
+                grid_cfg.best_max_fall_frac, grid_cfg.best_min_improvement
+            )
+            self.logger.iteration_hook = self._check_best_policy
 
         self._deploy_log_dir = log_dir
         _tc = train_cfg if isinstance(train_cfg, dict) else vars(train_cfg)
@@ -113,6 +125,122 @@ class XTerraOnPolicyRunner(MjlabOnPolicyRunner):
             )
         except Exception as e:  # noqa: BLE001
             print(f"[WARN] deploy.yaml not written: {e}")
+
+    # ---------------------------------------------------------- best policy
+    def _check_best_policy(self, it: int) -> None:
+        """Save the policy to ``<run>/best/`` if the latest measurement beats the best."""
+        term = self._grid_command_term()
+        window = None if term is None else term.take_finished_window()
+        if window is None or self._deploy_log_dir is None:
+            return
+        writer = self.logger.writer
+        writer.add_scalar("Best/window_speed", window["speed"], it)
+        writer.add_scalar("Best/window_fall_frac", window["fall_frac"], it)
+        if self._best_tracker.consider(window["speed"], window["fall_frac"]):
+            self._save_best_policy(it, window, qualified=True)
+        if self._best_tracker.best_speed is not None:
+            writer.add_scalar("Best/speed", self._best_tracker.best_speed, it)
+
+    def _save_best_policy(self, it: int, window: dict | None, qualified: bool) -> None:
+        """Write the checkpoint and the yamls describing it, as one unit.
+
+        The layout is what ``scripts/export_final.py`` and the evaluator expect
+        next to a checkpoint, so the best policy exports like any other. The
+        folder is built aside and swapped in, so a crash cannot leave a best
+        policy paired with another policy's deploy.yaml.
+        """
+        run_dir = self._deploy_log_dir
+        best_dir = os.path.join(run_dir, _BEST_DIR)
+        tmp_dir = best_dir + ".tmp"
+        old_dir = best_dir + ".old"
+        shutil.rmtree(tmp_dir, ignore_errors=True)
+        os.makedirs(os.path.join(tmp_dir, "params"))
+
+        self._write_checkpoint(os.path.join(tmp_dir, _BEST_CKPT))
+        dump_deploy_descriptor(
+            self.env.unwrapped,
+            tmp_dir,
+            num_one_step_obs=self._num_one_step_obs(),
+            raw_action_clip=self._raw_action_clip,
+        )
+        for name in ("agent.yaml", "env.yaml"):
+            source = os.path.join(run_dir, "params", name)
+            if os.path.exists(source):
+                shutil.copy2(source, os.path.join(tmp_dir, "params", name))
+
+        grid = self._grid_command_term().grid
+        info = {
+            "iteration": int(it),
+            "qualified": qualified,
+            "speed_mps": None if window is None else float(window["speed"]),
+            "commanded_mps": None if window is None else float(window["commanded"]),
+            "fall_frac": None if window is None else float(window["fall_frac"]),
+            "episodes": None if window is None else int(window["episodes"]),
+            "forward_range_mps": [float(v) for v in grid.active[0].tolist()],
+        }
+        with open(os.path.join(tmp_dir, _BEST_INFO), "w") as f:
+            yaml.safe_dump(info, f, sort_keys=False)
+
+        shutil.rmtree(old_dir, ignore_errors=True)
+        if os.path.isdir(best_dir):
+            os.rename(best_dir, old_dir)
+        os.rename(tmp_dir, best_dir)
+        shutil.rmtree(old_dir, ignore_errors=True)
+        self._describe_best_policy(info)
+        print(f"[BEST] new best policy: {self.logger.best_policy_text}", flush=True)
+
+    def _describe_best_policy(self, info: dict) -> None:
+        if info["speed_mps"] is None:
+            self.logger.best_policy_text = (
+                f"iteration {info['iteration']} (none met the fall limit)"
+            )
+            return
+        self.logger.best_policy_text = (
+            f"{info['speed_mps']:.2f} m/s at iteration {info['iteration']}, "
+            f"falls {info['fall_frac'] * 100:.0f}%"
+        )
+
+    def _restore_best_policy(self, checkpoint_path: str) -> None:
+        """On resume, carry the earlier run's best over, so it can only be beaten."""
+        source = os.path.join(os.path.dirname(checkpoint_path), _BEST_DIR)
+        info_path = os.path.join(source, _BEST_INFO)
+        if not os.path.exists(info_path):
+            return
+        with open(info_path) as f:
+            info = yaml.safe_load(f)
+        if info["qualified"]:
+            self._best_tracker.best_speed = info["speed_mps"]
+        self._describe_best_policy(info)
+        target = os.path.join(self._deploy_log_dir or "", _BEST_DIR)
+        if self._deploy_log_dir and os.path.abspath(source) != os.path.abspath(target):
+            shutil.copytree(source, target, dirs_exist_ok=True)
+        print(f"[BEST] restored: {self.logger.best_policy_text}", flush=True)
+
+    def learn(self, *args, **kwargs) -> None:
+        super().learn(*args, **kwargs)
+        if self._grid_command_term() is None or self._deploy_log_dir is None:
+            return
+        best_dir = os.path.join(self._deploy_log_dir, _BEST_DIR)
+        if not os.path.exists(os.path.join(best_dir, _BEST_CKPT)):
+            # So a finished run always ends with something to export.
+            print(
+                "[BEST] WARNING: no measurement met the fall limit, so best/ holds "
+                "the final policy. Check it before submitting.",
+                flush=True,
+            )
+            self._save_best_policy(
+                self.current_learning_iteration, None, qualified=False
+            )
+        print(
+            f"\n{' BEST POLICY ':=^80}\n"
+            f"  {self.logger.best_policy_text}\n"
+            f"  checkpoint : {os.path.join(best_dir, _BEST_CKPT)}\n"
+            f"  details    : {os.path.join(best_dir, _BEST_INFO)}\n"
+            f"  export     : python scripts/export_final.py "
+            f"{os.path.join(best_dir, _BEST_CKPT)}\n"
+            f"{'=' * 80}",
+            flush=True,
+        )
 
     # ----------------------------------------------------------- warm start
     def warm_start(self, path: str) -> None:
@@ -242,14 +370,17 @@ class XTerraOnPolicyRunner(MjlabOnPolicyRunner):
 
     # ----------------------------------------------------------- checkpoint
     def save(self, path: str, infos=None) -> None:
-        super().save(path, infos)
+        self._write_checkpoint(path, infos)
         self.logger.last_checkpoint = os.path.basename(path)
-        grid_term = self._grid_command_term()
-        if grid_term is not None:
+        if self._grid_command_term() is not None:
             # The command range grows during training, and the file was first
             # written at the starting range. Keep it describing the range the
             # latest checkpoint was trained to.
             self._write_deploy_descriptor()
+
+    def _write_checkpoint(self, path: str, infos=None) -> None:
+        super().save(path, infos)
+        grid_term = self._grid_command_term()
         xt = self._curriculum_state()
         if not xt and grid_term is None:
             return
@@ -281,4 +412,5 @@ class XTerraOnPolicyRunner(MjlabOnPolicyRunner):
             grid_term.grid.load_state_dict(loaded[_GRID_CKPT_KEY])
             grid_term.sync_ranges()
             print(f"[INFO] restored grid curriculum: {grid_term.grid.stats()}")
+            self._restore_best_policy(path)
         return infos

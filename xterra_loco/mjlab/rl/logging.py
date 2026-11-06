@@ -55,6 +55,8 @@ class OrganizedLogger(Logger):
     grid_summary_every = 0
     grid_gate_threshold = 0.0
     last_checkpoint = None
+    best_policy_text = None
+    iteration_hook = None  # called once per iteration, after the policy update
     _previous_edges = None
 
     def _print_grid_summary(self, it, total_it, extras, std_legs, std_wheels) -> None:
@@ -104,6 +106,7 @@ class OrganizedLogger(Logger):
         if std_legs is not None:
             lines.append(f"  action noise      : legs {std_legs:.2f}, wheels {std_wheels:.2f}")
         lines.append(f"  latest checkpoint : {self.last_checkpoint or 'none yet'}")
+        lines.append(f"  best policy       : {self.best_policy_text or 'none yet'}")
         lines.append("=" * 80)
         print("\n".join(lines), flush=True)
 
@@ -285,6 +288,8 @@ class OrganizedLogger(Logger):
             + row("ETA", str(datetime.timedelta(seconds=int(eta))))
         )
         print(s)
+        if self.iteration_hook is not None:
+            self.iteration_hook(it)
         self._print_grid_summary(it, total_it, extras, std_legs, std_wheels)
 
         # ------------------------------- side effects: verbatim upstream --
