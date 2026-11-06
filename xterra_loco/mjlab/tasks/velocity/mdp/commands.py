@@ -10,7 +10,7 @@ with its own observation term, so the HIM obs contract (``command`` first,
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 import torch
 
@@ -20,6 +20,8 @@ from mjlab.tasks.velocity.mdp.velocity_command import (
     UniformVelocityCommand,
     UniformVelocityCommandCfg,
 )
+
+from .grid_curriculum import CommandGrid
 
 if TYPE_CHECKING:
     from mjlab.envs.manager_based_rl_env import ManagerBasedRlEnv
@@ -427,6 +429,124 @@ class XTerraVelocityCommandCfg(UniformVelocityCommandCfg):
 
     def build(self, env: ManagerBasedRlEnv) -> XTerraVelocityCommand:
         return XTerraVelocityCommand(self, env)
+
+
+@dataclass(kw_only=True)
+class XTerraGridVelocityCommandCfg(XTerraVelocityCommandCfg):
+    """Binds :class:`XTerraGridVelocityCommand` to a ``GridCurriculumCfg``."""
+
+    grid: Any = None
+    """The ``GridCurriculumCfg``. Values live in ``config/dhav1w/grid_curriculum_cfg.py``."""
+
+    def build(self, env: ManagerBasedRlEnv) -> XTerraGridVelocityCommand:
+        return XTerraGridVelocityCommand(self, env)
+
+
+class XTerraGridVelocityCommand(XTerraVelocityCommand):
+    """Velocity command drawn from a :class:`.grid_curriculum.CommandGrid`.
+
+    Each episode gets one command, held until it ends. This class also scores
+    how well that command was tracked; ``curriculums.grid_curriculum_update``
+    hands the scores to the grid just before the episode's reset. ``cfg.ranges``
+    always mirrors the grid's active range, so the heading clip and the band
+    metrics in the parent see the current range.
+    """
+
+    cfg: "XTerraGridVelocityCommandCfg"
+
+    def __init__(self, cfg: "XTerraGridVelocityCommandCfg", env: ManagerBasedRlEnv):
+        super().__init__(cfg, env)
+        self.grid = CommandGrid(cfg.grid, device=self.device)
+        z = lambda: torch.zeros(self.num_envs, device=self.device)  # noqa: E731
+        self._score_lin = z()
+        self._score_ang = z()
+        self._episode_steps = torch.zeros(
+            self.num_envs, dtype=torch.long, device=self.device
+        )
+        self._is_frontier = torch.zeros(
+            self.num_envs, dtype=torch.bool, device=self.device
+        )
+        self._settle_steps = int(cfg.grid.settle_s / env.step_dt)
+        self._excluded_columns: list[int] | None = None
+        self.sync_ranges()
+
+    def sync_ranges(self) -> None:
+        """Copy the grid's active range into ``cfg.ranges``."""
+        active = self.grid.active.tolist()
+        self.cfg.ranges.lin_vel_x = tuple(active[0])
+        self.cfg.ranges.lin_vel_y = tuple(active[1])
+        self.cfg.ranges.ang_vel_z = tuple(active[2])
+
+    def _resample_command(self, env_ids: torch.Tensor) -> None:
+        # The parent decides the standing and heading lanes; the velocities it
+        # drew are then replaced by the grid's.
+        super()._resample_command(env_ids)
+        if env_ids.numel() == 0:
+            return
+        commands, is_frontier = self.grid.sample(env_ids.numel())
+        self.vel_command_b[env_ids] = commands
+        self.vel_command_w[env_ids] = commands
+        self._is_frontier[env_ids] = is_frontier
+        self._score_lin[env_ids] = 0.0
+        self._score_ang[env_ids] = 0.0
+        self._episode_steps[env_ids] = 0
+
+    def _update_metrics(self) -> None:
+        super()._update_metrics()
+        # Skip the acceleration from rest, or every fast command scores badly.
+        scoring = self._episode_steps >= self._settle_steps
+        self._episode_steps += 1
+        grid_cfg = self.cfg.grid
+        cmd_xy = self.vel_command_b[:, :2]
+        err_xy = cmd_xy - self.robot.data.root_link_lin_vel_b[:, :2]
+        sigma = (grid_cfg.sigma_rel * torch.norm(cmd_xy, dim=1)).clamp(
+            min=grid_cfg.sigma_min
+        )
+        r_lin = torch.exp(-torch.sum(err_xy**2, dim=1) / sigma**2)
+        cmd_yaw = self.vel_command_b[:, 2]
+        err_yaw = cmd_yaw - self.robot.data.root_link_ang_vel_b[:, 2]
+        sigma = (grid_cfg.sigma_rel * cmd_yaw.abs()).clamp(min=grid_cfg.sigma_min)
+        r_ang = torch.exp(-(err_yaw**2) / sigma**2)
+        self._score_lin += torch.where(scoring, r_lin, torch.zeros_like(r_lin))
+        self._score_ang += torch.where(scoring, r_ang, torch.zeros_like(r_ang))
+
+    def _gate_terrain_mask(self, env_ids: torch.Tensor) -> torch.Tensor:
+        """Which of these envs are on terrain allowed to decide expansion."""
+        terrain = self._env.scene.terrain
+        generator = None if terrain is None else terrain.cfg.terrain_generator
+        if generator is None:
+            return torch.ones(env_ids.numel(), dtype=torch.bool, device=self.device)
+        if self._excluded_columns is None:
+            names = list(generator.sub_terrains.keys())
+            self._excluded_columns = [
+                names.index(n) for n in self.cfg.grid.gate_exclude_terrains if n in names
+            ]
+        ok = terrain.terrain_levels[env_ids] <= self.cfg.grid.gate_max_terrain_row
+        for column in self._excluded_columns:
+            ok &= terrain.terrain_types[env_ids] != column
+        return ok
+
+    def finish_episodes(self, env_ids: torch.Tensor) -> None:
+        """Hand the episodes ending now to the grid. Called before their reset."""
+        # Training starts at randomised episode lengths, so scores from the
+        # first episode length are not comparable.
+        if self._env.common_step_counter < self._env.max_episode_length:
+            return
+        keep = env_ids[~self.is_standing_env[env_ids]]
+        if keep.numel() == 0:
+            return
+        # Dividing by the full scored length means falling early lowers the
+        # score, so no separate survival check is needed.
+        denom = max(int(self._env.max_episode_length) - self._settle_steps, 1)
+        moved = self.grid.observe(
+            self.vel_command_b[keep],
+            (self._score_lin[keep] / denom).clamp(0.0, 1.0),
+            (self._score_ang[keep] / denom).clamp(0.0, 1.0),
+            self._is_frontier[keep],
+            self._gate_terrain_mask(keep),
+        )
+        if moved:
+            self.sync_ranges()
 
 
 def upgrade_twist_command_cfg(env_cfg) -> None:

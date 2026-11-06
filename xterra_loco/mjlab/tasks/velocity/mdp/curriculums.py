@@ -1,4 +1,4 @@
-"""Speed curriculum keyed on terrain difficulty."""
+"""Command curricula: the HACL grid, and the older speed-from-terrain ramp."""
 
 from __future__ import annotations
 
@@ -8,6 +8,25 @@ import torch
 
 if TYPE_CHECKING:
     from mjlab.envs import ManagerBasedRlEnv
+
+
+def grid_curriculum_update(
+    env: "ManagerBasedRlEnv",
+    env_ids: torch.Tensor,
+    command_name: str,
+) -> dict[str, torch.Tensor]:
+    """Feed finished episodes to the command grid, and log its state.
+
+    mjlab runs curriculum terms at the start of a reset, so the episode's scores
+    and its terrain level are still intact here. List this term before
+    ``terrain_levels``, which moves the env to its next row.
+    """
+    term = env.command_manager.get_term(command_name)
+    assert term is not None
+    if isinstance(env_ids, slice):
+        env_ids = torch.arange(env.num_envs, device=env.device)[env_ids]
+    term.finish_episodes(env_ids)
+    return {k: torch.tensor(v) for k, v in term.grid.stats().items()}
 
 
 def speed_from_terrain_level(

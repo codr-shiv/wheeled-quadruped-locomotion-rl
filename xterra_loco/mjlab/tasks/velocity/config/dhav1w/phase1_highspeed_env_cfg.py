@@ -6,9 +6,10 @@ Derives from :func:`.phase1_env_cfg.dhav1w_phase1_env_cfg` and changes four
 things only, so the obs/action/reward contract — and therefore a phase1
 checkpoint's warm start — carries over verbatim:
 
-1. Speed curriculum: ``x_min``/``x_max`` phase1's 0.5/2.0 -> 1.0/3.0 m/s. A
-   campaign cannot raise a ceiling that lives in the env cfg, so this needs its
-   own registration rather than a reweight.
+1. Curriculum: a HACL grid (``grid_curriculum_cfg.py``, the only file to edit
+   when tuning it) decides each episode's command and how far the command range
+   has opened. Terrain levels run alongside it, independently of speed. The
+   tracking and progress rewards derive their ceilings from the grid's limit.
 2. Terrain: phase1's five-column mix with the slope columns at 25 deg,
    ``random_rough`` ramping to 0.10 m and the drop column at 0.20 share. No
    stairs, no discrete obstacles.
@@ -34,6 +35,8 @@ import dataclasses
 import math
 
 from mjlab.envs import ManagerBasedRlEnvCfg
+from mjlab.managers import CurriculumTermCfg
+from mjlab.tasks.velocity import mdp as mjlab_mdp
 from mjlab.terrains import (
     BoxFlatTerrainCfg,
     HfPyramidSlopedTerrainCfg,
@@ -44,24 +47,18 @@ from mjlab.terrains import (
 from xterra_loco.mjlab.terrains import HfDropPlatformTerrainCfg
 from xterra_loco.mjlab.tasks.velocity.mdp.commands import (
     UniformBasePoseCommandCfg,
+    XTerraGridVelocityCommandCfg,
     XTerraVelocityCommandCfg,
 )
+from xterra_loco.mjlab.tasks.velocity.mdp.curriculums import grid_curriculum_update
 
+from .grid_curriculum_cfg import GRID_CURRICULUM
 from .phase1_env_cfg import _PHASE1_DROP_M, dhav1w_phase1_env_cfg
 
 # --- default stance -------------------------------------------------------
 _HIP_ABDUCTION = 0.0
 
 _STANCE_HEIGHT_M = 0.44049  # hip 0.0; 0.43844 at +-0.0175, 0.43689 at 0.03
-
-_EPISODE_LENGTH_S = 14.0
-"""Episode length.
-
-Runway is not the binding constraint at 24 m tiles: the grid is 480 x 120 m, so
-a mid-grid spawn has ~240 m of x before the apron. 14 s buys steady-state time —
-at ~3 m/s^2 the acceleration transient is ~3.3 s, so 76% of the episode is spent
-at speed — and covers ~2.3 tiles of travel.
-"""
 
 # --- terrain --------------------------------------------------------------
 _SLOPE_DEG = 25.0
@@ -152,7 +149,8 @@ _HIGHSPEED_TERRAIN_CFG = TerrainGeneratorCfg(
 def dhav1w_phase1_highspeed_env_cfg(play: bool = False) -> ManagerBasedRlEnvCfg:
     """phase1's recipe with the speed ceiling, terrain and stance opened up."""
     cfg = dhav1w_phase1_env_cfg(play=play)
-    cfg.episode_length_s = _EPISODE_LENGTH_S
+    grid = copy.deepcopy(GRID_CURRICULUM)
+    cfg.episode_length_s = grid.episode_length_s
 
     # ---- payload: phase1's band is INHERITED, not overridden here ----
     # The full band applies from step 0; there is no iteration schedule.
@@ -171,25 +169,28 @@ def dhav1w_phase1_highspeed_env_cfg(play: bool = False) -> ManagerBasedRlEnvCfg:
     # exp(-16) ~ 1e-7 with a gradient of the same order, so only the penalties
     # have slope and standing still wins.
     #
-    # 0.4 = k(0.4) * x_max(1.0), so std stays proportional to the command
-    # instead of saturating. std_min stays 0.1, so slow and standing commands
-    # are judged exactly as tightly as before. KEEP THIS TIED TO x_max: raise
-    # the ceiling without raising these and the kernel saturates, the tracking
-    # gradient vanishes at the top of the box, and standing still wins.
-    for _term, _std_max in (("track_lin_vel_x", 0.4),
-                            ("track_avg_lin_vel_xy", 0.27)):
+    # These derive from the grid's forward limit, so std stays proportional to
+    # the command at every speed the grid can reach. std_min stays 0.1, so slow
+    # and standing commands are judged exactly as tightly as before.
+    for _term, _std_max in (("track_lin_vel_x", grid.track_std_max_x),
+                            ("track_avg_lin_vel_xy", grid.track_avg_std_max)):
         _r = cfg.rewards.get(_term)
         if _r is not None:
-            _r.params = {**_r.params, "std_max": _std_max}
-    # `track_lin_vel_y` and `track_ang_vel_z` keep phase1's 0.25: their ceilings
-    # are unchanged here, and a tight lateral kernel suppresses drift.
+            _r.params = {**_r.params, "k": grid.track_std_k, "std_max": _std_max}
+    # `track_lin_vel_y` and `track_ang_vel_z` keep phase1's 0.25: a tight lateral
+    # kernel suppresses drift.
 
-    # `directional_progress` pays min(progress, max_progress_rate), so phase1's
-    # 2.0 cap leaves the top third of the new box unpaid. Raised to the x
-    # ceiling, 3.0.
+    # `directional_progress` pays min(progress, max_progress_rate), and the linear
+    # x kernel has no gradient past its scale. Both must cover the forward limit.
     _prog = cfg.rewards.get("directional_progress")
     if _prog is not None:
-        _prog.params = {**_prog.params, "max_progress_rate": 3.0}
+        _prog.params = {
+            **_prog.params,
+            "max_progress_rate": grid.max_forward_speed,
+        }
+    _lin = cfg.rewards.get("track_lin_vel_x_lin")
+    if _lin is not None:
+        _lin.params = {**_lin.params, "scale": grid.max_forward_speed}
 
     # ---- default stance ----
     # Hip abduction is inherited from `dhav1w_constants.INIT_STATE` (0.0 on all
@@ -223,27 +224,40 @@ def dhav1w_phase1_highspeed_env_cfg(play: bool = False) -> ManagerBasedRlEnvCfg:
     if play:
         return cfg
 
-    # ---- the command envelope's starting box ----
-    # lin_vel_x is owned by the `speed_levels` curriculum; this only sets the
-    # starting value.
-    twist = cfg.commands["twist"]
-    assert isinstance(twist, XTerraVelocityCommandCfg)
-    twist.ranges.lin_vel_x = (-0.5, 0.5)
-    # 7 s resampling = exactly two command segments per 14 s episode. The cost:
-    # `heading_command=True` means a resample is a new heading as well as a new
-    # speed, and the ~3.3 s acceleration transient leaves only ~3.7 s of settled
-    # top speed per segment. If `max_vx_achieved_mps` and the delivery fraction
-    # fall together, lengthen this first.
-    twist.resampling_time_range = (7.0, 7.0)
+    generator.border_width = grid.terrain_border_m
 
-    # ---- speed curriculum ----
-    # Forward cap runs 0.5 -> 1.0 m/s with the fleet's mean terrain level.
-    # Raise x_max in stages, and raise the `std_max` values above with it or
-    # the tracking kernel saturates at the top of the box.
-    cfg.curriculum["speed_levels"].params = {
-        "command_name": "twist",
-        "x_min": 0.5,
-        "x_max": 1.0,
+    # ---- grid curriculum: the command range and sampling ----
+    # Every value comes from `grid_curriculum_cfg.py`. Resampling is set longer
+    # than the episode, so one bin's command holds for the whole episode.
+    old_twist = cfg.commands["twist"]
+    assert isinstance(old_twist, XTerraVelocityCommandCfg)
+    twist = XTerraGridVelocityCommandCfg(
+        **{f.name: getattr(old_twist, f.name) for f in dataclasses.fields(old_twist)},
+        grid=grid,
+    )
+    twist.resampling_time_range = (grid.episode_length_s + 1.0,) * 2
+    twist.ranges.lin_vel_x = grid.x_start
+    twist.ranges.lin_vel_y = grid.y_start
+    twist.ranges.ang_vel_z = grid.yaw_start
+    twist.rel_standing_envs = grid.standing_frac
+    twist.rel_heading_envs = grid.heading_frac
+    # The frontier lane replaces the at-cap lane; the grid's bins replace the
+    # forward-only lane, which would overwrite the sampled y and yaw.
+    twist.rel_atcap_envs = 0.0
+    twist.rel_forward_envs = 0.0
+    cfg.commands["twist"] = twist
+
+    # Replaces phase1's terms, including its speed-from-terrain ramp.
+    # `grid` must run first: `terrain_levels` moves the env to its next row.
+    cfg.curriculum = {
+        "grid": CurriculumTermCfg(
+            func=grid_curriculum_update,
+            params={"command_name": "twist"},
+        ),
+        "terrain_levels": CurriculumTermCfg(
+            func=mjlab_mdp.terrain_levels_vel,
+            params={"command_name": "twist"},
+        ),
     }
 
     return cfg
