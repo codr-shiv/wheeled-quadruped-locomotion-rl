@@ -77,6 +77,13 @@ class XTerraOnPolicyRunner(MjlabOnPolicyRunner):
 
         self.logger.__class__ = OrganizedLogger
 
+        grid_term = self._grid_command_term()
+        if grid_term is not None:
+            grid_cfg = grid_term.grid.cfg
+            self.logger.grid_summary_every = grid_cfg.print_every_iters
+            self.logger.grid_gate_threshold = grid_cfg.gate_threshold
+            self.cfg["save_interval"] = grid_cfg.checkpoint_every_iters
+
         self._deploy_log_dir = log_dir
         _tc = train_cfg if isinstance(train_cfg, dict) else vars(train_cfg)
         self._raw_action_clip = _tc.get("clip_actions")
@@ -236,6 +243,7 @@ class XTerraOnPolicyRunner(MjlabOnPolicyRunner):
     # ----------------------------------------------------------- checkpoint
     def save(self, path: str, infos=None) -> None:
         super().save(path, infos)
+        self.logger.last_checkpoint = os.path.basename(path)
         grid_term = self._grid_command_term()
         if grid_term is not None:
             # The command range grows during training, and the file was first

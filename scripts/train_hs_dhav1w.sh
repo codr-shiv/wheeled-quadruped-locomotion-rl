@@ -6,9 +6,10 @@
 #   NUM_ENVS=1024 MAX_ITER=25000 scripts/train_hs_dhav1w.sh
 #   scripts/train_hs_dhav1w.sh --seed 7         # extra args pass through
 #
-# Task: xTerra-Mjlab-Velocity-HighSpeed-Dhav1w-Phase1. Forward command ramps
-# 0.5 -> 1.0 m/s via the per-env speed curriculum -- a deliberate starting
-# baseline, not the target. Raise it in stages.
+# Task: xTerra-Mjlab-Velocity-HighSpeed-Dhav1w-Phase1. A grid curriculum opens
+# the forward command range as tracking earns it, up to the limit set in
+# xterra_loco/mjlab/tasks/velocity/config/dhav1w/grid_curriculum_cfg.py. Watch
+# Curriculum/grid/x_hi in TensorBoard.
 #
 # ROLLING tops out at WHEEL_MAX_SPEED 40 rad/s x r 0.086 m = 3.44 m/s, where
 # the wheel's available torque exactly cancels its own losses. That caps the
@@ -29,8 +30,8 @@ DEVICE="${DEVICE:-cuda:0}"
 # the same memory, so an OOM here is intermittent rather than deterministic --
 # drop to 1024 if it bites.
 NUM_ENVS="${NUM_ENVS:-1536}"
-# From scratch, not warm-started: the speed curriculum still has to walk x from
-# 1.0 to 3.0, so this needs far more than phase1's inherited 5000.
+# From scratch, not warm-started: the grid still has to walk x up from 1.0 m/s,
+# so this needs far more than phase1's inherited 5000.
 MAX_ITER="${MAX_ITER:-20000}"
 RUN_NAME="${RUN_NAME:-hs_scratch_$(date +%Y%m%d_%H%M%S)}"
 EXPERIMENT="${EXPERIMENT:-mjlab/dhav1w/highspeed}"

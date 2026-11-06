@@ -26,7 +26,7 @@ def grid_curriculum_update(
     if isinstance(env_ids, slice):
         env_ids = torch.arange(env.num_envs, device=env.device)[env_ids]
     term.finish_episodes(env_ids)
-    return {k: torch.tensor(v) for k, v in term.grid.stats().items()}
+    return {k: torch.tensor(v) for k, v in term.stats().items()}
 
 
 def speed_from_terrain_level(

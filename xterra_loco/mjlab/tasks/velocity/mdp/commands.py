@@ -442,6 +442,10 @@ class XTerraGridVelocityCommandCfg(XTerraVelocityCommandCfg):
         return XTerraGridVelocityCommand(self, env)
 
 
+_FRONTIER_LOG_RATE = 0.05
+"""Smoothing of the logged frontier speed, per batch of finished episodes."""
+
+
 class XTerraGridVelocityCommand(XTerraVelocityCommand):
     """Velocity command drawn from a :class:`.grid_curriculum.CommandGrid`.
 
@@ -460,6 +464,9 @@ class XTerraGridVelocityCommand(XTerraVelocityCommand):
         z = lambda: torch.zeros(self.num_envs, device=self.device)  # noqa: E731
         self._score_lin = z()
         self._score_ang = z()
+        self._vx_sum = z()
+        self.frontier_vx = 0.0
+        self.frontier_cmd = 0.0
         self._episode_steps = torch.zeros(
             self.num_envs, dtype=torch.long, device=self.device
         )
@@ -489,6 +496,7 @@ class XTerraGridVelocityCommand(XTerraVelocityCommand):
         self._is_frontier[env_ids] = is_frontier
         self._score_lin[env_ids] = 0.0
         self._score_ang[env_ids] = 0.0
+        self._vx_sum[env_ids] = 0.0
         self._episode_steps[env_ids] = 0
 
     def _update_metrics(self) -> None:
@@ -509,6 +517,8 @@ class XTerraGridVelocityCommand(XTerraVelocityCommand):
         r_ang = torch.exp(-(err_yaw**2) / sigma**2)
         self._score_lin += torch.where(scoring, r_lin, torch.zeros_like(r_lin))
         self._score_ang += torch.where(scoring, r_ang, torch.zeros_like(r_ang))
+        vx = self.robot.data.root_link_lin_vel_b[:, 0]
+        self._vx_sum += torch.where(scoring, vx, torch.zeros_like(vx))
 
     def _gate_terrain_mask(self, env_ids: torch.Tensor) -> torch.Tensor:
         """Which of these envs are on terrain allowed to decide expansion."""
@@ -538,15 +548,39 @@ class XTerraGridVelocityCommand(XTerraVelocityCommand):
         # Dividing by the full scored length means falling early lowers the
         # score, so no separate survival check is needed.
         denom = max(int(self._env.max_episode_length) - self._settle_steps, 1)
+        gate_mask = self._gate_terrain_mask(keep)
+        self._track_frontier_speed(keep, gate_mask)
         moved = self.grid.observe(
             self.vel_command_b[keep],
             (self._score_lin[keep] / denom).clamp(0.0, 1.0),
             (self._score_ang[keep] / denom).clamp(0.0, 1.0),
             self._is_frontier[keep],
-            self._gate_terrain_mask(keep),
+            gate_mask,
         )
         if moved:
             self.sync_ranges()
+
+    def _track_frontier_speed(self, ids: torch.Tensor, gate_mask: torch.Tensor) -> None:
+        """Smoothed speed reached vs commanded on top-speed episodes, for logging."""
+        scored_steps = self._episode_steps[ids] - self._settle_steps
+        sel = ids[self._is_frontier[ids] & gate_mask & (scored_steps > 0)]
+        if sel.numel() == 0:
+            return
+        reached = self._vx_sum[sel] / (self._episode_steps[sel] - self._settle_steps)
+        commanded = self.vel_command_b[sel, 0]
+        rate = _FRONTIER_LOG_RATE
+        if self.frontier_cmd == 0.0:
+            rate = 1.0  # first batch: start from the data rather than from zero
+        self.frontier_vx += rate * (float(reached.mean()) - self.frontier_vx)
+        self.frontier_cmd += rate * (float(commanded.mean()) - self.frontier_cmd)
+
+    def stats(self) -> dict[str, float]:
+        """Everything worth logging about the curriculum."""
+        return {
+            **self.grid.stats(),
+            "frontier_vx": self.frontier_vx,
+            "frontier_cmd": self.frontier_cmd,
+        }
 
 
 def upgrade_twist_command_cfg(env_cfg) -> None:

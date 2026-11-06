@@ -10,7 +10,8 @@ they are our own starting points.
 
 How to read a run in TensorBoard (``Curriculum/grid/*``):
   x_hi            highest forward command unlocked so far. The main curve.
-  gate_x_hi       latest top-speed tracking score, compared to gate_threshold.
+  frontier_vx     forward speed actually reached on top-speed commands.
+  gate_x_hi      latest top-speed tracking score, compared to gate_threshold.
   gate_n_x_hi     episodes collected towards the next x_hi decision.
 
 If x_hi stalls:
@@ -93,6 +94,13 @@ class GridCurriculumCfg:
     head_hidden: int = 64
     rnn_lr: float = 1e-3
     update_every_episodes: int = 256  # finished episodes per RNN/weight update
+
+    # ---- progress reporting and checkpoints ----------------------------------
+    # Prints a "GRID SUMMARY" block to the console and the training log.
+    print_every_iters: int = 20
+    # Saved as model_<N>.pt. A checkpoint is about 9 MB, so 20,000 iterations
+    # use about 1.8 GB at 100, or 9 GB at 20.
+    checkpoint_every_iters: int = 100
 
     # ---- environment ---------------------------------------------------------
     # One bin holds for a whole episode [paper]. Every episode also starts from

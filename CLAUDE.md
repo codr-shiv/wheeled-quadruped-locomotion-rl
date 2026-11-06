@@ -74,7 +74,7 @@ The registered task `xTerra-Mjlab-Velocity-HighSpeed-Dhav1w-Phase1` is built by 
 |---|---|
 | Change rewards / reward weights | `xterra_loco/mjlab/tasks/velocity/config/dhav1w/phase1_highspeed_env_cfg.py` |
 | Write a new reward term | `xterra_loco/mjlab/tasks/velocity/mdp/rewards.py` |
-| Change speed ceiling or curriculum | `phase1_highspeed_env_cfg.py` → `speed_levels` params; also raise `std_max` for tracking terms |
+| Change speed ceiling or anything about the grid curriculum | `xterra_loco/mjlab/tasks/velocity/config/dhav1w/grid_curriculum_cfg.py` (the only file to edit) |
 | Change terrain | `phase1_highspeed_env_cfg.py` → `_HIGHSPEED_TERRAIN_CFG` |
 | Change PPO hyperparameters or network architecture | `xterra_loco/mjlab/tasks/velocity/config/dhav1w/rl_cfg.py` |
 | Change domain randomization | `xterra_loco/mjlab/tasks/velocity/mdp/domain_randomization.py` |
@@ -107,6 +107,15 @@ An architecture change (layer widths, activations, obs layout, history length) *
 - **Policy is blind.** The actor sees only proprioception (joint encoders + IMU). Privileged info (terrain height maps etc.) can only go to the critic.
 - **Wheel action std cap at 4.0** in `rl_cfg.py` prevents free-entropy runaway: without it, wheel stds climb to 80+ while leg stds stay near 0.7, masking real exploration degradation in the aggregated `Policy/mean_std` TensorBoard curve. Log wheel and leg std groups separately.
 
-## Speed curriculum note
+## Grid curriculum
 
-When raising `x_max` in `speed_levels`, **also raise `std_max`** for `track_lin_vel_x` and `track_avg_lin_vel_xy` proportionally. If `std_max` is left at the phase1 value of 0.25 m/s and `x_max` is 3.0 m/s, the tracking kernel saturates at the top of the command box, the gradient vanishes, and standing still wins.
+The high-speed task uses a HACL grid curriculum ([arXiv 2505.18429v2](https://arxiv.org/abs/2505.18429)). It only chooses commands, so it is independent of the 16-d action and never enters `final.pt`.
+
+- **Tuning:** `config/dhav1w/grid_curriculum_cfg.py`, including how to read a stalled run.
+- **Code:** `mdp/grid_curriculum.py` (`CommandGrid`), `mdp/commands.py` (`XTerraGridVelocityCommand`, one command per episode, scoring), `mdp/curriculums.py` (`grid_curriculum_update`).
+- **Tests:** `python -m unittest tests.test_grid_curriculum`
+- **Watch:** `Curriculum/grid/x_hi` (highest unlocked forward command), `frontier_vx` (speed actually reached) and `gate_x_hi` against `gate_threshold`. `Policy/std_legs` and `Policy/std_wheels` track exploration noise per actuator group.
+- **Console:** a `GRID SUMMARY` block every `print_every_iters`; `grep -A12 "GRID SUMMARY"` the training log to see them all. Checkpoints save every `checkpoint_every_iters`.
+- **Reward coupling:** the tracking `std_max`, `directional_progress.max_progress_rate` and `track_lin_vel_x_lin.scale` all derive from `x_limit`. Without this the tracking kernel saturates at high speed, the gradient vanishes, and standing still wins.
+- **`deploy.yaml`:** `twist_command` is rewritten at each save with the range unlocked so far. When exporting an earlier checkpoint, check it still matches.
+- **Warm start vs resume:** `--warm_start` restarts the grid at its starting range; `--resume true` keeps it.

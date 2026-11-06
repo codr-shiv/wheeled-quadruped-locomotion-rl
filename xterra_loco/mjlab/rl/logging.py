@@ -42,8 +42,70 @@ _EXTRA_GROUPS = (
 )
 
 
+_WHEEL_ACTION_DIMS = (3, 7, 11, 15)
+"""Wheel slots in the interleaved 16-d action (hip, thigh, calf, wheel per leg)."""
+
+_GRID_EDGES = ("x_hi", "x_lo", "y_hi", "y_lo", "yaw_hi", "yaw_lo")
+
+
 class OrganizedLogger(Logger):
     """Upstream Logger with a deterministic, sectioned console block."""
+
+    # Set by the runner when the task uses a grid curriculum. 0 turns it off.
+    grid_summary_every = 0
+    grid_gate_threshold = 0.0
+    last_checkpoint = None
+    _previous_edges = None
+
+    def _print_grid_summary(self, it, total_it, extras, std_legs, std_wheels) -> None:
+        """Print what changed over the last ``grid_summary_every`` iterations."""
+        if not self.grid_summary_every or (it + 1) % self.grid_summary_every:
+            return
+
+        def grid(key: str, fmt: str = ".2f") -> str:
+            value = extras.get(f"Curriculum/grid/{key}")
+            return "n/a" if value is None else format(value, fmt)
+
+        edges = {e: extras.get(f"Curriculum/grid/{e}") for e in _GRID_EDGES}
+        moved = []
+        if self._previous_edges is not None:
+            for name, value in edges.items():
+                old = self._previous_edges.get(name)
+                if value is not None and old is not None and abs(value - old) > 1e-3:
+                    moved.append(f"{name} {old:.2f} -> {value:.2f}")
+        self._previous_edges = edges
+
+        reward = statistics.mean(self.rewbuffer) if self.rewbuffer else float("nan")
+        length = statistics.mean(self.lenbuffer) if self.lenbuffer else float("nan")
+        ends = ", ".join(
+            f"{k.split('/', 1)[1]} {v:.2f}"
+            for k, v in sorted(extras.items())
+            if k.startswith("Episode_Termination/")
+        )
+        terrain = extras.get("Curriculum/terrain_levels/mean")
+        lines = [
+            f"{f' GRID SUMMARY  iteration {it + 1}/{total_it} ':=^80}",
+            f"  forward range     : {grid('x_lo')} to {grid('x_hi')} m/s"
+            f"   (y +-{grid('y_hi')} m/s, yaw +-{grid('yaw_hi')} rad/s)",
+            f"  edges moved       : {', '.join(moved) if moved else 'none'}",
+            f"  top-speed commands: reached {grid('frontier_vx')} of "
+            f"{grid('frontier_cmd')} m/s",
+            f"  x_hi gate         : last score {grid('gate_x_hi')} "
+            f"(needs {self.grid_gate_threshold:.2f}), "
+            f"{grid('gate_n_x_hi', '.0f')} episodes towards next decision",
+            f"  reward / length   : {reward:.2f} / {length:.0f} steps",
+            f"  episode endings   : {ends or 'n/a'}",
+            "  terrain level     : "
+            + ("n/a" if terrain is None else f"{terrain:.2f} mean (rows 0-19)"),
+            f"  RNN               : loss {grid('rnn_loss', '.4f')}, "
+            f"{grid('active_bins', '.0f')} active bins, "
+            f"mean weight {grid('weight_mean')}",
+        ]
+        if std_legs is not None:
+            lines.append(f"  action noise      : legs {std_legs:.2f}, wheels {std_wheels:.2f}")
+        lines.append(f"  latest checkpoint : {self.last_checkpoint or 'none yet'}")
+        lines.append("=" * 80)
+        print("\n".join(lines), flush=True)
 
     def log(
         self,
@@ -110,6 +172,14 @@ class OrganizedLogger(Logger):
         )
         for i, v in enumerate(std_vec.tolist()):
             self.writer.add_scalar(f"Policy/std/dim_{i:02d}", v, it)
+        std_legs, std_wheels = None, None
+        if std_vec.numel() == len(_WHEEL_ACTION_DIMS) * 4:
+            is_wheel = torch.zeros_like(std_vec, dtype=torch.bool)
+            is_wheel[list(_WHEEL_ACTION_DIMS)] = True
+            std_legs = std_vec[~is_wheel].mean().item()
+            std_wheels = std_vec[is_wheel].mean().item()
+            self.writer.add_scalar("Policy/std_legs", std_legs, it)
+            self.writer.add_scalar("Policy/std_wheels", std_wheels, it)
 
         fps = int(collection_size / (collect_time + learn_time))
         self.writer.add_scalar("Perf/total_fps", fps, it)
@@ -215,6 +285,7 @@ class OrganizedLogger(Logger):
             + row("ETA", str(datetime.timedelta(seconds=int(eta))))
         )
         print(s)
+        self._print_grid_summary(it, total_it, extras, std_legs, std_wheels)
 
         # ------------------------------- side effects: verbatim upstream --
         if isinstance(self.writer, LogWriter):
