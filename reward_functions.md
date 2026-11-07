@@ -1,505 +1,284 @@
-# DHAV1W Phase 1 Reward & Penalty Reference Guide
+# DHAV1W TwoFold-Skate Reward & Penalty Reference Guide
 
-This document provides a comprehensive mathematical, code-level, and control-engineering reference for all 25 reward and penalty functions used in **Phase 1** of the DHAV1W wheeled-quadruped policy training ([`xTerra-Mjlab-Velocity-HighSpeed-Dhav1w-Phase1`](file:///mnt/Windows_SSD/Users/sheet/Desktop/AKSHAT/INTER_IIT/xterra_loco/mjlab/tasks/velocity/config/dhav1w/phase1_highspeed_env_cfg.py#L1-L30) and [`xTerra-Mjlab-Velocity-Flat-HInf-Dhav1w-Phase1`](file:///mnt/Windows_SSD/Users/sheet/Desktop/AKSHAT/INTER_IIT/xterra_loco/mjlab/tasks/velocity/config/dhav1w/phase1_env_cfg.py#L349-L355)), updated with the **HACL (History-Aware Curriculum Learning) Grid Architecture** ([`grid_curriculum_cfg.py`](file:///mnt/Windows_SSD/Users/sheet/Desktop/AKSHAT/INTER_IIT/xterra_loco/mjlab/tasks/velocity/config/dhav1w/grid_curriculum_cfg.py)).
+This document provides a comprehensive mathematical, code-level, and control-engineering reference for all active reward and penalty functions used in the **TwoFold-Skate** high-speed task ([`xTerra-Mjlab-Velocity-HighSpeed-Dhav1w-TwoFold-Skate`](file:///mnt/Windows_SSD/Users/sheet/Desktop/AKSHAT/INTER_IIT/xterra_loco/mjlab/tasks/velocity/config/dhav1w/highspeed_twofold_env_cfg.py#L394-L425)).
+
+Updated with the latest team additions:
+- **Diagonal Trotting Stroke Reward** (`diagonal_stroke`, commit [`79afcb6`](file:///mnt/Windows_SSD/Users/sheet/Desktop/AKSHAT/INTER_IIT/xterra_loco/mjlab/tasks/velocity/mdp/skate_rewards.py#L165-L184))
+- **Skate-Practice Lane** (10% moving envs leashed to 3.6–4.5 m/s from Iter 0, commit [`79afcb6`](file:///mnt/Windows_SSD/Users/sheet/Desktop/AKSHAT/INTER_IIT/xterra_loco/mjlab/tasks/velocity/mdp/twofold_commands.py#L127-L140))
+- **Automated Best Policy Checkpointing** (`<run>/best/` runner hook, commit [`79afcb6`](file:///mnt/Windows_SSD/Users/sheet/Desktop/AKSHAT/INTER_IIT/xterra_loco/mjlab/rl/runner.py#L254-L295))
+- **Anti-Stall Speed Unlock** (latched rho >= 0.8 / 60-decision timeout, commit [`61c1a0d`](file:///mnt/Windows_SSD/Users/sheet/Desktop/AKSHAT/INTER_IIT/xterra_loco/mjlab/tasks/velocity/mdp/twofold_curriculum.py#L104-L135))
+- **Recurrent Actor Architecture** (`ACTOR_ARCH=lstm`, commit [`5fafe9b`](file:///mnt/Windows_SSD/Users/sheet/Desktop/AKSHAT/INTER_IIT/scripts/train_hs_dhav1w.sh#L23))
+- **TensorBoard Key Layout Dashboard** (`scripts/tb_dashboard.py`, commit [`ed5ffee`](file:///mnt/Windows_SSD/Users/sheet/Desktop/AKSHAT/INTER_IIT/scripts/tb_dashboard.py))
 
 ---
 
-## 1. System Overview & Conventions
+## 1. System Architecture & Control Flow
 
 ```mermaid
 flowchart TD
-    subgraph CurriculumEngine ["HACL Grid Curriculum Engine (arXiv:2505.18429)"]
-        GridConfig["grid_curriculum_cfg.py\nx_limit = [-2.0, 5.0] m/s\nx_step = 0.25 m/s, gate = 0.50"]
-        Lanes["4 Command Sampling Lanes:\n1. Frontier Lane (30%)\n2. Standing Lane (15%)\n3. Uniform Lane (10%)\n4. GRU Utility Lane (45%)"]
-        GridConfig --> Lanes
+    subgraph CurriculumEngine ["2-Fold+ Curriculum Engine with Skate Lane & Anti-Stall"]
+        Fold1["Fold 1: Banded Velocity Range (twofold_curriculum.py)
+- Cap x: 1.0 -> 6.0 m/s (20% relative, 0.15 m/s floor)
+- Rollover Yaw Cap: w_max(v) <= 3.0 / max(|v|, 0.3)
+- Anti-Stall Unlock: speed past 2.0 m/s unlocks at rho >= 0.8
+  OR after 60 held decisions (~875 iter), latches open!"]
+        Fold2["Fold 2: Command Generator (twofold_commands.py)
+- Accel Ramp: U[1.0, 4.0] m/s²
+- ACS Leash (75%): v_cmd in v_meas ± 1.0 m/s
+- Standing Dash (20%): target in [0.7, 1.0]*cap
+- Skate-Practice Lane (10%): target 3.6-4.5 m/s from Iter 0!
+  Leashed, CoT eased (dip=0.3), isolated from gates"]
+        Fold3["Fold 3: Robustness Level rho (disturbances.py)
+- Payload COM: ±7 cm xy, +14 cm z (mass -1..+12 kg)
+- Lateral Push Burst: 250 N x 0.1 s
+- Robust-First: holds cap_x = 2.0 m/s until unlock!"]
+        Fold1 --> Fold2
+        Fold2 --> Fold3
     end
 
-    subgraph Actuation ["16 DoF Action Space"]
-        LegActions["12 Leg Position Offsets\n(hip, thigh, calf x 4)\nKp=40.0, Kd=1.0"]
-        WheelActions["4 Wheel Velocity Targets\n(rad/s, continuous)\nKp=0.0, Kd=0.5, r=0.086m\nMax roll speed = 3.44 m/s"]
+    subgraph PolicyNetwork ["Actor Architecture (Default: ACTOR_ARCH=lstm)"]
+        Obs["60-d Obs x 6-frame window = 360-d input"]
+        Recurrent["Recurrent Encoder (LSTM / GRU / MLP)
+- LSTM (default): processes 6-frame temporal sequence
+- Sim2sim evaluator automatically reconstructs rnn.* weights"]
+        Heads["16-d Action Output (12 leg pos offsets + 4 wheel vel targets)"]
+        Obs --> Recurrent --> Heads
     end
 
-    subgraph DynamicRewards ["Reward Groups with Dynamic Grid Bounds"]
-        Track["1. Velocity & Progress (+4.1)\nForward, lateral, yaw, EMA speed, progress\nstd_max and progress rate scale with grid x_limit!"]
-        Stab["2. Chassis Stability (-9.55)\nz-velocity, roll/pitch rates, orientation, height"]
-        Act["3. Actuation Effort & Jerk (-0.135)\nTorques, action rate, jerk (smoothness)"]
-        Contact["4. Wheel Ground Contact (-1.012)\nAir dwell, contact cycles, soft landing, GRF"]
-        Idle["5. Posture & Idle Suppression (-1.605)\nHip deviation, nominal pose, zero-command brake"]
+    subgraph SkateRewardsPipeline ["Skate v2 Reward Pipeline (highspeed_twofold_env_cfg.py)"]
+        R_Track["1. Velocity & Position Tracking
+- Exponential forward tracking (std_max=2.4m/s)
+- Segmented progress (capped to cmd)
+- Chamorro position goal & potential-based progress (+0.5)"]
+        R_Skate["2. Bjelonic & Stance Propulsion
+- leg_utility_swing (+0.5, u_bar=0.25)
+- neighbor_swing (-0.5, pair gating)
+- diagonal_stroke (+0.2, trotting pair FL+RR / FR+RL at 3.0->3.6 m/s)
+- stance_leg_push (+0.3, wheel 34->40 rad/s)"]
+        R_Contact["3. Contact, Landings & Slip
+- wheel_air_dwell_speed_gated (relax=0.9)
+- touchdown_slip (-0.05, wheel pre-spin ground match)
+- stall_relax=0.85 on 10cm obstacles"]
+        R_Energy["4. Phased Cost of Transport (DeepSkate)
+- CoT = P_mech / (m g v)
+- Phased dip to 0.3 at 3.4 m/s (always 0.3 for skate lane)"]
+        R_Stab["5. Chassis Stability & Safety
+- ang_vel_xy scaled 1x -> 3x at high speed
+- 70° bad orientation cutoff + -5.0 fall penalty
+- Self-collision contact sensor (-1.0)"]
     end
 
-    Lanes --> Track
-    Actuation --> Act
-    Actuation --> Contact
-    Actuation --> Idle
-    Track & Stab & Act & Contact & Idle --> TotalReward["Total Scalar Reward R_t\n(Calculated at 50 Hz)"]
+    subgraph BestSaver ["Runner Automated Best-Policy Saver (runner.py)"]
+        Monitor["Evaluates every checkpoint:
+rho >= 0.8 AND hi_falls <= 0.08
+Maximizes cap_x (ties broken by fewer falls)"]
+        BestOut["Saves to <run>/best/:
+- model_best.pt
+- deploy.yaml & agent.yaml
+- best_info.yaml"]
+        Monitor --> BestOut
+    end
+
+    Fold3 --> SkateRewardsPipeline
+    Heads --> SkateRewardsPipeline
+    SkateRewardsPipeline --> TotalReward["Total Scalar Reward R_t
+(Evaluated at 50 Hz, dt = 0.02s)"]
+    TotalReward --> Monitor
 ```
-
-### Actuator & Action Space (16 DoF)
-* **Leg Joints (12 DoF):** Position targets $q_{\text{target}}$ relative to nominal default angles.
-  * Defined in [`env_cfgs.POS_ACTION_TERMS`](file:///mnt/Windows_SSD/Users/sheet/Desktop/AKSHAT/INTER_IIT/xterra_loco/mjlab/tasks/velocity/config/dhav1w/env_cfgs.py#L80): `("Pos_FL", "Pos_FR", "Pos_RL", "Pos_RR")`.
-  * Joint grouping: [`env_cfgs.LEG_JOINT_NAMES`](file:///mnt/Windows_SSD/Users/sheet/Desktop/AKSHAT/INTER_IIT/xterra_loco/mjlab/tasks/velocity/config/dhav1w/env_cfgs.py#L69).
-  * Joint order per leg: Hip Abduction/Adduction (`.*_hip_joint`), Thigh Pitch (`.*_thigh_joint`), Calf Pitch (`.*_calf_joint`).
-  * Action scales: `hip=0.125`, `thigh=0.25`, `calf=0.25` in [`dhav1w_constants.DHAV1W_ACTION_SCALE`](file:///mnt/Windows_SSD/Users/sheet/Desktop/AKSHAT/INTER_IIT/xterra_loco/mjlab/assets/dhav1w/dhav1w_constants.py#L181-L185).
-* **Wheel Joints (4 DoF):** Direct continuous wheel angular velocity targets $\dot{q}_{\text{wheel}}$.
-  * Defined in [`env_cfgs.VEL_ACTION_TERMS`](file:///mnt/Windows_SSD/Users/sheet/Desktop/AKSHAT/INTER_IIT/xterra_loco/mjlab/tasks/velocity/config/dhav1w/env_cfgs.py#L81): `("Vel_FL", "Vel_FR", "Vel_RL", "Vel_RR")`.
-  * Joint grouping: [`env_cfgs.WHEEL_JOINT_NAMES`](file:///mnt/Windows_SSD/Users/sheet/Desktop/AKSHAT/INTER_IIT/xterra_loco/mjlab/tasks/velocity/config/dhav1w/env_cfgs.py#L70).
-  * Scale: `5.0` in [`dhav1w_constants.DHAV1W_WHEEL_ACTION_SCALE`](file:///mnt/Windows_SSD/Users/sheet/Desktop/AKSHAT/INTER_IIT/xterra_loco/mjlab/assets/dhav1w/dhav1w_constants.py#L187). Nominal wheel radius $r = 0.086\,\text{m}$. Max rolling speed $= 3.44\,\text{m/s}$.
-
-### Command Space & Grid Sampling (6-D)
-* **Command Generator:** [`XTerraGridVelocityCommandCfg`](file:///mnt/Windows_SSD/Users/sheet/Desktop/AKSHAT/INTER_IIT/xterra_loco/mjlab/tasks/velocity/mdp/commands.py) driven by [`GRID_CURRICULUM`](file:///mnt/Windows_SSD/Users/sheet/Desktop/AKSHAT/INTER_IIT/xterra_loco/mjlab/tasks/velocity/config/dhav1w/grid_curriculum_cfg.py#L148).
-* **Twist Command ($3\text{D}$):** $[v_x^{\text{cmd}}, v_y^{\text{cmd}}, \omega_z^{\text{cmd}}]$ in base frame ($\mathcal{B}$). Spanned across $20 \times 10 \times 20 = 4000$ discrete bins from $[-2.0, 5.0]\,\text{m/s}$ forward.
-* **Base Pose Command ($3\text{D}$):** $[h^{\text{cmd}}, \theta_{\text{pitch}}^{\text{cmd}}, \phi_{\text{roll}}^{\text{cmd}}]$ defining clearance ($h_0 = 0.44049\,\text{m}$) and chassis attitude.
 
 ---
 
-## 2. Master Quick-Reference Table (25 Terms)
+## 2. Master Quick-Reference Table (All 32 Active Terms)
 
-Configured in [`phase1_env_cfg._phase1_rewards()`](file:///mnt/Windows_SSD/Users/sheet/Desktop/AKSHAT/INTER_IIT/xterra_loco/mjlab/tasks/velocity/config/dhav1w/phase1_env_cfg.py#L154-L346) and dynamically scaled by [`grid_curriculum_cfg.py`](file:///mnt/Windows_SSD/Users/sheet/Desktop/AKSHAT/INTER_IIT/xterra_loco/mjlab/tasks/velocity/config/dhav1w/grid_curriculum_cfg.py) in [`phase1_highspeed_env_cfg.py#L174-L193`](file:///mnt/Windows_SSD/Users/sheet/Desktop/AKSHAT/INTER_IIT/xterra_loco/mjlab/tasks/velocity/config/dhav1w/phase1_highspeed_env_cfg.py#L174-L193).
+Configured in [`highspeed_twofold_env_cfg.py`](file:///mnt/Windows_SSD/Users/sheet/Desktop/AKSHAT/INTER_IIT/xterra_loco/mjlab/tasks/velocity/config/dhav1w/highspeed_twofold_env_cfg.py) via `apply_common_fixes()` and `apply_skate()`.
 
-| Category | Term Name | Weight | Code Link | Active Parameters (High-Speed Grid) | Primary Physical Purpose |
+| Category | Term Name | Weight | Source File / Function | Active Parameters (Skate v2) | Primary Physical Purpose |
 | :--- | :--- | :---: | :--- | :--- | :--- |
-| **Tracking** | `track_lin_vel_x` | `+1.0` | [`xr.track_lin_vel_x_percmd_exp`](file:///mnt/Windows_SSD/Users/sheet/Desktop/AKSHAT/INTER_IIT/xterra_loco/mjlab/tasks/velocity/mdp/rewards.py#L402-L428) | $k=0.4, \sigma_{\min}=0.1, \mathbf{\sigma_{\max}=2.0}$ | Adaptive exponential forward tracking (scales with $5.0\,\text{m/s}$ limit) |
-| | `track_lin_vel_x_lin` | `+0.3` | [`xr.track_lin_vel_x_lin`](file:///mnt/Windows_SSD/Users/sheet/Desktop/AKSHAT/INTER_IIT/xterra_loco/mjlab/tasks/velocity/mdp/rewards.py#L690-L715) | $\mathbf{\text{scale}=5.0}$ | Non-vanishing linear gradient across the entire $5\,\text{m/s}$ envelope |
-| | `track_lin_vel_y` | `+1.0` | [`xr.track_lin_vel_y_percmd_exp`](file:///mnt/Windows_SSD/Users/sheet/Desktop/AKSHAT/INTER_IIT/xterra_loco/mjlab/tasks/velocity/mdp/rewards.py#L430-L465) | $k=0.4, \sigma_{\min}=0.1, \sigma_{\max}=0.25$ | Exponential lateral tracking with tight corridor to suppress slide |
-| | `track_lin_vel_y_lin` | `+0.3` | [`xr.track_lin_vel_y_lin`](file:///mnt/Windows_SSD/Users/sheet/Desktop/AKSHAT/INTER_IIT/xterra_loco/mjlab/tasks/velocity/mdp/rewards.py#L733-L754) | $\text{scale}=2.5$ | Linear lateral speed gradient (pulls severe sideways skid to zero) |
-| | `track_avg_lin_vel_xy` | `+0.5` | [`xr.track_avg_lin_vel_xy_percmd_exp`](file:///mnt/Windows_SSD/Users/sheet/Desktop/AKSHAT/INTER_IIT/xterra_loco/mjlab/tasks/velocity/mdp/rewards.py#L314-L349) | $k=0.4, \sigma_{\min}=0.1, \mathbf{\sigma_{\max}=1.35}$ | 1-second EMA horizontal speed tracking (filters stride oscillation) |
-| | `track_ang_vel_z` | `+1.0` | [`xr.track_ang_vel_z_percmd_exp`](file:///mnt/Windows_SSD/Users/sheet/Desktop/AKSHAT/INTER_IIT/xterra_loco/mjlab/tasks/velocity/mdp/rewards.py#L351-L375) | $k=0.4, \sigma_{\min}=0.1, \sigma_{\max}=0.25$ | Exponential yaw rate tracking ($\omega_z$) for heading & skid-steering |
-| | `directional_progress` | `+1.0` | [`gpr.directional_progress`](file:///mnt/Windows_SSD/Users/sheet/Desktop/AKSHAT/INTER_IIT/xterra_loco/mjlab/tasks/velocity/mdp/go2_parity_rewards.py#L920-L1023) | $\mathbf{\text{max\_rate}=5.0}$ | High-water-mark displacement along commanded world heading |
-| **Stability** | `lin_vel_z` | `-2.0` | [`gpr.lin_vel_z_l2`](file:///mnt/Windows_SSD/Users/sheet/Desktop/AKSHAT/INTER_IIT/xterra_loco/mjlab/tasks/velocity/mdp/go2_parity_rewards.py#L112-L129) | — | Suppresses vertical bouncing, porpoising, and wheel hopping ($v_z^2$) |
-| | `ang_vel_xy` | `-0.05` | [`gpr.ang_vel_xy_l2`](file:///mnt/Windows_SSD/Users/sheet/Desktop/AKSHAT/INTER_IIT/xterra_loco/mjlab/tasks/velocity/mdp/go2_parity_rewards.py#L131-L147) | — | Suppresses roll and pitch wobbling ($\omega_x^2 + \omega_y^2$) |
-| | `flat_orientation` | `-2.5` | [`xr.orientation_command_terrain_relative`](file:///mnt/Windows_SSD/Users/sheet/Desktop/AKSHAT/INTER_IIT/xterra_loco/mjlab/tasks/velocity/mdp/rewards.py#L801-L887) | $\text{max\_slope\_deg}=40.0$ | Aligns chassis attitude with commanded roll/pitch & terrain slope |
-| | `base_height` | `-5.0` | [`xr.base_height_command`](file:///mnt/Windows_SSD/Users/sheet/Desktop/AKSHAT/INTER_IIT/xterra_loco/mjlab/tasks/velocity/mdp/rewards.py#L605-L669) | $h^{\text{cmd}}=0.44049\,\text{m}$ | Enforces commanded ground clearance $(z_{\text{base}} - h^{\text{cmd}})^2$ |
-| **Actuation** | `joint_torques` | `-2.0e-5` | [`gpr.joint_torques_l2`](file:///mnt/Windows_SSD/Users/sheet/Desktop/AKSHAT/INTER_IIT/xterra_loco/mjlab/tasks/velocity/mdp/go2_parity_rewards.py#L157-L161) | `LEG_JOINT_NAMES` | Minimizes leg motor torque squared $\sum \tau_{\text{leg}}^2$ ($I^2R$ motor heat) |
-| | `action_rate` | `-0.08` | [`xr.action_rate_l2_term`](file:///mnt/Windows_SSD/Users/sheet/Desktop/AKSHAT/INTER_IIT/xterra_loco/mjlab/tasks/velocity/mdp/rewards.py#L1270-L1292) | `POS_ACTION_TERMS` | First difference on leg position targets $(a_t - a_{t-1})^2$ |
-| | `smoothness` | `-0.04` | [`xr.smoothness_term`](file:///mnt/Windows_SSD/Users/sheet/Desktop/AKSHAT/INTER_IIT/xterra_loco/mjlab/tasks/velocity/mdp/rewards.py#L1294-L1319) | `POS_ACTION_TERMS` | Second difference (jerk) on leg position targets $(a_t - 2a_{t-1} + a_{t-2})^2$ |
-| | `wheel_action_rate` | `-0.01` | [`xr.action_rate_l2_term`](file:///mnt/Windows_SSD/Users/sheet/Desktop/AKSHAT/INTER_IIT/xterra_loco/mjlab/tasks/velocity/mdp/rewards.py#L1270-L1292) | `VEL_ACTION_TERMS` | Rate penalty on wheel velocity commands (decoupled: $8\times$ lower than legs) |
-| | `wheel_action_smoothness` | `-0.005` | [`xr.smoothness_term`](file:///mnt/Windows_SSD/Users/sheet/Desktop/AKSHAT/INTER_IIT/xterra_loco/mjlab/tasks/velocity/mdp/rewards.py#L1294-L1319) | `VEL_ACTION_TERMS` | Second difference (jerk) on wheel velocity commands |
-| **Contacts** | `wheel_air_dwell` | `-1.0` | [`xr.wheel_air_dwell`](file:///mnt/Windows_SSD/Users/sheet/Desktop/AKSHAT/INTER_IIT/xterra_loco/mjlab/tasks/velocity/mdp/rewards.py#L1399-L1474) | $\text{grace}=10\,\text{ms}, \text{ramp}=40\,\text{ms}$ | Penalizes continuous air time $>10\,\text{ms}$ per wheel (anti-3-wheeling) |
-| | `wheel_contact_cycles` | `-0.005` | [`xr.wheel_touchdown_rate`](file:///mnt/Windows_SSD/Users/sheet/Desktop/AKSHAT/INTER_IIT/xterra_loco/mjlab/tasks/velocity/mdp/rewards.py#L1476-L1490) | — | Touchdowns per second (prevents micro-hopping exploit of air dwell) |
-| | `soft_landing` | `-2.0e-3` | [`gpr.soft_landing`](file:///mnt/Windows_SSD/Users/sheet/Desktop/AKSHAT/INTER_IIT/xterra_loco/mjlab/tasks/velocity/mdp/go2_parity_rewards.py#L733-L753) | $\text{cmd\_thresh}=0.12$ | Penalizes peak impact force at the instant of touchdown |
-| | `ground_reaction_force_moving` | `-2.0e-5` | [`xr.ground_reaction_force_when_moving`](file:///mnt/Windows_SSD/Users/sheet/Desktop/AKSHAT/INTER_IIT/xterra_loco/mjlab/tasks/velocity/mdp/rewards.py#L1508-L1557) | $F_{\text{ref}}=100\,\text{N}, \text{excess}=150\,\text{N}$ | Penalizes excess normal force $>100\,\text{N}$ per wheel while moving |
-| **Posture & Idle** | `joint_deviation_hip` | `-0.10` | [`gpr.joint_deviation_l1`](file:///mnt/Windows_SSD/Users/sheet/Desktop/AKSHAT/INTER_IIT/xterra_loco/mjlab/tasks/velocity/mdp/go2_parity_rewards.py#L515-L519) | `.*_hip_joint` | L1 deviation of hip abduction (prevents leg splay in roll plane) |
-| | `joint_pos_penalty` | `-0.50` | [`xr.joint_pos_penalty`](file:///mnt/Windows_SSD/Users/sheet/Desktop/AKSHAT/INTER_IIT/xterra_loco/mjlab/tasks/velocity/mdp/rewards.py#L1364-L1397) | $3\times$ stand scale | L2 leg joint deviation from nominal ($3\times$ heavier when stationary) |
-| | `stand_still` | `-0.5` | [`gpr.stand_still`](file:///mnt/Windows_SSD/Users/sheet/Desktop/AKSHAT/INTER_IIT/xterra_loco/mjlab/tasks/velocity/mdp/go2_parity_rewards.py#L641-L667) | — | Leg position error when commanded and measured stopped |
-| | `no_command_motion` | `-5.0e-3` | [`xr.no_command_base_velocity`](file:///mnt/Windows_SSD/Users/sheet/Desktop/AKSHAT/INTER_IIT/xterra_loco/mjlab/tasks/velocity/mdp/rewards.py#L68-L122) | `WHEEL_JOINT_NAMES` | Quadratic penalty on base velocities and wheel spin during zero-command |
-| | `off_direction` | `-0.5` | [`gpr.off_direction_penalty`](file:///mnt/Windows_SSD/Users/sheet/Desktop/AKSHAT/INTER_IIT/xterra_loco/mjlab/tasks/velocity/mdp/go2_parity_rewards.py#L1188-L1227) | $\text{lateral\_scale}=0.5, \text{dead\_zone}=0.1$ | Penalizes backwards motion or excessive lateral drift in world frame |
+| **Tracking** | `track_lin_vel_x_exp` | `+2.50` | [`xr.track_lin_vel_x_percmd_exp`](file:///mnt/Windows_SSD/Users/sheet/Desktop/AKSHAT/INTER_IIT/xterra_loco/mjlab/tasks/velocity/mdp/rewards.py#L29) | `k=0.4`, `std_max=2.4` | Primary speed tracking. Kernel width stays alive up to 6.0 m/s hard limit. |
+| **Tracking** | `directional_progress` | `+1.50` | [`cfr.directional_progress_segmented`](file:///mnt/Windows_SSD/Users/sheet/Desktop/AKSHAT/INTER_IIT/xterra_loco/mjlab/tasks/velocity/mdp/common_fix_rewards.py#L98) | `cap_to_cmd=True`, `max_rate=6.0` | Segment-aware linear displacement along heading; cannot be gamed by overspeeding. |
+| **Tracking** | `track_lin_vel_x_lin` | `+0.50` | [`cfr.track_lin_vel_x_lin_percmd`](file:///mnt/Windows_SSD/Users/sheet/Desktop/AKSHAT/INTER_IIT/xterra_loco/mjlab/tasks/velocity/mdp/common_fix_rewards.py#L173) | `scale=max(1, |cmd|+1)` | Strong low-speed pull; prevents slow commands from stalling out. |
+| **Tracking** | `track_lin_vel_y_exp` | `+0.50` | [`xr.track_lin_vel_y_percmd_exp`](file:///mnt/Windows_SSD/Users/sheet/Desktop/AKSHAT/INTER_IIT/xterra_loco/mjlab/tasks/velocity/mdp/rewards.py#L42) | `std_max=0.25` | Tight lateral velocity tracking; suppresses lateral chassis drift. |
+| **Tracking** | `track_ang_vel_z_exp` | `+0.50` | [`xr.track_ang_vel_z_percmd_exp`](file:///mnt/Windows_SSD/Users/sheet/Desktop/AKSHAT/INTER_IIT/xterra_loco/mjlab/tasks/velocity/mdp/rewards.py#L55) | `std_max=0.25` | Exponential yaw velocity tracking near nominal heading. |
+| **Tracking** | `track_ang_vel_z_lin` | `+1.00` | [`cfr.track_ang_vel_z_lin`](file:///mnt/Windows_SSD/Users/sheet/Desktop/AKSHAT/INTER_IIT/xterra_loco/mjlab/tasks/velocity/mdp/common_fix_rewards.py#L162) | `scale=1.0` | Linear yaw gradient beyond 0.5 rad/s where exp kernel vanishes. |
+| **Tracking** | `track_avg_lin_vel_xy`| `+0.75` | [`cfr.track_avg_lin_vel_xy_percmd_exp_segmented`](file:///mnt/Windows_SSD/Users/sheet/Desktop/AKSHAT/INTER_IIT/xterra_loco/mjlab/tasks/velocity/mdp/common_fix_rewards.py#L141) | `std_max=1.62` | 1-second rolling EMA speed tracking, reset per resample leg. |
+| **Skate v2** | `leg_utility_swing` | `+0.50` | [`skr.leg_utility_swing`](file:///mnt/Windows_SSD/Users/sheet/Desktop/AKSHAT/INTER_IIT/xterra_loco/mjlab/tasks/velocity/mdp/skate_rewards.py#L106) | `lam_par=0.20`, `u_bar=0.25` | **Bjelonic Stride:** Rewards leg liftoff when reach $u_i < 0.25$; penalizes over-reach ground dragging. |
+| **Skate v2** | `neighbor_swing` | `-0.50` | [`skr.neighbor_swing`](file:///mnt/Windows_SSD/Users/sheet/Desktop/AKSHAT/INTER_IIT/xterra_loco/mjlab/tasks/velocity/mdp/skate_rewards.py#L187) | Pairs: front, rear, left, right | **Bjelonic Gait Rule:** Penalizes adjacent pairs swinging simultaneously (forbids lateral pacing & gallop). |
+| **Skate v2** | `diagonal_stroke` | `+0.20` | [`skr.diagonal_stroke`](file:///mnt/Windows_SSD/Users/sheet/Desktop/AKSHAT/INTER_IIT/xterra_loco/mjlab/tasks/velocity/mdp/skate_rewards.py#L165) | `gate=(3.0, 3.6)` | **Trotting Pair Stroke:** Rewards simultaneous flight of diagonal wheel pair (FL+RR or FR+RL) above 3.0 m/s; partners with neighbor_swing. |
+| **Skate v2** | `stance_leg_push` | `+0.30` | [`skr.stance_leg_push`](file:///mnt/Windows_SSD/Users/sheet/Desktop/AKSHAT/INTER_IIT/xterra_loco/mjlab/tasks/velocity/mdp/skate_rewards.py#L195) | `w_lo=34.0`, `w_hi=40.0 rad/s` | **Stance Stroke:** Rewards backward hub sweep when wheel motor nears saturation ($34 \to 40\text{ rad/s}$). |
+| **Skate v2** | `segment_position_goal`| `+2.00` | [`skr.segment_position_goal`](file:///mnt/Windows_SSD/Users/sheet/Desktop/AKSHAT/INTER_IIT/xterra_loco/mjlab/tasks/velocity/mdp/skate_rewards.py#L250) | `t_r=2.0s`, `sigma=1.0m` | **Chamorro Goal:** Evaluates final position target in the last 2s of a segment; allows slowing down for bumps. |
+| **Skate v2** | `position_progress` | `+0.50` | [`skr.position_progress`](file:///mnt/Windows_SSD/Users/sheet/Desktop/AKSHAT/INTER_IIT/xterra_loco/mjlab/tasks/velocity/mdp/skate_rewards.py#L275) | `clip=2.0 m/s` | Potential-based shaping: $(\|e\|_{t-1} - \|e\|_t)/\Delta t$ provides dense catch-up gradient without shifting optimum. |
+| **Skate v2** | `position_stall` | `-1.00` | [`skr.position_stall`](file:///mnt/Windows_SSD/Users/sheet/Desktop/AKSHAT/INTER_IIT/xterra_loco/mjlab/tasks/velocity/mdp/skate_rewards.py#L289) | `speed_thr=0.1`, `dist_thr=0.5` | **Chamorro Stall:** Penalizes remaining stationary while falling more than 0.5m behind goal. |
+| **Energy** | `cost_of_transport` | `-0.40` | [`skr.cost_of_transport_phased`](file:///mnt/Windows_SSD/Users/sheet/Desktop/AKSHAT/INTER_IIT/xterra_loco/mjlab/tasks/velocity/mdp/skate_rewards.py#L325) | `caps=(3.0, 3.4, 5.0)`, `dip=0.3` | **DeepSkate Phased CoT:** $P_{\text{mech}} / (m g v)$ dips to 0.3 at 3.4 m/s (always 0.3 for skate lane) to allow push exploration. |
+| **Energy** | `joint_torques_l2` | `-2.0e-5` | [`mjlab_mdp.joint_torques_l2`](file:///mnt/Windows_SSD/Users/sheet/Desktop/AKSHAT/INTER_IIT/xterra_loco/mjlab/tasks/velocity/config/dhav1w/phase1_env_cfg.py#L232) | Default asset cfg | Baseline torque regularization; keeps effort reasonable across all 16 joints. |
+| **Energy** | `action_rate_l2` | `-0.02` | [`mjlab_mdp.action_rate_l2`](file:///mnt/Windows_SSD/Users/sheet/Desktop/AKSHAT/INTER_IIT/xterra_loco/mjlab/tasks/velocity/config/dhav1w/phase1_env_cfg.py#L236) | Default asset cfg | Penalizes first-order action derivative $(a_t - a_{t-1})^2$; suppresses high-frequency motor chatter. |
+| **Energy** | `wheel_action_smoothness`| `-0.005`| [`xr.smoothness_term`](file:///mnt/Windows_SSD/Users/sheet/Desktop/AKSHAT/INTER_IIT/xterra_loco/mjlab/tasks/velocity/mdp/rewards.py#L427) | `action_term_names=VEL_ACTION_TERMS` | Penalizes second-order wheel acceleration $(a_t - 2a_{t-1} + a_{t-2})^2$; prevents gear wear. |
+| **Contact** | `wheel_air_dwell` | `-1.00` | [`cfr.wheel_air_dwell_speed_gated`](file:///mnt/Windows_SSD/Users/sheet/Desktop/AKSHAT/INTER_IIT/xterra_loco/mjlab/tasks/velocity/mdp/common_fix_rewards.py#L37) | `gate=(2.5, 3.4)`, `relax=0.9` | Speed-gated airborne dwell penalty. Relaxes by 90% at speed and by 85% when stalled at obstacles. |
+| **Contact** | `wheel_contact_cycles` | `-0.005`| [`cfr.wheel_touchdown_rate_speed_gated`](file:///mnt/Windows_SSD/Users/sheet/Desktop/AKSHAT/INTER_IIT/xterra_loco/mjlab/tasks/velocity/mdp/common_fix_rewards.py#L48) | `relax=0.9` | Penalizes rapid wheel chattering on/off ground. Relaxed at speed to permit push-glide touchdowns. |
+| **Contact** | `touchdown_slip` | `-0.05` | [`skr.touchdown_slip`](file:///mnt/Windows_SSD/Users/sheet/Desktop/AKSHAT/INTER_IIT/xterra_loco/mjlab/tasks/velocity/mdp/skate_rewards.py#L354) | `r=0.086m`, `clip=3.0` | **Landing Slip:** Penalizes $\|\omega r - v_{\text{axle}, x}\|$; forces wheel to pre-spin to ground speed before touchdown! |
+| **Contact** | `ground_reaction_force_moving` | `-0.001` | [`cfr.grf_when_moving_speed_gated`](file:///mnt/Windows_SSD/Users/sheet/Desktop/AKSHAT/INTER_IIT/xterra_loco/mjlab/tasks/velocity/mdp/common_fix_rewards.py#L59) | `relax=0.5` | Limits ground impact peaks $> 180\text{ N}$ while traveling. |
+| **Contact** | `soft_landing` | `-2.0e-3` | [`gpr.soft_landing`](file:///mnt/Windows_SSD/Users/sheet/Desktop/AKSHAT/INTER_IIT/xterra_loco/mjlab/tasks/velocity/mdp/go2_parity_rewards.py#L1126) | `max_force=500.0N` | Penalizes extreme touchdown shock loads on the wheel hubs upon landing. |
+| **Stability** | `ang_vel_xy` | `-0.05` | [`skr.ang_vel_xy_speed_scaled`](file:///mnt/Windows_SSD/Users/sheet/Desktop/AKSHAT/INTER_IIT/xterra_loco/mjlab/tasks/velocity/mdp/skate_rewards.py#L380) | `ramp=(2.0, 5.0)`, `k=3.0` | Roll and pitch angular velocity penalty; scales $\times 1 \to \times 3$ at high speed to eliminate wobbles. |
+| **Stability** | `flat_orientation_l2` | `-0.50` | [`gpr.flat_orientation_l2`](file:///mnt/Windows_SSD/Users/sheet/Desktop/AKSHAT/INTER_IIT/xterra_loco/mjlab/tasks/velocity/mdp/go2_parity_rewards.py#L427) | Default asset cfg | Penalizes chassis pitch and roll deviations relative to gravity vector. |
+| **Stability** | `base_height` | `-15.0` | [`gpr.base_height_target`](file:///mnt/Windows_SSD/Users/sheet/Desktop/AKSHAT/INTER_IIT/xterra_loco/mjlab/tasks/velocity/mdp/go2_parity_rewards.py#L442) | `target=0.44049m`, `max_error=0.3m` | Maintains nominal 0.44m standing clearance; prevents sagging under heavy payloads. |
+| **Stability** | `lin_vel_z_l2` | `-1.00` | [`gpr.lin_vel_z_l2`](file:///mnt/Windows_SSD/Users/sheet/Desktop/AKSHAT/INTER_IIT/xterra_loco/mjlab/tasks/velocity/mdp/go2_parity_rewards.py#L412) | `max_vel=1.0 m/s` | Suppresses vertical chassis bounce $\dot{z}^2$; stabilizes camera and rolling dynamics. |
+| **Safety** | `fall` | `-250.0` | [`envs_mdp.is_terminated`](file:///mnt/Windows_SSD/Users/sheet/Desktop/AKSHAT/INTER_IIT/xterra_loco/mjlab/tasks/velocity/config/dhav1w/highspeed_twofold_env_cfg.py#L151) | $70^{\circ}$ pitch/roll cutoff | Hard termination at $70^{\circ}$ orientation. Penalty $-250 \times 0.02 = -5.0$ per fall. |
+| **Safety** | `self_collision` | `-1.00` | [`cfr.self_collision_count`](file:///mnt/Windows_SSD/Users/sheet/Desktop/AKSHAT/INTER_IIT/xterra_loco/mjlab/tasks/velocity/mdp/common_fix_rewards.py#L301) | `sensor_name=self_contact` | Penalizes leg-vs-leg and wheel-vs-trunk internal collisions. |
+| **Posture** | `joint_deviation_hip` | `-0.40` | [`skr.joint_deviation_speed_gated`](file:///mnt/Windows_SSD/Users/sheet/Desktop/AKSHAT/INTER_IIT/xterra_loco/mjlab/tasks/velocity/mdp/skate_rewards.py#L307) | `relax=0.9`, `gate=(2.5, 3.4)` | **SKATER Swizzle Unlocked:** Rigid -0.4 at standing; relaxes to -0.04 at speed to allow hip swizzles. |
+| **Posture** | `joint_pos_penalty` | `-1.00` | [`cfr.joint_pos_penalty_speed_gated`](file:///mnt/Windows_SSD/Users/sheet/Desktop/AKSHAT/INTER_IIT/xterra_loco/mjlab/tasks/velocity/mdp/common_fix_rewards.py#L70) | `relax=0.8` on moving branch | Keeps standing stance rigid ($\times 3$); relaxes moving branch at speed to permit deep leg extensions. |
+| **Idle** | `no_command_motion` | `-0.10` | [`xr.no_command_motion`](file:///mnt/Windows_SSD/Users/sheet/Desktop/AKSHAT/INTER_IIT/xterra_loco/mjlab/tasks/velocity/mdp/rewards.py#L380) | `max_v=3.0`, `max_w=2.0`, `max_wheel=45` | Clamped zero-command brake; prevents backward crawling when commanded to stand. |
 
 ---
 
-## 3. Command Tracking & Directional Rewards (Positive)
+## 3. Deep Dive: Skate v2 Mechanics
 
-```mermaid
-flowchart LR
-    subgraph SpeedTracking ["Forward Speed Tracking Architecture"]
-        Cmd["Forward Command: vx_cmd\n(from HACL Grid)"]
-        Actual["Actual Base Speed: vx_b"]
-        Err["Error e = (vx_cmd - vx_b)"]
-        
-        Cmd & Actual --> Err
-        Err --> ExpKernel["track_lin_vel_x (w = +1.0)\nR = exp(-e^2 / sigma^2)\nsigma = clip(0.4*|cmd|, 0.1, std_max_x)\nstd_max_x dynamically set to 2.0!"]
-        Err --> LinKernel["track_lin_vel_x_lin (w = +0.3)\nR = clamp(1 - |e|/scale, 0, 1)\nscale dynamically set to 5.0!"]
-        
-        ExpKernel --> Precision["Tight Precision Near Target"]
-        LinKernel --> LongRange["Non-Vanishing Gradient at 5 m/s"]
-    end
+### 3.1 Bjelonic Kinematic Utility & Asynchronous Swings
+Implemented in [`skate_rewards.py#L106-L162`](file:///mnt/Windows_SSD/Users/sheet/Desktop/AKSHAT/INTER_IIT/xterra_loco/mjlab/tasks/velocity/mdp/skate_rewards.py#L106-L162).
+
+The reach envelope is an ellipse around each wheel's reference axle position in the base frame (derived via forward kinematics from nominal stance):
+$$u_i = 1 - \sqrt{\left(\frac{e_{x, i}}{\lambda_{\parallel}}\right)^2 + \left(\frac{e_{y, i}}{\lambda_{\perp}}\right)^2}$$
+Where $\lambda_{\parallel} = 0.20\,\text{m}$ (longitudinal) and $\lambda_{\perp} = 0.10\,\text{m}$ (lateral).
+
+* **Airborne Leg:** Earns $R_{\text{swing}} = \frac{u_{\text{bar}} - u_i}{u_{\text{bar}}}$. When $u < u_{\text{bar}}$ ($0.25$), this pays positive reward to swing forward. If lifted while still in a good propulsion position ($u > u_{\text{bar}}$), it is penalized.
+* **Grounded Leg:** If $u < 0$ (pulled past the reach boundary while still on ground), it is penalized as an anchor drag.
+* **Neighbor Rule (`neighbor_swing`):** Evaluates adjacent pairs `((FL, FR), (RL, RR), (FL, RL), (FR, RR))`. Penalizes having both front, both rear, or both lateral legs airborne simultaneously, forbidding unstable lateral pacing or gallops.
+
+---
+
+### 3.2 Diagonal Trotting Stroke (`diagonal_stroke`)
+Implemented in [`skate_rewards.py#L165-L184`](file:///mnt/Windows_SSD/Users/sheet/Desktop/AKSHAT/INTER_IIT/xterra_loco/mjlab/tasks/velocity/mdp/skate_rewards.py#L165-L184).
+
+While `neighbor_swing` forbids unstable adjacent pairs, `diagonal_stroke` acts as its active, positive counterpart:
+$$\text{diag} = (FL_{\text{air}} \land RR_{\text{air}} \land \neg FR_{\text{air}} \land \neg RL_{\text{air}}) \lor (FR_{\text{air}} \land RL_{\text{air}} \land \neg FL_{\text{air}} \land \neg RR_{\text{air}})$$
+
+$$R_{\text{diag}} = \text{diag} \cdot \left(1.0 - \text{speed\_gate}(v_{\text{cmd}}, 3.0, 3.6)\right)$$
+
+* **Gated Activation ($3.0 \to 3.6\text{ m/s}$):** Zero below $3.0\text{ m/s}$ so the robot never takes unneeded stepping motions at pure rolling speeds.
+* **Speed-Coordinated Trot:** Above $3.6\text{ m/s}$, pays $+0.20$ whenever exactly one diagonal pair is airborne while the other pair propels on the ground. This guides the RL policy to quickly discover the stable, alternating push/recover stride cycle without trial-and-error falling.
+
+---
+
+### 3.3 Stance Leg Sweep Past 3.44 m/s (`stance_leg_push`)
+Implemented in [`skate_rewards.py#L195-L245`](file:///mnt/Windows_SSD/Users/sheet/Desktop/AKSHAT/INTER_IIT/xterra_loco/mjlab/tasks/velocity/mdp/skate_rewards.py#L195-L245).
+
+At pure rolling, wheel speed saturates at $\omega_{\max} = 40.0\,\text{rad/s}$ ($3.44\,\text{m/s}$). To add body speed, the hip and thigh motors sweep the axle backwards relative to the body at velocity $v_{\text{axle}, x}^{\mathcal{B}} < 0$:
+$$v_{\text{body}} = r \cdot \omega_{\text{wheel}} + |v_{\text{axle}, x}^{\mathcal{B}}|$$
+
+The reward selectively gates on each individual wheel:
+$$\text{scale}_i = \text{clamp}\left(\frac{\omega_i - 34.0\,\text{rad/s}}{40.0 - 34.0}, \; 0.0, \; 1.0\right)$$
+Only when a grounded wheel is spinning near its torque limit ($\omega > 34\,\text{rad/s}$) does sweeping the leg backwards earn reward:
+$$R_{\text{push}} = \sum_{i \in \text{grounded}} \text{scale}_i \cdot \min\left(|v_{\text{axle}, x, i}^{\mathcal{B}}|, \; 2.0\,\text{m/s}\right)$$
+
+---
+
+### 3.4 Touchdown Pre-Spin Slip Matching (`touchdown_slip`)
+Implemented in [`skate_rewards.py#L354-L377`](file:///mnt/Windows_SSD/Users/sheet/Desktop/AKSHAT/INTER_IIT/xterra_loco/mjlab/tasks/velocity/mdp/skate_rewards.py#L354-L377).
+
+Above $3.87\,\text{m/s}$ rolling ($45\,\text{rad/s}$), wheel motors cannot provide forward driving torque. If an airborne wheel touches down at zero speed, it acts like a locked brake pad, causing severe shock loads and chassis pitching.
+
+`touchdown_slip` detects first contact and penalizes the discrepancy between wheel rotational surface velocity and ground relative speed:
+$$\text{Slip}_i = |\omega_i \cdot r - v_{\text{axle}, x, i}|$$
+$$R_{\text{slip}} = - w_{\text{slip}} \cdot \sum_{i} \mathbb{I}_{\text{first\_contact}, i} \cdot \frac{\min(\text{Slip}_i, \; 3.0\,\text{m/s})}{\Delta t}$$
+This teaches the policy to **spin the wheel up to match ground speed while still in the air before landing**.
+
+---
+
+### 3.5 Phased Cost of Transport (`cost_of_transport_phased`)
+Implemented in [`skate_rewards.py#L325-L351`](file:///mnt/Windows_SSD/Users/sheet/Desktop/AKSHAT/INTER_IIT/xterra_loco/mjlab/tasks/velocity/mdp/skate_rewards.py#L325-L351).
+
+Cost of Transport measures energy efficiency per meter:
+$$\text{CoT} = \frac{\sum_j |\tau_j \cdot \dot{q}_j|}{m \cdot g \cdot \max(\|v_{xy}\|, 0.5)}$$
+
+* **Curriculum Phasing:** The penalty weight dips from $1.0\times$ down to $0.3\times$ between $3.0\text{--}3.4\text{ m/s}$ so energetic leg pushes are not penalized, and ramps back up to $1.0\times$ by $5.0\text{ m/s}$ to force crouched, low-power glides.
+* **Skate-Practice Lane Exemption:** For environments designated in the skate lane (`is_skate_env = True`), `cost_of_transport_phased` automatically clamps the scale to `dip = 0.3` starting at iteration 0, regardless of the main curriculum `cap_x`.
+
+---
+
+### 3.6 Chamorro Position-Based Obstacle Goal (`segment_position_goal` & `position_progress`)
+Implemented in [`skate_rewards.py#L250-L287`](file:///mnt/Windows_SSD/Users/sheet/Desktop/AKSHAT/INTER_IIT/xterra_loco/mjlab/tasks/velocity/mdp/skate_rewards.py#L250-L287).
+
+Blind robots traversing $10\,\text{cm}$ obstacles must be allowed to decelerate upon curb contact and catch up afterward without getting hammered by an instantaneous velocity tracking penalty.
+
+* **Target Goal**: The commanded velocity is integrated over the 7-second segment to form a dynamic world-frame position target $p_{\text{target}}$.
+* **Potential-Based Shaping (`position_progress`)**:
+  $$\Phi_t = - \|p_{\text{target}, t} - p_{\text{robot}, t}\|$$
+  $$R_{\text{progress}} = \frac{\Phi_t - \Phi_{t-1}}{\Delta t} = \frac{\|e\|_{t-1} - \|e\|_t}{\Delta t}$$
+  Because this is a pure potential difference, it adds dense guidance on every single step without shifting the optimal policy (Ng et al., 1999).
+* **Position Stall (`position_stall`)**: Evaluates $\mathbb{I}_{\|v\| < 0.1} \land \mathbb{I}_{\|v_{\text{cmd}}\| > 0.3} \land \mathbb{I}_{\|e\| > 0.5\,\text{m}}$. Penalizes remaining stationary while trapped behind a step.
+
+---
+
+## 4. Curriculum Engine & Runner Automation
+
+### 4.1 Anti-Stall Speed Unlock (Commit `61c1a0d`)
+Implemented in [`twofold_curriculum.py#L104-L135`](file:///mnt/Windows_SSD/Users/sheet/Desktop/AKSHAT/INTER_IIT/xterra_loco/mjlab/tasks/velocity/mdp/twofold_curriculum.py#L104-L135).
+
+Under the standard `robust_first` protocol, `cap_x` is locked at $2.0\,\text{m/s}$ until $\rho = 1.0$. The **Anti-Stall Unlock** prevents unattended overnight runs from stalling if friction or push disturbances cause $\rho$ to stall near $0.85$:
+$$\text{Speed Unlocked} \iff (\rho \ge \rho_{\text{unlock\_at}}) \;\lor\; (\text{locked\_decisions} \ge \text{lock\_max\_decisions}) \;\lor\; \text{latched}$$
+
+* $\rho_{\text{unlock\_at}} = 0.80$: Speed past $2.0\,\text{m/s}$ unlocks once $\rho \ge 0.80$.
+* $\text{lock\_max\_decisions} = 60$: If held at the lock for 60 consecutive decisions ($\approx 875$ iterations with 4096 envs $\times$ 24 steps), speed automatically unlocks regardless of $\rho$.
+* **Latched State**: Once opened, `speed_unlocked = True` permanently latches.
+
+### 4.2 Skate-Practice Lane (Commit `79afcb6`)
+Implemented in [`twofold_commands.py#L127-L140`](file:///mnt/Windows_SSD/Users/sheet/Desktop/AKSHAT/INTER_IIT/xterra_loco/mjlab/tasks/velocity/mdp/twofold_commands.py#L127-L140).
+
+* **10% Population Share (`skate_frac = 0.10`):** 10% of moving environments receive a straight-line velocity target in $3.6\text{--}4.5\,\text{m/s}$ starting right from **iteration 0**.
+* **ACS Leashed:** The commanded target is leashed so that it leads the robot's actual measured forward velocity by at most $1.0\,\text{m/s}$ ($v_{\text{cmd}} \in [v_{\text{meas}}, v_{\text{meas}} + 1.0]$), preventing command blowout.
+* **Curriculum Isolation:** Marked as probe environments (`is_probe_env = True`). Falls or tracking errors in this lane are **excluded from all curriculum promotion gates**, so early exploratory falls never penalize $\rho$ or hold back `cap_x`.
+* **Telemetry:** The actual forward speed achieved in this lane is tracked and logged directly as `Curriculum/twofold/skate_vx`.
+
+### 4.3 Automated Best Policy Checkpointing (Commit `79afcb6`)
+Implemented in [`xterra_loco/mjlab/rl/runner.py#L254-L295`](file:///mnt/Windows_SSD/Users/sheet/Desktop/AKSHAT/INTER_IIT/xterra_loco/mjlab/rl/runner.py#L254-L295).
+
+Unattended training runs no longer require manually searching through thousands of checkpoints. On every save, the runner checks:
+$$\text{Qualifies} \iff (\rho \ge 0.80) \;\land\; (\text{hi\_falls} \le 0.08)$$
+
+* **Selection Metric:** Checkpoints are ranked by highest forward speed capability `cap_x`, with ties broken by lowest top-speed fall rate (`-hi_falls`).
+* **Artifact Directory (`<run_dir>/best/`):** Automatically copies and updates:
+  - `model_best.pt`: Actor-critic model weights.
+  - `deploy.yaml` & `agent.yaml`: Simulation and deployment configs.
+  - `best_info.yaml`: Checkpoint iteration, `cap_x`, `rho`, `hi_falls`, and tracking error.
+
+### 4.4 Recurrent Actor Architecture (`ACTOR_ARCH=lstm`)
+Implemented in [`scripts/train_hs_dhav1w.sh#L23`](file:///mnt/Windows_SSD/Users/sheet/Desktop/AKSHAT/INTER_IIT/scripts/train_hs_dhav1w.sh#L23) and [`scripts/sim2sim_mujoco_dhav1w.py#L180-L195`](file:///mnt/Windows_SSD/Users/sheet/Desktop/AKSHAT/INTER_IIT/scripts/sim2sim_mujoco_dhav1w.py#L180-L195).
+
+* **Default Architecture**: 1-layer LSTM cell (hidden dimension 128) over a 6-frame observation history ($360\text{-d}$ flattened input).
+* **Evaluator Compatibility**: `sim2sim_mujoco_dhav1w.py` dynamically checks checkpoint keys for `actor.rnn.*` and automatically constructs the matching recurrent encoder for zero-code-change evaluation.
+
+---
+
+## 5. Telemetry & TensorBoard Key Mapping
+
+Monitor your run in TensorBoard (`tensorboard --logdir logs/him_rsl_rl/mjlab/dhav1w/highspeed`) or launch the layout script:
+```bash
+python scripts/tb_dashboard.py --logdir logs/him_rsl_rl/mjlab/dhav1w/highspeed/<RUN_NAME>
 ```
 
-### 3.1 `track_lin_vel_x`
-* **Weight:** `1.0` (in [`phase1_env_cfg.py#L162-L167`](file:///mnt/Windows_SSD/Users/sheet/Desktop/AKSHAT/INTER_IIT/xterra_loco/mjlab/tasks/velocity/config/dhav1w/phase1_env_cfg.py#L162-L167))
-* **Function:** [`xr.track_lin_vel_x_percmd_exp`](file:///mnt/Windows_SSD/Users/sheet/Desktop/AKSHAT/INTER_IIT/xterra_loco/mjlab/tasks/velocity/mdp/rewards.py#L402-L428)
-* **Dynamic Grid Overrides:**
-  In [`phase1_highspeed_env_cfg.py#L174-L179`](file:///mnt/Windows_SSD/Users/sheet/Desktop/AKSHAT/INTER_IIT/xterra_loco/mjlab/tasks/velocity/config/dhav1w/phase1_highspeed_env_cfg.py#L174-L179), parameters derive directly from [`grid_curriculum_cfg.py`](file:///mnt/Windows_SSD/Users/sheet/Desktop/AKSHAT/INTER_IIT/xterra_loco/mjlab/tasks/velocity/config/dhav1w/grid_curriculum_cfg.py#L134-L136):
-  ```python
-  "k": grid.track_std_k,          # 0.4
-  "std_max": grid.track_std_max_x # 0.4 * 5.0 = 2.0 m/s
-  ```
-* **Mathematical Formula:**
-  $$R = \exp\left( - \frac{(v_{x, b}^{\text{cmd}} - v_{x, b})^2}{\sigma_x^2} \right)$$
-  $$\sigma_x = \text{clip}\left( k \cdot |v_{x, b}^{\text{cmd}}|, \sigma_{\min}, \sigma_{\max} \right)$$
-* **Syntax & Mechanics:**
-  Calls [`_percmd_axis_err2`](file:///mnt/Windows_SSD/Users/sheet/Desktop/AKSHAT/INTER_IIT/xterra_loco/mjlab/tasks/velocity/mdp/rewards.py#L377-L400) comparing `env.command_manager.get_command("twist")[:, 0]` against `asset.data.root_link_lin_vel_b[:, 0]`.
-* **Physics & Intuition:**
-  Gaussian tracking kernel with adaptive bandwidth $\sigma_x$. When stopped ($v_x^{\text{cmd}} = 0$), $\sigma_x = 0.1\,\text{m/s}$ (tight zero-speed hold). With HACL opening to $5.0\,\text{m/s}$, $\sigma_x$ expands to $2.0\,\text{m/s}$. A $1.5\,\text{m/s}$ transient error at sprint command gives $\exp(-(1.5/2.0)^2) = \exp(-0.56) \approx 0.57$ (retains healthy gradient, never vanishes).
+| TensorBoard Tag | Expected Healthy Evolution | Failure Indicator |
+| :--- | :--- | :--- |
+| **`Curriculum/twofold/cap_x`** | Steps up: $1.0 \to 2.0$ (holds until unlock) $\to 3.4 \to 6.0\,\text{m/s}$. | Flatlining below $3.4\,\text{m/s}$ after unlock. |
+| **`Curriculum/twofold/rho`** | Climbs $0.0 \to 1.0$ while `cap_x = 2.0 m/s`. | Stalling below 0.80 (check standing drift and low-speed fall rate). |
+| **`Curriculum/twofold/speed_unlocked`** | Switches from $0.0 \to 1.0$ when $\rho \ge 0.80$ or at 60 decisions. | Remains 0.0 past iteration 1000. |
+| **`Curriculum/twofold/skate_vx`** | Rises from $1.5 \to 3.44 \to 4.5\,\text{m/s}$ as leg strokes develop. | Stalling at $3.44\,\text{m/s}$ (wheels saturated without leg sweep). |
+| **`Episode_Reward/diagonal_stroke`** | Rises steadily above $3.0\,\text{m/s}$ as trotting flight rhythm forms. | Remaining zero at speeds $> 3.6\,\text{m/s}$. |
+| **`Episode_Reward/leg_utility_swing`** | Transitions from negative $\to$ positive as legs take purposeful strides. | Remaining deeply negative (indicates premature hopping). |
+| **`Episode_Reward/stance_leg_push`** | Zero below $3.2\,\text{m/s}$; rises steadily above $3.4\,\text{m/s}$. | Zero at $4.0\,\text{m/s}$ (legs not pushing during stance). |
+| **`Episode_Reward/touchdown_slip`** | Starts negative ($-0.5$), trends towards zero (pre-spinning). | Remaining negative (landing wheels slipping on contact). |
+| **`Episode_Reward/cost_of_transport`** | Dips around $3.4\,\text{m/s}$, stabilizes below $0.45$ at $5.0\,\text{m/s}$. | Spiking above $1.0$ at top speed. |
+| **`Curriculum/twofold/hi_falls`** | Stays strictly $< 0.08$ ($8\%$ fall rate limit at high speed). | Exceeding $0.15$ (blocks promotion) or $0.30$ (triggers cap shrink). |
 
 ---
 
-### 3.2 `track_lin_vel_x_lin`
-* **Weight:** `0.3` (in [`phase1_env_cfg.py#L168-L172`](file:///mnt/Windows_SSD/Users/sheet/Desktop/AKSHAT/INTER_IIT/xterra_loco/mjlab/tasks/velocity/config/dhav1w/phase1_env_cfg.py#L168-L172))
-* **Function:** [`xr.track_lin_vel_x_lin`](file:///mnt/Windows_SSD/Users/sheet/Desktop/AKSHAT/INTER_IIT/xterra_loco/mjlab/tasks/velocity/mdp/rewards.py#L690-L715)
-* **Dynamic Grid Overrides:**
-  In [`phase1_highspeed_env_cfg.py#L191-L193`](file:///mnt/Windows_SSD/Users/sheet/Desktop/AKSHAT/INTER_IIT/xterra_loco/mjlab/tasks/velocity/config/dhav1w/phase1_highspeed_env_cfg.py#L191-L193):
-  ```python
-  "scale": grid.max_forward_speed # 5.0 m/s
-  ```
-* **Mathematical Formula:**
-  $$R = \text{clamp}\left( 1.0 - \frac{|v_{x, b}^{\text{cmd}} - v_{x, b}|}{\text{scale}}, 0.0, 1.0 \right)$$
-* **Physics & Intuition:**
-  Linear ramp with constant gradient $\frac{\partial R}{\partial v_x} = \frac{1}{5.0} = 0.2$. Provides continuous pulling force even if the robot starts from complete rest ($0\,\text{m/s}$) with a $5.0\,\text{m/s}$ command.
+## 6. Official Verification & Submission Export
 
----
+Before making a submission commit, verify policy compliance and export:
 
-### 3.3 `track_lin_vel_y` & `track_lin_vel_y_lin`
-* **Weights:** `track_lin_vel_y = 1.0`, `track_lin_vel_y_lin = 0.3` (in [`phase1_env_cfg.py#L173-L183`](file:///mnt/Windows_SSD/Users/sheet/Desktop/AKSHAT/INTER_IIT/xterra_loco/mjlab/tasks/velocity/config/dhav1w/phase1_env_cfg.py#L173-L183))
-* **Functions:** [`xr.track_lin_vel_y_percmd_exp`](file:///mnt/Windows_SSD/Users/sheet/Desktop/AKSHAT/INTER_IIT/xterra_loco/mjlab/tasks/velocity/mdp/rewards.py#L430-L465) & [`xr.track_lin_vel_y_lin`](file:///mnt/Windows_SSD/Users/sheet/Desktop/AKSHAT/INTER_IIT/xterra_loco/mjlab/tasks/velocity/mdp/rewards.py#L733-L754)
-* **Parameters:** Exp: `k=0.4, std_min=0.1, std_max=0.25`; Lin: `scale=2.5`.
-* **Physics & Intuition:**
-  Wheeled robots steer by differential wheel rates (skid steering), not lateral wheel crab-walk. The tight $\sigma_{\max} = 0.25\,\text{m/s}$ and linear clamp at $2.5\,\text{m/s}$ strictly punish sideways drift and centrifugal slide during high-speed forward dashes.
+```bash
+# 1. Run unit test suite (47 tests covering twofold curriculum and skate rewards)
+pytest tests/test_skate_rewards.py tests/test_twofold_curriculum.py
 
----
-
-### 3.4 `track_avg_lin_vel_xy`
-* **Weight:** `0.5` (in [`phase1_env_cfg.py#L185-L190`](file:///mnt/Windows_SSD/Users/sheet/Desktop/AKSHAT/INTER_IIT/xterra_loco/mjlab/tasks/velocity/config/dhav1w/phase1_env_cfg.py#L185-L190))
-* **Function:** [`xr.track_avg_lin_vel_xy_percmd_exp`](file:///mnt/Windows_SSD/Users/sheet/Desktop/AKSHAT/INTER_IIT/xterra_loco/mjlab/tasks/velocity/mdp/rewards.py#L314-L349)
-* **Dynamic Grid Overrides:**
-  In [`phase1_highspeed_env_cfg.py#L174-L179`](file:///mnt/Windows_SSD/Users/sheet/Desktop/AKSHAT/INTER_IIT/xterra_loco/mjlab/tasks/velocity/config/dhav1w/phase1_highspeed_env_cfg.py#L174-L179):
-  ```python
-  "k": grid.track_std_k,          # 0.4
-  "std_max": grid.track_avg_std_max # 2.0 * 0.675 = 1.35 m/s
-  ```
-* **Mathematical Formula:**
-  $$\bar{\mathbf{v}}_{xy, t} = (1 - \alpha) \bar{\mathbf{v}}_{xy, t-1} + \alpha \mathbf{v}_{xy, t}, \quad \alpha = \frac{\Delta t_{\text{policy}}}{\text{window\_s}} = \frac{0.02}{1.0} = 0.02$$
-  $$R = \exp\left( - \left[ \frac{(v_x^{\text{cmd}} - \bar{v}_x)^2}{\sigma_x^2} + \frac{(v_y^{\text{cmd}} - \bar{v}_y)^2}{\sigma_y^2} \right] \right)$$
-* **Physics & Intuition:**
-  Tracks the **1-second exponential moving average (EMA)** of horizontal velocity. Instantaneous wheel contact causes velocity fluctuations; this term rewards sustained cruising speed and penalizes burst-and-coast gait jitter.
-
----
-
-### 3.5 `track_ang_vel_z`
-* **Weight:** `1.0` (in [`phase1_env_cfg.py#L192-L197`](file:///mnt/Windows_SSD/Users/sheet/Desktop/AKSHAT/INTER_IIT/xterra_loco/mjlab/tasks/velocity/config/dhav1w/phase1_env_cfg.py#L192-L197))
-* **Function:** [`xr.track_ang_vel_z_percmd_exp`](file:///mnt/Windows_SSD/Users/sheet/Desktop/AKSHAT/INTER_IIT/xterra_loco/mjlab/tasks/velocity/mdp/rewards.py#L351-L375)
-* **Parameters:** `{"command_name": "twist", "k": 0.4, "std_min": 0.1, "std_max": 0.25}`
-* **Mathematical Formula:**
-  $$R = \exp\left( - \frac{(\omega_{z, b}^{\text{cmd}} - \omega_{z, b})^2}{\sigma_{\omega}^2} \right), \quad \sigma_{\omega} = \text{clip}(k \cdot |\omega_{z, b}^{\text{cmd}}|, 0.1, 0.25)$$
-* **Physics & Intuition:**
-  Yaw rate tracking in $\text{rad/s}$. Evaluates whether differential wheel speeds produce the commanded turning rate without spinning out or rolling over.
-
----
-
-### 3.6 `directional_progress`
-* **Weight:** `1.0` (in [`phase1_env_cfg.py#L315-L323`](file:///mnt/Windows_SSD/Users/sheet/Desktop/AKSHAT/INTER_IIT/xterra_loco/mjlab/tasks/velocity/config/dhav1w/phase1_env_cfg.py#L315-L323))
-* **Function:** [`gpr.directional_progress`](file:///mnt/Windows_SSD/Users/sheet/Desktop/AKSHAT/INTER_IIT/xterra_loco/mjlab/tasks/velocity/mdp/go2_parity_rewards.py#L920-L1023)
-* **Dynamic Grid Overrides:**
-  In [`phase1_highspeed_env_cfg.py#L185-L190`](file:///mnt/Windows_SSD/Users/sheet/Desktop/AKSHAT/INTER_IIT/xterra_loco/mjlab/tasks/velocity/config/dhav1w/phase1_highspeed_env_cfg.py#L185-L190):
-  ```python
-  "max_progress_rate": grid.max_forward_speed # 5.0 m/s
-  ```
-* **Mathematical Formula:**
-  Let $\mathbf{d}_{\mathcal{W}}$ be the active commanded world heading vector (integrated from $\omega_z^{\text{cmd}}$):
-  $$\text{proj}_t = (\mathbf{x}_{\text{base}, t} - \mathbf{x}_{\text{anchor}}) \cdot \mathbf{d}_{\mathcal{W}}$$
-  $$\Delta \text{progress} = \max\left(0, \; \text{proj}_t - \text{high\_water\_mark}_{t-1}\right)$$
-  $$R = \min\left(\frac{\Delta \text{progress}}{\Delta t}, \; \text{max\_progress\_rate}\right)$$
-* **Physics & Intuition:**
-  **Anti-Oscillation High-Water-Mark:** Normal progress rewards ($\mathbf{v} \cdot \mathbf{d}$) can be exploited by rocking back and forth against a wall. The high-water-mark guarantees that the policy earns **zero reward** when retreating or oscillating over already-covered terrain, forcing genuine forward ground coverage up to the full $5.0\,\text{m/s}$ speed limit.
-
----
-
-## 4. Chassis & Body Stability Penalties
-
-```mermaid
-flowchart TD
-    subgraph StabilityPenalties ["Chassis Stability Guards"]
-        vz["lin_vel_z (w = -2.0)\nP = vz^2\nPenalizes bouncing"]
-        wxy["ang_vel_xy (w = -0.05)\nP = wx^2 + wy^2\nPenalizes pitch/roll rock"]
-        ori["flat_orientation (w = -2.5)\nP = ||g_xy - g_xy_cmd||^2\nKeeps torso parallel to terrain"]
-        h["base_height (w = -5.0)\nP = (z_base - h_cmd)^2\nForces 0.44m clearance"]
-    end
+# 2. Export TorchScript model to submission/final.pt directly from automated best run:
+python scripts/export_final.py \
+    --checkpoint logs/him_rsl_rl/mjlab/dhav1w/highspeed/<RUN_NAME>/best/model_best.pt \
+    --check submission/final.pt
 ```
-
-### 4.1 `lin_vel_z`
-* **Weight:** `-2.0` (in [`phase1_env_cfg.py#L199`](file:///mnt/Windows_SSD/Users/sheet/Desktop/AKSHAT/INTER_IIT/xterra_loco/mjlab/tasks/velocity/config/dhav1w/phase1_env_cfg.py#L199))
-* **Function:** [`gpr.lin_vel_z_l2`](file:///mnt/Windows_SSD/Users/sheet/Desktop/AKSHAT/INTER_IIT/xterra_loco/mjlab/tasks/velocity/mdp/go2_parity_rewards.py#L112-L129)
-* **Mathematical Formula:**
-  $$P = v_{z, b}^2$$
-* **Physics & Intuition:**
-  Penalizes vertical chassis oscillation. Suppresses wheel hopping, pogo-stick bouncing, and porpoising at speed.
-
----
-
-### 4.2 `ang_vel_xy`
-* **Weight:** `-0.05` (in [`phase1_env_cfg.py#L200`](file:///mnt/Windows_SSD/Users/sheet/Desktop/AKSHAT/INTER_IIT/xterra_loco/mjlab/tasks/velocity/config/dhav1w/phase1_env_cfg.py#L200))
-* **Function:** [`gpr.ang_vel_xy_l2`](file:///mnt/Windows_SSD/Users/sheet/Desktop/AKSHAT/INTER_IIT/xterra_loco/mjlab/tasks/velocity/mdp/go2_parity_rewards.py#L131-L147)
-* **Mathematical Formula:**
-  $$P = \omega_{x, b}^2 + \omega_{y, b}^2$$
-* **Physics & Intuition:**
-  Penalizes roll rate $\omega_x$ and pitch rate $\omega_y$. Keeps the body level and prevents nose-diving during aggressive acceleration.
-
----
-
-### 4.3 `flat_orientation`
-* **Weight:** `-2.5` (in [`phase1_env_cfg.py#L201-L209`](file:///mnt/Windows_SSD/Users/sheet/Desktop/AKSHAT/INTER_IIT/xterra_loco/mjlab/tasks/velocity/config/dhav1w/phase1_env_cfg.py#L201-L209))
-* **Function:** [`xr.orientation_command_terrain_relative`](file:///mnt/Windows_SSD/Users/sheet/Desktop/AKSHAT/INTER_IIT/xterra_loco/mjlab/tasks/velocity/mdp/rewards.py#L801-L887)
-* **Parameters:** `{"command_name": "base_pose", "sensor_names": (), "max_slope_deg": 40.0}`
-* **Mathematical Formula:**
-  Let $\mathbf{g}_b = \mathbf{R}_b^T \hat{\mathbf{n}}_{\text{terrain}}$ be projected gravity relative to the terrain plane:
-  $$P = \| \mathbf{g}_{b, xy} - \mathbf{g}_{b, xy}^{\text{cmd}} \|^2$$
-* **Physics & Intuition:**
-  On flat ground ($\hat{\mathbf{n}} = [0,0,-1]^T$), forces the chassis to remain horizontal ($g_{x,b} \approx 0, g_{y,b} \approx 0$). On slopes up to $40^\circ$, it commands the robot to align its pitch with the terrain slope rather than remaining level with world gravity.
-
----
-
-### 4.4 `base_height`
-* **Weight:** `-5.0` (in [`phase1_env_cfg.py#L210-L217`](file:///mnt/Windows_SSD/Users/sheet/Desktop/AKSHAT/INTER_IIT/xterra_loco/mjlab/tasks/velocity/config/dhav1w/phase1_env_cfg.py#L210-L217))
-* **Function:** [`xr.base_height_command`](file:///mnt/Windows_SSD/Users/sheet/Desktop/AKSHAT/INTER_IIT/xterra_loco/mjlab/tasks/velocity/mdp/rewards.py#L605-L669)
-* **Parameters:** `{"command_name": "base_pose", "height_sensor_name": None}`
-* **Mathematical Formula:**
-  $$P = (z_{\text{base}} - h^{\text{cmd}})^2, \quad h^{\text{cmd}} = 0.44049\,\text{m}$$
-* **Physics & Intuition:**
-  Heavily weighted quadratic penalty ($w = -5.0$). Enforces nominal standing clearance ($0.44\,\text{m}$). Prevents the chassis from dragging on the floor or bottoming out under payload.
-
----
-
-## 5. Actuation Effort & Action Smoothness Penalties
-
-```mermaid
-flowchart LR
-    subgraph SmoothnessDecoupling ["Leg vs Wheel Penalty Decoupling"]
-        direction TB
-        LegAction["Leg Position Actions (Pos_FL..RR)\nRate Weight: -0.08\nJerk Weight: -0.04\nHeavy penalty suppresses leg chatter"]
-        WheelAction["Wheel Velocity Actions (Vel_FL..RR)\nRate Weight: -0.01  (8x lighter!)\nJerk Weight: -0.005 (8x lighter!)\nLight penalty allows rapid acceleration to 5 m/s"]
-    end
-```
-
-### 5.1 `joint_torques`
-* **Weight:** `-2.0e-5` (in [`phase1_env_cfg.py#L219-L223`](file:///mnt/Windows_SSD/Users/sheet/Desktop/AKSHAT/INTER_IIT/xterra_loco/mjlab/tasks/velocity/config/dhav1w/phase1_env_cfg.py#L219-L223))
-* **Function:** [`gpr.joint_torques_l2`](file:///mnt/Windows_SSD/Users/sheet/Desktop/AKSHAT/INTER_IIT/xterra_loco/mjlab/tasks/velocity/mdp/go2_parity_rewards.py#L157-L161)
-* **Mathematical Formula:**
-  $$P = \sum_{i \in \text{legs}} \tau_i^2$$
-* **Physics & Intuition:**
-  Applies strictly to the 12 position-controlled leg joints. Minimizes motor $I^2R$ resistive heating and reduces Cost of Transport (COT).
-
----
-
-### 5.2 `action_rate` & `smoothness` (Leg Position Targets)
-* **Weights:** `action_rate = -0.08`, `smoothness = -0.04` (in [`phase1_env_cfg.py#L225-L234`](file:///mnt/Windows_SSD/Users/sheet/Desktop/AKSHAT/INTER_IIT/xterra_loco/mjlab/tasks/velocity/config/dhav1w/phase1_env_cfg.py#L225-L234))
-* **Functions:** [`xr.action_rate_l2_term`](file:///mnt/Windows_SSD/Users/sheet/Desktop/AKSHAT/INTER_IIT/xterra_loco/mjlab/tasks/velocity/mdp/rewards.py#L1270-L1292) & [`xr.smoothness_term`](file:///mnt/Windows_SSD/Users/sheet/Desktop/AKSHAT/INTER_IIT/xterra_loco/mjlab/tasks/velocity/mdp/rewards.py#L1294-L1319)
-* **Mathematical Formulas:**
-  $$P_{\text{rate}} = \sum_{j \in \text{legs}} (a_{j, t} - a_{j, t-1})^2$$
-  $$P_{\text{smooth}} = \sum_{j \in \text{legs}} (a_{j, t} - 2a_{j, t-1} + a_{j, t-2})^2$$
-* **Physics & Intuition:**
-  First difference ($P_{\text{rate}}$) bounds command velocity. Second difference ($P_{\text{smooth}}$) bounds **jerk**. High jerk creates mechanical resonance and destroys physical gear teeth.
-
----
-
-### 5.3 `wheel_action_rate` & `wheel_action_smoothness` (Wheel Velocity Targets)
-* **Weights:** `wheel_action_rate = -0.01`, `wheel_action_smoothness = -0.005` (in [`phase1_env_cfg.py#L235-L244`](file:///mnt/Windows_SSD/Users/sheet/Desktop/AKSHAT/INTER_IIT/xterra_loco/mjlab/tasks/velocity/config/dhav1w/phase1_env_cfg.py#L235-L244))
-* **Functions:** [`xr.action_rate_l2_term`](file:///mnt/Windows_SSD/Users/sheet/Desktop/AKSHAT/INTER_IIT/xterra_loco/mjlab/tasks/velocity/mdp/rewards.py#L1270-L1292) & [`xr.smoothness_term`](file:///mnt/Windows_SSD/Users/sheet/Desktop/AKSHAT/INTER_IIT/xterra_loco/mjlab/tasks/velocity/mdp/rewards.py#L1294-L1319)
-* **Physics & Intuition:**
-  **Critical Decoupling:** Notice that wheel action rate is **$8\times$ lower** than leg rate. Wheels are direct velocity-controlled actuators that must ramp from $0 \to 40\,\text{rad/s}$ rapidly to accelerate. Penalizing wheel action rate heavily cripples forward sprint capability.
-
----
-
-## 6. Wheel Contact Dynamics & Ground Reaction Penalties
-
-```mermaid
-sequenceDiagram
-    autonumber
-    participant Wheel as Wheel Kinematics
-    participant AirDwell as wheel_air_dwell (-1.0)
-    participant Touchdown as wheel_contact_cycles (-0.005)
-    participant SoftLanding as soft_landing (-2e-3)
-    
-    Wheel->>Wheel: Wheel lifts off ground
-    Note over AirDwell: 0 - 10ms: Grace window (No Penalty)
-    Note over AirDwell: 10 - 50ms: Penalty ramps 0 -> 1.0
-    Wheel->>Wheel: Wheel touches down
-    Touchdown->>Touchdown: Penalty charged on touchdown event
-    SoftLanding->>SoftLanding: Penalty charged on peak impact force F_contact
-```
-
-### 6.1 `wheel_air_dwell`
-* **Weight:** `-1.0` (in [`phase1_env_cfg.py#L245-L257`](file:///mnt/Windows_SSD/Users/sheet/Desktop/AKSHAT/INTER_IIT/xterra_loco/mjlab/tasks/velocity/config/dhav1w/phase1_env_cfg.py#L245-L257))
-* **Function:** [`xr.wheel_air_dwell`](file:///mnt/Windows_SSD/Users/sheet/Desktop/AKSHAT/INTER_IIT/xterra_loco/mjlab/tasks/velocity/mdp/rewards.py#L1399-L1474)
-* **Parameters:** `grace=0.01, ramp=0.04, relax_max=0.5, vy_ref=0.7, wz_ref=2.0`
-* **Mathematical Formula:**
-  For each wheel $i$ with continuous airborne time $t_{\text{air}, i}$:
-  $$\text{dwell}_i = \text{clamp}\left( \frac{t_{\text{air}, i} - t_{\text{grace}}}{t_{\text{ramp}}}, 0.0, 1.0 \right)$$
-  $$P = \frac{1}{4} \sum_{i=1}^4 \text{dwell}_i \cdot (1.0 - \text{relaxation})$$
-  $$\text{relaxation} = \text{relax\_max} \cdot \text{clamp}\left( \frac{|v_y^{\text{cmd}}|}{v_{y, \text{ref}}} + \frac{|\omega_z^{\text{cmd}}|}{\omega_{z, \text{ref}}}, 0.0, 1.0 \right)$$
-* **Physics & Intuition:**
-  **Anti-Three-Wheeling Guarantee:** Wheeled quadrupeds often find an asymmetrical local optimum where they lift one leg into the air and drive on three wheels. This term begins charging after $10\,\text{ms}$ in the air and reaches full penalty at $50\,\text{ms}$. When cornering or turning, `relaxation` halves the penalty to permit legitimate inside/outside wheel unloading.
-* **Stalling near 3.44 m/s Note:** If the policy stalls near the $3.44\,\text{m/s}$ rolling ceiling, it needs to gallop or stride with its legs. If `wheel_air_dwell` penalty is too heavy, it prevents the robot from lifting its wheels for active leg bounds! Tuning this balance is key to breaking $5.0\,\text{m/s}$.
-
----
-
-### 6.2 `wheel_contact_cycles`
-* **Weight:** `-0.005` (in [`phase1_env_cfg.py#L258-L262`](file:///mnt/Windows_SSD/Users/sheet/Desktop/AKSHAT/INTER_IIT/xterra_loco/mjlab/tasks/velocity/config/dhav1w/phase1_env_cfg.py#L258-L262))
-* **Function:** [`xr.wheel_touchdown_rate`](file:///mnt/Windows_SSD/Users/sheet/Desktop/AKSHAT/INTER_IIT/xterra_loco/mjlab/tasks/velocity/mdp/rewards.py#L1476-L1490)
-* **Mathematical Formula:**
-  $$P = \frac{\sum_{i=1}^4 \mathbb{I}_{\text{first\_contact}, i}}{\Delta t_{\text{policy}}}$$
-* **Physics & Intuition:**
-  **Anti-Microhopping Exploit:** Policies can bypass `wheel_air_dwell` by tapping the wheel to the ground for 1 ms every 9 ms (before the 10 ms grace timer expires). By penalizing touchdown events per second, this term makes micro-hopping and high-frequency leg chatter economically unprofitable.
-
----
-
-### 6.3 `soft_landing`
-* **Weight:** `-2.0e-3` (in [`phase1_env_cfg.py#L264-L272`](file:///mnt/Windows_SSD/Users/sheet/Desktop/AKSHAT/INTER_IIT/xterra_loco/mjlab/tasks/velocity/config/dhav1w/phase1_env_cfg.py#L264-L272))
-* **Function:** [`gpr.soft_landing`](file:///mnt/Windows_SSD/Users/sheet/Desktop/AKSHAT/INTER_IIT/xterra_loco/mjlab/tasks/velocity/mdp/go2_parity_rewards.py#L733-L753)
-* **Mathematical Formula:**
-  $$P = \sum_{i=1}^4 \left( \mathbb{I}_{\text{first\_contact}, i} \cdot \|\mathbf{F}_{\text{contact}, i}\| \right) \cdot \mathbb{I}_{\|\mathbf{v}^{\text{cmd}}\| > 0.12}$$
-* **Physics & Intuition:**
-  Penalizes peak impact force at the exact step of ground contact. Encourages compliant leg retraction and soft wheel placement.
-
----
-
-### 6.4 `ground_reaction_force_moving`
-* **Weight:** `-2.0e-5` (in [`phase1_env_cfg.py#L335-L345`](file:///mnt/Windows_SSD/Users/sheet/Desktop/AKSHAT/INTER_IIT/xterra_loco/mjlab/tasks/velocity/config/dhav1w/phase1_env_cfg.py#L335-L345))
-* **Function:** [`xr.ground_reaction_force_when_moving`](file:///mnt/Windows_SSD/Users/sheet/Desktop/AKSHAT/INTER_IIT/xterra_loco/mjlab/tasks/velocity/mdp/rewards.py#L1508-L1557)
-* **Parameters:** `reference_force = 100.0, max_excess = 150.0`
-* **Mathematical Formula:**
-  $$\text{excess}_i = \text{clamp}\left( \|\mathbf{F}_i\| - F_{\text{ref}}, \; 0.0, \; \text{max\_excess} \right)$$
-  $$P = \left( \sum_{i=1}^4 \text{excess}_i^2 \right) \cdot \mathbb{I}_{\|\mathbf{v}^{\text{cmd}}\| > 0.1}$$
-* **Physics & Intuition:**
-  **Excess Force vs Raw Force:** Four wheels supporting robot mass $mg \approx 225\,\text{N}$ ($+10\,\text{kg}$ payload $\approx 330\,\text{N}$) each carry $\approx 80\,\text{N}$. Penalizing raw contact force penalizes the robot merely for standing up. Setting $F_{\text{ref}} = 100\,\text{N}$ gives **zero penalty** for normal weight support, penalizing only violent curb impacts or suspension bottoming.
-
----
-
-## 7. Stance Posture & Idle Motion Suppression
-
-```mermaid
-stateDiagram-v2
-    [*] --> MovingState: ||cmd|| > 0.1 m/s
-    MovingState --> MovingState: Normal locomotion\n(joint_pos_penalty weight = 1.0x)
-    
-    MovingState --> IdleState: ||cmd|| <= 0.1 m/s
-    state IdleState {
-        [*] --> Braking
-        Braking --> DeadStop: no_command_motion (-5e-3) forces base & wheel spin to 0
-        DeadStop --> LockedPose: stand_still (-0.5) & joint_pos_penalty (3.0x weight) lock nominal stand
-    }
-    IdleState --> MovingState: ||cmd|| > 0.1 m/s
-```
-
-### 7.1 `joint_deviation_hip`
-* **Weight:** `-0.10` (in [`phase1_env_cfg.py#L274-L278`](file:///mnt/Windows_SSD/Users/sheet/Desktop/AKSHAT/INTER_IIT/xterra_loco/mjlab/tasks/velocity/config/dhav1w/phase1_env_cfg.py#L274-L278))
-* **Function:** [`gpr.joint_deviation_l1`](file:///mnt/Windows_SSD/Users/sheet/Desktop/AKSHAT/INTER_IIT/xterra_loco/mjlab/tasks/velocity/mdp/go2_parity_rewards.py#L515-L519)
-* **Mathematical Formula:**
-  $$P = \sum_{j \in \text{hip joints}} |q_j - 0.0|$$
-* **Physics & Intuition:**
-  Nominal hip abduction is $0.0\,\text{rad}$. Penalizes legs splaying outward into the "splits" under payload.
-
----
-
-### 7.2 `joint_pos_penalty`
-* **Weight:** `-0.50` (in [`phase1_env_cfg.py#L280-L290`](file:///mnt/Windows_SSD/Users/sheet/Desktop/AKSHAT/INTER_IIT/xterra_loco/mjlab/tasks/velocity/config/dhav1w/phase1_env_cfg.py#L280-L290))
-* **Function:** [`xr.joint_pos_penalty`](file:///mnt/Windows_SSD/Users/sheet/Desktop/AKSHAT/INTER_IIT/xterra_loco/mjlab/tasks/velocity/mdp/rewards.py#L1364-L1397)
-* **Parameters:** `stand_still_scale = 3.0, velocity_threshold = 0.1, command_threshold = 0.1`
-* **Mathematical Formula:**
-  $$P_{\text{base}} = \| \mathbf{q}_{\text{legs}} - \mathbf{q}_{\text{legs}}^{\text{nominal}} \|_2$$
-  $$P = \begin{cases} P_{\text{base}} & \text{if moving} \\ 3.0 \cdot P_{\text{base}} & \text{if stopped} \end{cases} \quad \times \quad \frac{\text{clamp}(-g_{z, b}, 0.0, 0.7)}{0.7}$$
-* **Physics & Intuition:**
-  Scales by $3\times$ when stationary, pulling the idle joints tightly into the nominal stand stance ($h = 0.44\,\text{m}$). The $-g_{z,b}$ gate zeroes the penalty if the robot flips over, so an overturned robot is not penalized for its posture.
-
----
-
-### 7.3 `stand_still`
-* **Weight:** `-0.5` (in [`phase1_env_cfg.py#L292-L301`](file:///mnt/Windows_SSD/Users/sheet/Desktop/AKSHAT/INTER_IIT/xterra_loco/mjlab/tasks/velocity/config/dhav1w/phase1_env_cfg.py#L292-L301))
-* **Function:** [`gpr.stand_still`](file:///mnt/Windows_SSD/Users/sheet/Desktop/AKSHAT/INTER_IIT/xterra_loco/mjlab/tasks/velocity/mdp/go2_parity_rewards.py#L641-L667)
-* **Mathematical Formula:**
-  $$P = \left( \sum_{j \in \text{legs}} |q_j - q_j^{\text{nominal}}| \right) \cdot \mathbb{I}_{\|\mathbf{v}^{\text{cmd}}\| < 0.1} \cdot \mathbb{I}_{\|\mathbf{v}_{\text{meas}}\| < 0.1}$$
-* **Physics & Intuition:**
-  Active only when both commanded and actual speed are near zero. Enforces exact zero-error joint positioning at rest.
-
----
-
-### 7.4 `no_command_motion`
-* **Weight:** `-5.0e-3` (in [`phase1_env_cfg.py#L303-L313`](file:///mnt/Windows_SSD/Users/sheet/Desktop/AKSHAT/INTER_IIT/xterra_loco/mjlab/tasks/velocity/config/dhav1w/phase1_env_cfg.py#L303-L313))
-* **Function:** [`xr.no_command_base_velocity`](file:///mnt/Windows_SSD/Users/sheet/Desktop/AKSHAT/INTER_IIT/xterra_loco/mjlab/tasks/velocity/mdp/rewards.py#L68-L122)
-* **Mathematical Formula:**
-  $$P = \left( \|v_{xy, b}\|^2 + \omega_{z, b}^2 + \sum_{w=1}^4 \dot{q}_{\text{wheel}, w}^2 \right) \cdot \mathbb{I}_{\|\mathbf{v}^{\text{cmd}}\| < 0.1}$$
-* **Physics & Intuition:**
-  **Anti-Creep Brake:** On wheels, exponential velocity tracking gives nearly full reward at low creeping speeds ($\approx 0.05\,\text{m/s}$), providing zero braking gradient. This term directly penalizes base velocity AND wheel rotation when commanded to stop, bringing the robot to a complete halt.
-
----
-
-### 7.5 `off_direction`
-* **Weight:** `-0.5` (in [`phase1_env_cfg.py#L324-L334`](file:///mnt/Windows_SSD/Users/sheet/Desktop/AKSHAT/INTER_IIT/xterra_loco/mjlab/tasks/velocity/config/dhav1w/phase1_env_cfg.py#L324-L334))
-* **Function:** [`gpr.off_direction_penalty`](file:///mnt/Windows_SSD/Users/sheet/Desktop/AKSHAT/INTER_IIT/xterra_loco/mjlab/tasks/velocity/mdp/go2_parity_rewards.py#L1188-L1227)
-* **Parameters:** `lateral_scale = 0.5, dead_zone = 0.1, max_rate = 1.5`
-* **Mathematical Formula:**
-  Let $v_{\parallel} = \mathbf{v}_{xy, \mathcal{W}} \cdot \mathbf{d}_{\mathcal{W}}$ and $v_{\perp} = \| \mathbf{v}_{xy, \mathcal{W}} - v_{\parallel} \mathbf{d}_{\mathcal{W}} \|$:
-  $$\text{back} = \text{clamp}(-v_{\parallel} - \text{dead\_zone}, \; 0, \infty), \quad \text{side} = \text{clamp}(v_{\perp} - \text{dead\_zone}, \; 0, \infty)$$
-  $$P = \text{clamp}(\text{back} + 0.5 \cdot \text{side}, \; 0, \; 1.5) \cdot \mathbb{I}_{\|\mathbf{v}^{\text{cmd}}\| > 0.1}$$
-* **Physics & Intuition:**
-  Actively penalizes reversing or veering off the commanded trajectory in world frame, while granting a $0.1\,\text{m/s}$ dead-zone for steering adjustments.
-
----
-
-## 8. HACL Grid Curriculum & Dynamic Reward Tuning
-
-```mermaid
-flowchart TD
-    subgraph HACL_Loop ["HACL Grid Curriculum & Reward Gating Loop"]
-        GridConfig["grid_curriculum_cfg.py\nx_limit = [-2.0, 5.0] m/s\nx_step = 0.25 m/s"]
-        
-        EvalGate{"Gate Check on x_hi:\ngate_x_hi >= gate_threshold (0.50)\ngate_n_x_hi >= 64 episodes"}
-        
-        Expand["Expand Forward Frontier:\nx_hi <- x_hi + 0.25 m/s"]
-        Hold["Hold Current Speed Ceiling:\nContinue collecting episodes"]
-        
-        EvalGate -- Yes --> Expand
-        EvalGate -- No --> Hold
-        
-        Expand --> DynRewards["Dynamic Reward Adaptation:\n1. track_std_max_x = 0.4 * x_max = 2.0 m/s\n2. track_avg_std_max = 1.35 m/s\n3. max_progress_rate = 5.0 m/s\n4. lin_vel_x scale = 5.0 m/s"]
-    end
-```
-
-The high-speed environment derives its parameters and curriculum directly from [`grid_curriculum_cfg.py`](file:///mnt/Windows_SSD/Users/sheet/Desktop/AKSHAT/INTER_IIT/xterra_loco/mjlab/tasks/velocity/config/dhav1w/grid_curriculum_cfg.py). **This is the single tuning file for all curriculum and velocity range parameters.**
-
-### Key Dynamic Properties
-1. **`track_std_max_x`:**
-   $$\sigma_{\max, x} = k \cdot x_{\max} = 0.4 \times 5.0 = 2.0\,\text{m/s}$$
-   *Guarantees that at $5.0\,\text{m/s}$, the tracking kernel bandwidth scales proportionally and does not underflow.*
-2. **`track_avg_std_max`:**
-   $$\sigma_{\max, \text{avg}} = 2.0 \times 0.675 = 1.35\,\text{m/s}$$
-3. **`max_forward_speed`:**
-   $$\text{max\_progress\_rate} = \text{scale}_{\text{lin}} = 5.0\,\text{m/s}$$
-   *Ensures the progress reward and linear tracking gradient do not saturate before reaching the $5.0\,\text{m/s}$ target.*
-
----
-
-## 9. Failure Mode Diagnostics & Decision Tree
-
-```mermaid
-flowchart TD
-    Issue{Observed Failure in TensorBoard / Video}
-
-    Issue --> A["Robot stays stopped or refuses to accelerate >2.5 m/s"]
-    A --> S1["Cause: Exponential tracking kernel underflow\nFix: In grid_curriculum_cfg.py, verify track_std_k=0.4\nand ensure x_limit[1] >= 5.0"]
-
-    Issue --> B["Robot rolls or creeps slowly when commanded stop"]
-    B --> S2["Cause: Zero-speed gradient deadzone\nFix: Increase no_command_motion from -5e-3 to -1e-2\nor increase standing_frac in grid_curriculum_cfg.py"]
-
-    Issue --> C["Robot drives on 3 wheels (lifts one leg permanently)"]
-    C --> S3["Cause: Asymmetric traction optimum\nFix: Increase wheel_air_dwell weight (-1.0 -> -2.0)\nOr reduce grace window (0.01 -> 0.005s)"]
-
-    Issue --> D["Micro-hopping / rapid wheel tapping"]
-    D --> S4["Cause: Exploiting air_dwell grace timer\nFix: Increase wheel_contact_cycles weight (-0.005 -> -0.01)"]
-
-    Issue --> E["Legs do the splits / splay outward under payload"]
-    E --> S5["Cause: Low hip adduction resistance\nFix: Increase joint_deviation_hip (-0.10 -> -0.25)"]
-
-    Issue --> F["Actuator buzzing / high-frequency action jitter"]
-    F --> S6["Cause: High action jerk (will overheat real motors!)\nFix: Increase leg smoothness (-0.04 -> -0.08)\nand wheel_action_smoothness (-0.005 -> -0.01)"]
-
-    Issue --> G["x_hi curriculum stalls near 3.44 m/s"]
-    G --> S7["Cause: Wheel rolling ceiling reached; policy must use legs to bound\nFix: Slightly relax wheel_air_dwell or check gate_threshold in grid_curriculum_cfg.py"]
-```
-
----
-
-## 10. Summary of Critical File References
-
-* **Grid Curriculum Configuration (The Main Tuning File):**
-  * [`grid_curriculum_cfg.py`](file:///mnt/Windows_SSD/Users/sheet/Desktop/AKSHAT/INTER_IIT/xterra_loco/mjlab/tasks/velocity/config/dhav1w/grid_curriculum_cfg.py)
-* **Grid Curriculum Implementation & Sampling Engine:**
-  * [`grid_curriculum.py`](file:///mnt/Windows_SSD/Users/sheet/Desktop/AKSHAT/INTER_IIT/xterra_loco/mjlab/tasks/velocity/mdp/grid_curriculum.py)
-  * [`commands.py`](file:///mnt/Windows_SSD/Users/sheet/Desktop/AKSHAT/INTER_IIT/xterra_loco/mjlab/tasks/velocity/mdp/commands.py)
-* **Reward Implementations:**
-  * [`rewards.py`](file:///mnt/Windows_SSD/Users/sheet/Desktop/AKSHAT/INTER_IIT/xterra_loco/mjlab/tasks/velocity/mdp/rewards.py)
-  * [`go2_parity_rewards.py`](file:///mnt/Windows_SSD/Users/sheet/Desktop/AKSHAT/INTER_IIT/xterra_loco/mjlab/tasks/velocity/mdp/go2_parity_rewards.py)
-* **Environment Configurations:**
-  * High-Speed Phase 1: [`phase1_highspeed_env_cfg.py`](file:///mnt/Windows_SSD/Users/sheet/Desktop/AKSHAT/INTER_IIT/xterra_loco/mjlab/tasks/velocity/config/dhav1w/phase1_highspeed_env_cfg.py#L174-L193)
-  * Base Phase 1 Rewards: [`phase1_env_cfg.py`](file:///mnt/Windows_SSD/Users/sheet/Desktop/AKSHAT/INTER_IIT/xterra_loco/mjlab/tasks/velocity/config/dhav1w/phase1_env_cfg.py#L154-L346)
-  * Action and Joint Groups: [`env_cfgs.py`](file:///mnt/Windows_SSD/Users/sheet/Desktop/AKSHAT/INTER_IIT/xterra_loco/mjlab/tasks/velocity/config/dhav1w/env_cfgs.py#L69-L81)
-* **Physical Constants & Motor Limits:**
-  * [`dhav1w_constants.py`](file:///mnt/Windows_SSD/Users/sheet/Desktop/AKSHAT/INTER_IIT/xterra_loco/mjlab/assets/dhav1w/dhav1w_constants.py#L181-L193)
