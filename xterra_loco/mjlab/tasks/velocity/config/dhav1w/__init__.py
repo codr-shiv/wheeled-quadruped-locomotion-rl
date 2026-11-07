@@ -19,6 +19,7 @@ from .phase1_highspeed_env_cfg import dhav1w_phase1_highspeed_env_cfg
 from .rl_cfg import (
     Dhav1wVelocityRunner,
     dhav1w_phase1_ppo_runner_cfg,
+    dhav1w_baseline_e2_runner_cfg,
 )
 
 register_mjlab_task(
@@ -26,5 +27,65 @@ register_mjlab_task(
     env_cfg=dhav1w_phase1_highspeed_env_cfg(),
     play_env_cfg=dhav1w_phase1_highspeed_env_cfg(play=True),
     rl_cfg=dhav1w_phase1_ppo_runner_cfg(),
+    runner_cls=Dhav1wVelocityRunner,
+)
+
+from .atros_rl_cfg import dhav1w_atros_runner_cfg, dhav1w_atros_e2_runner_cfg
+from .e2_env_cfg import dhav1w_e2_env_cfg
+
+register_mjlab_task(
+    task_id="xTerra-Mjlab-Velocity-ATRos-Dhav1w-E1",
+    env_cfg=dhav1w_phase1_highspeed_env_cfg(),
+    play_env_cfg=dhav1w_phase1_highspeed_env_cfg(play=True),
+    rl_cfg=dhav1w_atros_runner_cfg(),
+    runner_cls=Dhav1wVelocityRunner,
+)
+
+# ---- Experiment 2 (E2): 5 m/s competition target ----
+register_mjlab_task(
+    task_id="xTerra-Mjlab-Velocity-Baseline-Dhav1w-E2",
+    env_cfg=dhav1w_e2_env_cfg(),
+    play_env_cfg=dhav1w_e2_env_cfg(play=True),
+    rl_cfg=dhav1w_baseline_e2_runner_cfg(),
+    runner_cls=Dhav1wVelocityRunner,
+)
+
+from .r1_env_cfg import dhav1w_e2_r1_env_cfg, dhav1w_r1_runner_cfg
+
+# ---- R1: single best-guess run on top of Baseline-E2 (plan/single_run.md) ----
+register_mjlab_task(
+    task_id="xTerra-Mjlab-Velocity-Baseline-Dhav1w-E2-R1",
+    env_cfg=dhav1w_e2_r1_env_cfg(),
+    play_env_cfg=dhav1w_e2_r1_env_cfg(play=True),
+    rl_cfg=dhav1w_r1_runner_cfg(),
+    runner_cls=Dhav1wVelocityRunner,
+)
+
+# R1b: R1 without mirror augmentation (diagnosis of the R1 collapse)
+register_mjlab_task(
+    task_id="xTerra-Mjlab-Velocity-Baseline-Dhav1w-E2-R1b",
+    env_cfg=dhav1w_e2_r1_env_cfg(),
+    play_env_cfg=dhav1w_e2_r1_env_cfg(play=True),
+    rl_cfg=dhav1w_r1_runner_cfg(symmetry=False),
+    runner_cls=Dhav1wVelocityRunner,
+)
+
+from .b0_env_cfg import B0Runner, dhav1w_b0_env_cfg, dhav1w_b0_runner_cfg
+
+# ---- B0 (MASTER_PLAN.md): B1 = PS-complete rolling baseline, G2 = + gait ----
+for _stage in ("B1", "G2"):
+    register_mjlab_task(
+        task_id=f"xTerra-Mjlab-Velocity-Dhav1w-B0-{_stage}",
+        env_cfg=dhav1w_b0_env_cfg(stage=_stage),
+        play_env_cfg=dhav1w_b0_env_cfg(stage=_stage, play=True),
+        rl_cfg=dhav1w_b0_runner_cfg(stage=_stage),
+        runner_cls=B0Runner,
+    )
+
+register_mjlab_task(
+    task_id="xTerra-Mjlab-Velocity-ATRos-Dhav1w-E2",
+    env_cfg=dhav1w_e2_env_cfg(),
+    play_env_cfg=dhav1w_e2_env_cfg(play=True),
+    rl_cfg=dhav1w_atros_e2_runner_cfg(),
     runner_cls=Dhav1wVelocityRunner,
 )

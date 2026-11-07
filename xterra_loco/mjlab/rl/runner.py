@@ -139,6 +139,38 @@ class XTerraOnPolicyRunner(MjlabOnPolicyRunner):
             "[INFO] warm start: actor + critic transferred; optimizer, "
             "iteration counter and curriculum start fresh"
         )
+        self._raise_leg_std_after_warm_start()
+
+    def _raise_leg_std_after_warm_start(self) -> None:
+        """Floor the 12 LEG action stds at ``$XTERRA_WARM_START_LEG_STD``.
+
+        A converged donor has a small leg std, so a warm-started run that must
+        discover new leg behaviour barely explores it. Only raises (never
+        lowers) the leg dims; the 4 wheel dims keep the donor's std. Unset =
+        no-op, so plain warm starts are unchanged.
+        """
+        floor = os.environ.get("XTERRA_WARM_START_LEG_STD")
+        if not floor:
+            return
+        dist = getattr(self.alg.actor, "distribution", None)
+        param = getattr(dist, "std_param", None)
+        if param is None:
+            raise SystemExit(
+                "[ERROR] XTERRA_WARM_START_LEG_STD needs a 'scalar' std_param "
+                "Gaussian actor; this actor has none."
+            )
+        wheel = {3, 7, 11, 15}  # per-leg interleaved order: hip, thigh, calf, wheel
+        legs = torch.tensor(
+            [i for i in range(param.shape[0]) if i not in wheel], device=param.device
+        )
+        with torch.no_grad():
+            before = param[legs].clone()
+            param[legs] = torch.clamp(param[legs], min=float(floor))
+        print(
+            f"[INFO] warm start: leg std floored at {float(floor)} "
+            f"(mean {before.mean().item():.3f} -> {param[legs].mean().item():.3f}); "
+            f"wheel std kept at {param[sorted(wheel)].detach().cpu().tolist()}"
+        )
 
     # ------------------------------------------------------------------ obs
     def _num_one_step_obs(self) -> int:
