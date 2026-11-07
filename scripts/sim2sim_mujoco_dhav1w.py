@@ -650,6 +650,46 @@ class _MlpActor:
         return self.mlp(obs)
 
 
+# GLFW key codes used by the live viewer's command keyboard.
+_KEY_UP, _KEY_DOWN, _KEY_LEFT, _KEY_RIGHT = 265, 264, 263, 262
+_KEY_COMMA, _KEY_PERIOD, _KEY_BACKSPACE = 44, 46, 259
+
+
+def _make_cmd_keyboard(cmd_vel, steps):
+    """Key callback for ``--viewer``: edits ``cmd_vel`` in place while running.
+
+    Up/Down: forward speed +/- steps[0] m/s; Left/Right: yaw rate +/- steps[2]
+    rad/s (Left turns left); ',' / '.': lateral speed +/- steps[1] m/s (',' =
+    left); Backspace: stop (all zero). The rollout reads the same array every
+    policy step, so a change takes effect on the next step.
+    """
+    vx_step, vy_step, wz_step = (float(v) for v in steps)
+
+    def _cb(key: int) -> None:
+        if key == _KEY_UP:
+            cmd_vel[0] += vx_step
+        elif key == _KEY_DOWN:
+            cmd_vel[0] -= vx_step
+        elif key == _KEY_LEFT:
+            cmd_vel[2] += wz_step
+        elif key == _KEY_RIGHT:
+            cmd_vel[2] -= wz_step
+        elif key == _KEY_COMMA:
+            cmd_vel[1] += vy_step
+        elif key == _KEY_PERIOD:
+            cmd_vel[1] -= vy_step
+        elif key == _KEY_BACKSPACE:
+            cmd_vel[:] = 0.0
+        else:
+            return
+        print(f"[CMD] vx {cmd_vel[0]:+.2f} m/s   vy {cmd_vel[1]:+.2f} m/s   wz {cmd_vel[2]:+.2f} rad/s",
+              flush=True)
+
+    print("[INFO] live command keys: Up/Down forward +/-%.2f m/s, Left/Right yaw +/-%.2f rad/s, "
+          "',' / '.' lateral +/-%.2f m/s, Backspace stop" % (vx_step, wz_step, vy_step), flush=True)
+    return _cb
+
+
 def _actor_activation_from_run(policy_path: str) -> str:
     """Actor nonlinearity recorded in the run's ``params/agent.yaml``.
 
@@ -918,6 +958,11 @@ def _build_parser():
                              "until encode, so 960x540 is ~660 MB for a 17 s "
                              "rollout -- drop it for batch video runs.")
     parser.add_argument("--video-height", type=int, default=540)
+    parser.add_argument("--key-step", type=float, nargs=3, default=[0.25, 0.1, 0.25],
+                        help="With --viewer: command change per key press "
+                             "(forward m/s, lateral m/s, yaw rad/s). Keys: Up/Down "
+                             "forward, Left/Right yaw, ',' / '.' lateral, "
+                             "Backspace stop.")
     parser.add_argument("--viewer", action="store_true",
                         help="Open the interactive MuJoCo passive viewer.")
     parser.add_argument("--track-cam", action=argparse.BooleanOptionalAction, default=True,
@@ -1149,6 +1194,10 @@ def build_context(args):
     _last_contact_w = np.zeros((len(FOOT_GEOM_NAMES), 3))
     _NAN_SLIP = np.full(len(FOOT_GEOM_NAMES), np.nan)
     analytics = None
+    # Only built with --analyze; every use is under ``analytics is not None``.
+    # Defaulting them lets the plain viewer / video path run without --analyze.
+    contact_probe = None
+    self_probe = None
     if args.analyze:
         # Unlimited joints (the wheels spin continuously) carry a meaningless
         # jnt_range of [0, 0]; report them unbounded so the margin-to-hard-stop
@@ -1327,7 +1376,9 @@ def build_context(args):
     viewer = None
     if args.viewer:
         from mujoco import viewer as _mj_viewer
-        viewer = _mj_viewer.launch_passive(model, data)
+        viewer = _mj_viewer.launch_passive(
+            model, data, key_callback=_make_cmd_keyboard(cmd_vel, args.key_step)
+        )
         if args.track_cam:
             cam_id = mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_CAMERA, "tracking")
             if cam_id >= 0:
