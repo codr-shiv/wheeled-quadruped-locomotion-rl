@@ -105,6 +105,12 @@ class TwoFoldCurriculumCfg:
     dash_frac: float = 0.20  # episode-start envs given a standing-start step
     dash_target_frac: tuple[float, float] = (0.7, 1.0)  # of cap_x
     delayed_yaw_frac: float = 0.5
+    # Skate-practice lane (0 here; the skate task turns it on): this share of
+    # moving envs gets a straight-line target above the rolling limit from
+    # iteration 0, leashed to the robot's speed. Excluded from every gate (like
+    # the probe lane), so its falls never hold back rho or the cap.
+    skate_frac: float = 0.0
+    skate_vx_range: tuple[float, float] = (3.6, 4.5)
     yaw_delay_s: tuple[float, float] = (1.0, 3.0)
     # Speed-dependent yaw cap: |w| <= max(floor, a_lat / |vx|). Quasi-static
     # rollover with the +14 cm payload: g * 0.198 m half-track / ~0.55 m COM
@@ -249,6 +255,11 @@ class SkateCfg:
     w_utility_swing: float = 0.5
     neighbor_rule: bool = True
     w_neighbor_swing: float = -0.5
+    # Pays a diagonal pair (FL+RR / FR+RL) airborne together, ramping in over
+    # 3.0 -> 3.6 m/s forward command: the trot that neighbor_swing allows.
+    diagonal_stroke: bool = True
+    w_diagonal_stroke: float = 0.2
+    diagonal_gate: tuple[float, float] = (3.0, 3.6)
 
     # ---- ours: stance stroke past the rolling ceiling ------------------------
     stance_push: bool = True
@@ -293,6 +304,13 @@ class SkateCfg:
     rho_unlock_at: float = 0.8
     lock_max_decisions: int = 60
     rho_healthy_fall_frac: float = 0.12  # rho keeps rising up to 12 % top-band falls (TwoFold: 0.10)
+
+    # ---- skate-practice lane: practise strokes from iteration 0 ----------------
+    # 10 % of moving envs get 3.6-4.5 m/s straight-line targets (leashed: the
+    # command leads the robot's actual speed by at most 1 m/s). Their CoT
+    # penalty uses cot_dip_scale. Excluded from every curriculum gate.
+    skate_frac: float = 0.10
+    skate_vx_range: tuple[float, float] = (3.6, 4.5)
     payload_max_kg: float = 12.0  # added to the 7.312 kg trunk; PS minimum 10 kg + margin
     payload_min_kg: float = -1.0
     payload_zero_frac: float = 0.10  # unloaded envs (TwoFold: 0.20)

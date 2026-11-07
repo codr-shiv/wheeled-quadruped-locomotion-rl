@@ -67,6 +67,7 @@ class TwoFoldVelocityCommand(XTerraVelocityCommand):
         self.settle_left = z()
         self.is_leashed = b()
         self.is_dash = b()
+        self.is_skate_env = b()
         self._episode_start = b()
         self.gate = {k: z() for k in GATE_KEYS}
         self._pose_term = None
@@ -123,6 +124,20 @@ class TwoFoldVelocityCommand(XTerraVelocityCommand):
             self.is_probe_env[ids] = False
             self.is_lowspeed_env[ids] = False
             self.is_atcap_env[ids] = False
+        # Skate-practice lane: straight line above the rolling limit, leashed,
+        # never certified (marked as probe so every gate skips it).
+        skate = ~standing & ~dash & (torch.rand(n, device=dev) < tf.skate_frac)
+        self.is_skate_env[env_ids] = skate
+        if skate.any():
+            k = int(skate.sum())
+            lo, hi = tf.skate_vx_range
+            tgt[skate, 0] = lo + (hi - lo) * torch.rand(k, device=dev)
+            tgt[skate, 1:] = 0.0
+            ids = env_ids[skate]
+            self.is_probe_env[ids] = True
+            self.probe_axis[ids] = 0
+            self.is_lowspeed_env[ids] = False
+            self.is_atcap_env[ids] = False
         self.target[env_ids] = tgt
         self.is_dash[env_ids] = dash
 
@@ -130,7 +145,7 @@ class TwoFoldVelocityCommand(XTerraVelocityCommand):
         self.accel_x[env_ids] = lo + (hi - lo) * torch.rand(n, device=dev)
         lo, hi = tf.accel_yaw_range
         self.accel_yaw[env_ids] = lo + (hi - lo) * torch.rand(n, device=dev)
-        self.is_leashed[env_ids] = (torch.rand(n, device=dev) < tf.leash_frac) & ~dash
+        self.is_leashed[env_ids] = ((torch.rand(n, device=dev) < tf.leash_frac) & ~dash) | skate
 
         lo, hi = tf.yaw_delay_s
         delayed = (torch.rand(n, device=dev) < tf.delayed_yaw_frac) & (tgt[:, 2] != 0.0)

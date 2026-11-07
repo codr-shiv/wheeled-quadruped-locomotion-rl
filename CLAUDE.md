@@ -92,6 +92,10 @@ Tasks are registered in `xterra_loco/mjlab/tasks/velocity/config/dhav1w/__init__
   - **Supporting changes:** stall relaxation on `wheel_air_dwell`, hip deviation speed-gated, friction top capped at 1.25.
   - **Robustness before speed:** `SkateCfg.robust_first` makes `rho` (COM, push, friction) rise to the problem-statement values at ≤ 2 m/s, and holds `cap_x` at 2.0 until speed unlocks. Unlock comes at `rho ≥ 0.8`, or after 60 decisions held at the lock (about 900 iterations), whichever is first; it latches, so speed can't stall overnight. Payload mass is −1 to +12 kg from the start.
   - **Density, CoT and stability terms:** `position_progress`, `touchdown_slip`, CoT eased while skating is being learned, and a speed-scaled `ang_vel_xy`. `stance_leg_push` is gated by wheel speed. Details are in plan doc §8.4.
+  - **Skate-practice lane:** 10% of moving envs get leashed 3.6–4.5 m/s straight-line targets from iteration 0, and are excluded from every gate (marked as probe envs). They practise strokes alongside robustness training. Their speed is logged as `Curriculum/twofold/skate_vx`.
+  - **`diagonal_stroke`:** pays a diagonal pair airborne together for commands above 3.0–3.6 m/s.
+  - **Best policy:** the runner saves `<run>/best/model_best.pt`, `params/deploy.yaml`, `agent.yaml` and `best_info.yaml`. It picks the highest `cap_x` with `rho ≥ 0.8` and top-speed falls ≤ 8%. Export from there.
+  - **Dashboard:** `python scripts/tb_dashboard.py <logdir>` adds a Custom Scalars tab with only the key curves.
   - **No free-wheel stage:** above 45 rad/s the wheel motor can only brake (`dc_motor_clip`), so skating means sweeping the grounded hub back. Never disable or alter the wheel actuators for a training stage.
   - **Reasoning:** plan doc §8.
   - **Tests:** `tests/test_skate_rewards.py`.

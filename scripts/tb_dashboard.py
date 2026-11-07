@@ -39,8 +39,11 @@ LAYOUT = {
     "4. Skating": {
         "Stance-leg push (rises once wheels hit their limit)": ["Multiline", [r"Episode_Reward/stance_leg_push$"]],
         "Leg utility swing / neighbour swing": [
-            "Multiline", [r"Episode_Reward/leg_utility_swing$", r"Episode_Reward/neighbor_swing$"]],
+            "Multiline", [r"Episode_Reward/leg_utility_swing$", r"Episode_Reward/neighbor_swing$",
+                          r"Episode_Reward/diagonal_stroke$"]],
         "Touchdown slip": ["Multiline", [r"Episode_Reward/touchdown_slip$"]],
+        "Skate-practice lane: actual forward speed (m/s; > 3.44 = beyond rolling)": [
+            "Multiline", [r"Curriculum/twofold/skate_vx$"]],
     },
     "5. Efficiency and training health": {
         "Mean reward": ["Multiline", [r"Train/mean_reward$"]],

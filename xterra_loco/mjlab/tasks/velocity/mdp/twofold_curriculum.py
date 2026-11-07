@@ -195,6 +195,14 @@ def _apply(env, term, st: dict, tf, friction_phased: bool) -> None:
             pass
 
 
+def _skate_vx(env, term) -> float:
+    """Mean forward speed of the skate-practice envs right now (nan if none)."""
+    m = getattr(term, "is_skate_env", None)
+    if m is None or not bool(m.any()):
+        return float("nan")
+    return float(env.scene["robot"].data.root_link_lin_vel_b[m, 0].mean())
+
+
 def twofold_command_curriculum(
     env: "ManagerBasedRlEnv",
     env_ids: torch.Tensor,
@@ -304,6 +312,7 @@ def twofold_command_curriculum(
         "cap_yaw": st["cap_yaw"],
         "rho": st["rho"],
         "speed_unlocked": float(st.get("speed_unlocked", False)),
+        "skate_vx": _skate_vx(env, term),
         "locked_decisions": float(st.get("locked_decisions", 0)),
         **st["log"],
     }

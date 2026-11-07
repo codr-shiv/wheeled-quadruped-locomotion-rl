@@ -162,6 +162,27 @@ def leg_utility_swing(
     return torch.where(air, swing_val, stance_val).mean(dim=1)
 
 
+def diagonal_stroke(
+    env: "ManagerBasedRlEnv",
+    sensor_name: str,
+    command_name: str,
+    gate_lo: float = 3.0,
+    gate_hi: float = 3.6,
+) -> torch.Tensor:
+    """1 when exactly one diagonal pair (FL+RR or FR+RL) is airborne, at speed.
+
+    The counterpart of :func:`neighbor_swing`: that term forbids the unstable
+    pairs, this one pays the trotting pair Bjelonic's rule allows, so the
+    stroke/recover cycle is found sooner. Scaled by a ramp on the forward
+    command (0 below gate_lo), so it never asks for steps at rolling speeds.
+    """
+    a = _airborne(env, sensor_name)
+    fl, fr, rl, rr = a[:, 0], a[:, 1], a[:, 2], a[:, 3]
+    diag = (fl & rr & ~fr & ~rl) | (fr & rl & ~fl & ~rr)
+    on = 1.0 - speed_gate_scale(env, command_name, gate_lo, gate_hi, relax=1.0)
+    return diag.float() * on
+
+
 def neighbor_swing(env: "ManagerBasedRlEnv", sensor_name: str) -> torch.Tensor:
     """Number of neighbouring leg pairs airborne at the same time (0..4)."""
     air = _airborne(env, sensor_name).float()
@@ -325,12 +346,19 @@ def cost_of_transport_phased(
     """``common_fix_rewards.cost_of_transport`` x ``cot_phase_scale(cap_x)``.
 
     cap_x is the two-fold curriculum's forward cap (1 if there is none).
+    Skate-practice envs (``is_skate_env`` on the twist command) always use the
+    dip scale, so their leg strokes stay cheap from iteration 0.
     """
     from .common_fix_rewards import cost_of_transport
 
     st = getattr(env, "_xt_speed_twofold", None)
     scale = cot_phase_scale(float(st["cap_x"]), caps, dip) if st else 1.0
-    return cost_of_transport(env, mass_kg=mass_kg, v_floor=v_floor, clip=clip, asset_cfg=asset_cfg) * scale
+    cot = cost_of_transport(env, mass_kg=mass_kg, v_floor=v_floor, clip=clip, asset_cfg=asset_cfg)
+    skate = getattr(env.command_manager.get_term("twist"), "is_skate_env", None) if hasattr(env, "command_manager") else None
+    if skate is not None:
+        # Skate-practice envs: strokes stay cheap whatever the main cap is.
+        return cot * torch.where(skate, torch.full_like(cot, min(dip, scale)), torch.full_like(cot, scale))
+    return cot * scale
 
 
 def touchdown_slip(

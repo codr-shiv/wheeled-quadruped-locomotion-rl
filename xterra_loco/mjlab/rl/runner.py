@@ -245,11 +245,54 @@ class XTerraOnPolicyRunner(MjlabOnPolicyRunner):
         super().save(path, infos)
         self._refresh_deploy_descriptor(path)
         xt = self._curriculum_state()
-        if not xt:
-            return
-        ckpt = torch.load(path, map_location="cpu", weights_only=False)
-        ckpt["xt_curriculum"] = xt
-        torch.save(ckpt, path)
+        if xt:
+            ckpt = torch.load(path, map_location="cpu", weights_only=False)
+            ckpt["xt_curriculum"] = xt
+            torch.save(ckpt, path)
+        self._update_best(path)
+
+    # ------------------------------------------------------- best policy
+    # A checkpoint qualifies once the policy is robust (rho >= BEST_MIN_RHO) and
+    # top-speed falls are at most BEST_MAX_FALLS; the best is the highest forward
+    # cap reached, ties broken by fewer falls. Unattended runs then need no
+    # manual search: export <run>/best/model_best.pt.
+    BEST_MIN_RHO = 0.8
+    BEST_MAX_FALLS = 0.08
+
+    def _update_best(self, ckpt_path: str) -> None:
+        try:
+            st = getattr(self.env.unwrapped, "_xt_speed_twofold", None)
+            if not st or not st.get("log"):
+                return
+            cap, rho = float(st["cap_x"]), float(st["rho"])
+            falls = float(st["log"].get("hi_falls", 1.0))
+            if rho < self.BEST_MIN_RHO or falls > self.BEST_MAX_FALLS:
+                return
+            prev = getattr(self, "_xt_best", None)
+            if prev is not None and (cap, -falls) <= (prev["cap_x"], -prev["hi_falls"]):
+                return
+            run_dir = os.path.dirname(ckpt_path)
+            stem = os.path.splitext(os.path.basename(ckpt_path))[0]
+            best = os.path.join(run_dir, "best")
+            os.makedirs(os.path.join(best, "params"), exist_ok=True)
+            shutil.copy2(ckpt_path, os.path.join(best, "model_best.pt"))
+            for src, dst in (
+                (os.path.join(run_dir, "params", f"deploy_{stem}.yaml"), "deploy.yaml"),
+                (os.path.join(run_dir, "params", "agent.yaml"), "agent.yaml"),
+            ):
+                if os.path.isfile(src):
+                    shutil.copy2(src, os.path.join(best, "params", dst))
+            info = {
+                "checkpoint": stem, "cap_x": cap, "rho": rho, "hi_falls": falls,
+                "hi_err": float(st["log"].get("hi_err", float("nan"))),
+            }
+            with open(os.path.join(best, "best_info.yaml"), "w") as f:
+                for k, v in info.items():
+                    f.write(f"{k}: {v}\n")
+            self._xt_best = info
+            print(f"[BEST] {stem}: cap_x {cap:.2f} m/s, rho {rho:.2f}, top-speed falls {falls:.3f}")
+        except Exception as e:  # noqa: BLE001
+            print(f"[WARN] best policy not updated: {e}")
 
     def load(
         self,

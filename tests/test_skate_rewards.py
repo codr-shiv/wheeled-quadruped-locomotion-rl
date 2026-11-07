@@ -33,12 +33,15 @@ def make_env(n=2, dt=0.02):
         site_pos_w=NOM.unsqueeze(0).repeat(n, 1, 1).clone(),
         site_lin_vel_w=torch.zeros(n, 4, 3),
         joint_vel=torch.zeros(n, 16),
+        qfrc_actuator=torch.zeros(n, 16),
+        root_link_lin_vel_b=torch.zeros(n, 3),
     )
     sensor = SimpleNamespace(data=SimpleNamespace(current_air_time=torch.zeros(n, 4)))
     sensor.first = torch.zeros(n, 4, dtype=torch.bool)
     sensor.compute_first_contact = lambda dt: sensor.first
     cmd = torch.zeros(n, 3)
-    term = SimpleNamespace(command_counter=torch.ones(n, dtype=torch.long), time_left=torch.full((n,), 7.0))
+    term = SimpleNamespace(command_counter=torch.ones(n, dtype=torch.long), time_left=torch.full((n,), 7.0),
+                           is_skate_env=torch.zeros(n, dtype=torch.bool))
     cm = SimpleNamespace(get_command=lambda name: cmd, get_term=lambda name: term)
     env = SimpleNamespace(
         num_envs=n, device="cpu", step_dt=dt, common_step_counter=0,
@@ -93,6 +96,17 @@ class UtilityTest(unittest.TestCase):
         d.site_pos_w[0, 0, 0] -= 0.3
         r = skr.leg_utility_swing(env, "wheels", ASSET, 0.2, 0.1, 0.25)
         self.assertAlmostEqual(r.item(), -0.125, places=5)
+
+    def test_diagonal_stroke(self):
+        env = make_env(n=1)
+        air = env.scene["wheels"].data.current_air_time
+        air[0, 0] = air[0, 3] = 0.1  # FL + RR
+        env.cmd[0, 0] = 2.0  # rolling speed: off
+        self.assertEqual(skr.diagonal_stroke(env, "wheels", "twist").item(), 0.0)
+        env.cmd[0, 0] = 4.0
+        self.assertEqual(skr.diagonal_stroke(env, "wheels", "twist").item(), 1.0)
+        air[0, 1] = 0.1  # three legs up: not a trot
+        self.assertEqual(skr.diagonal_stroke(env, "wheels", "twist").item(), 0.0)
 
     def test_neighbor_pairs(self):
         env = make_env(n=1)
@@ -150,6 +164,17 @@ class SlipAndStabilityTest(unittest.TestCase):
         self.assertAlmostEqual(r.item(), 3.0 / 0.02, places=3)
         sens.first[0, 0] = False  # no landing this step: nothing
         self.assertEqual(skr.touchdown_slip(env, "wheels", ASSET, WHEELS, 0.086, 3.0).item(), 0.0)
+
+    def test_cot_skate_lane_is_eased(self):
+        env = make_env(n=2)
+        d = env.scene["robot"].data
+        d.qfrc_actuator[:] = 10.0
+        d.joint_vel[:] = 1.0  # 160 W per env
+        d.root_link_lin_vel_b[:, 0] = 1.0
+        env._xt_speed_twofold = {"cap_x": 1.0}  # main cap low: full CoT price
+        env.term.is_skate_env[1] = True
+        r = skr.cost_of_transport_phased(env, mass_kg=22.914, caps=(3.0, 3.4, 5.0), dip=0.3)
+        self.assertAlmostEqual((r[1] / r[0]).item(), 0.3, places=5)
 
     def test_cot_phase(self):
         caps = (3.0, 3.4, 5.0)

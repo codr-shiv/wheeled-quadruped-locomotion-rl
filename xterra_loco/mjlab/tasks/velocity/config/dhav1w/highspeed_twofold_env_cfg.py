@@ -328,6 +328,13 @@ def apply_skate(cfg: ManagerBasedRlEnvCfg, sk: SkateCfg, fx: CommonFixesCfg) -> 
         R["neighbor_swing"] = RewardTermCfg(
             func=skr.neighbor_swing, weight=sk.w_neighbor_swing, params={"sensor_name": contact},
         )
+    if sk.diagonal_stroke:
+        R["diagonal_stroke"] = RewardTermCfg(
+            func=skr.diagonal_stroke,
+            weight=sk.w_diagonal_stroke,
+            params={"sensor_name": contact, "command_name": "twist",
+                    "gate_lo": sk.diagonal_gate[0], "gate_hi": sk.diagonal_gate[1]},
+        )
     if sk.stance_push:
         R["stance_leg_push"] = RewardTermCfg(
             func=skr.stance_leg_push,
@@ -407,6 +414,8 @@ def dhav1w_highspeed_twofold_skate_env_cfg(
         tf.lock_max_decisions = sk.lock_max_decisions
         tf.rho_healthy_fall_frac = sk.rho_healthy_fall_frac
     tf.max_fall_frac_fast = sk.max_fall_frac_fast
+    tf.skate_frac = sk.skate_frac
+    tf.skate_vx_range = sk.skate_vx_range
     cfg = dhav1w_highspeed_twofold_env_cfg(play=play, tf=tf, fx=fx)
     apply_skate(cfg, sk, fx)
     _payload(cfg, sk)
