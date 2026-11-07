@@ -167,3 +167,79 @@ R["kinematic_stride"] = RewardTermCfg(
 1. **Strict Anonymity:** All author, committer, and branch metadata strictly technical (Team 8914). Zero personal names, emails, or laptop handles.
 2. **Zero Autonomous Git Actions:** All git checkouts, branch creation, commits, and pushes remain under explicit user execution.
 3. **Private Repository Scope:** All models and artifacts isolated in private team repositories.
+
+---
+
+## 8. Revision v3: review against the two papers and the code (final plan)
+
+This section supersedes the conflicting parts above. Sections 1–7 are kept for
+history; the PDF copy is **not** updated.
+
+### 8.1 What the two papers actually say
+
+**Bjelonic et al., arXiv 2010.06322 (IROS 2021), Whole-Body MPC and Online Gait Sequence Generation.**
+- Each leg has a *kinematic utility*, an ellipse around the wheel's reference position:
+  `u_i = 1 - sqrt((e_par / λ_par)^2 + (e_perp / λ_perp)^2)`.
+  - `e_par` and `e_perp` are the wheel's position error along and across its rolling direction.
+  - `λ_par` and `λ_perp` are the half-axes, set by kinematic reach.
+- A leg stays on the ground while `u_i ≥ ū`. Below that threshold it gets a swing phase of constant duration.
+- **Neighbouring-legs rule:** a leg may only swing if its neighbours (front/rear pair and left/right pair) are in contact. This restricts gaits to pure driving, static gaits (three wheels down) and hybrid trotting.
+- **Results:**
+  - Cost of transport is up to 85 % lower than with periodic stepping, because the robot steps only when a leg runs out of reach.
+  - Maximum reliable speed is 2.5 m/s, which is MPC, not RL.
+- The paper never mentions skating or propulsion. Its utility is a *recovery* trigger. Plan §2's formula (`1 - ||p_wheel - p_hip|| / d_max` with `d > 0.34 m`) is not the paper's.
+
+**Chamorro et al., arXiv 2402.06143 (2024), RL for Blind Stair Climbing with Legged and Wheeled-Legged Robots.**
+- **Position-based task, not velocity tracking.** The main reward is paid only in the last `T_r = 2 s`:
+  `r = (1/T_r) * 1/(1 + ||x - x_goal||^2)`, with weight 10.
+- **Shaping terms:**
+
+  | Term | Condition | Value | Weight |
+  |---|---|---|---|
+  | stall | `‖v‖ < 0.1 m/s` and `‖x - x_goal‖ > 0.5 m` | −1 | 1.0 |
+  | pos-bias | — | cosine of velocity toward goal | — |
+  | face-goal | — | — | 0.1 |
+
+- **Mechanism:** the robot may slow down at a step and catch up afterwards. That freedom is what makes blind step-reflexes emerge; pure velocity tracking did not produce them.
+- **Asymmetric actor-critic:** the critic gets heights, contact forces and friction. Without it, step success fell to about 0.
+- **Other details:**
+  - A boolean "stair mode" observation.
+  - About 20 ms control-delay randomisation.
+  - Too much friction teaches wheel grip-climbing that does not transfer.
+  - Discrete obstacles up to 10 cm.
+- The paper's stall definition is not the plan's "85 % attenuation" rule. That rule is our own idea; it is kept below and labelled as ours.
+
+**Neither paper is about skating.** "Skating" past 3.44 m/s comes from combining them with the physics in §1.1:
+1. A wheel rolling at its 40 rad/s limit moves its hub at up to 3.44 m/s.
+2. If the stance leg sweeps that hub **backwards relative to the body** at speed `s`, the body moves at `3.44 + s`.
+3. The sweep runs the leg out of reach, so Bjelonic's utility falls and the leg must swing forward in the air to recover.
+4. That stroke–recover cycle, with diagonal pairs to obey the neighbour rule, is a roller-skating trot.
+
+The RL policy has to discover it. These terms make it findable but do not guarantee 5 m/s.
+
+### 8.2 Changes to the plan
+
+| Plan item | Decision | Why |
+|---|---|---|
+| §2.1 leg utility `1-d/d_max` | **Replace** with Bjelonic's ellipse. Error = axle position in the body frame minus the default-stance axle position (FK of the MJCF). | Matches the paper. Separate along/lateral half-axes. Stateless, so it needs no touchdown memory. |
+| `kinematic_leg_stride` (+0.35) | **Replace** with `leg_utility_swing` (+0.5): an airborne leg earns `(ū-u)/ū` (positive when out of reach, negative when not needed), and a grounded leg with `u<0` is penalised. | Bjelonic's lift-off rule as a reward. Also penalises needless steps, which helps CoT. |
+| *(missing)* | **Add** `neighbor_swing` (−0.5): adjacent pairs airborne at once. | Bjelonic's neighbouring-legs rule. Allows only driving, tripod and trot. |
+| *(missing)* | **Add** `stance_leg_push` (+0.3): rearward axle speed relative to the body while in contact, active only for commands above about 3.0–3.6 m/s. | Our addition, not from the papers. It gives the stroke half of the cycle a gradient. |
+| `feet_clearance_when_stalled`, `body_lift_when_stalled` | **Drop.** Use Chamorro's formulation instead: `segment_position_goal` (+2.0) and `position_stall` (−1.0). The position reference is the command integrated over each 7 s segment in the world frame. | This is the mechanism the paper credits for step reflexes. Hand-made lift rewards are what it argues against. |
+| stall relax 0.85 on `wheel_air_dwell` | **Keep.** It already exists in `xr.wheel_air_dwell` as `stall_relax` / `stall_relax_hold`; only parameters are set. | Stepping onto a 10 cm obstacle happens at low speed, where the speed gate is off. |
+| `joint_deviation_hip` −0.005 | **Change.** Keep the code's −0.4, but speed-gate it with relax 0.9 above 2.5–3.4 m/s command. | Swizzle is only needed at speed; standing stance stays strict (README). |
+| `mechanical_power_pos` | **Drop.** | `cost_of_transport` (−0.4, per metre) is already active and is the judged metric. |
+| Boolean stair mode (Chamorro) | **Not possible.** | It needs an extra actor input, and the actor is fixed at 360-d. |
+| Control-delay randomisation (Chamorro) | **Already done.** | Actuators have a 1–4 step delay (`DHAV1W_*_DELAYED_CFG`). |
+| Privileged critic (Chamorro) | **Already done.** | The critic has a height scan, base velocity and foot terrain history. Not extended, so warm starts stay valid. |
+| Friction up to 1.5 (Fold 3) | **Lower** the top to 1.25 in the skate task. | Chamorro: high friction teaches wheel grip-climbing that does not transfer. |
+| §6 iteration-scheduled phases | **Drop.** The two-fold gates already advance speed and robustness on measured performance. | Performance gates beat a fixed schedule. |
+| §5 reward weights | Use the code's values. | §5 disagrees with `CommonFixesCfg`; the code is what trains. |
+
+### 8.3 Where it lives
+
+- **Task:** a new task `xTerra-Mjlab-Velocity-HighSpeed-Dhav1w-TwoFold-Skate`. It is TwoFold plus the terms above, so TwoFold stays available as the baseline for comparison.
+- **Values:** `SkateCfg` in `config/dhav1w/twofold_curriculum_cfg.py`, each with an on/off flag.
+- **Terms:** `mdp/skate_rewards.py`.
+- **Tests:** `tests/test_skate_rewards.py`.
+- **Policy contract unchanged:** 360-d in, 16-d out, same MLP. The exporter and `deploy.yaml` are untouched.
