@@ -17,7 +17,9 @@ PAYLOAD_HALF_SIZE = (0.10, 0.08, 0.05)
 
 
 def load_model(path: str, payload_kg: float = 0.0,
-               payload_com_z: float = 0.10) -> mujoco.MjModel:
+               payload_com_z: float = 0.10,
+               payload_com_xy: tuple[float, float] = (0.0, 0.0),
+               wheel_friction: float | None = None) -> mujoco.MjModel:
     """Compile ``path``, optionally carrying a payload rigidly on the base.
 
     The payload is a rigid CHILD BODY of ``base``, not a free body held by a
@@ -29,22 +31,34 @@ def load_model(path: str, payload_kg: float = 0.0,
     ``payload_com_z`` is measured in the base body frame, so +0.10 m is 10 cm
     above the base origin -- matching the training-time payload band, whose
     COM offset t3 runs to +0.10 m (PAYLOAD_T3_RANGE in dhav1w/env_cfgs.py).
+    ``payload_com_xy`` shifts it in the base x/y plane (the problem statement's
+    +-7 cm). ``wheel_friction`` overrides the sliding friction of the four
+    wheel collision geoms in this in-memory copy only (domain-randomisation
+    playback); the MJCF file is never changed.
     """
-    if not payload_kg:
+    if not payload_kg and wheel_friction is None:
         return mujoco.MjModel.from_xml_path(path)
     spec = mujoco.MjSpec.from_file(path)
-    base = spec.body("base")
-    if base is None:
-        raise RuntimeError(f"{path}: no body named 'base' to mount a payload on")
-    body = base.add_body(name=PAYLOAD_BODY,
-                         pos=[0.0, 0.0, float(payload_com_z)])
-    geom = body.add_geom(name=f"{PAYLOAD_BODY}_geom",
-                         type=mujoco.mjtGeom.mjGEOM_BOX,
-                         size=list(PAYLOAD_HALF_SIZE),
-                         contype=0, conaffinity=0,
-                         rgba=[0.9, 0.4, 0.1, 1.0])
-    geom.mass = float(payload_kg)
-    return spec.compile()
+    if payload_kg:
+        base = spec.body("base")
+        if base is None:
+            raise RuntimeError(f"{path}: no body named 'base' to mount a payload on")
+        body = base.add_body(name=PAYLOAD_BODY,
+                             pos=[float(payload_com_xy[0]), float(payload_com_xy[1]),
+                                  float(payload_com_z)])
+        geom = body.add_geom(name=f"{PAYLOAD_BODY}_geom",
+                             type=mujoco.mjtGeom.mjGEOM_BOX,
+                             size=list(PAYLOAD_HALF_SIZE),
+                             contype=0, conaffinity=0,
+                             rgba=[0.9, 0.4, 0.1, 1.0])
+        geom.mass = float(payload_kg)
+    model = spec.compile()
+    if wheel_friction is not None:
+        for leg in ("FL", "FR", "RL", "RR"):
+            gid = mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_GEOM, f"{leg}_wheel_collision")
+            if gid >= 0:
+                model.geom_friction[gid, 0] = float(wheel_friction)
+    return model
 
 
 def set_spawn_yaw(model: mujoco.MjModel, data: mujoco.MjData,
@@ -76,6 +90,13 @@ def add_scene_args(parser) -> None:
                         help="Payload centre-of-mass height above the base "
                              "origin (m), in the base frame. Default 0.10 m, "
                              "the top of the training payload band.")
+    parser.add_argument("--payload-com-xy", type=float, nargs=2, default=[0.0, 0.0],
+                        help="Payload COM shift in the base x/y plane (m). The "
+                             "problem statement allows +-0.07.")
+    parser.add_argument("--wheel-friction", type=float, default=None,
+                        help="Override the wheels' sliding friction for this run "
+                             "(MJCF default 0.8; training samples 0.15-1.25). "
+                             "In-memory only; the MJCF file is not changed.")
     parser.add_argument("--sim-timestep", type=float, default=None,
                         help="Override the scene's solver timestep (s). The "
                              "wheeled MJCF runs at 5e-4 (2 kHz); the control "

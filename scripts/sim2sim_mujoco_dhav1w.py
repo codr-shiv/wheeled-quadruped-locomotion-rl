@@ -1113,7 +1113,8 @@ def build_context(args):
         print("[INFO] --cmd-pose ignored: 57-d policy has no pose command input.")
 
     # ----- Load MuJoCo model + index joints/actuators in POLICY order -----
-    model = load_model(args.model, args.payload_kg, args.payload_com_z)
+    model = load_model(args.model, args.payload_kg, args.payload_com_z,
+                       tuple(args.payload_com_xy), args.wheel_friction)
     if args.sim_timestep:
         # Set before the decimation is derived below, so the policy rate is
         # preserved and only the solver substep changes.
