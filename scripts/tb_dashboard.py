@@ -17,6 +17,13 @@ from pathlib import Path
 from torch.utils.tensorboard import SummaryWriter
 
 LAYOUT = {
+    "0. Speed actually reached (scripts/speed_probe.py)": {
+        "Top speed and median speed (m/s, no fall)": [
+            "Multiline", [r"Speed/top_speed$", r"Speed/median_speed$"]],
+        "Speed reached at each command (m/s)": ["Multiline", [r"Speed/vx_at_cmd_.*"]],
+        "Peak wheel speed in the top run (rad/s; <= 40 while > 3.44 m/s = skating)": [
+            "Multiline", [r"Speed/wheel_peak_at_top$"]],
+    },
     "1. Speed and curriculum": {
         "Forward speed cap (m/s)": ["Multiline", [r"Curriculum/twofold/cap_x$"]],
         "Robustness level rho (0 -> 1)": ["Multiline", [r"Curriculum/twofold/rho$"]],
