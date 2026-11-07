@@ -1,20 +1,20 @@
-seed: 42
+seed: 1
 num_steps_per_env: 24
-max_iterations: 1200
+max_iterations: 1500
 obs_groups:
   actor: !!python/tuple
   - actor
   critic: !!python/tuple
   - critic
 save_interval: 100
-experiment_name: e2e
-run_name: warm200
+experiment_name: mjlab/dhav1w/b1
+run_name: b1_gate4_s1_73e88fe_1107_1727
 logger: tensorboard
 wandb_project: mjlab
 wandb_tags: !!python/tuple []
 resume: true
-load_run: .*warm200
-load_checkpoint: model_.*.pt
+load_run: 2026-11-07_15-22-01_b1_gate2_s1_766e304_1107_1521
+load_checkpoint: model_1500.pt
 clip_actions: 100.0
 upload_model: true
 class_name: OnPolicyRunner
@@ -67,3 +67,8 @@ algorithm:
   optimizer: adam
   share_cnn_encoders: false
   class_name: PPO
+  symmetry_cfg:
+    data_augmentation_func: xterra_loco.mjlab.tasks.velocity.mdp.r1:lr_mirror_augmentation
+    use_data_augmentation: false
+    use_mirror_loss: true
+    mirror_loss_coeff: 0.5
