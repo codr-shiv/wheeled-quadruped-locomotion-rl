@@ -36,7 +36,7 @@ python scripts/mjlab/plot_training_curves.py <run_dir> [<run_dir> ...]
 python scripts/deep_analysis.py <run_dir> --stdout-log <file>.stdout.log   # writes analysis/deep/<run>/
 
 # Tests: stdlib unittest, CPU only, no simulator. pytest is not installed.
-PYTHONPATH=. python -m unittest tests.test_twofold_curriculum -v
+PYTHONPATH=. python -m unittest tests.test_twofold_curriculum tests.test_skate_rewards -v
 PYTHONPATH=. python -m unittest tests.test_twofold_curriculum.<Class>.<test_name>
 
 # Submission
@@ -78,7 +78,20 @@ Tasks are registered in `xterra_loco/mjlab/tasks/velocity/config/dhav1w/__init__
     - `mdp/common_fix_rewards.py`: speed-gated anti-lift terms above about 2.5–3.4 m/s command, progress capped to the command, cost of transport (CoT), yaw linear tracking, self-collision count.
     - `mdp/disturbances.py`: 0.1 s horizontal push impulse.
     - `mdp/nan_guard.py`: replaces non-finite observations and resets the affected env as a timeout. Without it, a single NaN kills the run inside rsl_rl's `check_nan`.
-- **Plan doc vs code:** `HIGH_SPEED_LOCOMOTION_IMPLEMENTATION_PLAN.md` is the design spec for the TwoFold work. Its file names (`two_fold_*`, `phase1_twofold_env_cfg.py`) differ from the real ones above, and some terms it lists, such as `kinematic_leg_utility_stride`, are not implemented yet. Trust the code. Reward functions live in:
+- **`xTerra-Mjlab-Velocity-HighSpeed-Dhav1w-TwoFold-Skate`:** TwoFold plus leg-propulsion and obstacle rewards. Built by `dhav1w_highspeed_twofold_skate_env_cfg` in `highspeed_twofold_env_cfg.py`.
+  - **Values:** `SkateCfg` in `twofold_curriculum_cfg.py`, each term with an on/off flag.
+  - **Terms:** in `mdp/skate_rewards.py`, rewards only:
+
+    | Term(s) | Source | What it does |
+    |---|---|---|
+    | `leg_utility_swing`, `neighbor_swing` | Bjelonic 2010.06322 | Leg utility ellipse around the default-stance axle position; neighbouring-legs rule |
+    | `segment_position_goal`, `position_stall` | Chamorro 2402.06143 | Position goal = command integrated over each segment in the world frame |
+    | `stance_leg_push` | Ours | Rearward stance sweep, only for commands past about 3 m/s |
+
+  - **Supporting changes:** stall relaxation on `wheel_air_dwell`, hip deviation speed-gated, friction top capped at 1.25.
+  - **Reasoning:** plan doc §8.
+  - **Tests:** `tests/test_skate_rewards.py`.
+- **Plan doc vs code:** `HIGH_SPEED_LOCOMOTION_IMPLEMENTATION_PLAN.md` is the design spec. §8 is the final, reviewed version; where §1–7 disagree with it, §8 wins. Some file names in §1–7 differ from the real ones, so trust the code. Reward functions live in:
   - `mdp/rewards.py`, for example `mechanical_power_pos`
   - `mdp/go2_parity_rewards.py`, for example `directional_progress`, `*_when_stalled`
   - `mdp/common_fix_rewards.py`
