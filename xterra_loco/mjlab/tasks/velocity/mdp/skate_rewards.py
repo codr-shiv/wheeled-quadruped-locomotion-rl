@@ -441,3 +441,33 @@ def ang_vel_xy_speed_scaled(
     base = gpr.ang_vel_xy_l2(env, asset_cfg=asset_cfg)
     ramp = 1.0 - speed_gate_scale(env, command_name, lo, hi, relax=1.0)
     return base * (1.0 + (k - 1.0) * ramp)
+
+
+def track_lin_vel_x_filtered(
+    env: "ManagerBasedRlEnv",
+    command_name: str,
+    alpha: float = 0.1,
+    k: float = 0.4,
+    std_min: float = 0.2,
+    asset_cfg: SceneEntityCfg = SceneEntityCfg("robot"),
+) -> torch.Tensor:
+    """Forward tracking on a low-pass filtered speed (roller-skating AMP-PPO,
+    Cheng et al., arXiv 2607.10815: ``v_f = 0.9 v_f + 0.1 v``).
+
+    Push-glide speed oscillates within each stroke; instantaneous tracking
+    punishes that oscillation, the filtered speed does not. ``exp(-(e/s)^2)``
+    with ``s = max(k |cmd|, std_min)``. The filter resets at episode start.
+    """
+    asset: Entity = env.scene[asset_cfg.name]
+    vx = asset.data.root_link_lin_vel_b[:, 0]
+    step = int(getattr(env, "common_step_counter", 0))
+    st = getattr(env, "_xt_skate_vf", None)
+    if st is None or st["v"].shape[0] != env.num_envs:
+        st = {"step": -1, "v": vx.clone()}
+    if st["step"] != step:
+        v = torch.where(env.episode_length_buf <= 1, vx, (1.0 - alpha) * st["v"] + alpha * vx)
+        st = {"step": step, "v": v}
+        env._xt_skate_vf = st
+    cmd = env.command_manager.get_command(command_name)[:, 0]
+    s = torch.clamp(k * cmd.abs(), min=std_min)
+    return torch.exp(-(((cmd - st["v"]) / s) ** 2))

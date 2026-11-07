@@ -308,3 +308,32 @@ The policy can already free-wheel by commanding its wheel target equal to the wh
 - **World-frame commands** (quadruped skating co-design, arXiv 2603.18408): they would change the command semantics of the fixed observation.
 - **Motor-strength randomisation** (Rapid Locomotion, ATRos): the problem statement says not to focus on unit-to-unit differences.
 - **`‖τ‖²` per distance as the energy term** (2603.18408): our CoT already uses mechanical power `|τ q̇|`, which Fu et al. (CoRL 2021) show drives natural gait emergence.
+
+### 8.6 Revision v6: exploration noise, alive bonus, filtered tracking
+
+**Diagnosis from both runs.**
+- **Action std rose throughout training:**
+  - run 1: 0.55 → 0.72 by iteration 900;
+  - run 2: 0.55 → 0.78 by iteration 300;
+  - wheel dimensions in run 2: 0.9 → 1.38, about ±7 rad/s of wheel-target noise.
+- **The entropy loss climbed** from 12 to 17.7. As the randomisation got harder, the entropy bonus beat the return signal.
+- **The extra noise fed the penalties that grew fastest:** smoothness, action rate and slip.
+- **The learning rate was healthy:** adaptive, about 2–4 × 10⁻⁴.
+
+**Validated references with published reward tables:**
+- **SKATER** (Gu et al., arXiv 2601.04948; PPO, humanoid on roller skates, 22 terms): linear tracking 3.2, alive 0.15, action rate −0.05, wheel axial slip −0.1.
+- **Roller-skating AMP-PPO** (Cheng et al., arXiv 2607.10815; Push/Pump Glide):
+  - weights: survival 0.5, x-tracking 12.0, action rate −0.004;
+  - tracking on a first-order filtered velocity, `v_f = 0.9 v_f + 0.1 v`;
+  - contact-timing terms phased in over training.
+
+**Changes (skate task only; TwoFold and Phase1 are unchanged):**
+
+| Change | Why |
+|---|---|
+| PPO `entropy_coef` 0.01 → 0.005; wheel std cap 4.0 → 2.0 (`dhav1w_skate_ppo_runner_cfg`) | The rising noise is the root cause. |
+| `alive` +0.5 per second | Both PPO skating papers use one. Without it, a negative per-step reward makes falling attractive; run 1 ended with negative mean reward. |
+| `track_lin_vel_x_filtered` +0.5: forward tracking on the low-pass speed | Push-glide speed oscillates within each stroke (2607.10815). |
+| `smoothness_scale` 0.5 → 0.75 | Run 2's noise rose fastest with the full halving. |
+
+**Not adopted:** SKATER's wheel axial (sideways) slip penalty. Our wheels can't steer, so every yaw command scrubs them sideways; the penalty would fight yaw tracking.

@@ -369,7 +369,22 @@ class SkateCfg:
     # main tracking term, so the reward was dominated by penalties. Validated
     # high-speed recipes keep them ~1-5 % of tracking (Rapid Locomotion: action
     # rate -2e-4 vs tracking +0.02). Halved here; leg and wheel groups alike.
-    smoothness_scale: float = 0.5
+    # Run 2: with x0.5 the action std rose fastest (0.55 -> 0.78 in 300
+    # iterations); the entropy fix is in rl_cfg.dhav1w_skate_ppo_runner_cfg.
+    # 0.75 keeps part of the cut while restoring some pressure against jitter.
+    smoothness_scale: float = 0.75
+
+    # ---- alive bonus (both PPO skating papers: SKATER 0.15, AMP skating 0.5) --
+    # Run 1 ended with a negative mean reward per step; then ending an episode
+    # early (a fall) stops a stream of negative reward, which works against the
+    # fall penalty. A constant bonus keeps every surviving step positive.
+    alive_bonus: bool = True
+    w_alive: float = 0.5
+
+    # ---- filtered forward tracking (AMP-PPO roller skating, 2607.10815) ---------
+    filtered_tracking: bool = True
+    w_filtered_tracking: float = 0.5
+    filtered_alpha: float = 0.1  # v_f = 0.9 v_f + 0.1 v at 50 Hz (~0.2 s time constant)
 
     # ---- stability at speed ------------------------------------------------------
     ang_vel_xy_speed_scale: bool = True

@@ -215,6 +215,36 @@ class SlipAndStabilityTest(unittest.TestCase):
         self.assertEqual(skr.cot_phase_scale(6.0, caps, 0.3), 1.0)
 
 
+class FilteredTrackingTest(unittest.TestCase):
+    def test_filter_smooths_stroke_oscillation(self):
+        env = make_env(n=1)
+        env.cmd[0, 0] = 4.0
+        d = env.scene["robot"].data
+        d.root_link_lin_vel_b = torch.zeros(1, 3)
+        # Settle at the commanded speed, then oscillate +-1 m/s around it.
+        for i in range(200):
+            env.common_step_counter += 1
+            d.root_link_lin_vel_b[0, 0] = 4.0 + (1.0 if i % 10 < 5 else -1.0) * (i >= 100)
+            r = skr.track_lin_vel_x_filtered(env, "twist")
+        inst = math.exp(-((1.0 / 1.6) ** 2))  # instantaneous kernel at 1 m/s error
+        self.assertGreater(r.item(), inst + 0.2)
+
+    def test_resets_at_episode_start(self):
+        env = make_env(n=1)
+        env.cmd[0, 0] = 2.0
+        d = env.scene["robot"].data
+        d.root_link_lin_vel_b = torch.zeros(1, 3)
+        d.root_link_lin_vel_b[0, 0] = 2.0
+        for _ in range(50):
+            env.common_step_counter += 1
+            skr.track_lin_vel_x_filtered(env, "twist")
+        env.episode_length_buf[0] = 1
+        d.root_link_lin_vel_b[0, 0] = 0.0
+        env.common_step_counter += 1
+        r = skr.track_lin_vel_x_filtered(env, "twist")
+        self.assertAlmostEqual(r.item(), torch.exp(torch.tensor(-(2.0 / 0.8) ** 2)).item(), places=5)
+
+
 class PositionTest(unittest.TestCase):
     def _step(self, env):
         env.common_step_counter += 1
