@@ -1,0 +1,182 @@
+"""CPU tests for the skate reward terms (no simulator).
+
+    PYTHONPATH=. python -m unittest tests.test_skate_rewards -v
+"""
+
+from __future__ import annotations
+
+import math
+import unittest
+from types import SimpleNamespace
+
+import torch
+
+from mjlab.managers.scene_entity_config import SceneEntityCfg
+
+from xterra_loco.mjlab.tasks.velocity.mdp import skate_rewards as skr
+
+AXLES = ("FL_axle", "FR_axle", "RL_axle", "RR_axle")
+NOM = torch.tensor(skr.nominal_axle_offsets_b(AXLES))
+
+
+class _Scene(dict):
+    pass
+
+
+def make_env(n=2, dt=0.02):
+    data = SimpleNamespace(
+        root_link_pos_w=torch.zeros(n, 3),
+        root_link_quat_w=torch.tensor([[1.0, 0.0, 0.0, 0.0]]).repeat(n, 1),
+        root_link_lin_vel_w=torch.zeros(n, 3),
+        root_link_ang_vel_w=torch.zeros(n, 3),
+        heading_w=torch.zeros(n),
+        site_pos_w=NOM.unsqueeze(0).repeat(n, 1, 1).clone(),
+        site_lin_vel_w=torch.zeros(n, 4, 3),
+    )
+    sensor = SimpleNamespace(data=SimpleNamespace(current_air_time=torch.zeros(n, 4)))
+    cmd = torch.zeros(n, 3)
+    term = SimpleNamespace(command_counter=torch.ones(n, dtype=torch.long), time_left=torch.full((n,), 7.0))
+    cm = SimpleNamespace(get_command=lambda name: cmd, get_term=lambda name: term)
+    env = SimpleNamespace(
+        num_envs=n, device="cpu", step_dt=dt, common_step_counter=0,
+        episode_length_buf=torch.full((n,), 100), command_manager=cm,
+    )
+    env.scene = _Scene(robot=SimpleNamespace(data=data), wheels=sensor)
+    env.cmd, env.term = cmd, term
+    return env
+
+
+ASSET = SceneEntityCfg("robot", site_names=AXLES)
+ASSET.site_ids = [0, 1, 2, 3]
+
+
+class NominalTest(unittest.TestCase):
+    def test_default_stance_geometry(self):
+        # Symmetric left/right, front/rear axles at the same height (README stance).
+        self.assertAlmostEqual(NOM[0, 1].item(), -NOM[1, 1].item(), places=5)
+        self.assertAlmostEqual(NOM[0, 0].item(), NOM[1, 0].item(), places=5)
+        self.assertGreater(NOM[0, 0].item(), 0.0)
+        self.assertLess(NOM[2, 0].item(), 0.0)
+        self.assertAlmostEqual(NOM[0, 2].item(), NOM[2, 2].item(), places=3)
+
+
+class UtilityTest(unittest.TestCase):
+    def test_ellipse(self):
+        pos = NOM.clone().unsqueeze(0)
+        u = skr.leg_utility(pos, NOM, 0.2, 0.1)
+        self.assertTrue(torch.allclose(u, torch.ones(1, 4)))
+        pos[0, 0, 0] -= 0.1  # half the along-axis reach
+        pos[0, 1, 1] += 0.1  # full lateral reach
+        u = skr.leg_utility(pos, NOM, 0.2, 0.1)
+        self.assertAlmostEqual(u[0, 0].item(), 0.5, places=5)
+        self.assertAlmostEqual(u[0, 1].item(), 0.0, places=5)
+
+    def test_swing_reward_sign(self):
+        env = make_env(n=1)
+        d = env.scene["robot"].data
+        # Leg 0 swept 0.2 m back (u = 0) and airborne: paid +1.
+        d.site_pos_w[0, 0, 0] -= 0.2
+        env.scene["wheels"].data.current_air_time[0, 0] = 0.05
+        r = skr.leg_utility_swing(env, "wheels", ASSET, 0.2, 0.1, 0.25)
+        self.assertAlmostEqual(r.item(), 0.25, places=5)  # mean over 4 legs
+        # Same leg airborne at full utility: needless step, -1.
+        d.site_pos_w[0, 0, 0] += 0.2
+        r = skr.leg_utility_swing(env, "wheels", ASSET, 0.2, 0.1, 0.25)
+        self.assertAlmostEqual(r.item(), -0.25, places=5)
+        # Grounded and dragged past reach (u = -0.5): penalised.
+        env.scene["wheels"].data.current_air_time[0, 0] = 0.0
+        d.site_pos_w[0, 0, 0] -= 0.3
+        r = skr.leg_utility_swing(env, "wheels", ASSET, 0.2, 0.1, 0.25)
+        self.assertAlmostEqual(r.item(), -0.125, places=5)
+
+    def test_neighbor_pairs(self):
+        env = make_env(n=1)
+        air = env.scene["wheels"].data.current_air_time
+        air[0, 0] = air[0, 3] = 0.1  # diagonal FL + RR: a trot, allowed
+        self.assertEqual(skr.neighbor_swing(env, "wheels").item(), 0.0)
+        air[0, 1] = 0.1  # FR joins: FL-FR and FR-RR are neighbours
+        self.assertEqual(skr.neighbor_swing(env, "wheels").item(), 2.0)
+
+
+class PushTest(unittest.TestCase):
+    def test_gated_by_command(self):
+        env = make_env(n=1)
+        d = env.scene["robot"].data
+        d.site_lin_vel_w[0, :, 0] = -1.0  # all axles sweep back at 1 m/s
+        env.cmd[0, 0] = 2.0
+        r = skr.stance_leg_push(env, "wheels", ASSET, "twist", 3.0, 3.6, 2.0)
+        self.assertEqual(r.item(), 0.0)
+        env.cmd[0, 0] = 4.0
+        r = skr.stance_leg_push(env, "wheels", ASSET, "twist", 3.0, 3.6, 2.0)
+        self.assertAlmostEqual(r.item(), 0.5, places=5)
+        env.scene["wheels"].data.current_air_time[0, :2] = 0.1  # only grounded legs count
+        r = skr.stance_leg_push(env, "wheels", ASSET, "twist", 3.0, 3.6, 2.0)
+        self.assertAlmostEqual(r.item(), 0.25, places=5)
+
+    def test_rigid_rotation_is_not_a_push(self):
+        env = make_env(n=1)
+        d = env.scene["robot"].data
+        w = torch.tensor([0.0, 0.0, 1.0])
+        d.root_link_ang_vel_w[0] = w
+        d.site_lin_vel_w[0] = torch.cross(w.expand(4, 3), d.site_pos_w[0], dim=-1)
+        env.cmd[0, 0] = 4.0
+        r = skr.stance_leg_push(env, "wheels", ASSET, "twist", 3.0, 3.6, 2.0)
+        self.assertAlmostEqual(r.item(), 0.0, places=5)
+
+
+class PositionTest(unittest.TestCase):
+    def _step(self, env):
+        env.common_step_counter += 1
+
+    def test_error_integrates_and_resets(self):
+        env = make_env(n=1, dt=0.1)
+        env.cmd[0, 0] = 1.0  # robot stays still: falls behind 0.1 m per step
+        for _ in range(10):
+            self._step(env)
+            skr.position_stall(env, "twist")
+        e = env._xt_skate_pos["e"]
+        self.assertAlmostEqual(e[0, 0].item(), 1.0, places=5)
+        # Cached: a second term in the same step does not integrate again.
+        skr.segment_position_goal(env, "twist")
+        self.assertAlmostEqual(env._xt_skate_pos["e"][0, 0].item(), 1.0, places=5)
+        # A new segment resets it.
+        env.term.command_counter[0] += 1
+        self._step(env)
+        skr.position_stall(env, "twist")
+        self.assertAlmostEqual(env._xt_skate_pos["e"][0, 0].item(), 0.1, places=5)
+
+    def test_heading_frame(self):
+        env = make_env(n=1, dt=0.1)
+        env.scene["robot"].data.heading_w[0] = math.pi / 2
+        env.cmd[0, 0] = 1.0  # body-forward is world +y
+        env.scene["robot"].data.root_link_lin_vel_w[0, 1] = 1.0
+        self._step(env)
+        skr.position_stall(env, "twist")
+        self.assertLess(env._xt_skate_pos["e"].abs().max().item(), 1e-6)
+
+    def test_stall_and_goal_window(self):
+        env = make_env(n=1, dt=0.1)
+        env.cmd[0, 0] = 1.0
+        for _ in range(4):
+            self._step(env)
+            r = skr.position_stall(env, "twist")
+        self.assertEqual(r.item(), 0.0)  # 0.4 m behind: under 0.5
+        for _ in range(2):
+            self._step(env)
+            r = skr.position_stall(env, "twist")
+        self.assertEqual(r.item(), 1.0)  # 0.6 m behind
+        self.assertEqual(skr.segment_position_goal(env, "twist").item(), 0.0)  # 7 s left
+        env.term.time_left[0] = 1.0
+        g = skr.segment_position_goal(env, "twist", t_r=2.0, sigma=1.0)
+        self.assertAlmostEqual(g.item(), 0.5 / (1 + 0.6**2), places=4)
+
+    def test_error_clip(self):
+        env = make_env(n=1, dt=1.0)
+        env.cmd[0, 0] = 10.0
+        self._step(env)
+        skr.position_stall(env, "twist", e_max=5.0)
+        self.assertAlmostEqual(torch.norm(env._xt_skate_pos["e"]).item(), 5.0, places=4)
+
+
+if __name__ == "__main__":
+    unittest.main()
