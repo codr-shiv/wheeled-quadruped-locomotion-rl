@@ -90,7 +90,7 @@ Tasks are registered in `xterra_loco/mjlab/tasks/velocity/config/dhav1w/__init__
     | `stance_leg_push` | Ours | Rearward stance sweep, only for commands past about 3 m/s |
 
   - **Supporting changes:** stall relaxation on `wheel_air_dwell`, hip deviation speed-gated, friction top capped at 1.25.
-  - **Robustness before speed:** `SkateCfg.robust_first` makes `rho` (COM, push, friction) rise to the problem-statement values at ≤ 2 m/s, and holds `cap_x` at 2.0 until `rho = 1`. Payload mass is −1 to +12 kg from the start.
+  - **Robustness before speed:** `SkateCfg.robust_first` makes `rho` (COM, push, friction) rise to the problem-statement values at ≤ 2 m/s, and holds `cap_x` at 2.0 until speed unlocks. Unlock comes at `rho ≥ 0.8`, or after 60 decisions held at the lock (about 900 iterations), whichever is first; it latches, so speed can't stall overnight. Payload mass is −1 to +12 kg from the start.
   - **Density, CoT and stability terms:** `position_progress`, `touchdown_slip`, CoT eased while skating is being learned, and a speed-scaled `ang_vel_xy`. `stance_leg_push` is gated by wheel speed. Details are in plan doc §8.4.
   - **No free-wheel stage:** above 45 rad/s the wheel motor can only brake (`dc_motor_clip`), so skating means sweeping the grounded hub back. Never disable or alter the wheel actuators for a training stage.
   - **Reasoning:** plan doc §8.

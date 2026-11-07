@@ -101,16 +101,32 @@ def rho_ceiling(tf, cap_x: float) -> float:
     return min(max(ceiling, 0.0), 1.0)
 
 
-def speed_unlocked(tf, cap_x: float, rho: float) -> bool:
-    """With ``rho_first``, cap_x may not pass rho_full_before_cap_x until rho == 1.
+def speed_unlocked(
+    tf, cap_x: float, rho: float, latched: bool = False, locked_decisions: int = 0
+) -> bool:
+    """With ``rho_first``, cap_x may not pass rho_full_before_cap_x until speed unlocks.
 
-    Judged on the cap AFTER one more step, with a tolerance: caps are sums of
-    float steps (1.0 + 5 x 0.2 = 1.9999999), so ``cap_x < 2.0`` alone let one
-    extra step through to 2.2.
+    Speed unlocks once rho >= rho_unlock_at, or after lock_max_decisions
+    decisions spent at the lock (``locked_decisions``), and stays unlocked
+    (``latched``). Judged on the cap AFTER one more step, with a tolerance:
+    caps are sums of float steps (1.0 + 5 x 0.2 = 1.9999999), so
+    ``cap_x < 2.0`` alone let one extra step through to 2.2.
     """
-    if not tf.rho_first or rho >= 1.0 - 1e-6:
+    if not tf.rho_first or latched or unlock_reached(tf, rho, locked_decisions):
         return True
     return cap_x + tf.x_step <= tf.rho_full_before_cap_x + 1e-6
+
+
+def unlock_reached(tf, rho: float, locked_decisions: int) -> bool:
+    """rho high enough, or the lock has held for lock_max_decisions decisions."""
+    if rho >= tf.rho_unlock_at - 1e-6:
+        return True
+    return tf.lock_max_decisions > 0 and locked_decisions >= tf.lock_max_decisions
+
+
+def at_lock(tf, cap_x: float) -> bool:
+    """True when the next forward step would pass the robust-first lock."""
+    return tf.rho_first and cap_x + tf.x_step > tf.rho_full_before_cap_x + 1e-6
 
 
 # --------------------------------------------------------------------------- #
@@ -122,6 +138,8 @@ def _new_state(tf) -> dict:
         "cap_y": float(tf.y_start),
         "cap_yaw": float(tf.yaw_start),
         "rho": 0.0,
+        "speed_unlocked": False,
+        "locked_decisions": 0,
         "streak_x": 0,
         "streak_y": 0,
         "streak_yaw": 0,
@@ -218,8 +236,15 @@ def twofold_command_curriculum(
         stand_ok = s["st_cnt"] < tf.min_stand_steps or stand_mean <= tf.stand_speed_max
         fall_limit = tf.max_fall_frac_fast if st["cap_x"] >= tf.fast_cap_x else tf.max_fall_frac
         falls_ok = fall_frac <= fall_limit
-        # Robust first: no speed past rho_full_before_cap_x until rho == 1.
-        rho_ok = speed_unlocked(tf, st["cap_x"], st["rho"])
+        # Robust first: no speed past rho_full_before_cap_x until speed unlocks
+        # (rho >= rho_unlock_at, or the lock timed out). Latches once open.
+        if not st.get("speed_unlocked", False) and at_lock(tf, st["cap_x"]):
+            st["locked_decisions"] = st.get("locked_decisions", 0) + 1
+            if unlock_reached(tf, st["rho"], st["locked_decisions"]):
+                st["speed_unlocked"] = True
+        rho_ok = speed_unlocked(
+            tf, st["cap_x"], st["rho"], st.get("speed_unlocked", False), st.get("locked_decisions", 0)
+        )
         retreat = enough_eps and fall_frac > tf.retreat_fall_frac
 
         st["cap_x"], st["streak_x"], status_x = decide_axis(
@@ -278,6 +303,8 @@ def twofold_command_curriculum(
         "cap_y": st["cap_y"],
         "cap_yaw": st["cap_yaw"],
         "rho": st["rho"],
+        "speed_unlocked": float(st.get("speed_unlocked", False)),
+        "locked_decisions": float(st.get("locked_decisions", 0)),
         **st["log"],
     }
     return {k: torch.tensor(float(v)) for k, v in out.items()}

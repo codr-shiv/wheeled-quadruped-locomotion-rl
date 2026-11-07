@@ -135,6 +135,12 @@ class TwoFoldCurriculumCfg:
     # problem-statement randomisation.
     rho_first: bool = False
     rho_full_before_cap_x: float = 2.0
+    # Anti-stall (skate task): speed unlocks once rho >= rho_unlock_at, or after
+    # lock_max_decisions decisions held at the lock, whichever comes first. The
+    # unlock latches, so a later rho retreat does not lock speed again. rho
+    # itself keeps rising to 1 afterwards. 0 disables the timeout.
+    rho_unlock_at: float = 1.0
+    lock_max_decisions: int = 0
     # rho = 0 reproduces xTerra's payload COM band; rho = 1 is the PS band.
     com_xy_range: tuple[float, float] = (0.025, 0.07)
     com_z_max_range: tuple[float, float] = (0.10, 0.14)
@@ -282,6 +288,11 @@ class SkateCfg:
     # the start. Speed past rho_full_before_cap_x waits for rho = 1.
     robust_first: bool = True
     rho_full_before_cap_x: float = 2.0
+    # Never stall at the lock overnight: unlock at rho 0.8, or after 60 held
+    # decisions (~875 iterations at 4096 envs x 24 steps), whichever is first.
+    rho_unlock_at: float = 0.8
+    lock_max_decisions: int = 60
+    rho_healthy_fall_frac: float = 0.12  # rho keeps rising up to 12 % top-band falls (TwoFold: 0.10)
     payload_max_kg: float = 12.0  # added to the 7.312 kg trunk; PS minimum 10 kg + margin
     payload_min_kg: float = -1.0
     payload_zero_frac: float = 0.10  # unloaded envs (TwoFold: 0.20)

@@ -13,7 +13,9 @@ from types import SimpleNamespace
 import torch
 
 from xterra_loco.mjlab.tasks.velocity.mdp import common_fix_rewards as cfr
-from xterra_loco.mjlab.tasks.velocity.mdp.twofold_curriculum import decide_axis, lerp, rho_ceiling, speed_unlocked
+from xterra_loco.mjlab.tasks.velocity.mdp.twofold_curriculum import (
+    at_lock, decide_axis, lerp, rho_ceiling, speed_unlocked, unlock_reached,
+)
 
 
 # --------------------------------------------------------------------------- #
@@ -76,6 +78,48 @@ class RobustFirstTest(unittest.TestCase):
         self.assertAlmostEqual(cap, 2.0)
         self.assertFalse(speed_unlocked(tf, 2.0, 0.95))  # held until full robustness
         self.assertTrue(speed_unlocked(tf, 2.0, 1.0))
+
+
+class AntiStallTest(unittest.TestCase):
+    def cfg(self):
+        from xterra_loco.mjlab.tasks.velocity.config.dhav1w.twofold_curriculum_cfg import TwoFoldCurriculumCfg
+        return TwoFoldCurriculumCfg(rho_first=True, rho_full_before_cap_x=2.0,
+                                    rho_unlock_at=0.8, lock_max_decisions=60)
+
+    def test_unlock_at_rho_08(self):
+        tf = self.cfg()
+        self.assertFalse(speed_unlocked(tf, 2.0, 0.75))
+        self.assertTrue(speed_unlocked(tf, 2.0, 0.8))
+
+    def test_timeout_unlocks(self):
+        tf = self.cfg()
+        self.assertFalse(speed_unlocked(tf, 2.0, 0.3, locked_decisions=59))
+        self.assertTrue(speed_unlocked(tf, 2.0, 0.3, locked_decisions=60))
+        self.assertTrue(unlock_reached(tf, 0.0, 60))
+
+    def test_latch_survives_rho_retreat(self):
+        tf = self.cfg()
+        self.assertTrue(speed_unlocked(tf, 3.0, 0.2, latched=True))
+
+    def test_at_lock(self):
+        tf = self.cfg()
+        self.assertFalse(at_lock(tf, 1.6))
+        self.assertTrue(at_lock(tf, 1.0 + 5 * 0.2))  # float 1.9999999 counts as at the lock
+
+    def test_simulated_stall_unlocks(self):
+        # rho never rises: the lock must still open after lock_max_decisions decisions.
+        tf = self.cfg()
+        cap, st = 1.0, {"speed_unlocked": False, "locked_decisions": 0}
+        for _ in range(200):
+            if not st["speed_unlocked"] and at_lock(tf, cap):
+                st["locked_decisions"] += 1
+                if unlock_reached(tf, 0.1, st["locked_decisions"]):
+                    st["speed_unlocked"] = True
+            if speed_unlocked(tf, cap, 0.1, st["speed_unlocked"], st["locked_decisions"]):
+                cap = min(cap + tf.x_step, tf.x_limit)
+        self.assertTrue(st["speed_unlocked"])
+        self.assertEqual(st["locked_decisions"], 60)
+        self.assertAlmostEqual(cap, tf.x_limit)
 
 
 class DecideAxisTest(unittest.TestCase):

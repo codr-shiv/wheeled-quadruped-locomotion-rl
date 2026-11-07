@@ -403,6 +403,9 @@ def dhav1w_highspeed_twofold_skate_env_cfg(
     if sk.robust_first:
         tf.rho_first = True
         tf.rho_full_before_cap_x = sk.rho_full_before_cap_x
+        tf.rho_unlock_at = sk.rho_unlock_at
+        tf.lock_max_decisions = sk.lock_max_decisions
+        tf.rho_healthy_fall_frac = sk.rho_healthy_fall_frac
     tf.max_fall_frac_fast = sk.max_fall_frac_fast
     cfg = dhav1w_highspeed_twofold_env_cfg(play=play, tf=tf, fx=fx)
     apply_skate(cfg, sk, fx)

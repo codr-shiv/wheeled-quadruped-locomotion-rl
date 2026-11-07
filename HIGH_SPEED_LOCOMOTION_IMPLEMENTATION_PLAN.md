@@ -284,3 +284,5 @@ The policy can already free-wheel by commanding its wheel target equal to the wh
 | `cost_of_transport` | −0.4 × s | `s = 1` up to cap 3.0, falling to 0.3 at 3.4, back to 1 at 5.0 m/s. |
 | `touchdown_slip` | −0.05 | `Σ` over landings of `‖v_axle,x − ω r‖ / dt`, so a wheel learns to spin up before it lands. |
 | `ang_vel_xy` | −0.05 × (1 → 3) | The roll/pitch-rate penalty scales up as the command goes from 2 to 5 m/s. |
+
+**Anti-stall (v4.1):** speed unlocks at `rho ≥ 0.8`, or after 60 curriculum decisions held at the 2 m/s lock (about 900 iterations), whichever is first. Once open it stays open, even if `rho` later retreats. `rho` keeps rising to 1 after the unlock, and continues rising while top-band falls are at or below 12 % (was 10 %). Without this, a long spell of falls just above 10 % could leave the forward cap at 2 m/s for a whole unattended run.
