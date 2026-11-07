@@ -3,7 +3,7 @@
 A blind forward-rolling policy for DHAV-Hy, trained for maximum sustained speed under the problem statement's robustness conditions.
 
 ## Overview
-- **Task:** `xTerra-Mjlab-Velocity-Dhav1w-B0-B1` (training code on branch `approach/baseline`)
+- **Task:** `xTerra-Mjlab-Velocity-Dhav1w-B0-B1` (training code on branch `approach/rolling`)
 - **Robot:** DHAV-Hy wheeled quadruped, 16 DoF: 12 leg joints (FL/FR/RL/RR × hip/thigh/calf) and 4 driven wheels
 - **Algorithm:** `rsl_rl` PPO (rsl-rl-lib 5.4.0); actor and critic MLP `[512, 256, 128]`, ELU (the stock architecture), adaptive-KL learning rate, left-right mirror loss
 - **Control:** 50 Hz. Leg joints take position targets, wheels take velocity targets. Action scales: hip 0.125, thigh/calf 0.25, wheel 5.0
@@ -65,7 +65,7 @@ Simulation, with xTerra's evaluator (`scripts/eval_hs_dhav1w.sh`, plus our robus
 - **Not hardware-validated.** Simulation only.
 
 ## Reproducing
-Branch `approach/baseline`, commit `73e88fe`.
+Branch `approach/rolling`, commit `a0882f2`.
 1. `STAGE=B1 NUM_ENVS=4096 sbatch scripts/hpc/train_b0.sbatch 1`
 2. `python scripts/export_final.py <run>/model_2700.pt --lin-vel-x-max 3.3`
 3. `python scripts/export_final.py --check submission/final.pt`
