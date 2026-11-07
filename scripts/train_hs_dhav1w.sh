@@ -23,10 +23,10 @@ cd "$REPO"
 PY="${PY:-python}"
 TASK="${TASK:-xTerra-Mjlab-Velocity-HighSpeed-Dhav1w-TwoFold-Skate}"
 # Actor history encoder: mlp | gru | lstm (all 360-d in, 16-d out). On the
-# skate task, 300 iterations each at 4096 envs, seed 1: final quality was level
-# within noise (reward 13.4 / 13.9 / 14.7, falls 16 / 17 / 15 %), MLP learned
-# fastest early and runs 1.35-1.5x more iterations per hour, so it is the default.
-ACTOR_ARCH="${ACTOR_ARCH:-mlp}"
+# skate task, 300 iterations each at 4096 envs, seed 1, MLP / GRU / LSTM ended at
+# reward 13.4 / 13.9 / 14.7, tracking error 0.47 / 0.47 / 0.44 m/s and falls
+# 16 / 17 / 15 %. LSTM is the default; it is ~1.5x slower per iteration than MLP.
+ACTOR_ARCH="${ACTOR_ARCH:-lstm}"
 DEVICE="${DEVICE:-cuda:0}"
 # 1536 sits at ~89% of the laptop RTX 3060's 6 GB with terrain + the full
 # sensor set; 2048 OOMs in warp's graph creation. warp and torch contend for

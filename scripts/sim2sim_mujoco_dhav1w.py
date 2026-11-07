@@ -759,6 +759,19 @@ def _build_torch_policy(
     std = sd.get("distribution.std_param")
     if std is None and "distribution.log_std_param" in sd:
         std = sd["distribution.log_std_param"].exp()
+    if any(k.startswith("rnn.") for k in sd):
+        # --actor_arch gru/lstm: a stateless GRU/LSTM over the 6-frame window
+        # feeds the MLP head (xterra_loco/mjlab/rl/window_rnn.py). The head's
+        # own input is [rnn output, newest frame]; the policy input is 360-d.
+        from xterra_loco.mjlab.rl.window_rnn import (
+            DHAV1W_FRAMES, DHAV1W_TERM_DIMS, TorchWindowRNNActor, rnn_from_state_dict,
+        )
+        rnn = rnn_from_state_dict(sd)
+        mlp = TorchWindowRNNActor(rnn, mlp).eval()
+        for prm in mlp.parameters():
+            prm.requires_grad_(False)
+        in_dim = DHAV1W_FRAMES * sum(DHAV1W_TERM_DIMS)
+        hidden = [f"{type(rnn).__name__}({rnn.hidden_size})"] + hidden
     actor = _MlpActor(mlp, action_std=std)
 
     n1, hist = _resolve_obs_split(in_dim, deploy_cfg)

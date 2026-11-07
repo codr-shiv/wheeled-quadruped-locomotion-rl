@@ -17,7 +17,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 The conda env is `dhav`. If `python` is not on PATH, use `/home/robotics/miniconda3/envs/dhav/bin/python`, or set `PY=...` for the shell scripts.
 
 ```bash
-# Train. Defaults: TASK=...-TwoFold-Skate, ACTOR_ARCH=mlp, NUM_ENVS=1536 (use 4096 on the A4000), MAX_ITER=20000, nohup background.
+# Train. Defaults: TASK=...-TwoFold-Skate, ACTOR_ARCH=lstm (mlp/gru also work), NUM_ENVS=1536 (use 4096 on the A4000), MAX_ITER=20000, nohup background.
 scripts/train_hs_dhav1w.sh
 TASK=xTerra-Mjlab-Velocity-HighSpeed-Dhav1w-TwoFold FOREGROUND=1 scripts/train_hs_dhav1w.sh
 scripts/train_hs_dhav1w.sh --warm_start logs/.../model_N.pt   # weights only; curriculum restarts
@@ -27,6 +27,7 @@ scripts/train_hs_dhav1w.sh --resume true ...                  # same run: optimi
 scripts/eval_hs_dhav1w.sh <ckpt.pt>              # VIEWER=1 for live view, TERRAIN=1 for the terrain battery
 python scripts/mjlab/eval_speed_sweep.py <TASK_ID> <ckpt.pt> --device cuda:0   # pinned-vx sweep (defaults to cuda:1)
 
+# GRU/LSTM checkpoints (model_N.pt with rnn.* weights) load in export_final.py, sim2sim and eval_policy too.
 # Single MuJoCo rollout / video. --analyze is required: _rollout needs probes that are only built under it.
 python scripts/sim2sim_mujoco_dhav1w.py ... --analyze --analyze-dir <out>
 
