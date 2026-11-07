@@ -153,8 +153,14 @@ def main() -> int:
     shutil.copy2(a.checkpoint, weights)
     print(f"[INFO] wrote {weights}")
 
+    # A curriculum widens the trained command range, so prefer the deploy.yaml
+    # the runner pinned to THIS checkpoint (params/deploy_<model_N>.yaml).
+    pinned = run_dir / "params" / f"deploy_{a.checkpoint.stem}.yaml"
     for name in ("deploy.yaml", "agent.yaml"):
-        for cand in (run_dir / "params" / name, run_dir / name):
+        cands = (run_dir / "params" / name, run_dir / name)
+        if name == "deploy.yaml":
+            cands = (pinned,) + cands
+        for cand in cands:
             if cand.exists():
                 shutil.copy2(cand, a.out.parent / name)
                 print(f"[INFO] copied {name}")

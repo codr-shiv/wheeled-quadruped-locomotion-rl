@@ -24,6 +24,7 @@ Only three things are added on top of the stock runner:
 from __future__ import annotations
 
 import os
+import shutil
 
 import torch
 from rsl_rl.env import VecEnv
@@ -78,11 +79,12 @@ class XTerraOnPolicyRunner(MjlabOnPolicyRunner):
         if log_dir is not None:
             try:
                 _tc = train_cfg if isinstance(train_cfg, dict) else vars(train_cfg)
+                self._raw_action_clip = _tc.get("clip_actions")
                 dump_deploy_descriptor(
                     self.env.unwrapped,
                     log_dir,
                     num_one_step_obs=self._num_one_step_obs(),
-                    raw_action_clip=_tc.get("clip_actions"),
+                    raw_action_clip=self._raw_action_clip,
                 )
             except Exception as e:  # noqa: BLE001
                 print(f"[WARN] deploy.yaml not written: {e}")
@@ -210,9 +212,38 @@ class XTerraOnPolicyRunner(MjlabOnPolicyRunner):
                 f"{skipped}"
             )
 
+    # -------------------------------------------------------- deploy.yaml
+    def _refresh_deploy_descriptor(self, ckpt_path: str) -> None:
+        """Rewrite ``params/deploy.yaml`` at every save and keep a per-checkpoint copy.
+
+        A curriculum widens the command ranges during training, but deploy.yaml
+        was written once, at construction, with the STARTING range, and the
+        controller clamps operator input to that envelope. Refreshing it here
+        records the range trained so far; ``params/deploy_<model_N>.yaml``
+        pins it to its checkpoint, and ``scripts/export_final.py`` prefers that
+        copy.
+        """
+        log_dir = os.path.dirname(ckpt_path)
+        if not log_dir:
+            return
+        try:
+            dump_deploy_descriptor(
+                self.env.unwrapped,
+                log_dir,
+                num_one_step_obs=self._num_one_step_obs(),
+                raw_action_clip=getattr(self, "_raw_action_clip", None),
+            )
+            stem = os.path.splitext(os.path.basename(ckpt_path))[0]
+            src = os.path.join(log_dir, "params", "deploy.yaml")
+            if os.path.isfile(src):
+                shutil.copy2(src, os.path.join(log_dir, "params", f"deploy_{stem}.yaml"))
+        except Exception as e:  # noqa: BLE001
+            print(f"[WARN] deploy.yaml not refreshed: {e}")
+
     # ----------------------------------------------------------- checkpoint
     def save(self, path: str, infos=None) -> None:
         super().save(path, infos)
+        self._refresh_deploy_descriptor(path)
         xt = self._curriculum_state()
         if not xt:
             return

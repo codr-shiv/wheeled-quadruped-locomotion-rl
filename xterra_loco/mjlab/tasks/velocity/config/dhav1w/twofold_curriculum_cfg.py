@@ -1,0 +1,212 @@
+"""THE tuning file for the two-fold curriculum task. Edit values here only.
+
+Two config objects:
+
+* ``TwoFoldCurriculumCfg`` -- the command curriculum (our part).
+  Fold 1 (range curriculum, after S-Cheetah / Paper 4): independent forward,
+  lateral and yaw ranges that widen when tracking near their edge is good.
+  Patched with a banded gate (the top band must track AND the slow band and
+  standing must not regress), absolute+relative thresholds, consecutive passes,
+  retreat on failure, and a speed-dependent yaw cap.
+  Fold 2 (command generator): commands ramp toward a target at a randomized
+  acceleration (Paper 4); in most envs the forward command is leashed to the
+  robot's actual speed (Paper 1's ACS); some envs get unleashed ramps or a
+  standing-start step (the hardware dash, driven from a radio stick); the yaw
+  target can start after a random delay (Paper 4).
+  Fold 3 (robustness): payload COM, push force and friction width widen with a
+  level ``rho`` that only advances while the speed gate is healthy.
+
+* ``CommonFixesCfg`` -- environment fixes shared with any curriculum (rewards,
+  terminations, self-collision, disturbances, terrain). Each has a flag so it
+  can be ablated, and each cites the evidence it rests on.
+
+How to read a run in TensorBoard (``Curriculum/twofold/*``):
+  cap_x           forward command ceiling unlocked so far (the main curve).
+  hi_err / hi_tgt  mean |target - v| and mean target in the top band.
+  hi_falls        fall fraction of episodes that reached the top band.
+  lo_err          mean slow-command error (overspeed watch).
+  stand_speed     mean speed while commanded to stand.
+  rho             robustness level (0 = xTerra's original DR, 1 = full PS).
+If cap_x stalls just below 3.4 m/s, the robot is at the wheel ceiling: look at
+hi_err (it should still pass up to ~4.5 m/s while rolling) and at whether the
+speed-gated anti-lift terms are active (Episode_Reward/wheel_air_dwell).
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+
+
+@dataclass
+class TwoFoldCurriculumCfg:
+    # ---- hard limits (the range never passes these) --------------------------
+    # 6.0 m/s: above xTerra's 5.54 m/s reference policy. Rolling alone stops at
+    # 3.44 m/s (40 rad/s x 0.086 m); the rest must come from the legs.
+    x_limit: float = 6.0
+    x_reverse_limit: float = 2.0  # reverse grows with cap_x up to this (eval sweeps -2)
+    y_limit: float = 1.0
+    yaw_limit: float = 2.0  # eval sweeps +-2 rad/s; the yaw gate decides if we get there
+
+    # ---- starting caps ------------------------------------------------------
+    x_start: float = 1.0
+    y_start: float = 0.5
+    yaw_start: float = 0.5
+
+    # ---- steps --------------------------------------------------------------
+    x_step: float = 0.2
+    y_step: float = 0.1
+    yaw_step: float = 0.1
+
+    # ---- decision cadence (Fold 1) -------------------------------------------
+    # 350 control steps = 7 s = one command segment (the mini-task value).
+    decision_interval_steps: int = 350
+    min_band_steps: int = 2000  # env-steps of top-band evidence per decision
+    min_lo_steps: int = 500
+    min_stand_steps: int = 500
+    passes_to_expand: int = 2  # consecutive passing decisions before a step
+
+    # ---- forward gate (top band) ----------------------------------------------
+    # Pass if mean|err| <= max(rel * mean_target, abs). The mini-task's at-cap
+    # error floor was 16-21% measured over whole episodes (transients included);
+    # here only settled steps count, so 20% is the same bar with margin.
+    # The absolute floor keeps low caps from being judged unfairly strictly
+    # (mini-task 8.4: a relative-only bar stalled at 0.26-0.30 vs 0.25).
+    x_up_rel: float = 0.20
+    x_up_abs: float = 0.15
+    x_down_rel: float = 0.35
+    x_down_abs: float = 0.30
+    max_fall_frac: float = 0.15  # top-band episodes ending in a fall (MT + grid)
+    retreat_fall_frac: float = 0.30
+    min_fall_episodes: int = 50  # top-band episodes needed before a fall rate counts
+    # Regression guards (mini-task 8.1 / 8.2): the cap must not rise while slow
+    # commands overspeed or standing drifts.
+    lo_err_max: float = 0.25  # m/s, mean |err| on 0.15-0.5 m/s commands
+    stand_speed_max: float = 0.25  # m/s, mean |v_xy| while commanded zero
+    # Gate evidence only from easier ground (as the grid branch does).
+    gate_max_terrain_row: int = 9
+    gate_exclude_terrains: tuple[str, ...] = ("drop", "obstacles")
+
+    # ---- lateral / yaw gates ---------------------------------------------------
+    y_up_rel: float = 0.30
+    y_up_abs: float = 0.10
+    yaw_up_rel: float = 0.30
+    yaw_up_abs: float = 0.15
+
+    # ---- Fold 2: command generator --------------------------------------------
+    accel_x_range: tuple[float, float] = (1.0, 4.0)  # m/s^2, sampled per segment
+    accel_y: float = 2.0  # m/s^2
+    accel_yaw_range: tuple[float, float] = (1.0, 4.0)  # rad/s^2
+    leash_frac: float = 0.75  # envs whose forward command is leashed (ACS)
+    leash_dv: float = 1.0  # m/s; Paper 1 uses 1.0
+    dash_frac: float = 0.20  # episode-start envs given a standing-start step
+    dash_target_frac: tuple[float, float] = (0.7, 1.0)  # of cap_x
+    delayed_yaw_frac: float = 0.5
+    yaw_delay_s: tuple[float, float] = (1.0, 3.0)
+    # Speed-dependent yaw cap: |w| <= max(floor, a_lat / |vx|). Quasi-static
+    # rollover with the +14 cm payload: g * 0.198 m half-track / ~0.55 m COM
+    # height ~= 3.5 m/s^2, below the friction limit (0.6 g = 5.9). 3.0 = margin.
+    yaw_lat_accel: float = 3.0
+    yaw_cap_floor: float = 0.3
+    # Lateral is judged at low speed only; at speed it needs stepping.
+    vy_full_below: float = 1.5  # m/s of |vx|
+    vy_fade_width: float = 2.0
+    vy_min_scale: float = 0.2
+    # Pin the base-pose command to nominal at speed: the dash runs at nominal
+    # stance, and a -0.30 m crouch command at 5 m/s is not a useful target.
+    pin_pose_above_vx: float = 2.5
+    # Scoring: count a step only after the ramp could have finished.
+    settle_accel: float = 1.5  # m/s^2 assumed for the settle time
+    settle_margin_s: float = 1.5
+    lo_band: tuple[float, float] = (0.15, 0.5)
+
+    # ---- Fold 3: robustness level rho ------------------------------------------
+    rho_min_cap_x: float = 2.0  # rho starts once the policy is competent
+    rho_full_cap_x: float = 3.4  # rho may reach 1 only once cap_x reaches rolling top speed
+    rho_step: float = 0.05
+    rho_healthy_fall_frac: float = 0.10
+    rho_retreat_fall_frac: float = 0.25
+    # rho = 0 reproduces xTerra's payload COM band; rho = 1 is the PS band.
+    com_xy_range: tuple[float, float] = (0.025, 0.07)
+    com_z_max_range: tuple[float, float] = (0.10, 0.14)
+    push_force_lo_range: tuple[float, float] = (50.0, 150.0)  # N, at rho 0 -> 1
+    push_force_hi_range: tuple[float, float] = (120.0, 300.0)  # PS: 250 N
+    friction_lo_range: tuple[float, float] = (0.3, 0.15)
+    friction_hi_range: tuple[float, float] = (1.2, 1.5)
+
+    # ---- environment -------------------------------------------------------------
+    episode_length_s: float = 14.0
+    resampling_s: float = 7.0
+    # 6 m/s x 14 s = 84 m; an edge-row spawn has 12 m + border to the world edge.
+    terrain_border_m: float = 80.0
+
+    # ---- tracking-reward values tied to the HARD limit --------------------------
+    # std = clip(k |cmd|, std_min, std_max) never reaches std_max while
+    # |cmd| <= x_limit, so a static value tied to the limit keeps the kernel
+    # alive everywhere (cfg warning in phase1_highspeed_env_cfg.py).
+    track_std_k: float = 0.4
+    track_avg_std_ratio: float = 0.675
+
+    @property
+    def track_std_max_x(self) -> float:
+        return self.track_std_k * self.x_limit
+
+    @property
+    def track_avg_std_max(self) -> float:
+        return self.track_std_max_x * self.track_avg_std_ratio
+
+
+@dataclass
+class CommonFixesCfg:
+    # ---- leg propulsion: speed-gated anti-lift terms -----------------------------
+    # Above 3.44 m/s only leg strokes add speed, and a stroke needs a short wheel
+    # air phase. These terms are scaled by 1 - relax * ramp(|cmd_vx|; lo, hi).
+    # Gated on the COMMAND, so they stay at full strength at low speed.
+    speed_gate: bool = True
+    speed_gate_lo: float = 2.5
+    speed_gate_hi: float = 3.4
+    relax_air_dwell: float = 0.9
+    relax_touchdown: float = 0.9
+    relax_grf: float = 0.5
+    relax_joint_pos_moving: float = 0.8
+
+    # ---- reward fixes from the mini-task ----------------------------------------
+    progress_capped_to_cmd: bool = True  # MT bug: overspeed paid more than tracking
+    yaw_lin: bool = True
+    w_yaw_lin: float = 1.0
+    yaw_lin_scale: float = 1.0
+    x_lin_percmd: bool = True  # scale = max(1, |cmd_x| + 1): stronger slow pull (MT 8.1)
+    cot_penalty: bool = True
+    w_cot: float = -0.4  # ~= MT's validated -1e-3/W at 1.5 m/s, but per metre
+    cot_v_floor: float = 0.5
+    cot_clip: float = 3.0
+    robot_mass_kg: float = 22.914
+    fall_termination_deg: float = 70.0  # hardware safety trip
+    w_fall: float = -250.0  # x dt 0.02 = -5 per fall (MT: -0.5 let falling pay)
+    w_hip_dev: float = -0.4
+    w_base_height: float = -15.0
+    clamps: bool = True
+
+    # ---- self-collision (eval counts it; training had it disabled) ----------------
+    self_collision: bool = True
+    w_self_collision: float = -1.0
+
+    # ---- disturbances ---------------------------------------------------------------
+    # Replace 1-3 s velocity kicks with the PS push: a horizontal force for 0.1 s,
+    # applied 0.1 m above the trunk COM (payload height), mostly lateral.
+    push_impulse: bool = True
+    push_cooldown_s: tuple[float, float] = (4.0, 8.0)
+    push_duration_s: tuple[float, float] = (0.08, 0.12)
+    push_lateral_frac: float = 0.7
+    push_offset_z: float = 0.1
+    friction_reset_mode: bool = True  # so rho can widen it during training
+
+    # ---- terrain ----------------------------------------------------------------------
+    terrain: bool = True
+    slope_deg: float = 20.0
+    drop_range_m: tuple[float, float] = (0.1, 0.3)  # team decision: no 2 m cliff
+    obstacle_height_m: tuple[float, float] = (0.02, 0.10)  # PS: ~10 cm obstacles
+    tracking_terrain_curriculum: bool = True
+
+
+TWOFOLD_CURRICULUM = TwoFoldCurriculumCfg()
+COMMON_FIXES = CommonFixesCfg()
