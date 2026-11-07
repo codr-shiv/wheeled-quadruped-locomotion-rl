@@ -102,10 +102,15 @@ def rho_ceiling(tf, cap_x: float) -> float:
 
 
 def speed_unlocked(tf, cap_x: float, rho: float) -> bool:
-    """With ``rho_first``, cap_x may not pass rho_full_before_cap_x until rho == 1."""
-    if not tf.rho_first:
+    """With ``rho_first``, cap_x may not pass rho_full_before_cap_x until rho == 1.
+
+    Judged on the cap AFTER one more step, with a tolerance: caps are sums of
+    float steps (1.0 + 5 x 0.2 = 1.9999999), so ``cap_x < 2.0`` alone let one
+    extra step through to 2.2.
+    """
+    if not tf.rho_first or rho >= 1.0 - 1e-6:
         return True
-    return cap_x < tf.rho_full_before_cap_x or rho >= 1.0 - 1e-6
+    return cap_x + tf.x_step <= tf.rho_full_before_cap_x + 1e-6
 
 
 # --------------------------------------------------------------------------- #

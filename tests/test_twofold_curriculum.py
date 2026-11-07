@@ -69,6 +69,11 @@ class RobustFirstTest(unittest.TestCase):
         tf = TwoFoldCurriculumCfg(rho_first=True, rho_full_before_cap_x=2.0)
         self.assertEqual(rho_ceiling(tf, 1.0), 1.0)
         self.assertTrue(speed_unlocked(tf, 1.8, 0.0))  # may still step up to 2.0
+        self.assertFalse(speed_unlocked(tf, 1.0 + 5 * 0.2, 0.5))  # float 1.9999999: no step to 2.2
+        cap = 1.0
+        while speed_unlocked(tf, cap, 0.5):
+            cap += tf.x_step
+        self.assertAlmostEqual(cap, 2.0)
         self.assertFalse(speed_unlocked(tf, 2.0, 0.95))  # held until full robustness
         self.assertTrue(speed_unlocked(tf, 2.0, 1.0))
 
