@@ -168,3 +168,19 @@ def dhav1w_phase1_ppo_runner_cfg() -> RslRlOnPolicyRunnerCfg:
     cfg = dhav1w_ppo_runner_cfg()
     cfg.num_steps_per_env = 24
     return cfg
+
+
+def dhav1w_baseline_e2_runner_cfg() -> RslRlOnPolicyRunnerCfg:
+    """Runner configuration for Baseline Experiment 2 (E2).
+
+    Uses the stock MLP actor (360-D input history -> 512-256-128 -> 16 action)
+    with identical PPO hyperparameters, training duration (6,000 iters), and rollout
+    length (24 steps/env) as ATRos E2.
+    """
+    cfg = dhav1w_ppo_runner_cfg()
+    cfg.experiment_name = "mjlab/dhav1w/baseline_e2"
+    cfg.num_steps_per_env = 24
+    cfg.save_interval = 100
+    cfg.max_iterations = 6000
+    return cfg
+
