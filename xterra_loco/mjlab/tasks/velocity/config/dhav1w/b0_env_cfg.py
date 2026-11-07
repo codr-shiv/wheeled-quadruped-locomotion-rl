@@ -117,6 +117,17 @@ def dhav1w_b0_env_cfg(stage: str = "B1", play: bool = False) -> ManagerBasedRlEn
     # off the world (row 0 sits 62 m from it) -- a fall the blind policy cannot
     # avoid. 130 m of flat border on every side keeps any 120 m run on ground.
     gen.border_width = 130.0
+    if not play:
+        # Wheel command latency 0-2 physics steps (0-10 ms). The legs already get
+        # 1-4 steps (dhav1w_constants *_DELAYED_CFG); the wheels got none, and the
+        # doubt session notes the sim models no delays while the robot has them.
+        # Training-only copy of the wheel actuator cfg: the robot's limits are untouched.
+        robot = cfg.scene.entities["robot"]
+        acts = list(robot.articulation.actuators)
+        for i, a in enumerate(acts):
+            if any("wheel" in e for e in a.target_names_expr):
+                acts[i] = dataclasses.replace(a, delay_min_lag=0, delay_max_lag=2, delay_update_period=0)
+        robot.articulation = dataclasses.replace(robot.articulation, actuators=tuple(acts))
     if play:
         gen.num_rows = 5
         gen.border_width = 10.0
@@ -168,9 +179,15 @@ def dhav1w_b0_env_cfg(stage: str = "B1", play: bool = False) -> ManagerBasedRlEn
     cfg.terminations["self_contact"] = TerminationTermCfg(
         func=b0.self_contact, params={"sensor_name": "self_collision", "force_threshold": 5.0}
     )
-    cfg.terminations["leg_ground"] = TerminationTermCfg(
-        func=b0.leg_ground_termination, params={"sensor_name": "leg_ground_touch"}
-    )
+    # Off by default (user, 2026-11-07): as a TRAINING termination it ended ~4
+    # episodes per log line in b1_gate4 for 1000 iterations without declining,
+    # froze the push gate at 120 N, while xTerra's evaluator showed 0 non-wheel
+    # contacts in normal driving. The rule is checked in EVALUATION instead
+    # (eval_battery `ground` column). XT_LEG_GROUND_TERM=1 re-enables it.
+    if os.environ.get("XT_LEG_GROUND_TERM", "0") == "1":
+        cfg.terminations["leg_ground"] = TerminationTermCfg(
+            func=b0.leg_ground_termination, params={"sensor_name": "leg_ground_touch"}
+        )
 
     # ------------------------------------------------------------------ events
     # Play mode pops the randomisation events; only reshape what exists.
@@ -187,6 +204,7 @@ def dhav1w_b0_env_cfg(stage: str = "B1", play: bool = False) -> ManagerBasedRlEn
     twist.acs_delta = 1.0
     twist.resampling_time_range = (1.0, 2.0)
     twist.rel_standing_envs = 0.10
+    twist.dash_frac = float(os.environ.get("XT_DASH_FRAC", "0.10"))   # standing-start dash lane
     twist.rel_heading_envs = 0.20
     twist.rel_atcap_envs = 0.25
     twist.atcap_band_frac = 0.15
@@ -201,9 +219,18 @@ def dhav1w_b0_env_cfg(stage: str = "B1", play: bool = False) -> ManagerBasedRlEn
     # ----------------------------------------------------------------- rewards
     r = cfg.rewards
     _set(r, "track_lin_vel_x", std_max=0.4 * TOP_SPEED)
+    # Speed-tracking tolerance k (std = k * |cmd|). 0.4 forgave 0.13 m/s at the top
+    # (b1_gate5 model_4498 gave up 3.24 -> 3.11 m/s for stability at ~1-2% reward)
+    # and 0.25 m/s of overshoot at 2.5. XT_TRACK_K=0.25 makes both cost ~4x more.
+    _set(r, "track_lin_vel_x", k=float(os.environ.get("XT_TRACK_K", "0.4")))
     _set(r, "track_avg_lin_vel_xy", std_max=0.27 * TOP_SPEED)
     _set(r, "track_lin_vel_x_lin", scale=TOP_SPEED + 0.5)
     _set(r, "directional_progress", max_progress_rate=TOP_SPEED + 0.5)
+    # Progress paid only up to the commanded speed (+0.1): uncapped, B1 learned to
+    # run flat out at mid commands (model_2700: 2.0 -> 2.40, 2.5 -> 3.25 m/s).
+    # XT_PROGRESS_CAP=0 restores the old term.
+    if os.environ.get("XT_PROGRESS_CAP", "1") != "0":
+        r["directional_progress"].func = b0.progress_capped_at_command(r["directional_progress"].func)
     r["track_lin_vel_x"].func = speed_scaled(r["track_lin_vel_x"].func)
     r["track_lin_vel_x"].params = {**r["track_lin_vel_x"].params, "v_ref": 7.0}
     r["track_ang_vel_z"].func = b0.yaw_speed_scaled(r["track_ang_vel_z"].func)
@@ -231,8 +258,10 @@ def dhav1w_b0_env_cfg(stage: str = "B1", play: bool = False) -> ManagerBasedRlEn
                      params={"joints": "legs", "roll_scale": 1.0,
                              "gait_scale": 0.0 if g2 else 1.0})
     # Grip: small while rolling, the stroke's shaper in the gait band.
+    # Rolling-regime slip weight XT_ROLL_SLIP (default 0.2 of -0.1): b1_gate5's final
+    # checkpoint lost its top speed to slip (0.10 -> 0.18 m/s at the same wheel speed).
     r["long_slip"] = R(func=b0.regime_mix(b0.longitudinal_slip), weight=-0.1,
-                       params={"asset_cfg": _AXLES, "roll_scale": 0.2,
+                       params={"asset_cfg": _AXLES, "roll_scale": float(os.environ.get("XT_ROLL_SLIP", "0.2")),
                                "gait_scale": 1.0 if g2 else 0.2})
     if g2:
         r["stroke"] = R(func=b0.stroke, weight=0.1, params={"asset_cfg": _AXLES})
@@ -302,7 +331,7 @@ def dhav1w_b0_env_cfg(stage: str = "B1", play: bool = False) -> ManagerBasedRlEn
         "push_ramp": CurriculumTermCfg(
             func=b0.event_param_ramp,
             params={"event_name": "push_impulse", "num_steps": _RAMP_STEPS, "gated": _gated,
-                    "ramps": {"force_y_max": (120.0, 300.0)}},
+                    "ramps": {"force_y_max": (120.0, 300.0), "sway_scale": (0.3, 1.0)}},
         ),
         # COM offset ramp (B1): R1b's +-2.5 cm / -3..+10 cm band -> the PS envelope
         # over 1500 iterations. G2 inherits a donor trained on the full band.
@@ -313,7 +342,10 @@ def dhav1w_b0_env_cfg(stage: str = "B1", play: bool = False) -> ManagerBasedRlEn
                               "t2_range": (_COM_XY_START, _COM_XY_END),
                               "t3_range": (_COM_Z_START, _COM_Z_END)}},
         ),
-        "r1_diag": CurriculumTermCfg(func=r1_diagnostics, params={"lo_cmd": 3.0, "hi_cmd": 3.6}),
+        # vx_hi = mean speed of robots commanded above hi_cmd. B1's ladder tops out at
+        # 3.5, so hi_cmd 3.3 makes it a live top-speed monitor (3.6 left it empty).
+        "r1_diag": CurriculumTermCfg(func=r1_diagnostics,
+                                     params={"lo_cmd": 3.0, "hi_cmd": 3.6 if g2 else 3.3}),
         "b0_diag": CurriculumTermCfg(func=b0.b0_diagnostics, params={"asset_cfg": _AXLES}),
     }
     return cfg
@@ -335,7 +367,7 @@ def _reshape_events(cfg) -> None:
     )
     friction = cfg.events["foot_friction"]
     cfg.events["foot_friction"] = dataclasses.replace(
-        friction, mode="reset", params={**friction.params, "ranges": (0.3, 1.2)}
+        friction, mode="reset", params={**friction.params, "ranges": (0.2, 1.2)}   # 0.2: marble (doubt session)
     )
     # The PS push is a force (250 N x 0.1 s), so the velocity change scales with
     # the robot's own mass: see b0.push_impulse. Replaces the mass-independent
@@ -345,7 +377,14 @@ def _reshape_events(cfg) -> None:
         func=b0.push_impulse, mode="step",
         params={"asset_cfg": SceneEntityCfg("robot", body_names=("base",)),
                 "force_y_max": 300.0, "force_x_max": 100.0,
-                "duration_s": 0.1, "cooldown_s": (3.0, 6.0)},
+                "duration_s": 0.1, "cooldown_s": (3.0, 6.0), "sway_scale": 1.0},
+    )
+    # Weaker motors (doubt session: 7S battery voltage sag lowers torque and top
+    # speed): every actuator's effort limit x U(0.85, 1.0), per episode.
+    cfg.events["motor_strength"] = EventTermCfg(
+        func=envs_mdp.dr.effort_limits, mode="reset",
+        params={"asset_cfg": SceneEntityCfg("robot"), "effort_limit_range": (0.85, 1.0),
+                "operation": "scale"},
     )
 
 

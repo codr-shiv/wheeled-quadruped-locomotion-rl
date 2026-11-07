@@ -90,6 +90,25 @@ def yaw_speed_scaled(inner: Callable[..., torch.Tensor]) -> Callable[..., torch.
     return term
 
 
+def progress_capped_at_command(inner: Callable[..., torch.Tensor], margin: float = 0.1) -> Callable[..., torch.Tensor]:
+    """Cap ``directional_progress`` at the commanded planar speed (+ ``margin``).
+
+    The raw term pays progress up to ``max_progress_rate`` (6.5 m/s in B0) whatever
+    the command, so at 2.5 m/s commands running flat out (+0.75 m/s progress) beat
+    the loosened tracking kernels: b1_gate4 model_2700 did 2.0 -> 2.40 and
+    2.5 -> 3.25 m/s. Capped, extra speed earns nothing and only costs tracking; a
+    command above the robot's ceiling still pays everything up to its top speed.
+    """
+
+    def term(env: "ManagerBasedRlEnv", command_name: str = "twist", **params) -> torch.Tensor:
+        cmd = env.command_manager.get_command(command_name)
+        cap = torch.norm(cmd[:, :2], dim=1) + margin
+        return torch.minimum(inner(env, command_name=command_name, **params), cap)
+
+    term.__name__ = f"capped_{inner.__name__}"
+    return term
+
+
 # ------------------------------------------------------------ plain rewards
 def alive(env: "ManagerBasedRlEnv") -> torch.Tensor:
     """1 per step. Keeps the per-step total positive so ending an episode early
@@ -286,6 +305,7 @@ class XTerraB0VelocityCommand(XTerraAcsVelocityCommand):
         super().__init__(cfg, env)
         self.on_flat = torch.ones(self.num_envs, dtype=torch.bool, device=self.device)
         self._held_yz = torch.zeros(self.num_envs, 2, device=self.device)
+        self.is_dash_env = torch.zeros(self.num_envs, dtype=torch.bool, device=self.device)
 
     def _resample_command(self, env_ids: torch.Tensor) -> None:
         super()._resample_command(env_ids)
@@ -315,6 +335,22 @@ class XTerraB0VelocityCommand(XTerraAcsVelocityCommand):
         self.vel_command_b[env_ids, 1] = y
         heading = self.is_heading_env[env_ids]
         self.vel_command_b[env_ids, 2] = torch.where(heading, self.vel_command_b[env_ids, 2], z)
+        # 1b. dash lane (the PS run: a 100 m dash from a standing pose, stick at max).
+        # Drawn at episode start only: the robot stands, the command jumps straight
+        # to the current forward cap with no lateral/yaw, and is held for the whole
+        # episode. ACS never trains that 0 -> cap jump on its own.
+        if c.dash_frac > 0.0:
+            start = self._env.episode_length_buf[env_ids] <= 1
+            draw = (torch.rand(env_ids.numel(), device=self.device) < c.dash_frac) \
+                & ~self.is_standing_env[env_ids] & ~self.is_heading_env[env_ids]
+            self.is_dash_env[env_ids] = torch.where(start, draw, self.is_dash_env[env_ids])
+            d = self.is_dash_env[env_ids]
+            if bool(d.any()):
+                ids = env_ids[d]
+                self.vel_command_b[ids, 0] = float(self.cfg.ranges.lin_vel_x[1])
+                self.vel_command_b[ids, 1] = 0.0
+                self.vel_command_b[ids, 2] = 0.0
+                self._held_yz[ids] = 0.0
         # 2. rough-tile forward cap
         flat = flat_tile_mask(self._env, c.flat_col)[env_ids]
         capped = torch.clamp(self.vel_command_b[env_ids, 0], max=c.rough_cap_x)
@@ -343,6 +379,7 @@ class XTerraB0VelocityCommandCfg(XTerraAcsVelocityCommandCfg):
     y_max_fast: float = 0.3
     yaw_max_slow: float = 1.0
     yaw_max_fast: float = 0.6
+    dash_frac: float = 0.0
 
     def build(self, env: "ManagerBasedRlEnv") -> XTerraB0VelocityCommand:
         return XTerraB0VelocityCommand(self, env)
@@ -388,6 +425,13 @@ class push_impulse:
     random sign (so the PS magnitude is well covered, not just its average), plus a
     smaller fore-aft component U(-force_x_max, force_x_max). ``force_y_max`` is read
     at every call, so ``event_param_ramp`` can ramp it. Use with ``mode="step"``.
+
+    Swaying payload (doubt session: "payloads may be asymmetric or actively moving
+    (e.g., a swinging mechanism)"): a continuous horizontal force
+    F = m_p * a_p * (2 pi f)^2 * sin(2 pi f t + phi) along a random horizontal
+    direction, the reaction of a payload of mass m_p ~ U(0, 5) kg swinging with
+    amplitude a_p = 3 cm at f ~ U(0.5, 2) Hz (up to ~24 N). ``sway_scale`` (0..1,
+    ramped by the fall gate) multiplies it; 0 disables it. Re-drawn after every push.
     """
 
     def __init__(self, cfg, env: "ManagerBasedRlEnv"):
@@ -402,32 +446,61 @@ class push_impulse:
         self._active = torch.zeros(self._n, dtype=torch.bool, device=self._dev)
         self._remaining = torch.zeros(self._n, device=self._dev)
         self._nb = len(self._body_ids) if isinstance(self._body_ids, list) else self._asset.num_bodies
+        self._push = torch.zeros((self._n, 3), device=self._dev)      # current push force (0 when idle)
+        self._sway_amp = torch.zeros(self._n, device=self._dev)
+        self._sway_w = torch.zeros(self._n, device=self._dev)
+        self._sway_ph = torch.zeros(self._n, device=self._dev)
+        self._sway_dir = torch.zeros((self._n, 3), device=self._dev)
+        self._redraw_sway(torch.arange(self._n, device=self._dev))
+
+    def _redraw_sway(self, ids: torch.Tensor) -> None:
+        n = ids.numel()
+        f_hz = 0.5 + 1.5 * torch.rand(n, device=self._dev)
+        w = 2.0 * math.pi * f_hz
+        m_p = 5.0 * torch.rand(n, device=self._dev)
+        self._sway_w[ids] = w
+        self._sway_amp[ids] = m_p * 0.03 * w * w
+        self._sway_ph[ids] = 2.0 * math.pi * torch.rand(n, device=self._dev)
+        ang = 2.0 * math.pi * torch.rand(n, device=self._dev)
+        self._sway_dir[ids, 0] = torch.cos(ang)
+        self._sway_dir[ids, 1] = torch.sin(ang)
 
     def __call__(self, env, env_ids, asset_cfg, force_y_max: float, force_x_max: float,
-                 duration_s: float, cooldown_s: tuple[float, float]) -> None:
+                 duration_s: float, cooldown_s: tuple[float, float], sway_scale: float = 0.0) -> None:
         del env, env_ids, asset_cfg, cooldown_s
         self._remaining[self._active] -= self._dt
         done = self._active & (self._remaining <= 1e-6)
         if done.any():
             ids = done.nonzero(as_tuple=False).squeeze(-1)
-            z = torch.zeros((ids.numel(), self._nb, 3), device=self._dev)
-            self._asset.write_external_wrench_to_sim(z, z, env_ids=ids, body_ids=self._body_ids)
+            self._push[ids] = 0.0
             self._active[ids] = False
             lo, hi = self._cool
             self._left[ids] = torch.rand(ids.numel(), device=self._dev) * (hi - lo) + lo
+            self._redraw_sway(ids)
         self._left -= self._dt
         go = (~self._active) & (self._left <= 0)
-        if not go.any():
-            return
-        ids = go.nonzero(as_tuple=False).squeeze(-1)
-        n = ids.numel()
-        f = torch.zeros((n, self._nb, 3), device=self._dev)
-        sign = torch.where(torch.rand(n, device=self._dev) < 0.5, -1.0, 1.0)
-        f[:, :, 1] = (sign * (0.5 + 0.5 * torch.rand(n, device=self._dev)) * float(force_y_max)).unsqueeze(1)
-        f[:, :, 0] = ((torch.rand(n, device=self._dev) * 2 - 1) * float(force_x_max)).unsqueeze(1)
+        changed = done.clone()
+        if go.any():
+            ids = go.nonzero(as_tuple=False).squeeze(-1)
+            n = ids.numel()
+            sign = torch.where(torch.rand(n, device=self._dev) < 0.5, -1.0, 1.0)
+            self._push[ids, 1] = sign * (0.5 + 0.5 * torch.rand(n, device=self._dev)) * float(force_y_max)
+            self._push[ids, 0] = (torch.rand(n, device=self._dev) * 2 - 1) * float(force_x_max)
+            self._remaining[ids] = float(duration_s)
+            self._active[ids] = True
+            changed |= go
+        if sway_scale > 0.0:
+            self._sway_ph += self._sway_w * self._dt
+            sway = (float(sway_scale) * self._sway_amp * torch.sin(self._sway_ph)).unsqueeze(1) * self._sway_dir
+            total = self._push + sway
+            ids = torch.arange(self._n, device=self._dev)                 # sway moves every step
+        else:
+            if not changed.any():
+                return
+            ids = changed.nonzero(as_tuple=False).squeeze(-1)
+            total = self._push
+        f = total[ids].unsqueeze(1).expand(-1, self._nb, -1).contiguous()
         self._asset.write_external_wrench_to_sim(f, torch.zeros_like(f), env_ids=ids, body_ids=self._body_ids)
-        self._remaining[ids] = float(duration_s)
-        self._active[ids] = True
 
 
 def disturbance_gate(env: "ManagerBasedRlEnv", env_ids: torch.Tensor, num_steps: int,
@@ -463,7 +536,12 @@ def disturbance_gate(env: "ManagerBasedRlEnv", env_ids: torch.Tensor, num_steps:
     st = getattr(env, "_xt_dist", None)
     step = int(getattr(env, "common_step_counter", 0))
     if st is None:
-        st = {"f": 0.0, "fall": 0.0, "fall_all": 0.0, "last": step}
+        # XT_DIST_F0: start the gate where a previous run left it (a resume would
+        # otherwise climb from 0 again; b1_gate5 ended at 0.67). The gate still
+        # backs off if falls rise, so a start the policy already handles is safe.
+        import os
+        f0 = min(max(float(os.environ.get("XT_DIST_F0", "0")), 0.0), 1.0)
+        st = {"f": f0, "fall": 0.0, "fall_all": 0.0, "last": step}
         env._xt_dist = st
     dstep = min(max(step - st["last"], 0), 10)
     st["last"] = step

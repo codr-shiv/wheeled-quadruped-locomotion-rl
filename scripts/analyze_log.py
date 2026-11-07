@@ -100,10 +100,10 @@ def _pct(xs: list[float], q: float) -> float:
 
 def report(rows: list[dict], every: int) -> list[str]:
     for r in rows:  # every non-time-out ending, not just trunk contact (B0 adds tilt/self-contact)
-        r["_ends"] = sum(g(r, k) for k in ("base_contact", "tilt", "self_contact", "bad_root_state")
+        r["_ends"] = sum(g(r, k) for k in ("base_contact", "tilt", "self_contact", "bad_root_state", "leg_ground")
                          if not math.isnan(g(r, k)))
     cols = [("cap", CAP), ("surv", SURV), ("ends", "_ends"), ("trunk", "base_contact"),
-            ("tilt", "tilt"), ("self", "self_contact"), ("bad", "bad_root_state"),
+            ("tilt", "tilt"), ("self", "self_contact"), ("knee", "leg_ground"), ("bad", "bad_root_state"),
             ("ret/1k", None), ("len", "mean_episode_length"), ("std", "mean_action_std"),
             ("std_max", "std_max"), ("air_hi", AIR_HI), ("air_lo", AIR_LO), ("vx_hi", VX_HI),
             ("neg", NEG), ("sweep", SWEEP), ("slip", SLIP),

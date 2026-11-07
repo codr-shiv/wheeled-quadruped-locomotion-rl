@@ -20,8 +20,13 @@ Tests (G = gate, must pass; R = recorded):
   G push      250 N x 0.1 s lateral force pulse at 0, 2 m/s and vmax, 0 and 10 kg
   G friction  mu 0.3 / 0.6 / 1.0 at vmax
   G rough     uneven 6 and 10 cm, 10 cm stairs at 1.5 m/s; uneven 6 cm at min(3.0, vmax)
+  G track     every sweep command below 0.95 x the robot's top speed held within max(0.15 m/s, 5%)
+  G sway      5 kg on top + 24 N lateral sway at 2 Hz (swinging payload), at 0 and vmax
+  G weak      all torque limits x 0.85 (battery sag): vmax run, and a 250 N push at 2 m/s
   R yaw       vmax with +-0.5 rad/s yaw: achieved yaw, error
-  R stance    zero command 5 s: max joint error vs default_joint_pos
+  G stance    zero command 10 s: base drift <= 0.25 m and heading change <= 0.2 rad after 2 s
+              (joint error vs default_joint_pos recorded)
+  friction now includes mu 0.2 (marble)
 Writes battery.csv and prints a gate summary; exit 1 if any gate fails.
 """
 from __future__ import annotations
@@ -113,9 +118,10 @@ def _robot_root(model) -> int:
 _LAST = {"ground": 0}
 
 
-def run(rt, model, cmd, duration, push=None):
+def run(rt, model, cmd, duration, push=None, sway=None):
     """One rollout. ``push`` = (t0, dur, fy) world-frame lateral force [N] on the
-    base. Also counts self-contacts every physics step."""
+    base; ``sway`` = (amp, hz) a continuous lateral force amp*sin(2 pi hz t) on the
+    base (a swinging payload's reaction). Also counts self-contacts every physics step."""
     data = mujoco.MjData(model)
     idx = ev.index_model(model)
     probe = ContactProbe(model, ev.drv.FOOT_GEOM_NAMES, None)
@@ -125,9 +131,15 @@ def run(rt, model, cmd, duration, push=None):
     state = {"self": 0, "ground": 0}
 
     def _cb(m, d):
-        if push is not None:
-            t0, dur, fy = push
-            d.xfrc_applied[idx.base_id, :3] = (0.0, fy, 0.0) if t0 <= d.time < t0 + dur else 0.0
+        if push is not None or sway is not None:
+            fy = 0.0
+            if push is not None:
+                t0, dur, fp = push
+                fy += fp if t0 <= d.time < t0 + dur else 0.0
+            if sway is not None:
+                amp, hz = sway
+                fy += amp * math.sin(2.0 * math.pi * hz * d.time)
+            d.xfrc_applied[idx.base_id, :3] = (0.0, fy, 0.0)
         for k in range(d.ncon):
             c = d.contact[k]
             b1, b2 = m.geom_bodyid[c.geom1], m.geom_bodyid[c.geom2]
@@ -168,7 +180,7 @@ def main() -> int:
     ap.add_argument("--deploy-cfg", default=None)
     ap.add_argument("--vmax", type=float, default=None, help="top command [m/s]; default = deploy.yaml lin_vel_x max")
     ap.add_argument("--dts", type=float, nargs="+", default=[0.0005, 0.005, 0.01])
-    ap.add_argument("--sweep", type=float, nargs="+", default=[1.0, 2.0, 3.0, 3.2, 3.5, 4.0, 4.5, 5.0, 5.5, 6.0])
+    ap.add_argument("--sweep", type=float, nargs="+", default=[0.5, 1.0, 1.5, 2.0, 2.5, 3.0, 3.2, 3.5, 4.0, 4.5, 5.0, 5.5, 6.0])
     ap.add_argument("--quick", action="store_true", help="fewer cases (smoke)")
     ap.add_argument("--out", default=None)
     add_actuator_args(ap)
@@ -210,6 +222,16 @@ def main() -> int:
             rec("sweep", dt, cmd=v, vx=s.get("vx_mean", float("nan")), vx_best5=best_window(log["t"], log["vx"]),
                 cot=s.get("cot", float("nan")), fell=fell, self=sc)
             gates.append(("sweep", dt, v, not fell and sc == 0))
+        # speed tracking: every command clearly below the robot's own top speed must be
+        # held to within max(0.15 m/s, 5%). Above it the robot is at its ceiling (recorded).
+        sw = [r for r in rows if r["test"] == "sweep" and r["dt"] == dt and not r["fell"]]
+        top = max((r["vx"] for r in sw), default=float("nan"))
+        for r in sw:
+            if r["cmd"] < 0.95 * top:
+                err = abs(r["vx"] - r["cmd"])
+                ok = err <= max(0.15, 0.05 * r["cmd"])
+                rec("track", dt, cmd=r["cmd"], vx=r["vx"], err=err, ok=ok, ground=r["ground"])
+                gates.append(("track", dt, r["cmd"], ok))
         # dash
         log, *_rest, fell, sc = run(rt, m_flat, (vmax, 0.0, 0.0), 40.0)
         dx = log["px"] - log["px"][0]
@@ -235,7 +257,7 @@ def main() -> int:
             rec("push", dt, kg=kg, cmd=v, fy=fy, fell=fell, self=sc)
             gates.append(("push", dt, v, not fell and sc == 0))
         # friction
-        for mu in ((0.3, 1.0) if a.quick else (0.3, 0.6, 1.0)):
+        for mu in ((0.2, 1.0) if a.quick else (0.2, 0.3, 0.6, 1.0)):     # 0.2: marble (doubt session)
             m = load_scene("flat", mu=mu, dt=dt)
             log, *_rest, fell, sc = run(rt, m, (vmax, 0.0, 0.0), 10.0)
             rec("friction", dt, mu=mu, cmd=vmax, vx=float(log["vx"][-150:].mean()), fell=fell, self=sc)
@@ -258,11 +280,40 @@ def main() -> int:
             ss = log["t"] >= 3.0
             rec("yaw", dt, cmd=vmax, wz=wz, yaw=float(log["yaw"][ss].mean()),
                 yaw_err=float(np.sqrt(np.mean((log["yaw"][ss] - wz) ** 2))), fell=fell)
-        # stance (recorded)
-        log, data, idx, fell, sc = run(rt, m_flat, (0.0, 0.0, 0.0), 5.0)
+        # swaying payload (doubt session: "actively moving (e.g., a swinging mechanism)"):
+        # 5 kg on top, plus its swing reaction 5 kg x 3 cm x (2 pi 2 Hz)^2 = 24 N at 2 Hz.
+        m5 = load_scene("flat", 5.0, (0.0, 0.0, 0.14), dt=dt)
+        for v in sorted({0.0, vmax}):
+            log, *_rest, fell, sc = run(rt, m5, (v, 0.0, 0.0), 10.0, sway=(5.0 * 0.03 * (2 * math.pi * 2.0) ** 2, 2.0))
+            rec("sway", dt, kg=5.0, cmd=v, vx=float(log["vx"][-150:].mean()), fell=fell, self=sc)
+            gates.append(("sway", dt, v, not fell and sc == 0))
+        # weak motors (doubt session: 7S battery sag): every torque limit x 0.85
+        act = rt.actuator
+        saved = (act.effort.copy(), act.sat.copy())
+        act.effort *= 0.85
+        act.sat *= 0.85
+        try:
+            log, *_rest, fell, sc = run(rt, m_flat, (vmax, 0.0, 0.0), 10.0)
+            rec("weak", dt, scale=0.85, cmd=vmax, vx=float(log["vx"][-150:].mean()), fell=fell, self=sc)
+            gates.append(("weak", dt, vmax, not fell and sc == 0))
+            log, *_rest, fell, sc = run(rt, m_flat, (min(2.0, vmax), 0.0, 0.0), 8.0, push=(4.0, 0.1, 250.0))
+            rec("weak", dt, scale=0.85, cmd=min(2.0, vmax), fy=250.0, fell=fell, self=sc)
+            gates.append(("weak", dt, min(2.0, vmax), not fell and sc == 0))
+        finally:
+            act.effort, act.sat = saved
+        # stance: zero command 10 s. Joint error recorded; drifting at zero velocity is a
+        # stability failure (doubt session), so base drift and heading change are gated.
+        log, data, idx, fell, sc = run(rt, m_flat, (0.0, 0.0, 0.0), 10.0)
         q = np.array([data.qpos[idx.qpos_idx[i]] for i in range(16)])
         legs = [i for i in range(16) if i % 4 != 3]
-        rec("stance", dt, err_max=float(np.abs(q[legs] - rt.default_joint_pos[legs]).max()), fell=fell, self=sc)
+        tt = np.asarray(log["t"])
+        k = tt >= 2.0
+        drift = float(np.hypot(log["px"][k] - log["px"][k][0], log["py"][k] - log["py"][k][0]).max()) if k.any() else float("nan")
+        yaw_drift = float(abs(np.sum(np.asarray(log["yaw"])[k]) * float(np.median(np.diff(tt))))) if k.sum() > 1 else float("nan")
+        ok = (not fell) and sc == 0 and drift <= 0.25 and yaw_drift <= 0.2
+        rec("stance", dt, err_max=float(np.abs(q[legs] - rt.default_joint_pos[legs]).max()),
+            drift_m=drift, yaw_drift=yaw_drift, fell=fell, self=sc)
+        gates.append(("stance", dt, 0.0, ok))
 
     with open(out / "battery.csv", "w", newline="") as f:
         keys = sorted({k for r in rows for k in r}, key=lambda k: (k not in ("test", "dt"), k))

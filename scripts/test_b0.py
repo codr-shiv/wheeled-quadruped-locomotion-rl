@@ -112,6 +112,13 @@ def unit_tests() -> None:
     yaw = b0.longitudinal_slip(_fake_env(v_leg_x=0.0, v_body=v0, omega=om, base_w=(0, 0, wz)), AX)[0].item()
     check(abs(yaw) < 1e-4, f"skid-steer yaw with matched side speeds has zero longitudinal slip (got {yaw:.2e})")
 
+    print("[unit] progress capped at the commanded speed")
+    cmd = torch.tensor([[2.5, 0.0, 0.0], [5.0, 0.0, 0.0]])
+    fenv = SimpleNamespace(command_manager=SimpleNamespace(get_command=lambda name: cmd))
+    capped = b0.progress_capped_at_command(lambda env, command_name="twist", **kw: torch.tensor([3.25, 3.25]))
+    out = capped(fenv, command_name="twist")
+    check(abs(float(out[0]) - 2.6) < 1e-5, f"2.5 m/s command: progress capped at 2.6 (got {float(out[0]):.3f})")
+    check(abs(float(out[1]) - 3.25) < 1e-5, f"5.0 m/s command: full 3.25 m/s still paid (got {float(out[1]):.3f})")
     print("[unit] guards")
     bw = b0.NOMINAL_MASS * 9.81
     imp = b0.wheel_impact(_fake_env(force=2.0 * bw))[0].item()
@@ -173,6 +180,10 @@ def gate_test() -> None:
     """disturbance_gate: low fall share -> the ramps advance at the clock rate; high
     -> they back off; in between -> they hold; event_param_ramp(gated) follows it."""
     print("[unit] disturbance gate (push / COM ramps advance only while falls stay low)")
+    import os
+    # The gate's start reads XT_DIST_F0, which a resume job sets (b1_gate6 crashed in
+    # this test with XT_DIST_F0=0.45). Test the default here; F0 is tested below.
+    _saved_f0 = os.environ.pop("XT_DIST_F0", None)
     gen = torch.Generator().manual_seed(1)
     n = 256
 
@@ -208,6 +219,17 @@ def gate_test() -> None:
     env.common_step_counter = 1500 * 24                              # --resume jump
     b0.disturbance_gate(env, torch.arange(5), num_steps=1000)
     check(env._xt_dist["f"] <= 0.011, f"a resume's step-counter jump does not advance the gate (f {env._xt_dist['f']:.3f})")
+    os.environ["XT_DIST_F0"] = "0.65"
+    try:
+        env = make()
+        b0.disturbance_gate(env, torch.arange(5), num_steps=1000)
+        check(abs(env._xt_dist["f"] - 0.65) < 1e-6, f"XT_DIST_F0 starts the gate at 0.65 (got {env._xt_dist['f']:.3f})")
+        out = b0.event_param_ramp(env, None, "push_impulse", {"force_y_max": (120.0, 300.0)}, 1000, gated=True)
+        check(abs(float(out["force_y_max"]) - 237.0) < 0.5, f"push max at f 0.65 = 237 N (got {float(out['force_y_max']):.1f})")
+    finally:
+        os.environ.pop("XT_DIST_F0", None)
+        if _saved_f0 is not None:
+            os.environ["XT_DIST_F0"] = _saved_f0
 
 
 # ---------------------------------------------------------- part 2: simulator
@@ -245,6 +267,36 @@ def sim_tests(policy: str | None) -> None:
     if fr.ndim == 3:
         print(f"  info geom friction range in model: {fr[..., 0].min():.2f}..{fr[..., 0].max():.2f}")
 
+    check(float(fr[..., 0].min()) >= 0.2 - 1e-6 if fr.ndim == 3 else True, "friction never below 0.2 (marble)")
+    act_lims = []
+    for a_ in robot.actuators:
+        fl = getattr(a_, "force_limit", None)
+        dfl = getattr(a_, "default_force_limit", None)
+        if fl is not None and dfl is not None and torch.is_tensor(fl):
+            act_lims.append((fl / dfl.clamp(min=1e-6)).flatten())
+    if act_lims:
+        ratio = torch.cat(act_lims)
+        check(bool((ratio >= 0.85 - 1e-4).all() and (ratio <= 1.0 + 1e-4).all()) and float(ratio.min()) < 0.97,
+              f"motor strength randomised in [0.85, 1.0] (got {float(ratio.min()):.3f}..{float(ratio.max()):.3f})")
+    else:
+        check(False, "motor strength: actuator force limits not found")
+    w = [a_ for a_ in env.cfg.scene.entities["robot"].articulation.actuators if "wheel" in a_.target_names_expr[0]][0]
+    check(w.delay_max_lag == 2, f"wheel command delay 0-2 physics steps in training (got max {w.delay_max_lag})")
+
+    print("[sim] dash lane: standing start, command jumps to the forward cap")
+    tw = env.command_manager.get_term("twist")
+    tw.cfg.dash_frac = 1.0
+    env.reset()
+    dash = tw.is_dash_env
+    cmdv = env.command_manager.get_command("twist")
+    cap = float(tw.cfg.ranges.lin_vel_x[1])
+    ok_ids = dash & ~tw.is_standing_env & ~tw.is_heading_env
+    check(bool(dash.any()) and bool(torch.allclose(cmdv[ok_ids, 0], torch.full_like(cmdv[ok_ids, 0], cap), atol=1e-4))
+          and bool((cmdv[ok_ids, 1:].abs() < 1e-6).all()),
+          f"dash envs commanded straight at the cap {cap:.2f} with no lateral/yaw ({int(dash.sum())} of {env.num_envs})")
+    tw.cfg.dash_frac = 0.10
+    env.reset()
+
     print("[sim] stance: zero action, 100 steps")
     sc = tilt = 0
     for _ in range(100):
@@ -268,7 +320,7 @@ def sim_tests(policy: str | None) -> None:
     for i in range(75):
         a[:, list(b0.WHEEL_JOINT_IDX)] = 4.0 * min((i + 1) / 50.0, 1.0)
         env.step(a)
-        lg += int(env.termination_manager.get_term("leg_ground").sum())
+        lg += int((env.scene["leg_ground_touch"].data.found > 0).any(dim=1).sum())
         live = ~reset_any
         vx_best[live] = torch.maximum(vx_best[live], robot.data.root_link_lin_vel_b[:, 0].cpu()[live])
         reset_any |= env.reset_buf.cpu()
@@ -278,12 +330,16 @@ def sim_tests(policy: str | None) -> None:
     # Sign, not traction: a wheel jammed against an obstacle edge or under the
     # heaviest payload can lag, so judge each wheel by its median over robots.
     med = om.median(dim=0).values
-    check(bool((med > 5).all()) and float((om > 0).float().mean()) > 0.95,
+    # A robot that was just reset (frozen legs touch under payload: leg_ground) has
+    # near-still wheels, so judge the share only on robots that never reset.
+    live = (~reset_any).to(om.device)
+    om_live = om[live] if bool(live.any()) else om
+    check(bool((med > 5).all()) and float((om_live > 0).float().mean()) > 0.95,
           f"forward-signed omega positive: per-wheel medians {[round(float(x), 1) for x in med]} rad/s, "
-          f"{100 * float((om > 0).float().mean()):.0f}% of wheels > 0")
+          f"{100 * float((om_live > 0).float().mean()):.0f}% of wheels > 0 on {int(live.sum())} never-reset robots")
     check(bool((vx_best > 0.3).float().mean() > 0.75),
           f"body moves +x (median of each robot's best vx before any reset: {vx_best.median():.2f} m/s)")
-    print(f"  info frozen-leg roll-up: {lg} leg-ground endings in {env.num_envs} robots (a policy must avoid these)")
+    print(f"  info frozen-leg roll-up: {lg} robot-steps with leg-ground contact in {env.num_envs} robots")
 
     print("[sim] push ramp + command rules")
     fy = env.event_manager.get_term_cfg("push_impulse").params["force_y_max"]
@@ -292,6 +348,8 @@ def sim_tests(policy: str | None) -> None:
     check("dist_gate" in cur and cur.index("dist_gate") < cur.index("push_ramp")
           and env.cfg.curriculum["push_ramp"].params["gated"] and env.cfg.curriculum["com_ramp"].params["gated"],
           "B1 push and COM ramps are fall-gated (dist_gate runs before them)")
+    check(env.cfg.rewards["directional_progress"].func.__name__.startswith("capped_"),
+          "directional_progress is capped at the commanded speed")
     yp = env.cfg.rewards["track_ang_vel_z"].params
     check(yp.get("k") == 1.0 and yp.get("std_max") == 0.5 and yp.get("std_min") == 0.1,
           f"yaw kernel is relative, std clip(|cmd|, 0.1, 0.5) (got k {yp.get('k')}, {yp.get('std_min')}..{yp.get('std_max')})")
@@ -315,6 +373,14 @@ def sim_tests(policy: str | None) -> None:
         pusher(env, None, **pcfg.params)
     w = robot.data.body_external_wrench[:, base[0] if isinstance(base, list) else 0, :3]
     check(bool((w.abs().max() < 1e-6)), "push force is cleared after its 0.1 s")
+    # swaying payload: with no push pending, sway_scale 1 gives a moving force <= ~24 N
+    mags = []
+    for _ in range(40):
+        pusher(env, None, **{**pcfg.params, "cooldown_s": (99.0, 99.0), "sway_scale": 1.0})
+        ww = robot.data.body_external_wrench[:, base[0] if isinstance(base, list) else 0, :2]
+        mags.append(float(ww.norm(dim=-1).max()))
+    mx = max(m for m in mags if m == m) if any(m == m for m in mags) else float("nan")
+    check(mx == mx and 0.5 < mx <= 24.0, f"swaying-payload force present and <= 24 N (max {mx:.1f} N)")
     t1 = env.event_manager.get_term_cfg("base_inertia").params["t1_range"]
     check(abs(t1[1] - 0.025) < 0.005, f"B1 COM x band starts near +-2.5 cm (got {t1[1]:.3f})")
     term = env.command_manager.get_term("twist")
@@ -399,11 +465,9 @@ def sim_tests(policy: str | None) -> None:
     check(env3.cfg.curriculum["push_ramp"].params["gated"] and env3.cfg.curriculum["com_ramp"].params["gated"],
           "G2 push and COM ramps are fall-gated")
     for name, e in (("B1", env), ("G2", env3)):
-        check("leg_ground" in e.termination_manager.active_terms,
-              f"{name}: hip/thigh/calf ground contact ends the episode (wheels-only rule)")
-    check(not bool(env3.termination_manager.get_term("leg_ground").any())
-          if hasattr(env3.termination_manager, "get_term") else True,
-          "no leg-ground termination at the stance")
+        check("leg_ground" not in e.termination_manager.active_terms,
+              f"{name}: leg-ground contact is NOT a training termination (checked in evaluation)")
+    check(float(env3.scene["leg_ground_touch"].data.found.sum()) == 0.0, "no leg-ground contact at the stance")
     check(float(env3.cfg.scene.terrain.terrain_generator.border_width) >= 120.0,
           "world border >= 120 m (a 6 m/s x 20 s run never leaves the ground)")
     lv = env3.command_manager.get_term("twist").cfg.ranges.lin_vel_x
