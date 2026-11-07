@@ -48,7 +48,8 @@ LAYOUT = {
         "Leg utility swing / neighbour swing": [
             "Multiline", [r"Episode_Reward/leg_utility_swing$", r"Episode_Reward/neighbor_swing$",
                           r"Episode_Reward/diagonal_stroke$"]],
-        "Touchdown slip": ["Multiline", [r"Episode_Reward/touchdown_slip$"]],
+        "Touchdown slip / stride air time": [
+            "Multiline", [r"Episode_Reward/touchdown_slip$", r"Episode_Reward/stride_air_time$"]],
         "Skate-practice lane: actual forward speed (m/s; > 3.44 = beyond rolling)": [
             "Multiline", [r"Curriculum/twofold/skate_vx$"]],
     },

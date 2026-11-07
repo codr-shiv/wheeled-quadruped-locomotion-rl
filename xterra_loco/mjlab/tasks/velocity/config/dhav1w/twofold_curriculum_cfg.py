@@ -299,6 +299,12 @@ class SkateCfg:
     # the start. Speed past rho_full_before_cap_x waits for rho = 1.
     robust_first: bool = True
     rho_full_before_cap_x: float = 2.0
+    # Run 1: rho 0 -> 0.8 in ~700 iterations while the terrain level climbed
+    # 0.9 -> 8.2 at the same time; reward fell at every check. One ramp at a
+    # time now: half the rho step, and terrain held at row <= 5 (of 20) until
+    # speed unlocks.
+    rho_step: float = 0.025
+    terrain_max_row_until_unlock: int = 5
     # Never stall at the lock overnight: unlock at rho 0.8, or after 60 held
     # decisions (~875 iterations at 4096 envs x 24 steps), whichever is first.
     rho_unlock_at: float = 0.8
@@ -339,9 +345,31 @@ class SkateCfg:
     # grounded hub must stay slow while the body is fast; a slipping landing
     # wastes energy and jolts the trunk.
     touchdown_slip: bool = True
-    w_touchdown_slip: float = -0.05  # x (sum over wheels of |slip| m/s at touchdown) / dt
+    # Run 1 (skate_overnight): at -0.05, counting every landing, this became the
+    # fastest-growing penalty (-0.10 -> -0.32) as terrain got rougher, punishing
+    # bounces and the very lifts skating needs. Now: lower weight, only landings
+    # after >= 0.05 s of air (real strides), ramped in from 2.0 to 3.0 m/s.
+    w_touchdown_slip: float = -0.02  # x (sum over wheels of |slip| m/s at touchdown) / dt
     touchdown_slip_clip: float = 3.0
+    touchdown_min_air_s: float = 0.05
+    touchdown_gate: tuple[float, float] = (2.0, 3.0)
     wheel_radius: float = 0.086
+
+    # ---- stride air time (legged_gym feet_air_time; Rapid Locomotion) ---------
+    # At touchdown pays clamp(t_air - 0.10, 0, 0.30) s, ramped in over 3.0 -> 3.6
+    # m/s forward command: real recovery strides, not micro-hops or hanging.
+    stride_air: bool = True
+    w_stride_air: float = 0.5
+    stride_air_threshold_s: float = 0.10
+    stride_air_max_s: float = 0.30
+    stride_air_gate: tuple[float, float] = (3.0, 3.6)
+
+    # ---- smoothness penalties x this factor ----------------------------------
+    # Run 1: smoothness + action-rate penalties grew to ~-1.0/s, as large as the
+    # main tracking term, so the reward was dominated by penalties. Validated
+    # high-speed recipes keep them ~1-5 % of tracking (Rapid Locomotion: action
+    # rate -2e-4 vs tracking +0.02). Halved here; leg and wheel groups alike.
+    smoothness_scale: float = 0.5
 
     # ---- stability at speed ------------------------------------------------------
     ang_vel_xy_speed_scale: bool = True

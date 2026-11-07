@@ -36,7 +36,8 @@ def make_env(n=2, dt=0.02):
         qfrc_actuator=torch.zeros(n, 16),
         root_link_lin_vel_b=torch.zeros(n, 3),
     )
-    sensor = SimpleNamespace(data=SimpleNamespace(current_air_time=torch.zeros(n, 4)))
+    sensor = SimpleNamespace(data=SimpleNamespace(current_air_time=torch.zeros(n, 4),
+                                                  last_air_time=torch.zeros(n, 4)))
     sensor.first = torch.zeros(n, 4, dtype=torch.bool)
     sensor.compute_first_contact = lambda dt: sensor.first
     cmd = torch.zeros(n, 3)
@@ -164,6 +165,35 @@ class SlipAndStabilityTest(unittest.TestCase):
         self.assertAlmostEqual(r.item(), 3.0 / 0.02, places=3)
         sens.first[0, 0] = False  # no landing this step: nothing
         self.assertEqual(skr.touchdown_slip(env, "wheels", ASSET, WHEELS, 0.086, 3.0).item(), 0.0)
+
+    def test_touchdown_slip_ignores_bounces_and_low_speed(self):
+        env = make_env(n=1, dt=0.02)
+        d = env.scene["robot"].data
+        d.site_lin_vel_w[0, :, 0] = 3.0  # wheels not spinning: 3 m/s slip if counted
+        sens = env.scene["wheels"]
+        sens.first[0, 0] = True
+        kw = dict(min_air_s=0.05, command_name="twist", gate_lo=2.0, gate_hi=3.0)
+        env.cmd[0, 0] = 4.0
+        sens.data.last_air_time[0, 0] = 0.01  # a bounce
+        self.assertEqual(skr.touchdown_slip(env, "wheels", ASSET, WHEELS, **kw).item(), 0.0)
+        sens.data.last_air_time[0, 0] = 0.2  # a real stride
+        self.assertAlmostEqual(skr.touchdown_slip(env, "wheels", ASSET, WHEELS, **kw).item(), 3.0 / 0.02, places=2)
+        env.cmd[0, 0] = 1.5  # below the speed gate
+        self.assertEqual(skr.touchdown_slip(env, "wheels", ASSET, WHEELS, **kw).item(), 0.0)
+
+    def test_stride_air_time(self):
+        env = make_env(n=1, dt=0.02)
+        sens = env.scene["wheels"]
+        sens.first[0, :2] = True
+        sens.data.last_air_time[0, 0] = 0.25  # pays 0.15 s
+        sens.data.last_air_time[0, 1] = 0.05  # micro-hop: 0
+        env.cmd[0, 0] = 4.0
+        r = skr.stride_air_time(env, "wheels", "twist", 0.10, 0.30, 3.0, 3.6)
+        self.assertAlmostEqual(r.item(), 0.15 / 0.02, places=3)
+        sens.data.last_air_time[0, 0] = 2.0  # hanging in the air: capped at 0.30
+        self.assertAlmostEqual(skr.stride_air_time(env, "wheels", "twist", 0.10, 0.30, 3.0, 3.6).item(), 0.30 / 0.02, places=3)
+        env.cmd[0, 0] = 2.0  # rolling speed: off
+        self.assertEqual(skr.stride_air_time(env, "wheels", "twist", 0.10, 0.30, 3.0, 3.6).item(), 0.0)
 
     def test_cot_skate_lane_is_eased(self):
         env = make_env(n=2)

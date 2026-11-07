@@ -330,6 +330,7 @@ def terrain_levels_tracking(
     demote_rel_err: float = 0.5,
     min_expected_m: float = 2.0,
     spawn_tol_m: float = 0.71,
+    max_row_until_unlock: int | None = None,
 ) -> dict[str, torch.Tensor]:
     """Promote if the robot covered ~80% of the commanded displacement without
     falling; demote on a fall or on > 50% error. ``spawn_tol_m``: reset_base
@@ -352,6 +353,12 @@ def terrain_levels_tracking(
         judged = e_norm >= min_expected_m
         fell = env.termination_manager.terminated[env_ids]
         move_up = judged & ~fell & (rel < promote_rel_err)
+        if max_row_until_unlock is not None:
+            # One difficulty ramp at a time: while the robustness phase runs
+            # (speed still locked), terrain may not climb past this row.
+            st = getattr(env, _STATE_ATTR, None) or {}
+            if not st.get("speed_unlocked", False):
+                move_up &= terrain.terrain_levels[env_ids] < max_row_until_unlock
         move_down = (fell | (judged & (rel > demote_rel_err))) & ~move_up
         terrain.update_env_origins(env_ids, move_up, move_down)
     levels = terrain.terrain_levels.float()

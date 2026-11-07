@@ -368,6 +368,10 @@ def touchdown_slip(
     wheel_cfg: SceneEntityCfg,
     radius: float = 0.086,
     clip: float = 3.0,
+    min_air_s: float = 0.0,
+    command_name: str | None = None,
+    gate_lo: float = 0.0,
+    gate_hi: float = 0.0,
 ) -> torch.Tensor:
     """``sum_i first_contact_i * min(|v_axle,x - w_i r|, clip) / dt``.
 
@@ -375,16 +379,54 @@ def touchdown_slip(
     direction). Positive wheel speed rolls the robot forward, so a wheel that
     lands rolling has ``w r = v_axle,x``. Dividing by dt makes the episode sum
     the total slip at landings, independent of the control rate.
+
+    ``min_air_s``: only landings after at least this much air time count, so
+    terrain bounces (a few ms airborne) are not punished, only real strides.
+    ``command_name`` + gate: scaled by a ramp on the forward command, so it
+    only acts where landings happen at speed.
     """
     sensor: ContactSensor = env.scene[sensor_name]
-    first = sensor.compute_first_contact(env.step_dt).float()
+    first = sensor.compute_first_contact(env.step_dt)
+    if min_air_s > 0.0 and sensor.data.last_air_time is not None:
+        first = first & (sensor.data.last_air_time >= min_air_s)
+    first = first.float()
     d = env.scene[asset_cfg.name].data
     v_w = d.site_lin_vel_w[:, asset_cfg.site_ids]
     q = d.root_link_quat_w.unsqueeze(1).expand(-1, v_w.shape[1], -1)
     v_b = quat_apply_inverse(q.reshape(-1, 4), v_w.reshape(-1, 3)).reshape(v_w.shape)
     w = env.scene[wheel_cfg.name].data.joint_vel[:, wheel_cfg.joint_ids]
     slip = torch.clamp((v_b[..., 0] - w * radius).abs(), max=clip)
-    return (first * slip).sum(dim=1) / env.step_dt
+    out = (first * slip).sum(dim=1) / env.step_dt
+    if command_name is not None and gate_hi > gate_lo:
+        out = out * (1.0 - speed_gate_scale(env, command_name, gate_lo, gate_hi, relax=1.0))
+    return out
+
+
+def stride_air_time(
+    env: "ManagerBasedRlEnv",
+    sensor_name: str,
+    command_name: str,
+    threshold_s: float = 0.10,
+    max_s: float = 0.30,
+    gate_lo: float = 3.0,
+    gate_hi: float = 3.6,
+) -> torch.Tensor:
+    """Feet air-time reward (legged_gym, Rudin et al. 2022; Rapid Locomotion,
+    Margolis et al. 2022), for the skating regime only.
+
+    At each wheel's touchdown pays ``clamp(t_air - threshold_s, 0, max_s)``,
+    summed over wheels and divided by dt (so the episode sum is seconds of
+    useful flight). Rewards real recovery strides over micro-hops; ``max_s``
+    stops it paying for hanging in the air. Ramped in on the forward command
+    (0 below gate_lo), so rolling speeds keep all wheels down.
+    """
+    sensor: ContactSensor = env.scene[sensor_name]
+    first = sensor.compute_first_contact(env.step_dt).float()
+    air = sensor.data.last_air_time
+    assert air is not None
+    pay = torch.clamp(air - threshold_s, min=0.0, max=max_s)
+    on = 1.0 - speed_gate_scale(env, command_name, gate_lo, gate_hi, relax=1.0)
+    return (first * pay).sum(dim=1) / env.step_dt * on
 
 
 def ang_vel_xy_speed_scaled(

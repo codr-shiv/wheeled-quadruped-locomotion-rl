@@ -373,8 +373,21 @@ def apply_skate(cfg: ManagerBasedRlEnvCfg, sk: SkateCfg, fx: CommonFixesCfg) -> 
             func=skr.touchdown_slip,
             weight=sk.w_touchdown_slip,
             params={"sensor_name": contact, "asset_cfg": axles, "wheel_cfg": wheels,
-                    "radius": sk.wheel_radius, "clip": sk.touchdown_slip_clip},
+                    "radius": sk.wheel_radius, "clip": sk.touchdown_slip_clip,
+                    "min_air_s": sk.touchdown_min_air_s, "command_name": "twist",
+                    "gate_lo": sk.touchdown_gate[0], "gate_hi": sk.touchdown_gate[1]},
         )
+    if sk.stride_air:
+        R["stride_air_time"] = RewardTermCfg(
+            func=skr.stride_air_time,
+            weight=sk.w_stride_air,
+            params={"sensor_name": contact, "command_name": "twist",
+                    "threshold_s": sk.stride_air_threshold_s, "max_s": sk.stride_air_max_s,
+                    "gate_lo": sk.stride_air_gate[0], "gate_hi": sk.stride_air_gate[1]},
+        )
+    for name in ("action_rate", "smoothness", "wheel_action_rate", "wheel_action_smoothness"):
+        if name in R:
+            R[name].weight *= sk.smoothness_scale
     if sk.ang_vel_xy_speed_scale and "ang_vel_xy" in R:
         r = R["ang_vel_xy"]
         r.func = skr.ang_vel_xy_speed_scaled
@@ -407,6 +420,7 @@ def dhav1w_highspeed_twofold_skate_env_cfg(
     tf = copy.deepcopy(tf or TWOFOLD_CURRICULUM)
     fx = copy.deepcopy(fx or COMMON_FIXES)
     tf.friction_hi_range = sk.friction_hi_range
+    tf.rho_step = sk.rho_step
     if sk.robust_first:
         tf.rho_first = True
         tf.rho_full_before_cap_x = sk.rho_full_before_cap_x
@@ -419,6 +433,10 @@ def dhav1w_highspeed_twofold_skate_env_cfg(
     cfg = dhav1w_highspeed_twofold_env_cfg(play=play, tf=tf, fx=fx)
     apply_skate(cfg, sk, fx)
     _payload(cfg, sk)
+    if not play and "terrain_levels" in cfg.curriculum and sk.robust_first:
+        tl = cfg.curriculum["terrain_levels"]
+        if tl.func is terrain_levels_tracking:
+            tl.params = {**tl.params, "max_row_until_unlock": sk.terrain_max_row_until_unlock}
     return cfg
 
 

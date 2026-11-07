@@ -286,3 +286,25 @@ The policy can already free-wheel by commanding its wheel target equal to the wh
 | `ang_vel_xy` | −0.05 × (1 → 3) | The roll/pitch-rate penalty scales up as the command goes from 2 to 5 m/s. |
 
 **Anti-stall (v4.1):** speed unlocks at `rho ≥ 0.8`, or after 60 curriculum decisions held at the 2 m/s lock (about 900 iterations), whichever is first. Once open it stays open, even if `rho` later retreats. `rho` keeps rising to 1 after the unlock, and continues rising while top-band falls are at or below 12 % (was 10 %). Without this, a long spell of falls just above 10 % could leave the forward cap at 2 m/s for a whole unattended run.
+
+### 8.5 Revision v5: after run 1 (`skate_overnight`, iterations 0–900)
+
+**Diagnosis.** Reward fell at every check from iteration 200 to 900 (19.9 → 0.1), while top speed held at about 3.2 m/s.
+- **Two difficulty ramps ran at once:** `rho` went 0 → 0.8, and the terrain level went 0.9 → 8.2 of 20.
+- **`touchdown_slip` grew fastest** (−0.10 → −0.32): it punished terrain bounces and leg lifts.
+- **Smoothness and action-rate penalties reached about −1.0/s,** roughly as large as tracking.
+
+**Changes (skate task):**
+
+| Change | Why / source |
+|---|---|
+| Terrain held at row ≤ 5 of 20 until speed unlocks | One ramp at a time (diagnosis above). |
+| `rho_step` 0.05 → 0.025 | A gentler robustness ramp. |
+| Smoothness and action-rate weights × 0.5 | Penalty-dominated rewards make policies conservative. Rapid Locomotion (Margolis et al., RSS 2022; 3.9 m/s on a real quadruped) keeps action rate about 1 % of tracking. |
+| `touchdown_slip` −0.05 → −0.02; only after ≥ 0.05 s of air; ramped in at 2–3 m/s | Punishes slipping landings of real strides at speed, not bounces. |
+| New `stride_air_time` (+0.5): `clamp(t_air − 0.10, 0, 0.30)` at touchdown, at 3.0–3.6 m/s and above | Feet air-time reward from legged_gym (Rudin et al., CoRL 2022), also used in Rapid Locomotion. Rewards real recovery strides; capped so it never pays for hanging in the air. |
+
+**Considered, not adopted:**
+- **World-frame commands** (quadruped skating co-design, arXiv 2603.18408): they would change the command semantics of the fixed observation.
+- **Motor-strength randomisation** (Rapid Locomotion, ATRos): the problem statement says not to focus on unit-to-unit differences.
+- **`‖τ‖²` per distance as the energy term** (2603.18408): our CoT already uses mechanical power `|τ q̇|`, which Fu et al. (CoRL 2021) show drives natural gait emergence.
