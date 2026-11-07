@@ -17,7 +17,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 The conda env is `dhav`. If `python` is not on PATH, use `/home/robotics/miniconda3/envs/dhav/bin/python`, or set `PY=...` for the shell scripts.
 
 ```bash
-# Train. Defaults: TASK=...-Phase1, NUM_ENVS=1536, MAX_ITER=20000, nohup background, tensorboard logger.
+# Train. Defaults: TASK=...-TwoFold-Skate, ACTOR_ARCH=mlp, NUM_ENVS=1536 (use 4096 on the A4000), MAX_ITER=20000, nohup background.
 scripts/train_hs_dhav1w.sh
 TASK=xTerra-Mjlab-Velocity-HighSpeed-Dhav1w-TwoFold FOREGROUND=1 scripts/train_hs_dhav1w.sh
 scripts/train_hs_dhav1w.sh --warm_start logs/.../model_N.pt   # weights only; curriculum restarts
