@@ -243,3 +243,44 @@ The RL policy has to discover it. These terms make it findable but do not guaran
 - **Terms:** `mdp/skate_rewards.py`.
 - **Tests:** `tests/test_skate_rewards.py`.
 - **Policy contract unchanged:** 360-d in, 16-d out, same MLP. The exporter and `deploy.yaml` are untouched.
+
+### 8.4 Revision v4: robustness first, denser rewards
+
+**Robustness before speed.** The problem statement's operating conditions are trained before speed rises past 2 m/s.
+
+- **Before:** `rho` started only at `cap_x = 2.0` and reached 1 at 3.4 m/s.
+- **Now (skate task):** `rho` rises on every healthy decision from the first iteration, and `cap_x` is held at 2.0 m/s until `rho = 1` (`TwoFoldCurriculumCfg.rho_first`).
+
+What each condition looks like at `rho = 0` and `rho = 1`:
+
+| Condition | `rho = 0` | `rho = 1` (problem statement) |
+|---|---|---|
+| COM shift | ±2.5 cm xy, +10 cm z | ±7 cm xy, +14 cm z |
+| Push | 50–120 N | 150–300 N for 0.08–0.12 s (PS: 250 N × 0.1 s) |
+| Friction | 0.3–1.2 | 0.15–1.25 |
+| Payload mass | −1 to +12 kg from the start | same |
+
+- **Payload detail:** the PS minimum is 10 kg on top. 10 % of envs carry no payload, so the unloaded robot is still seen.
+- **Already active from the start:** obstacles up to 10 cm, rough ground, and a 1–4 step actuator delay.
+- **Falls at speed:** the forward gate allows 8 % falls (instead of 15 %) once `cap_x ≥ 3.4`.
+
+**Wheels: no free-wheel stage.** The wheel motor is `τ ≤ 14·(1 − ω/45)` N·m (`dc_motor_clip`), so above 45 rad/s, i.e. 3.87 m/s of rolling, a grounded wheel can only brake. At 5 m/s of pure rolling that is about 50 N per wheel. Skating therefore means keeping each grounded hub below about 3.4–3.9 m/s while the leg sweeps it backwards. A stage with unpowered wheels:
+1. would change the actuator model the policy trains on, which the rules forbid;
+2. would remove nothing physical, since joint damping and friction are in the MJCF;
+3. would teach wheel commands the second stage must unlearn.
+
+The policy can already free-wheel by commanding its wheel target equal to the wheel's current speed, which gives zero motor torque. Staging is automatic in one run:
+1. `rho` rises to 1 at ≤ 2 m/s.
+2. `cap_x` climbs to the rolling limit.
+3. The anti-lift penalties relax with command speed (2.5–3.4 m/s).
+4. `stance_leg_push` switches on per wheel as that wheel nears 40 rad/s.
+
+**New and changed terms (skate task):**
+
+| Term | Weight | What |
+|---|---|---|
+| `position_progress` | +0.5 | `(‖e‖ₜ₋₁ − ‖e‖ₜ)/dt` on the Chamorro position error. It is potential-based, so it shifts no optimum; it pays every step. |
+| `stance_leg_push` | +0.3 | Now gated per wheel by speed (34 → 40 rad/s) instead of by command. |
+| `cost_of_transport` | −0.4 × s | `s = 1` up to cap 3.0, falling to 0.3 at 3.4, back to 1 at 5.0 m/s. |
+| `touchdown_slip` | −0.05 | `Σ` over landings of `‖v_axle,x − ω r‖ / dt`, so a wheel learns to spin up before it lands. |
+| `ang_vel_xy` | −0.05 × (1 → 3) | The roll/pitch-rate penalty scales up as the command goes from 2 to 5 m/s. |

@@ -312,6 +312,10 @@ def apply_skate(cfg: ManagerBasedRlEnvCfg, sk: SkateCfg, fx: CommonFixesCfg) -> 
     R = cfg.rewards
     contact = "wheels_ground_contact"
     axles = SceneEntityCfg("robot", site_names=AXLE_SITES, preserve_order=True)
+    wheels = SceneEntityCfg(
+        "robot", joint_names=tuple(f"{leg}_wheel_joint" for leg in ("FL", "FR", "RL", "RR")),
+        preserve_order=True,
+    )
 
     if sk.utility:
         R["leg_utility_swing"] = RewardTermCfg(
@@ -328,8 +332,10 @@ def apply_skate(cfg: ManagerBasedRlEnvCfg, sk: SkateCfg, fx: CommonFixesCfg) -> 
         R["stance_leg_push"] = RewardTermCfg(
             func=skr.stance_leg_push,
             weight=sk.w_stance_push,
-            params={"sensor_name": contact, "asset_cfg": axles, "command_name": "twist",
-                    "gate_lo": sk.push_gate[0], "gate_hi": sk.push_gate[1], "v_max": sk.push_v_max},
+            params={"sensor_name": contact, "asset_cfg": axles, "wheel_cfg": wheels,
+                    "command_name": "twist", "w_lo": sk.push_wheel_speed[0],
+                    "w_hi": sk.push_wheel_speed[1], "v_max": sk.push_v_max,
+                    "min_cmd": sk.push_min_cmd},
         )
     if sk.position_goal:
         R["segment_position_goal"] = RewardTermCfg(
@@ -345,6 +351,28 @@ def apply_skate(cfg: ManagerBasedRlEnvCfg, sk: SkateCfg, fx: CommonFixesCfg) -> 
             params={"command_name": "twist", "speed_thr": sk.stall_speed,
                     "dist_thr": sk.stall_dist, "cmd_thr": sk.stall_cmd, "e_max": sk.goal_e_max_m},
         )
+    if sk.position_progress:
+        R["position_progress"] = RewardTermCfg(
+            func=skr.position_progress,
+            weight=sk.w_position_progress,
+            params={"command_name": "twist", "clip": sk.position_progress_clip, "e_max": sk.goal_e_max_m},
+        )
+    if sk.cot_phase and "cost_of_transport" in R:
+        r = R["cost_of_transport"]
+        r.func = skr.cost_of_transport_phased
+        r.params = {**r.params, "caps": sk.cot_phase_caps, "dip": sk.cot_dip_scale}
+    if sk.touchdown_slip:
+        R["touchdown_slip"] = RewardTermCfg(
+            func=skr.touchdown_slip,
+            weight=sk.w_touchdown_slip,
+            params={"sensor_name": contact, "asset_cfg": axles, "wheel_cfg": wheels,
+                    "radius": sk.wheel_radius, "clip": sk.touchdown_slip_clip},
+        )
+    if sk.ang_vel_xy_speed_scale and "ang_vel_xy" in R:
+        r = R["ang_vel_xy"]
+        r.func = skr.ang_vel_xy_speed_scaled
+        r.params = {**r.params, "command_name": "twist", "k": sk.ang_vel_xy_k,
+                    "lo": sk.ang_vel_xy_ramp[0], "hi": sk.ang_vel_xy_ramp[1]}
     # Stepping onto an obstacle happens at low speed, where the speed gate is off.
     _set_params(
         cfg, "wheel_air_dwell",
@@ -372,6 +400,28 @@ def dhav1w_highspeed_twofold_skate_env_cfg(
     tf = copy.deepcopy(tf or TWOFOLD_CURRICULUM)
     fx = copy.deepcopy(fx or COMMON_FIXES)
     tf.friction_hi_range = sk.friction_hi_range
+    if sk.robust_first:
+        tf.rho_first = True
+        tf.rho_full_before_cap_x = sk.rho_full_before_cap_x
+    tf.max_fall_frac_fast = sk.max_fall_frac_fast
     cfg = dhav1w_highspeed_twofold_env_cfg(play=play, tf=tf, fx=fx)
     apply_skate(cfg, sk, fx)
+    _payload(cfg, sk)
     return cfg
+
+
+_TRUNK_KG = 7.312  # nominal trunk mass the payload alpha is relative to (env_cfgs.py)
+
+
+def payload_alpha(kg: float) -> float:
+    """pseudo_inertia's log-mass parameter for ``kg`` added to the trunk."""
+    return 0.5 * math.log((_TRUNK_KG + kg) / _TRUNK_KG)
+
+
+def _payload(cfg: ManagerBasedRlEnvCfg, sk: SkateCfg) -> None:
+    """Payload mass band from the problem statement (>= 10 kg on top)."""
+    ev = cfg.events.get("base_inertia")
+    if ev is None:
+        return
+    ev.params["alpha_range"] = (payload_alpha(sk.payload_min_kg), payload_alpha(sk.payload_max_kg))
+    ev.params["zero_frac"] = sk.payload_zero_frac

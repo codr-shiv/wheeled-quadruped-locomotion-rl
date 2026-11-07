@@ -175,19 +175,28 @@ def stance_leg_push(
     env: "ManagerBasedRlEnv",
     sensor_name: str,
     asset_cfg: SceneEntityCfg,
+    wheel_cfg: SceneEntityCfg,
     command_name: str,
-    gate_lo: float = 3.0,
-    gate_hi: float = 3.6,
+    w_lo: float = 34.0,
+    w_hi: float = 40.0,
     v_max: float = 2.0,
+    min_cmd: float = 1.0,
 ) -> torch.Tensor:
-    """Mean over grounded legs of rearward axle speed relative to the base
-    (clipped to ``v_max``), scaled by a ramp on the forward command, normalised to 0..1."""
+    """Mean over legs of rearward axle speed relative to the base (clipped to
+    ``v_max``, normalised to 0..1), on grounded wheels spinning near their limit.
+
+    Per wheel the gate is ``clamp((|w| - w_lo)/(w_hi - w_lo), 0, 1)``: a wheel
+    at 40 rad/s cannot push any harder, so from there only the leg adds speed.
+    Above 45 rad/s the motor can only brake, so sweeping the hub back is also
+    what keeps a grounded wheel below that while the body goes faster.
+    """
     v_rel = _axle_vel_rel_b(env, asset_cfg)[..., 0]
     grounded = (~_airborne(env, sensor_name)).float()
     push = torch.clamp(-v_rel, min=0.0, max=v_max) / v_max
-    on = 1.0 - speed_gate_scale(env, command_name, gate_lo, gate_hi, relax=1.0)  # 0 below, 1 above
-    cmd_fwd = (env.command_manager.get_command(command_name)[:, 0] > 0.0).float()
-    return (push * grounded).mean(dim=1) * on * cmd_fwd
+    w = env.scene[wheel_cfg.name].data.joint_vel[:, wheel_cfg.joint_ids].abs()
+    gate = torch.clamp((w - w_lo) / max(w_hi - w_lo, 1e-6), min=0.0, max=1.0)
+    cmd_fwd = (env.command_manager.get_command(command_name)[:, 0] > min_cmd).float()
+    return (push * grounded * gate).mean(dim=1) * cmd_fwd
 
 
 # --------------------------------------------------------------------------- #
@@ -212,10 +221,11 @@ def _position_error(env: "ManagerBasedRlEnv", command_name: str, asset_cfg: Scen
     v_w = asset.data.root_link_lin_vel_w[:, :2]
     reset = _segment_changed(env, command_name, "_xt_skate_pos_counter") | (env.episode_length_buf <= 1)
     e = torch.where(reset.unsqueeze(1), torch.zeros_like(e), e)
+    prev_norm = torch.norm(e, dim=1)
     e = e + (cmd_w - v_w) * env.step_dt
     norm = torch.norm(e, dim=1, keepdim=True)
     e = e * torch.clamp(e_max / norm.clamp(min=1e-6), max=1.0)
-    env._xt_skate_pos = {"step": step, "e": e}
+    env._xt_skate_pos = {"step": step, "e": e, "prev_norm": prev_norm}
     return e
 
 
@@ -232,6 +242,26 @@ def segment_position_goal(
     term = env.command_manager.get_term(command_name)
     window = (term.time_left <= t_r).float()
     return window / (t_r * (1.0 + (torch.norm(e, dim=1) / sigma) ** 2))
+
+
+def position_progress(
+    env: "ManagerBasedRlEnv",
+    command_name: str,
+    asset_cfg: SceneEntityCfg = SceneEntityCfg("robot"),
+    clip: float = 2.0,
+    e_max: float = 5.0,
+) -> torch.Tensor:
+    """Potential-based shaping on the position error: ``(|e|_prev - |e|) / dt``.
+
+    Positive while catching up to the segment goal, negative while falling
+    behind, zero while tracking. Being a potential difference it does not change
+    which policy is optimal (Ng et al. 1999); it only pays the position goal
+    every step instead of in the last T_r seconds.
+    """
+    _position_error(env, command_name, asset_cfg, e_max)
+    st = env._xt_skate_pos
+    rate = (st["prev_norm"] - torch.norm(st["e"], dim=1)) / env.step_dt
+    return torch.clamp(rate, min=-clip, max=clip)
 
 
 def position_stall(
@@ -266,3 +296,78 @@ def joint_deviation_speed_gated(
 ) -> torch.Tensor:
     base = gpr.joint_deviation_l1(env, asset_cfg=asset_cfg)
     return base * speed_gate_scale(env, command_name, gate_lo, gate_hi, relax)
+
+
+# --------------------------------------------------------------------------- #
+# Cost of transport, landing slip, stability at speed                         #
+# --------------------------------------------------------------------------- #
+def cot_phase_scale(cap_x: float, caps: tuple[float, float, float], dip: float) -> float:
+    """1 up to caps[0], linear to ``dip`` at caps[1], linear back to 1 at caps[2]."""
+    a, b, c = caps
+    if cap_x <= a:
+        return 1.0
+    if cap_x <= b:
+        return 1.0 + (dip - 1.0) * (cap_x - a) / max(b - a, 1e-6)
+    if cap_x <= c:
+        return dip + (1.0 - dip) * (cap_x - b) / max(c - b, 1e-6)
+    return 1.0
+
+
+def cost_of_transport_phased(
+    env: "ManagerBasedRlEnv",
+    mass_kg: float,
+    v_floor: float = 0.5,
+    clip: float = 3.0,
+    caps: tuple[float, float, float] = (3.0, 3.4, 5.0),
+    dip: float = 0.3,
+    asset_cfg: SceneEntityCfg = SceneEntityCfg("robot"),
+) -> torch.Tensor:
+    """``common_fix_rewards.cost_of_transport`` x ``cot_phase_scale(cap_x)``.
+
+    cap_x is the two-fold curriculum's forward cap (1 if there is none).
+    """
+    from .common_fix_rewards import cost_of_transport
+
+    st = getattr(env, "_xt_speed_twofold", None)
+    scale = cot_phase_scale(float(st["cap_x"]), caps, dip) if st else 1.0
+    return cost_of_transport(env, mass_kg=mass_kg, v_floor=v_floor, clip=clip, asset_cfg=asset_cfg) * scale
+
+
+def touchdown_slip(
+    env: "ManagerBasedRlEnv",
+    sensor_name: str,
+    asset_cfg: SceneEntityCfg,
+    wheel_cfg: SceneEntityCfg,
+    radius: float = 0.086,
+    clip: float = 3.0,
+) -> torch.Tensor:
+    """``sum_i first_contact_i * min(|v_axle,x - w_i r|, clip) / dt``.
+
+    ``v_axle,x``: axle velocity along the base x axis (the wheels' rolling
+    direction). Positive wheel speed rolls the robot forward, so a wheel that
+    lands rolling has ``w r = v_axle,x``. Dividing by dt makes the episode sum
+    the total slip at landings, independent of the control rate.
+    """
+    sensor: ContactSensor = env.scene[sensor_name]
+    first = sensor.compute_first_contact(env.step_dt).float()
+    d = env.scene[asset_cfg.name].data
+    v_w = d.site_lin_vel_w[:, asset_cfg.site_ids]
+    q = d.root_link_quat_w.unsqueeze(1).expand(-1, v_w.shape[1], -1)
+    v_b = quat_apply_inverse(q.reshape(-1, 4), v_w.reshape(-1, 3)).reshape(v_w.shape)
+    w = env.scene[wheel_cfg.name].data.joint_vel[:, wheel_cfg.joint_ids]
+    slip = torch.clamp((v_b[..., 0] - w * radius).abs(), max=clip)
+    return (first * slip).sum(dim=1) / env.step_dt
+
+
+def ang_vel_xy_speed_scaled(
+    env: "ManagerBasedRlEnv",
+    command_name: str,
+    k: float = 3.0,
+    lo: float = 2.0,
+    hi: float = 5.0,
+    asset_cfg: SceneEntityCfg = SceneEntityCfg("robot"),
+) -> torch.Tensor:
+    """Roll/pitch-rate penalty, scaled from 1 to ``k`` as |cmd_vx| goes lo -> hi."""
+    base = gpr.ang_vel_xy_l2(env, asset_cfg=asset_cfg)
+    ramp = 1.0 - speed_gate_scale(env, command_name, lo, hi, relax=1.0)
+    return base * (1.0 + (k - 1.0) * ramp)

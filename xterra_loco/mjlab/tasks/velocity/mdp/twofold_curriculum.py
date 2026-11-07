@@ -89,6 +89,25 @@ def lerp(rng: tuple[float, float], t: float) -> float:
     return float(rng[0] + (rng[1] - rng[0]) * t)
 
 
+def rho_ceiling(tf, cap_x: float) -> float:
+    """Highest robustness level allowed at this forward cap.
+
+    Default: rho grows with speed competence and reaches 1 only once cap_x
+    reaches rho_full_cap_x. ``rho_first``: no ceiling, robustness comes first.
+    """
+    if tf.rho_first:
+        return 1.0
+    ceiling = (cap_x - tf.rho_min_cap_x) / max(tf.rho_full_cap_x - tf.rho_min_cap_x, 1e-6)
+    return min(max(ceiling, 0.0), 1.0)
+
+
+def speed_unlocked(tf, cap_x: float, rho: float) -> bool:
+    """With ``rho_first``, cap_x may not pass rho_full_before_cap_x until rho == 1."""
+    if not tf.rho_first:
+        return True
+    return cap_x < tf.rho_full_before_cap_x or rho >= 1.0 - 1e-6
+
+
 # --------------------------------------------------------------------------- #
 # Curriculum term                                                             #
 # --------------------------------------------------------------------------- #
@@ -192,14 +211,17 @@ def twofold_command_curriculum(
         stand_mean = s["st_speed"] / s["st_cnt"] if s["st_cnt"] > 0 else 0.0
         lo_ok = s["lo_cnt"] < tf.min_lo_steps or lo_mean <= tf.lo_err_max
         stand_ok = s["st_cnt"] < tf.min_stand_steps or stand_mean <= tf.stand_speed_max
-        falls_ok = fall_frac <= tf.max_fall_frac
+        fall_limit = tf.max_fall_frac_fast if st["cap_x"] >= tf.fast_cap_x else tf.max_fall_frac
+        falls_ok = fall_frac <= fall_limit
+        # Robust first: no speed past rho_full_before_cap_x until rho == 1.
+        rho_ok = speed_unlocked(tf, st["cap_x"], st["rho"])
         retreat = enough_eps and fall_frac > tf.retreat_fall_frac
 
         st["cap_x"], st["streak_x"], status_x = decide_axis(
             st["cap_x"], tf.x_start, tf.x_limit, tf.x_step, st["streak_x"],
             tf.passes_to_expand, s["hi_err"], s["hi_tgt"], s["hi_cnt"],
             tf.min_band_steps, tf.x_up_rel, tf.x_up_abs, tf.x_down_rel,
-            tf.x_down_abs, extra_ok=falls_ok and lo_ok and stand_ok,
+            tf.x_down_abs, extra_ok=falls_ok and lo_ok and stand_ok and rho_ok,
             force_retreat=retreat,
         )
         st["cap_y"], st["streak_y"], _ = decide_axis(
@@ -223,13 +245,8 @@ def twofold_command_curriculum(
             healthy = hi_ok and enough_eps and fall_frac <= tf.rho_healthy_fall_frac and lo_ok and stand_ok
             if enough_eps and fall_frac > tf.rho_retreat_fall_frac:
                 st["rho"] = max(st["rho"] - tf.rho_step, 0.0)
-            elif healthy and st["cap_x"] >= tf.rho_min_cap_x:
-                # Robustness grows with speed competence: full PS randomisation
-                # only once the forward cap reaches the rolling top speed.
-                ceiling = (st["cap_x"] - tf.rho_min_cap_x) / max(
-                    tf.rho_full_cap_x - tf.rho_min_cap_x, 1e-6
-                )
-                st["rho"] = min(st["rho"] + tf.rho_step, min(max(ceiling, 0.0), 1.0))
+            elif healthy and (tf.rho_first or st["cap_x"] >= tf.rho_min_cap_x):
+                st["rho"] = min(st["rho"] + tf.rho_step, rho_ceiling(tf, st["cap_x"]))
 
         def _mean(a, b):
             return s[a] / s[b] if s[b] > 0 else float("nan")

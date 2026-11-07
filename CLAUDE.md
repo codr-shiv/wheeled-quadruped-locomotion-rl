@@ -89,6 +89,9 @@ Tasks are registered in `xterra_loco/mjlab/tasks/velocity/config/dhav1w/__init__
     | `stance_leg_push` | Ours | Rearward stance sweep, only for commands past about 3 m/s |
 
   - **Supporting changes:** stall relaxation on `wheel_air_dwell`, hip deviation speed-gated, friction top capped at 1.25.
+  - **Robustness before speed:** `SkateCfg.robust_first` makes `rho` (COM, push, friction) rise to the problem-statement values at ≤ 2 m/s, and holds `cap_x` at 2.0 until `rho = 1`. Payload mass is −1 to +12 kg from the start.
+  - **Density, CoT and stability terms:** `position_progress`, `touchdown_slip`, CoT eased while skating is being learned, and a speed-scaled `ang_vel_xy`. `stance_leg_push` is gated by wheel speed. Details are in plan doc §8.4.
+  - **No free-wheel stage:** above 45 rad/s the wheel motor can only brake (`dc_motor_clip`), so skating means sweeping the grounded hub back. Never disable or alter the wheel actuators for a training stage.
   - **Reasoning:** plan doc §8.
   - **Tests:** `tests/test_skate_rewards.py`.
 - **Plan doc vs code:** `HIGH_SPEED_LOCOMOTION_IMPLEMENTATION_PLAN.md` is the design spec. §8 is the final, reviewed version; where §1–7 disagree with it, §8 wins. Some file names in §1–7 differ from the real ones, so trust the code. Reward functions live in:

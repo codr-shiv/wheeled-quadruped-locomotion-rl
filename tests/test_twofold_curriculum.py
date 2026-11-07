@@ -13,7 +13,7 @@ from types import SimpleNamespace
 import torch
 
 from xterra_loco.mjlab.tasks.velocity.mdp import common_fix_rewards as cfr
-from xterra_loco.mjlab.tasks.velocity.mdp.twofold_curriculum import decide_axis, lerp
+from xterra_loco.mjlab.tasks.velocity.mdp.twofold_curriculum import decide_axis, lerp, rho_ceiling, speed_unlocked
 
 
 # --------------------------------------------------------------------------- #
@@ -56,6 +56,23 @@ def make_env(n=2, dt=0.02):
 
 
 # --------------------------------------------------------------------------- #
+class RobustFirstTest(unittest.TestCase):
+    def test_default_ties_rho_to_speed(self):
+        from xterra_loco.mjlab.tasks.velocity.config.dhav1w.twofold_curriculum_cfg import TwoFoldCurriculumCfg
+        tf = TwoFoldCurriculumCfg()
+        self.assertEqual(rho_ceiling(tf, 1.0), 0.0)
+        self.assertAlmostEqual(rho_ceiling(tf, 2.7), 0.5)
+        self.assertTrue(speed_unlocked(tf, 3.0, 0.0))
+
+    def test_robust_first(self):
+        from xterra_loco.mjlab.tasks.velocity.config.dhav1w.twofold_curriculum_cfg import TwoFoldCurriculumCfg
+        tf = TwoFoldCurriculumCfg(rho_first=True, rho_full_before_cap_x=2.0)
+        self.assertEqual(rho_ceiling(tf, 1.0), 1.0)
+        self.assertTrue(speed_unlocked(tf, 1.8, 0.0))  # may still step up to 2.0
+        self.assertFalse(speed_unlocked(tf, 2.0, 0.95))  # held until full robustness
+        self.assertTrue(speed_unlocked(tf, 2.0, 1.0))
+
+
 class DecideAxisTest(unittest.TestCase):
     kw = dict(start=1.0, limit=6.0, step=0.2, passes_needed=2, min_cnt=100,
               up_rel=0.2, up_abs=0.15, down_rel=0.35, down_abs=0.30)

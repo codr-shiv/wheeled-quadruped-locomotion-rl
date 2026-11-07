@@ -32,8 +32,11 @@ def make_env(n=2, dt=0.02):
         heading_w=torch.zeros(n),
         site_pos_w=NOM.unsqueeze(0).repeat(n, 1, 1).clone(),
         site_lin_vel_w=torch.zeros(n, 4, 3),
+        joint_vel=torch.zeros(n, 16),
     )
     sensor = SimpleNamespace(data=SimpleNamespace(current_air_time=torch.zeros(n, 4)))
+    sensor.first = torch.zeros(n, 4, dtype=torch.bool)
+    sensor.compute_first_contact = lambda dt: sensor.first
     cmd = torch.zeros(n, 3)
     term = SimpleNamespace(command_counter=torch.ones(n, dtype=torch.long), time_left=torch.full((n,), 7.0))
     cm = SimpleNamespace(get_command=lambda name: cmd, get_term=lambda name: term)
@@ -48,6 +51,8 @@ def make_env(n=2, dt=0.02):
 
 ASSET = SceneEntityCfg("robot", site_names=AXLES)
 ASSET.site_ids = [0, 1, 2, 3]
+WHEELS = SceneEntityCfg("robot")
+WHEELS.joint_ids = [3, 7, 11, 15]
 
 
 class NominalTest(unittest.TestCase):
@@ -99,19 +104,25 @@ class UtilityTest(unittest.TestCase):
 
 
 class PushTest(unittest.TestCase):
-    def test_gated_by_command(self):
+    def push(self, env):
+        return skr.stance_leg_push(env, "wheels", ASSET, WHEELS, "twist", 34.0, 40.0, 2.0, 1.0)
+
+    def test_gated_by_wheel_speed(self):
         env = make_env(n=1)
         d = env.scene["robot"].data
         d.site_lin_vel_w[0, :, 0] = -1.0  # all axles sweep back at 1 m/s
-        env.cmd[0, 0] = 2.0
-        r = skr.stance_leg_push(env, "wheels", ASSET, "twist", 3.0, 3.6, 2.0)
-        self.assertEqual(r.item(), 0.0)
         env.cmd[0, 0] = 4.0
-        r = skr.stance_leg_push(env, "wheels", ASSET, "twist", 3.0, 3.6, 2.0)
-        self.assertAlmostEqual(r.item(), 0.5, places=5)
+        d.joint_vel[0, WHEELS.joint_ids] = 30.0  # wheels below 34 rad/s: still pushing
+        self.assertEqual(self.push(env).item(), 0.0)
+        d.joint_vel[0, WHEELS.joint_ids] = 40.0  # at the limit
+        self.assertAlmostEqual(self.push(env).item(), 0.5, places=5)
+        d.joint_vel[0, WHEELS.joint_ids] = 37.0  # half-way up the ramp
+        self.assertAlmostEqual(self.push(env).item(), 0.25, places=5)
+        d.joint_vel[0, WHEELS.joint_ids] = 40.0
         env.scene["wheels"].data.current_air_time[0, :2] = 0.1  # only grounded legs count
-        r = skr.stance_leg_push(env, "wheels", ASSET, "twist", 3.0, 3.6, 2.0)
-        self.assertAlmostEqual(r.item(), 0.25, places=5)
+        self.assertAlmostEqual(self.push(env).item(), 0.25, places=5)
+        env.cmd[0, 0] = 0.5  # slow command: off
+        self.assertEqual(self.push(env).item(), 0.0)
 
     def test_rigid_rotation_is_not_a_push(self):
         env = make_env(n=1)
@@ -119,9 +130,34 @@ class PushTest(unittest.TestCase):
         w = torch.tensor([0.0, 0.0, 1.0])
         d.root_link_ang_vel_w[0] = w
         d.site_lin_vel_w[0] = torch.cross(w.expand(4, 3), d.site_pos_w[0], dim=-1)
+        d.joint_vel[0, WHEELS.joint_ids] = 40.0
         env.cmd[0, 0] = 4.0
-        r = skr.stance_leg_push(env, "wheels", ASSET, "twist", 3.0, 3.6, 2.0)
-        self.assertAlmostEqual(r.item(), 0.0, places=5)
+        self.assertAlmostEqual(self.push(env).item(), 0.0, places=5)
+
+
+class SlipAndStabilityTest(unittest.TestCase):
+    def test_touchdown_slip(self):
+        env = make_env(n=1, dt=0.02)
+        d = env.scene["robot"].data
+        d.site_lin_vel_w[0, :, 0] = 3.0
+        d.joint_vel[0, WHEELS.joint_ids] = 3.0 / 0.086  # rolling: no slip
+        sens = env.scene["wheels"]
+        sens.first[0, 0] = True
+        r = skr.touchdown_slip(env, "wheels", ASSET, WHEELS, 0.086, 3.0)
+        self.assertAlmostEqual(r.item(), 0.0, places=4)
+        d.joint_vel[0, 3] = 0.0  # FL lands not spinning: 3 m/s slip
+        r = skr.touchdown_slip(env, "wheels", ASSET, WHEELS, 0.086, 3.0)
+        self.assertAlmostEqual(r.item(), 3.0 / 0.02, places=3)
+        sens.first[0, 0] = False  # no landing this step: nothing
+        self.assertEqual(skr.touchdown_slip(env, "wheels", ASSET, WHEELS, 0.086, 3.0).item(), 0.0)
+
+    def test_cot_phase(self):
+        caps = (3.0, 3.4, 5.0)
+        self.assertEqual(skr.cot_phase_scale(1.0, caps, 0.3), 1.0)
+        self.assertAlmostEqual(skr.cot_phase_scale(3.4, caps, 0.3), 0.3)
+        self.assertAlmostEqual(skr.cot_phase_scale(3.2, caps, 0.3), 0.65)
+        self.assertAlmostEqual(skr.cot_phase_scale(4.2, caps, 0.3), 0.65)
+        self.assertEqual(skr.cot_phase_scale(6.0, caps, 0.3), 1.0)
 
 
 class PositionTest(unittest.TestCase):
@@ -169,6 +205,20 @@ class PositionTest(unittest.TestCase):
         env.term.time_left[0] = 1.0
         g = skr.segment_position_goal(env, "twist", t_r=2.0, sigma=1.0)
         self.assertAlmostEqual(g.item(), 0.5 / (1 + 0.6**2), places=4)
+
+    def test_progress_is_potential_difference(self):
+        env = make_env(n=1, dt=0.1)
+        env.cmd[0, 0] = 1.0
+        for _ in range(5):  # stands still: falls behind 0.1 m per step
+            self._step(env)
+            r = skr.position_progress(env, "twist")
+        self.assertAlmostEqual(r.item(), -1.0, places=4)
+        env.scene["robot"].data.root_link_lin_vel_w[0, 0] = 2.0  # catches up at 1 m/s net
+        self._step(env)
+        self.assertAlmostEqual(skr.position_progress(env, "twist").item(), 1.0, places=4)
+        env.term.command_counter[0] += 1  # new segment: no spurious reward from the reset
+        self._step(env)
+        self.assertLess(abs(skr.position_progress(env, "twist").item()), 1.0 + 1e-4)
 
     def test_error_clip(self):
         env = make_env(n=1, dt=1.0)

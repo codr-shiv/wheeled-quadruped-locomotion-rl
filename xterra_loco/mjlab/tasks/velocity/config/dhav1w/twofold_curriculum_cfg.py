@@ -76,6 +76,10 @@ class TwoFoldCurriculumCfg:
     x_down_rel: float = 0.35
     x_down_abs: float = 0.30
     max_fall_frac: float = 0.15  # top-band episodes ending in a fall (MT + grid)
+    # Stricter fall limit once cap_x reaches fast_cap_x (any fall on hardware
+    # scores zero). Equal to max_fall_frac here, so TwoFold is unchanged.
+    max_fall_frac_fast: float = 0.15
+    fast_cap_x: float = 3.4
     retreat_fall_frac: float = 0.30
     min_fall_episodes: int = 50  # top-band episodes needed before a fall rate counts
     # Regression guards (mini-task 8.1 / 8.2): the cap must not rise while slow
@@ -125,6 +129,12 @@ class TwoFoldCurriculumCfg:
     rho_step: float = 0.05
     rho_healthy_fall_frac: float = 0.10
     rho_retreat_fall_frac: float = 0.25
+    # Robust first (off here, on in the skate task): rho rises to 1 on healthy
+    # decisions regardless of speed, and cap_x may not expand past
+    # rho_full_before_cap_x until rho == 1. Speed is then earned under the full
+    # problem-statement randomisation.
+    rho_first: bool = False
+    rho_full_before_cap_x: float = 2.0
     # rho = 0 reproduces xTerra's payload COM band; rho = 1 is the PS band.
     com_xy_range: tuple[float, float] = (0.025, 0.07)
     com_z_max_range: tuple[float, float] = (0.10, 0.14)
@@ -237,7 +247,6 @@ class SkateCfg:
     # ---- ours: stance stroke past the rolling ceiling ------------------------
     stance_push: bool = True
     w_stance_push: float = 0.3
-    push_gate: tuple[float, float] = (3.0, 3.6)  # m/s forward command ramp
     push_v_max: float = 2.0  # m/s rearward axle speed that saturates the term
 
     # ---- Chamorro 2402.06143: position-based task -----------------------------
@@ -265,6 +274,50 @@ class SkateCfg:
 
     # ---- Chamorro: high friction teaches non-transferable grip-climbing --------
     friction_hi_range: tuple[float, float] = (1.2, 1.25)  # TwoFold default (1.2, 1.5)
+
+    # ---- robustness before speed (problem statement operating conditions) -----
+    # PS: payload >= 10 kg on top, COM +-7 cm xy / +14 cm z, 250 N x 0.1 s push,
+    # unknown friction, ~10 cm obstacles. COM, push and friction reach the PS
+    # values at rho = 1 (TwoFoldCurriculumCfg ranges); payload mass is full from
+    # the start. Speed past rho_full_before_cap_x waits for rho = 1.
+    robust_first: bool = True
+    rho_full_before_cap_x: float = 2.0
+    payload_max_kg: float = 12.0  # added to the 7.312 kg trunk; PS minimum 10 kg + margin
+    payload_min_kg: float = -1.0
+    payload_zero_frac: float = 0.10  # unloaded envs (TwoFold: 0.20)
+    max_fall_frac_fast: float = 0.08  # forward gate above fast_cap_x (3.4 m/s)
+
+    # ---- dense rewards ----------------------------------------------------------
+    # Potential-based shaping on the Chamorro position error: (|e|_prev - |e|)/dt,
+    # paid every step, so catching up after an obstacle is rewarded at once.
+    position_progress: bool = True
+    w_position_progress: float = 0.5
+    position_progress_clip: float = 2.0  # m/s
+    # stance_leg_push gate: per-wheel speed ramp. The stroke only pays on a
+    # grounded wheel near its 40 rad/s limit, i.e. when the wheel cannot push.
+    push_wheel_speed: tuple[float, float] = (34.0, 40.0)  # rad/s
+    push_min_cmd: float = 1.0  # m/s forward command
+
+    # ---- cost of transport: eased while skating is discovered --------------------
+    # CoT weight x scale(cap_x): 1 up to 3.0 m/s, down to cot_dip_scale at 3.4,
+    # back to 1 at 5.0. Rolling stays efficient; strokes are cheap while learned.
+    cot_phase: bool = True
+    cot_dip_scale: float = 0.3
+    cot_phase_caps: tuple[float, float, float] = (3.0, 3.4, 5.0)
+
+    # ---- landing: a wheel should touch down spinning at ground speed -------------
+    # Above 45 rad/s (3.87 m/s rolling) the wheel motor can only brake, so a
+    # grounded hub must stay slow while the body is fast; a slipping landing
+    # wastes energy and jolts the trunk.
+    touchdown_slip: bool = True
+    w_touchdown_slip: float = -0.05  # x (sum over wheels of |slip| m/s at touchdown) / dt
+    touchdown_slip_clip: float = 3.0
+    wheel_radius: float = 0.086
+
+    # ---- stability at speed ------------------------------------------------------
+    ang_vel_xy_speed_scale: bool = True
+    ang_vel_xy_k: float = 3.0  # roll/pitch-rate penalty x3 at full ramp
+    ang_vel_xy_ramp: tuple[float, float] = (2.0, 5.0)  # m/s forward command
 
 
 TWOFOLD_CURRICULUM = TwoFoldCurriculumCfg()
