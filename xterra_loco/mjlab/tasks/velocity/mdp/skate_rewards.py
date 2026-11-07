@@ -1,0 +1,268 @@
+"""Reward terms for the skate task (``SkateCfg`` in ``twofold_curriculum_cfg.py``).
+
+Two papers, adapted to RL with the fixed 360-d / 16-d policy contract:
+
+**Bjelonic et al., arXiv 2010.06322: kinematic leg utility.** Each leg has a utility
+``u_i = 1 - sqrt((e_par/lam_par)^2 + (e_perp/lam_perp)^2)``, an ellipse around
+the wheel's reference position. A leg stays on the ground while ``u_i >= u_bar``
+and swings to recover once it falls below. A leg may not swing while a
+neighbour (front/rear pair or left/right pair) is swinging. Here the reference is
+the axle position in the base frame at the default stance (FK of the MJCF), so
+the term needs no touchdown memory. The axes are the base x (the rolling
+direction of the non-steerable wheels) and y.
+
+* :func:`leg_utility_swing`: lift-off as a reward. An airborne leg earns
+  ``(u_bar - u)/u_bar``: positive when it is out of reach, negative when it did
+  not need to step (cost of transport). A grounded leg past its reach (``u < 0``)
+  is penalised.
+* :func:`neighbor_swing`: number of adjacent pairs airborne at once.
+
+**Chamorro et al., arXiv 2402.06143: position-based task.** The robot may slow
+down at an obstacle and catch up later, because the main reward checks *where*
+it is near the end of a window, not its speed every step. The policy still sees
+a velocity command (its input is fixed), so the goal is the commanded velocity
+integrated over the current command segment in the world frame:
+
+* :func:`segment_position_goal`: ``(1/T_r) / (1 + (|e|/sigma)^2)`` in the last
+  ``T_r`` seconds of each segment, where ``e`` is the position error.
+* :func:`position_stall`: 1 while the robot is nearly stopped but still more than
+  ``stall_dist`` behind its goal.
+
+**Ours, not from the papers.** Past the 3.44 m/s rolling ceiling a wheel's hub
+cannot go faster, but the body can if the stance leg sweeps the hub backwards
+relative to the body. :func:`stance_leg_push` rewards that sweep only for
+commands above the ceiling. The swing that resets the leg is what
+:func:`leg_utility_swing` pays for, so together they form a stroke / recover
+cycle: a roller-skating trot.
+
+:func:`joint_deviation_speed_gated` relaxes the hip-abduction posture penalty at
+speed, so the policy may swizzle (the README stance still holds at low speed).
+"""
+
+from __future__ import annotations
+
+from functools import lru_cache
+from typing import TYPE_CHECKING
+
+import torch
+
+from mjlab.entity import Entity
+from mjlab.managers.scene_entity_config import SceneEntityCfg
+from mjlab.sensor import ContactSensor
+from mjlab.utils.lab_api.math import quat_apply_inverse
+
+from . import go2_parity_rewards as gpr
+from .common_fix_rewards import _segment_changed, speed_gate_scale
+
+if TYPE_CHECKING:
+    from mjlab.envs import ManagerBasedRlEnv
+
+# Leg order matches the wheel contact sensor and AXLE_SITES (FL, FR, RL, RR).
+# Neighbours per Bjelonic: front pair, rear pair, left pair, right pair.
+NEIGHBOR_PAIRS = ((0, 1), (2, 3), (0, 2), (1, 3))
+
+
+@lru_cache(maxsize=None)
+def nominal_axle_offsets_b(site_names: tuple[str, ...]) -> tuple[tuple[float, float, float], ...]:
+    """Axle positions in the base frame at the default stance, from FK of the MJCF.
+
+    Read-only: loads ``dhav1w.xml`` and ``INIT_STATE``, changes nothing.
+    """
+    import mujoco
+    import numpy as np
+
+    from xterra_loco.mjlab.assets.dhav1w.dhav1w_constants import DHAV1W_XML, INIT_STATE
+
+    m = mujoco.MjModel.from_xml_path(str(DHAV1W_XML))
+    d = mujoco.MjData(m)
+    for name, val in INIT_STATE.joint_pos.items():
+        jid = mujoco.mj_name2id(m, mujoco.mjtObj.mjOBJ_JOINT, name)
+        if jid >= 0:  # skips regex keys such as ".*_wheel_joint"
+            d.qpos[m.jnt_qposadr[jid]] = val
+    mujoco.mj_kinematics(m, d)
+    base = mujoco.mj_name2id(m, mujoco.mjtObj.mjOBJ_BODY, "base")
+    rot = d.xmat[base].reshape(3, 3)
+    out = []
+    for s in site_names:
+        sid = mujoco.mj_name2id(m, mujoco.mjtObj.mjOBJ_SITE, s)
+        if sid < 0:
+            raise KeyError(f"site {s!r} not in {DHAV1W_XML}")
+        out.append(tuple(float(x) for x in rot.T @ (d.site_xpos[sid] - d.xpos[base])))
+    return tuple(out)
+
+
+# --------------------------------------------------------------------------- #
+# Shared helpers                                                              #
+# --------------------------------------------------------------------------- #
+def _axle_pos_b(env: "ManagerBasedRlEnv", asset_cfg: SceneEntityCfg) -> torch.Tensor:
+    """Axle positions relative to the base, in the base frame. [B, 4, 3]"""
+    asset: Entity = env.scene[asset_cfg.name]
+    d = asset.data
+    rel_w = d.site_pos_w[:, asset_cfg.site_ids] - d.root_link_pos_w.unsqueeze(1)
+    q = d.root_link_quat_w.unsqueeze(1).expand(-1, rel_w.shape[1], -1)
+    return quat_apply_inverse(q.reshape(-1, 4), rel_w.reshape(-1, 3)).reshape(rel_w.shape)
+
+
+def _axle_vel_rel_b(env: "ManagerBasedRlEnv", asset_cfg: SceneEntityCfg) -> torch.Tensor:
+    """Axle velocity relative to the base (rigid-body part removed), base frame. [B, 4, 3]"""
+    asset: Entity = env.scene[asset_cfg.name]
+    d = asset.data
+    r_w = d.site_pos_w[:, asset_cfg.site_ids] - d.root_link_pos_w.unsqueeze(1)
+    w = d.root_link_ang_vel_w.unsqueeze(1).expand_as(r_w)
+    v_rel_w = d.site_lin_vel_w[:, asset_cfg.site_ids] - d.root_link_lin_vel_w.unsqueeze(1) - torch.cross(w, r_w, dim=-1)
+    q = d.root_link_quat_w.unsqueeze(1).expand(-1, r_w.shape[1], -1)
+    return quat_apply_inverse(q.reshape(-1, 4), v_rel_w.reshape(-1, 3)).reshape(r_w.shape)
+
+
+def leg_utility(
+    axle_pos_b: torch.Tensor,
+    nominal_b: torch.Tensor,
+    lam_par: float,
+    lam_perp: float,
+) -> torch.Tensor:
+    """Bjelonic's ellipse utility per leg, clamped to [-1, 1]. [B, 4]"""
+    e = axle_pos_b[..., :2] - nominal_b[..., :2]
+    r = torch.sqrt((e[..., 0] / lam_par) ** 2 + (e[..., 1] / lam_perp) ** 2)
+    return torch.clamp(1.0 - r, min=-1.0, max=1.0)
+
+
+def _nominal(env: "ManagerBasedRlEnv", asset_cfg: SceneEntityCfg) -> torch.Tensor:
+    cache = getattr(env, "_xt_skate_nominal", None)
+    if cache is None:
+        names = tuple(asset_cfg.site_names) if not isinstance(asset_cfg.site_names, str) else (asset_cfg.site_names,)
+        cache = torch.tensor(nominal_axle_offsets_b(names), device=env.device)
+        env._xt_skate_nominal = cache
+    return cache
+
+
+def _airborne(env: "ManagerBasedRlEnv", sensor_name: str) -> torch.Tensor:
+    sensor: ContactSensor = env.scene[sensor_name]
+    air = sensor.data.current_air_time
+    assert air is not None
+    return air > 0.0
+
+
+# --------------------------------------------------------------------------- #
+# Bjelonic: kinematic leg utility                                             #
+# --------------------------------------------------------------------------- #
+def leg_utility_swing(
+    env: "ManagerBasedRlEnv",
+    sensor_name: str,
+    asset_cfg: SceneEntityCfg,
+    lam_par: float = 0.20,
+    lam_perp: float = 0.10,
+    u_bar: float = 0.25,
+) -> torch.Tensor:
+    """Mean over legs: airborne -> ``clamp((u_bar - u)/u_bar, -1, 1)``;
+    grounded -> ``-clamp(-u, 0, 1)`` (dragged past reach)."""
+    u = leg_utility(_axle_pos_b(env, asset_cfg), _nominal(env, asset_cfg), lam_par, lam_perp)
+    air = _airborne(env, sensor_name)
+    swing_val = torch.clamp((u_bar - u) / u_bar, min=-1.0, max=1.0)
+    stance_val = -torch.clamp(-u, min=0.0, max=1.0)
+    return torch.where(air, swing_val, stance_val).mean(dim=1)
+
+
+def neighbor_swing(env: "ManagerBasedRlEnv", sensor_name: str) -> torch.Tensor:
+    """Number of neighbouring leg pairs airborne at the same time (0..4)."""
+    air = _airborne(env, sensor_name).float()
+    return sum(air[:, a] * air[:, b] for a, b in NEIGHBOR_PAIRS)
+
+
+# --------------------------------------------------------------------------- #
+# Ours: stance stroke past the rolling ceiling                                #
+# --------------------------------------------------------------------------- #
+def stance_leg_push(
+    env: "ManagerBasedRlEnv",
+    sensor_name: str,
+    asset_cfg: SceneEntityCfg,
+    command_name: str,
+    gate_lo: float = 3.0,
+    gate_hi: float = 3.6,
+    v_max: float = 2.0,
+) -> torch.Tensor:
+    """Mean over grounded legs of rearward axle speed relative to the base
+    (clipped to ``v_max``), scaled by a ramp on the forward command, normalised to 0..1."""
+    v_rel = _axle_vel_rel_b(env, asset_cfg)[..., 0]
+    grounded = (~_airborne(env, sensor_name)).float()
+    push = torch.clamp(-v_rel, min=0.0, max=v_max) / v_max
+    on = 1.0 - speed_gate_scale(env, command_name, gate_lo, gate_hi, relax=1.0)  # 0 below, 1 above
+    cmd_fwd = (env.command_manager.get_command(command_name)[:, 0] > 0.0).float()
+    return (push * grounded).mean(dim=1) * on * cmd_fwd
+
+
+# --------------------------------------------------------------------------- #
+# Chamorro: position-based task                                               #
+# --------------------------------------------------------------------------- #
+def _position_error(env: "ManagerBasedRlEnv", command_name: str, asset_cfg: SceneEntityCfg, e_max: float) -> torch.Tensor:
+    """World-frame xy position error to the segment's goal, updated once per step. [B, 2]
+
+    ``e += (R(yaw) cmd_xy - v_xy_w) * dt``, reset on every command resample and
+    at episode start. Positive along the command means "behind the goal".
+    """
+    step = int(getattr(env, "common_step_counter", 0))
+    st = getattr(env, "_xt_skate_pos", None)
+    if st is not None and st["step"] == step and st["e"].shape[0] == env.num_envs:
+        return st["e"]
+    e = st["e"] if st is not None and st["e"].shape[0] == env.num_envs else torch.zeros(env.num_envs, 2, device=env.device)
+    asset: Entity = env.scene[asset_cfg.name]
+    cmd = env.command_manager.get_command(command_name)
+    yaw = asset.data.heading_w
+    c, s = torch.cos(yaw), torch.sin(yaw)
+    cmd_w = torch.stack((c * cmd[:, 0] - s * cmd[:, 1], s * cmd[:, 0] + c * cmd[:, 1]), dim=1)
+    v_w = asset.data.root_link_lin_vel_w[:, :2]
+    reset = _segment_changed(env, command_name, "_xt_skate_pos_counter") | (env.episode_length_buf <= 1)
+    e = torch.where(reset.unsqueeze(1), torch.zeros_like(e), e)
+    e = e + (cmd_w - v_w) * env.step_dt
+    norm = torch.norm(e, dim=1, keepdim=True)
+    e = e * torch.clamp(e_max / norm.clamp(min=1e-6), max=1.0)
+    env._xt_skate_pos = {"step": step, "e": e}
+    return e
+
+
+def segment_position_goal(
+    env: "ManagerBasedRlEnv",
+    command_name: str,
+    asset_cfg: SceneEntityCfg = SceneEntityCfg("robot"),
+    t_r: float = 2.0,
+    sigma: float = 1.0,
+    e_max: float = 5.0,
+) -> torch.Tensor:
+    """``(1/T_r) / (1 + (|e|/sigma)^2)`` while the segment has < T_r s left, else 0."""
+    e = _position_error(env, command_name, asset_cfg, e_max)
+    term = env.command_manager.get_term(command_name)
+    window = (term.time_left <= t_r).float()
+    return window / (t_r * (1.0 + (torch.norm(e, dim=1) / sigma) ** 2))
+
+
+def position_stall(
+    env: "ManagerBasedRlEnv",
+    command_name: str,
+    asset_cfg: SceneEntityCfg = SceneEntityCfg("robot"),
+    speed_thr: float = 0.1,
+    dist_thr: float = 0.5,
+    cmd_thr: float = 0.3,
+    e_max: float = 5.0,
+) -> torch.Tensor:
+    """1 while moving is commanded, the robot is nearly stopped and is > dist_thr behind its goal."""
+    e = _position_error(env, command_name, asset_cfg, e_max)
+    asset: Entity = env.scene[asset_cfg.name]
+    cmd = env.command_manager.get_command(command_name)
+    slow = torch.norm(asset.data.root_link_lin_vel_w[:, :2], dim=1) < speed_thr
+    moving_cmd = torch.norm(cmd[:, :2], dim=1) > cmd_thr
+    far = torch.norm(e, dim=1) > dist_thr
+    return (slow & moving_cmd & far).float()
+
+
+# --------------------------------------------------------------------------- #
+# Posture: allow swizzle at speed                                             #
+# --------------------------------------------------------------------------- #
+def joint_deviation_speed_gated(
+    env: "ManagerBasedRlEnv",
+    asset_cfg: SceneEntityCfg,
+    command_name: str,
+    gate_lo: float,
+    gate_hi: float,
+    relax: float,
+) -> torch.Tensor:
+    base = gpr.joint_deviation_l1(env, asset_cfg=asset_cfg)
+    return base * speed_gate_scale(env, command_name, gate_lo, gate_hi, relax)

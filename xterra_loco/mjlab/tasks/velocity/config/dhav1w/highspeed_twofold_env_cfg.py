@@ -35,6 +35,7 @@ from mjlab.terrains import (
 from xterra_loco.mjlab.assets.dhav1w.dhav1w_constants import FULL_COLLISION
 from xterra_loco.mjlab.terrains import HfDropPlatformTerrainCfg
 from xterra_loco.mjlab.tasks.velocity.mdp import common_fix_rewards as cfr
+from xterra_loco.mjlab.tasks.velocity.mdp import skate_rewards as skr
 from xterra_loco.mjlab.tasks.velocity.mdp.commands import XTerraVelocityCommandCfg
 from xterra_loco.mjlab.tasks.velocity.mdp.disturbances import horizontal_push_impulse
 from xterra_loco.mjlab.tasks.velocity.mdp.nan_guard import nonfinite_obs_reset, wrap_obs_terms
@@ -45,11 +46,14 @@ from xterra_loco.mjlab.tasks.velocity.mdp.twofold_curriculum import (
     twofold_command_curriculum,
 )
 
+from .env_cfgs import AXLE_SITES
 from .phase1_highspeed_env_cfg import dhav1w_phase1_highspeed_env_cfg
 from .twofold_curriculum_cfg import (
     COMMON_FIXES,
+    SKATE,
     TWOFOLD_CURRICULUM,
     CommonFixesCfg,
+    SkateCfg,
     TwoFoldCurriculumCfg,
 )
 
@@ -293,4 +297,81 @@ def dhav1w_highspeed_twofold_env_cfg(
             params={"command_name": "twist"},
         ),
     }
+    return cfg
+
+
+# --------------------------------------------------------------------------- #
+# Skate task: TwoFold + leg-propulsion and obstacle terms (SkateCfg)           #
+# --------------------------------------------------------------------------- #
+def apply_skate(cfg: ManagerBasedRlEnvCfg, sk: SkateCfg, fx: CommonFixesCfg) -> None:
+    """Add the skate terms (``mdp/skate_rewards.py``) to a TwoFold env cfg.
+
+    Rewards only (plus anti-lift/hip parameters): observations, actions, gains
+    and the robot model are untouched, so the 360-d / 16-d contract holds.
+    """
+    R = cfg.rewards
+    contact = "wheels_ground_contact"
+    axles = SceneEntityCfg("robot", site_names=AXLE_SITES, preserve_order=True)
+
+    if sk.utility:
+        R["leg_utility_swing"] = RewardTermCfg(
+            func=skr.leg_utility_swing,
+            weight=sk.w_utility_swing,
+            params={"sensor_name": contact, "asset_cfg": axles,
+                    "lam_par": sk.lam_par, "lam_perp": sk.lam_perp, "u_bar": sk.u_bar},
+        )
+    if sk.neighbor_rule:
+        R["neighbor_swing"] = RewardTermCfg(
+            func=skr.neighbor_swing, weight=sk.w_neighbor_swing, params={"sensor_name": contact},
+        )
+    if sk.stance_push:
+        R["stance_leg_push"] = RewardTermCfg(
+            func=skr.stance_leg_push,
+            weight=sk.w_stance_push,
+            params={"sensor_name": contact, "asset_cfg": axles, "command_name": "twist",
+                    "gate_lo": sk.push_gate[0], "gate_hi": sk.push_gate[1], "v_max": sk.push_v_max},
+        )
+    if sk.position_goal:
+        R["segment_position_goal"] = RewardTermCfg(
+            func=skr.segment_position_goal,
+            weight=sk.w_position_goal,
+            params={"command_name": "twist", "t_r": sk.goal_window_s,
+                    "sigma": sk.goal_sigma_m, "e_max": sk.goal_e_max_m},
+        )
+    if sk.stall:
+        R["position_stall"] = RewardTermCfg(
+            func=skr.position_stall,
+            weight=sk.w_stall,
+            params={"command_name": "twist", "speed_thr": sk.stall_speed,
+                    "dist_thr": sk.stall_dist, "cmd_thr": sk.stall_cmd, "e_max": sk.goal_e_max_m},
+        )
+    # Stepping onto an obstacle happens at low speed, where the speed gate is off.
+    _set_params(
+        cfg, "wheel_air_dwell",
+        stall_relax=sk.stall_relax,
+        stall_relax_hold=sk.stall_relax_hold_s,
+        stall_velocity_threshold=sk.stall_relax_speed,
+    )
+    if sk.hip_gate and "joint_deviation_hip" in R:
+        r = R["joint_deviation_hip"]
+        r.func = skr.joint_deviation_speed_gated
+        r.params = {
+            **r.params, "command_name": "twist",
+            "gate_lo": fx.speed_gate_lo, "gate_hi": fx.speed_gate_hi, "relax": sk.relax_hip,
+        }
+
+
+def dhav1w_highspeed_twofold_skate_env_cfg(
+    play: bool = False,
+    tf: TwoFoldCurriculumCfg | None = None,
+    fx: CommonFixesCfg | None = None,
+    sk: SkateCfg | None = None,
+) -> ManagerBasedRlEnvCfg:
+    """``xTerra-Mjlab-Velocity-HighSpeed-Dhav1w-TwoFold-Skate``."""
+    sk = copy.deepcopy(sk or SKATE)
+    tf = copy.deepcopy(tf or TWOFOLD_CURRICULUM)
+    fx = copy.deepcopy(fx or COMMON_FIXES)
+    tf.friction_hi_range = sk.friction_hi_range
+    cfg = dhav1w_highspeed_twofold_env_cfg(play=play, tf=tf, fx=fx)
+    apply_skate(cfg, sk, fx)
     return cfg

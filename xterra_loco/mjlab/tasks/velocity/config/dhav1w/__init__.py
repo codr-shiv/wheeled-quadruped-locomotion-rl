@@ -39,3 +39,14 @@ register_mjlab_task(
     rl_cfg=dhav1w_phase1_ppo_runner_cfg(),
     runner_cls=Dhav1wVelocityRunner,
 )
+
+# Skate: TwoFold + Bjelonic leg utility + Chamorro position goal (same policy contract).
+from .highspeed_twofold_env_cfg import dhav1w_highspeed_twofold_skate_env_cfg  # noqa: E402
+
+register_mjlab_task(
+    task_id="xTerra-Mjlab-Velocity-HighSpeed-Dhav1w-TwoFold-Skate",
+    env_cfg=dhav1w_highspeed_twofold_skate_env_cfg(),
+    play_env_cfg=dhav1w_highspeed_twofold_skate_env_cfg(play=True),
+    rl_cfg=dhav1w_phase1_ppo_runner_cfg(),
+    runner_cls=Dhav1wVelocityRunner,
+)

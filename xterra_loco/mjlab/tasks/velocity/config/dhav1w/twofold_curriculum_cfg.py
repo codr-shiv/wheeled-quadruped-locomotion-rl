@@ -208,5 +208,65 @@ class CommonFixesCfg:
     tracking_terrain_curriculum: bool = True
 
 
+@dataclass
+class SkateCfg:
+    """The skate task: TwoFold plus leg-propulsion and obstacle terms.
+
+    Task ``xTerra-Mjlab-Velocity-HighSpeed-Dhav1w-TwoFold-Skate``. Terms live in
+    ``mdp/skate_rewards.py``; the reasoning is in section 8 of
+    HIGH_SPEED_LOCOMOTION_IMPLEMENTATION_PLAN.md. Every term has a flag for
+    ablation. Weights are per second (mjlab multiplies by dt).
+
+    TensorBoard: ``Episode_Reward/leg_utility_swing`` turning positive means
+    legs step when out of reach; ``stance_leg_push`` rising above 0 needs
+    commands past ~3 m/s, so it stays 0 until cap_x gets there.
+    """
+
+    # ---- Bjelonic 2010.06322: kinematic leg utility --------------------------
+    # u = 1 - sqrt((ex/lam_par)^2 + (ey/lam_perp)^2), e = axle offset from the
+    # default-stance axle position in the base frame. Leg reach along x at the
+    # 0.35 m stance depth is ~0.3 m, so u hits 0 at 0.20 m of sweep.
+    utility: bool = True
+    lam_par: float = 0.20  # m, along the rolling direction (base x)
+    lam_perp: float = 0.10  # m, lateral
+    u_bar: float = 0.25  # swing threshold
+    w_utility_swing: float = 0.5
+    neighbor_rule: bool = True
+    w_neighbor_swing: float = -0.5
+
+    # ---- ours: stance stroke past the rolling ceiling ------------------------
+    stance_push: bool = True
+    w_stance_push: float = 0.3
+    push_gate: tuple[float, float] = (3.0, 3.6)  # m/s forward command ramp
+    push_v_max: float = 2.0  # m/s rearward axle speed that saturates the term
+
+    # ---- Chamorro 2402.06143: position-based task -----------------------------
+    position_goal: bool = True
+    w_position_goal: float = 2.0
+    goal_window_s: float = 2.0  # T_r: paid in the last T_r s of each segment
+    goal_sigma_m: float = 1.0  # paper: 1 / (1 + |e|^2)
+    goal_e_max_m: float = 5.0  # clip on the accumulated error
+    stall: bool = True
+    w_stall: float = -1.0
+    stall_speed: float = 0.1  # m/s (paper)
+    stall_dist: float = 0.5  # m behind the goal (paper)
+    stall_cmd: float = 0.3  # m/s: only when moving is commanded
+
+    # ---- stepping at low speed: relax the anti-lift penalty while stalled ----
+    # xr.wheel_air_dwell already implements this; these are its parameters.
+    stall_relax: float = 0.85
+    stall_relax_hold_s: float = 0.30
+    stall_relax_speed: float = 0.20  # m/s projected speed counted as stalled
+
+    # ---- swizzle: hip posture penalty relaxed at speed ------------------------
+    # Uses CommonFixesCfg.speed_gate_lo/hi (2.5 -> 3.4 m/s command).
+    hip_gate: bool = True
+    relax_hip: float = 0.9
+
+    # ---- Chamorro: high friction teaches non-transferable grip-climbing --------
+    friction_hi_range: tuple[float, float] = (1.2, 1.25)  # TwoFold default (1.2, 1.5)
+
+
 TWOFOLD_CURRICULUM = TwoFoldCurriculumCfg()
 COMMON_FIXES = CommonFixesCfg()
+SKATE = SkateCfg()
