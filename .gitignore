@@ -22,3 +22,7 @@ xterra_loco/mjlab/assets/dhav1w/xmls/scene_**
 
 # NOTE: submission/ is intentionally NOT ignored — your final.pt, deploy.yaml,
 # agent.yaml and MODEL_CARD.md must be committed. See README section 1.
+
+# models/: only the chosen best policy is tracked (its deploy yaml stays local)
+models/*
+!models/bestmodel.pt

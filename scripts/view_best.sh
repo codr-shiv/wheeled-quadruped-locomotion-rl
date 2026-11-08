@@ -5,6 +5,10 @@
 #   scripts/view_best.sh --no-dr         # live viewer, nominal robot (no disturbances)
 #   scripts/view_best.sh --video out.mp4 # record 12 s at 4.5 m/s instead of a live window
 #   scripts/view_best.sh --list          # only print the ranking of candidate policies
+#   scripts/view_best.sh --ranked        # ignore models/bestmodel.pt, use the ranking below
+#
+# By default this runs models/bestmodel.pt (the policy chosen by hand) with
+# models/bestmodel_deploy.yaml. Without those files, or with --ranked:
 #
 # "Best" = the highest measured top speed among every <run>/best_measured/
 # folder under logs/him_rsl_rl/ (the current run and logs/him_rsl_rl/previous_runs/),
@@ -25,12 +29,13 @@ REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$REPO"
 PY="${PY:-/home/robotics/miniconda3/envs/dhav/bin/python}"
 
-DR=1; VIDEO=""; LIST=0
+DR=1; VIDEO=""; LIST=0; RANKED=0
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --no-dr) DR=0 ;;
     --video) VIDEO="$2"; shift ;;
     --list) LIST=1 ;;
+    --ranked) RANKED=1 ;;
     *) echo "unknown option: $1" >&2; exit 2 ;;
   esac
   shift
@@ -63,6 +68,11 @@ else:
 EOF
 )"
 [[ "$LIST" == 1 ]] && exit 0
+
+if [[ "$RANKED" == 0 && -f models/bestmodel.pt ]]; then
+  [[ -f models/bestmodel_deploy.yaml ]] || { echo "models/bestmodel_deploy.yaml is missing; use --ranked" >&2; exit 2; }
+  CKPT=models/bestmodel.pt; DEPLOY=models/bestmodel_deploy.yaml; INFO="models/bestmodel.pt"
+fi
 
 echo "[view] policy : $CKPT"
 echo "[view] chosen : $INFO"
