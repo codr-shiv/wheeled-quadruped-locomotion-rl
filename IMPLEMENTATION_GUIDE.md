@@ -1,6 +1,6 @@
 # DHAV-Hy High-Speed Locomotion: Implementation Guide
 
-**Branch:** `test/2_fold/skater` · **Team:** 8914 · **Written:** 8 November 2026 · **Updated for run 9**
+**Branch:** `test/2_fold/skater` · **Team:** 8914 · **Written:** 8 November 2026 · **Updated for run 10**
 
 This guide is kept up to date as training moves on. Rebuild the PDF from the Markdown source with `scripts/build_guide_pdf.sh`.
 
@@ -661,6 +661,28 @@ The policy also cannot see which way it is facing. Its inputs include the turnin
 - **Command precision at every speed:** `low_speed_linear` now covers all commands up to 7.5 m/s, with its weight doubled (1 → 2). It pays `1 − error / width`, where width = max(1 m/s, 0.3 × command). Below 3.3 m/s every 0.1 m/s closed is worth the same; at high commands the width grows so a robot that is far off still feels a slope. It pays for overshoot as well as undershoot, so the target is the command itself.
 - **Speed probe:** now includes a 7 m/s command (1–7), so median and mean are not directly comparable with earlier rows.
 - **Judged against run 8 at 7,200:** max 4.99 m/s, median 3.08, sideways 0.50, turning 0.30, 5 m/s command → 4.41.
+- **Result:** stopped at 7,460. Top speed stayed flat (5.03 → 5.02 → 4.99), and sideways and turning dipped (0.53 → 0.44, 0.31 → 0.24) while the speed cap jumped 6.0 → 6.8. Watching the robot showed the thigh moving in the wrong way, which the next section explains.
+
+### Run 10: coordinated stroke (thigh and knee together)
+
+**What was wrong.** At a 6 m/s command, the hub velocity during stance split into the part from the thigh and the part from the knee:
+
+| Leg | Thigh sweeps hub back | Knee moves hub | Time the knee works *against* the thigh |
+|---|---|---|---|
+| Front left / right | 2.3 / 2.8 m/s | **0.4–0.7 m/s forward** | 57–74 % of stance |
+| Rear left / right | 1.2–1.5 m/s | 0.4–0.6 m/s back (helps) | 27–36 % |
+
+The hub also moved up and down at 0.47 m/s RMS during stance. The front legs swing the thigh back while the knee drags the hub forward again, so much of the thigh's effort is wasted, and the body bobs. Run 9's `thigh_stroke` paid the thigh's share *by itself*, so it rewarded exactly this. The same pattern was already in run 8, so run 9 did not cause it, but it paid for it.
+
+**Fix: `coordinated_stroke`** (weight 0.6, replaces `thigh_stroke`). For each grounded wheel spinning near its limit, it pays the hub's *real* backward speed relative to the body, from all leg joints together, up to 3.5 m/s. That pay is multiplied by exp(−(vertical hub speed / 0.3)²). So:
+- A thigh swing that the knee cancels earns nothing, because the hub does not actually move.
+- A sweep that lifts or drops the hub (bobbing, or the wheel leaving the ground) is discounted: at 0.3 m/s vertical it keeps 37 % of the pay.
+- The best stroke is the hub sliding straight back along the ground, which needs the thigh and knee to move together.
+
+The joint-stop and calf-overspeed penalties stay, so the knee still cannot carry the stroke on its own.
+
+- **Setup:** resumed from run 9's iteration 7,200, to 14,000. Run 9's other changes stay: speed limit 7.5 m/s and linear tracking at every speed.
+- **Judged against run 9 at 7,200:** max 5.03 m/s, sideways 0.53, turning 0.31.
 
 ### Lessons learned
 

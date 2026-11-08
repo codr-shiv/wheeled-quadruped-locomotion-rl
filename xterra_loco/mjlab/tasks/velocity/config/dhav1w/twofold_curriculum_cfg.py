@@ -464,10 +464,24 @@ class SkateCfg:
     # speed limit (see skate_rewards.thigh_stroke), for commands ramping in over
     # thigh_stroke_ramp. The calf caps skating near 4.9 m/s; the thigh can sweep
     # the hub at over 4 m/s, which a 7 m/s run needs (7 - 3.44 = 3.56 m/s).
-    thigh_stroke: bool = True
+    # Run 10: OFF. It paid the thigh's share alone, and at 6 m/s the front knees
+    # pushed the hub forward against the thigh for 57-74 % of stance.
+    thigh_stroke: bool = False
     w_thigh_stroke: float = 0.5
     thigh_stroke_v_max: float = 3.0  # m/s of thigh-driven sweep that saturates the term
     thigh_stroke_ramp: tuple[float, float] = (3.4, 4.0)
+
+    # ---- run 10: coordinated stroke (thigh + knee together) ------------------------
+    # Pays the hub's REAL rearward speed relative to the body (all leg joints
+    # together) on a grounded wheel at its limit, discounted by exp(-(v_z/0.3)^2)
+    # so the sweep has to run flat along the ground. A thigh swing the knee
+    # cancels earns nothing. The joint-stop and calf-overspeed penalties still
+    # steer the work from the knee to the thigh.
+    coordinated_stroke: bool = True
+    w_coordinated_stroke: float = 0.6
+    coord_v_max: float = 3.5  # m/s of rearward hub sweep that saturates the term
+    coord_sigma_z: float = 0.3  # m/s of vertical hub speed that cuts the pay to 37 %
+    coord_ramp: tuple[float, float] = (3.4, 4.0)
 
     # ---- run 8: joint stops and joint speed (physics untouched) -----------------
     # At a 6 m/s command the calves (no-load 9.52 rad/s, half the thigh's 19.03)

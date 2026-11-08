@@ -778,3 +778,42 @@ def thigh_stroke(
     c = env.command_manager.get_command(command_name)[:, 0]
     scale = torch.clamp((c - lo) / max(hi - lo, 1e-6), min=0.0, max=1.0)
     return (push * grounded * gate).mean(dim=1) * scale
+
+
+def coordinated_stroke(
+    env: "ManagerBasedRlEnv",
+    sensor_name: str,
+    asset_cfg: SceneEntityCfg,
+    wheel_cfg: SceneEntityCfg,
+    command_name: str,
+    w_lo: float = 34.0,
+    w_hi: float = 40.0,
+    v_max: float = 3.5,
+    sigma_z: float = 0.3,
+    cmd_ramp: tuple[float, float] = (3.4, 4.0),
+) -> torch.Tensor:
+    """Mean over legs of a FLAT rearward hub sweep on a grounded wheel at its limit.
+
+    Per leg: ``clamp(-v_x, 0, v_max)/v_max * exp(-(v_z/sigma_z)^2)``, where
+    ``v`` is the axle velocity relative to the body produced by the joints alone
+    (thigh + knee + hip together; the body's own rotation removed). Only the
+    hub's REAL motion counts, so the thigh and knee have to work together: a
+    thigh swing that the knee cancels earns nothing, and a sweep that moves the
+    hub up or down (body bob, wheel leaving the ground) is discounted.
+
+    Replaces ``thigh_stroke`` (run 9), which paid the thigh's share alone: at a
+    6 m/s command the front thighs swept the hub back at 2.3-2.8 m/s while the
+    knees pushed it forward at 0.4-0.7 m/s for 57-74 % of stance, and the hub
+    moved vertically at 0.47 m/s RMS during stance. Same wheel-speed gate as
+    stance_leg_push, so the sweep is propulsion and not the wheel braking.
+    """
+    v = _axle_vel_rel_b(env, asset_cfg)
+    push = torch.clamp(-v[..., 0], min=0.0, max=v_max) / v_max
+    flat = torch.exp(-((v[..., 2] / sigma_z) ** 2))
+    grounded = (~_airborne(env, sensor_name)).float()
+    w = env.scene[wheel_cfg.name].data.joint_vel[:, wheel_cfg.joint_ids].abs()
+    gate = torch.clamp((w - w_lo) / max(w_hi - w_lo, 1e-6), min=0.0, max=1.0)
+    lo, hi = cmd_ramp
+    c = env.command_manager.get_command(command_name)[:, 0]
+    scale = torch.clamp((c - lo) / max(hi - lo, 1e-6), min=0.0, max=1.0)
+    return (push * flat * grounded * gate).mean(dim=1) * scale

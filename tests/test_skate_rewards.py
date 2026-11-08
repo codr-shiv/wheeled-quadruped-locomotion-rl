@@ -375,6 +375,26 @@ class Run9Test(unittest.TestCase):
         self.assertEqual(skr.thigh_stroke(env, "wheels", thigh, calf, WHEELS, "twist").item(), 0.0)
 
 
+class CoordinatedStrokeTest(unittest.TestCase):
+    def test_pays_real_flat_sweep_only(self):
+        env = make_env(n=1)
+        d = env.scene["robot"].data
+        d.joint_vel = torch.zeros(1, 16)
+        d.joint_vel[0, [3, 7, 11, 15]] = 40.0  # wheels at their limit
+        env.cmd[0, 0] = 6.0
+        f = lambda: skr.coordinated_stroke(env, "wheels", ASSET, WHEELS, "twist", v_max=3.5, sigma_z=0.3).item()
+        d.site_lin_vel_w[0, 0, 0] = -2.0  # FL hub sweeping back flat at 2 m/s
+        self.assertAlmostEqual(f(), 2.0 / 3.5 / 4.0, places=5)
+        d.site_lin_vel_w[0, 0, 2] = 0.3  # same sweep while the hub rises at 0.3 m/s
+        self.assertAlmostEqual(f(), 2.0 / 3.5 / 4.0 * math.exp(-1.0), places=5)
+        d.site_lin_vel_w[0, 0, 2] = 0.0
+        d.site_lin_vel_w[0, 0, 0] = 0.0  # thigh and knee cancel: hub still -> nothing
+        self.assertEqual(f(), 0.0)
+        d.site_lin_vel_w[0, 0, 0] = -2.0
+        d.joint_vel[0, [3, 7, 11, 15]] = 20.0  # slow wheel: could be braking -> nothing
+        self.assertEqual(f(), 0.0)
+
+
 class HeadingHoldTest(unittest.TestCase):
     def test_uncommanded_drift_charged_commanded_turn_free(self):
         env = make_env(n=2)

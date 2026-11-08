@@ -64,6 +64,8 @@ LAYOUT = {
         "Leg strokes: stride air time / diagonal stroke / stance push": [
             "Multiline", [r"Episode_Reward/stride_air_time$", r"Episode_Reward/diagonal_stroke$",
                           r"Episode_Reward/stance_leg_push$"]],
+        "Coordinated stroke (thigh + knee sweep the hub back flat)": [
+            "Multiline", [r"Episode_Reward/coordinated_stroke$"]],
     },
 }
 
