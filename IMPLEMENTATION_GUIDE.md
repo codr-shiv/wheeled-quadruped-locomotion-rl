@@ -1,6 +1,6 @@
 # DHAV-Hy High-Speed Locomotion: Implementation Guide
 
-**Branch:** `test/2_fold/skater` · **Team:** 8914 · **Written:** 8 November 2026 · **Updated for run 13**
+**Branch:** `test/2_fold/skater` · **Team:** 8914 · **Written:** 8 November 2026 · **Updated for run 13 results**
 
 This guide is kept up to date as training moves on. Rebuild the PDF from the Markdown source with `scripts/build_guide_pdf.sh`.
 
@@ -750,6 +750,19 @@ Two things were still holding the stroke back:
 
 - **Setup:** resumed from run 12's iteration 8,000 (balanced best), to 11,100.
 - **Judged against run 12 at 8,000:** max 5.28 m/s (5.32 at 7,900), sideways 0.44, turning 0.27.
+- **Results (measured in MuJoCo, deterministic):**
+
+  | Iteration | 1 | 2 | 3 | 4 | 5 | 6 | 7 m/s command | Sideways ±0.5 | Turning ±0.5 |
+  |---|---|---|---|---|---|---|---|---|---|
+  | 8,100 | 0.92 | 1.79 | 2.81 | 3.87 | 4.74 | 5.31 | 5.35 | 0.44 | 0.26 |
+  | 9,000 | 0.86 | 1.87 | 2.72 | 3.81 | 4.68 | 5.39 | 5.39 | +0.38 / −0.45 | +0.11 / −0.22 |
+  | 9,300 | 0.94 | 1.82 | 2.73 | 3.84 | 4.62 | 5.42 | 5.58 | +0.40 / −0.46 | +0.20 / −0.18 |
+  | **9,500** | 0.91 | 1.93 | 2.80 | 3.87 | 4.75 | 5.50 | **5.59** | +0.40 / −0.52 | +0.24 / −0.28 |
+  | 9,700 | 0.91 | 1.87 | 2.74 | 3.94 | 4.69 | 5.39 | 5.46 | +0.43 / −0.48 | +0.21 / −0.22 |
+  | **9,900** | 0.94 | 2.01 | 2.78 | 3.95 | 4.75 | 5.43 | 5.57 | **+0.47 / −0.49** | +0.25 / −0.30 |
+
+  Top speed reached 5.59 m/s (iteration 9,500); 6 m/s was not reached. Iteration 9,900 is the best overall: 5.57 m/s, within about 1–7 % at 1–5 m/s commands, and sideways nearly equal in both directions. The automatic checks were interrupted between about 19:05 and 22:24, so iterations 8,300–9,800 were not checked as they were saved and no tuning happened in that window.
+- **Randomised stability at a 5.5 m/s command** (12 s each, iterations 9,500 and 9,900): nominal; 12 kg payload, COM +7/−7/+14 cm, friction 0.5, 250 N push; 10 kg, COM −7/+7/+5 cm, friction 1.0, 250 N push. **No falls in all 6 tests.** Sideways drift for 9,900: 3.5 m nominal, 7.6 m and 27 m with randomisation, so drift under heavy offset payloads is still large.
 
 ### Lessons learned
 
