@@ -787,6 +787,21 @@ Two things were still holding the stroke back:
 
 **Left-right symmetry.** A small *mirror loss* (coefficient 0.02): the policy is asked to act as the left-right mirror of itself when given a mirrored input, so the gait stops favouring one side. That targets drift and uneven turning. Full mirror *data augmentation* is deliberately not used: it collapsed a warm-started run on `main` (84 % falls), because it assumes the policy is already nearly symmetric.
 
+**The 10 cm obstacle requirement.** The problem statement asks for stable high speed on flat and uneven ground with obstacles up to about 10 cm. A 10 cm obstacle is taller than the 8.6 cm wheel radius, so a wheel cannot roll over it and the leg must lift. xTerra's evaluator has no obstacle test, so we built one: a row of 10 cm kerbs every 6 m across the path, at commands from 1 to 5.5 m/s.
+
+| 10 cm kerbs | Iteration 10,100 (on `main`) | Iteration 9,900 |
+|---|---|---|
+| No payload | 0 falls in 5 | 0 falls in 5 |
+| 12 kg, COM +7/−7/+14 cm, friction 0.6 | 0 falls in 5 | 2 falls in 5 (2 and 4 m/s) |
+
+The worst body tilt for 10,100 was about 30°, against the 70° fall limit. There was no push during the crossings, so this is evidence and not proof.
+
+**Training cost of the stairs.** Adding the stairs column dropped training from about 15,800 to 6,650 steps per second, because stairs are built from many box shapes, and GPU memory rose to 15.2 of 16 GB. An iteration now takes about 14 s instead of 6 s.
+
+**Viewing without touching the submission.** `scripts/view_best.sh` now runs its own simulator copy in `scripts/dev/` (raw LSTM checkpoints, keyboard, wheel friction, payload COM offsets). The official `scripts/sim2sim_mujoco_dhav1w.py` and `scripts/_scene_load.py` stay identical to `main`.
+
+**Charts after a resume.** Speed and motor charts have one point per checked checkpoint, so a new run shows nothing until it has two. Earlier values are copied into a new run's `_speedprobe` and `_motorprobe` folders so that the curves are continuous.
+
 ### Lessons learned
 
 1. **One difficulty ramp at a time.** Robustness, terrain and speed ramps running together overwhelmed the policy.
