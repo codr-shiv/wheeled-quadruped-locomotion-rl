@@ -368,6 +368,8 @@ def apply_skate(cfg: ManagerBasedRlEnvCfg, sk: SkateCfg, fx: CommonFixesCfg) -> 
         r = R["cost_of_transport"]
         r.func = skr.cost_of_transport_phased
         r.params = {**r.params, "caps": sk.cot_phase_caps, "dip": sk.cot_dip_scale}
+        if sk.cot_by_command:
+            r.params = {**r.params, "command_name": "twist", "cmd_ramp": sk.cot_cmd_ramp}
     if sk.touchdown_slip:
         R["touchdown_slip"] = RewardTermCfg(
             func=skr.touchdown_slip,
@@ -409,6 +411,17 @@ def apply_skate(cfg: ManagerBasedRlEnvCfg, sk: SkateCfg, fx: CommonFixesCfg) -> 
         if "track_ang_vel_z_lin" in R:
             R["track_ang_vel_z_lin"].weight = sk.w_track_yaw_lin
         _set_params(cfg, "wheel_air_dwell", relax_max=sk.air_dwell_agility_relax, vy_ref=sk.air_dwell_vy_ref)
+        ag = {"vy_ref": sk.air_dwell_vy_ref, "wz_ref": 2.0}
+        if "joint_deviation_hip" in R and R["joint_deviation_hip"].func is skr.joint_deviation_speed_gated:
+            _set_params(cfg, "joint_deviation_hip", agility_relax=sk.agility_relax_hip, **ag)
+        if "joint_pos_penalty" in R:
+            R["joint_pos_penalty"].func = skr.joint_pos_penalty_agility
+            _set_params(cfg, "joint_pos_penalty", agility_relax=sk.agility_relax_joint_pos, **ag)
+        if "wheel_contact_cycles" in R:
+            R["wheel_contact_cycles"].func = skr.wheel_touchdown_rate_agility
+            _set_params(cfg, "wheel_contact_cycles", agility_relax=sk.agility_relax_touchdown, **ag)
+        if "leg_utility_swing" in R:
+            _set_params(cfg, "leg_utility_swing", command_name="twist", agility_relax=sk.agility_relax_utility, **ag)
     if sk.low_speed_precision:
         R["low_speed_precision"] = RewardTermCfg(
             func=skr.low_speed_precision,
@@ -444,6 +457,8 @@ def apply_skate(cfg: ManagerBasedRlEnvCfg, sk: SkateCfg, fx: CommonFixesCfg) -> 
         r.params = {
             **r.params, "command_name": "twist",
             "gate_lo": fx.speed_gate_lo, "gate_hi": fx.speed_gate_hi, "relax": sk.relax_hip,
+            "agility_relax": sk.agility_relax_hip if sk.lateral_yaw else 0.0,
+            "vy_ref": sk.air_dwell_vy_ref, "wz_ref": 2.0,
         }
 
 

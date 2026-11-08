@@ -288,6 +288,36 @@ class LowSpeedPrecisionTest(unittest.TestCase):
         self.assertEqual(skr.low_speed_precision(env, "twist").item(), 0.0)
 
 
+class Run6Test(unittest.TestCase):
+    def test_agility_scale(self):
+        env = make_env(n=1)
+        self.assertEqual(skr.agility_scale(env, "twist", 0.8).item(), 1.0)  # straight: no relax
+        env.cmd[0, 1] = 0.2  # half of vy_ref 0.4
+        self.assertAlmostEqual(skr.agility_scale(env, "twist", 0.8).item(), 0.6, places=5)
+        env.cmd[0, 1] = 1.0  # saturates
+        self.assertAlmostEqual(skr.agility_scale(env, "twist", 0.8).item(), 0.2, places=5)
+
+    def test_sidestep_not_punished_as_needless(self):
+        env = make_env(n=1)
+        env.scene["wheels"].data.current_air_time[0, 0] = 0.05  # leg in reach, lifted
+        straight = skr.leg_utility_swing(env, "wheels", ASSET, command_name="twist", agility_relax=0.8)
+        env.cmd[0, 1] = 0.5  # sideways command
+        side = skr.leg_utility_swing(env, "wheels", ASSET, command_name="twist", agility_relax=0.8)
+        self.assertAlmostEqual(straight.item(), -0.25, places=5)
+        self.assertAlmostEqual(side.item(), -0.05, places=5)  # 80 % relaxed
+
+    def test_cot_by_command(self):
+        env = make_env(n=3)
+        d = env.scene["robot"].data
+        d.qfrc_actuator[:] = 10.0
+        d.joint_vel[:] = 1.0
+        d.root_link_lin_vel_b[:, 0] = 1.0
+        env.cmd[:, 0] = torch.tensor([2.0, 4.0, 5.5])
+        r = skr.cost_of_transport_phased(env, mass_kg=22.914, dip=0.3, command_name="twist", cmd_ramp=(3.5, 4.5))
+        self.assertAlmostEqual((r[1] / r[0]).item(), 0.65, places=5)  # half way down the ramp
+        self.assertAlmostEqual((r[2] / r[0]).item(), 0.3, places=5)  # fully eased
+
+
 class PositionTest(unittest.TestCase):
     def _step(self, env):
         env.common_step_counter += 1

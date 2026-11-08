@@ -1,6 +1,8 @@
 # DHAV-Hy High-Speed Locomotion: Implementation Guide
 
-**Branch:** `test/2_fold/skater` · **Team:** 8914 · **Written:** 8 November 2026
+**Branch:** `test/2_fold/skater` · **Team:** 8914 · **Written:** 8 November 2026 · **Updated for run 6**
+
+This guide is kept up to date as training moves on. Rebuild the PDF from the Markdown source with `scripts/build_guide_pdf.sh`.
 
 This document explains everything we built for the xTerra DHAV-Hy high-speed challenge on this branch. It covers what the robot is, how it learns, every reward term, the curriculum, what happened in each training run and what we learned from it, how to monitor and evaluate a run, and how to debug and improve it.
 
@@ -423,7 +425,7 @@ We use both: the exponential one to reward precision near the target, and the li
 
 | Term | Weight | What it rewards, and why |
 |---|---|---|
-| `speed_beyond_rolling` | +1.0 | **New in run 4.** For commands above 3.4 m/s: `clamp((speed − 3.2) / (command − 3.2), 0, 1)`. It gives steady, linear credit for every m/s gained above rolling speed, up to the command and no further. At 5.8 m/s commands the exponential tracking kernel is nearly flat between 4.8 and 5.0 m/s, so pushing from 4.8 to 5.0 earned almost nothing; this term fixes that. It does not care which gait produces the speed. |
+| `speed_beyond_rolling` | +2.0 | **New in run 4; doubled from 1.0 in run 6.** For commands above 3.4 m/s: `clamp((speed − 3.2) / (command − 3.2), 0, 1)`. It gives steady, linear credit for every m/s gained above rolling speed, up to the command and no further. At 5.8 m/s commands the exponential tracking kernel is nearly flat between 4.8 and 5.0 m/s, so pushing from 4.8 to 5.0 earned almost nothing; this term fixes that. It does not care which gait produces the speed. Run 6 doubled its weight to pull harder past 5 m/s. |
 
 ### 9.4 Skating and gait
 
@@ -434,7 +436,7 @@ These terms help the policy discover and refine leg strokes. They come from two 
 
 | Term | Weight | What it rewards, and why |
 |---|---|---|
-| `leg_utility_swing` | +0.5 | Bjelonic's leg utility as a reward. Each leg's utility is `1 − sqrt((dx / 0.20)² + (dy / 0.10)²)`, where dx and dy are how far its wheel has drifted from its standing position (along and across the body). An airborne leg is rewarded when its utility is low (it needed to step: about 0.15 m of sweep) and penalised when its utility is high (a needless step wastes energy). A grounded leg dragged past its reach is penalised. |
+| `leg_utility_swing` | +0.5 | Bjelonic's leg utility as a reward. Each leg's utility is `1 − sqrt((dx / 0.20)² + (dy / 0.10)²)`, where dx and dy are how far its wheel has drifted from its standing position (along and across the body). An airborne leg is rewarded when its utility is low (it needed to step: about 0.15 m of sweep) and penalised when its utility is high (a needless step wastes energy). A grounded leg dragged past its reach is penalised. **Run 6:** under sideways and turning commands the *negative* parts are relaxed by up to 80 %, because a sidestep starts with the leg still in reach and was being punished as "needless". |
 | `neighbor_swing` | −0.5 | Penalises two neighbouring legs (front pair, rear pair, left pair or right pair) being in the air at the same time, which leaves one end or side unsupported. Diagonal pairs are allowed. Bjelonic's rule. |
 | `diagonal_stroke` | +0.2 | Rewards exactly one diagonal pair (FL with RR, or FR with RL) being in the air together, ramping in for commands between 3.0 and 3.6 m/s. The good trotting pattern that the neighbour rule allows. |
 | `stance_leg_push` | +0.3 | Rewards a grounded leg sweeping its wheel backwards relative to the body, but only on wheels that are already near their speed limit (34 → 40 rad/s) and for forward commands above 1 m/s. That is exactly the moment when only a leg stroke can add speed. Our own design, based on the physics in section 3. |
@@ -462,8 +464,8 @@ The policy's input is a velocity command (fixed by the contract), so we build a 
 | `flat_orientation` | −2.5 | The body tilting (relative to the slope it stands on). |
 | `lin_vel_z` | −2.0 | Bouncing up and down. |
 | `ang_vel_xy` | −0.05, × 1 → 3 | Rolling or pitching quickly (wobbling). The penalty triples as the command goes from 2 to 5 m/s, because wobbling at speed is what turns into falls. |
-| `joint_deviation_hip` | −0.4 | The hips moving away from their standing angle. At commands above 2.5–3.4 m/s this is relaxed by 50 % so the legs have some freedom at speed (it was 90 % until run 4, which let the legs close in). |
-| `joint_pos_penalty` | −0.5 | Leg joints moving away from the standing pose (3× stronger when standing still; relaxed 80 % at speed). |
+| `joint_deviation_hip` | −0.4 | The hips moving away from their standing angle. At forward commands above 2.5–3.4 m/s this is relaxed by 50 % so the legs have some freedom at speed (it was 90 % until run 4, which let the legs close in). **Run 6:** also relaxed by up to 80 % under sideways and turning commands, because a sidestep needs the hip to swing out. |
+| `joint_pos_penalty` | −0.5 | Leg joints moving away from the standing pose (3× stronger when standing still; relaxed 80 % at forward speed). **Run 6:** also relaxed by up to 70 % under sideways and turning commands. |
 | `stand_still` | −0.5 | Joint motion when the command is zero: keeps the standing pose quiet. |
 | `no_command_motion` | −0.005 | Body or wheels moving when the command is zero. |
 | `self_collision` | −1.0 | Each leg body touching another part of the robot. The PS counts self-collisions. |
@@ -473,9 +475,11 @@ The policy's input is a velocity command (fixed by the contract), so we build a 
 | Term | Weight | What it penalises, and why |
 |---|---|---|
 | `wheel_air_dwell` | −1.0 | A wheel staying in the air for more than about 0.05 s. Keeps all four wheels down when rolling is enough. Relaxed when it should not apply: by up to 90 % at forward commands above 2.5–3.4 m/s (strokes need air time), by up to 80 % under sideways and turning commands (sidestepping needs it; widened in run 5), and by 85 % when stalled in front of an obstacle (to allow stepping up). |
-| `wheel_contact_cycles` | −0.005 | Wheels touching down too often (bouncing on and off). Relaxed at speed. |
+| `wheel_contact_cycles` | −0.005 | Wheels touching down too often (bouncing on and off). Relaxed at forward speed. **Run 6:** also relaxed by up to 80 % under sideways and turning commands, since sidestepping lifts and replants wheels. |
 | `soft_landing` | −0.002 | Hard impacts when a wheel lands. |
 | `ground_reaction_force_moving` | −0.00002 | Excessive ground force while moving (pounding). Relaxed at speed. |
+
+**How the run-6 sideways relaxation is measured.** For each robot, "agility" = `|sideways command| / 0.4 + |turn command| / 2.0`, capped at 1. A penalty relaxed by R % is multiplied by `1 − R/100 × agility`. Going straight or standing still gives agility 0, so those penalties keep their full strength exactly where the stable standing pose and efficient rolling matter.
 
 ### 9.8 Smoothness and energy
 
@@ -485,7 +489,7 @@ The policy's input is a velocity command (fixed by the contract), so we build a 
 | `smoothness` | −0.03 | Leg commands changing direction rapidly (jitter). |
 | `wheel_action_rate`, `wheel_action_smoothness` | −0.0075, −0.00375 | The same for wheel commands. |
 | `joint_torques` | −0.00002 | Large motor torques in general. |
-| `cost_of_transport` | −0.4 × a speed-dependent factor | Energy spent per metre: `sum over joints of |torque × joint speed| / (mass × gravity × speed)`, with the speed floored at 0.5 m/s and the result capped at 3. This is the PS's CoT measure. The factor is 1.0 while the cap is at or below 3.0 m/s, dips to 0.3 at 3.4 m/s (so learning strokes is cheap), and returns to 1.0 at 5.0 m/s (so a learned gait is pushed to be efficient). Skate-practice robots always use the low factor. |
+| `cost_of_transport` | −0.4 × a speed-dependent factor | Energy spent per metre: `sum over joints of |torque × joint speed| / (mass × gravity × speed)`, with the speed floored at 0.5 m/s and the result capped at 3. This is the PS's CoT measure. **Until run 5** the factor followed the global speed cap: 1.0 up to a 3.0 m/s cap, 0.3 at 3.4, back to 1.0 at 5.0. Once the cap reached 6 m/s that put the full price on every high-speed command and taxed the leg strokes needed past 5 m/s. **From run 6** the factor follows each robot's own forward command: 1.0 up to 3.5 m/s, easing linearly to 0.3 at 4.5 m/s and above. Low and mid speeds stay fully efficiency-driven. Skate-practice robots always use the low factor. |
 
 The smoothness weights are 0.75 × the starter values. In run 2 we halved them, which made exploration noise grow fastest (section 10), so run 3 restored them part of the way.
 
@@ -550,7 +554,17 @@ We ran MLP, GRU and LSTM actors for 300 iterations each from the same start (sec
   - new `low_speed_precision` +0.5;
   - PPO entropy coefficient 0.005 → 0.0025, to stop the noise drift;
   - the skating-specific rewards restored to their run 3 values, to protect the skating skill already learned.
-- **Watching for:** sideways and turning measured at 0.5 m/s and 0.5 rad/s rising from 0 and 0.11; measured max speed staying at or above 4.7 m/s (run 4's best was 4.97).
+- **Results (iterations 5,900–6,200):** turning at a 0.5 rad/s command improved from 0.11 to about 0.30 rad/s; exploration noise fell from 0.57 to 0.46 (the entropy fix worked); top-speed falls stayed below 3 %; measured max speed held at about 4.75 m/s. **Sideways stayed at 0 m/s.**
+- **Diagnosis:** turning works by spinning the left and right wheels at different speeds, with no stepping, so the wider kernels were enough. Sideways needs stepping, and four penalties (hip deviation, leg pose, wheel touchdown and the "needless step" part of leg utility) were relaxed only by *forward* speed, so a sidestep still paid all four. Separately, the CoT penalty had returned to full strength at every high-speed command once the cap reached 6 m/s, taxing the strokes needed to pass 5 m/s.
+
+### Run 6: unblock sidestepping, ease energy cost at top speed
+
+- **Setup:** resumed from run 5's best checkpoint around iteration 6,400–6,500 (keeps the 6 m/s cap, full robustness and the improved turning).
+- **Changes:**
+  - hip deviation, leg pose, wheel touchdown and the negative part of leg utility relaxed by up to 80 / 70 / 80 / 80 % in proportion to the sideways and turning command (section 9.7);
+  - CoT eased per robot by its own forward command: full price up to 3.5 m/s, ×0.3 at 4.5 m/s and above;
+  - `speed_beyond_rolling` 1.0 → 2.0.
+- **Judged against run 5** at every check: sideways and turning at 0.5, measured max speed, falls.
 
 ### Lessons learned
 
@@ -689,7 +703,15 @@ Prefix `TERRAIN=1` for the terrain pass, `VIEWER=1` to watch; append `--payload-
 $PY scripts/speed_probe.py $R/best_measured/model_best.pt 0 /tmp/probe
 ```
 
-**Watch the policy live and drive it with the keyboard:**
+**The one command to watch the best policy so far, in a random problem-statement world** (the same command whichever run is training):
+
+```
+scripts/view_best.sh
+```
+
+It searches every `best_measured/` folder under `logs/him_rsl_rl/` (the current run and `previous_runs/`), picks the highest measured top speed (ties: higher average speed), draws a random payload (10–12 kg), COM shift (±7 cm, +0–14 cm), wheel friction (0.3–1.25) and a 250 N push in a random direction at a random time, prints them, and opens the live viewer. Options: `--no-dr` for the nominal robot, `--video out.mp4` to record 12 s at 4.5 m/s, `--list` to print the ranking only. Note that "best" here means fastest; a slower checkpoint may turn or sidestep better.
+
+**Watch a specific policy live and drive it with the keyboard:**
 
 ```
 PYGLFW_LIBRARY_VARIANT=x11 $PY scripts/sim2sim_mujoco_dhav1w.py -m xterra_loco/mjlab/assets/dhav1w/xmls/scene_flat.xml -p $R/best_measured/model_best.pt --deploy-cfg $R/best_measured/params/deploy.yaml --cmd-vel 0 0 0 --viewer
@@ -736,7 +758,7 @@ PYGLFW_LIBRARY_VARIANT=x11 $PY scripts/sim2sim_mujoco_dhav1w.py -m xterra_loco/m
 
 **Open problems, in order of importance:**
 
-1. **Sideways and turning.** The current best does almost nothing sideways and turns only weakly. Run 5 targets this. Sideways motion needs stepping (the wheels cannot steer), and turning on the spot needs the left and right wheels at different speeds. If run 5 does not fix it, try: a higher share for the turn lane; a dedicated short fine-tuning run for sideways and turning only; checking that no penalty (stance width, hip deviation, air dwell) blocks sidestepping.
+1. **Sideways and turning.** Turning improved in run 5 (0.11 → 0.30 rad/s at a 0.5 rad/s command); sideways stayed at 0. Run 6 removes the penalties that blocked sidestepping. Sideways motion needs stepping (the wheels cannot steer), and turning on the spot needs the left and right wheels at different speeds. If run 5 does not fix it, try: a higher share for the turn lane; a dedicated short fine-tuning run for sideways and turning only; checking that no penalty (stance width, hip deviation, air dwell) blocks sidestepping.
 2. **Low-speed precision.** Forward speeds are about 10–15 % under the command. Run 5's `low_speed_precision` targets this. If not enough, tighten `lo_err_max` in the curriculum or lower the CoT weight at low speed.
 3. **Top speed beyond 5 m/s.** xTerra's baseline reaches 5.54 m/s. Ideas: longer runs with stable noise; a larger stroke reward once the gait is stable; reviewing whether the 20 % gate tolerance at high speed lets the cap outrun real ability.
 4. **Real-world margin.** Our speed numbers are on flat simulated ground without payload. Test candidates under the full disturbance set before choosing one, and expect the real top speed to be somewhat lower.
@@ -860,6 +882,8 @@ The `submission/` folder, all from the same run and checkpoint:
 | `scripts/eval_hs_dhav1w.sh`, `scripts/eval_policy_dhav1w.py` | xTerra's evaluation |
 | `scripts/sim2sim_mujoco_dhav1w.py` | Single MuJoCo rollouts, viewer, video, analysis |
 | `scripts/speed_probe.py`, `scripts/tb_dashboard.py` | Our speed measurement and dashboard |
+| `scripts/view_best.sh` | Watch the fastest measured policy in a random problem-statement world |
+| `scripts/build_guide_pdf.sh` | Rebuild this PDF from `IMPLEMENTATION_GUIDE.md` |
 | `scripts/export_final.py` | Export and check `final.pt` |
 | `tests/test_skate_rewards.py`, `test_twofold_curriculum.py`, `test_window_rnn.py` | Unit tests |
 | `HIGH_SPEED_LOCOMOTION_IMPLEMENTATION_PLAN.md` | The design plan and its revisions (section 8 is the reviewed version) |
@@ -871,7 +895,7 @@ The `submission/` folder, all from the same run and checkpoint:
 
 ## Appendix A. Every reward term with its exact weight
 
-Current values for the TwoFold-Skate task (run 5), read from the built configuration. Weights are per second.
+Current values for the TwoFold-Skate task (run 6), read from the built configuration. Weights are per second.
 
 | Term | Weight | Key settings |
 |---|---|---|
@@ -886,8 +910,8 @@ Current values for the TwoFold-Skate task (run 5), read from the built configura
 | low_speed_precision | +0.5 | width 0.15, commands 0.1–3.0 m/s |
 | directional_progress | +1.0 | capped at the command |
 | off_direction | −0.5 | dead zone 0.1 |
-| speed_beyond_rolling | +1.0 | from 3.2 m/s |
-| leg_utility_swing | +0.5 | λ along 0.20 m, across 0.10 m, threshold 0.25 |
+| speed_beyond_rolling | +2.0 | from 3.2 m/s |
+| leg_utility_swing | +0.5 | λ along 0.20 m, across 0.10 m, threshold 0.25; negative part relaxed up to 80 % under sideways/turning |
 | neighbor_swing | −0.5 | |
 | diagonal_stroke | +0.2 | ramps in at 3.0–3.6 m/s |
 | stance_leg_push | +0.3 | wheel speed 34–40 rad/s, commands > 1 m/s |
@@ -903,13 +927,13 @@ Current values for the TwoFold-Skate task (run 5), read from the built configura
 | flat_orientation | −2.5 | terrain-relative |
 | lin_vel_z | −2.0 | capped at 1 m/s |
 | ang_vel_xy | −0.05 | × 1 → 3 over 2–5 m/s commands |
-| joint_deviation_hip | −0.4 | relaxed 50 % at 2.5–3.4 m/s and above |
-| joint_pos_penalty | −0.5 | 3× when standing; relaxed 80 % at speed |
+| joint_deviation_hip | −0.4 | relaxed 50 % at 2.5–3.4 m/s and above; up to 80 % under sideways/turning |
+| joint_pos_penalty | −0.5 | 3× when standing; relaxed 80 % at speed; up to 70 % under sideways/turning |
 | stand_still | −0.5 | |
 | no_command_motion | −0.005 | |
 | self_collision | −1.0 | |
 | wheel_air_dwell | −1.0 | grace 0.01 s + ramp 0.04 s; relaxed at speed (90 %), sideways/turning (80 %), stalled (85 %) |
-| wheel_contact_cycles | −0.005 | relaxed 90 % at speed |
+| wheel_contact_cycles | −0.005 | relaxed 90 % at speed; up to 80 % under sideways/turning |
 | soft_landing | −0.002 | |
 | ground_reaction_force_moving | −0.00002 | relaxed 50 % at speed |
 | action_rate | −0.06 | legs |
@@ -917,7 +941,7 @@ Current values for the TwoFold-Skate task (run 5), read from the built configura
 | wheel_action_rate | −0.0075 | |
 | wheel_action_smoothness | −0.00375 | |
 | joint_torques | −0.00002 | |
-| cost_of_transport | −0.4 | × 1.0 → 0.3 → 1.0 at caps 3.0 / 3.4 / 5.0 m/s |
+| cost_of_transport | −0.4 | × 1.0 up to a 3.5 m/s command, easing to × 0.3 at 4.5 m/s and above (per robot) |
 
 ## Appendix B. Curriculum and training parameters
 

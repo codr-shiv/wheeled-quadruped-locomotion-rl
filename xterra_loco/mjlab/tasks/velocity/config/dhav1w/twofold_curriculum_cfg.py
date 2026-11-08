@@ -343,6 +343,10 @@ class SkateCfg:
     # CoT weight x scale(cap_x): 1 up to 3.0 m/s, down to cot_dip_scale at 3.4,
     # back to 1 at 5.0. Rolling stays efficient; strokes are cheap while learned.
     cot_phase: bool = True
+    # Run 6: ease CoT per robot by its own forward command instead of by the
+    # global cap (full price up to 3.5 m/s, x cot_dip_scale at 4.5 m/s and up).
+    cot_by_command: bool = True
+    cot_cmd_ramp: tuple[float, float] = (3.5, 4.5)
     cot_dip_scale: float = 0.3
     cot_phase_caps: tuple[float, float, float] = (3.0, 3.4, 5.0)
 
@@ -394,7 +398,7 @@ class SkateCfg:
     # clamp((v - 3.2)/(cmd - 3.2), 0, 1) for commands > 3.4 m/s: linear credit
     # for every m/s past rolling speed, capped at the command.
     speed_beyond_rolling: bool = True
-    w_speed_beyond_rolling: float = 1.0
+    w_speed_beyond_rolling: float = 2.0  # run 6: 1.0 -> 2.0, stronger pull past 5 m/s
     v_roll: float = 3.2
 
     # ---- lateral and yaw (run 5) ------------------------------------------------
@@ -416,6 +420,14 @@ class SkateCfg:
     # air-dwell penalty more under lateral / yaw commands (was 0.5 at |vy| 0.7).
     air_dwell_agility_relax: float = 0.8
     air_dwell_vy_ref: float = 0.4
+    # Run 6: run 5 still had 0 m/s sideways. Hip deviation, joint-pose, wheel
+    # touchdown and the "needless step" part of leg utility were relaxed only by
+    # FORWARD speed, so a sidestep paid four penalties. Relax them by the
+    # lateral / yaw command too (agility = |vy|/0.4 + |wz|/2.0, clamped to 1).
+    agility_relax_hip: float = 0.8
+    agility_relax_joint_pos: float = 0.7
+    agility_relax_touchdown: float = 0.8
+    agility_relax_utility: float = 0.8
     # A lane of pure lateral / pure yaw commands, so they are practised and the
     # y / yaw gates get evidence. Share of moving envs, per resample.
     turn_lane_frac: float = 0.20

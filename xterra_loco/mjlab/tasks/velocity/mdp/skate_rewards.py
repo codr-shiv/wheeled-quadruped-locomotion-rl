@@ -152,14 +152,27 @@ def leg_utility_swing(
     lam_par: float = 0.20,
     lam_perp: float = 0.10,
     u_bar: float = 0.25,
+    command_name: str | None = None,
+    agility_relax: float = 0.0,
+    vy_ref: float = 0.4,
+    wz_ref: float = 2.0,
 ) -> torch.Tensor:
     """Mean over legs: airborne -> ``clamp((u_bar - u)/u_bar, -1, 1)``;
-    grounded -> ``-clamp(-u, 0, 1)`` (dragged past reach)."""
+    grounded -> ``-clamp(-u, 0, 1)`` (dragged past reach).
+
+    With ``agility_relax`` (run 6) the NEGATIVE values (a "needless" step, or a
+    dragged leg) are scaled by ``agility_scale``: a sidestep starts with the leg
+    still in reach, which this term otherwise punishes as needless.
+    """
     u = leg_utility(_axle_pos_b(env, asset_cfg), _nominal(env, asset_cfg), lam_par, lam_perp)
     air = _airborne(env, sensor_name)
     swing_val = torch.clamp((u_bar - u) / u_bar, min=-1.0, max=1.0)
     stance_val = -torch.clamp(-u, min=0.0, max=1.0)
-    return torch.where(air, swing_val, stance_val).mean(dim=1)
+    v = torch.where(air, swing_val, stance_val)
+    if command_name is not None and agility_relax > 0.0:
+        k = agility_scale(env, command_name, agility_relax, vy_ref, wz_ref).unsqueeze(1)
+        v = torch.where(v < 0.0, v * k, v)
+    return v.mean(dim=1)
 
 
 def diagonal_stroke(
@@ -307,6 +320,27 @@ def position_stall(
 # --------------------------------------------------------------------------- #
 # Posture: allow swizzle at speed                                             #
 # --------------------------------------------------------------------------- #
+def agility_scale(
+    env: "ManagerBasedRlEnv",
+    command_name: str,
+    relax: float,
+    vy_ref: float = 0.4,
+    wz_ref: float = 2.0,
+) -> torch.Tensor:
+    """``1 - relax * clamp(|cmd_vy|/vy_ref + |cmd_wz|/wz_ref, 0, 1)``, per env.
+
+    Run 5: sideways stayed at 0 m/s because the leg-motion penalties were
+    relaxed only by FORWARD speed. Wheels that cannot steer move sideways only
+    by stepping, so under lateral (and, less, yaw) commands these penalties are
+    relaxed by this factor too. 1 when going straight or standing.
+    """
+    if relax <= 0.0:
+        return torch.ones(env.num_envs, device=env.device)
+    cmd = env.command_manager.get_command(command_name)
+    a = torch.clamp(cmd[:, 1].abs() / vy_ref + cmd[:, 2].abs() / wz_ref, max=1.0)
+    return 1.0 - relax * a
+
+
 def joint_deviation_speed_gated(
     env: "ManagerBasedRlEnv",
     asset_cfg: SceneEntityCfg,
@@ -314,9 +348,52 @@ def joint_deviation_speed_gated(
     gate_lo: float,
     gate_hi: float,
     relax: float,
+    agility_relax: float = 0.0,
+    vy_ref: float = 0.4,
+    wz_ref: float = 2.0,
 ) -> torch.Tensor:
     base = gpr.joint_deviation_l1(env, asset_cfg=asset_cfg)
-    return base * speed_gate_scale(env, command_name, gate_lo, gate_hi, relax)
+    return (base * speed_gate_scale(env, command_name, gate_lo, gate_hi, relax)
+            * agility_scale(env, command_name, agility_relax, vy_ref, wz_ref))
+
+
+def joint_pos_penalty_agility(
+    env: "ManagerBasedRlEnv",
+    command_name: str,
+    asset_cfg: SceneEntityCfg,
+    gate_lo: float,
+    gate_hi: float,
+    relax: float,
+    agility_relax: float = 0.0,
+    vy_ref: float = 0.4,
+    wz_ref: float = 2.0,
+    **kwargs,
+) -> torch.Tensor:
+    """``joint_pos_penalty_speed_gated`` x ``agility_scale`` (run 6)."""
+    from .common_fix_rewards import joint_pos_penalty_speed_gated
+
+    base = joint_pos_penalty_speed_gated(env, command_name=command_name, asset_cfg=asset_cfg,
+                                         gate_lo=gate_lo, gate_hi=gate_hi, relax=relax, **kwargs)
+    return base * agility_scale(env, command_name, agility_relax, vy_ref, wz_ref)
+
+
+def wheel_touchdown_rate_agility(
+    env: "ManagerBasedRlEnv",
+    sensor_name: str,
+    command_name: str,
+    gate_lo: float,
+    gate_hi: float,
+    relax: float,
+    agility_relax: float = 0.0,
+    vy_ref: float = 0.4,
+    wz_ref: float = 2.0,
+) -> torch.Tensor:
+    """``wheel_touchdown_rate_speed_gated`` x ``agility_scale`` (run 6)."""
+    from .common_fix_rewards import wheel_touchdown_rate_speed_gated
+
+    base = wheel_touchdown_rate_speed_gated(env, sensor_name=sensor_name, command_name=command_name,
+                                            gate_lo=gate_lo, gate_hi=gate_hi, relax=relax)
+    return base * agility_scale(env, command_name, agility_relax, vy_ref, wz_ref)
 
 
 # --------------------------------------------------------------------------- #
@@ -342,6 +419,8 @@ def cost_of_transport_phased(
     caps: tuple[float, float, float] = (3.0, 3.4, 5.0),
     dip: float = 0.3,
     asset_cfg: SceneEntityCfg = SceneEntityCfg("robot"),
+    command_name: str | None = None,
+    cmd_ramp: tuple[float, float] | None = None,
 ) -> torch.Tensor:
     """``common_fix_rewards.cost_of_transport`` x ``cot_phase_scale(cap_x)``.
 
@@ -351,9 +430,18 @@ def cost_of_transport_phased(
     """
     from .common_fix_rewards import cost_of_transport
 
+    cot = cost_of_transport(env, mass_kg=mass_kg, v_floor=v_floor, clip=clip, asset_cfg=asset_cfg)
+    if command_name is not None and cmd_ramp is not None:
+        # Run 6: per robot, by its own forward command. Full price up to
+        # cmd_ramp[0]; down to ``dip`` at cmd_ramp[1] and above. Once the cap
+        # reached 6 m/s the cap-based phase returned to full price on every
+        # high-speed command, taxing the leg strokes that go past 5 m/s.
+        cmd = env.command_manager.get_command(command_name)[:, 0].abs()
+        lo, hi = cmd_ramp
+        t = torch.clamp((cmd - lo) / max(hi - lo, 1e-6), min=0.0, max=1.0)
+        return cot * (1.0 - (1.0 - dip) * t)
     st = getattr(env, "_xt_speed_twofold", None)
     scale = cot_phase_scale(float(st["cap_x"]), caps, dip) if st else 1.0
-    cot = cost_of_transport(env, mass_kg=mass_kg, v_floor=v_floor, clip=clip, asset_cfg=asset_cfg)
     skate = getattr(env.command_manager.get_term("twist"), "is_skate_env", None) if hasattr(env, "command_manager") else None
     if skate is not None:
         # Skate-practice envs: strokes stay cheap whatever the main cap is.
