@@ -471,3 +471,48 @@ def track_lin_vel_x_filtered(
     cmd = env.command_manager.get_command(command_name)[:, 0]
     s = torch.clamp(k * cmd.abs(), min=std_min)
     return torch.exp(-(((cmd - st["v"]) / s) ** 2))
+
+
+def stance_width(
+    env: "ManagerBasedRlEnv",
+    asset_cfg: SceneEntityCfg,
+    near_m: float = 0.30,
+    far_m: float = 0.55,
+    band_m: float = 0.10,
+) -> torch.Tensor:
+    """Feet-too-near / feet-too-far (SKATER, arXiv 2601.04948; AMP roller
+    skating, arXiv 2607.10815), for the front and the rear wheel pair.
+
+    Width = left minus right axle y in the base frame (default stance 0.395 m).
+    Per pair: ``clamp((near - w)/band, 0, 1) + clamp((w - far)/band, 0, 1)``,
+    summed over the two pairs (0..4). Run 3: at speed the hip penalty was 90 %
+    relaxed and the left/right legs closed in until the robot rolled over.
+    """
+    p = _axle_pos_b(env, asset_cfg)
+    w = torch.stack((p[:, 0, 1] - p[:, 1, 1], p[:, 2, 1] - p[:, 3, 1]), dim=1)
+    near = torch.clamp((near_m - w) / band_m, min=0.0, max=1.0)
+    far = torch.clamp((w - far_m) / band_m, min=0.0, max=1.0)
+    return (near + far).sum(dim=1)
+
+
+def speed_beyond_rolling(
+    env: "ManagerBasedRlEnv",
+    command_name: str,
+    v_roll: float = 3.2,
+    asset_cfg: SceneEntityCfg = SceneEntityCfg("robot"),
+) -> torch.Tensor:
+    """Dense credit for every m/s gained above rolling speed, up to the command.
+
+    For commands above ``v_roll``: ``clamp((v_x - v_roll)/(cmd - v_roll), 0, 1)``.
+    The exp tracking kernel is nearly flat this far from the target (std grows
+    with the command), so going from 4.8 to 5.0 m/s at a 5.6 m/s command earned
+    almost nothing; this pays linearly for each step and nothing past the
+    command (no overspeed incentive). Gait-agnostic: rolling, striding or
+    skating all earn it equally.
+    """
+    asset: Entity = env.scene[asset_cfg.name]
+    vx = asset.data.root_link_lin_vel_b[:, 0]
+    cmd = env.command_manager.get_command(command_name)[:, 0]
+    span = (cmd - v_roll).clamp(min=1e-3)
+    r = torch.clamp((vx - v_roll) / span, min=0.0, max=1.0)
+    return torch.where(cmd > v_roll + 0.2, r, torch.zeros_like(r))

@@ -385,6 +385,18 @@ def apply_skate(cfg: ManagerBasedRlEnvCfg, sk: SkateCfg, fx: CommonFixesCfg) -> 
                     "threshold_s": sk.stride_air_threshold_s, "max_s": sk.stride_air_max_s,
                     "gate_lo": sk.stride_air_gate[0], "gate_hi": sk.stride_air_gate[1]},
         )
+    if sk.stance_width:
+        R["stance_width"] = RewardTermCfg(
+            func=skr.stance_width,
+            weight=sk.w_stance_width,
+            params={"asset_cfg": axles, "near_m": sk.stance_near_m, "far_m": sk.stance_far_m},
+        )
+    if sk.speed_beyond_rolling:
+        R["speed_beyond_rolling"] = RewardTermCfg(
+            func=skr.speed_beyond_rolling,
+            weight=sk.w_speed_beyond_rolling,
+            params={"command_name": "twist", "v_roll": sk.v_roll},
+        )
     if sk.alive_bonus:
         R["alive"] = RewardTermCfg(func=envs_mdp.is_alive, weight=sk.w_alive, params={})
     if sk.filtered_tracking:

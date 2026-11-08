@@ -258,12 +258,14 @@ class SkateCfg:
     # Pays a diagonal pair (FL+RR / FR+RL) airborne together, ramping in over
     # 3.0 -> 3.6 m/s forward command: the trot that neighbor_swing allows.
     diagonal_stroke: bool = True
-    w_diagonal_stroke: float = 0.2
+    # Run 4: halved (0.2 -> 0.1) so the policy picks its own gait at speed;
+    # the dense speed term below pays any gait equally.
+    w_diagonal_stroke: float = 0.1
     diagonal_gate: tuple[float, float] = (3.0, 3.6)
 
     # ---- ours: stance stroke past the rolling ceiling ------------------------
     stance_push: bool = True
-    w_stance_push: float = 0.3
+    w_stance_push: float = 0.15  # run 4: 0.3 -> 0.15, gait left to the policy
     push_v_max: float = 2.0  # m/s rearward axle speed that saturates the term
 
     # ---- Chamorro 2402.06143: position-based task -----------------------------
@@ -287,7 +289,8 @@ class SkateCfg:
     # ---- swizzle: hip posture penalty relaxed at speed ------------------------
     # Uses CommonFixesCfg.speed_gate_lo/hi (2.5 -> 3.4 m/s command).
     hip_gate: bool = True
-    relax_hip: float = 0.9
+    # Run 3: at 0.9 the legs closed in at speed and the robot rolled over.
+    relax_hip: float = 0.5
 
     # ---- Chamorro: high friction teaches non-transferable grip-climbing --------
     friction_hi_range: tuple[float, float] = (1.2, 1.25)  # TwoFold default (1.2, 1.5)
@@ -359,7 +362,7 @@ class SkateCfg:
     # At touchdown pays clamp(t_air - 0.10, 0, 0.30) s, ramped in over 3.0 -> 3.6
     # m/s forward command: real recovery strides, not micro-hops or hanging.
     stride_air: bool = True
-    w_stride_air: float = 0.5
+    w_stride_air: float = 0.25  # run 4: 0.5 -> 0.25, gait left to the policy
     stride_air_threshold_s: float = 0.10
     stride_air_max_s: float = 0.30
     stride_air_gate: tuple[float, float] = (3.0, 3.6)
@@ -378,6 +381,19 @@ class SkateCfg:
     # Run 1 ended with a negative mean reward per step; then ending an episode
     # early (a fall) stops a stream of negative reward, which works against the
     # fall penalty. A constant bonus keeps every surviving step positive.
+    # ---- stance width (SKATER / AMP roller skating feet too near / too far) -----
+    stance_width: bool = True
+    w_stance_width: float = -1.0  # per pair, saturating; default width 0.395 m
+    stance_near_m: float = 0.30
+    stance_far_m: float = 0.55
+
+    # ---- dense speed above rolling (run 4) ---------------------------------
+    # clamp((v - 3.2)/(cmd - 3.2), 0, 1) for commands > 3.4 m/s: linear credit
+    # for every m/s past rolling speed, capped at the command.
+    speed_beyond_rolling: bool = True
+    w_speed_beyond_rolling: float = 1.0
+    v_roll: float = 3.2
+
     alive_bonus: bool = True
     w_alive: float = 0.5
 

@@ -245,6 +245,32 @@ class FilteredTrackingTest(unittest.TestCase):
         self.assertAlmostEqual(r.item(), torch.exp(torch.tensor(-(2.0 / 0.8) ** 2)).item(), places=5)
 
 
+class StanceAndSpeedTest(unittest.TestCase):
+    def test_stance_width(self):
+        env = make_env(n=1)
+        self.assertEqual(skr.stance_width(env, ASSET).item(), 0.0)  # default stance 0.395 m
+        d = env.scene["robot"].data
+        d.site_pos_w[0, 0, 1] -= 0.075  # front pair narrowed to 0.32 m: still fine
+        self.assertEqual(skr.stance_width(env, ASSET).item(), 0.0)
+        d.site_pos_w[0, 0, 1] -= 0.07  # front pair 0.25 m: half the band below 0.30
+        self.assertAlmostEqual(skr.stance_width(env, ASSET).item(), 0.5, places=2)
+        d.site_pos_w[0, 2, 1] -= 0.3  # rear pair 0.095 m: saturates at 1
+        self.assertAlmostEqual(skr.stance_width(env, ASSET).item(), 1.5, places=2)
+
+    def test_speed_beyond_rolling(self):
+        env = make_env(n=1)
+        d = env.scene["robot"].data
+        d.root_link_lin_vel_b = torch.zeros(1, 3)
+        env.cmd[0, 0] = 3.0  # below the rolling regime: off
+        d.root_link_lin_vel_b[0, 0] = 3.0
+        self.assertEqual(skr.speed_beyond_rolling(env, "twist").item(), 0.0)
+        env.cmd[0, 0] = 5.2
+        d.root_link_lin_vel_b[0, 0] = 4.2  # half way from 3.2 to 5.2
+        self.assertAlmostEqual(skr.speed_beyond_rolling(env, "twist").item(), 0.5, places=5)
+        d.root_link_lin_vel_b[0, 0] = 6.0  # overspeed pays no more than the command
+        self.assertAlmostEqual(skr.speed_beyond_rolling(env, "twist").item(), 1.0, places=5)
+
+
 class PositionTest(unittest.TestCase):
     def _step(self, env):
         env.common_step_counter += 1
