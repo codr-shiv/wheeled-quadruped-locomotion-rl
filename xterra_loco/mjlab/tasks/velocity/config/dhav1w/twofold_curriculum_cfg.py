@@ -168,7 +168,7 @@ class TwoFoldCurriculumCfg:
     # std = clip(k |cmd|, std_min, std_max) never reaches std_max while
     # |cmd| <= x_limit, so a static value tied to the limit keeps the kernel
     # alive everywhere (cfg warning in phase1_highspeed_env_cfg.py).
-    track_std_k: float = 0.4
+    track_std_k: float = 0.25  # run 11: 0.4 -> 0.25, sharper reward near the commanded speed
     track_avg_std_ratio: float = 0.675
 
     @property
@@ -413,9 +413,9 @@ class SkateCfg:
     yaw_std_min: float = 0.3
     yaw_std_max: float = 0.8
     w_track_y: float = 1.5  # exp kernel (was 1.0)
-    w_track_y_lin: float = 0.8  # linear kernel (was 0.3)
+    w_track_y_lin: float = 1.2  # linear kernel (was 0.3; run 11: 0.8 -> 1.2)
     w_track_yaw: float = 1.5  # exp kernel (was 1.0)
-    w_track_yaw_lin: float = 1.5  # linear kernel (was 1.0)
+    w_track_yaw_lin: float = 3.0  # linear kernel (was 1.0; run 11: 1.5 -> 3.0, turning reached only 0.27 of 0.5)
     # Sideways motion with non-steerable wheels needs stepping: relax the wheel
     # air-dwell penalty more under lateral / yaw commands (was 0.5 at |vy| 0.7).
     air_dwell_agility_relax: float = 0.8
@@ -454,7 +454,7 @@ class SkateCfg:
     # Run 9: every speed (max_cmd = the speed limit), weight 1.0 -> 2.0. A 5 m/s
     # command reached only 4.41 at run 8's 7,200; width = max(1 m/s, 0.3 |cmd|)
     # keeps a slope when a high command is far off target.
-    w_low_speed_linear: float = 2.0
+    w_low_speed_linear: float = 4.0  # run 11: 2.0 -> 4.0, accuracy first
     low_speed_linear_scale: float = 1.0  # m/s: width floor
     low_speed_linear_scale_k: float = 0.3  # width grows with the command above 3.3 m/s
     low_speed_linear_max_cmd: float = 7.5  # run 8: 4.0

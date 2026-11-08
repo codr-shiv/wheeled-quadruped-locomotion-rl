@@ -1,6 +1,6 @@
 # DHAV-Hy High-Speed Locomotion: Implementation Guide
 
-**Branch:** `test/2_fold/skater` · **Team:** 8914 · **Written:** 8 November 2026 · **Updated for run 10b**
+**Branch:** `test/2_fold/skater` · **Team:** 8914 · **Written:** 8 November 2026 · **Updated for run 11**
 
 This guide is kept up to date as training moves on. Rebuild the PDF from the Markdown source with `scripts/build_guide_pdf.sh`.
 
@@ -698,6 +698,26 @@ The cap still lowers itself only if the robot is more than 35 % off (unchanged).
 - **Setup:** resumed from run 10's iteration 7,300 (5.12 m/s), to 14,000. Everything else as run 10.
 - **Judged against run 10 at 7,300:** max 5.12 m/s, sideways 0.45, turning 0.26.
 - **Expect:** the cap stays near 5.8–6.0 until real speed rises, and sideways recovers toward 0.5.
+
+### Run 11: accuracy first
+
+**Why.** While the runs chased top speed, accuracy at ordinary commands slipped. Run 10b at 7,300:
+
+| Command (m/s) | 1 | 2 | 3 | 4 | 5 |
+|---|---|---|---|---|---|
+| Reached | 0.85 | 1.74 | 2.20 | 3.59 | 4.24 |
+
+Turning reached 0.27 rad/s of a 0.5 command. The robot hitting what it is told matters more than another 0.1 m/s at the top, so the reward balance moves toward accuracy.
+
+**Changes** (no new terms, only weights):
+- `low_speed_linear` (linear speed tracking at every speed) **2 → 4**. It is now the largest single tracking term.
+- `track_std_k` **0.4 → 0.25**. The main speed reward's tolerance shrinks from 40 % to 25 % of the command, so being 13 % slow now costs about 24 % of that reward instead of 10 %.
+- Turning, linear kernel **1.5 → 3.0**. Sideways, linear kernel **0.8 → 1.2**.
+
+Top speed should not suffer: going faster at a high command also gets closer to the command, so the same terms still pull speed up.
+
+- **Setup:** resumed from run 10b's iteration 7,300 (speed cap 5.8, gate 12 %), to 14,000.
+- **Judged against run 10b at 7,300** (the table above, plus max 5.12 m/s, sideways 0.48, turning 0.27).
 
 ### Lessons learned
 
