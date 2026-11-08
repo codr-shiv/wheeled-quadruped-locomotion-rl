@@ -111,6 +111,9 @@ class TwoFoldCurriculumCfg:
     # the probe lane), so its falls never hold back rho or the cap.
     skate_frac: float = 0.0
     skate_vx_range: tuple[float, float] = (3.6, 4.5)
+    # Turn lane (0 here; the skate task sets it): pure lateral or pure yaw
+    # targets for this share of moving envs, counted in the y / yaw gates.
+    turn_frac: float = 0.0
     yaw_delay_s: tuple[float, float] = (1.0, 3.0)
     # Speed-dependent yaw cap: |w| <= max(floor, a_lat / |vx|). Quasi-static
     # rollover with the +14 cm payload: g * 0.198 m half-track / ~0.55 m COM
@@ -260,12 +263,12 @@ class SkateCfg:
     diagonal_stroke: bool = True
     # Run 4: halved (0.2 -> 0.1) so the policy picks its own gait at speed;
     # the dense speed term below pays any gait equally.
-    w_diagonal_stroke: float = 0.1
+    w_diagonal_stroke: float = 0.2  # run 5: back to run 3's value (skill retention)
     diagonal_gate: tuple[float, float] = (3.0, 3.6)
 
     # ---- ours: stance stroke past the rolling ceiling ------------------------
     stance_push: bool = True
-    w_stance_push: float = 0.15  # run 4: 0.3 -> 0.15, gait left to the policy
+    w_stance_push: float = 0.3  # run 5: back to run 3's value (skill retention)
     push_v_max: float = 2.0  # m/s rearward axle speed that saturates the term
 
     # ---- Chamorro 2402.06143: position-based task -----------------------------
@@ -362,7 +365,7 @@ class SkateCfg:
     # At touchdown pays clamp(t_air - 0.10, 0, 0.30) s, ramped in over 3.0 -> 3.6
     # m/s forward command: real recovery strides, not micro-hops or hanging.
     stride_air: bool = True
-    w_stride_air: float = 0.25  # run 4: 0.5 -> 0.25, gait left to the policy
+    w_stride_air: float = 0.5  # run 5: back to run 3's value (skill retention)
     stride_air_threshold_s: float = 0.10
     stride_air_max_s: float = 0.30
     stride_air_gate: tuple[float, float] = (3.0, 3.6)
@@ -393,6 +396,37 @@ class SkateCfg:
     speed_beyond_rolling: bool = True
     w_speed_beyond_rolling: float = 1.0
     v_roll: float = 3.2
+
+    # ---- lateral and yaw (run 5) ------------------------------------------------
+    # xTerra's evaluator on run 4's best (iteration 5,900): ~0 m/s sideways at
+    # every lateral command and 0.0-0.2 rad/s at yaw commands up to 2 rad/s; the
+    # y / yaw caps never left their starting +-0.5. Cause: the y and yaw exp
+    # kernels had std_max 0.25 / std_min 0.1, so a robot not moving sideways at a
+    # 0.5 m/s command scored exp(-(0.5/0.2)^2) ~ 0.002: no gradient at all.
+    lateral_yaw: bool = True
+    y_std_min: float = 0.3
+    y_std_max: float = 0.5
+    yaw_std_min: float = 0.3
+    yaw_std_max: float = 0.8
+    w_track_y: float = 1.5  # exp kernel (was 1.0)
+    w_track_y_lin: float = 0.8  # linear kernel (was 0.3)
+    w_track_yaw: float = 1.5  # exp kernel (was 1.0)
+    w_track_yaw_lin: float = 1.5  # linear kernel (was 1.0)
+    # Sideways motion with non-steerable wheels needs stepping: relax the wheel
+    # air-dwell penalty more under lateral / yaw commands (was 0.5 at |vy| 0.7).
+    air_dwell_agility_relax: float = 0.8
+    air_dwell_vy_ref: float = 0.4
+    # A lane of pure lateral / pure yaw commands, so they are practised and the
+    # y / yaw gates get evidence. Share of moving envs, per resample.
+    turn_lane_frac: float = 0.20
+
+    # ---- low-speed precision (run 5) ---------------------------------------------
+    # Measured 14 % slow at 1-3 m/s commands. exp(-(|e_xy| / 0.15)^2) for command
+    # speeds 0.1-3.0 m/s: sharp credit for hitting slow commands exactly.
+    low_speed_precision: bool = True
+    w_low_speed_precision: float = 0.5
+    low_speed_sigma: float = 0.15
+    low_speed_max_cmd: float = 3.0
 
     alive_bonus: bool = True
     w_alive: float = 0.5

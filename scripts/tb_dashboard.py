@@ -17,47 +17,28 @@ from pathlib import Path
 from torch.utils.tensorboard import SummaryWriter
 
 LAYOUT = {
-    "0. Speed actually reached (scripts/speed_probe.py)": {
-        "Top speed and median speed (m/s, no fall)": [
-            "Multiline", [r"Speed/top_speed$", r"Speed/median_speed$"]],
-        "Speed reached at each command (m/s)": ["Multiline", [r"Speed/vx_at_cmd_.*"]],
-        "Peak wheel speed in the top run (rad/s; <= 40 while > 3.44 m/s = skating)": [
-            "Multiline", [r"Speed/wheel_peak_at_top$"]],
+    "1. Speed": {
+        "Max speed (m/s): fastest measured run without a fall (scripts/speed_probe.py)": [
+            "Multiline", [r"Speed/top_speed$"]],
+        "Average speed (m/s): mean and median over 1-6 m/s commands, no-fall runs": [
+            "Multiline", [r"Speed/mean_speed$", r"Speed/median_speed$"]],
+        "Speed cap the curriculum has unlocked (m/s)": ["Multiline", [r"Curriculum/twofold/cap_x$"]],
     },
-    "1. Speed and curriculum": {
-        "Forward speed cap (m/s)": ["Multiline", [r"Curriculum/twofold/cap_x$"]],
-        "Robustness level rho (0 -> 1)": ["Multiline", [r"Curriculum/twofold/rho$"]],
-        "Speed unlocked (0/1) and decisions held at the 2 m/s lock": [
-            "Multiline", [r"Curriculum/twofold/speed_unlocked$", r"Curriculum/twofold/locked_decisions$"]],
-        "Terrain level (mean)": ["Multiline", [r"Curriculum/terrain_levels/mean$"]],
-    },
-    "2. Falls and stability": {
-        "Top-speed fall fraction (keep <= 0.12)": ["Multiline", [r"Curriculum/twofold/hi_falls$"]],
+    "2. Stability": {
+        "Top-speed fall fraction (lower is better)": ["Multiline", [r"Curriculum/twofold/hi_falls$"]],
         "Episode length (700 = no falls)": ["Multiline", [r"Train/mean_episode_length$"]],
-        "Falls vs time-outs per iteration": [
-            "Multiline", [r"Episode_Termination/fell_over$", r"Episode_Termination/time_out$"]],
+        "Stance width penalty (0 = legs kept apart)": ["Multiline", [r"Episode_Reward/stance_width$"]],
     },
-    "3. Tracking": {
-        "Top-speed error (m/s)": ["Multiline", [r"Curriculum/twofold/hi_err$"]],
-        "Velocity error xy (m/s)": ["Multiline", [r"Metrics/twist/error_vel_xy$"]],
-        "Slow-command error and standing drift (m/s)": [
-            "Multiline", [r"Curriculum/twofold/lo_err$", r"Curriculum/twofold/stand_speed$"]],
-    },
-    "4. Skating": {
-        "Stance-leg push (rises once wheels hit their limit)": ["Multiline", [r"Episode_Reward/stance_leg_push$"]],
-        "Leg utility swing / neighbour swing": [
-            "Multiline", [r"Episode_Reward/leg_utility_swing$", r"Episode_Reward/neighbor_swing$",
-                          r"Episode_Reward/diagonal_stroke$"]],
-        "Touchdown slip / stride air time": [
-            "Multiline", [r"Episode_Reward/touchdown_slip$", r"Episode_Reward/stride_air_time$"]],
-        "Skate-practice lane: actual forward speed (m/s; > 3.44 = beyond rolling)": [
-            "Multiline", [r"Curriculum/twofold/skate_vx$"]],
-    },
-    "5. Efficiency and training health": {
+    "3. Efficiency and training health": {
+        "Cost of transport term (closer to 0 = cheaper)": ["Multiline", [r"Episode_Reward/cost_of_transport$"]],
         "Mean reward": ["Multiline", [r"Train/mean_reward$"]],
-        "Cost of transport term": ["Multiline", [r"Episode_Reward/cost_of_transport$"]],
-        "Action noise (should fall slowly)": ["Multiline", [r"Policy/mean_std$"]],
-        "Value loss": ["Multiline", [r"Loss/value$"]],
+        "Action noise (should stay flat or fall)": ["Multiline", [r"Policy/mean_std$"]],
+    },
+    "4. Gait": {
+        "Speed above rolling (dense speed reward)": ["Multiline", [r"Episode_Reward/speed_beyond_rolling$"]],
+        "Leg strokes: stride air time / diagonal stroke / stance push": [
+            "Multiline", [r"Episode_Reward/stride_air_time$", r"Episode_Reward/diagonal_stroke$",
+                          r"Episode_Reward/stance_leg_push$"]],
     },
 }
 

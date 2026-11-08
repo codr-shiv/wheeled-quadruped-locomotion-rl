@@ -397,6 +397,24 @@ def apply_skate(cfg: ManagerBasedRlEnvCfg, sk: SkateCfg, fx: CommonFixesCfg) -> 
             weight=sk.w_speed_beyond_rolling,
             params={"command_name": "twist", "v_roll": sk.v_roll},
         )
+    if sk.lateral_yaw:
+        if "track_lin_vel_y" in R:
+            R["track_lin_vel_y"].weight = sk.w_track_y
+            _set_params(cfg, "track_lin_vel_y", std_min=sk.y_std_min, std_max=sk.y_std_max)
+        if "track_lin_vel_y_lin" in R:
+            R["track_lin_vel_y_lin"].weight = sk.w_track_y_lin
+        if "track_ang_vel_z" in R:
+            R["track_ang_vel_z"].weight = sk.w_track_yaw
+            _set_params(cfg, "track_ang_vel_z", std_min=sk.yaw_std_min, std_max=sk.yaw_std_max)
+        if "track_ang_vel_z_lin" in R:
+            R["track_ang_vel_z_lin"].weight = sk.w_track_yaw_lin
+        _set_params(cfg, "wheel_air_dwell", relax_max=sk.air_dwell_agility_relax, vy_ref=sk.air_dwell_vy_ref)
+    if sk.low_speed_precision:
+        R["low_speed_precision"] = RewardTermCfg(
+            func=skr.low_speed_precision,
+            weight=sk.w_low_speed_precision,
+            params={"command_name": "twist", "sigma": sk.low_speed_sigma, "max_cmd": sk.low_speed_max_cmd},
+        )
     if sk.alive_bonus:
         R["alive"] = RewardTermCfg(func=envs_mdp.is_alive, weight=sk.w_alive, params={})
     if sk.filtered_tracking:
@@ -449,6 +467,7 @@ def dhav1w_highspeed_twofold_skate_env_cfg(
         tf.rho_healthy_fall_frac = sk.rho_healthy_fall_frac
     tf.max_fall_frac_fast = sk.max_fall_frac_fast
     tf.skate_frac = sk.skate_frac
+    tf.turn_frac = sk.turn_lane_frac if sk.lateral_yaw else 0.0
     tf.skate_vx_range = sk.skate_vx_range
     cfg = dhav1w_highspeed_twofold_env_cfg(play=play, tf=tf, fx=fx)
     apply_skate(cfg, sk, fx)

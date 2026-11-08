@@ -9,6 +9,7 @@ writes to <tb_logdir>/_speedprobe at step <iteration>:
 
   Speed/top_speed      fastest mean forward speed over rollouts that did not fall
   Speed/median_speed   median mean forward speed over the same rollouts
+  Speed/mean_speed     average of the mean forward speeds over the same rollouts
   Speed/vx_at_cmd_<N>  mean forward speed reached at command N m/s
   Speed/wheel_peak_at_top  peak wheel speed (rad/s) in the top-speed rollout
                        (body > 3.44 m/s with wheels <= ~40 rad/s means the legs
@@ -55,8 +56,9 @@ def probe(ckpt: str) -> dict:
         res["top_speed"], res["wheel_peak_at_top"], res["top_cmd"] = top
         vs = sorted(v for v, _, _ in ok)
         res["median_speed"] = vs[len(vs) // 2] if len(vs) % 2 else 0.5 * (vs[len(vs) // 2 - 1] + vs[len(vs) // 2])
+        res["mean_speed"] = sum(vs) / len(vs)
     else:
-        res["top_speed"] = res["median_speed"] = res["wheel_peak_at_top"] = float("nan")
+        res["top_speed"] = res["median_speed"] = res["mean_speed"] = res["wheel_peak_at_top"] = float("nan")
         res["top_cmd"] = float("nan")
     return res
 
@@ -72,6 +74,7 @@ def main() -> int:
     w = SummaryWriter(os.path.join(logdir, "_speedprobe"))
     w.add_scalar("Speed/top_speed", res["top_speed"], it)
     w.add_scalar("Speed/median_speed", res["median_speed"], it)
+    w.add_scalar("Speed/mean_speed", res["mean_speed"], it)
     w.add_scalar("Speed/wheel_peak_at_top", res["wheel_peak_at_top"], it)
     for c, v in res["per_cmd"].items():
         w.add_scalar(f"Speed/vx_at_cmd_{c:g}", v, it)

@@ -138,6 +138,25 @@ class TwoFoldVelocityCommand(XTerraVelocityCommand):
             self.probe_axis[ids] = 0
             self.is_lowspeed_env[ids] = False
             self.is_atcap_env[ids] = False
+        # Turn lane: pure lateral (slow forward, +-y) or pure yaw (0-2 m/s
+        # forward, +-wz) targets at 30-100 % of the current y / yaw cap. These
+        # are certified (they feed the y / yaw gates), unlike skate envs.
+        turn = ~standing & ~dash & ~skate & (torch.rand(n, device=dev) < tf.turn_frac)
+        if turn.any():
+            k = int(turn.sum())
+            _, cap_y, cap_yaw = self._caps()
+            lateral = torch.rand(k, device=dev) < 0.5
+            sign = torch.where(torch.rand(k, device=dev) < 0.5, -1.0, 1.0)
+            mag = 0.3 + 0.7 * torch.rand(k, device=dev)
+            t = torch.zeros(k, 3, device=dev)
+            t[:, 0] = torch.where(lateral, 0.5 * torch.rand(k, device=dev), 2.0 * torch.rand(k, device=dev))
+            t[:, 1] = torch.where(lateral, sign * mag * cap_y, torch.zeros(k, device=dev))
+            t[:, 2] = torch.where(lateral, torch.zeros(k, device=dev), sign * mag * cap_yaw)
+            tgt[turn] = t
+            ids = env_ids[turn]
+            self.is_probe_env[ids] = False
+            self.is_lowspeed_env[ids] = False
+            self.is_atcap_env[ids] = False
         self.target[env_ids] = tgt
         self.is_dash[env_ids] = dash
 

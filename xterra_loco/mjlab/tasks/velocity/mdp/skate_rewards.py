@@ -516,3 +516,25 @@ def speed_beyond_rolling(
     span = (cmd - v_roll).clamp(min=1e-3)
     r = torch.clamp((vx - v_roll) / span, min=0.0, max=1.0)
     return torch.where(cmd > v_roll + 0.2, r, torch.zeros_like(r))
+
+
+def low_speed_precision(
+    env: "ManagerBasedRlEnv",
+    command_name: str,
+    sigma: float = 0.15,
+    min_cmd: float = 0.1,
+    max_cmd: float = 3.0,
+    asset_cfg: SceneEntityCfg = SceneEntityCfg("robot"),
+) -> torch.Tensor:
+    """``exp(-(|e_xy|/sigma)^2)`` for command speeds in (min_cmd, max_cmd], else 0.
+
+    The main tracking kernels widen with the command (std = 0.4 |cmd|), so a
+    0.14 m/s shortfall at 1 m/s still earned ~0.9 of the reward; run 4's best
+    was 14 % slow at 1-3 m/s. A fixed narrow kernel pays for exact slow tracking.
+    """
+    asset: Entity = env.scene[asset_cfg.name]
+    cmd = env.command_manager.get_command(command_name)[:, :2]
+    e = torch.norm(cmd - asset.data.root_link_lin_vel_b[:, :2], dim=1)
+    c = torch.norm(cmd, dim=1)
+    on = ((c > min_cmd) & (c <= max_cmd)).float()
+    return torch.exp(-((e / sigma) ** 2)) * on

@@ -271,6 +271,23 @@ class StanceAndSpeedTest(unittest.TestCase):
         self.assertAlmostEqual(skr.speed_beyond_rolling(env, "twist").item(), 1.0, places=5)
 
 
+class LowSpeedPrecisionTest(unittest.TestCase):
+    def test_kernel_and_band(self):
+        env = make_env(n=1)
+        d = env.scene["robot"].data
+        d.root_link_lin_vel_b = torch.zeros(1, 3)
+        env.cmd[0, 0] = 1.0
+        d.root_link_lin_vel_b[0, 0] = 1.0  # exact
+        self.assertAlmostEqual(skr.low_speed_precision(env, "twist").item(), 1.0, places=5)
+        d.root_link_lin_vel_b[0, 0] = 0.86  # 14 % slow, as measured: much less credit
+        self.assertAlmostEqual(skr.low_speed_precision(env, "twist").item(), math.exp(-((0.14 / 0.15) ** 2)), places=4)
+        env.cmd[0, 0] = 4.0  # above the band: off
+        d.root_link_lin_vel_b[0, 0] = 4.0
+        self.assertEqual(skr.low_speed_precision(env, "twist").item(), 0.0)
+        env.cmd[0, 0] = 0.0  # standing: off (stand_still terms handle it)
+        self.assertEqual(skr.low_speed_precision(env, "twist").item(), 0.0)
+
+
 class PositionTest(unittest.TestCase):
     def _step(self, env):
         env.common_step_counter += 1
