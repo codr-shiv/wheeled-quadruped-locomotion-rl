@@ -39,3 +39,14 @@ register_mjlab_task(
     rl_cfg=dhav1w_phase1_ppo_runner_cfg(),
     runner_cls=Dhav1wVelocityRunner,
 )
+
+# Stride-roll (Stride-Roll Implementation Plan, Server 1 line): wheel-cap ladder, flat ground.
+from .stride_env_cfg import dhav1w_stride_roll_env_cfg  # noqa: E402
+
+register_mjlab_task(
+    task_id="xTerra-Mjlab-Velocity-HighSpeed-Dhav1w-StrideRoll",
+    env_cfg=dhav1w_stride_roll_env_cfg(),
+    play_env_cfg=dhav1w_stride_roll_env_cfg(play=True),
+    rl_cfg=dhav1w_phase1_ppo_runner_cfg(),
+    runner_cls=Dhav1wVelocityRunner,
+)

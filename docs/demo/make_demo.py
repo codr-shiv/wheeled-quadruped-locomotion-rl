@@ -125,7 +125,9 @@ def _trace_metrics(trace: Path, settle: float, res: dict) -> None:
     z = np.array([float(r["base_z"]) for r in rows])
     v = np.array([float(r["vfwd_body"]) for r in rows])
     pitch = np.array([float(r["pitch_deg"]) for r in rows])
+    wheel = np.array([float(r["mean_wheel_speed"]) for r in rows])  # mean |wheel joint speed|
     late = t >= settle
+    res["wheel_rim_mean"] = float(wheel[late].mean() * 0.086)  # wheel ground speed if not slipping
     res["vx_mean"] = float(v[late].mean())
     res["height_min"] = float(z.min())
     res["height_mean"] = float(z[late].mean())
