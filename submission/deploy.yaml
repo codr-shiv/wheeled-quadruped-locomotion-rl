@@ -245,14 +245,14 @@ actuator:
   - 45.0
 observations:
 - name: velocity_commands
-  func: generated_commands
+  func: nan_safe_generated_commands
   clip:
   - -100.0
   - 100.0
   params:
     command_name: twist
 - name: base_ang_vel
-  func: builtin_sensor
+  func: nan_safe_builtin_sensor
   scale: 0.25
   clip:
   - -100.0
@@ -264,7 +264,7 @@ observations:
   params:
     sensor_name: robot/imu_ang_vel
 - name: projected_gravity
-  func: projected_gravity
+  func: nan_safe_projected_gravity
   clip:
   - -100.0
   - 100.0
@@ -273,7 +273,7 @@ observations:
     n_min: -0.05
     n_max: 0.05
 - name: joint_pos_rel
-  func: joint_pos_rel_without_wheel
+  func: nan_safe_joint_pos_rel_without_wheel
   clip:
   - -100.0
   - 100.0
@@ -284,7 +284,7 @@ observations:
   params:
     biased: true
 - name: joint_vel_rel
-  func: joint_vel_rel
+  func: nan_safe_joint_vel_rel
   scale: 0.05
   clip:
   - -100.0
@@ -294,12 +294,12 @@ observations:
     n_min: -0.5
     n_max: 0.5
 - name: last_action
-  func: last_action
+  func: nan_safe_last_action
   clip:
   - -100.0
   - 100.0
 - name: pose_commands
-  func: generated_commands
+  func: nan_safe_generated_commands
   clip:
   - -100.0
   - 100.0
@@ -327,11 +327,11 @@ pose_command:
   - 0.2
 twist_command:
   lin_vel_x:
-  - -1.0
-  - 0.5
+  - -2.0
+  - 7.000000000000001
   lin_vel_y:
-  - -0.5
-  - 0.5
+  - -1.0
+  - 1.0
   ang_vel_z:
   - -0.5
   - 0.5

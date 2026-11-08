@@ -1,20 +1,20 @@
 seed: 42
 num_steps_per_env: 24
-max_iterations: 1200
+max_iterations: 3100
 obs_groups:
   actor: !!python/tuple
   - actor
   critic: !!python/tuple
   - critic
 save_interval: 100
-experiment_name: e2e
-run_name: warm200
+experiment_name: mjlab/overnight
+run_name: skate_v13_stroke
 logger: tensorboard
 wandb_project: mjlab
 wandb_tags: !!python/tuple []
 resume: true
-load_run: .*warm200
-load_checkpoint: model_.*.pt
+load_run: 2026-11-08_18-15-38_skate_v12_thrust
+load_checkpoint: model_8000.pt
 clip_actions: 100.0
 upload_model: true
 class_name: OnPolicyRunner
@@ -32,11 +32,11 @@ actor:
     std_type: scalar
     std_range: !!python/tuple
     - 1.0e-06
-    - 4.0
-  rnn_type: null
-  rnn_hidden_dim: 256
+    - 2.0
+  rnn_type: lstm
+  rnn_hidden_dim: 128
   rnn_num_layers: 1
-  class_name: MLPModel
+  class_name: xterra_loco.mjlab.rl.window_rnn:WindowRNNModel
 critic:
   hidden_dims: !!python/tuple
   - 512
@@ -57,7 +57,7 @@ algorithm:
   schedule: adaptive
   gamma: 0.99
   lam: 0.95
-  entropy_coef: 0.01
+  entropy_coef: 0.0025
   desired_kl: 0.01
   max_grad_norm: 1.0
   value_loss_coef: 1.0
