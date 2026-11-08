@@ -493,6 +493,11 @@ def apply_skate(cfg: ManagerBasedRlEnvCfg, sk: SkateCfg, fx: CommonFixesCfg) -> 
     for name in ("action_rate", "smoothness", "wheel_action_rate", "wheel_action_smoothness"):
         if name in R:
             R[name].weight *= sk.smoothness_scale
+    for name, fn in (("action_rate", skr.action_rate_speed_relaxed), ("smoothness", skr.smoothness_speed_relaxed)):
+        if name in R and sk.action_relax > 0.0:
+            R[name].func = fn
+            R[name].params = {**R[name].params, "command_name": "twist", "relax": sk.action_relax,
+                              "ramp": sk.action_relax_ramp}
     if sk.ang_vel_xy_speed_scale and "ang_vel_xy" in R:
         r = R["ang_vel_xy"]
         r.func = skr.ang_vel_xy_speed_scaled

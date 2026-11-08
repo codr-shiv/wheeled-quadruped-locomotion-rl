@@ -830,3 +830,28 @@ def coordinated_stroke(
     def ramp(x, r):
         return torch.clamp((x - r[0]) / max(r[1] - r[0], 1e-6), min=0.0, max=1.0)
     return per_contact * ramp(c, cmd_ramp) * ramp(vx, body_ramp)
+
+
+def _action_relax(env: "ManagerBasedRlEnv", command_name: str, relax: float, ramp: tuple[float, float]) -> torch.Tensor:
+    c = env.command_manager.get_command(command_name)[:, 0]
+    r = torch.clamp((c - ramp[0]) / max(ramp[1] - ramp[0], 1e-6), min=0.0, max=1.0)
+    return 1.0 - relax * r
+
+
+def action_rate_speed_relaxed(env, action_term_names, command_name: str, relax: float, ramp: tuple[float, float]) -> torch.Tensor:
+    """``action_rate_l2_term`` eased at high forward commands (run 13).
+
+    A faster stroke needs faster leg targets; at full price the smoothness terms
+    charge for exactly that. Commands below ``ramp[0]`` keep the full penalty, so
+    ordinary driving stays as smooth as before.
+    """
+    from . import rewards as _xr
+
+    return _xr.action_rate_l2_term(env, action_term_names) * _action_relax(env, command_name, relax, ramp)
+
+
+def smoothness_speed_relaxed(env, action_term_names, command_name: str, relax: float, ramp: tuple[float, float]) -> torch.Tensor:
+    """``smoothness_term`` eased at high forward commands (run 13)."""
+    from . import rewards as _xr
+
+    return _xr.smoothness_term(env, action_term_names) * _action_relax(env, command_name, relax, ramp)

@@ -400,6 +400,14 @@ class CoordinatedStrokeTest(unittest.TestCase):
         self.assertEqual(f(), 0.0)
 
 
+class ActionRelaxTest(unittest.TestCase):
+    def test_scale(self):
+        env = make_env(n=4)
+        env.cmd[:, 0] = torch.tensor([2.0, 4.0, 4.75, 6.0])
+        r = skr._action_relax(env, "twist", 0.6, (4.0, 5.5))
+        self.assertTrue(torch.allclose(r, torch.tensor([1.0, 1.0, 0.7, 0.4]), atol=1e-5))
+
+
 class HeadingHoldTest(unittest.TestCase):
     def test_uncommanded_drift_charged_commanded_turn_free(self):
         env = make_env(n=2)

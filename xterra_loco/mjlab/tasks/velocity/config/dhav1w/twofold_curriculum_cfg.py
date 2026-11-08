@@ -383,6 +383,10 @@ class SkateCfg:
     # iterations); the entropy fix is in rl_cfg.dhav1w_skate_ppo_runner_cfg.
     # 0.75 keeps part of the cut while restoring some pressure against jitter.
     smoothness_scale: float = 0.75
+    # Run 13: leg action_rate/smoothness eased at high forward commands, so a faster
+    # stroke is not charged at full price. Below action_relax_ramp[0] nothing changes.
+    action_relax: float = 0.6
+    action_relax_ramp: tuple[float, float] = (4.0, 5.5)
 
     # ---- alive bonus (both PPO skating papers: SKATER 0.15, AMP skating 0.5) --
     # Run 1 ended with a negative mean reward per step; then ending an episode
@@ -478,7 +482,7 @@ class SkateCfg:
     # cancels earns nothing. The joint-stop and calf-overspeed penalties still
     # steer the work from the knee to the thigh.
     coordinated_stroke: bool = True
-    w_coordinated_stroke: float = 1.5  # run 12: 0.6 -> 1.5, and the term now pays (see skate_rewards)
+    w_coordinated_stroke: float = 2.5  # run 12: 0.6 -> 1.5, and the term now pays; run 13: 2.5
     coord_v_max: float = 3.5  # m/s of rearward hub sweep that saturates the term
     coord_sigma_z: float = 0.8  # run 12: 0.3 -> 0.8 (measured 0.5 m/s RMS left the term at ~0)
     coord_ramp: tuple[float, float] = (3.4, 4.0)

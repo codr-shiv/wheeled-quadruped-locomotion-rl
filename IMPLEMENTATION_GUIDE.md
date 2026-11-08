@@ -1,6 +1,6 @@
 # DHAV-Hy High-Speed Locomotion: Implementation Guide
 
-**Branch:** `test/2_fold/skater` · **Team:** 8914 · **Written:** 8 November 2026 · **Updated for run 12**
+**Branch:** `test/2_fold/skater` · **Team:** 8914 · **Written:** 8 November 2026 · **Updated for run 13**
 
 This guide is kept up to date as training moves on. Rebuild the PDF from the Markdown source with `scripts/build_guide_pdf.sh`.
 
@@ -740,6 +740,16 @@ Sweeping the hub backward lets the body travel faster than the wheel rolls: body
 
 - **Setup:** resumed from run 11's iteration 7,600, to 11,100.
 - **Judged against run 11 at 7,600:** max 5.23 m/s, sideways 0.41, turning 0.27, drift 3.3 m in one test.
+- **Result to 8,034:** top speed 5.24 → 5.26 → 5.32 → 5.28 m/s (best at 7,900). Commands 1–5 m/s at 8,000: 0.91, 1.79, 2.85, 3.86, 4.75. Sideways 0.44, turning 0.27. Sideways drift in the 6 m/s test: 4.0, 2.2, 4.8, then 11.7 m, down from 9–22 m before. `coordinated_stroke` rose from about 0.01 to 0.13 per episode.
+
+### Run 13: a faster stroke
+
+Two things were still holding the stroke back:
+- **The stroke reward was still small** (0.13 per episode, against 0.59 for `speed_beyond_rolling`). Its weight goes 1.5 → 2.5.
+- **The smoothness penalties charge for fast leg motion.** `action_rate` (−0.36) and `smoothness` (−0.27) were among the largest penalties, and a faster stroke needs faster leg targets. They are now eased at high forward commands: full price below 4 m/s, sliding down to 40 % of the price at 5.5 m/s and above. Wheel smoothness terms and everything below 4 m/s are unchanged, so ordinary driving stays as smooth as before.
+
+- **Setup:** resumed from run 12's iteration 8,000 (balanced best), to 11,100.
+- **Judged against run 12 at 8,000:** max 5.28 m/s (5.32 at 7,900), sideways 0.44, turning 0.27.
 
 ### Lessons learned
 
