@@ -48,7 +48,10 @@ def _deploy_for(ckpt: str) -> str:
     folder = os.path.dirname(ckpt)
     m = re.search(r"model_(\d+)\.pt$", ckpt)
     pinned = os.path.join(folder, "params", f"deploy_model_{m.group(1)}.yaml") if m else ""
-    return pinned if pinned and os.path.exists(pinned) else os.path.join(folder, "params", "deploy.yaml")
+    if pinned and os.path.exists(pinned):
+        return pinned
+    params = os.path.join(folder, "params", "deploy.yaml")
+    return params if os.path.exists(params) else os.path.join(folder, "deploy.yaml")  # next to an export
 
 
 def probe(ckpt: str, vx: float, duration: float = 10.0, transient: float = 3.0) -> dict:
