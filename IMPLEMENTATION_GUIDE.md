@@ -565,6 +565,16 @@ We ran MLP, GRU and LSTM actors for 300 iterations each from the same start (sec
   - CoT eased per robot by its own forward command: full price up to 3.5 m/s, ×0.3 at 4.5 m/s and above;
   - `speed_beyond_rolling` 1.0 → 2.0.
 - **Judged against run 5** at every check: sideways and turning at 0.5, measured max speed, falls.
+- **Results so far (iterations 6,400–6,800):**
+
+  | Iteration | Max speed | Median | Sideways at 0.5 m/s | Turning at 0.5 rad/s | Top-speed falls |
+  |---|---|---|---|---|---|
+  | run 5's best, 6,400 | 4.80 | 2.91 | 0.00 | 0.24 | 3.4 % |
+  | 6,500 | 4.89 | 2.96 | 0.00 | 0.23 | 2.3 % |
+  | 6,700 | **4.92** | 2.93 | 0.00 | **0.37** | 3.4 % |
+  | 6,800 | 4.86 | 2.88 | **0.39** | 0.34 | 3.2 % |
+
+  **Sidestepping appeared at iteration 6,800** (0.39 m/s on a 0.5 m/s pure-sideways command; every earlier run measured 0.00), 400 iterations after the sidestep penalties were relaxed. In training the sideways error had been falling slowly before that (0.41 → 0.37). Max speed rose above run 5's best, and turning improved, so relaxing the leg penalties under turning commands also helped turning.
 
 ### Lessons learned
 
