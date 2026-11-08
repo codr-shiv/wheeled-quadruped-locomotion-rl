@@ -376,22 +376,27 @@ class Run9Test(unittest.TestCase):
 
 
 class CoordinatedStrokeTest(unittest.TestCase):
-    def test_pays_real_flat_sweep_only(self):
+    def test_pays_real_flat_sweep_past_rolling(self):
         env = make_env(n=1)
         d = env.scene["robot"].data
-        d.joint_vel = torch.zeros(1, 16)
-        d.joint_vel[0, [3, 7, 11, 15]] = 40.0  # wheels at their limit
         env.cmd[0, 0] = 6.0
-        f = lambda: skr.coordinated_stroke(env, "wheels", ASSET, WHEELS, "twist", v_max=3.5, sigma_z=0.3).item()
-        d.site_lin_vel_w[0, 0, 0] = -2.0  # FL hub sweeping back flat at 2 m/s
+        d.root_link_lin_vel_b[0, 0] = 5.0
+        f = lambda: skr.coordinated_stroke(env, "wheels", ASSET, "twist", v_max=3.5, sigma_z=0.8).item()
+        d.site_lin_vel_w[0, 0, 0] = -2.0  # FL hub sweeping back flat at 2 m/s, all wheels down
         self.assertAlmostEqual(f(), 2.0 / 3.5 / 4.0, places=5)
-        d.site_lin_vel_w[0, 0, 2] = 0.3  # same sweep while the hub rises at 0.3 m/s
-        self.assertAlmostEqual(f(), 2.0 / 3.5 / 4.0 * math.exp(-1.0), places=5)
+        air = env.scene["wheels"].data.current_air_time
+        air[0, 1:] = 0.1  # only FL grounded: averaged over grounded wheels, full pay
+        self.assertAlmostEqual(f(), 2.0 / 3.5, places=5)
+        d.site_lin_vel_w[0, 0, 2] = 0.8  # same sweep while the hub rises
+        self.assertAlmostEqual(f(), 2.0 / 3.5 * math.exp(-1.0), places=5)
         d.site_lin_vel_w[0, 0, 2] = 0.0
         d.site_lin_vel_w[0, 0, 0] = 0.0  # thigh and knee cancel: hub still -> nothing
         self.assertEqual(f(), 0.0)
         d.site_lin_vel_w[0, 0, 0] = -2.0
-        d.joint_vel[0, [3, 7, 11, 15]] = 20.0  # slow wheel: could be braking -> nothing
+        d.root_link_lin_vel_b[0, 0] = 2.5  # below rolling speed: could be the wheel braking
+        self.assertEqual(f(), 0.0)
+        d.root_link_lin_vel_b[0, 0] = 5.0
+        air[0, 0] = 0.1  # all airborne: nothing, no crash
         self.assertEqual(f(), 0.0)
 
 

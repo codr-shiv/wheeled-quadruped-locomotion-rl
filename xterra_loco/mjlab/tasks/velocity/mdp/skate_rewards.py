@@ -250,7 +250,9 @@ def _position_error(env: "ManagerBasedRlEnv", command_name: str, asset_cfg: Scen
     e = st["e"] if st is not None and st["e"].shape[0] == env.num_envs else torch.zeros(env.num_envs, 2, device=env.device)
     asset: Entity = env.scene[asset_cfg.name]
     cmd = env.command_manager.get_command(command_name)
-    yaw = asset.data.heading_w
+    # Run 12: along the reference heading, not the current one. With the current
+    # heading the goal turned with the robot, so slow heading drift cost nothing.
+    yaw = _heading_ref(env, command_name, asset_cfg)
     c, s = torch.cos(yaw), torch.sin(yaw)
     cmd_w = torch.stack((c * cmd[:, 0] - s * cmd[:, 1], s * cmd[:, 0] + c * cmd[:, 1]), dim=1)
     v_w = asset.data.root_link_lin_vel_w[:, :2]
@@ -699,6 +701,25 @@ def joint_speed_over_no_load(
     return torch.sum(torch.clamp(dq / no_load_speed - frac, min=0.0), dim=1)
 
 
+def _heading_ref(env: "ManagerBasedRlEnv", command_name: str, asset_cfg: SceneEntityCfg) -> torch.Tensor:
+    """Heading each robot should have: segment-start heading + integrated commanded yaw rate.
+
+    Updated once per step and shared by heading_hold and the position goal.
+    """
+    asset: Entity = env.scene[asset_cfg.name]
+    cmd = env.command_manager.get_command(command_name)
+    yaw = asset.data.heading_w
+    step = int(getattr(env, "common_step_counter", 0))
+    st = getattr(env, "_xt_heading_ref", None)
+    if st is None or st["ref"].shape[0] != env.num_envs:
+        st = {"ref": yaw.clone(), "step": -1}
+    if st["step"] != step:
+        reset = _segment_changed(env, command_name, "_xt_heading_ref_counter") | (env.episode_length_buf <= 1)
+        st = {"ref": torch.where(reset, yaw, st["ref"] + cmd[:, 2] * env.step_dt), "step": step}
+        env._xt_heading_ref = st
+    return st["ref"]
+
+
 def heading_hold(
     env: "ManagerBasedRlEnv",
     command_name: str,
@@ -720,16 +741,8 @@ def heading_hold(
     asset: Entity = env.scene[asset_cfg.name]
     cmd = env.command_manager.get_command(command_name)
     yaw = asset.data.heading_w
-    step = int(getattr(env, "common_step_counter", 0))
-    st = getattr(env, "_xt_heading_ref", None)
-    if st is None or st["ref"].shape[0] != env.num_envs:
-        st = {"ref": yaw.clone(), "step": -1}
-    if st["step"] != step:
-        reset = _segment_changed(env, command_name, "_xt_heading_ref_counter") | (env.episode_length_buf <= 1)
-        ref = torch.where(reset, yaw, st["ref"] + cmd[:, 2] * env.step_dt)
-        st = {"ref": ref, "step": step}
-        env._xt_heading_ref = st
-    err = torch.remainder(yaw - st["ref"] + math.pi, 2.0 * math.pi) - math.pi
+    ref = _heading_ref(env, command_name, asset_cfg)
+    err = torch.remainder(yaw - ref + math.pi, 2.0 * math.pi) - math.pi
     lo, hi = ramp
     scale = torch.clamp((cmd[:, 0] - lo) / max(hi - lo, 1e-6), min=0.0, max=1.0)
     return torch.clamp(err.abs(), max=clip) * scale
@@ -784,36 +797,36 @@ def coordinated_stroke(
     env: "ManagerBasedRlEnv",
     sensor_name: str,
     asset_cfg: SceneEntityCfg,
-    wheel_cfg: SceneEntityCfg,
     command_name: str,
-    w_lo: float = 34.0,
-    w_hi: float = 40.0,
     v_max: float = 3.5,
-    sigma_z: float = 0.3,
+    sigma_z: float = 0.8,
     cmd_ramp: tuple[float, float] = (3.4, 4.0),
+    body_ramp: tuple[float, float] = (3.2, 3.8),
 ) -> torch.Tensor:
-    """Mean over legs of a FLAT rearward hub sweep on a grounded wheel at its limit.
+    """Mean over GROUNDED wheels of a flat rearward hub sweep, past rolling speed.
 
-    Per leg: ``clamp(-v_x, 0, v_max)/v_max * exp(-(v_z/sigma_z)^2)``, where
-    ``v`` is the axle velocity relative to the body produced by the joints alone
-    (thigh + knee + hip together; the body's own rotation removed). Only the
-    hub's REAL motion counts, so the thigh and knee have to work together: a
-    thigh swing that the knee cancels earns nothing, and a sweep that moves the
-    hub up or down (body bob, wheel leaving the ground) is discounted.
+    Per grounded leg: ``clamp(-v_x, 0, v_max)/v_max * exp(-(v_z/sigma_z)^2)``,
+    where ``v`` is the axle velocity relative to the body produced by the joints
+    alone (the body's own rotation removed). Only the hub's REAL motion counts,
+    so the thigh and knee have to work together.
 
-    Replaces ``thigh_stroke`` (run 9), which paid the thigh's share alone: at a
-    6 m/s command the front thighs swept the hub back at 2.3-2.8 m/s while the
-    knees pushed it forward at 0.4-0.7 m/s for 57-74 % of stance, and the hub
-    moved vertically at 0.47 m/s RMS during stance. Same wheel-speed gate as
-    stance_leg_push, so the sweep is propulsion and not the wheel braking.
+    Run 12 rework. A rolling wheel only passes on the torque its motor makes, and
+    that torque is ``14 (1 - w/45)`` minus losses: about 0 N.m net at 40 rad/s,
+    1.7 at 35, 3.5 at 30. Sweeping the hub back lets the body outrun the wheel, so
+    a bigger sweep means a slower wheel and MORE thrust. The earlier 34-40 rad/s
+    wheel gate paid 17 % at 35 rad/s and nothing below 34 -- it punished exactly
+    that, and with sigma_z 0.3 (measured 0.5 m/s RMS) the term was ~0. The gate is
+    now on the body: above rolling speed the sweep cannot be the wheel braking.
+    Averaged over grounded wheels so it pays the quality of each contact.
     """
     v = _axle_vel_rel_b(env, asset_cfg)
     push = torch.clamp(-v[..., 0], min=0.0, max=v_max) / v_max
     flat = torch.exp(-((v[..., 2] / sigma_z) ** 2))
     grounded = (~_airborne(env, sensor_name)).float()
-    w = env.scene[wheel_cfg.name].data.joint_vel[:, wheel_cfg.joint_ids].abs()
-    gate = torch.clamp((w - w_lo) / max(w_hi - w_lo, 1e-6), min=0.0, max=1.0)
-    lo, hi = cmd_ramp
+    per_contact = (push * flat * grounded).sum(dim=1) / grounded.sum(dim=1).clamp(min=1.0)
+    asset: Entity = env.scene[asset_cfg.name]
     c = env.command_manager.get_command(command_name)[:, 0]
-    scale = torch.clamp((c - lo) / max(hi - lo, 1e-6), min=0.0, max=1.0)
-    return (push * flat * grounded * gate).mean(dim=1) * scale
+    vx = asset.data.root_link_lin_vel_b[:, 0]
+    def ramp(x, r):
+        return torch.clamp((x - r[0]) / max(r[1] - r[0], 1e-6), min=0.0, max=1.0)
+    return per_contact * ramp(c, cmd_ramp) * ramp(vx, body_ramp)

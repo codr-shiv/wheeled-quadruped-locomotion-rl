@@ -1,6 +1,6 @@
 # DHAV-Hy High-Speed Locomotion: Implementation Guide
 
-**Branch:** `test/2_fold/skater` · **Team:** 8914 · **Written:** 8 November 2026 · **Updated for run 11**
+**Branch:** `test/2_fold/skater` · **Team:** 8914 · **Written:** 8 November 2026 · **Updated for run 12**
 
 This guide is kept up to date as training moves on. Rebuild the PDF from the Markdown source with `scripts/build_guide_pdf.sh`.
 
@@ -718,6 +718,28 @@ Top speed should not suffer: going faster at a high command also gets closer to 
 
 - **Setup:** resumed from run 10b's iteration 7,300 (speed cap 5.8, gate 12 %), to 14,000.
 - **Judged against run 10b at 7,300** (the table above, plus max 5.12 m/s, sideways 0.48, turning 0.27).
+- **Result:** accuracy-first worked and did not cost speed. At 7,600: 5.23 m/s max, commands 1–5 m/s reached 0.89, 1.85, 2.73, 3.78, 4.60, and calf time near its stop fell to 3 %. Sideways 0.41, turning 0.27.
+
+### Run 12: pay for thrust, and hold the line
+
+**Why the stroke reward was not working.** A wheel on the ground can only pass on the torque its motor makes. The motor's torque falls with speed, and losses eat the rest:
+
+| Wheel speed | Net torque | Forward force per wheel |
+|---|---|---|
+| 40 rad/s | about 0 N·m | about 0 N |
+| 35 rad/s | 1.7 N·m | 20 N |
+| 30 rad/s | 3.5 N·m | 40 N |
+
+Sweeping the hub backward lets the body travel faster than the wheel rolls: body speed = wheel rolling speed + hub sweep. So a bigger sweep means a *slower* wheel and *more* thrust. A sweep works like a gearbox. At a 6 m/s command the wheels on the ground ran at 35–39 rad/s. But `coordinated_stroke` only paid when the wheel was at 34–40 rad/s (17 % at 35, nothing below 34), and it cut the pay hard for hub bobbing (limit 0.3 m/s, measured 0.5). It was paying almost nothing, and it punished the very thing that produces thrust.
+
+**Changes:**
+- `coordinated_stroke`: the wheel-speed condition is gone. It now pays only when the *body* is past rolling speed (3.2–3.8 m/s), because then a backward hub sweep cannot be the wheel braking. Bob tolerance 0.3 → 0.8 m/s, weight 0.6 → 1.5, and it is averaged over the wheels on the ground, so it scores the quality of each contact.
+- **Drift:** `heading_hold` −1 → −2.5. The position goal is now measured along the *reference* heading (segment start plus commanded turning). Before, the goal turned with the robot, so drift cost nothing; now sideways drift is a position error.
+- **Speed gate** 12 % → 14 %, so the cap cannot stall at 5.8.
+- **Models:** `best_balanced/` is a second saved best, scored on top speed, command accuracy, sideways and turning together, with top-speed falls at most 8 %. `best_measured/` still ranks by top speed only. Older intermediate checkpoints were removed; every run keeps its best.
+
+- **Setup:** resumed from run 11's iteration 7,600, to 11,100.
+- **Judged against run 11 at 7,600:** max 5.23 m/s, sideways 0.41, turning 0.27, drift 3.3 m in one test.
 
 ### Lessons learned
 

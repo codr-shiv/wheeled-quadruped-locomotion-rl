@@ -359,10 +359,9 @@ def apply_skate(cfg: ManagerBasedRlEnvCfg, sk: SkateCfg, fx: CommonFixesCfg) -> 
         R["coordinated_stroke"] = RewardTermCfg(
             func=skr.coordinated_stroke,
             weight=sk.w_coordinated_stroke,
-            params={"sensor_name": contact, "asset_cfg": axles, "wheel_cfg": wheels,
-                    "command_name": "twist", "w_lo": sk.push_wheel_speed[0],
-                    "w_hi": sk.push_wheel_speed[1], "v_max": sk.coord_v_max,
-                    "sigma_z": sk.coord_sigma_z, "cmd_ramp": sk.coord_ramp},
+            params={"sensor_name": contact, "asset_cfg": axles, "command_name": "twist",
+                    "v_max": sk.coord_v_max, "sigma_z": sk.coord_sigma_z,
+                    "cmd_ramp": sk.coord_ramp, "body_ramp": sk.coord_body_ramp},
         )
     if sk.position_goal:
         R["segment_position_goal"] = RewardTermCfg(

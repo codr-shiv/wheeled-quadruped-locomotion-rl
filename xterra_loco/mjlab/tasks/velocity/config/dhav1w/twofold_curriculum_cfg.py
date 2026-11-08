@@ -71,7 +71,7 @@ class TwoFoldCurriculumCfg:
     # here only settled steps count, so 20% is the same bar with margin.
     # The absolute floor keeps low caps from being judged unfairly strictly
     # (mini-task 8.4: a relative-only bar stalled at 0.26-0.30 vs 0.25).
-    x_up_rel: float = 0.12  # run 10b: 0.20 -> 0.12. At 0.20 the cap ran to 6.6-6.8 while the robot did 5.1 (1.2 m/s behind still passed), and sideways/turning practice was squeezed out.
+    x_up_rel: float = 0.14  # run 10b: 0.20 -> 0.12 (the cap raced ahead of the robot); run 12: 0.14 so it cannot stall at 5.8
     x_up_abs: float = 0.15
     x_down_rel: float = 0.35
     x_down_abs: float = 0.30
@@ -478,10 +478,11 @@ class SkateCfg:
     # cancels earns nothing. The joint-stop and calf-overspeed penalties still
     # steer the work from the knee to the thigh.
     coordinated_stroke: bool = True
-    w_coordinated_stroke: float = 0.6
+    w_coordinated_stroke: float = 1.5  # run 12: 0.6 -> 1.5, and the term now pays (see skate_rewards)
     coord_v_max: float = 3.5  # m/s of rearward hub sweep that saturates the term
-    coord_sigma_z: float = 0.3  # m/s of vertical hub speed that cuts the pay to 37 %
+    coord_sigma_z: float = 0.8  # run 12: 0.3 -> 0.8 (measured 0.5 m/s RMS left the term at ~0)
     coord_ramp: tuple[float, float] = (3.4, 4.0)
+    coord_body_ramp: tuple[float, float] = (3.2, 3.8)  # body speed: past rolling, a sweep is real
 
     # ---- run 8: joint stops and joint speed (physics untouched) -----------------
     # At a 6 m/s command the calves (no-load 9.52 rad/s, half the thigh's 19.03)
@@ -504,7 +505,7 @@ class SkateCfg:
     # yaw rate)|, capped at heading_hold_clip rad, for forward commands ramping in
     # over heading_hold_ramp m/s.
     heading_hold: bool = True
-    w_heading_hold: float = -1.0
+    w_heading_hold: float = -2.5  # run 12: -1 -> -2.5
     heading_hold_ramp: tuple[float, float] = (2.0, 3.0)
     heading_hold_clip: float = 0.5  # rad
 
