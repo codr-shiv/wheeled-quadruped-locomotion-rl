@@ -188,4 +188,25 @@ def dhav1w_skate_ppo_runner_cfg() -> RslRlOnPolicyRunnerCfg:
     # reward fell, after the curriculum had saturated.
     cfg.algorithm.entropy_coef = 0.0012  # run 14: 0.0025 -> 0.0012, action noise had climbed to 0.56
     cfg.actor.distribution_cfg = {**cfg.actor.distribution_cfg, "std_range": (1e-6, 2.0)}
+    # Run 15: soft left-right mirror loss. Data augmentation stays off (see mdp/mirror.py).
+    import dataclasses
+
+    from mjlab.rl import RslRlPpoAlgorithmCfg
+
+    from xterra_loco.mjlab.tasks.velocity.config.dhav1w.twofold_curriculum_cfg import SkateCfg
+
+    @dataclasses.dataclass
+    class _PpoWithMirrorCfg(RslRlPpoAlgorithmCfg):
+        symmetry_cfg: dict | None = None
+
+    alg = cfg.algorithm
+    cfg.algorithm = _PpoWithMirrorCfg(
+        **{f.name: getattr(alg, f.name) for f in dataclasses.fields(alg)},
+        symmetry_cfg={
+            "data_augmentation_func": "xterra_loco.mjlab.tasks.velocity.mdp.mirror:lr_mirror",
+            "use_data_augmentation": False,
+            "use_mirror_loss": True,
+            "mirror_loss_coeff": SkateCfg().mirror_loss_coeff,
+        },
+    )
     return cfg

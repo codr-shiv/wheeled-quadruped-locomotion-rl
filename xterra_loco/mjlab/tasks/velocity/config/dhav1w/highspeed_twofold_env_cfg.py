@@ -27,6 +27,7 @@ from mjlab.sensor import ContactMatch, ContactSensorCfg
 from mjlab.tasks.velocity import mdp as mjlab_mdp
 from mjlab.terrains import (
     BoxFlatTerrainCfg,
+    BoxInvertedPyramidStairsTerrainCfg,
     HfDiscreteObstaclesTerrainCfg,
     HfPyramidSlopedTerrainCfg,
     HfRandomUniformTerrainCfg,
@@ -244,6 +245,12 @@ def _terrain(cfg: ManagerBasedRlEnvCfg, fx: CommonFixesCfg, border_m: float) -> 
             platform_size=3.0, horizontal_scale=0.2,
         ),
     }
+    # Run 15: ascending stairs. In curriculum mode each sub-terrain is one column of
+    # the grid, so this is 1/7 of the fleet. Commands there are kept low (twofold_commands).
+    gen.sub_terrains["stairs"] = BoxInvertedPyramidStairsTerrainCfg(
+        proportion=0.14, step_height_range=SkateCfg().stairs_step_height, step_width=0.3,
+        platform_width=3.0, border_width=1.0,
+    )
 
 
 def dhav1w_highspeed_twofold_env_cfg(
@@ -361,7 +368,8 @@ def apply_skate(cfg: ManagerBasedRlEnvCfg, sk: SkateCfg, fx: CommonFixesCfg) -> 
             weight=sk.w_coordinated_stroke,
             params={"sensor_name": contact, "asset_cfg": axles, "command_name": "twist",
                     "v_max": sk.coord_v_max, "sigma_z": sk.coord_sigma_z,
-                    "cmd_ramp": sk.coord_ramp, "body_ramp": sk.coord_body_ramp},
+                    "cmd_ramp": sk.coord_ramp, "body_ramp": sk.coord_body_ramp,
+                    "rear_weight": sk.coord_rear_weight},
         )
     if sk.position_goal:
         R["segment_position_goal"] = RewardTermCfg(
@@ -404,7 +412,8 @@ def apply_skate(cfg: ManagerBasedRlEnvCfg, sk: SkateCfg, fx: CommonFixesCfg) -> 
             weight=sk.w_stride_air,
             params={"sensor_name": contact, "command_name": "twist",
                     "threshold_s": sk.stride_air_threshold_s, "max_s": sk.stride_air_max_s,
-                    "gate_lo": sk.stride_air_gate[0], "gate_hi": sk.stride_air_gate[1]},
+                    "gate_lo": sk.stride_air_gate[0], "gate_hi": sk.stride_air_gate[1],
+                    "fade": sk.stride_air_fade},
         )
     if sk.stance_width:
         R["stance_width"] = RewardTermCfg(
@@ -548,6 +557,8 @@ def dhav1w_highspeed_twofold_skate_env_cfg(
     tf.max_fall_frac_fast = sk.max_fall_frac_fast
     tf.skate_frac = sk.skate_frac
     tf.turn_frac = sk.turn_lane_frac if sk.lateral_yaw else 0.0
+    tf.stairs_cmd_vx = sk.stairs_cmd_vx
+    tf.stairs_cmd_vy = sk.stairs_cmd_vy
     tf.skate_vx_range = sk.skate_vx_range
     cfg = dhav1w_highspeed_twofold_env_cfg(play=play, tf=tf, fx=fx)
     apply_skate(cfg, sk, fx)

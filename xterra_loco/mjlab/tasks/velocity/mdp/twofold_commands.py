@@ -157,6 +157,17 @@ class TwoFoldVelocityCommand(XTerraVelocityCommand):
             self.is_probe_env[ids] = False
             self.is_lowspeed_env[ids] = False
             self.is_atcap_env[ids] = False
+        # Stairs (run 15): keep commands low on the stairs column. It is excluded from
+        # every speed gate, so this only caps what those robots practise.
+        if tf.stairs_cmd_vx is not None:
+            terrain = self._env.scene.terrain
+            gen = terrain.cfg.terrain_generator if terrain is not None else None
+            if gen is not None and terrain.terrain_types is not None and "stairs" in gen.sub_terrains:
+                on = terrain.terrain_types[env_ids] == list(gen.sub_terrains.keys()).index("stairs")
+                if on.any():
+                    lo, hi = tf.stairs_cmd_vx
+                    tgt[on, 0] = tgt[on, 0].clamp(min=lo, max=hi)
+                    tgt[on, 1] = tgt[on, 1].clamp(min=-tf.stairs_cmd_vy, max=tf.stairs_cmd_vy)
         self.target[env_ids] = tgt
         self.is_dash[env_ids] = dash
 

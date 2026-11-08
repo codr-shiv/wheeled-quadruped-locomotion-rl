@@ -88,7 +88,7 @@ class TwoFoldCurriculumCfg:
     stand_speed_max: float = 0.25  # m/s, mean |v_xy| while commanded zero
     # Gate evidence only from easier ground (as the grid branch does).
     gate_max_terrain_row: int = 9
-    gate_exclude_terrains: tuple[str, ...] = ("drop", "obstacles")
+    gate_exclude_terrains: tuple[str, ...] = ("drop", "obstacles", "stairs")
 
     # ---- lateral / yaw gates ---------------------------------------------------
     y_up_rel: float = 0.30
@@ -114,6 +114,9 @@ class TwoFoldCurriculumCfg:
     # Turn lane (0 here; the skate task sets it): pure lateral or pure yaw
     # targets for this share of moving envs, counted in the y / yaw gates.
     turn_frac: float = 0.0
+    # Run 15: command limits on the stairs column (None = no limit). Set by the skate task.
+    stairs_cmd_vx: tuple[float, float] | None = None
+    stairs_cmd_vy: float | None = None
     yaw_delay_s: tuple[float, float] = (1.0, 3.0)
     # Speed-dependent yaw cap: |w| <= max(floor, a_lat / |vx|). Quasi-static
     # rollover with the +14 cm payload: g * 0.198 m half-track / ~0.55 m COM
@@ -482,7 +485,8 @@ class SkateCfg:
     # cancels earns nothing. The joint-stop and calf-overspeed penalties still
     # steer the work from the knee to the thigh.
     coordinated_stroke: bool = True
-    w_coordinated_stroke: float = 5.0  # run 13: 2.5; run 14: 5.0 with the mean over all four legs
+    w_coordinated_stroke: float = 7.0  # run 14: 5.0 with the mean over all four legs; run 15: 7.0
+    coord_rear_weight: float = 1.5  # run 15: rear legs count 1.5x (their thighs were underused)
     coord_v_max: float = 3.5  # m/s of rearward hub sweep that saturates the term
     coord_sigma_z: float = 0.8  # run 12: 0.3 -> 0.8 (measured 0.5 m/s RMS left the term at ~0)
     coord_ramp: tuple[float, float] = (3.4, 4.0)
@@ -514,6 +518,13 @@ class SkateCfg:
     # ---- run 14: straight-line bias -------------------------------------------------
     # exp(-(wz_f/0.10)^2 - (vy_f/0.20)^2) on straight commands from 2.5-3.5 m/s,
     # with yaw rate and sideways speed filtered over 0.5 s.
+    # ---- run 15 ---------------------------------------------------------------------
+    mirror_loss_coeff: float = 0.02  # soft left-right mirror loss on the actor mean
+    stride_air_fade: tuple[float, float] = (4.5, 5.5)  # air-time pay fades out over these commands
+    stairs_cmd_vx: tuple[float, float] = (-1.0, 1.5)  # commands on the stairs column stay low
+    stairs_cmd_vy: float = 0.5
+    stairs_step_height: tuple[float, float] = (0.03, 0.12)
+
     straight_bias: bool = True
     w_straight_bias: float = 1.5
     straight_bias_tau_s: float = 0.5

@@ -501,6 +501,7 @@ def stride_air_time(
     max_s: float = 0.30,
     gate_lo: float = 3.0,
     gate_hi: float = 3.6,
+    fade: tuple[float, float] | None = None,
 ) -> torch.Tensor:
     """Feet air-time reward (legged_gym, Rudin et al. 2022; Rapid Locomotion,
     Margolis et al. 2022), for the skating regime only.
@@ -517,6 +518,9 @@ def stride_air_time(
     assert air is not None
     pay = torch.clamp(air - threshold_s, min=0.0, max=max_s)
     on = 1.0 - speed_gate_scale(env, command_name, gate_lo, gate_hi, relax=1.0)
+    if fade is not None:  # run 15: above these commands airtime no longer pays; wheels must stay down
+        c = env.command_manager.get_command(command_name)[:, 0]
+        on = on * (1.0 - torch.clamp((c - fade[0]) / max(fade[1] - fade[0], 1e-6), min=0.0, max=1.0))
     return (first * pay).sum(dim=1) / env.step_dt * on
 
 
@@ -802,6 +806,7 @@ def coordinated_stroke(
     sigma_z: float = 0.8,
     cmd_ramp: tuple[float, float] = (3.4, 4.0),
     body_ramp: tuple[float, float] = (3.2, 3.8),
+    rear_weight: float = 1.0,
 ) -> torch.Tensor:
     """Mean over the four legs of a flat rearward hub sweep on grounded wheels, past rolling speed.
 
@@ -826,7 +831,8 @@ def coordinated_stroke(
     # Run 14: mean over ALL four legs, so wheel-down time pays too. At a 7 m/s
     # command no wheel touched the ground for 53 % of the time, and a wheel in
     # the air makes no thrust.
-    per_contact = (push * flat * grounded).mean(dim=1)
+    legs = torch.tensor([1.0, 1.0, rear_weight, rear_weight], device=push.device)  # FL, FR, RL, RR
+    per_contact = (push * flat * grounded * legs).sum(dim=1) / legs.sum()
     asset: Entity = env.scene[asset_cfg.name]
     c = env.command_manager.get_command(command_name)[:, 0]
     vx = asset.data.root_link_lin_vel_b[:, 0]

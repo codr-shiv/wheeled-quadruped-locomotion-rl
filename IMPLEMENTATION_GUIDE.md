@@ -1,6 +1,6 @@
 # DHAV-Hy High-Speed Locomotion: Implementation Guide
 
-**Branch:** `test/2_fold/skater` · **Team:** 8914 · **Written:** 8 November 2026 · **Updated for run 14**
+**Branch:** `test/2_fold/skater` · **Team:** 8914 · **Written:** 8 November 2026 · **Updated for run 15**
 
 This guide is kept up to date as training moves on. Rebuild the PDF from the Markdown source with `scripts/build_guide_pdf.sh`.
 
@@ -777,6 +777,15 @@ Two things were still holding the stroke back:
 
 - **Setup:** resumed from run 13's iteration 9,900, to 13,000.
 - **Judged against run 13 at 9,900:** max 5.57 m/s (5.61 at 10,000), commands 1–5 m/s: 0.94, 2.01, 2.78, 3.95, 4.75, sideways +0.47 / −0.49, turning +0.25 / −0.30.
+- **Result:** iteration 10,100 reached 5.78 m/s in xTerra's evaluator with much better turning at high rates, but fell twice on stairs (100 runs in total). It is the submission on `main` (commit `ad9784b`).
+
+### Run 15: stairs, more thrust, left-right symmetry
+
+**Stairs.** Earlier runs never trained on stairs: the terrains were flat, rough, slopes, 10 cm obstacles and drops. That is why stair runs fell. Run 15 adds an ascending-stairs column (steps from 3 to 12 cm, about 12 % of the robots). Commands on that column are limited to −1 to 1.5 m/s forward and ±0.5 m/s sideways, because the policy cannot see the steps and has to feel them. The stairs column is excluded from the speed gates, so it cannot hold the speed cap back.
+
+**More thrust.** `coordinated_stroke` weight 5 → 7, with rear legs counting 1.5 times (their thighs were doing less work). `stride_air_time` now fades out between 4.5 and 5.5 m/s commands, so that above that speed flight no longer earns anything and wheels are pushed to stay on the ground.
+
+**Left-right symmetry.** A small *mirror loss* (coefficient 0.02): the policy is asked to act as the left-right mirror of itself when given a mirrored input, so the gait stops favouring one side. That targets drift and uneven turning. Full mirror *data augmentation* is deliberately not used: it collapsed a warm-started run on `main` (84 % falls), because it assumes the policy is already nearly symmetric.
 
 ### Lessons learned
 

@@ -430,6 +430,33 @@ class StraightLineBiasTest(unittest.TestCase):
         self.assertEqual(skr.straight_line_bias(env, "twist").item(), 0.0)
 
 
+class MirrorTest(unittest.TestCase):
+    def test_mirror_is_its_own_inverse_and_flips_signs(self):
+        from xterra_loco.mjlab.tasks.velocity.mdp import mirror as m
+
+        x = torch.randn(4, 360)
+        self.assertTrue(torch.allclose(m.mirror_actor_obs(m.mirror_actor_obs(x)), x))
+        a = torch.randn(4, 16)
+        self.assertTrue(torch.allclose(m.mirror_actions(m.mirror_actions(a)), a))
+        b = m.mirror_actions(torch.arange(16.0).unsqueeze(0))[0].tolist()
+        self.assertEqual(b[:4], [-4.0, 5.0, 6.0, 7.0])  # FL hip takes FR's value, flipped
+        y = torch.zeros(1, 360)
+        y[0, 6 * 0 + 5] = 0.0
+        y[0, 1] = 0.5  # oldest frame vy command
+        y[0, 12 * 0 + 7] = 0.3  # a frame's yaw rate term starts after 18 command values
+        z = m.mirror_actor_obs(y)
+        self.assertAlmostEqual(z[0, 1].item(), -0.5, places=6)
+
+    def test_rear_weight_and_air_fade(self):
+        env = make_env(n=1)
+        d = env.scene["robot"].data
+        env.cmd[0, 0] = 6.0
+        d.root_link_lin_vel_b[0, 0] = 5.0
+        d.site_lin_vel_w[0, 2, 0] = -2.0  # RL sweeping: counts 1.5x
+        r = skr.coordinated_stroke(env, "wheels", ASSET, "twist", v_max=3.5, sigma_z=0.8, rear_weight=1.5).item()
+        self.assertAlmostEqual(r, 1.5 * (2.0 / 3.5) / 5.0, places=5)
+
+
 class HeadingHoldTest(unittest.TestCase):
     def test_uncommanded_drift_charged_commanded_turn_free(self):
         env = make_env(n=2)
