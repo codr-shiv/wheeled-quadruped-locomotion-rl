@@ -34,7 +34,14 @@ LAYOUT = {
         "Mean reward": ["Multiline", [r"Train/mean_reward$"]],
         "Action noise (should stay flat or fall)": ["Multiline", [r"Policy/mean_std$"]],
     },
-    "4. Gait": {
+    "4. Run 8 limits and heading (should shrink toward 0)": {
+        "Joint stop / joint overspeed penalties": [
+            "Multiline", [r"Episode_Reward/joint_stop_proximity$", r"Episode_Reward/calf_overspeed$",
+                          r"Episode_Reward/hip_thigh_overspeed$"]],
+        "Heading hold penalty (sideways drift)": ["Multiline", [r"Episode_Reward/heading_hold$"]],
+        "Low-speed linear tracking (higher is better, max ~1)": ["Multiline", [r"Episode_Reward/low_speed_linear$"]],
+    },
+    "5. Gait": {
         "Speed above rolling (dense speed reward)": ["Multiline", [r"Episode_Reward/speed_beyond_rolling$"]],
         "Leg strokes: stride air time / diagonal stroke / stance push": [
             "Multiline", [r"Episode_Reward/stride_air_time$", r"Episode_Reward/diagonal_stroke$",

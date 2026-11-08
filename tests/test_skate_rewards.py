@@ -331,6 +331,30 @@ class Run8Test(unittest.TestCase):
         self.assertAlmostEqual(r, 12.1 / 9.5158 - 0.9, places=4)
 
 
+class HeadingHoldTest(unittest.TestCase):
+    def test_uncommanded_drift_charged_commanded_turn_free(self):
+        env = make_env(n=2)
+        d = env.scene["robot"].data
+        env.cmd[:, 0] = 5.0
+        env.cmd[1, 2] = 0.5  # env 1 is commanded to turn
+        env.episode_length_buf[:] = 1  # episode start: reference = current heading
+        self.assertEqual(skr.heading_hold(env, "twist").abs().sum().item(), 0.0)
+        env.episode_length_buf[:] = 100
+        for k in range(1, 11):  # both robots turn at 0.5 rad/s for 0.2 s
+            env.common_step_counter = k
+            d.heading_w = torch.full((2,), 0.5 * 0.02 * k)
+            r = skr.heading_hold(env, "twist")
+        self.assertAlmostEqual(r[0].item(), 0.1, places=5)  # uncommanded: 0.1 rad charged
+        self.assertAlmostEqual(r[1].item(), 0.0, places=5)  # commanded: free
+        env.common_step_counter = 11
+        env.cmd[:, 0] = 2.5  # half way up the speed ramp
+        d.heading_w = torch.full((2,), 0.5 * 0.02 * 10)
+        self.assertAlmostEqual(skr.heading_hold(env, "twist")[0].item(), 0.05, places=5)
+        env.common_step_counter = 12
+        env.term.command_counter[:] = 2  # new segment: reference resets
+        self.assertEqual(skr.heading_hold(env, "twist").abs().sum().item(), 0.0)
+
+
 class Run6Test(unittest.TestCase):
     def test_agility_scale(self):
         env = make_env(n=1)

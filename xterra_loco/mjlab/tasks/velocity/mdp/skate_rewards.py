@@ -41,6 +41,7 @@ speed, so the policy may swizzle (the README stance still holds at low speed).
 
 from __future__ import annotations
 
+import math
 from functools import lru_cache
 from typing import TYPE_CHECKING
 
@@ -690,3 +691,39 @@ def joint_speed_over_no_load(
     asset: Entity = env.scene[asset_cfg.name]
     dq = asset.data.joint_vel[:, asset_cfg.joint_ids].abs()
     return torch.sum(torch.clamp(dq / no_load_speed - frac, min=0.0), dim=1)
+
+
+def heading_hold(
+    env: "ManagerBasedRlEnv",
+    command_name: str,
+    ramp: tuple[float, float] = (2.0, 3.0),
+    clip: float = 0.5,
+    asset_cfg: SceneEntityCfg = SceneEntityCfg("robot"),
+) -> torch.Tensor:
+    """``min(|wrap(heading - heading_ref)|, clip)`` (rad), scaled up with the forward command.
+
+    ``heading_ref`` starts at the heading when the command segment begins (and at
+    episode start) and integrates the COMMANDED yaw rate, so commanded turns are
+    free and only uncommanded heading change is charged. Run 7 at 4.5-6 m/s
+    drifted 4-21 m sideways in 10-12 s: each stroke adds a tiny yaw twist that the
+    yaw-RATE kernels cannot resolve, and the position goal is rotated by the
+    current heading, so a slow heading change cost nothing. Scale is
+    ``clamp((cmd_vx - lo) / (hi - lo), 0, 1)``; linear in the error so a small
+    drift still has a gradient. Use with a negative weight.
+    """
+    asset: Entity = env.scene[asset_cfg.name]
+    cmd = env.command_manager.get_command(command_name)
+    yaw = asset.data.heading_w
+    step = int(getattr(env, "common_step_counter", 0))
+    st = getattr(env, "_xt_heading_ref", None)
+    if st is None or st["ref"].shape[0] != env.num_envs:
+        st = {"ref": yaw.clone(), "step": -1}
+    if st["step"] != step:
+        reset = _segment_changed(env, command_name, "_xt_heading_ref_counter") | (env.episode_length_buf <= 1)
+        ref = torch.where(reset, yaw, st["ref"] + cmd[:, 2] * env.step_dt)
+        st = {"ref": ref, "step": step}
+        env._xt_heading_ref = st
+    err = torch.remainder(yaw - st["ref"] + math.pi, 2.0 * math.pi) - math.pi
+    lo, hi = ramp
+    scale = torch.clamp((cmd[:, 0] - lo) / max(hi - lo, 1e-6), min=0.0, max=1.0)
+    return torch.clamp(err.abs(), max=clip) * scale

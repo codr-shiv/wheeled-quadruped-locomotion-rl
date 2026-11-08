@@ -457,6 +457,12 @@ def apply_skate(cfg: ManagerBasedRlEnvCfg, sk: SkateCfg, fx: CommonFixesCfg) -> 
             params={"no_load_speed": _dc.KNEE_NO_LOAD_SPEED, "frac": sk.overspeed_frac,
                     "asset_cfg": SceneEntityCfg("robot", joint_names=(".*_calf_joint",))},
         )
+    if sk.heading_hold:
+        R["heading_hold"] = RewardTermCfg(
+            func=skr.heading_hold,
+            weight=sk.w_heading_hold,
+            params={"command_name": "twist", "ramp": sk.heading_hold_ramp, "clip": sk.heading_hold_clip},
+        )
     if sk.alive_bonus:
         R["alive"] = RewardTermCfg(func=envs_mdp.is_alive, weight=sk.w_alive, params={})
     if sk.filtered_tracking:

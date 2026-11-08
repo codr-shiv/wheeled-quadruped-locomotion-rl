@@ -1,6 +1,6 @@
 # DHAV-Hy High-Speed Locomotion: Implementation Guide
 
-**Branch:** `test/2_fold/skater` · **Team:** 8914 · **Written:** 8 November 2026 · **Updated for run 8 (prepared)**
+**Branch:** `test/2_fold/skater` · **Team:** 8914 · **Written:** 8 November 2026 · **Updated for run 8**
 
 This guide is kept up to date as training moves on. Rebuild the PDF from the Markdown source with `scripts/build_guide_pdf.sh`.
 
@@ -594,7 +594,7 @@ We ran MLP, GRU and LSTM actors for 300 iterations each from the same start (sec
 - **Judged against run 6 at 6,900:** max 4.80 m/s, median 3.03, sideways 0.46, turning 0.30, top-speed falls 2.5 %.
 - **Early results:** 4.85 m/s at 7,000 and 4.90 at 7,100, with sideways at 0.50 (on target) and turning 0.34. Over the same 100 iterations run 6 had slid to 4.60, so the rebalance works.
 
-### Run 8 (prepared): low-speed accuracy and the 5 m/s wall
+### Why run 8: low-speed accuracy, the 5 m/s wall and sideways drift
 
 Two problems remained after run 7, and a 12-second MuJoCo test at a 6 m/s command showed what causes each.
 
@@ -618,7 +618,32 @@ Two problems remained after run 7, and a 12-second MuJoCo test at a 6 m/s comman
 
 Both push the stroke from the calf onto the thigh. They also fix a submission problem: the evaluator's report marked the 6 m/s run FAIL for joint-limit margin and joint speed, and a calf hitting its stop at 5 m/s is a real hardware risk.
 
-**Also seen, not yet fixed:** in the same test the robot drifted 21 m sideways over 49 m forward at a 6 m/s command (a small, steady turning bias). To be checked across several runs first.
+**Problem 3: sideways drift at high speed.** Straight-line tests, sideways distance after 10 s:
+
+| Command | Run 7 (7,100) | Run 4 (best) |
+|---|---|---|
+| 3 m/s | 0.15 m (straight) | 15.4 m: drives in a circle, crouched |
+| 4.5 m/s | 4.1 m left | 0.0 m |
+| 6 m/s | 12.7 m right (21 m in a 12 s test) | 14.2 m left |
+
+It starts once the robot skates, and the direction changes from test to test. Each leg stroke twists the body very slightly, and the twists add up into a slow change of heading. Two things let this go unpunished:
+- The turning reward scores the turning *rate*, and these twists are far too small for it to notice.
+- The position goal is measured along the robot's *current* facing, so when the robot turns, its goal turns with it.
+
+The policy also cannot see which way it is facing. Its inputs include the turning rate but not the heading.
+
+*Fix:* **`heading_hold`** (weight −1). At the start of each command segment the robot's heading is remembered. The target heading then moves only by the turning that was commanded. The penalty is the gap between the actual and target heading, capped at 0.5 rad. It is off below 2 m/s and fully on from 3 m/s. A commanded turn costs nothing; only unasked-for heading change is charged. The policy cannot see its heading, so it cannot steer back. What it can learn is a gait whose strokes twist equally left and right.
+
+### Run 8: limits, low-speed accuracy, heading
+
+- **Setup:** resumed from run 7's iteration 7,100, to iteration 12,000. Run 7 was stopped at 7,241; its checks were 4.85 at 7,000, 4.90 at 7,100 and 4.86 at 7,200.
+- **New terms:** `low_speed_linear` (+1.0), `joint_stop_proximity` (−5), `hip_thigh_overspeed` and `calf_overspeed` (−2 each), `heading_hold` (−1).
+- **Judged against run 7 at 7,100:** max 4.90 m/s, median 2.97, sideways 0.50, turning 0.34, top-speed falls 3.8 %.
+- **What to watch:**
+  - Speed at 1–3 m/s commands should close in on the command.
+  - Top speed should pass 5 m/s once the thigh takes over the stroke.
+  - In TensorBoard, `joint_stop_proximity`, `calf_overspeed` and `heading_hold` should shrink toward 0.
+- **Expect a dip first:** the new penalties make the old calf-heavy stroke cost more, so top speed may drop for a few hundred iterations before it rises.
 
 ### Lessons learned
 

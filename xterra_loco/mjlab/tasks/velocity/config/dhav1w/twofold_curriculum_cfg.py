@@ -469,6 +469,17 @@ class SkateCfg:
     w_joint_overspeed: float = -2.0  # per unit of no-load-speed fraction above the knee
     overspeed_frac: float = 0.9
 
+    # ---- run 8: heading hold ------------------------------------------------------
+    # At 4.5-6 m/s run 7 drifted 4-21 m sideways in 10-12 s (direction varies):
+    # each stroke twists the body a little and nothing charged for the summed
+    # heading change. Penalty = |heading - (segment start + integrated commanded
+    # yaw rate)|, capped at heading_hold_clip rad, for forward commands ramping in
+    # over heading_hold_ramp m/s.
+    heading_hold: bool = True
+    w_heading_hold: float = -1.0
+    heading_hold_ramp: tuple[float, float] = (2.0, 3.0)
+    heading_hold_clip: float = 0.5  # rad
+
     alive_bonus: bool = True
     w_alive: float = 0.5
 
