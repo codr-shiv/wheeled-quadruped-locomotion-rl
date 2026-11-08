@@ -14,12 +14,12 @@ import numpy as np
 from tensorboard.backend.event_processing.event_accumulator import EventAccumulator
 
 REPO = "/home/robotics/xterra_high_speed_challenge"
+RUN_NAME = os.environ.get("XT_RUN", "skate_v16_overnight")
 PY = "/home/robotics/miniconda3/envs/dhav/bin/python"
 HC = os.path.join(REPO, "scripts/health_check.py")
 LOG = os.path.join(REPO, f"logs/him_rsl_rl/mjlab/overnight/{RUN_NAME}.stdout.log")
 OUT = os.path.join(REPO, "analysis/overnight_log.md")
 it = int(sys.argv[1])
-RUN_NAME = os.environ.get("XT_RUN", "skate_v16_overnight")
 run = sorted(glob.glob(os.path.join(REPO, f"logs/him_rsl_rl/mjlab/overnight/highspeed/*{RUN_NAME}")))[-1]
 
 # Probes use a TorchScript export: main's evaluator helpers cannot load LSTM model_N.pt.
