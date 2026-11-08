@@ -148,7 +148,21 @@ def main() -> int:
     run_dir = a.checkpoint.parent
     activation = _activation(run_dir)
     net, dims = build_stock_actor(ckpt, activation)
-    print(f"[INFO] actor {' -> '.join(map(str, dims))}  {activation}")
+    sd = ckpt["actor_state_dict"]
+    if any(k.startswith("rnn.") for k in sd):
+        # --actor_arch gru/lstm: a stateless GRU/LSTM over the 6-frame window
+        # feeds the MLP head (xterra_loco/mjlab/rl/window_rnn.py).
+        if any(k.startswith("obs_normalizer.") for k in sd):
+            raise SystemExit("[ERROR] obs_normalization with a window RNN actor is not supported here")
+        from xterra_loco.mjlab.rl.window_rnn import TorchWindowRNNActor, rnn_from_state_dict
+        rnn = rnn_from_state_dict(sd)
+        net = TorchWindowRNNActor(rnn, net).eval()
+        kind = "LSTM" if isinstance(rnn, nn.LSTM) else "GRU"
+        dims = [360] + dims[1:]
+        print(f"[INFO] actor 360 -> {kind}({rnn.hidden_size}) over 6 frames -> "
+              f"head {' -> '.join(map(str, dims[1:]))}  {activation}")
+    else:
+        print(f"[INFO] actor {' -> '.join(map(str, dims))}  {activation}")
 
     ts = torch.jit.script(net)
     obs = torch.randn(4, dims[0])
@@ -166,8 +180,14 @@ def main() -> int:
     shutil.copy2(a.checkpoint, weights)
     print(f"[INFO] wrote {weights}")
 
+    # A curriculum widens the trained command range, so prefer the deploy.yaml
+    # the runner pinned to THIS checkpoint (params/deploy_<model_N>.yaml).
+    pinned = run_dir / "params" / f"deploy_{a.checkpoint.stem}.yaml"
     for name in ("deploy.yaml", "agent.yaml"):
-        for cand in (run_dir / "params" / name, run_dir / name):
+        cands = (run_dir / "params" / name, run_dir / name)
+        if name == "deploy.yaml":
+            cands = (pinned,) + cands
+        for cand in cands:
             if cand.exists():
                 shutil.copy2(cand, a.out.parent / name)
                 print(f"[INFO] copied {name}")

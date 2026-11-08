@@ -170,6 +170,27 @@ def dhav1w_phase1_ppo_runner_cfg() -> RslRlOnPolicyRunnerCfg:
     return cfg
 
 
+def dhav1w_skate_ppo_runner_cfg() -> RslRlOnPolicyRunnerCfg:
+    """Runner cfg for the TwoFold-Skate task: phase1's, with exploration reined in.
+
+    In both skate runs the action std ROSE through training (0.55 -> 0.78 by
+    iteration 300 of run 2; wheel dims 0.9 -> 1.38, i.e. +-7 rad/s of noise on
+    the wheel speed target) and the entropy loss climbed 12 -> 17.7: the
+    entropy bonus was beating the return signal as the randomisation got
+    harder, and the extra noise showed up as growing smoothness, slip and fall
+    penalties. Hence a smaller entropy coefficient and a tighter wheel std cap
+    (2.0 x 5 rad/s = 10 rad/s, still a quarter of the wheel's speed range).
+    """
+    import copy
+
+    cfg = copy.deepcopy(dhav1w_phase1_ppo_runner_cfg())  # _PPO_CFG is shared: never mutate it
+    # Run 5: 0.005 -> 0.0025; in run 4 the std rose again (0.578 -> 0.60) while
+    # reward fell, after the curriculum had saturated.
+    cfg.algorithm.entropy_coef = 0.0012  # run 14: 0.0025 -> 0.0012, action noise had climbed to 0.56
+    cfg.actor.distribution_cfg = {**cfg.actor.distribution_cfg, "std_range": (1e-6, 2.0)}
+    return cfg
+
+
 def dhav1w_baseline_e2_runner_cfg() -> RslRlOnPolicyRunnerCfg:
     """Runner configuration for Baseline Experiment 2 (E2).
 

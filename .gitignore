@@ -1,38 +1,3 @@
-# IDE Settings
-.vscode/
-.idea/
-
-# Specific project files
-agents.md
-*agents.md
-
-# Cursor AI & AI Agent Files
-.cursorrules
-.cursor/
-.cursorhistory/
-.cursor-tutor/
-.ai-analytics/
-.idx/
-
-# Windsurf & Cascade IDE Files
-.windsurf/
-.windsurfrules
-cascade-*
-.cascade/
-
-# Roo Code / Roo Cline / Continue AI & General Agents
-.continue/
-.roocode/
-roocode-*.json
-cline-*.json
-.ai/
-ai_output/
-*agent_history*
-.copilot-instructions
-
-# Common logs and cache
-*.log
-.cache/
 __pycache__/
 *.py[cod]
 *.egg-info/
@@ -57,3 +22,6 @@ xterra_loco/mjlab/assets/dhav1w/xmls/scene_**
 
 # NOTE: submission/ is intentionally NOT ignored — your final.pt, deploy.yaml,
 # agent.yaml and MODEL_CARD.md must be committed. See README section 1.
+
+# models/: all models and configs outside logs/ are allowed
+# (training checkpoints under logs/ remain ignored)

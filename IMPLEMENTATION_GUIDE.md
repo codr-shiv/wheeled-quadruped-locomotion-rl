@@ -1,0 +1,1181 @@
+# DHAV-Hy High-Speed Locomotion: Implementation Guide
+
+**Branch:** `test/2_fold/skater` · **Team:** 8914 · **Written:** 8 November 2026 · **Updated for run 14**
+
+This guide is kept up to date as training moves on. Rebuild the PDF from the Markdown source with `scripts/build_guide_pdf.sh`.
+
+This document explains everything we built for the xTerra DHAV-Hy high-speed challenge on this branch. It covers what the robot is, how it learns, every reward term, the curriculum, what happened in each training run and what we learned from it, how to monitor and evaluate a run, and how to debug and improve it.
+
+It is written for someone who has never seen this codebase and does not already know reinforcement learning. Every technical word is explained the first time it appears, and again in the glossary at the end (section 17). If a sentence still feels unclear, the glossary is the place to look.
+
+---
+
+## Contents
+
+1. How to read this document
+2. The challenge in plain words
+3. The robot and the physics that shape everything
+4. Reinforcement learning, explained from zero
+5. Our training setup
+6. What the robot sees and what it controls (the policy and its memory)
+7. The curriculum: what the robot is asked to do, and when
+8. Domain randomisation: training for a world we cannot predict
+9. The reward function, term by term
+10. The story of runs 1 to 5: what happened and what we changed
+11. Results so far
+12. How to monitor a training run
+13. How to evaluate a policy (xTerra's tools and ours)
+14. Debugging guide: symptom, cause, fix
+15. How to improve from here
+16. Submission checklist and open flags
+17. Glossary
+18. File map
+
+**Appendices:** A. Every reward term with its exact weight · B. Curriculum and training parameters
+
+---
+
+## 1. How to read this document
+
+- **If you only have ten minutes:** read sections 2, 3 and 11. They tell you what the task is, why it is hard, and where we stand.
+- **If you are going to train or tune:** read sections 7, 9, 12 and 14.
+- **If you are going to evaluate or submit:** read sections 13 and 16.
+
+Numbers in this document were measured on this branch. Where something is our own design choice rather than a measured fact or a published result, the text says so.
+
+Throughout, "the policy" means the neural network that controls the robot, "the PS" means xTerra's problem statement (the PDF `xTerra Robotics.pdf` in the repository root), and "the README" means `README.md` in the repository root.
+
+---
+
+## 2. The challenge in plain words
+
+xTerra Robotics builds DHAV-Hy, a four-legged robot that has a wheel at the end of each leg. The challenge is to train a controller for it, entirely in simulation, that makes it go **as fast as possible in a straight line** while staying safe and controllable. The same controller is then run on the real robot.
+
+### What is scored
+
+The PS lists what the policy is judged on. In order of importance:
+
+1. **Forward speed.** This is the main criterion. The public leaderboard ranks teams by "fastest forward speed reached without falling".
+2. **Low cost of transport (CoT).** CoT measures how much energy the robot spends per metre, scaled by its weight. Lower is better. It is roughly "how efficient is the gait".
+3. **Tracking at low speed.** When the operator asks for a slow sideways movement or a slow turn, the robot should do it accurately.
+4. **No falls.** A fall on the real run ends that attempt and scores zero for it. The policy must also recover from small pushes.
+5. **No self-collisions.** The legs must not hit the body or each other.
+6. **Controllability at speed.** The robot must be able to turn ("yaw") comfortably even when going fast.
+7. **Payload.** It must carry at least 10 kg on top.
+8. **Sim-to-real transfer.** It must work on the real robot, not just in simulation.
+
+The final score is split into the real-robot test (60 %), a hidden simulation evaluation by xTerra (25 %), a technical report (10 %) and a short novelty presentation (5 %).
+
+### The operating conditions we must survive
+
+The PS says the real test will include:
+
+- a **payload of at least 10 kg** mounted on top;
+- the **centre of mass (COM)** shifting by up to ±7 cm forwards/backwards and sideways, and up to +14 cm upwards (because the payload sits on top and may not be centred);
+- a **sideways push of 250 newtons for 0.1 seconds** (a sharp shove);
+- **unknown ground friction** (we do not know how grippy the floor will be);
+- **uneven ground and obstacles up to about 10 cm** high.
+
+A **fall** is when the body tips past 70 degrees of pitch (nose up or down) or roll (side to side).
+
+### The rules we set for ourselves
+
+These are fixed and must never be broken:
+
+1. **Never change the robot model files or any physical constraint we were given.** The robot description (the MJCF/URDF files), masses, inertias, motor limits, motor torque curves, PD gains, action scales, joint limits and wheel speed limits are measurements of the real robot, not tuning knobs. Changing them would make the simulation lie about the hardware.
+2. **The policy's input and output sizes are fixed.** The policy reads exactly 360 numbers and outputs exactly 16 numbers, in a fixed order (section 6). Changing this breaks the contract with xTerra's deployment code.
+3. **Submissions follow the docs exactly** (section 16).
+
+---
+
+## 3. The robot and the physics that shape everything
+
+### The robot
+
+DHAV-Hy has four legs: front-left (FL), front-right (FR), rear-left (RL) and rear-right (RR). Each leg has four motors:
+
+| Joint | What it does |
+|---|---|
+| **hip** | swings the leg outwards or inwards, sideways (called "abduction") |
+| **thigh** | swings the upper leg forwards or backwards |
+| **calf** | bends the knee |
+| **wheel** | spins the wheel at the foot |
+
+So there are 16 motors in total: 12 leg motors and 4 wheel motors.
+
+**An important limitation:** the wheels cannot steer. Each wheel always rolls straight along the robot's forward direction. There is no joint that turns a wheel's heading left or right. This matters later: it means the robot cannot simply drive sideways, and turning on the spot requires the left and right wheels to spin at different speeds, like a tank.
+
+### The standing pose
+
+When the command is zero, the robot should stand in its calibrated pose:
+
+| Joint | Front legs | Rear legs |
+|---|---|---|
+| hip | 0.0 rad | 0.0 rad |
+| thigh | 0.65 rad | 0.87 rad |
+| calf | −1.44 rad | −1.37528 rad |
+
+In this pose the body sits 0.44049 m above the ground with all four wheels level. The left and right wheels are about 0.395 m apart. The README stresses that the real run starts from this pose with 10 kg on top, so a policy that "rests" in a different pose would lurch at the start.
+
+### Why going fast is hard: the wheel speed wall
+
+This is the single most important piece of physics in the project.
+
+Each wheel motor is a brushless DC (BLDC) motor. Such a motor can push hard when it spins slowly, but its available torque **falls in a straight line** as it spins faster. For DHAV-Hy's wheel motor:
+
+- at standstill it can give **14 N·m** of torque;
+- at **45 rad/s** (radians per second) it can give **zero** torque. This is called the "no-load speed";
+- in between, the maximum torque is `14 × (1 − ω / 45)` N·m, where ω is the wheel's spin speed.
+
+The wheel also has its own friction and damping losses. The wheel reaches a balance where the motor's remaining torque exactly cancels these losses at **40 rad/s**. That is the fastest the motor can spin the wheel by itself.
+
+The wheel radius is 0.086 m, so at 40 rad/s the wheel rolls the robot forward at `40 × 0.086 = 3.44 m/s`. **This is the "rolling ceiling": pure rolling cannot exceed about 3.44 m/s.**
+
+What happens above that? The wheel *can* spin faster than 40 rad/s if something else turns it: for example if the body is moving fast and the wheel is rolling on the ground. But above 45 rad/s the motor's allowed torque range becomes entirely negative. The motor can then only **brake**. At 5 m/s of pure rolling (58 rad/s), each grounded wheel would brake the robot with about 75 N of force (motor braking plus joint losses). Rolling faster is therefore not just unhelpful, it actively slows the robot down.
+
+### How the robot can still go faster than 3.44 m/s: skating
+
+The wheel's hub (its centre) moves at the body's speed minus however fast the leg is sweeping that hub backwards relative to the body:
+
+```
+hub speed over the ground  =  body speed  −  backward sweep speed of the leg
+```
+
+So if a grounded leg sweeps its wheel backwards relative to the body at 1.5 m/s, the body can move at about `3.44 + 1.5 ≈ 5 m/s` while that wheel still rolls at a speed the motor can drive.
+
+A leg can only sweep backwards so far before it runs out of reach. It must then lift, swing forward through the air, and land again. That **stroke → swing → land** cycle, usually with diagonal pairs of legs alternating (FL with RR, FR with RL), is what we call **skating**. It is similar to a roller-skater pushing with their legs while the wheels keep rolling.
+
+This is why the whole project is built around helping the policy discover and refine a stroke-and-roll gait. It is also why the README says "rolling tops out at about 3.44 m/s, the robot does not".
+
+### Other motor facts
+
+- **Hip and thigh motors:** 40 N·m maximum, no-load speed 19.03 rad/s.
+- **Calf (knee) motor:** 80 N·m maximum, no-load speed 9.52 rad/s (same motor with a 2:1 gearbox).
+- Leg motors rarely hit their limits; the wheel is what limits speed.
+
+---
+
+## 4. Reinforcement learning, explained from zero
+
+### The basic idea
+
+**Reinforcement learning (RL)** is a way of teaching a computer program by trial and error. The program (called the **agent**) tries actions, gets a score for each one (called the **reward**), and slowly changes itself to get more reward in future.
+
+For us:
+
+- the **agent** is the robot controller;
+- an **action** is a set of 16 motor commands, sent 50 times per second;
+- an **observation** is what the controller senses (joint angles, body rotation and so on) before choosing an action;
+- the **reward** is a number we compute every step that says "how good was that" (for example: positive for going at the commanded speed, negative for falling);
+- an **episode** is one attempt: the robot starts, runs for up to 14 seconds (or until it falls), then is reset.
+
+### The policy
+
+The **policy** is the decision maker. It is a **neural network**: a large mathematical function with hundreds of thousands of adjustable numbers called **weights** (or **parameters**). It takes an observation in and produces an action out. Training means adjusting the weights so the actions earn more reward.
+
+During training the policy does not output one exact action. It outputs an average action plus some random variation, called **exploration noise**. The noise makes the robot try slightly different things so it can discover better ones. The size of the noise is measured by its **standard deviation (std)**. A healthy training run slowly reduces the noise as the policy becomes confident. On the real robot the noise is switched off and only the average action is used.
+
+### PPO: the training algorithm
+
+We use **PPO (Proximal Policy Optimization)**, the standard algorithm for training robot locomotion. In plain words, one PPO **iteration** does this:
+
+1. **Collect experience.** 4,096 simulated robots run the current policy for 24 steps each (about half a second of robot time). That gives 98,304 examples of "in this situation I did this and got this reward".
+2. **Judge each action.** A second neural network, the **critic** (or **value function**), estimates how much future reward each situation is worth. Comparing what actually happened with what the critic expected tells us whether each action was better or worse than usual. This difference is called the **advantage**.
+3. **Update the policy.** Change the policy's weights so it makes better-than-usual actions more likely and worse-than-usual actions less likely. PPO deliberately keeps each change small ("proximal" means "nearby"), because big changes can wreck a policy that was working.
+4. **Update the critic** so its predictions get more accurate.
+
+Then it repeats. A run is thousands of iterations. Each iteration takes about 6 seconds on our GPU, so 1,000 iterations is roughly 1 hour 45 minutes.
+
+### Actor and critic
+
+The policy is also called the **actor** (it acts). The critic only helps during training and is thrown away afterwards. The critic is allowed to see extra information that the real robot cannot sense, such as the exact ground height around the feet and the body's true velocity. This is called **privileged information**, and this setup is called an **asymmetric actor-critic**. It helps the critic judge actions better, which helps the actor learn, while the actor itself only uses information the real robot has.
+
+### Important training settings
+
+| Setting | Our value | Plain meaning |
+|---|---|---|
+| Learning rate | starts at 0.001, adjusted automatically | How big a step each update takes. "Adaptive" means it shrinks when updates change the policy too much (measured by **KL divergence**, a number for "how different is the new policy from the old one", target 0.01) |
+| Discount (gamma) | 0.99 | How much the policy cares about future reward versus immediate reward. 0.99 means it looks ahead roughly 100 steps (2 seconds) |
+| GAE lambda | 0.95 | A smoothing setting for how advantages are computed. Standard value |
+| Clip | 0.2 | PPO's limit on how much one update may change the action probabilities |
+| Epochs, mini-batches | 5, 8 | Each batch of experience is reused 5 times, split into 8 pieces |
+| Entropy coefficient | 0.0025 (skate task) | A small bonus for keeping exploration noise high. Too high and the noise grows forever (we saw this; section 10). Too low and the policy stops exploring |
+| Exploration noise cap | std ≤ 2.0 | A hard limit on noise, so wheels cannot get absurdly random commands |
+
+### Checkpoints
+
+Every 100 iterations the training saves a **checkpoint**: a file `model_N.pt` containing the policy's and critic's weights at iteration N. Next to it, `params/deploy_model_N.yaml` records the exact settings the policy was trained with. Checkpoints let us go back to any point in training, compare points, and pick the best one for submission.
+
+---
+
+## 5. Our training setup
+
+### Software stack
+
+- **MuJoCo** is the physics simulator (it computes how the robot moves under forces).
+- **MuJoCo-Warp** runs thousands of MuJoCo simulations in parallel on the GPU.
+- **mjlab** is the framework that organises the simulation into "environments" with observations, actions, rewards, resets, commands and curricula.
+- **rsl_rl** provides the PPO implementation.
+
+The training entry point is the shell script `scripts/train_hs_dhav1w.sh`, which calls `scripts/mjlab/train.py`, which builds the task and runs PPO through our runner class `XTerraOnPolicyRunner` (in `xterra_loco/mjlab/rl/runner.py`).
+
+### The task we train
+
+Our task is registered as **`xTerra-Mjlab-Velocity-HighSpeed-Dhav1w-TwoFold-Skate`**. It is built in three layers:
+
+1. **Phase1** (`phase1_env_cfg.py` + `phase1_highspeed_env_cfg.py`): xTerra's starter task: the robot, its sensors, observations, actions, the base reward set, payload randomisation and terrain.
+2. **TwoFold** (`highspeed_twofold_env_cfg.py`): our "two-fold curriculum" plus a set of environment fixes (section 7).
+3. **Skate** (`apply_skate` in the same file): all the skating, stability and tracking rewards and the robustness-first schedule.
+
+Almost all tuning values live in one file: `xterra_loco/mjlab/tasks/velocity/config/dhav1w/twofold_curriculum_cfg.py`. It contains three groups: `TwoFoldCurriculumCfg` (the curriculum), `CommonFixesCfg` (shared environment fixes) and `SkateCfg` (the skate-task rewards). Each feature has an on/off flag so it can be tested in isolation.
+
+### Timing
+
+- The physics runs at 200 Hz (every 0.005 s).
+- The policy acts at **50 Hz** (every 0.02 s); each action is held for 4 physics steps.
+- An **episode** lasts up to **14 seconds** (700 policy steps).
+- The velocity command is re-drawn every 7 seconds, so each episode has two command "segments".
+
+### Hardware notes
+
+Training uses one NVIDIA RTX A4000 with 4,096 parallel robots. This workstation's GPU runs hot (around 95 °C) and the driver slows it down to protect itself. Training still works, but each iteration is about 6.2 seconds instead of about 4.4. We set a power limit of 110 W (`sudo nvidia-smi -pl 110`; the lowest this card allows is 100 W). It helped only a little, because the card already draws less than that while throttled. The real fix would be better airflow around the GPU.
+
+---
+
+## 6. What the robot sees and what it controls
+
+### The observation (360 numbers)
+
+Every 0.02 s the policy receives an observation. One "frame" of observation has 60 numbers:
+
+| Part | Count | What it is |
+|---|---|---|
+| command | 3 | the operator's request: forward speed, sideways speed, turn rate |
+| angular velocity | 3 | how fast the body is rotating, from the IMU (the robot's motion sensor) |
+| gravity direction | 3 | which way is down, as seen from the body; tells the robot how it is tilted |
+| joint positions | 16 | the angle of every joint (wheel angles are set to zero, because a wheel's angle carries no useful information) |
+| joint velocities | 16 | how fast every joint is moving |
+| last action | 16 | what the policy commanded on the previous step |
+| pose command | 3 | the requested body height, pitch and roll |
+
+The policy does not see just the current frame; it sees the **last 6 frames** (the current one and the five before it), so it has a short memory of 0.12 seconds. 6 × 60 = **360 numbers**.
+
+The order is fixed and matters enormously: the 360 numbers are arranged **term by term, oldest first** ("term-major"). That means the 6 frames of "command" come first (oldest to newest), then the 6 frames of "angular velocity", and so on. If anyone rebuilds this vector in a different order, nothing will crash, but the policy will behave like random noise, because it will be reading every number in the wrong place.
+
+**The policy is "blind".** It has no camera and no terrain map. Everything it knows about the ground it must infer from how its own joints and body move. This is what the PS requires ("without any perceptive sensors").
+
+### The action (16 numbers)
+
+The 16 outputs are interleaved leg by leg: `[FL hip, FL thigh, FL calf, FL wheel, FR hip, …, RR wheel]`.
+
+- For the 12 leg joints, the output is a **position target**: an offset from the standing pose. A low-level **PD controller** (a simple controller that pulls the joint towards a target angle like a spring with a damper) then produces the motor torque. Scales: 0.125 rad per unit for hips, 0.25 rad per unit for thighs and calves.
+- For the 4 wheels, the output is a **speed target**, scaled by 5.0 rad/s per unit. The wheel motor then tries to reach that speed within its torque-speed limits.
+
+### The network: an LSTM over the 6 frames
+
+We compared three ways for the policy to use its 6-frame memory:
+
+- **MLP**: a plain network (a "multi-layer perceptron": stacked layers of weighted sums with a simple nonlinearity in between). It reads all 360 numbers at once.
+- **GRU** and **LSTM**: "recurrent" networks designed to read sequences one step at a time and summarise them. Here they read the 6 frames in order, oldest to newest.
+
+In a 300-iteration comparison from the same start (`analysis/actor_arch_comparison.png`), the final results were close: reward 13.4 / 13.9 / 14.7, tracking error 0.47 / 0.47 / 0.44 m/s and falls 16 / 17 / 15 % for MLP / GRU / LSTM. The MLP learned fastest early and was 1.5× quicker per iteration. Training time was not a concern, so we chose the **LSTM**.
+
+**Our LSTM actor:**
+
+- An LSTM with 128 hidden units reads the 6 frames (60 numbers each) in order.
+- Its final summary (128 numbers) plus the newest frame (60 numbers) feed an MLP head of 188 → 512 → 256 → 128 → 16, with ELU activations (ELU is a smooth "bend" function between layers).
+- **No memory is carried from one control step to the next.** The LSTM only runs across the 6 frames inside each observation. So the policy is still a plain function: 360 numbers in, 16 numbers out. This keeps the deployment contract unchanged and makes `final.pt` simple.
+- Size: **360,336 parameters** (about 1.4 MB). That is almost exactly the size of the plain MLP.
+- Compute: about 0.84 million multiply-adds per action. On this workstation's CPU that takes 0.13 ms; on a Raspberry Pi 5 we estimate 0.5–1.5 ms, far below the 20 ms control period.
+
+The code is in `xterra_loco/mjlab/rl/window_rnn.py`. The training script chooses the network with `ACTOR_ARCH=lstm` (default), `gru` or `mlp`. The exporter (`scripts/export_final.py`) and the evaluators know how to load all three.
+
+### The critic's privileged view
+
+The critic sees 414 numbers: the same proprioception, plus the body's true linear velocity, a height scan of the ground around the robot, and the terrain height under each foot over recent steps. None of this reaches the actor.
+
+---
+
+## 7. The curriculum: what the robot is asked to do, and when
+
+A **curriculum** is a schedule that starts easy and makes the task harder as the robot improves, like a training plan for an athlete. If we asked for 6 m/s from the first second, the robot would fall over every time and learn nothing.
+
+Our curriculum is called **"two-fold"** because it has two main parts (plus a third for robustness): **Fold 1** decides the *range* of commands (how fast it may be asked to go); **Fold 2** decides *how each command is delivered* (ramps, lanes, leashes); **Fold 3** decides *how hard the world is* (robustness).
+
+### Fold 1: the speed cap and its gates
+
+The curriculum keeps a **speed cap** for each direction:
+
+- forward cap `cap_x` (starts at 1.0 m/s, may grow to 6.0 m/s);
+- sideways cap `cap_y` (starts at 0.5 m/s, may grow to 1.0 m/s);
+- turning cap `cap_yaw` (starts at 0.5 rad/s, may grow to 2.0 rad/s).
+
+Commands are only drawn up to the current caps. Roughly every 15 iterations, a **gate** (a pass/fail test) decides whether each cap should grow, stay or shrink:
+
+- **Grow by one step** (0.2 m/s forward; 0.1 for sideways and turning) if, on commands near the top of the current range, the robot's average speed error is small enough (within 20 % of the command, or 0.15 m/s, whichever is larger) on **two decisions in a row**, *and* the fall rate is low enough, *and* slow commands and standing have not got worse.
+- **Shrink by one step** if the error is very large (over 35 %) or more than 30 % of top-speed episodes end in a fall.
+- **Otherwise hold.**
+
+Only episodes on easier ground count towards these decisions (terrain rows up to 9, excluding the drop and obstacle areas), so the hardest terrain cannot hold back the speed.
+
+**Fall limits for growing the forward cap:** at most 15 % of high-speed episodes may end in a fall; once the cap reaches 3.4 m/s, at most 8 %. Any fall on the real run scores zero, so the bar is stricter at the speeds we will actually use.
+
+### Robustness first, then speed (Fold 3)
+
+The PS conditions (payload, COM shift, friction, pushes) are applied gradually through a **robustness level** called **rho**, from 0 (easy) to 1 (the full PS conditions). We decided the robot should be robust *before* it goes fast:
+
+- rho rises by 0.025 each time a decision is "healthy" (tracking is fine and at most 12 % of high-speed episodes fall). It steps back if more than 25 % fall.
+- While rho is below 0.8, the **forward cap is held at 2 m/s** (the "speed lock").
+- **Anti-stall:** the lock opens when rho reaches 0.8, *or* after 60 decisions held at the lock (about 900 iterations), whichever comes first. Once open it stays open. This guarantees the robot can never stay stuck at 2 m/s overnight.
+
+What rho changes:
+
+| Condition | At rho = 0 | At rho = 1 (the PS values) |
+|---|---|---|
+| COM shift | ±2.5 cm sideways/forwards, up to +10 cm up | ±7 cm, up to +14 cm up |
+| Push force | 50–120 N | 150–300 N, for 0.08–0.12 s |
+| Ground friction | 0.3 to 1.2 | 0.15 to 1.25 |
+
+The payload mass (−1 to +12 kg on top of the 7.3 kg trunk) is applied from the start, not through rho.
+
+### Fold 2: how each command is delivered
+
+Real operators do not jump from 0 to 6 m/s instantly, and the hardware dash starts from standing. So commands are shaped:
+
+- **Ramps:** each new command is a *target*; the command the robot actually sees moves towards it at a random acceleration of 1–4 m/s² per segment.
+- **Leash (75 % of segments):** while speeding up, the command may lead the robot's real speed by at most 1 m/s. This keeps the command reachable. It comes from the "ACS" idea in the literature.
+- **Delayed turning (50 % of segments):** the turn command starts 1–3 s late, so the robot first gets up to speed in a straight line.
+- **Speed-dependent turn limit:** at high speed the allowed turn rate shrinks (max turn rate ≈ 3.0 / forward speed, at least 0.3 rad/s), because turning hard at speed would tip the robot over.
+- **Sideways fades with speed:** sideways commands are reduced at high forward speed.
+
+**Lanes:** different robots get different kinds of commands at the same time, so the policy practises everything:
+
+| Lane | Share | What it practises |
+|---|---|---|
+| **Standing** | 15 % | zero command: stand still in the calibrated pose |
+| **Low speed** | 15 % | slow commands (0.15–0.5 m/s), to keep precision |
+| **At cap** | 35 % (25 % until run 6) | commands at the top of the current range, to push speed |
+| **Probe** | 5 % | slightly *above* the cap (up to +20 %), to preview the next level. Not graded |
+| **Dash** | 20 % of episode starts | a step command to 70–100 % of the cap from standing, like the real dash |
+| **Skate practice** | 10 % | straight-line 3.6–4.5 m/s targets from the first iteration, leashed. Not graded. Lets the policy practise leg strokes before the main cap gets there |
+| **Turn** (run 5) | 10 % (20 % in runs 5–6) | pure sideways or pure turning commands, at 30–100 % of their caps. Graded, so the sideways and turning caps can grow |
+
+"Not graded" means these robots are excluded from the curriculum gates (they are marked as "probe" robots), because they are deliberately asked for something beyond the current limit; counting them would keep the gates shut.
+
+### Terrain curriculum
+
+The ground is split into a grid of terrain tiles of increasing difficulty (rows 0 to 19): flat, random rough ground (up to 10 cm), pyramid slopes up to 20°, inverted slopes, discrete obstacles (2–10 cm) and small drops (0.1–0.3 m). A robot is promoted to a harder row when it covers about 80 % of the distance its commands asked for without falling, and demoted when it falls or covers less than half. While the speed lock is active, robots may not go past row 5. We added this after run 1 showed that a terrain ramp and a robustness ramp at the same time overwhelmed the policy (section 10).
+
+---
+
+## 8. Domain randomisation: training for a world we cannot predict
+
+**Domain randomisation (DR)** means changing the simulated world randomly during training, so the policy cannot rely on any one exact setting and becomes robust to variation. Because the real robot, payload and floor are never exactly like the simulation, this is our main tool for **sim-to-real transfer**.
+
+What we randomise:
+
+| What | Range | Why |
+|---|---|---|
+| Payload mass | −1 to +12 kg on the trunk; 10 % of robots carry nothing | PS: at least 10 kg on top; the unloaded robot is also seen |
+| COM shift | up to ±7 cm, +14 cm (through rho) | PS operating condition |
+| Ground friction (wheels) | 0.15 to 1.25 (through rho) | PS: friction is unknown. Kept at or below 1.25 because very high friction teaches a trick that does not transfer (gripping a step edge), as reported by Chamorro et al. |
+| Pushes | a horizontal force for 0.08–0.12 s every 4–8 s, mostly sideways, up to 300 N (through rho) | PS: 250 N × 0.1 s push |
+| Actuator delay | 1–4 control steps | real motors respond with a delay |
+| Observation noise, encoder bias | small random offsets | real sensors are imperfect |
+| Terrain | see section 7 | uneven ground and obstacles |
+
+We do **not** randomise motor strength or PD gains: those are given physical characterisations (rule 1), and the PS says not to focus on unit-to-unit differences.
+
+**Payload resampling:** the payload mass and COM are re-drawn for the whole fleet every 4–6 seconds, so the policy experiences a payload changing under it.
+
+---
+
+## 9. The reward function, term by term
+
+The reward is the sum of many **terms**. Each term measures one thing and is multiplied by a **weight**. Positive weights reward something; negative weights penalise it. mjlab multiplies every term by the time step (0.02 s), so a weight is effectively "reward per second". Appendix A lists every term with its exact current weight.
+
+A useful mental picture: the **positive terms** say what we want (go at the commanded speed, stay alive, stroke with the legs when needed); the **negative terms** say what we do not want (falling, wobbling, jerky motors, wasted energy, legs too close together). Balancing them is most of the craft.
+
+### 9.1 How the main tracking rewards work (kernels)
+
+Most "do what the operator asked" terms use a **kernel**: a function that turns an error into a reward. Two kinds:
+
+- **Exponential kernel:** `reward = exp(−(error / width)²)`. It gives 1 for zero error and falls smoothly towards 0 as the error grows. The **width** sets how forgiving it is. If the width is too small, a big error gives almost exactly 0, and then improving a little gives no extra reward either; the robot gets **no gradient** (no hint of which direction is better) and never learns. This happened to sideways and turning (section 10, run 5).
+- **Linear kernel:** `reward = max(0, 1 − error / scale)`. It falls in a straight line, so every bit of improvement always helps, even when far from the target.
+
+We use both: the exponential one to reward precision near the target, and the linear one to give a steady pull from far away.
+
+### 9.2 Following the command (tracking)
+
+| Term | Weight | What it rewards, and why |
+|---|---|---|
+| `track_lin_vel_x` | +1.0 | Forward speed close to the command. Exponential kernel whose width grows with the command (0.4 × the command, between 0.1 and 2.4 m/s), so it stays useful at 6 m/s. Without the growing width, the kernel would flatten at high speed and standing still would look as good as trying. |
+| `track_lin_vel_x_lin` | +0.3 | Same, linear kernel, with scale = command + 1. Strong pull at low speed, still a pull at high speed. |
+| `track_lin_vel_x_filtered` | +0.5 | Forward speed after smoothing it over about 0.2 s. A skating stroke makes speed rise and fall within each stroke; this term does not punish that natural ripple. From the roller-skating paper by Cheng et al. (2026). |
+| `track_lin_vel_y` | +1.5 | Sideways speed close to the command. Exponential kernel, width 0.3–0.5. Widened and up-weighted in run 5 (it was 1.0 with width 0.1–0.25, which gave no gradient). |
+| `track_lin_vel_y_lin` | +0.8 | Sideways, linear kernel. Up-weighted in run 5 (was 0.3). |
+| `track_ang_vel_z` | +1.5 | Turn rate close to the command. Exponential kernel, width 0.3–0.8. Widened and up-weighted in run 5. |
+| `track_ang_vel_z_lin` | +1.5 | Turning, linear kernel. Added because the exponential kernel alone stops helping when the error is large. |
+| `track_avg_lin_vel_xy` | +0.5 | Speed averaged over about 1 s matches the command. Rewards holding the speed on average, not just at single instants. |
+| `low_speed_precision` | +0.5 | **New in run 5.** For commands between 0.1 and 3.0 m/s: `exp(−(error / 0.15)²)`, a narrow kernel. The main kernels are wide, so a robot going 14 % too slow at 1 m/s still got about 90 % of the reward; this term gives sharp credit for hitting slow commands exactly. |
+| `directional_progress` | +1.0 | Distance actually covered in the commanded direction, capped at the commanded speed so over-speeding earns nothing extra. |
+| `off_direction` | −0.5 | Movement in a direction that was not asked for (drifting sideways when asked to go straight). |
+
+### 9.3 Speed beyond rolling
+
+| Term | Weight | What it rewards, and why |
+|---|---|---|
+| `speed_beyond_rolling` | +2.0 | **New in run 4; doubled from 1.0 in run 6.** For commands above 3.4 m/s: `clamp((speed − 3.2) / (command − 3.2), 0, 1)`. It gives steady, linear credit for every m/s gained above rolling speed, up to the command and no further. At 5.8 m/s commands the exponential tracking kernel is nearly flat between 4.8 and 5.0 m/s, so pushing from 4.8 to 5.0 earned almost nothing; this term fixes that. It does not care which gait produces the speed. Run 6 doubled its weight to pull harder past 5 m/s. |
+
+### 9.4 Skating and gait
+
+These terms help the policy discover and refine leg strokes. They come from two papers, adapted to RL (sections 10 and 15 discuss them):
+
+- **Bjelonic et al. (2021), "Whole-Body MPC and Online Gait Sequence Generation for Wheeled-Legged Robots" (arXiv 2010.06322).** Introduces the idea of a leg's **kinematic utility**: how comfortably within reach its wheel is. A leg should lift and swing only when its utility runs low. Also introduces the **neighbouring-legs rule**: a leg may only swing if its neighbours are on the ground, which keeps the robot stable (allowing driving, three-wheel and trotting gaits).
+- **Chamorro et al. (2024), "Reinforcement Learning for Blind Stair Climbing with Legged and Wheeled-Legged Robots" (arXiv 2402.06143).** Trains a blind robot to reach a *position* by the end of a time window, rather than to match a speed every instant. That freedom lets the robot slow down at an obstacle and catch up afterwards, which is how step-climbing reflexes emerged. Also penalises stalling.
+
+| Term | Weight | What it rewards, and why |
+|---|---|---|
+| `leg_utility_swing` | +0.5 | Bjelonic's leg utility as a reward. Each leg's utility is `1 − sqrt((dx / 0.20)² + (dy / 0.10)²)`, where dx and dy are how far its wheel has drifted from its standing position (along and across the body). An airborne leg is rewarded when its utility is low (it needed to step: about 0.15 m of sweep) and penalised when its utility is high (a needless step wastes energy). A grounded leg dragged past its reach is penalised. **Run 6:** under sideways and turning commands the *negative* parts are relaxed by up to 80 %, because a sidestep starts with the leg still in reach and was being punished as "needless". |
+| `neighbor_swing` | −0.5 | Penalises two neighbouring legs (front pair, rear pair, left pair or right pair) being in the air at the same time, which leaves one end or side unsupported. Diagonal pairs are allowed. Bjelonic's rule. |
+| `diagonal_stroke` | +0.2 | Rewards exactly one diagonal pair (FL with RR, or FR with RL) being in the air together, ramping in for commands between 3.0 and 3.6 m/s. The good trotting pattern that the neighbour rule allows. |
+| `stance_leg_push` | +0.3 | Rewards a grounded leg sweeping its wheel backwards relative to the body, but only on wheels that are already near their speed limit (34 → 40 rad/s) and for forward commands above 1 m/s. That is exactly the moment when only a leg stroke can add speed. Our own design, based on the physics in section 3. |
+| `stride_air_time` | +0.5 | At each wheel landing, pays `clamp(time in the air − 0.10 s, 0, 0.30 s)`, ramping in for commands between 3.0 and 3.6 m/s. Rewards real recovery strides, not tiny hops, and does not pay for hanging in the air. The "feet air time" reward from legged_gym (Rudin et al., 2022) and Rapid Locomotion (Margolis et al., 2022). |
+| `touchdown_slip` | −0.02 | Penalises a wheel that lands spinning at a different speed from the ground, which wastes energy and jolts the body. Only counts landings after at least 0.05 s in the air (real strides, not bounces) and only at commands of 2–3 m/s and above. |
+| `stance_width` | −1.0 | **New in run 4.** Penalises the left and right wheels of the front pair or rear pair being closer than 0.30 m or wider than 0.55 m (standing width: 0.395 m). Added after we saw the legs close in at high speed and the robot roll over. Same idea as the "feet too near / too far" terms in the SKATER and roller-skating papers. |
+
+### 9.5 Chamorro's position goal
+
+The policy's input is a velocity command (fixed by the contract), so we build a position goal from it: the commanded velocity, added up over the current 7-second segment, gives "where you should be by now".
+
+| Term | Weight | What it rewards, and why |
+|---|---|---|
+| `segment_position_goal` | +2.0 | In the last 2 seconds of each segment: `(1/2) / (1 + distance to goal²)`. Being where the command says by the end of the segment. |
+| `position_progress` | +0.5 | Every step: how much closer to the goal you got since the last step. Rewards catching up immediately. It is a "potential-based" term, meaning it gives earlier feedback without changing which behaviour is ultimately best. |
+| `position_stall` | −1.0 | Penalises being nearly stopped (under 0.1 m/s) while more than 0.5 m behind the goal and a moving command is active. Chamorro's stall penalty: discourages giving up in front of an obstacle. |
+
+### 9.6 Posture, stability and safety
+
+| Term | Weight | What it penalises, and why |
+|---|---|---|
+| `fall` | −250 (× 0.02 s = −5 per fall) | Ending the episode by falling. Large, so falling is never worth it. |
+| `alive` | +0.5 | A small bonus for every step survived. From both PPO skating papers. Without it, if the other terms ever add up to a negative number per step, ending the episode early (by falling) would *stop* the losses and look attractive. |
+| `base_height` | −15 | The body height differing from the commanded height (capped at 0.3 m of error). |
+| `flat_orientation` | −2.5 | The body tilting (relative to the slope it stands on). |
+| `lin_vel_z` | −2.0 | Bouncing up and down. |
+| `ang_vel_xy` | −0.05, × 1 → 3 | Rolling or pitching quickly (wobbling). The penalty triples as the command goes from 2 to 5 m/s, because wobbling at speed is what turns into falls. |
+| `joint_deviation_hip` | −0.4 | The hips moving away from their standing angle. At forward commands above 2.5–3.4 m/s this is relaxed by 50 % so the legs have some freedom at speed (it was 90 % until run 4, which let the legs close in). **Run 6:** also relaxed by up to 80 % under sideways and turning commands, because a sidestep needs the hip to swing out. |
+| `joint_pos_penalty` | −0.5 | Leg joints moving away from the standing pose (3× stronger when standing still; relaxed 80 % at forward speed). **Run 6:** also relaxed by up to 70 % under sideways and turning commands. |
+| `stand_still` | −0.5 | Joint motion when the command is zero: keeps the standing pose quiet. |
+| `no_command_motion` | −0.005 | Body or wheels moving when the command is zero. |
+| `self_collision` | −1.0 | Each leg body touching another part of the robot. The PS counts self-collisions. |
+
+### 9.7 Wheels on the ground
+
+| Term | Weight | What it penalises, and why |
+|---|---|---|
+| `wheel_air_dwell` | −1.0 | A wheel staying in the air for more than about 0.05 s. Keeps all four wheels down when rolling is enough. Relaxed when it should not apply: by up to 90 % at forward commands above 2.5–3.4 m/s (strokes need air time), by up to 80 % under sideways and turning commands (sidestepping needs it; widened in run 5), and by 85 % when stalled in front of an obstacle (to allow stepping up). |
+| `wheel_contact_cycles` | −0.005 | Wheels touching down too often (bouncing on and off). Relaxed at forward speed. **Run 6:** also relaxed by up to 80 % under sideways and turning commands, since sidestepping lifts and replants wheels. |
+| `soft_landing` | −0.002 | Hard impacts when a wheel lands. |
+| `ground_reaction_force_moving` | −0.00002 | Excessive ground force while moving (pounding). Relaxed at speed. |
+
+**How the run-6 sideways relaxation is measured.** For each robot, "agility" = `|sideways command| / 0.4 + |turn command| / 2.0`, capped at 1. A penalty relaxed by R % is multiplied by `1 − R/100 × agility`. Going straight or standing still gives agility 0, so those penalties keep their full strength exactly where the stable standing pose and efficient rolling matter.
+
+### 9.8 Smoothness and energy
+
+| Term | Weight | What it penalises, and why |
+|---|---|---|
+| `action_rate` | −0.06 | Leg commands changing a lot from one step to the next (jerky motion). |
+| `smoothness` | −0.03 | Leg commands changing direction rapidly (jitter). |
+| `wheel_action_rate`, `wheel_action_smoothness` | −0.0075, −0.00375 | The same for wheel commands. |
+| `joint_torques` | −0.00002 | Large motor torques in general. |
+| `cost_of_transport` | −0.4 × a speed-dependent factor | Energy spent per metre: `sum over joints of |torque × joint speed| / (mass × gravity × speed)`, with the speed floored at 0.5 m/s and the result capped at 3. This is the PS's CoT measure. **Until run 5** the factor followed the global speed cap: 1.0 up to a 3.0 m/s cap, 0.3 at 3.4, back to 1.0 at 5.0. Once the cap reached 6 m/s that put the full price on every high-speed command and taxed the leg strokes needed past 5 m/s. **From run 6** the factor follows each robot's own forward command: 1.0 up to 3.5 m/s, easing linearly to 0.3 at 4.5 m/s and above. Low and mid speeds stay fully efficiency-driven. Skate-practice robots always use the low factor. |
+
+The smoothness weights are 0.75 × the starter values. In run 2 we halved them, which made exploration noise grow fastest (section 10), so run 3 restored them part of the way.
+
+---
+
+## 10. The story of runs 1 to 5: what happened and what we changed
+
+This section is the "lab notebook". It explains why the code looks the way it does. All iteration numbers are PPO iterations.
+
+### Before run 1: choosing the network
+
+We ran MLP, GRU and LSTM actors for 300 iterations each from the same start (section 6) and chose the LSTM. The choice was close; MLP would also have been reasonable.
+
+### Run 1 (`skate_overnight`): from scratch, robustness first
+
+- **Setup:** the skate task with robustness-first, the skate-practice lane, `diagonal_stroke` and best-policy saving. Started from zero.
+- **What happened:** reward rose to 19.9 by iteration 200, then fell at every check to about 0 by iteration 900. Speed held at about 3.2 m/s (pure rolling).
+- **Diagnosis:** two difficulty ramps were running at the same time. Robustness rho went 0 → 0.8 while the terrain level went 0.9 → 8.2 (of 20). The penalty `touchdown_slip` grew fastest (−0.10 → −0.32), punishing terrain bounces and the leg lifts skating needs. Smoothness penalties grew to be as large as the main tracking reward.
+- **Changes (code `c3c603a`):** terrain held at row 5 until speed unlocks; rho rises half as fast (step 0.025); smoothness penalties halved; `touchdown_slip` counts only real strides at speed; new `stride_air_time`.
+- **Stopped at:** iteration 990.
+
+### Run 2 (`skate_v2_ws200`): warm start from run 1's iteration 200
+
+- **Setup:** started from run 1's best point with the new code.
+- **What happened:** good start (reward 26 at iteration 100, falls halved), then reward fell and **exploration noise rose quickly** (std 0.55 → 0.78 in 300 iterations; wheel noise 0.9 → 1.38, about ±7 rad/s of random wheel command).
+- **Diagnosis:** the entropy bonus (which rewards keeping noise high) was beating the reward signal as the randomisation got harder. Halving the smoothness penalties made it worse, because those penalties also hold the noise down. The rising noise was what drove the growing smoothness, slip and fall penalties.
+- **Research:** two PPO skating papers with published reward tables: SKATER (Gu et al., 2026, arXiv 2601.04948) and the AMP roller-skating paper (Cheng et al., 2026, arXiv 2607.10815). Both use an alive bonus; the second tracks a filtered speed.
+- **Changes (code `887aa15`):** PPO entropy coefficient 0.01 → 0.005; exploration noise cap 4.0 → 2.0; `alive` +0.5; `track_lin_vel_x_filtered` +0.5; smoothness 0.5 → 0.75 of the starter value.
+- **Stopped at:** iteration 369, to run the A/B test below.
+
+### Run 3 (`skate_v3_ws200`): an A/B test that became the main run
+
+- **Setup:** same start checkpoint, same random seed (42) and same 4,096 robots as run 2, so the code was the only difference.
+- **A/B result:** at iterations 100, 200 and 300 the new code was better on 7 of 9 measures each time. At iteration 300: median speed 2.91 vs 2.20 m/s, noise 0.49 (flat) vs 0.78 (rising). So run 3 continued.
+- **What happened next:**
+  - rho reached 0.8 around iteration 800, which **unlocked speed**; rho reached 1.0 (full PS conditions) at iteration 1,000.
+  - Once the world stopped getting harder, falls dropped sharply (top-speed falls 11 % → 4 % by iteration 1,200).
+  - The cap climbed past the rolling ceiling (4.2 m/s at 1,500) and the skating rewards jumped.
+  - **Skating emerged:** measured top speed 4.23 m/s at 2,000, 4.72 at 4,000 and 4.86 at 5,000, with the wheels at about 40 rad/s. The legs were adding about 1.4 m/s.
+- **Problems observed in the viewer:** at high speed the gait looked more like running than skating, and the left and right legs closed in towards each other until the robot rolled over.
+- **Stopped at:** iteration 5,829, when the `logs/` folder was accidentally moved to the desktop Trash (it was restored from there).
+
+### Run 4 (`skate_v4_resume`): stance fix and dense speed reward
+
+- **Setup:** resumed from run 3's iteration 5,800, keeping the curriculum state (cap 5.8 m/s, rho 1.0).
+- **Changes:** `stance_width` −1.0 (keep wheels 0.30–0.55 m apart); hip relaxation at speed 90 % → 50 %; `speed_beyond_rolling` +1.0; the skating-specific rewards halved, so the policy could choose its own gait.
+- **What happened:** a quick gain in the first 100 iterations (top speed 4.80 → 4.97 m/s, falls 4.8 % → 3.4 %), then a slow drift: reward 50 → 42, exploration noise rising again (0.578 → 0.60), energy cost per metre worse, median speed 3.13 → 2.83 m/s, top speed flat.
+- **Evaluation of the best point (iteration 5,900) with xTerra's evaluator:**
+  - **forward: 5.01 m/s maximum with no falls at any command;**
+  - but **sideways: about 0 m/s** at every sideways command, and **turning: only 0–0.2 rad/s** at turn commands up to 2 rad/s;
+  - and forward speeds about 14 % below the command at 1–3 m/s.
+- **Diagnosis of the sideways/turning failure:** the sideways and turning exponential kernels were far too narrow (width at most 0.25). A robot not moving sideways at a 0.5 m/s command scored `exp(−(0.5 / 0.2)²) ≈ 0.002`: no reward and, crucially, no gradient. The policy had nothing to learn from, so the sideways and turning caps never left ±0.5.
+- **Stopped at:** iteration about 6,335.
+
+### Run 5 (`skate_v5_turns`): sideways, turning and low-speed precision (in progress)
+
+- **Setup:** resumed from run 4's iteration 5,900 (the best measured point), keeping the 6 m/s cap and full robustness.
+- **Changes:**
+  - sideways and turning kernels widened (width 0.3–0.5 sideways, 0.3–0.8 turning) and up-weighted (exponential 1.0 → 1.5; linear sideways 0.3 → 0.8, linear turning 1.0 → 1.5);
+  - a new **turn lane** (20 % of robots) with pure sideways or pure turning commands;
+  - `wheel_air_dwell` relaxed more under sideways and turning commands (up to 80 %), because sidestepping with non-steerable wheels needs a wheel in the air;
+  - new `low_speed_precision` +0.5;
+  - PPO entropy coefficient 0.005 → 0.0025, to stop the noise drift;
+  - the skating-specific rewards restored to their run 3 values, to protect the skating skill already learned.
+- **Results (iterations 5,900–6,200):** turning at a 0.5 rad/s command improved from 0.11 to about 0.30 rad/s; exploration noise fell from 0.57 to 0.46 (the entropy fix worked); top-speed falls stayed below 3 %; measured max speed held at about 4.75 m/s. **Sideways stayed at 0 m/s.**
+- **Diagnosis:** turning works by spinning the left and right wheels at different speeds, with no stepping, so the wider kernels were enough. Sideways needs stepping, and four penalties (hip deviation, leg pose, wheel touchdown and the "needless step" part of leg utility) were relaxed only by *forward* speed, so a sidestep still paid all four. Separately, the CoT penalty had returned to full strength at every high-speed command once the cap reached 6 m/s, taxing the strokes needed to pass 5 m/s.
+
+### Run 6: unblock sidestepping, ease energy cost at top speed
+
+- **Setup:** resumed from run 5's best checkpoint around iteration 6,400–6,500 (keeps the 6 m/s cap, full robustness and the improved turning).
+- **Changes:**
+  - hip deviation, leg pose, wheel touchdown and the negative part of leg utility relaxed by up to 80 / 70 / 80 / 80 % in proportion to the sideways and turning command (section 9.7);
+  - CoT eased per robot by its own forward command: full price up to 3.5 m/s, ×0.3 at 4.5 m/s and above;
+  - `speed_beyond_rolling` 1.0 → 2.0.
+- **Judged against run 5** at every check: sideways and turning at 0.5, measured max speed, falls.
+- **Results so far (iterations 6,400–6,800):**
+
+  | Iteration | Max speed | Median | Sideways at 0.5 m/s | Turning at 0.5 rad/s | Top-speed falls |
+  |---|---|---|---|---|---|
+  | run 5's best, 6,400 | 4.80 | 2.91 | 0.00 | 0.24 | 3.4 % |
+  | 6,500 | 4.89 | 2.96 | 0.00 | 0.23 | 2.3 % |
+  | 6,700 | **4.92** | 2.93 | 0.00 | **0.37** | 3.4 % |
+  | 6,800 | 4.86 | 2.88 | **0.39** | 0.34 | 3.2 % |
+
+  **Sidestepping appeared at iteration 6,800** (0.39 m/s on a 0.5 m/s pure-sideways command; every earlier run measured 0.00), 400 iterations after the sidestep penalties were relaxed. In training the sideways error had been falling slowly before that (0.41 → 0.37). Max speed rose above run 5's best, and turning improved, so relaxing the leg penalties under turning commands also helped turning.
+
+- **Later checks (6,900–7,400):**
+
+  | Iteration | Max speed | Median | Sideways | Turning | Top-speed falls |
+  |---|---|---|---|---|---|
+  | 6,900 | 4.80 | 3.03 | **0.46** | 0.30 | **2.5 %** |
+  | 7,000 | 4.60 | 2.85 | 0.45 | 0.28 | 3.4 % |
+  | 7,200 | 4.71 | 2.86 | 0.36 | 0.32 | 2.9 % |
+  | 7,400 | 4.81 | 2.91 | 0.35 | 0.26 | 1.9 % |
+
+  Sideways reached 0.46 m/s (92 % of the command) by iteration 6,900, but measured max speed slid from its 4.92 peak and settled around 4.7–4.8 m/s, and sideways itself drifted back to about 0.35. With 20 % of the fleet practising sideways and turning, the policy traded top speed for the new skill. Iteration 6,900 was run 6's best balance. Stopped at iteration 7,475.
+
+### Run 7: rebalance the command lanes
+
+- **Setup:** resumed from run 6's iteration 6,900 (code `eda6139`), to iteration 12,000.
+- **Change:** turn lane 20 % → 10 % of moving robots, at-cap (top-speed) lane 25 % → 35 %. Sideways is already learned, so the extra share goes back to top-speed practice.
+- **Judged against run 6 at 6,900:** max 4.80 m/s, median 3.03, sideways 0.46, turning 0.30, top-speed falls 2.5 %.
+- **Early results:** 4.85 m/s at 7,000 and 4.90 at 7,100, with sideways at 0.50 (on target) and turning 0.34. Over the same 100 iterations run 6 had slid to 4.60, so the rebalance works.
+
+### Why run 8: low-speed accuracy, the 5 m/s wall and sideways drift
+
+Two problems remained after run 7, and a 12-second MuJoCo test at a 6 m/s command showed what causes each.
+
+**Problem 1: slow commands run about 13 % short** (0.87 at 1 m/s, 1.73 at 2, 2.31 at 3). The main speed reward's tolerance grows with the command (40 % of it), so being 13 % slow only costs about 10 % of that reward, and close to the target the reward is almost flat. The energy penalty is cheaper when slower, so the robot settles a little slow. The earlier fix, `low_speed_precision`, only pays within about 0.15 m/s of the command; real errors were bigger, so it paid almost nothing (0.06 per episode).
+
+*Fix:* a new term **`low_speed_linear`** = `1 - error / 1 m/s` (never below 0), for commands up to 4 m/s, weight 1.0. A straight line has the same slope everywhere, so closing each 0.1 m/s of shortfall always earns the same 0.1 × weight, whether the robot is far off or nearly there.
+
+**Problem 2: top speed stuck near 4.9 m/s.** The test showed which motors are at their limit:
+
+| Joint | Peak speed vs the motor's no-load speed | Distance to its end stop |
+|---|---|---|
+| Calf (knee) | 102–127 % (no-load is only 9.52 rad/s) | pressing 13–75 mrad *into* the stop |
+| Thigh | 39–70 % (no-load 19.03 rad/s) | about 1 rad clear |
+| Wheel | 89–95 % | – |
+
+"No-load speed" is the fastest a motor can spin with nothing to push; at that speed it has zero torque left. The calf has half the thigh's top speed (it has a 2:1 gearbox), yet the policy drove each stroke mostly with the calf, slamming it into its straight-leg stop at −0.86 rad. Nothing in training charged for that, so the policy never looked for the better option: a longer, faster sweep from the thigh, which has twice the speed to spare.
+
+*Fix (no physical limit changed):*
+- **`joint_stop_proximity`** (weight −5): for each leg joint, charges for every radian inside the last 0.1 rad before a hard stop.
+- **`hip_thigh_overspeed`** and **`calf_overspeed`** (weight −2 each): charge for joint speed above 90 % of that motor's no-load speed.
+
+Both push the stroke from the calf onto the thigh. They also fix a submission problem: the evaluator's report marked the 6 m/s run FAIL for joint-limit margin and joint speed, and a calf hitting its stop at 5 m/s is a real hardware risk.
+
+**Problem 3: sideways drift at high speed.** Straight-line tests, sideways distance after 10 s:
+
+| Command | Run 7 (7,100) | Run 4 (best) |
+|---|---|---|
+| 3 m/s | 0.15 m (straight) | 15.4 m: drives in a circle, crouched |
+| 4.5 m/s | 4.1 m left | 0.0 m |
+| 6 m/s | 12.7 m right (21 m in a 12 s test) | 14.2 m left |
+
+It starts once the robot skates, and the direction changes from test to test. Each leg stroke twists the body very slightly, and the twists add up into a slow change of heading. Two things let this go unpunished:
+- The turning reward scores the turning *rate*, and these twists are far too small for it to notice.
+- The position goal is measured along the robot's *current* facing, so when the robot turns, its goal turns with it.
+
+The policy also cannot see which way it is facing. Its inputs include the turning rate but not the heading.
+
+*Fix:* **`heading_hold`** (weight −1). At the start of each command segment the robot's heading is remembered. The target heading then moves only by the turning that was commanded. The penalty is the gap between the actual and target heading, capped at 0.5 rad. It is off below 2 m/s and fully on from 3 m/s. A commanded turn costs nothing; only unasked-for heading change is charged. The policy cannot see its heading, so it cannot steer back. What it can learn is a gait whose strokes twist equally left and right.
+
+### Run 8: limits, low-speed accuracy, heading
+
+- **Setup:** resumed from run 7's iteration 7,100, to iteration 12,000. Run 7 was stopped at 7,241; its checks were 4.85 at 7,000, 4.90 at 7,100 and 4.86 at 7,200.
+- **New terms:** `low_speed_linear` (+1.0), `joint_stop_proximity` (−5), `hip_thigh_overspeed` and `calf_overspeed` (−2 each), `heading_hold` (−1).
+- **Judged against run 7 at 7,100:** max 4.90 m/s, median 2.97, sideways 0.50, turning 0.34, top-speed falls 3.8 %.
+- **What to watch:**
+  - Speed at 1–3 m/s commands should close in on the command.
+  - Top speed should pass 5 m/s once the thigh takes over the stroke.
+  - In TensorBoard, `joint_stop_proximity`, `calf_overspeed` and `heading_hold` should shrink toward 0.
+- **Expect a dip first:** the new penalties make the old calf-heavy stroke cost more, so top speed may drop for a few hundred iterations before it rises.
+- **Motor usage in TensorBoard (section 5 of Custom Scalars):** at every checked checkpoint, `scripts/motor_probe.py` runs one 10 s MuJoCo test at a 6 m/s command. For each motor type (hip, thigh, calf, wheel) it logs:
+  - speed used, as % of that motor's no-load speed;
+  - torque used (RMS), as % of its limit;
+  - % of time at its torque-speed limit;
+  - its share of the total mechanical power.
+
+  It also logs the calf's time near its stop and the test's speed and sideways drift. If the thigh takes over the stroke, the thigh's power share rises and the calf's speed and time-at-limit fall.
+- **Result:** stopped at iteration 7,290. Its 7,200 checkpoint was the best measured so far: 4.99 m/s, median 3.08, sideways 0.50, turning 0.30, top-speed falls 2.9 %. Low speeds were improving, but a 5 m/s command still reached only 4.41.
+
+### Run 9: thigh stroke, precision at every speed, limit raised to 7.5 m/s
+
+- **Setup:** resumed from run 8's iteration 7,200, to iteration 14,000. Full problem-statement randomisation stays on (rho = 1), as in every run since run 3: payload, COM offset, push, friction, terrain.
+- **Speed limit 6.0 → 7.5 m/s** (`x_limit`). This is our command range, not a physical limit; the motors and joints are untouched. The curriculum opens the cap 0.2 m/s at a time, only while the top band tracks without falls. The terrain border grows 80 → 110 m so a 7.5 m/s robot cannot run off the world in a 14 s episode.
+- **`thigh_stroke`** (new, weight 0.5): pays the backward hub speed that the *thigh* produces while the wheel is on the ground and spinning near its limit. It ramps in between 3.4 and 4.0 m/s commands. The hub speed is computed from the leg geometry: thigh speed × (0.25 cos(thigh) + 0.221 cos(thigh + calf)), about 0.35 m of hub travel per radian of thigh. Why the wheel gate: if the wheel were slow, the hub could move back just because the wheel brakes, which does not propel the robot. At the wheel's limit, the only way the hub moves back is the leg pushing. A 7 m/s run needs about 3.6 m/s of sweep (7 − 3.44); the calf can give about 1.5, the thigh over 4.
+- **Command precision at every speed:** `low_speed_linear` now covers all commands up to 7.5 m/s, with its weight doubled (1 → 2). It pays `1 − error / width`, where width = max(1 m/s, 0.3 × command). Below 3.3 m/s every 0.1 m/s closed is worth the same; at high commands the width grows so a robot that is far off still feels a slope. It pays for overshoot as well as undershoot, so the target is the command itself.
+- **Speed probe:** now includes a 7 m/s command (1–7), so median and mean are not directly comparable with earlier rows.
+- **Judged against run 8 at 7,200:** max 4.99 m/s, median 3.08, sideways 0.50, turning 0.30, 5 m/s command → 4.41.
+- **Result:** stopped at 7,460. Top speed stayed flat (5.03 → 5.02 → 4.99), and sideways and turning dipped (0.53 → 0.44, 0.31 → 0.24) while the speed cap jumped 6.0 → 6.8. Watching the robot showed the thigh moving in the wrong way, which the next section explains.
+
+### Run 10: coordinated stroke (thigh and knee together)
+
+**What was wrong.** At a 6 m/s command, the hub velocity during stance split into the part from the thigh and the part from the knee:
+
+| Leg | Thigh sweeps hub back | Knee moves hub | Time the knee works *against* the thigh |
+|---|---|---|---|
+| Front left / right | 2.3 / 2.8 m/s | **0.4–0.7 m/s forward** | 57–74 % of stance |
+| Rear left / right | 1.2–1.5 m/s | 0.4–0.6 m/s back (helps) | 27–36 % |
+
+The hub also moved up and down at 0.47 m/s RMS during stance. The front legs swing the thigh back while the knee drags the hub forward again, so much of the thigh's effort is wasted, and the body bobs. Run 9's `thigh_stroke` paid the thigh's share *by itself*, so it rewarded exactly this. The same pattern was already in run 8, so run 9 did not cause it, but it paid for it.
+
+**Fix: `coordinated_stroke`** (weight 0.6, replaces `thigh_stroke`). For each grounded wheel spinning near its limit, it pays the hub's *real* backward speed relative to the body, from all leg joints together, up to 3.5 m/s. That pay is multiplied by exp(−(vertical hub speed / 0.3)²). So:
+- A thigh swing that the knee cancels earns nothing, because the hub does not actually move.
+- A sweep that lifts or drops the hub (bobbing, or the wheel leaving the ground) is discounted: at 0.3 m/s vertical it keeps 37 % of the pay.
+- The best stroke is the hub sliding straight back along the ground, which needs the thigh and knee to move together.
+
+The joint-stop and calf-overspeed penalties stay, so the knee still cannot carry the stroke on its own.
+
+- **Setup:** resumed from run 9's iteration 7,200, to 14,000. Run 9's other changes stay: speed limit 7.5 m/s and linear tracking at every speed.
+- **Judged against run 9 at 7,200:** max 5.03 m/s, sideways 0.53, turning 0.31.
+- **Result to 7,346:** top speed rose to 5.12 m/s (5.17 in the 6 m/s motor test), but the front knees still pushed against the thigh in 54–72 % of stance. Sideways fell 0.62 → 0.45 as the speed cap raced 6.0 → 6.6 in 100 iterations.
+
+### Run 10b: a stricter speed gate
+
+**What was wrong.** The curriculum raises the speed cap when the robot tracks the top commands to within a tolerance. That tolerance was 20 % of the command. At a 6 m/s command, 20 % is 1.2 m/s, so a robot stuck at 5.1 m/s still "passed". The cap kept rising (6.0 → 6.8 in run 9, 6.0 → 6.6 in run 10). Each time, more of the fleet trained on speeds it could not reach, and sideways and turning practice was squeezed out: sideways dropped from about 0.5–0.6 to about 0.4.
+
+**Fix:**
+- **Tolerance 20 % → 12 %** (`x_up_rel`). The cap now rises only when the robot is within 12 % of the top commands, about 0.7 m/s at 6 m/s.
+- **The saved cap was reset 6.6 → 5.8** in a copy of run 10's iteration-7,300 checkpoint, with its gate statistics cleared. Training resumes from that copy, so the old 6.6 m/s cap does not carry over.
+
+The cap still lowers itself only if the robot is more than 35 % off (unchanged).
+
+- **Setup:** resumed from run 10's iteration 7,300 (5.12 m/s), to 14,000. Everything else as run 10.
+- **Judged against run 10 at 7,300:** max 5.12 m/s, sideways 0.45, turning 0.26.
+- **Expect:** the cap stays near 5.8–6.0 until real speed rises, and sideways recovers toward 0.5.
+
+### Run 11: accuracy first
+
+**Why.** While the runs chased top speed, accuracy at ordinary commands slipped. Run 10b at 7,300:
+
+| Command (m/s) | 1 | 2 | 3 | 4 | 5 |
+|---|---|---|---|---|---|
+| Reached | 0.85 | 1.74 | 2.20 | 3.59 | 4.24 |
+
+Turning reached 0.27 rad/s of a 0.5 command. The robot hitting what it is told matters more than another 0.1 m/s at the top, so the reward balance moves toward accuracy.
+
+**Changes** (no new terms, only weights):
+- `low_speed_linear` (linear speed tracking at every speed) **2 → 4**. It is now the largest single tracking term.
+- `track_std_k` **0.4 → 0.25**. The main speed reward's tolerance shrinks from 40 % to 25 % of the command, so being 13 % slow now costs about 24 % of that reward instead of 10 %.
+- Turning, linear kernel **1.5 → 3.0**. Sideways, linear kernel **0.8 → 1.2**.
+
+Top speed should not suffer: going faster at a high command also gets closer to the command, so the same terms still pull speed up.
+
+- **Setup:** resumed from run 10b's iteration 7,300 (speed cap 5.8, gate 12 %), to 14,000.
+- **Judged against run 10b at 7,300** (the table above, plus max 5.12 m/s, sideways 0.48, turning 0.27).
+- **Result:** accuracy-first worked and did not cost speed. At 7,600: 5.23 m/s max, commands 1–5 m/s reached 0.89, 1.85, 2.73, 3.78, 4.60, and calf time near its stop fell to 3 %. Sideways 0.41, turning 0.27.
+
+### Run 12: pay for thrust, and hold the line
+
+**Why the stroke reward was not working.** A wheel on the ground can only pass on the torque its motor makes. The motor's torque falls with speed, and losses eat the rest:
+
+| Wheel speed | Net torque | Forward force per wheel |
+|---|---|---|
+| 40 rad/s | about 0 N·m | about 0 N |
+| 35 rad/s | 1.7 N·m | 20 N |
+| 30 rad/s | 3.5 N·m | 40 N |
+
+Sweeping the hub backward lets the body travel faster than the wheel rolls: body speed = wheel rolling speed + hub sweep. So a bigger sweep means a *slower* wheel and *more* thrust. A sweep works like a gearbox. At a 6 m/s command the wheels on the ground ran at 35–39 rad/s. But `coordinated_stroke` only paid when the wheel was at 34–40 rad/s (17 % at 35, nothing below 34), and it cut the pay hard for hub bobbing (limit 0.3 m/s, measured 0.5). It was paying almost nothing, and it punished the very thing that produces thrust.
+
+**Changes:**
+- `coordinated_stroke`: the wheel-speed condition is gone. It now pays only when the *body* is past rolling speed (3.2–3.8 m/s), because then a backward hub sweep cannot be the wheel braking. Bob tolerance 0.3 → 0.8 m/s, weight 0.6 → 1.5, and it is averaged over the wheels on the ground, so it scores the quality of each contact.
+- **Drift:** `heading_hold` −1 → −2.5. The position goal is now measured along the *reference* heading (segment start plus commanded turning). Before, the goal turned with the robot, so drift cost nothing; now sideways drift is a position error.
+- **Speed gate** 12 % → 14 %, so the cap cannot stall at 5.8.
+- **Models:** `best_balanced/` is a second saved best, scored on top speed, command accuracy, sideways and turning together, with top-speed falls at most 8 %. `best_measured/` still ranks by top speed only. Older intermediate checkpoints were removed; every run keeps its best.
+
+- **Setup:** resumed from run 11's iteration 7,600, to 11,100.
+- **Judged against run 11 at 7,600:** max 5.23 m/s, sideways 0.41, turning 0.27, drift 3.3 m in one test.
+- **Result to 8,034:** top speed 5.24 → 5.26 → 5.32 → 5.28 m/s (best at 7,900). Commands 1–5 m/s at 8,000: 0.91, 1.79, 2.85, 3.86, 4.75. Sideways 0.44, turning 0.27. Sideways drift in the 6 m/s test: 4.0, 2.2, 4.8, then 11.7 m, down from 9–22 m before. `coordinated_stroke` rose from about 0.01 to 0.13 per episode.
+
+### Run 13: a faster stroke
+
+Two things were still holding the stroke back:
+- **The stroke reward was still small** (0.13 per episode, against 0.59 for `speed_beyond_rolling`). Its weight goes 1.5 → 2.5.
+- **The smoothness penalties charge for fast leg motion.** `action_rate` (−0.36) and `smoothness` (−0.27) were among the largest penalties, and a faster stroke needs faster leg targets. They are now eased at high forward commands: full price below 4 m/s, sliding down to 40 % of the price at 5.5 m/s and above. Wheel smoothness terms and everything below 4 m/s are unchanged, so ordinary driving stays as smooth as before.
+
+- **Setup:** resumed from run 12's iteration 8,000 (balanced best), to 11,100.
+- **Judged against run 12 at 8,000:** max 5.28 m/s (5.32 at 7,900), sideways 0.44, turning 0.27.
+- **Results (measured in MuJoCo, deterministic):**
+
+  | Iteration | 1 | 2 | 3 | 4 | 5 | 6 | 7 m/s command | Sideways ±0.5 | Turning ±0.5 |
+  |---|---|---|---|---|---|---|---|---|---|
+  | 8,100 | 0.92 | 1.79 | 2.81 | 3.87 | 4.74 | 5.31 | 5.35 | 0.44 | 0.26 |
+  | 9,000 | 0.86 | 1.87 | 2.72 | 3.81 | 4.68 | 5.39 | 5.39 | +0.38 / −0.45 | +0.11 / −0.22 |
+  | 9,300 | 0.94 | 1.82 | 2.73 | 3.84 | 4.62 | 5.42 | 5.58 | +0.40 / −0.46 | +0.20 / −0.18 |
+  | **9,500** | 0.91 | 1.93 | 2.80 | 3.87 | 4.75 | 5.50 | **5.59** | +0.40 / −0.52 | +0.24 / −0.28 |
+  | 9,700 | 0.91 | 1.87 | 2.74 | 3.94 | 4.69 | 5.39 | 5.46 | +0.43 / −0.48 | +0.21 / −0.22 |
+  | **9,900** | 0.94 | 2.01 | 2.78 | 3.95 | 4.75 | 5.43 | 5.57 | **+0.47 / −0.49** | +0.25 / −0.30 |
+
+  Top speed reached 5.59 m/s (iteration 9,500); 6 m/s was not reached. Iteration 9,900 is the best overall: 5.57 m/s, within about 1–7 % at 1–5 m/s commands, and sideways nearly equal in both directions. The automatic checks were interrupted between about 19:05 and 22:24, so iterations 8,300–9,800 were not checked as they were saved and no tuning happened in that window.
+- **Randomised stability at a 5.5 m/s command** (12 s each, iterations 9,500 and 9,900): nominal; 12 kg payload, COM +7/−7/+14 cm, friction 0.5, 250 N push; 10 kg, COM −7/+7/+5 cm, friction 1.0, 250 N push. **No falls in all 6 tests.** Sideways drift for 9,900: 3.5 m nominal, 7.6 m and 27 m with randomisation, so drift under heavy offset payloads is still large.
+- **xTerra's evaluator on iteration 9,900:** no falls in 100 test runs (flat, terrain, 3.5–7 m/s). Top speed 5.65 m/s. Forward within about 7 % from 0.5 to 4 m/s except 2.5 m/s (12 % short). Sideways close to the command at ±1 m/s and even left and right. Weak spots: stairs (2 m/s command reached 0.63) and turning (50–77 % of the command up to ±1 rad/s, erratic above).
+
+### Run 14: more time on the ground, a straighter line
+
+**What the 7 m/s test showed.** At a 7 m/s command, **no wheel touched the ground for 53 % of the time**, and each wheel was down only 15–24 % of the time. A wheel in the air makes no thrust. Average thrust over the whole stride was only about 25 N, so the robot stops gaining speed near 5.6–5.7 m/s. The robot needs to spend more time pushing.
+
+**Changes:**
+- `coordinated_stroke` is now averaged over all four legs instead of only the grounded ones, so a wheel that stays down longer earns more. Weight 2.5 → 5.0.
+- `stride_air_time` (pays for airtime) 0.5 → 0.25.
+- **`straight_line_bias`** (new, weight 1.5): on straight commands above 2.5–3.5 m/s it pays exp(−(yaw rate/0.10)² − (sideways speed/0.20)²), with both filtered over 0.5 s. The filter averages out the stroke-by-stroke wobble and leaves the steady bias, which is what turns into drift: 0.1 rad/s turns the robot 69° in 12 s. An offset payload makes that bias worse but also tilts the body, and the policy can see tilt.
+- Entropy bonus 0.0025 → 0.0012, because action noise had climbed to 0.56.
+
+- **Setup:** resumed from run 13's iteration 9,900, to 13,000.
+- **Judged against run 13 at 9,900:** max 5.57 m/s (5.61 at 10,000), commands 1–5 m/s: 0.94, 2.01, 2.78, 3.95, 4.75, sideways +0.47 / −0.49, turning +0.25 / −0.30.
+
+### Lessons learned
+
+1. **One difficulty ramp at a time.** Robustness, terrain and speed ramps running together overwhelmed the policy.
+2. **Watch the exploration noise.** Rising noise (std) is the earliest warning sign. It shows up before reward falls.
+3. **Penalties must not dominate.** When negative terms add up to more than the positive ones, the policy becomes timid, and falling can even look attractive. An alive bonus helps.
+4. **A reward with no gradient teaches nothing.** A narrow kernel that gives about 0 for "far off" makes a skill impossible to discover (sideways and turning).
+5. **Measure, don't trust the training reward.** The reward's meaning changes every time we change the reward function. Measured speed in a separate simulator is the honest yardstick.
+6. **Resume, don't warm-start, when the curriculum is advanced.** A warm start copies the network but resets the curriculum, costing about 1,000 iterations.
+
+---
+
+## 11. Results so far
+
+### Best measured policy: run 4, iteration 5,900
+
+Measured with xTerra's own evaluator (`scripts/eval_hs_dhav1w.sh`, flat ground, no payload, forward sweep extended to 6 m/s):
+
+| Command (m/s) | −2 | −1 | 1 | 2 | 3 | 4 | 5 | 6 |
+|---|---|---|---|---|---|---|---|---|
+| Achieved (m/s) | −1.83 | −0.89 | 0.86 | 1.73 | 2.57 | 3.70 | 4.41 | **5.01** |
+| Cost of transport | 0.29 | 0.23 | 0.26 | 0.34 | 0.41 | 0.50 | 0.64 | 0.73 |
+
+- **Max forward speed without falling: 5.01 m/s.** For comparison on the public leaderboard (4 November 2026): xTerra's baseline 5.54 m/s; best team 5.15 m/s.
+- **No falls** at any command in this evaluation.
+- Wheels peak at about 40–41 rad/s, so above 3.44 m/s the legs supply the extra speed.
+- **Weaknesses:** sideways about 0 m/s; turning 0–0.2 rad/s; forward speeds about 10–15 % below the command.
+- **With problem-statement disturbances** (an earlier checkpoint, run 1 iteration 500, at 3 m/s with 12 kg, COM shifted 7/5/14 cm, friction 0.5 and a 250 N sideways push): no fall, held 2.9 m/s, pitch under 2.2°.
+
+The checkpoint is saved at `logs/him_rsl_rl/previous_runs/2026-11-08_11-45-11_skate_v4_resume/best_measured/model_best.pt`, with its matching `params/deploy.yaml`.
+
+### Is the policy small enough for a Raspberry Pi 5?
+
+Yes. 360,336 parameters (1.4 MB), about 0.84 million multiply-adds per action; estimated 0.5–1.5 ms per action on a Pi 5 against a 20 ms budget (section 6).
+
+---
+
+## 12. How to monitor a training run
+
+### TensorBoard dashboard
+
+TensorBoard is a web page that plots training numbers over time. Open `http://localhost:6006/#custom_scalars` (from another computer, first run `ssh -N -L 6006:localhost:6006 robotics@<workstation address>`). The dashboard (built by `scripts/tb_dashboard.py`) has four sections:
+
+**1. Speed**
+
+- **Max speed:** the fastest forward speed measured in a separate MuJoCo test without falling (commands 1–6 m/s, flat ground). This is closest to what the leaderboard ranks. Want: rising.
+- **Average speed:** the mean and median of the speeds reached across those commands. Shows whether it tracks the whole range, not just the top. A drop while max speed rises means "fast but sloppy".
+- **Speed cap:** the highest forward command the curriculum currently trains with. It is now at its 6 m/s limit.
+
+**2. Stability**
+
+- **Top-speed fall fraction:** the share of high-speed training episodes ending in a fall. Want: low (under 8 %) and falling.
+- **Episode length:** 700 means no falls. Shorter means more falls.
+- **Stance width penalty:** 0 means the legs stay apart. More negative means the legs are closing in.
+
+**3. Efficiency and training health**
+
+- **Cost of transport term:** closer to 0 is cheaper per metre. A steady slide downwards is a concern.
+- **Mean reward:** the overall training trend. Only compare within one run; it changes meaning whenever the reward function changes.
+- **Action noise:** the exploration noise. Want: flat or falling. Rising noise was the root cause of run 2's problems and of run 4's drift.
+
+**4. Gait**
+
+- **Speed above rolling:** the dense speed reward. Want: rising.
+- **Leg strokes:** `stride_air_time`, `diagonal_stroke`, `stance_leg_push`. Want: well above 0. If they collapse while max speed falls towards 3.4 m/s, the robot has stopped skating.
+
+**The 30-second check:** max speed up, top-speed falls low, stance width near 0, action noise flat. If all four hold, the run is healthy.
+
+### The progress log and the checks
+
+At every checkpoint (every 100 iterations early on, then every 500) a check runs:
+
+1. **Health checks:** no errors or NaN events (a NaN, "not a number", is a broken value from a physics glitch); reward, value loss and noise finite; the policy weights finite; the checkpoint exports to TorchScript and loads in the evaluator with identical actions.
+2. **Speed probe** (`scripts/speed_probe.py`): measured max, median and average speed.
+3. **Sideways and turning probe** (run 5): achieved sideways speed at a 0.5 m/s command and turn rate at 0.5 rad/s.
+4. **Best by measured speed:** if the checkpoint's measured max speed is the best so far and training falls are at most 8 %, it is copied to `<run>/best_measured/` with its matching `deploy.yaml`.
+
+Each check appends a row to `analysis/overnight_log.md`.
+
+### Two "best" folders
+
+- **`<run>/best/`** is chosen by the training runner: the highest speed *cap* reached with rho ≥ 0.8 and top-speed falls ≤ 8 %. Since the cap is now at its 6 m/s limit, this mostly picks the checkpoint with the fewest falls. It does not know the measured speed.
+- **`<run>/best_measured/`** is chosen by the checks: the highest *measured* max speed with training falls ≤ 8 %. Use this one for speed.
+
+For the final submission, compare the top candidates from both on the full evaluation (section 13).
+
+### Training process facts
+
+- Training runs fully detached (`nohup setsid`), so it survives closing the terminal or the monitoring session.
+- The stdout log is `logs/him_rsl_rl/mjlab/overnight/<run_name>.stdout.log`. `tail -f` it to watch live.
+- The NaN guard (`mdp/nan_guard.py`) catches rare physics glitches in a single robot, resets that robot, and lets training continue. A few NaN-guard messages over a long run are normal.
+
+---
+
+## 13. How to evaluate a policy (xTerra's tools and ours)
+
+### What xTerra provides
+
+| Script | What it does |
+|---|---|
+| `scripts/eval_hs_dhav1w.sh` | **The README's official pre-submission check.** Runs `eval_policy_dhav1w.py` over the whole command box on flat ground (forward −2…3 m/s, sideways ±1.5 m/s, turning ±2 rad/s, plus body pose sweeps); `TERRAIN=1` adds a terrain pass. Writes `runs.csv`, `summary.csv` and plots under `analysis/hs_dhav1w/<run>/<checkpoint>/`. |
+| `scripts/eval_policy_dhav1w.py` | The evaluator behind it: command sweeps on flat, uneven, stairs or drop terrain, using the policy's own `deploy.yaml`. |
+| `scripts/sim2sim_mujoco_dhav1w.py` | A single MuJoCo rollout: live viewer, video, pushes, payload, and a full analysis report with hardware checks (`--analyze`). |
+| `scripts/export_final.py` | Converts a checkpoint into the TorchScript `final.pt` for submission; `--check` verifies one. |
+| `scripts/mjlab/eval_speed_sweep.py`, `scripts/mjlab/play.py` | A GPU speed sweep and a visualiser inside the training simulator. |
+
+**The official scoring is not in the repository.** The PS says the hidden simulation evaluation "is not shared"; xTerra runs it on the `final.pt` committed to the repository. The leaderboard reports maximum forward speed reached, whether the robot fell, and self-collisions. The README says: run `scripts/eval_hs_dhav1w.sh submission/final.pt` and "if that works, we can score it". So `eval_hs_dhav1w.sh` is the compatibility check and our closest stand-in.
+
+### What we added
+
+- `scripts/speed_probe.py`: wraps xTerra's evaluator to measure max, median and average forward speed at commands 1–6 m/s, and writes them to TensorBoard.
+- `scripts/tb_dashboard.py`: the TensorBoard dashboard.
+- In `scripts/sim2sim_mujoco_dhav1w.py` and `scripts/_scene_load.py` (see the flag in section 16): live keyboard control in the viewer, payload COM x/y and wheel friction options, LSTM checkpoint loading, and a fix so the viewer runs without `--analyze`.
+
+### Commands
+
+Set up once per terminal:
+
+```
+cd ~/xterra_high_speed_challenge
+PY=/home/robotics/miniconda3/envs/dhav/bin/python
+R=$(ls -d logs/him_rsl_rl/mjlab/overnight/highspeed/*skate_v5_turns)
+```
+
+**Run xTerra's benchmark** (CPU only, about 3–5 minutes; the `--vx` list extends the forward sweep to 6 m/s):
+
+```
+CUDA_VISIBLE_DEVICES="" PY=$PY scripts/eval_hs_dhav1w.sh $R/best_measured/model_best.pt --vx -2.0 -1.0 0.0 1.0 2.0 3.0 4.0 5.0 6.0
+```
+
+Prefix `TERRAIN=1` for the terrain pass, `VIEWER=1` to watch; append `--payload-kg 12 --payload-com-z 0.14` for a payload. Results: `analysis/hs_dhav1w/best_measured/model_best/flat/runs.csv` (one row per command: `cmd_vx`, `vx_mean`, `fell`, `cot`, …) and the plots next to it.
+
+**Measure speed only** (about 30 s):
+
+```
+$PY scripts/speed_probe.py $R/best_measured/model_best.pt 0 /tmp/probe
+```
+
+**The one command to watch the best policy so far, in a random problem-statement world** (the same command whichever run is training):
+
+```
+scripts/view_best.sh
+```
+
+It searches every `best_measured/` folder under `logs/him_rsl_rl/` (the current run and `previous_runs/`), picks the highest measured top speed (ties: higher average speed), draws a random payload (10–12 kg), COM shift (±7 cm, +0–14 cm), wheel friction (0.3–1.25) and a 250 N push in a random direction at a random time, prints them, and opens the live viewer. Options: `--no-dr` for the nominal robot, `--video out.mp4` to record 12 s at 4.5 m/s, `--list` to print the ranking only. Note that "best" here means fastest; a slower checkpoint may turn or sidestep better.
+
+**Watch a specific policy live and drive it with the keyboard:**
+
+```
+PYGLFW_LIBRARY_VARIANT=x11 $PY scripts/sim2sim_mujoco_dhav1w.py -m xterra_loco/mjlab/assets/dhav1w/xmls/scene_flat.xml -p $R/best_measured/model_best.pt --deploy-cfg $R/best_measured/params/deploy.yaml --cmd-vel 0 0 0 --viewer
+```
+
+Keys (click the window first): ↑/↓ forward speed ±0.25 m/s; ←/→ turn left/right ±0.25 rad/s; `,` / `.` sideways ±0.1 m/s; Backspace stop. `--key-step 0.5 0.2 0.5` changes the step sizes.
+
+**Add the PS disturbances** to the viewer command: `--payload-kg 12 --payload-com-z 0.14 --payload-com-xy 0.07 0.05 --wheel-friction 0.5 --push-force-n 250 --push-dir 0 1 0 --push-start-s 10 --push-dur-s 0.1`. The MuJoCo player never randomises anything by itself; it only applies what is on the command line, fixed for that run. To draw a new random world on each launch (within the training ranges), let the shell pick the values first:
+
+```
+read PK CZ CX CY FR PD PT <<< $($PY -c "import random as r; print(round(r.uniform(10,12),1), round(r.uniform(0,0.14),3), round(r.uniform(-0.07,0.07),3), round(r.uniform(-0.07,0.07),3), round(r.uniform(0.3,1.25),2), r.choice(['0,1,0','0,-1,0','1,0,0','-1,0,0']), round(r.uniform(5,15),1))"); PD=${PD//,/ }
+echo "payload $PK kg | COM $CX $CY $CZ m | friction $FR | push dir [$PD] at $PT s"
+PYGLFW_LIBRARY_VARIANT=x11 $PY scripts/sim2sim_mujoco_dhav1w.py -m xterra_loco/mjlab/assets/dhav1w/xmls/scene_flat.xml -p $R/best_measured/model_best.pt --deploy-cfg $R/best_measured/params/deploy.yaml --cmd-vel 0 0 0 --viewer --payload-kg $PK --payload-com-z $CZ --payload-com-xy $CX $CY --wheel-friction $FR --push-force-n 250 --push-dir $PD --push-start-s $PT --push-dur-s 0.1
+```
+
+**Record a video instead of a live window:** replace `--viewer` with `--duration 12 --video-out analysis/videos/name.mp4` and a fixed `--cmd-vel`, e.g. `4.5 0 0`.
+
+---
+
+## 14. Debugging guide: symptom, cause, fix
+
+| Symptom | Likely cause | What to do |
+|---|---|---|
+| **Action noise (std) rising** and reward slowly falling | The entropy bonus is beating the reward signal; often after the curriculum stops getting easier or harder | Lower `entropy_coef` in `rl_cfg.dhav1w_skate_ppo_runner_cfg`; avoid weakening the smoothness penalties too much |
+| **Reward falling at every check** while speed holds | Penalties are growing faster than rewards, often because difficulty is ramping (rho, terrain) | Check which terms grew most (compare `Episode_Reward/*` between two iterations); slow down the ramp; make sure only one ramp runs at a time |
+| **Falls rising** as rho rises | The randomisation is getting harder faster than the policy adapts | Normal up to a point; rho pauses above 12 % top-speed falls and steps back above 25 %. If it persists, lower `rho_step` |
+| **Speed cap stuck at 2.0** | The robustness lock: rho has not reached 0.8 | Wait for the 60-decision timeout, or check falls (rho only rises when falls are low) |
+| **Speed cap stuck near 3.4** | The 8 % fall limit above 3.4 m/s, or the robot has not learned strokes | Look at falls first; then at the leg-stroke graphs |
+| **A skill never improves at all** (e.g. sideways, turning) | The reward for it has no gradient: a kernel so narrow that "far off" scores 0, or the commands are rarely sampled, or a penalty forbids the needed motion | Widen the kernel or add a linear kernel; add a lane that practises it; relax the conflicting penalty |
+| **Legs close together at speed, robot rolls over** | Hip posture penalty relaxed too much at speed | `stance_width` term; `relax_hip` |
+| **Robot "runs" instead of rolling at low speed** | Anti-lift penalties relaxed when they should not be | Check the speed gates (`speed_gate_lo/hi`) and the agility relaxation of `wheel_air_dwell` |
+| **Slow commands consistently undershot** | Wide tracking kernels plus the energy penalty make "a bit slow" almost free | `low_speed_precision`; check the CoT weight |
+| **Training crashes with a NaN error** | A physics glitch produced a broken number | The NaN guard should catch it; if not, check `nan_guard.py` is wired in |
+| **Speed probe gives different results for the "same" policy** | It isn't the same: a resumed run's first checkpoint is saved after one update | The probe itself is deterministic (repeats give identical numbers) |
+| **The MuJoCo viewer shows no randomisation** | The player only applies what is on its command line | Add the payload, friction and push flags |
+| **TensorBoard shows old runs** | It reads every run under its log folder | Move old runs out of the folder (we use `logs/him_rsl_rl/previous_runs/`) and restart TensorBoard |
+| **GPU very hot, training slow** | Poor cooling; the driver throttles the clock | `nvidia-smi` shows temperature and throttling; improve airflow; a power limit only helps if the card is drawing more than it |
+
+**Never** change the robot model, motor limits, PD gains, action scales or observation/action sizes to fix a training problem (section 2, rules 1 and 2).
+
+---
+
+## 15. How to improve from here
+
+**Open problems, in order of importance:**
+
+1. **Sideways and turning.** Turning improved in run 5 (0.11 → 0.30 rad/s at a 0.5 rad/s command); sideways stayed at 0. Run 6 removes the penalties that blocked sidestepping. Sideways motion needs stepping (the wheels cannot steer), and turning on the spot needs the left and right wheels at different speeds. If run 5 does not fix it, try: a higher share for the turn lane; a dedicated short fine-tuning run for sideways and turning only; checking that no penalty (stance width, hip deviation, air dwell) blocks sidestepping.
+2. **Low-speed precision.** Forward speeds are about 10–15 % under the command. Run 5's `low_speed_precision` targets this. If not enough, tighten `lo_err_max` in the curriculum or lower the CoT weight at low speed.
+3. **Top speed beyond 5 m/s.** xTerra's baseline reaches 5.54 m/s. Ideas: longer runs with stable noise; a larger stroke reward once the gait is stable; reviewing whether the 20 % gate tolerance at high speed lets the cap outrun real ability.
+4. **Real-world margin.** Our speed numbers are on flat simulated ground without payload. Test candidates under the full disturbance set before choosing one, and expect the real top speed to be somewhat lower.
+5. **"Best" selection.** The runner's `best/` ranks by cap, not measured speed; `best_measured/` covers this during monitoring, and a full end-of-run comparison should pick the submission.
+
+**Main tuning knobs** (all in `twofold_curriculum_cfg.py`):
+
+| Knob | Effect |
+|---|---|
+| `SkateCfg.w_speed_beyond_rolling` | How hard to push for speed above rolling |
+| `SkateCfg.w_stance_push`, `w_stride_air`, `w_diagonal_stroke` | How strongly to encourage leg strokes |
+| `SkateCfg.lam_par`, `u_bar` | How far a leg sweeps before it should step (stroke length) |
+| `SkateCfg.stance_near_m`, `stance_far_m` | Allowed wheel spacing |
+| `SkateCfg.cot_dip_scale`, `cot_phase_caps` | How cheap energy is while strokes are being learned |
+| `SkateCfg.turn_lane_frac`, `y_std_*`, `yaw_std_*`, `w_track_y*`, `w_track_yaw*` | Sideways and turning learning |
+| `SkateCfg.w_low_speed_precision`, `low_speed_sigma` | Low-speed precision |
+| `SkateCfg.rho_step`, `rho_unlock_at`, `lock_max_decisions` | Robustness ramp speed and the speed lock |
+| `TwoFoldCurriculumCfg.x_up_rel`, `max_fall_frac_fast` | How strict the forward cap's gate is |
+| `rl_cfg.dhav1w_skate_ppo_runner_cfg` | PPO entropy coefficient and noise cap |
+
+**Always test a change** with the unit tests (`PYTHONPATH=. python -m unittest tests.test_twofold_curriculum tests.test_skate_rewards tests.test_window_rnn`) and a short smoke run before a long training run. For a fair comparison between two versions, start both from the same checkpoint with the same seed and compare measured outcomes, not reward totals.
+
+---
+
+## 16. Submission checklist and open flags
+
+### What the submission must contain
+
+The `submission/` folder, all from the same run and checkpoint:
+
+- `final.pt`: the policy as TorchScript (xTerra does not import our code).
+- `final_weights.pt`: the raw checkpoint.
+- `deploy.yaml`: the policy contract (joint order, gains, action scales, observation layout, velocity limits).
+- `agent.yaml`: the training configuration.
+- `MODEL_CARD.md`: what the policy is and what it cannot do.
+
+### Steps
+
+1. Pick the checkpoint by measured results (section 13).
+2. `python scripts/export_final.py <checkpoint>` (it copies the checkpoint's own `deploy.yaml`).
+3. Open `submission/deploy.yaml` and check the velocity limits, joint order, action scales and PD gains match training.
+4. `python scripts/export_final.py --check submission/final.pt`.
+5. `scripts/eval_hs_dhav1w.sh submission/final.pt` (add `--vx … 6.0` to see top speed).
+6. Write `MODEL_CARD.md`, including that the actor is an LSTM over the 6-frame window.
+7. The LSTM code (`xterra_loco/mjlab/rl/window_rnn.py`) must be committed in the same commit as the checkpoint.
+
+### Open flags
+
+- **THE REPOSITORY'S EVALUATION HELPER FILES WERE MODIFIED.** `scripts/sim2sim_mujoco_dhav1w.py` and `scripts/_scene_load.py`, which xTerra's `eval_policy_dhav1w.py` imports, were changed on this branch (additive options; defaults unchanged). The two scripts the README names are unchanged. Before submitting, either restore these two files from `main` or run the evaluation with both versions and show the results match.
+- **"Best" by cap versus by measured speed** (section 12).
+- **Sideways and turning are not yet learned** in the current best checkpoint.
+
+---
+
+## 17. Glossary
+
+- **Action:** the 16 numbers the policy outputs each step (12 leg position targets, 4 wheel speed targets).
+- **Actor:** the policy network; it chooses actions.
+- **Advantage:** how much better an action turned out than the critic expected.
+- **Asymmetric actor-critic:** the critic sees extra (privileged) information that the actor does not.
+- **BLDC motor:** brushless DC motor; its available torque falls linearly with speed.
+- **Checkpoint:** a saved copy of the network weights at some iteration (`model_N.pt`).
+- **COM (centre of mass):** the balance point of the robot plus payload.
+- **CoT (cost of transport):** energy used per metre, divided by weight. Lower is more efficient.
+- **Critic (value function):** a network that predicts future reward; used only in training.
+- **Curriculum:** a schedule that makes the task harder as the robot improves.
+- **Decision (curriculum):** one gate evaluation, about every 15 iterations.
+- **Deploy.yaml:** the file that tells the evaluator and the real controller how to talk to the policy.
+- **Domain randomisation (DR):** randomly varying the simulated world so the policy becomes robust.
+- **Entropy coefficient:** the weight of a bonus for keeping exploration noise high.
+- **Episode:** one attempt, up to 14 s or until a fall.
+- **Exploration noise (std):** random variation added to actions during training.
+- **Gate:** a pass/fail test that decides whether a speed cap grows, holds or shrinks.
+- **Gradient:** the direction in which a small change improves reward. A reward with no gradient gives the policy nothing to learn from.
+- **Iteration:** one PPO cycle (collect experience, update the networks). About 6 s here.
+- **Kernel (reward):** a function turning an error into a reward (exponential or linear).
+- **Lane:** a group of training robots that receive a particular kind of command.
+- **Leash:** a limit that keeps the command within 1 m/s of the robot's actual speed while accelerating.
+- **LSTM / GRU:** neural networks designed to read sequences; ours reads the 6 history frames.
+- **MLP:** a plain feed-forward neural network.
+- **NaN:** "not a number", a broken value from a numerical glitch.
+- **Observation:** what the policy senses each step (360 numbers here).
+- **PD controller:** a simple controller that pulls a joint to a target angle like a spring with a damper.
+- **Policy:** the neural network controller.
+- **PPO:** Proximal Policy Optimization, the training algorithm.
+- **Privileged information:** simulator-only data (true velocity, terrain heights) given to the critic.
+- **Probe lane:** robots commanded slightly above the cap; not graded.
+- **Resume vs warm start:** resume continues a run with its curriculum and optimizer; warm start copies only the network weights.
+- **Reward:** the per-step score the policy tries to maximise.
+- **rho:** our robustness level, 0 (easy) to 1 (full PS conditions).
+- **Rolling ceiling:** about 3.44 m/s, the fastest pure rolling can go.
+- **Self-collision:** the robot touching itself.
+- **Sim-to-real:** making a policy trained in simulation work on the real robot.
+- **Skating:** rolling while the legs push the wheels backwards and swing forward, adding speed beyond rolling.
+- **Speed cap:** the highest command the curriculum currently uses.
+- **Speed probe:** our separate MuJoCo test that measures the real speeds a checkpoint reaches.
+- **TensorBoard:** a web page that plots training numbers.
+- **TorchScript:** a self-contained file format for PyTorch models; `final.pt` must be TorchScript.
+- **Utility (leg):** how comfortably within reach a leg's wheel is (Bjelonic).
+- **Weight (reward):** the multiplier for a reward term. **Weights (network):** the adjustable numbers inside the neural network.
+
+---
+
+## 18. File map
+
+| File | What it holds |
+|---|---|
+| `xterra_loco/mjlab/tasks/velocity/config/dhav1w/twofold_curriculum_cfg.py` | **All tuning values**: `TwoFoldCurriculumCfg`, `CommonFixesCfg`, `SkateCfg` |
+| `xterra_loco/mjlab/tasks/velocity/config/dhav1w/highspeed_twofold_env_cfg.py` | Builds the TwoFold and TwoFold-Skate tasks; `apply_common_fixes`, `apply_skate` |
+| `xterra_loco/mjlab/tasks/velocity/config/dhav1w/rl_cfg.py` | PPO settings and the network; `dhav1w_skate_ppo_runner_cfg` |
+| `xterra_loco/mjlab/tasks/velocity/config/dhav1w/__init__.py` | Registers the tasks |
+| `xterra_loco/mjlab/tasks/velocity/mdp/twofold_curriculum.py` | Fold 1 and 3: gates, speed lock, rho, terrain curriculum |
+| `xterra_loco/mjlab/tasks/velocity/mdp/twofold_commands.py` | Fold 2: ramps, leash, lanes (dash, skate, turn) |
+| `xterra_loco/mjlab/tasks/velocity/mdp/skate_rewards.py` | Skating, position, stance, speed and precision reward terms |
+| `xterra_loco/mjlab/tasks/velocity/mdp/common_fix_rewards.py` | Speed-gated anti-lift terms, CoT, yaw linear tracking, self-collision |
+| `xterra_loco/mjlab/tasks/velocity/mdp/rewards.py`, `go2_parity_rewards.py` | Starter reward functions |
+| `xterra_loco/mjlab/tasks/velocity/mdp/nan_guard.py` | Catches broken numbers from physics glitches |
+| `xterra_loco/mjlab/rl/runner.py` | Training runner: checkpoints, per-checkpoint `deploy.yaml`, best-policy saving, curriculum resume |
+| `xterra_loco/mjlab/rl/window_rnn.py` | The LSTM/GRU actor over the 6-frame window |
+| `scripts/train_hs_dhav1w.sh` | Start training (defaults: skate task, LSTM) |
+| `scripts/eval_hs_dhav1w.sh`, `scripts/eval_policy_dhav1w.py` | xTerra's evaluation |
+| `scripts/sim2sim_mujoco_dhav1w.py` | Single MuJoCo rollouts, viewer, video, analysis |
+| `scripts/speed_probe.py`, `scripts/tb_dashboard.py` | Our speed measurement and dashboard |
+| `scripts/view_best.sh` | Watch the fastest measured policy in a random problem-statement world |
+| `scripts/build_guide_pdf.sh` | Rebuild this PDF from `IMPLEMENTATION_GUIDE.md` |
+| `scripts/export_final.py` | Export and check `final.pt` |
+| `tests/test_skate_rewards.py`, `test_twofold_curriculum.py`, `test_window_rnn.py` | Unit tests |
+| `HIGH_SPEED_LOCOMOTION_IMPLEMENTATION_PLAN.md` | The design plan and its revisions (section 8 is the reviewed version) |
+| `CLAUDE.md` | Short guide and rules for AI assistants working in this repository |
+| `analysis/overnight_log.md` | Progress log of every check (not committed; `analysis/` is ignored by git) |
+| `logs/him_rsl_rl/mjlab/overnight/` | The current run; `logs/him_rsl_rl/previous_runs/` holds runs 3 and 4 (not committed) |
+
+---
+
+## Appendix A. Every reward term with its exact weight
+
+Current values for the TwoFold-Skate task (run 6), read from the built configuration. Weights are per second.
+
+| Term | Weight | Key settings |
+|---|---|---|
+| track_lin_vel_x | +1.0 | exp kernel, width 0.4 × command, 0.1–2.4 |
+| track_lin_vel_x_lin | +0.3 | linear, scale = command + 1 |
+| track_lin_vel_x_filtered | +0.5 | filter 0.9/0.1 per step |
+| track_lin_vel_y | +1.5 | exp kernel, width 0.3–0.5 |
+| track_lin_vel_y_lin | +0.8 | linear, scale 2.5 |
+| track_ang_vel_z | +1.5 | exp kernel, width 0.3–0.8 |
+| track_ang_vel_z_lin | +1.5 | linear, scale 1.0 |
+| track_avg_lin_vel_xy | +0.5 | 1 s average, width up to 1.62 |
+| low_speed_precision | +0.5 | width 0.15, commands 0.1–3.0 m/s |
+| directional_progress | +1.0 | capped at the command |
+| off_direction | −0.5 | dead zone 0.1 |
+| speed_beyond_rolling | +2.0 | from 3.2 m/s |
+| leg_utility_swing | +0.5 | λ along 0.20 m, across 0.10 m, threshold 0.25; negative part relaxed up to 80 % under sideways/turning |
+| neighbor_swing | −0.5 | |
+| diagonal_stroke | +0.2 | ramps in at 3.0–3.6 m/s |
+| stance_leg_push | +0.3 | wheel speed 34–40 rad/s, commands > 1 m/s |
+| stride_air_time | +0.5 | 0.10 s threshold, 0.30 s cap, 3.0–3.6 m/s |
+| touchdown_slip | −0.02 | ≥ 0.05 s air, 2–3 m/s ramp |
+| stance_width | −1.0 | 0.30–0.55 m |
+| segment_position_goal | +2.0 | last 2 s of each segment, width 1 m |
+| position_progress | +0.5 | clip 2 m/s |
+| position_stall | −1.0 | < 0.1 m/s and > 0.5 m behind |
+| fall | −250 | −5 per fall |
+| alive | +0.5 | |
+| base_height | −15 | error capped at 0.3 m |
+| flat_orientation | −2.5 | terrain-relative |
+| lin_vel_z | −2.0 | capped at 1 m/s |
+| ang_vel_xy | −0.05 | × 1 → 3 over 2–5 m/s commands |
+| joint_deviation_hip | −0.4 | relaxed 50 % at 2.5–3.4 m/s and above; up to 80 % under sideways/turning |
+| joint_pos_penalty | −0.5 | 3× when standing; relaxed 80 % at speed; up to 70 % under sideways/turning |
+| stand_still | −0.5 | |
+| no_command_motion | −0.005 | |
+| self_collision | −1.0 | |
+| wheel_air_dwell | −1.0 | grace 0.01 s + ramp 0.04 s; relaxed at speed (90 %), sideways/turning (80 %), stalled (85 %) |
+| wheel_contact_cycles | −0.005 | relaxed 90 % at speed; up to 80 % under sideways/turning |
+| soft_landing | −0.002 | |
+| ground_reaction_force_moving | −0.00002 | relaxed 50 % at speed |
+| action_rate | −0.06 | legs |
+| smoothness | −0.03 | legs |
+| wheel_action_rate | −0.0075 | |
+| wheel_action_smoothness | −0.00375 | |
+| joint_torques | −0.00002 | |
+| cost_of_transport | −0.4 | × 1.0 up to a 3.5 m/s command, easing to × 0.3 at 4.5 m/s and above (per robot) |
+
+## Appendix B. Curriculum and training parameters
+
+| Parameter | Value |
+|---|---|
+| Forward cap | start 1.0, limit 6.0, step 0.2 m/s |
+| Sideways cap | start 0.5, limit 1.0, step 0.1 m/s |
+| Turning cap | start 0.5, limit 2.0, step 0.1 rad/s |
+| Decision interval | 350 environment steps (about 15 iterations) |
+| Passes needed to grow | 2 in a row |
+| Grow if error ≤ | max(20 % of target, 0.15 m/s) |
+| Shrink if error > | max(35 % of target, 0.30 m/s) |
+| Fall limit to grow | 15 %; 8 % above 3.4 m/s |
+| Retreat if falls > | 30 % |
+| Speed lock | 2.0 m/s until rho ≥ 0.8 or 60 decisions |
+| rho step / healthy / retreat | 0.025 / ≤ 12 % / > 25 % falls |
+| Lanes | standing 15 %, low speed 15 %, at cap 35 %, probe 5 %, dash 20 % of starts, skate 10 %, turn 10 % |
+| Acceleration of command ramps | 1–4 m/s² |
+| Leash | 75 % of segments, ±1 m/s |
+| Episode / segment | 14 s / 7 s |
+| Robots / steps per iteration | 4,096 / 24 |
+| PPO | lr 0.001 adaptive (KL 0.01), γ 0.99, λ 0.95, clip 0.2, 5 epochs, 8 mini-batches |
+| Entropy coefficient | 0.0025 |
+| Exploration noise cap | 2.0 |
+| Network | LSTM 128 over 6 × 60 frames → MLP 512–256–128 → 16, ELU |

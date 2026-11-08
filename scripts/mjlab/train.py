@@ -108,6 +108,14 @@ def _build_parity_parser() -> argparse.ArgumentParser:
                         help="Override agent experiment_name (log folder).")
     parser.add_argument("--run_name", type=str, default=None,
                         help="Suffix for the run directory name.")
+    parser.add_argument("--actor_arch", choices=("mlp", "gru", "lstm"), default="mlp",
+                        help="Actor history encoder. mlp: the stock MLP over the "
+                             "360-d stack. gru/lstm: a GRU/LSTM over the 6 frames "
+                             "of the same 360-d input (stateless between steps; "
+                             "xterra_loco/mjlab/rl/window_rnn.py). Input 360 and "
+                             "output 16 are unchanged.")
+    parser.add_argument("--rnn_hidden_dim", type=int, default=128,
+                        help="Hidden size for --actor_arch gru/lstm.")
     parser.add_argument("--warm_start", type=str, default=None,
                         metavar="checkpoint.pt",
                         help="Start from another run's actor+critic weights, with "
@@ -420,6 +428,13 @@ def _parity_main(argv: list[str]) -> None:
     _sync_contact_sensor_history(env_cfg)
 
     # ---- agent overrides ----
+    if args.actor_arch != "mlp":
+        agent_cfg.actor.class_name = "xterra_loco.mjlab.rl.window_rnn:WindowRNNModel"
+        agent_cfg.actor.rnn_type = args.actor_arch
+        agent_cfg.actor.rnn_hidden_dim = args.rnn_hidden_dim
+        agent_cfg.actor.rnn_num_layers = 1
+        print(f"[INFO] actor: {args.actor_arch.upper()} over the 6-frame window "
+              f"(hidden {args.rnn_hidden_dim}) + MLP head {agent_cfg.actor.hidden_dims}")
     if args.max_iterations is not None:
         agent_cfg.max_iterations = args.max_iterations
     if args.num_steps_per_env is not None:
