@@ -1,6 +1,6 @@
 # DHAV-Hy High-Speed Locomotion: Implementation Guide
 
-**Branch:** `test/2_fold/skater` · **Team:** 8914 · **Written:** 8 November 2026 · **Updated for run 10**
+**Branch:** `test/2_fold/skater` · **Team:** 8914 · **Written:** 8 November 2026 · **Updated for run 10b**
 
 This guide is kept up to date as training moves on. Rebuild the PDF from the Markdown source with `scripts/build_guide_pdf.sh`.
 
@@ -683,6 +683,21 @@ The joint-stop and calf-overspeed penalties stay, so the knee still cannot carry
 
 - **Setup:** resumed from run 9's iteration 7,200, to 14,000. Run 9's other changes stay: speed limit 7.5 m/s and linear tracking at every speed.
 - **Judged against run 9 at 7,200:** max 5.03 m/s, sideways 0.53, turning 0.31.
+- **Result to 7,346:** top speed rose to 5.12 m/s (5.17 in the 6 m/s motor test), but the front knees still pushed against the thigh in 54–72 % of stance. Sideways fell 0.62 → 0.45 as the speed cap raced 6.0 → 6.6 in 100 iterations.
+
+### Run 10b: a stricter speed gate
+
+**What was wrong.** The curriculum raises the speed cap when the robot tracks the top commands to within a tolerance. That tolerance was 20 % of the command. At a 6 m/s command, 20 % is 1.2 m/s, so a robot stuck at 5.1 m/s still "passed". The cap kept rising (6.0 → 6.8 in run 9, 6.0 → 6.6 in run 10). Each time, more of the fleet trained on speeds it could not reach, and sideways and turning practice was squeezed out: sideways dropped from about 0.5–0.6 to about 0.4.
+
+**Fix:**
+- **Tolerance 20 % → 12 %** (`x_up_rel`). The cap now rises only when the robot is within 12 % of the top commands, about 0.7 m/s at 6 m/s.
+- **The saved cap was reset 6.6 → 5.8** in a copy of run 10's iteration-7,300 checkpoint, with its gate statistics cleared. Training resumes from that copy, so the old 6.6 m/s cap does not carry over.
+
+The cap still lowers itself only if the robot is more than 35 % off (unchanged).
+
+- **Setup:** resumed from run 10's iteration 7,300 (5.12 m/s), to 14,000. Everything else as run 10.
+- **Judged against run 10 at 7,300:** max 5.12 m/s, sideways 0.45, turning 0.26.
+- **Expect:** the cap stays near 5.8–6.0 until real speed rises, and sideways recovers toward 0.5.
 
 ### Lessons learned
 

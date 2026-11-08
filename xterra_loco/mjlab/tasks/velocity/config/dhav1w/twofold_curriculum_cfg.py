@@ -71,7 +71,7 @@ class TwoFoldCurriculumCfg:
     # here only settled steps count, so 20% is the same bar with margin.
     # The absolute floor keeps low caps from being judged unfairly strictly
     # (mini-task 8.4: a relative-only bar stalled at 0.26-0.30 vs 0.25).
-    x_up_rel: float = 0.20
+    x_up_rel: float = 0.12  # run 10b: 0.20 -> 0.12. At 0.20 the cap ran to 6.6-6.8 while the robot did 5.1 (1.2 m/s behind still passed), and sideways/turning practice was squeezed out.
     x_up_abs: float = 0.15
     x_down_rel: float = 0.35
     x_down_abs: float = 0.30
