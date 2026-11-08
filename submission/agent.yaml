@@ -8,13 +8,13 @@ obs_groups:
   - critic
 save_interval: 100
 experiment_name: mjlab/overnight
-run_name: skate_v13_stroke
+run_name: skate_v14_contact
 logger: tensorboard
 wandb_project: mjlab
 wandb_tags: !!python/tuple []
 resume: true
-load_run: 2026-11-08_18-15-38_skate_v12_thrust
-load_checkpoint: model_8000.pt
+load_run: 2026-11-08_19-03-59_skate_v13_stroke
+load_checkpoint: model_9900.pt
 clip_actions: 100.0
 upload_model: true
 class_name: OnPolicyRunner
@@ -57,7 +57,7 @@ algorithm:
   schedule: adaptive
   gamma: 0.99
   lam: 0.95
-  entropy_coef: 0.0025
+  entropy_coef: 0.0012
   desired_kl: 0.01
   max_grad_norm: 1.0
   value_loss_coef: 1.0
