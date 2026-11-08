@@ -331,6 +331,50 @@ class Run8Test(unittest.TestCase):
         self.assertAlmostEqual(r, 12.1 / 9.5158 - 0.9, places=4)
 
 
+class Run9Test(unittest.TestCase):
+    def test_linear_tracking_width_grows_with_command(self):
+        env = make_env(n=1)
+        d = env.scene["robot"].data
+        env.cmd[0, 0] = 5.0
+        d.root_link_lin_vel_b[0, 0] = 4.41  # run 8 at a 5 m/s command
+        r = skr.low_speed_linear(env, "twist", scale=1.0, max_cmd=7.5, scale_k=0.3).item()
+        self.assertAlmostEqual(r, 1.0 - 0.59 / 1.5, places=4)
+        env.cmd[0, 0] = 7.0
+        d.root_link_lin_vel_b[0, 0] = 5.0  # 2 m/s short of 7: still a slope (width 2.1)
+        self.assertGreater(skr.low_speed_linear(env, "twist", scale=1.0, max_cmd=7.5, scale_k=0.3).item(), 0.0)
+        env.cmd[0, 0] = 2.0
+        d.root_link_lin_vel_b[0, 0] = 1.83  # low speed: width floored at 1 m/s
+        self.assertAlmostEqual(skr.low_speed_linear(env, "twist", scale=1.0, max_cmd=7.5, scale_k=0.3).item(),
+                               0.83, places=4)
+
+    def test_thigh_stroke(self):
+        env = make_env(n=1)
+        d = env.scene["robot"].data
+        d.joint_pos = torch.zeros(1, 16)
+        d.joint_vel = torch.zeros(1, 16)
+        thigh, calf = SceneEntityCfg("robot"), SceneEntityCfg("robot")
+        thigh.joint_ids, calf.joint_ids = [1, 5, 9, 13], [2, 6, 10, 14]
+        for i in (1, 5, 9, 13):
+            d.joint_pos[0, i] = 0.65
+        for i in (2, 6, 10, 14):
+            d.joint_pos[0, i] = -1.44
+        d.joint_vel[0, [3, 7, 11, 15]] = 40.0  # wheels at their limit
+        env.cmd[0, 0] = 6.0
+        d.joint_vel[0, 1] = 6.0  # FL thigh swinging back at 6 rad/s, the rest still
+        lever = skr.THIGH_LEN * math.cos(0.65) + skr.CALF_LEN * math.cos(0.65 - 1.44)
+        r = skr.thigh_stroke(env, "wheels", thigh, calf, WHEELS, "twist", v_max=3.0).item()
+        self.assertAlmostEqual(r, min(6.0 * lever, 3.0) / 3.0 / 4.0, places=4)
+        self.assertAlmostEqual(lever, 0.355, places=2)  # hub moves ~0.35 m per rad of thigh
+        d.joint_vel[0, [3, 7, 11, 15]] = 20.0  # wheels slow: sweep could be braking, not paid
+        self.assertEqual(skr.thigh_stroke(env, "wheels", thigh, calf, WHEELS, "twist").item(), 0.0)
+        d.joint_vel[0, [3, 7, 11, 15]] = 40.0
+        env.cmd[0, 0] = 3.0  # below the command ramp: off
+        self.assertEqual(skr.thigh_stroke(env, "wheels", thigh, calf, WHEELS, "twist").item(), 0.0)
+        env.cmd[0, 0] = 6.0
+        d.joint_vel[0, 1] = -6.0  # swinging forward: not a stroke
+        self.assertEqual(skr.thigh_stroke(env, "wheels", thigh, calf, WHEELS, "twist").item(), 0.0)
+
+
 class HeadingHoldTest(unittest.TestCase):
     def test_uncommanded_drift_charged_commanded_turn_free(self):
         env = make_env(n=2)

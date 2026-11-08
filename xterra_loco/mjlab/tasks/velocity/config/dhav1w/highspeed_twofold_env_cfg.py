@@ -344,6 +344,17 @@ def apply_skate(cfg: ManagerBasedRlEnvCfg, sk: SkateCfg, fx: CommonFixesCfg) -> 
                     "w_hi": sk.push_wheel_speed[1], "v_max": sk.push_v_max,
                     "min_cmd": sk.push_min_cmd},
         )
+    if sk.thigh_stroke:
+        R["thigh_stroke"] = RewardTermCfg(
+            func=skr.thigh_stroke,
+            weight=sk.w_thigh_stroke,
+            params={"sensor_name": contact,
+                    "thigh_cfg": SceneEntityCfg("robot", joint_names=(".*_thigh_joint",)),
+                    "calf_cfg": SceneEntityCfg("robot", joint_names=(".*_calf_joint",)),
+                    "wheel_cfg": wheels, "command_name": "twist",
+                    "w_lo": sk.push_wheel_speed[0], "w_hi": sk.push_wheel_speed[1],
+                    "v_max": sk.thigh_stroke_v_max, "cmd_ramp": sk.thigh_stroke_ramp},
+        )
     if sk.position_goal:
         R["segment_position_goal"] = RewardTermCfg(
             func=skr.segment_position_goal,
@@ -433,7 +444,7 @@ def apply_skate(cfg: ManagerBasedRlEnvCfg, sk: SkateCfg, fx: CommonFixesCfg) -> 
             func=skr.low_speed_linear,
             weight=sk.w_low_speed_linear,
             params={"command_name": "twist", "scale": sk.low_speed_linear_scale,
-                    "max_cmd": sk.low_speed_linear_max_cmd},
+                    "max_cmd": sk.low_speed_linear_max_cmd, "scale_k": sk.low_speed_linear_scale_k},
         )
     if sk.joint_stop:
         R["joint_stop_proximity"] = RewardTermCfg(

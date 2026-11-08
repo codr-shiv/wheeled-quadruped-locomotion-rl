@@ -1,6 +1,6 @@
 # DHAV-Hy High-Speed Locomotion: Implementation Guide
 
-**Branch:** `test/2_fold/skater` · **Team:** 8914 · **Written:** 8 November 2026 · **Updated for run 8**
+**Branch:** `test/2_fold/skater` · **Team:** 8914 · **Written:** 8 November 2026 · **Updated for run 9**
 
 This guide is kept up to date as training moves on. Rebuild the PDF from the Markdown source with `scripts/build_guide_pdf.sh`.
 
@@ -651,6 +651,16 @@ The policy also cannot see which way it is facing. Its inputs include the turnin
   - its share of the total mechanical power.
 
   It also logs the calf's time near its stop and the test's speed and sideways drift. If the thigh takes over the stroke, the thigh's power share rises and the calf's speed and time-at-limit fall.
+- **Result:** stopped at iteration 7,290. Its 7,200 checkpoint was the best measured so far: 4.99 m/s, median 3.08, sideways 0.50, turning 0.30, top-speed falls 2.9 %. Low speeds were improving, but a 5 m/s command still reached only 4.41.
+
+### Run 9: thigh stroke, precision at every speed, limit raised to 7.5 m/s
+
+- **Setup:** resumed from run 8's iteration 7,200, to iteration 14,000. Full problem-statement randomisation stays on (rho = 1), as in every run since run 3: payload, COM offset, push, friction, terrain.
+- **Speed limit 6.0 → 7.5 m/s** (`x_limit`). This is our command range, not a physical limit; the motors and joints are untouched. The curriculum opens the cap 0.2 m/s at a time, only while the top band tracks without falls. The terrain border grows 80 → 110 m so a 7.5 m/s robot cannot run off the world in a 14 s episode.
+- **`thigh_stroke`** (new, weight 0.5): pays the backward hub speed that the *thigh* produces while the wheel is on the ground and spinning near its limit. It ramps in between 3.4 and 4.0 m/s commands. The hub speed is computed from the leg geometry: thigh speed × (0.25 cos(thigh) + 0.221 cos(thigh + calf)), about 0.35 m of hub travel per radian of thigh. Why the wheel gate: if the wheel were slow, the hub could move back just because the wheel brakes, which does not propel the robot. At the wheel's limit, the only way the hub moves back is the leg pushing. A 7 m/s run needs about 3.6 m/s of sweep (7 − 3.44); the calf can give about 1.5, the thigh over 4.
+- **Command precision at every speed:** `low_speed_linear` now covers all commands up to 7.5 m/s, with its weight doubled (1 → 2). It pays `1 − error / width`, where width = max(1 m/s, 0.3 × command). Below 3.3 m/s every 0.1 m/s closed is worth the same; at high commands the width grows so a robot that is far off still feels a slope. It pays for overshoot as well as undershoot, so the target is the command itself.
+- **Speed probe:** now includes a 7 m/s command (1–7), so median and mean are not directly comparable with earlier rows.
+- **Judged against run 8 at 7,200:** max 4.99 m/s, median 3.08, sideways 0.50, turning 0.30, 5 m/s command → 4.41.
 
 ### Lessons learned
 

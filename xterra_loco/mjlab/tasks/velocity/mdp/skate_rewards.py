@@ -638,9 +638,14 @@ def low_speed_linear(
     scale: float = 1.0,
     min_cmd: float = 0.1,
     max_cmd: float = 4.0,
+    scale_k: float = 0.0,
     asset_cfg: SceneEntityCfg = SceneEntityCfg("robot"),
 ) -> torch.Tensor:
-    """``clamp(1 - |e_xy| / scale, 0, 1)`` for command speeds in (min_cmd, max_cmd].
+    """``clamp(1 - |e_xy| / width, 0, 1)`` for command speeds in (min_cmd, max_cmd],
+    ``width = max(scale, scale_k * |cmd|)``.
+
+    Run 9 uses it at every speed (max_cmd = the speed limit) with width growing
+    past 1 m/s so a high command far off target still has a slope.
 
     Linear, so every 0.1 m/s of shortfall costs the same amount whether the robot
     is 0.05 or 0.6 m/s off. The exp kernels are flat near the target (std = 0.4
@@ -652,7 +657,8 @@ def low_speed_linear(
     e = torch.norm(cmd - asset.data.root_link_lin_vel_b[:, :2], dim=1)
     c = torch.norm(cmd, dim=1)
     on = ((c > min_cmd) & (c <= max_cmd)).float()
-    return torch.clamp(1.0 - e / scale, min=0.0, max=1.0) * on
+    width = torch.clamp(scale_k * c, min=scale)
+    return torch.clamp(1.0 - e / width, min=0.0, max=1.0) * on
 
 
 def joint_stop_proximity(
@@ -727,3 +733,48 @@ def heading_hold(
     lo, hi = ramp
     scale = torch.clamp((cmd[:, 0] - lo) / max(hi - lo, 1e-6), min=0.0, max=1.0)
     return torch.clamp(err.abs(), max=clip) * scale
+
+
+THIGH_LEN = 0.25  # m, hip pitch axis -> knee (dhav1w.xml calf body pos)
+CALF_LEN = 0.22088353  # m, knee -> wheel axle (dhav1w.xml FL_axle site, x-z plane)
+
+
+def thigh_stroke(
+    env: "ManagerBasedRlEnv",
+    sensor_name: str,
+    thigh_cfg: SceneEntityCfg,
+    calf_cfg: SceneEntityCfg,
+    wheel_cfg: SceneEntityCfg,
+    command_name: str,
+    w_lo: float = 34.0,
+    w_hi: float = 40.0,
+    v_max: float = 3.0,
+    cmd_ramp: tuple[float, float] = (3.4, 4.0),
+) -> torch.Tensor:
+    """Mean over legs of the rearward hub speed produced by the THIGH alone,
+    on grounded wheels spinning near their limit, scaled up with the command.
+
+    Thigh-driven rearward axle speed relative to the body (leg in the x-z plane,
+    thigh angle a, calf angle b, positive pitch swings the leg back):
+    ``v = dq_thigh * (L_thigh cos a + L_calf cos(a + b))``. Clipped to 0..v_max.
+
+    Why: the calf motor's no-load speed (9.52 rad/s) and lever (~0.16 m/rad of
+    horizontal hub motion) cap a calf stroke near 1.5 m/s, so calf-driven
+    skating stalls at ~3.44 + 1.5 = 4.9 m/s. The thigh (19.03 rad/s, ~0.35
+    m/rad) can sweep the hub at over 4 m/s. The wheel-speed gate is the same as
+    stance_leg_push: a wheel at its limit cannot be what moves the hub back, so
+    the sweep is real propulsion and not the wheel braking.
+    """
+    rob = env.scene[thigh_cfg.name].data
+    a = rob.joint_pos[:, thigh_cfg.joint_ids]
+    b = rob.joint_pos[:, calf_cfg.joint_ids]
+    dq = rob.joint_vel[:, thigh_cfg.joint_ids]
+    v = dq * (THIGH_LEN * torch.cos(a) + CALF_LEN * torch.cos(a + b))
+    push = torch.clamp(v, min=0.0, max=v_max) / v_max
+    grounded = (~_airborne(env, sensor_name)).float()
+    w = env.scene[wheel_cfg.name].data.joint_vel[:, wheel_cfg.joint_ids].abs()
+    gate = torch.clamp((w - w_lo) / max(w_hi - w_lo, 1e-6), min=0.0, max=1.0)
+    lo, hi = cmd_ramp
+    c = env.command_manager.get_command(command_name)[:, 0]
+    scale = torch.clamp((c - lo) / max(hi - lo, 1e-6), min=0.0, max=1.0)
+    return (push * grounded * gate).mean(dim=1) * scale

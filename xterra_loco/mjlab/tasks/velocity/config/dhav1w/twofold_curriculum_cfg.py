@@ -42,7 +42,7 @@ class TwoFoldCurriculumCfg:
     # ---- hard limits (the range never passes these) --------------------------
     # 6.0 m/s: above xTerra's 5.54 m/s reference policy. Rolling alone stops at
     # 3.44 m/s (40 rad/s x 0.086 m); the rest must come from the legs.
-    x_limit: float = 6.0
+    x_limit: float = 7.5  # run 9: 6.0 -> 7.5 (goal: past 7 m/s)
     x_reverse_limit: float = 2.0  # reverse grows with cap_x up to this (eval sweeps -2)
     y_limit: float = 1.0
     yaw_limit: float = 2.0  # eval sweeps +-2 rad/s; the yaw gate decides if we get there
@@ -161,8 +161,8 @@ class TwoFoldCurriculumCfg:
     # ---- environment -------------------------------------------------------------
     episode_length_s: float = 14.0
     resampling_s: float = 7.0
-    # 6 m/s x 14 s = 84 m; an edge-row spawn has 12 m + border to the world edge.
-    terrain_border_m: float = 80.0
+    # 7.5 m/s x 14 s = 105 m; an edge-row spawn has 12 m + border to the world edge.
+    terrain_border_m: float = 110.0  # run 9: 7.5 m/s x 14 s = 105 m
 
     # ---- tracking-reward values tied to the HARD limit --------------------------
     # std = clip(k |cmd|, std_min, std_max) never reaches std_max while
@@ -451,9 +451,23 @@ class SkateCfg:
     # dead beyond ~0.3 m/s of error. clamp(1 - |e_xy| / scale, 0, 1) pays the same
     # for every 0.1 m/s closed, for commands 0.1-4.0 m/s.
     low_speed_linear: bool = True
-    w_low_speed_linear: float = 1.0
-    low_speed_linear_scale: float = 1.0  # m/s of error at which the term reaches 0
-    low_speed_linear_max_cmd: float = 4.0
+    # Run 9: every speed (max_cmd = the speed limit), weight 1.0 -> 2.0. A 5 m/s
+    # command reached only 4.41 at run 8's 7,200; width = max(1 m/s, 0.3 |cmd|)
+    # keeps a slope when a high command is far off target.
+    w_low_speed_linear: float = 2.0
+    low_speed_linear_scale: float = 1.0  # m/s: width floor
+    low_speed_linear_scale_k: float = 0.3  # width grows with the command above 3.3 m/s
+    low_speed_linear_max_cmd: float = 7.5  # run 8: 4.0
+
+    # ---- run 9: thigh stroke ----------------------------------------------------
+    # Pays the rearward hub speed the THIGH produces on a grounded wheel at its
+    # speed limit (see skate_rewards.thigh_stroke), for commands ramping in over
+    # thigh_stroke_ramp. The calf caps skating near 4.9 m/s; the thigh can sweep
+    # the hub at over 4 m/s, which a 7 m/s run needs (7 - 3.44 = 3.56 m/s).
+    thigh_stroke: bool = True
+    w_thigh_stroke: float = 0.5
+    thigh_stroke_v_max: float = 3.0  # m/s of thigh-driven sweep that saturates the term
+    thigh_stroke_ramp: tuple[float, float] = (3.4, 4.0)
 
     # ---- run 8: joint stops and joint speed (physics untouched) -----------------
     # At a 6 m/s command the calves (no-load 9.52 rad/s, half the thigh's 19.03)

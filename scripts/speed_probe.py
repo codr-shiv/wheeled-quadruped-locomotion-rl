@@ -4,7 +4,7 @@
     python scripts/speed_probe.py <checkpoint.pt> <iteration> <tb_logdir>
 
 Runs the CPU MuJoCo evaluator (scripts/eval_policy_dhav1w.py) on flat ground
-with forward commands 1..6 m/s, 7 s each (2 s acceleration discarded), and
+with forward commands 1..7 m/s, 7 s each (2 s acceleration discarded), and
 writes to <tb_logdir>/_speedprobe at step <iteration>:
 
   Speed/top_speed      fastest mean forward speed over rollouts that did not fall
@@ -27,7 +27,7 @@ import sys
 import tempfile
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-CMDS = ("1.0", "2.0", "3.0", "4.0", "5.0", "6.0")
+CMDS = ("1.0", "2.0", "3.0", "4.0", "5.0", "6.0", "7.0")
 
 
 def probe(ckpt: str) -> dict:
