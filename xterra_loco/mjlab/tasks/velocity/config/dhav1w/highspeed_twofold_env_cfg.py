@@ -487,6 +487,8 @@ def dhav1w_highspeed_twofold_skate_env_cfg(
     cfg = dhav1w_highspeed_twofold_env_cfg(play=play, tf=tf, fx=fx)
     apply_skate(cfg, sk, fx)
     _payload(cfg, sk)
+    if not play:
+        cfg.commands["twist"].rel_atcap_envs = sk.atcap_frac
     if not play and "terrain_levels" in cfg.curriculum and sk.robust_first:
         tl = cfg.curriculum["terrain_levels"]
         if tl.func is terrain_levels_tracking:

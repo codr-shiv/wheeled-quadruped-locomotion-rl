@@ -430,7 +430,12 @@ class SkateCfg:
     agility_relax_utility: float = 0.8
     # A lane of pure lateral / pure yaw commands, so they are practised and the
     # y / yaw gates get evidence. Share of moving envs, per resample.
-    turn_lane_frac: float = 0.20
+    # Run 7: 0.20 -> 0.10. In run 6 sideways was learned (0 -> 0.46 m/s by
+    # iteration 6,900) but measured max speed slid 4.92 -> ~4.7 m/s while 20 %
+    # of the fleet practised turning/sideways; the share goes to the at-cap lane.
+    turn_lane_frac: float = 0.10
+    # Share of envs commanded at the top of the forward range (phase1: 0.25).
+    atcap_frac: float = 0.35
 
     # ---- low-speed precision (run 5) ---------------------------------------------
     # Measured 14 % slow at 1-3 m/s commands. exp(-(|e_xy| / 0.15)^2) for command
