@@ -644,6 +644,13 @@ The policy also cannot see which way it is facing. Its inputs include the turnin
   - Top speed should pass 5 m/s once the thigh takes over the stroke.
   - In TensorBoard, `joint_stop_proximity`, `calf_overspeed` and `heading_hold` should shrink toward 0.
 - **Expect a dip first:** the new penalties make the old calf-heavy stroke cost more, so top speed may drop for a few hundred iterations before it rises.
+- **Motor usage in TensorBoard (section 5 of Custom Scalars):** at every checked checkpoint, `scripts/motor_probe.py` runs one 10 s MuJoCo test at a 6 m/s command. For each motor type (hip, thigh, calf, wheel) it logs:
+  - speed used, as % of that motor's no-load speed;
+  - torque used (RMS), as % of its limit;
+  - % of time at its torque-speed limit;
+  - its share of the total mechanical power.
+
+  It also logs the calf's time near its stop and the test's speed and sideways drift. If the thigh takes over the stroke, the thigh's power share rises and the calf's speed and time-at-limit fall.
 
 ### Lessons learned
 
