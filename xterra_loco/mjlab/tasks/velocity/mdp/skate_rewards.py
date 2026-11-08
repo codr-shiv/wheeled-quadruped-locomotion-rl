@@ -626,3 +626,67 @@ def low_speed_precision(
     c = torch.norm(cmd, dim=1)
     on = ((c > min_cmd) & (c <= max_cmd)).float()
     return torch.exp(-((e / sigma) ** 2)) * on
+
+
+# ---- run 8: low-speed linear tracking, joint-stop and joint-speed penalties ------
+
+
+def low_speed_linear(
+    env: "ManagerBasedRlEnv",
+    command_name: str,
+    scale: float = 1.0,
+    min_cmd: float = 0.1,
+    max_cmd: float = 4.0,
+    asset_cfg: SceneEntityCfg = SceneEntityCfg("robot"),
+) -> torch.Tensor:
+    """``clamp(1 - |e_xy| / scale, 0, 1)`` for command speeds in (min_cmd, max_cmd].
+
+    Linear, so every 0.1 m/s of shortfall costs the same amount whether the robot
+    is 0.05 or 0.6 m/s off. The exp kernels are flat near the target (std = 0.4
+    |cmd|) or dead far from it (low_speed_precision, sigma 0.15), and run 7
+    settled ~13 % slow at every command between 1 and 5 m/s.
+    """
+    asset: Entity = env.scene[asset_cfg.name]
+    cmd = env.command_manager.get_command(command_name)[:, :2]
+    e = torch.norm(cmd - asset.data.root_link_lin_vel_b[:, :2], dim=1)
+    c = torch.norm(cmd, dim=1)
+    on = ((c > min_cmd) & (c <= max_cmd)).float()
+    return torch.clamp(1.0 - e / scale, min=0.0, max=1.0) * on
+
+
+def joint_stop_proximity(
+    env: "ManagerBasedRlEnv",
+    margin: float = 0.1,
+    asset_cfg: SceneEntityCfg = SceneEntityCfg("robot"),
+) -> torch.Tensor:
+    """Sum over joints of ``relu(margin - distance to the nearer HARD stop)`` (rad).
+
+    Run 7 at a 6 m/s command: every calf sat within 0.1 rad of its straight-leg
+    stop (-0.86 rad) 12-20 % of the time and pressed up to 75 mrad into it. The
+    joint limits themselves are untouched; this only charges for using the last
+    ``margin`` of the range, so the stroke has to come from elsewhere (the thigh).
+    """
+    asset: Entity = env.scene[asset_cfg.name]
+    q = asset.data.joint_pos[:, asset_cfg.joint_ids]
+    lim = asset.data.joint_pos_limits[:, asset_cfg.joint_ids]
+    d = torch.minimum(q - lim[..., 0], lim[..., 1] - q)
+    return torch.sum(torch.clamp(margin - d, min=0.0), dim=1)
+
+
+def joint_speed_over_no_load(
+    env: "ManagerBasedRlEnv",
+    no_load_speed: float,
+    frac: float = 0.9,
+    asset_cfg: SceneEntityCfg = SceneEntityCfg("robot"),
+) -> torch.Tensor:
+    """Sum over joints of ``relu(|dq| / no_load_speed - frac)``.
+
+    A DC motor delivers no drive torque at its no-load speed; past it the joint
+    is being dragged by the ground. Run 7's calves peaked at 102-127 % of their
+    9.52 rad/s no-load speed while the thighs (19.03 rad/s) stayed at 39-70 %.
+    The motor model and its limits are untouched; this only charges for asking
+    the slowest joint for more speed than it has.
+    """
+    asset: Entity = env.scene[asset_cfg.name]
+    dq = asset.data.joint_vel[:, asset_cfg.joint_ids].abs()
+    return torch.sum(torch.clamp(dq / no_load_speed - frac, min=0.0), dim=1)

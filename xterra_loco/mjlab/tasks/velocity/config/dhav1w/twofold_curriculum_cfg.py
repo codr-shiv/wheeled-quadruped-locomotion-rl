@@ -445,6 +445,30 @@ class SkateCfg:
     low_speed_sigma: float = 0.15
     low_speed_max_cmd: float = 3.0
 
+    # ---- run 8: linear low-speed tracking ------------------------------------------
+    # Run 7 still ran ~13 % slow at 1-5 m/s (2.31 at a 3 m/s command): the exp
+    # kernels are flat near the target and low_speed_precision (sigma 0.15) is
+    # dead beyond ~0.3 m/s of error. clamp(1 - |e_xy| / scale, 0, 1) pays the same
+    # for every 0.1 m/s closed, for commands 0.1-4.0 m/s.
+    low_speed_linear: bool = True
+    w_low_speed_linear: float = 1.0
+    low_speed_linear_scale: float = 1.0  # m/s of error at which the term reaches 0
+    low_speed_linear_max_cmd: float = 4.0
+
+    # ---- run 8: joint stops and joint speed (physics untouched) -----------------
+    # At a 6 m/s command the calves (no-load 9.52 rad/s, half the thigh's 19.03)
+    # ran at 102-127 % of no-load and pressed into the straight-leg stop, while
+    # the thighs had about 2x speed headroom. Top speed stalled at ~4.9 m/s.
+    # Charge for the last `joint_stop_margin` rad of every leg joint's range and
+    # for leg joint speed above `overspeed_frac` of its motor's no-load speed, so
+    # the stroke moves from the calf to the thigh.
+    joint_stop: bool = True
+    w_joint_stop: float = -5.0  # per rad inside the margin, summed over leg joints
+    joint_stop_margin: float = 0.1  # rad
+    joint_overspeed: bool = True
+    w_joint_overspeed: float = -2.0  # per unit of no-load-speed fraction above the knee
+    overspeed_frac: float = 0.9
+
     alive_bonus: bool = True
     w_alive: float = 0.5
 

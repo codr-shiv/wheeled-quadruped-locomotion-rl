@@ -428,6 +428,35 @@ def apply_skate(cfg: ManagerBasedRlEnvCfg, sk: SkateCfg, fx: CommonFixesCfg) -> 
             weight=sk.w_low_speed_precision,
             params={"command_name": "twist", "sigma": sk.low_speed_sigma, "max_cmd": sk.low_speed_max_cmd},
         )
+    if sk.low_speed_linear:
+        R["low_speed_linear"] = RewardTermCfg(
+            func=skr.low_speed_linear,
+            weight=sk.w_low_speed_linear,
+            params={"command_name": "twist", "scale": sk.low_speed_linear_scale,
+                    "max_cmd": sk.low_speed_linear_max_cmd},
+        )
+    if sk.joint_stop:
+        R["joint_stop_proximity"] = RewardTermCfg(
+            func=skr.joint_stop_proximity,
+            weight=sk.w_joint_stop,
+            params={"margin": sk.joint_stop_margin,
+                    "asset_cfg": SceneEntityCfg("robot", joint_names=(".*_hip_joint", ".*_thigh_joint", ".*_calf_joint"))},
+        )
+    if sk.joint_overspeed:
+        from xterra_loco.mjlab.assets.dhav1w import dhav1w_constants as _dc
+
+        R["hip_thigh_overspeed"] = RewardTermCfg(
+            func=skr.joint_speed_over_no_load,
+            weight=sk.w_joint_overspeed,
+            params={"no_load_speed": _dc.HIP_NO_LOAD_SPEED, "frac": sk.overspeed_frac,
+                    "asset_cfg": SceneEntityCfg("robot", joint_names=(".*_hip_joint", ".*_thigh_joint"))},
+        )
+        R["calf_overspeed"] = RewardTermCfg(
+            func=skr.joint_speed_over_no_load,
+            weight=sk.w_joint_overspeed,
+            params={"no_load_speed": _dc.KNEE_NO_LOAD_SPEED, "frac": sk.overspeed_frac,
+                    "asset_cfg": SceneEntityCfg("robot", joint_names=(".*_calf_joint",))},
+        )
     if sk.alive_bonus:
         R["alive"] = RewardTermCfg(func=envs_mdp.is_alive, weight=sk.w_alive, params={})
     if sk.filtered_tracking:

@@ -288,6 +288,49 @@ class LowSpeedPrecisionTest(unittest.TestCase):
         self.assertEqual(skr.low_speed_precision(env, "twist").item(), 0.0)
 
 
+class Run8Test(unittest.TestCase):
+    def test_low_speed_linear(self):
+        env = make_env(n=1)
+        d = env.scene["robot"].data
+        env.cmd[0, 0] = 3.0
+        d.root_link_lin_vel_b[0, 0] = 3.0
+        self.assertAlmostEqual(skr.low_speed_linear(env, "twist").item(), 1.0, places=5)
+        d.root_link_lin_vel_b[0, 0] = 2.31  # run 7 at a 3 m/s command
+        a = skr.low_speed_linear(env, "twist").item()
+        d.root_link_lin_vel_b[0, 0] = 2.41
+        b = skr.low_speed_linear(env, "twist").item()
+        self.assertAlmostEqual(a, 0.31, places=4)
+        self.assertAlmostEqual(b - a, 0.1, places=4)  # constant credit per 0.1 m/s
+        d.root_link_lin_vel_b[0, 0] = 1.5  # beyond the scale: floored at 0
+        self.assertEqual(skr.low_speed_linear(env, "twist").item(), 0.0)
+        env.cmd[0, 0] = 4.5  # above the band: off
+        d.root_link_lin_vel_b[0, 0] = 4.5
+        self.assertEqual(skr.low_speed_linear(env, "twist").item(), 0.0)
+        env.cmd[0, 0] = 0.0  # standing: off
+        self.assertEqual(skr.low_speed_linear(env, "twist").item(), 0.0)
+
+    def test_joint_stop_proximity(self):
+        env = make_env(n=1)
+        d = env.scene["robot"].data
+        d.joint_pos = torch.tensor([[-1.44, -0.90, -0.80]])  # calf: clear, 40 mrad inside, 60 mrad past
+        d.joint_pos_limits = torch.tensor([[[-2.80, -0.86]] * 3])
+        cfg = SceneEntityCfg("robot")
+        cfg.joint_ids = [0, 1, 2]
+        r = skr.joint_stop_proximity(env, margin=0.1, asset_cfg=cfg).item()
+        self.assertAlmostEqual(r, 0.0 + 0.06 + 0.16, places=5)
+
+    def test_joint_speed_over_no_load(self):
+        env = make_env(n=1)
+        d = env.scene["robot"].data
+        d.joint_vel = torch.zeros(1, 16)
+        d.joint_vel[0, 2] = 12.1  # FR calf peak in run 7: 127 % of 9.52
+        d.joint_vel[0, 6] = -8.0  # 84 %: below the knee, free
+        cfg = SceneEntityCfg("robot")
+        cfg.joint_ids = [2, 6]
+        r = skr.joint_speed_over_no_load(env, no_load_speed=9.5158, frac=0.9, asset_cfg=cfg).item()
+        self.assertAlmostEqual(r, 12.1 / 9.5158 - 0.9, places=4)
+
+
 class Run6Test(unittest.TestCase):
     def test_agility_scale(self):
         env = make_env(n=1)

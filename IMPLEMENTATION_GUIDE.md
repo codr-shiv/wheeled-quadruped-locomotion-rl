@@ -1,6 +1,6 @@
 # DHAV-Hy High-Speed Locomotion: Implementation Guide
 
-**Branch:** `test/2_fold/skater` · **Team:** 8914 · **Written:** 8 November 2026 · **Updated for run 7**
+**Branch:** `test/2_fold/skater` · **Team:** 8914 · **Written:** 8 November 2026 · **Updated for run 8 (prepared)**
 
 This guide is kept up to date as training moves on. Rebuild the PDF from the Markdown source with `scripts/build_guide_pdf.sh`.
 
@@ -592,6 +592,33 @@ We ran MLP, GRU and LSTM actors for 300 iterations each from the same start (sec
 - **Setup:** resumed from run 6's iteration 6,900 (code `eda6139`), to iteration 12,000.
 - **Change:** turn lane 20 % → 10 % of moving robots, at-cap (top-speed) lane 25 % → 35 %. Sideways is already learned, so the extra share goes back to top-speed practice.
 - **Judged against run 6 at 6,900:** max 4.80 m/s, median 3.03, sideways 0.46, turning 0.30, top-speed falls 2.5 %.
+- **Early results:** 4.85 m/s at 7,000 and 4.90 at 7,100, with sideways at 0.50 (on target) and turning 0.34. Over the same 100 iterations run 6 had slid to 4.60, so the rebalance works.
+
+### Run 8 (prepared): low-speed accuracy and the 5 m/s wall
+
+Two problems remained after run 7, and a 12-second MuJoCo test at a 6 m/s command showed what causes each.
+
+**Problem 1: slow commands run about 13 % short** (0.87 at 1 m/s, 1.73 at 2, 2.31 at 3). The main speed reward's tolerance grows with the command (40 % of it), so being 13 % slow only costs about 10 % of that reward, and close to the target the reward is almost flat. The energy penalty is cheaper when slower, so the robot settles a little slow. The earlier fix, `low_speed_precision`, only pays within about 0.15 m/s of the command; real errors were bigger, so it paid almost nothing (0.06 per episode).
+
+*Fix:* a new term **`low_speed_linear`** = `1 - error / 1 m/s` (never below 0), for commands up to 4 m/s, weight 1.0. A straight line has the same slope everywhere, so closing each 0.1 m/s of shortfall always earns the same 0.1 × weight, whether the robot is far off or nearly there.
+
+**Problem 2: top speed stuck near 4.9 m/s.** The test showed which motors are at their limit:
+
+| Joint | Peak speed vs the motor's no-load speed | Distance to its end stop |
+|---|---|---|
+| Calf (knee) | 102–127 % (no-load is only 9.52 rad/s) | pressing 13–75 mrad *into* the stop |
+| Thigh | 39–70 % (no-load 19.03 rad/s) | about 1 rad clear |
+| Wheel | 89–95 % | – |
+
+"No-load speed" is the fastest a motor can spin with nothing to push; at that speed it has zero torque left. The calf has half the thigh's top speed (it has a 2:1 gearbox), yet the policy drove each stroke mostly with the calf, slamming it into its straight-leg stop at −0.86 rad. Nothing in training charged for that, so the policy never looked for the better option: a longer, faster sweep from the thigh, which has twice the speed to spare.
+
+*Fix (no physical limit changed):*
+- **`joint_stop_proximity`** (weight −5): for each leg joint, charges for every radian inside the last 0.1 rad before a hard stop.
+- **`hip_thigh_overspeed`** and **`calf_overspeed`** (weight −2 each): charge for joint speed above 90 % of that motor's no-load speed.
+
+Both push the stroke from the calf onto the thigh. They also fix a submission problem: the evaluator's report marked the 6 m/s run FAIL for joint-limit margin and joint speed, and a calf hitting its stop at 5 m/s is a real hardware risk.
+
+**Also seen, not yet fixed:** in the same test the robot drifted 21 m sideways over 49 m forward at a 6 m/s command (a small, steady turning bias). To be checked across several runs first.
 
 ### Lessons learned
 
