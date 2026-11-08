@@ -385,10 +385,10 @@ class CoordinatedStrokeTest(unittest.TestCase):
         d.site_lin_vel_w[0, 0, 0] = -2.0  # FL hub sweeping back flat at 2 m/s, all wheels down
         self.assertAlmostEqual(f(), 2.0 / 3.5 / 4.0, places=5)
         air = env.scene["wheels"].data.current_air_time
-        air[0, 1:] = 0.1  # only FL grounded: averaged over grounded wheels, full pay
-        self.assertAlmostEqual(f(), 2.0 / 3.5, places=5)
+        air[0, 1:] = 0.1  # only FL grounded: the pay is unchanged, FL still sweeps
+        self.assertAlmostEqual(f(), 2.0 / 3.5 / 4.0, places=5)
         d.site_lin_vel_w[0, 0, 2] = 0.8  # same sweep while the hub rises
-        self.assertAlmostEqual(f(), 2.0 / 3.5 * math.exp(-1.0), places=5)
+        self.assertAlmostEqual(f(), 2.0 / 3.5 / 4.0 * math.exp(-1.0), places=5)
         d.site_lin_vel_w[0, 0, 2] = 0.0
         d.site_lin_vel_w[0, 0, 0] = 0.0  # thigh and knee cancel: hub still -> nothing
         self.assertEqual(f(), 0.0)
@@ -406,6 +406,28 @@ class ActionRelaxTest(unittest.TestCase):
         env.cmd[:, 0] = torch.tensor([2.0, 4.0, 4.75, 6.0])
         r = skr._action_relax(env, "twist", 0.6, (4.0, 5.5))
         self.assertTrue(torch.allclose(r, torch.tensor([1.0, 1.0, 0.7, 0.4]), atol=1e-5))
+
+
+class StraightLineBiasTest(unittest.TestCase):
+    def test_filter_gate_and_reset(self):
+        env = make_env(n=1)
+        d = env.scene["robot"].data
+        d.root_link_ang_vel_b = torch.zeros(1, 3)
+        env.cmd[0, 0] = 5.0
+        env.episode_length_buf[:] = 1
+        self.assertAlmostEqual(skr.straight_line_bias(env, "twist").item(), 1.0, places=5)
+        env.episode_length_buf[:] = 100
+        d.root_link_ang_vel_b[0, 2] = 0.2  # steady yaw bias: the filter climbs toward it
+        first = skr.straight_line_bias(env, "twist").item()
+        for _ in range(200):
+            last = skr.straight_line_bias(env, "twist").item()
+        self.assertGreater(first, 0.95)  # one step barely moves the filter
+        self.assertLess(last, 0.05)  # sustained bias costs the whole term
+        env.cmd[0, 2] = 0.5  # commanded turn: off
+        self.assertEqual(skr.straight_line_bias(env, "twist").item(), 0.0)
+        env.cmd[0, 2] = 0.0
+        env.cmd[0, 0] = 2.0  # below the ramp: off
+        self.assertEqual(skr.straight_line_bias(env, "twist").item(), 0.0)
 
 
 class HeadingHoldTest(unittest.TestCase):

@@ -803,7 +803,7 @@ def coordinated_stroke(
     cmd_ramp: tuple[float, float] = (3.4, 4.0),
     body_ramp: tuple[float, float] = (3.2, 3.8),
 ) -> torch.Tensor:
-    """Mean over GROUNDED wheels of a flat rearward hub sweep, past rolling speed.
+    """Mean over the four legs of a flat rearward hub sweep on grounded wheels, past rolling speed.
 
     Per grounded leg: ``clamp(-v_x, 0, v_max)/v_max * exp(-(v_z/sigma_z)^2)``,
     where ``v`` is the axle velocity relative to the body produced by the joints
@@ -817,13 +817,16 @@ def coordinated_stroke(
     wheel gate paid 17 % at 35 rad/s and nothing below 34 -- it punished exactly
     that, and with sigma_z 0.3 (measured 0.5 m/s RMS) the term was ~0. The gate is
     now on the body: above rolling speed the sweep cannot be the wheel braking.
-    Averaged over grounded wheels so it pays the quality of each contact.
+    Averaged over all four legs, so both the quality and the length of each contact pay.
     """
     v = _axle_vel_rel_b(env, asset_cfg)
     push = torch.clamp(-v[..., 0], min=0.0, max=v_max) / v_max
     flat = torch.exp(-((v[..., 2] / sigma_z) ** 2))
     grounded = (~_airborne(env, sensor_name)).float()
-    per_contact = (push * flat * grounded).sum(dim=1) / grounded.sum(dim=1).clamp(min=1.0)
+    # Run 14: mean over ALL four legs, so wheel-down time pays too. At a 7 m/s
+    # command no wheel touched the ground for 53 % of the time, and a wheel in
+    # the air makes no thrust.
+    per_contact = (push * flat * grounded).mean(dim=1)
     asset: Entity = env.scene[asset_cfg.name]
     c = env.command_manager.get_command(command_name)[:, 0]
     vx = asset.data.root_link_lin_vel_b[:, 0]
@@ -855,3 +858,37 @@ def smoothness_speed_relaxed(env, action_term_names, command_name: str, relax: f
     from . import rewards as _xr
 
     return _xr.smoothness_term(env, action_term_names) * _action_relax(env, command_name, relax, ramp)
+
+
+def straight_line_bias(
+    env: "ManagerBasedRlEnv",
+    command_name: str,
+    tau_s: float = 0.5,
+    sigma_wz: float = 0.10,
+    sigma_vy: float = 0.20,
+    ramp: tuple[float, float] = (2.5, 3.5),
+    asset_cfg: SceneEntityCfg = SceneEntityCfg("robot"),
+) -> torch.Tensor:
+    """``exp(-(wz_f/sigma_wz)^2 - (vy_f/sigma_vy)^2)`` on straight fast commands (run 14).
+
+    ``wz_f`` and ``vy_f`` are the yaw rate and sideways speed low-pass filtered
+    over ``tau_s``, so the stroke-by-stroke wobble averages out and only the
+    steady bias remains. That bias is what becomes drift: 0.1 rad/s turns the
+    robot 69 degrees in 12 s. An offset payload makes it worse, and it tilts the
+    body, which the actor can see. Paid only when the command is straight.
+    """
+    asset: Entity = env.scene[asset_cfg.name]
+    cmd = env.command_manager.get_command(command_name)
+    wz = asset.data.root_link_ang_vel_b[:, 2]
+    vy = asset.data.root_link_lin_vel_b[:, 1]
+    st = getattr(env, "_xt_line_bias", None)
+    if st is None or st["wz"].shape[0] != env.num_envs:
+        st = {"wz": wz.clone(), "vy": vy.clone()}
+    reset = _segment_changed(env, command_name, "_xt_line_bias_counter") | (env.episode_length_buf <= 1)
+    a = min(env.step_dt / max(tau_s, 1e-6), 1.0)
+    st = {"wz": torch.where(reset, wz, st["wz"] + a * (wz - st["wz"])),
+          "vy": torch.where(reset, vy, st["vy"] + a * (vy - st["vy"]))}
+    env._xt_line_bias = st
+    straight = ((cmd[:, 1].abs() < 0.1) & (cmd[:, 2].abs() < 0.1)).float()
+    gate = torch.clamp((cmd[:, 0] - ramp[0]) / max(ramp[1] - ramp[0], 1e-6), min=0.0, max=1.0)
+    return torch.exp(-((st["wz"] / sigma_wz) ** 2) - ((st["vy"] / sigma_vy) ** 2)) * straight * gate

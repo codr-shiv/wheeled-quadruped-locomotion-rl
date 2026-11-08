@@ -40,6 +40,7 @@ LAYOUT = {
             "Multiline", [r"Episode_Reward/joint_stop_proximity$", r"Episode_Reward/calf_overspeed$",
                           r"Episode_Reward/hip_thigh_overspeed$"]],
         "Heading hold penalty (sideways drift)": ["Multiline", [r"Episode_Reward/heading_hold$"]],
+        "Straight-line reward (higher is better: no steady yaw or sideways bias)": ["Multiline", [r"Episode_Reward/straight_line_bias$"]],
         "Low-speed linear tracking (higher is better, max ~1)": ["Multiline", [r"Episode_Reward/low_speed_linear$"]],
     },
     "5. Motor usage at a 6 m/s command (scripts/motor_probe.py)": {

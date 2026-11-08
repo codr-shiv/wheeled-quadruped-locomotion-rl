@@ -1,6 +1,6 @@
 # DHAV-Hy High-Speed Locomotion: Implementation Guide
 
-**Branch:** `test/2_fold/skater` · **Team:** 8914 · **Written:** 8 November 2026 · **Updated for run 13 results**
+**Branch:** `test/2_fold/skater` · **Team:** 8914 · **Written:** 8 November 2026 · **Updated for run 14**
 
 This guide is kept up to date as training moves on. Rebuild the PDF from the Markdown source with `scripts/build_guide_pdf.sh`.
 
@@ -763,6 +763,20 @@ Two things were still holding the stroke back:
 
   Top speed reached 5.59 m/s (iteration 9,500); 6 m/s was not reached. Iteration 9,900 is the best overall: 5.57 m/s, within about 1–7 % at 1–5 m/s commands, and sideways nearly equal in both directions. The automatic checks were interrupted between about 19:05 and 22:24, so iterations 8,300–9,800 were not checked as they were saved and no tuning happened in that window.
 - **Randomised stability at a 5.5 m/s command** (12 s each, iterations 9,500 and 9,900): nominal; 12 kg payload, COM +7/−7/+14 cm, friction 0.5, 250 N push; 10 kg, COM −7/+7/+5 cm, friction 1.0, 250 N push. **No falls in all 6 tests.** Sideways drift for 9,900: 3.5 m nominal, 7.6 m and 27 m with randomisation, so drift under heavy offset payloads is still large.
+- **xTerra's evaluator on iteration 9,900:** no falls in 100 test runs (flat, terrain, 3.5–7 m/s). Top speed 5.65 m/s. Forward within about 7 % from 0.5 to 4 m/s except 2.5 m/s (12 % short). Sideways close to the command at ±1 m/s and even left and right. Weak spots: stairs (2 m/s command reached 0.63) and turning (50–77 % of the command up to ±1 rad/s, erratic above).
+
+### Run 14: more time on the ground, a straighter line
+
+**What the 7 m/s test showed.** At a 7 m/s command, **no wheel touched the ground for 53 % of the time**, and each wheel was down only 15–24 % of the time. A wheel in the air makes no thrust. Average thrust over the whole stride was only about 25 N, so the robot stops gaining speed near 5.6–5.7 m/s. The robot needs to spend more time pushing.
+
+**Changes:**
+- `coordinated_stroke` is now averaged over all four legs instead of only the grounded ones, so a wheel that stays down longer earns more. Weight 2.5 → 5.0.
+- `stride_air_time` (pays for airtime) 0.5 → 0.25.
+- **`straight_line_bias`** (new, weight 1.5): on straight commands above 2.5–3.5 m/s it pays exp(−(yaw rate/0.10)² − (sideways speed/0.20)²), with both filtered over 0.5 s. The filter averages out the stroke-by-stroke wobble and leaves the steady bias, which is what turns into drift: 0.1 rad/s turns the robot 69° in 12 s. An offset payload makes that bias worse but also tilts the body, and the policy can see tilt.
+- Entropy bonus 0.0025 → 0.0012, because action noise had climbed to 0.56.
+
+- **Setup:** resumed from run 13's iteration 9,900, to 13,000.
+- **Judged against run 13 at 9,900:** max 5.57 m/s (5.61 at 10,000), commands 1–5 m/s: 0.94, 2.01, 2.78, 3.95, 4.75, sideways +0.47 / −0.49, turning +0.25 / −0.30.
 
 ### Lessons learned
 

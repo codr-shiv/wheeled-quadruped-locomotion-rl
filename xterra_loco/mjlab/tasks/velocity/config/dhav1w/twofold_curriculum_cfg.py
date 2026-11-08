@@ -369,7 +369,7 @@ class SkateCfg:
     # At touchdown pays clamp(t_air - 0.10, 0, 0.30) s, ramped in over 3.0 -> 3.6
     # m/s forward command: real recovery strides, not micro-hops or hanging.
     stride_air: bool = True
-    w_stride_air: float = 0.5  # run 5: back to run 3's value (skill retention)
+    w_stride_air: float = 0.25  # run 14: 0.5 -> 0.25, 53 % of the time at 7 m/s no wheel was down
     stride_air_threshold_s: float = 0.10
     stride_air_max_s: float = 0.30
     stride_air_gate: tuple[float, float] = (3.0, 3.6)
@@ -482,7 +482,7 @@ class SkateCfg:
     # cancels earns nothing. The joint-stop and calf-overspeed penalties still
     # steer the work from the knee to the thigh.
     coordinated_stroke: bool = True
-    w_coordinated_stroke: float = 2.5  # run 12: 0.6 -> 1.5, and the term now pays; run 13: 2.5
+    w_coordinated_stroke: float = 5.0  # run 13: 2.5; run 14: 5.0 with the mean over all four legs
     coord_v_max: float = 3.5  # m/s of rearward hub sweep that saturates the term
     coord_sigma_z: float = 0.8  # run 12: 0.3 -> 0.8 (measured 0.5 m/s RMS left the term at ~0)
     coord_ramp: tuple[float, float] = (3.4, 4.0)
@@ -510,6 +510,14 @@ class SkateCfg:
     # over heading_hold_ramp m/s.
     heading_hold: bool = True
     w_heading_hold: float = -2.5  # run 12: -1 -> -2.5
+
+    # ---- run 14: straight-line bias -------------------------------------------------
+    # exp(-(wz_f/0.10)^2 - (vy_f/0.20)^2) on straight commands from 2.5-3.5 m/s,
+    # with yaw rate and sideways speed filtered over 0.5 s.
+    straight_bias: bool = True
+    w_straight_bias: float = 1.5
+    straight_bias_tau_s: float = 0.5
+    straight_bias_ramp: tuple[float, float] = (2.5, 3.5)
     heading_hold_ramp: tuple[float, float] = (2.0, 3.0)
     heading_hold_clip: float = 0.5  # rad
 

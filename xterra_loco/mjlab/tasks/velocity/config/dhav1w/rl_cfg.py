@@ -186,6 +186,6 @@ def dhav1w_skate_ppo_runner_cfg() -> RslRlOnPolicyRunnerCfg:
     cfg = copy.deepcopy(dhav1w_phase1_ppo_runner_cfg())  # _PPO_CFG is shared: never mutate it
     # Run 5: 0.005 -> 0.0025; in run 4 the std rose again (0.578 -> 0.60) while
     # reward fell, after the curriculum had saturated.
-    cfg.algorithm.entropy_coef = 0.0025
+    cfg.algorithm.entropy_coef = 0.0012  # run 14: 0.0025 -> 0.0012, action noise had climbed to 0.56
     cfg.actor.distribution_cfg = {**cfg.actor.distribution_cfg, "std_range": (1e-6, 2.0)}
     return cfg

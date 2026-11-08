@@ -476,6 +476,12 @@ def apply_skate(cfg: ManagerBasedRlEnvCfg, sk: SkateCfg, fx: CommonFixesCfg) -> 
             params={"no_load_speed": _dc.KNEE_NO_LOAD_SPEED, "frac": sk.overspeed_frac,
                     "asset_cfg": SceneEntityCfg("robot", joint_names=(".*_calf_joint",))},
         )
+    if sk.straight_bias:
+        R["straight_line_bias"] = RewardTermCfg(
+            func=skr.straight_line_bias,
+            weight=sk.w_straight_bias,
+            params={"command_name": "twist", "tau_s": sk.straight_bias_tau_s, "ramp": sk.straight_bias_ramp},
+        )
     if sk.heading_hold:
         R["heading_hold"] = RewardTermCfg(
             func=skr.heading_hold,
