@@ -1,6 +1,6 @@
 # DHAV-Hy High-Speed Locomotion: Implementation Guide
 
-**Branch:** `test/2_fold/skater` · **Team:** 8914 · **Written:** 8 November 2026 · **Updated for run 6**
+**Branch:** `test/2_fold/skater` · **Team:** 8914 · **Written:** 8 November 2026 · **Updated for run 7**
 
 This guide is kept up to date as training moves on. Rebuild the PDF from the Markdown source with `scripts/build_guide_pdf.sh`.
 
@@ -354,11 +354,11 @@ Real operators do not jump from 0 to 6 m/s instantly, and the hardware dash star
 |---|---|---|
 | **Standing** | 15 % | zero command: stand still in the calibrated pose |
 | **Low speed** | 15 % | slow commands (0.15–0.5 m/s), to keep precision |
-| **At cap** | 25 % | commands at the top of the current range, to push speed |
+| **At cap** | 35 % (25 % until run 6) | commands at the top of the current range, to push speed |
 | **Probe** | 5 % | slightly *above* the cap (up to +20 %), to preview the next level. Not graded |
 | **Dash** | 20 % of episode starts | a step command to 70–100 % of the cap from standing, like the real dash |
 | **Skate practice** | 10 % | straight-line 3.6–4.5 m/s targets from the first iteration, leashed. Not graded. Lets the policy practise leg strokes before the main cap gets there |
-| **Turn** (run 5) | 20 % | pure sideways or pure turning commands, at 30–100 % of their caps. Graded, so the sideways and turning caps can grow |
+| **Turn** (run 5) | 10 % (20 % in runs 5–6) | pure sideways or pure turning commands, at 30–100 % of their caps. Graded, so the sideways and turning caps can grow |
 
 "Not graded" means these robots are excluded from the curriculum gates (they are marked as "probe" robots), because they are deliberately asked for something beyond the current limit; counting them would keep the gates shut.
 
@@ -575,6 +575,23 @@ We ran MLP, GRU and LSTM actors for 300 iterations each from the same start (sec
   | 6,800 | 4.86 | 2.88 | **0.39** | 0.34 | 3.2 % |
 
   **Sidestepping appeared at iteration 6,800** (0.39 m/s on a 0.5 m/s pure-sideways command; every earlier run measured 0.00), 400 iterations after the sidestep penalties were relaxed. In training the sideways error had been falling slowly before that (0.41 → 0.37). Max speed rose above run 5's best, and turning improved, so relaxing the leg penalties under turning commands also helped turning.
+
+- **Later checks (6,900–7,400):**
+
+  | Iteration | Max speed | Median | Sideways | Turning | Top-speed falls |
+  |---|---|---|---|---|---|
+  | 6,900 | 4.80 | 3.03 | **0.46** | 0.30 | **2.5 %** |
+  | 7,000 | 4.60 | 2.85 | 0.45 | 0.28 | 3.4 % |
+  | 7,200 | 4.71 | 2.86 | 0.36 | 0.32 | 2.9 % |
+  | 7,400 | 4.81 | 2.91 | 0.35 | 0.26 | 1.9 % |
+
+  Sideways reached 0.46 m/s (92 % of the command) by iteration 6,900, but measured max speed slid from its 4.92 peak and settled around 4.7–4.8 m/s, and sideways itself drifted back to about 0.35. With 20 % of the fleet practising sideways and turning, the policy traded top speed for the new skill. Iteration 6,900 was run 6's best balance. Stopped at iteration 7,475.
+
+### Run 7: rebalance the command lanes
+
+- **Setup:** resumed from run 6's iteration 6,900 (code `eda6139`), to iteration 12,000.
+- **Change:** turn lane 20 % → 10 % of moving robots, at-cap (top-speed) lane 25 % → 35 %. Sideways is already learned, so the extra share goes back to top-speed practice.
+- **Judged against run 6 at 6,900:** max 4.80 m/s, median 3.03, sideways 0.46, turning 0.30, top-speed falls 2.5 %.
 
 ### Lessons learned
 
@@ -968,7 +985,7 @@ Current values for the TwoFold-Skate task (run 6), read from the built configura
 | Retreat if falls > | 30 % |
 | Speed lock | 2.0 m/s until rho ≥ 0.8 or 60 decisions |
 | rho step / healthy / retreat | 0.025 / ≤ 12 % / > 25 % falls |
-| Lanes | standing 15 %, low speed 15 %, at cap 25 %, probe 5 %, dash 20 % of starts, skate 10 %, turn 20 % |
+| Lanes | standing 15 %, low speed 15 %, at cap 35 %, probe 5 %, dash 20 % of starts, skate 10 %, turn 10 % |
 | Acceleration of command ramps | 1–4 m/s² |
 | Leash | 75 % of segments, ±1 m/s |
 | Episode / segment | 14 s / 7 s |
