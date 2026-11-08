@@ -100,7 +100,7 @@ class TwoFoldCurriculumCfg:
     accel_x_range: tuple[float, float] = (1.0, 4.0)  # m/s^2, sampled per segment
     accel_y: float = 2.0  # m/s^2
     accel_yaw_range: tuple[float, float] = (1.0, 4.0)  # rad/s^2
-    leash_frac: float = 0.75  # envs whose forward command is leashed (ACS)
+    leash_frac: float = 0.90  # run 16: 0.75 -> 0.90, envs whose forward command is leashed (ACS, 2609.13289)
     leash_dv: float = 1.0  # m/s; Paper 1 uses 1.0
     dash_frac: float = 0.20  # episode-start envs given a standing-start step
     dash_target_frac: tuple[float, float] = (0.7, 1.0)  # of cap_x
@@ -158,7 +158,7 @@ class TwoFoldCurriculumCfg:
     com_z_max_range: tuple[float, float] = (0.10, 0.14)
     push_force_lo_range: tuple[float, float] = (50.0, 150.0)  # N, at rho 0 -> 1
     push_force_hi_range: tuple[float, float] = (120.0, 300.0)  # PS: 250 N
-    friction_lo_range: tuple[float, float] = (0.3, 0.15)
+    friction_lo_range: tuple[float, float] = (0.3, 0.25)  # run 16: rho-1 low end 0.15 -> 0.25
     friction_hi_range: tuple[float, float] = (1.2, 1.5)
 
     # ---- environment -------------------------------------------------------------
@@ -523,7 +523,14 @@ class SkateCfg:
     stride_air_fade: tuple[float, float] = (4.5, 5.5)  # air-time pay fades out over these commands
     stairs_cmd_vx: tuple[float, float] = (-1.0, 1.5)  # commands on the stairs column stay low
     stairs_cmd_vy: float = 0.5
+    # Run 15b: stairs off. They cut training from 15.8k to 6.6k steps/s and the rules name ~10 cm obstacles only.
+    stairs_terrain: bool = False
     stairs_step_height: tuple[float, float] = (0.03, 0.12)
+
+    # Run 16 (Tao et al. 2026, arXiv 2609.13289): hips mirror each other on fast straight runs.
+    abad_mirror: bool = True
+    w_abad_mirror: float = -2.0
+    abad_mirror_ramp: tuple[float, float] = (3.0, 4.0)
 
     straight_bias: bool = True
     w_straight_bias: float = 1.5

@@ -898,3 +898,24 @@ def straight_line_bias(
     straight = ((cmd[:, 1].abs() < 0.1) & (cmd[:, 2].abs() < 0.1)).float()
     gate = torch.clamp((cmd[:, 0] - ramp[0]) / max(ramp[1] - ramp[0], 1e-6), min=0.0, max=1.0)
     return torch.exp(-((st["wz"] / sigma_wz) ** 2) - ((st["vy"] / sigma_vy) ** 2)) * straight * gate
+
+
+def abad_mirror(
+    env: "ManagerBasedRlEnv",
+    command_name: str,
+    ramp: tuple[float, float] = (3.0, 4.0),
+    asset_cfg: SceneEntityCfg = SceneEntityCfg("robot"),
+) -> torch.Tensor:
+    """``(hip_FL + hip_FR)^2 + (hip_RL + hip_RR)^2`` on fast, straight commands (run 16).
+
+    Mirror-image hips sum to zero. At 7 m/s the rear hips sat at -0.23 and +0.09
+    rad, a steady left-right imbalance that shows up as drift. Tao et al. (2026,
+    arXiv 2609.13289) use the same term for straight high-speed running. Use with a
+    negative weight. ``asset_cfg.joint_ids`` must be FL, FR, RL, RR hip joints.
+    """
+    asset: Entity = env.scene[asset_cfg.name]
+    h = asset.data.joint_pos[:, asset_cfg.joint_ids]
+    cmd = env.command_manager.get_command(command_name)
+    gate = torch.clamp((cmd[:, 0] - ramp[0]) / max(ramp[1] - ramp[0], 1e-6), min=0.0, max=1.0)
+    straight = ((cmd[:, 1].abs() < 0.1) & (cmd[:, 2].abs() < 0.1)).float()
+    return ((h[:, 0] + h[:, 1]) ** 2 + (h[:, 2] + h[:, 3]) ** 2) * gate * straight

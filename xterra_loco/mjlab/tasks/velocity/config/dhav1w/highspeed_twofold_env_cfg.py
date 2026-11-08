@@ -247,10 +247,11 @@ def _terrain(cfg: ManagerBasedRlEnvCfg, fx: CommonFixesCfg, border_m: float) -> 
     }
     # Run 15: ascending stairs. In curriculum mode each sub-terrain is one column of
     # the grid, so this is 1/7 of the fleet. Commands there are kept low (twofold_commands).
-    gen.sub_terrains["stairs"] = BoxInvertedPyramidStairsTerrainCfg(
-        proportion=0.14, step_height_range=SkateCfg().stairs_step_height, step_width=0.3,
-        platform_width=3.0, border_width=1.0,
-    )
+    if SkateCfg().stairs_terrain:
+        gen.sub_terrains["stairs"] = BoxInvertedPyramidStairsTerrainCfg(
+            proportion=0.14, step_height_range=SkateCfg().stairs_step_height, step_width=0.3,
+            platform_width=3.0, border_width=1.0,
+        )
 
 
 def dhav1w_highspeed_twofold_env_cfg(
@@ -484,6 +485,13 @@ def apply_skate(cfg: ManagerBasedRlEnvCfg, sk: SkateCfg, fx: CommonFixesCfg) -> 
             weight=sk.w_joint_overspeed,
             params={"no_load_speed": _dc.KNEE_NO_LOAD_SPEED, "frac": sk.overspeed_frac,
                     "asset_cfg": SceneEntityCfg("robot", joint_names=(".*_calf_joint",))},
+        )
+    if sk.abad_mirror:
+        R["abad_mirror"] = RewardTermCfg(
+            func=skr.abad_mirror,
+            weight=sk.w_abad_mirror,
+            params={"command_name": "twist", "ramp": sk.abad_mirror_ramp,
+                    "asset_cfg": SceneEntityCfg("robot", joint_names=(".*_hip_joint",))},
         )
     if sk.straight_bias:
         R["straight_line_bias"] = RewardTermCfg(

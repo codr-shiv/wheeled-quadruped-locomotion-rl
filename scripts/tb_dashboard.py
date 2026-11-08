@@ -60,7 +60,14 @@ LAYOUT = {
         "Test run: forward speed (m/s) and sideways drift after 10 s (m)": [
             "Multiline", [r"Motors/test/forward_speed$", r"Motors/test/sideways_drift_m$"]],
     },
-    "6. Gait": {
+    "6. Randomised high-speed and 10 cm kerb tests (scripts/robust_probe.py)": {
+        "Falls: high-speed randomised (of 12) and 10 cm kerbs (of 3)": [
+            "Multiline", [r"Robust/falls_highspeed$", r"Robust/falls_kerb$"]],
+        "Mean speed in the high-speed randomised worlds (m/s)": ["Multiline", [r"Robust/speed_highspeed$"]],
+        "Sideways drift in those worlds over 12 s (m)": ["Multiline", [r"Robust/drift_highspeed$"]],
+        "Worst body tilt (deg; 70 = fall)": ["Multiline", [r"Robust/max_tilt_deg$"]],
+    },
+    "7. Gait": {
         "Speed above rolling (dense speed reward)": ["Multiline", [r"Episode_Reward/speed_beyond_rolling$"]],
         "Leg strokes: stride air time / diagonal stroke / stance push": [
             "Multiline", [r"Episode_Reward/stride_air_time$", r"Episode_Reward/diagonal_stroke$",

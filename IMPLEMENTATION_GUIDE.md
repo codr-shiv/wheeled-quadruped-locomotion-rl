@@ -1,6 +1,6 @@
 # DHAV-Hy High-Speed Locomotion: Implementation Guide
 
-**Branch:** `test/2_fold/skater` · **Team:** 8914 · **Written:** 8 November 2026 · **Updated for run 15**
+**Branch:** `test/2_fold/skater` · **Team:** 8914 · **Written:** 8 November 2026 · **Updated for run 16**
 
 This guide is kept up to date as training moves on. Rebuild the PDF from the Markdown source with `scripts/build_guide_pdf.sh`.
 
@@ -801,6 +801,33 @@ The worst body tilt for 10,100 was about 30°, against the 70° fall limit. Ther
 **Viewing without touching the submission.** `scripts/view_best.sh` now runs its own simulator copy in `scripts/dev/` (raw LSTM checkpoints, keyboard, wheel friction, payload COM offsets). The official `scripts/sim2sim_mujoco_dhav1w.py` and `scripts/_scene_load.py` stay identical to `main`.
 
 **Charts after a resume.** Speed and motor charts have one point per checked checkpoint, so a new run shows nothing until it has two. Earlier values are copied into a new run's `_speedprobe` and `_motorprobe` folders so that the curves are continuous.
+
+**Run 15 outcome.** Stairs were removed after 200 iterations (run 15b kept the thrust and mirror changes without them), because the rules name about 10 cm obstacles and stairs cut training speed by more than half.
+
+### Run 16: the overnight plan
+
+**What limits speed now (iteration 10,500, 7 m/s command).** Average tangential force from all wheels together is about 27 N. The wheels on the ground spin at 34–37 rad/s, where the motors still give 2.4–3.6 N·m (28–41 N each), but no wheel touches the ground for 51 % of the time, and each wheel is down only 13–25 % of the time. Top speed is set by thrust *time*, not by the motors alone. The knees are at 105–108 % of their no-load speed, so faster strokes have to come from the thighs.
+
+**What recent papers say (2024 onward).**
+
+| Paper | Key point | Use here |
+|---|---|---|
+| Tao et al. 2026, arXiv 2609.13289 (quadruped sprinting, 11.65 m/s outdoors) | Adaptive command scheduling, with next command within ±1 m/s of the current speed, beat uniform sampling (12.4 vs 11.0 m/s in sim) and fixed-acceleration schedules (collapsed). A second training stage adds regularisation at high speed. Too much randomisation limits the top speed | Leash share 75 % → 90 %. Low friction end 0.15 → 0.25. Hip-mirror penalty from their stage 2 |
+| Mittal et al. 2024, arXiv 2403.04359 (symmetry) | Data augmentation gave the most symmetric policies; a mirror loss alone is weaker, and its weight is task-dependent | Kept the mirror loss, since augmentation collapsed a resumed run on `main` |
+| Chane-Sane et al. 2024, arXiv 2403.18765 (CaT) | Constraints as stochastic terminations gave near-zero joint-limit violations | Not used yet: needs changes inside PPO. A candidate if the knee limits stay a problem |
+| Lee et al. 2024, arXiv 2405.01792 / Science Robotics | Wheeled-legged ANYmal: 5.0 m/s on flat ground, on a 6.3 m/s hardware limit | Context: our 5.78 m/s in simulation is already beyond that reported speed |
+| Sun et al. 2025, arXiv 2510.09980 (ATRos) | Wheeled-legged energy-efficient locomotion with a learned state predictor | Idea for later: an estimator for body speed |
+| Wang et al. 2026, arXiv 2603.18408 (quadruped skating) | Passive wheels; wheel toe angle gives thrust through side friction | Not applicable: our wheels have no steering joint |
+
+**Changes in run 16.** Resumed from run 14's iteration 10,500, to 15,500 (about 8–10 hours), with run 15's changes (`coordinated_stroke` 7.0, rear legs ×1.5, airtime fading above 4.5–5.5 m/s, mirror loss 0.02), no stairs, and:
+
+- **Hip mirror** (`abad_mirror`, weight −2): on fast straight runs the left and right hip angles should mirror each other. At 7 m/s the rear hips sat at −0.23 and +0.09 rad.
+- **Leash share 75 % → 90 %.**
+- **Friction low end 0.15 → 0.25.** A football field is not ice, and very slippery worlds cost top speed.
+
+**Automatic tests.** `scripts/overnight_watch.sh` runs by itself, independent of any Claude session. Every 200 iterations it runs the speed, motor, sideways and turning checks. Every 400 iterations it also runs `scripts/robust_probe.py`: 12 fixed randomised worlds at 5.5 and 6.5 m/s (10–12 kg, COM offsets, friction 0.3–1.2, 250 N push) and 10 cm kerbs at 2, 4 and 5.5 m/s with a 12 kg offset payload. Results go to `analysis/overnight_log.md` and TensorBoard section 6. A checkpoint is saved to `best_balanced/` only if it passes those tests with no falls. Before this, randomisation was always on in training, but the regular checks measured only the undisturbed robot.
+
+Baseline for comparison, iteration 10,100 on `main`: 0 falls of 12 randomised runs, 0 falls of 3 kerb runs, 17 m mean sideways drift, worst tilt 28°.
 
 ### Lessons learned
 

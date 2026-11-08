@@ -457,6 +457,25 @@ class MirrorTest(unittest.TestCase):
         self.assertAlmostEqual(r, 1.5 * (2.0 / 3.5) / 5.0, places=5)
 
 
+class AbadMirrorTest(unittest.TestCase):
+    def test_penalises_uneven_hips_on_fast_straight_runs(self):
+        env = make_env(n=1)
+        d = env.scene["robot"].data
+        d.joint_pos = torch.zeros(1, 16)
+        cfg = SceneEntityCfg("robot")
+        cfg.joint_ids = [0, 4, 8, 12]
+        env.cmd[0, 0] = 6.0
+        d.joint_pos[0, [0, 4]] = torch.tensor([-0.15, 0.15])  # mirrored front hips: free
+        self.assertEqual(skr.abad_mirror(env, "twist", asset_cfg=cfg).item(), 0.0)
+        d.joint_pos[0, [8, 12]] = torch.tensor([-0.23, 0.09])  # rear hips as measured at 7 m/s
+        self.assertAlmostEqual(skr.abad_mirror(env, "twist", asset_cfg=cfg).item(), 0.14 ** 2, places=5)
+        env.cmd[0, 1] = 0.5  # commanded sideways: off
+        self.assertEqual(skr.abad_mirror(env, "twist", asset_cfg=cfg).item(), 0.0)
+        env.cmd[0, 1] = 0.0
+        env.cmd[0, 0] = 2.0  # slow: off
+        self.assertEqual(skr.abad_mirror(env, "twist", asset_cfg=cfg).item(), 0.0)
+
+
 class HeadingHoldTest(unittest.TestCase):
     def test_uncommanded_drift_charged_commanded_turn_free(self):
         env = make_env(n=2)
