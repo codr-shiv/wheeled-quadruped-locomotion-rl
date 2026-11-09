@@ -923,7 +923,43 @@ Nothing so far has shown that 6 m/s is reachable, so run 19 tests that directly 
 | 6.0 to 6.2 m/s | Some room, but not enough to count on with a 10 kg payload. A better gait is likely needed too |
 | Under about 6.0 m/s | This gait is at its limit, unless the motor and gait numbers show the resumed policy simply could not explore far enough |
 
-Status when this was written: run 19 had just started, so it has no results yet.
+**Run 19 outcome (finished at 12,099): this gait is good for about 6.0 m/s.** It peaked at 6.04 m/s and settled at about 5.96, short of the 6.2 m/s that would show room to grow, and at the edge between "some room" and "at its limit".
+
+| Iteration | 10,100 | 10,200 | 10,300 | 10,400 | 10,600 | 10,800 | 11,000 | 11,100 onward |
+|---|---|---|---|---|---|---|---|---|
+| Cruise, no payload (m/s) | 5.92 | 6.01 | **6.04** | 6.03 | 5.98 | 5.93 | 5.96 | launch fails |
+| Cruise, 10 kg (m/s) | 5.36 | 5.56 | 5.59 | 5.61 | 5.66 | 5.66 | 5.66 | launch fails |
+| Stance FL / FR (ms) | 91 / 60 | 82 / 41 | 71 / 43 | 63 / 44 | 56 / 43 | 40 / 44 | 41 / 43 | |
+| Stance RL / RR (ms) | 40 / 106 | 69 / 103 | 78 / 84 | 79 / 83 | 83 / 83 | 91 / 81 | 83 / 77 | |
+| Front / rear landing ahead of the hip (cm) | 19.6 / 3.1 | 16.8 / 5.6 | 14.9 / 6.3 | 15.2 / 6.7 | 13.6 / 7.2 | 13.9 / 8.3 | 13.0 / 8.6 | |
+| Front thigh torque-limited in stance | 73 % | 83 % | 67 % | 70 % | 54 % | 61 % | 55 % | |
+| Rear thigh torque-limited in stance | 1 % | 15 % | 43 % | 50 % | 47 % | 60 % | 61 % | |
+| Rear calf torque-limited in stance | 47 % | 50 % | 42 % | 40 % | 31 % | 28 % | 29 % | |
+| Randomised falls (of 12) | 0 | | | 0 | | 2 | | 8 at 11,200, 8 at 11,600, 7 at 12,000 |
+| 10 cm kerb falls (of 3) | 0 | | | 0 | | 0 | | 1 at 11,200, 11,600 and 12,000 |
+| Action noise | 0.49 | 0.42 | 0.36 | 0.32 | 0.27 | 0.24 | 0.22 | 0.21 falling to 0.17 |
+
+**What it showed:**
+
+- **The gait moved to where run 18 tried to push it, with no penalty asking for it.** Front wheels landed closer to the hips, rear thighs took on work, and stance became even left to right. Chasing speed alone produced this.
+- **Balance and shared work did not add much speed.** Unloaded cruise rose only about 0.1 m/s and then eased back. Balance appears necessary, but it is not enough by itself.
+- **The largest gain was under payload:** about +0.30 m/s at 10 kg, in a run with no payload training.
+- **From 11,100 the launch failed.** Commanded 6 or 7 m/s from standing in the official simulator, the robot reads about 0 m/s with no wheels down 96 % of the time, so it appears to tip over at launch. At some checks this spread to 5 m/s commands. Training showed 0 % falls because commands ramp up there, while the simulator asks for full speed at once. Later checkpoints are therefore unusable, and cruise cannot be measured on them.
+- **How sure this is:** strong evidence, not proof of a hard limit. Action noise fell from 0.42 to 0.17, so a resumed policy may have been unable to explore a different gait.
+- **Best checkpoint for later use:** iteration 10,400 of `skate_v19_speedonly` (cruise 6.03 m/s, 5.61 at 10 kg, 0 randomised falls of 12, 0 kerb falls of 3). Its low-speed accuracy is poor (1 m/s command reaches 0.59) and sideways motion is lost, so it is a starting point and not a submission.
+
+### What 10 m/s would take
+
+This is an estimate from the motor limits, not a test. Body speed is about the wheel's spin speed plus how fast the leg rotates about the hip and sweeps the wheel back. For 10 m/s:
+
+| Needed | Amount | Available |
+|---|---|---|
+| Thigh speed during the push | about 15 rad/s | 19 rad/s at no load, so about 8 N·m is left at that speed |
+| Rearward wheel sweep | about 5.3 m/s | about 2.6 m/s today; the knee's 9.5 rad/s limit keeps a flat sweep this fast within about ±9 cm of the hip |
+| Time on the ground per push | about 34 ms | under 2 control decisions at 50 Hz |
+| Force per leg during the push | about 500 N unloaded, about 700 N with 10 kg | needs the knee's full 80 N·m while it is moving, which it has only at standstill |
+
+So 10 m/s does not fit these motors. A better gait might reach 6.5 to 7.5 m/s unloaded, which is a guess that nothing has yet demonstrated.
 
 ### Lessons learned
 
@@ -934,6 +970,8 @@ Status when this was written: run 19 had just started, so it has no results yet.
 5. **Measure, don't trust the training reward.** The reward's meaning changes every time we change the reward function. Measured speed in a separate simulator is the honest yardstick.
 6. **Resume, don't warm-start, when the curriculum is advanced.** A warm start copies the network but resets the curriculum, costing about 1,000 iterations.
 7. **Measure the gait before tuning rewards.** Runs 15 to 17 changed rewards and gained no speed; measuring landing position and motor limits showed why.
+8. **Test the limit on its own.** A short speed-only run answers whether a gait has room, far faster than tuning a full training setup.
+9. **Train the same launch you test.** Run 19 only saw ramped commands and lost the ability to start at full command from standing.
 
 ---
 
@@ -956,7 +994,7 @@ This is `models/bestmodel.pt` and the contents of `submission/` on `main`. The r
 
 The same policy scores differently by test because each measures a different length of run. Iteration 10,500 reached 5.83 m/s in xTerra's evaluator but falls more often (9.1 % at top speed against 2.9 %) and fell on 1 of 3 kerb runs.
 
-No run has yet held 6 m/s. For comparison on the public leaderboard (4 November 2026): xTerra's baseline 5.54 m/s; best team 5.15 m/s.
+Run 19, a speed-only limit test on flat ground, held about 6.0 m/s (peak 6.04) and 5.66 m/s at 10 kg, but it is not a submission candidate. No policy trained under full randomisation has held 6 m/s. For comparison on the public leaderboard (4 November 2026): xTerra's baseline 5.54 m/s; best team 5.15 m/s.
 
 ### Is the policy small enough for a Raspberry Pi 5?
 
@@ -1134,8 +1172,8 @@ PYGLFW_LIBRARY_VARIANT=x11 $PY scripts/sim2sim_mujoco_dhav1w.py -m xterra_loco/m
 
 **Open problems, in order of importance:**
 
-1. **Is 6 m/s reachable with this gait?** Run 19 answers this (section 10). Everything below depends on its verdict.
-2. **Payload.** Each kilogram costs about 0.056 m/s, and the real test carries at least 10 kg. Cruise at 10 kg is 5.36 m/s. If the gait has room, the next step is training top speed mostly at 8 to 12 kg, with stronger height holding under load (target: at least 5.8 m/s at 10 kg).
+1. **Going well above 6 m/s.** Run 19 showed the current gait is good for about 6.0 m/s (section 10). Going further needs a better gait. The plan: repeat the speed-only test with exploration kept high and standing launches at full command, search for other gaits such as bounding on the CPU, and then train the winner with a fading action prior. 10 m/s does not fit these motors.
+2. **Payload.** Each kilogram costs about 0.056 m/s, and the real test carries at least 10 kg. Cruise at 10 kg is 5.36 m/s. Run 19 raised it to 5.66 m/s without payload training. Training top speed mostly at 8 to 12 kg, with stronger height holding under load, could reach at least 5.8 m/s.
 3. **Front legs.** Front wheels land too far ahead of the hip and FR does much less than FL. Run 18 did not fix this.
 4. **If the gait is at its limit.** Try a fading action prior: add a reference motion to the actions in training only, fading to zero, so the final policy keeps its 360 inputs and 16 outputs (APEX, arXiv 2505.10022). A reference can come from mirroring the stronger diagonal.
 5. **Knee limits (CaT, arXiv 2403.18765).** Replace the knee-stop penalties with stochastic terminations. It cannot remove the calf's motor speed limit, so expect safer joints and only a small speed gain.
