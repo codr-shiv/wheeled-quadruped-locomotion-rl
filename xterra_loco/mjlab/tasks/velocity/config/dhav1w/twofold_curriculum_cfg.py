@@ -514,17 +514,18 @@ class SkateCfg:
     # yaw rate)|, capped at heading_hold_clip rad, for forward commands ramping in
     # over heading_hold_ramp m/s.
     heading_hold: bool = True
-    w_heading_hold: float = -5.0  # run 12: -2.5; run 20: -5 (10 kg drifted 45 m in 100 m)
+    w_heading_hold: float = -3.0  # run 20-21: -5 lost speed; run 22: -3, now from 0.3 m/s
 
     # ---- run 14: straight-line bias -------------------------------------------------
     # exp(-(wz_f/0.10)^2 - (vy_f/0.20)^2) on straight commands from 2.5-3.5 m/s,
     # with yaw rate and sideways speed filtered over 0.5 s.
     straight_bias: bool = True
-    w_straight_bias: float = 4.0  # run 14: 1.5; run 20: 4.0
+    w_straight_bias: float = 2.5  # run 20-21: 4.0 lost speed; run 22: 2.5, paid only at commanded speed
     straight_bias_tau_s: float = 1.0  # run 14: 0.5; run 20: 1.0, a steady bias shows over several strides
     straight_bias_sigma_wz: float = 0.05  # rad/s; run 14: 0.10; run 20: 0.05 (the drift is about 0.05 rad/s)
-    straight_bias_ramp: tuple[float, float] = (2.5, 3.5)
-    heading_hold_ramp: tuple[float, float] = (2.0, 3.0)
+    straight_bias_speed_gate: float = 0.85  # full pay only at 85 % of the commanded speed or more
+    straight_bias_ramp: tuple[float, float] = (0.3, 0.6)  # run 22: was (2.5, 3.5); drift at low speed was untrained
+    heading_hold_ramp: tuple[float, float] = (0.3, 0.6)  # run 22: was (2.0, 3.0)
     heading_hold_clip: float = 0.5  # rad
 
     # ---- run 20: robust real-run behaviour, from the suite results on iteration 10,100 --
@@ -543,14 +544,14 @@ class SkateCfg:
     # ---- run 21: spread the work across all four legs, at fast commands only -----------
     # Wheels landing outside these windows pay per landing. Hub x relative to the hip:
     # front wheels land about 20 cm ahead today, rear wheels at or behind the hip.
-    landing_window: bool = True
+    landing_window: bool = False  # run 21: on, landing got worse (19.6 to 23.1 cm); off until speed holds
     w_landing_window: float = -1.0  # run 18 used -2 and kerb falls rose
     landing_front_max: float = 0.15  # m ahead of the hip
     landing_rear_min: float = 0.05  # m ahead of the hip
     landing_min_air_s: float = 0.04
     landing_ramp: tuple[float, float] = (4.5, 5.5)
     # Left-right difference in ground time (FL-FR, RL-RR) on straight fast commands.
-    stance_balance: bool = True
+    stance_balance: bool = False  # run 21: on; off until speed holds
     w_stance_balance: float = -3.0  # run 18 used -2, too weak to even out the front pair
     stance_balance_tau_s: float = 1.0
     stance_balance_ramp: tuple[float, float] = (4.5, 5.5)

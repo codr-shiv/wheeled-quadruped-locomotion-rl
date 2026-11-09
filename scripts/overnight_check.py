@@ -14,7 +14,7 @@ import numpy as np
 from tensorboard.backend.event_processing.event_accumulator import EventAccumulator
 
 REPO = "/home/robotics/xterra_high_speed_challenge"
-RUN_NAME = os.environ.get("XT_RUN", "skate_v21_robust")
+RUN_NAME = os.environ.get("XT_RUN", "skate_v22_robust")
 PY = "/home/robotics/miniconda3/envs/dhav/bin/python"
 HC = os.path.join(REPO, "scripts/health_check.py")
 LOG = os.path.join(REPO, f"logs/him_rsl_rl/mjlab/overnight/{RUN_NAME}.stdout.log")

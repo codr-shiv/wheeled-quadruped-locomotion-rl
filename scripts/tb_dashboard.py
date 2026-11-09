@@ -26,6 +26,7 @@ LAYOUT = {
     },
     "2. Drift and stability": {
         "Sideways drift at 100 m, nobody steering (m)": ["Multiline", [r"Suite/drift_.*_y_100m$"]],
+        "Low-speed drift over 12 s, nobody steering (m)": ["Multiline", [r"Suite/lowdrift_.*_y$"]],
         "Falls in the checks (real-run, randomised, kerbs)": [
             "Multiline", [r"Suite/falls$", r"Robust/falls_highspeed$", r"Robust/falls_kerb$"]],
         "Stopping distance from top speed (m)": ["Multiline", [r"Suite/stop_.*_stop_m$"]],

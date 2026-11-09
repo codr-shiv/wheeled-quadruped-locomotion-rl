@@ -488,7 +488,7 @@ def apply_skate(cfg: ManagerBasedRlEnvCfg, sk: SkateCfg, fx: CommonFixesCfg) -> 
             func=skr.straight_line_bias,
             weight=sk.w_straight_bias,
             params={"command_name": "twist", "tau_s": sk.straight_bias_tau_s, "ramp": sk.straight_bias_ramp,
-                    "sigma_wz": sk.straight_bias_sigma_wz},
+                    "sigma_wz": sk.straight_bias_sigma_wz, "speed_gate_ratio": sk.straight_bias_speed_gate},
         )
     if sk.landing_window:
         R["landing_window"] = RewardTermCfg(

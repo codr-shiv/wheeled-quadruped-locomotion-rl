@@ -1,6 +1,6 @@
 # DHAV-Hy High-Speed Locomotion: Implementation Guide
 
-**Branch:** `test/sub1_robust` · **Team:** 8914 · **Written:** 8 November 2026 · **Updated for run 21 (10 November 2026)**
+**Branch:** `test/sub1_robust` · **Team:** 8914 · **Written:** 8 November 2026 · **Updated for run 22 (10 November 2026)**
 
 This guide is kept up to date as training moves on. Rebuild the PDF from the Markdown source with `scripts/build_guide_pdf.sh`.
 
@@ -21,7 +21,7 @@ It is written for someone who has never seen this codebase and does not already 
 7. The curriculum: what the robot is asked to do, and when
 8. Domain randomisation: training for a world we cannot predict
 9. The reward function, term by term
-10. The story of runs 1 to 21: what happened and what we changed
+10. The story of runs 1 to 22: what happened and what we changed
 11. Results so far
 12. How to monitor a training run
 13. How to evaluate a policy (xTerra's tools and ours)
@@ -503,7 +503,7 @@ The smoothness weights are 0.75 × the starter values. In run 2 we halved them, 
 
 ---
 
-## 10. The story of runs 1 to 21: what happened and what we changed
+## 10. The story of runs 1 to 22: what happened and what we changed
 
 This section is the "lab notebook". It explains why the code looks the way it does. All iteration numbers are PPO iterations.
 
@@ -1041,6 +1041,36 @@ Heading, stopping and standing-pose rewards are kept. `landing_window` and `stan
 
 **Going beyond the problem statement.** `RobustMarginCfg` in `twofold_curriculum_cfg.py` is the one place to set how far training goes past the problem statement. Run 21 uses the statement's own limits. `WIDE_MARGIN` holds the wider ones (COM ±10 cm and +18 cm, 12 cm obstacles), to use once top speed is secure.
 
+**Run 21 outcome (stopped at about 10,500): speed fell again, so it was restarted.** Stopping, kerbs and low-speed accuracy held, but the landing and balance terms made landing worse.
+
+| Check | 10,100 | 10,200 | 10,300 | 10,400 |
+|---|---|---|---|---|
+| Cruise, no payload (m/s) | 5.92 | 5.81 | 5.54 | 5.48 |
+| Cruise, 10 kg (m/s) | 5.35 | 5.31 | 4.99 | 4.82 |
+| Short speed check, 7 m/s command | 5.68 | 5.53 | 5.34 | 5.24 |
+| Speed at 1 / 3 m/s commands | 0.90 / 2.84 | 0.97 / 2.98 | 1.03 / 2.84 | 1.02 / 2.97 |
+| Stick release, no payload | falls | falls | 2.5 m | 2.5 m |
+| Drift at 100 m, no payload (m) | 1.3 | 38.5 | 16.6 | 4.9 |
+| Drift, 10 kg centred (m) | 44.5 | 61.5 | 39.9 | 27.7 |
+| Drift, 10 kg COM back-right (m) | 77.0 | 67.6 | 68.5 | 68.7 |
+| Front wheels land ahead of the hip (cm) | 19.6 | 21.3 | 22.1 | 23.1 |
+
+Kerbs were 0 falls of 3 and randomised worlds 0 of 12 at 10,400. Run 18, which used landing and balance with the target-speed fix but not the stronger heading rewards, held cruise near 5.86 m/s. Runs 20 and 21 both lost speed and both have the stronger heading and straight-line rewards, so those rewards are the main suspect. That is a reading of the results, not a controlled test.
+
+**Low-speed drift.** Measured on 12 s straight runs with nobody steering, 10,100 drifted 8.9 m at a 2 m/s command, and 13.8 m at 3 m/s with 10 kg. Run 21 at 10,300 drifted 12.9 m at 2 m/s and 17.0 m at 3 m/s, unloaded. The heading rewards only applied above 2 to 3.5 m/s commands, so nothing trained it at low speed.
+
+### Run 22: heading held at all speeds, without paying for going slower
+
+Resumed from iteration 10,100 for 5,000 iterations on `test/sub1_robust`.
+
+| Setting | Run 21 | Run 22 |
+|---|---|---|
+| `heading_hold` | −5, above 2 to 3 m/s commands | −3, above 0.3 to 0.6 m/s commands |
+| `straight_line_bias` | 4, above 2.5 to 3.5 m/s commands | 2.5, above 0.3 to 0.6 m/s commands, and paid in full only at 85 % of the commanded speed or more |
+| `landing_window`, `stance_balance` | on | off until speed holds |
+
+Stick releases, sudden commands, the standing pose, soft ground, grass drag and the payload mix are unchanged from run 21. Low-speed drift at 1, 2 and 3 m/s, with and without 10 kg, is added to the checks at every report.
+
 ### Lessons learned
 
 1. **One difficulty ramp at a time.** Robustness, terrain and speed ramps running together overwhelmed the policy.
@@ -1053,6 +1083,8 @@ Heading, stopping and standing-pose rewards are kept. `landing_window` and `stan
 8. **Test the limit on its own.** A short speed-only run answers whether a gait has room, far faster than tuning a full training setup.
 9. **Train the same launch you test.** Run 19 had instant starts switched off and lost the ability to start at full command from standing.
 10. **Add difficulty gradually, even robustness.** Run 20 added payload, grass and sudden commands at once, and cruise fell by about 0.4 m/s in 300 iterations.
+11. **Do not pay for behaviour that going slower can earn.** A straight-line reward paid at any speed may reward slowing down, so it is now paid only near the commanded speed.
+12. **Check every speed.** Heading rewards only acted at speed, so drift at 1 to 3 m/s went unnoticed until it was tested directly.
 
 ---
 
@@ -1268,11 +1300,11 @@ PYGLFW_LIBRARY_VARIANT=x11 $PY scripts/sim2sim_mujoco_dhav1w.py -m xterra_loco/m
 
 **Open problems, in order of importance:**
 
-1. **Keeping 5.8 m/s while becoming robust.** Run 20 lost about 0.4 m/s when too much difficulty arrived at once. Run 21 uses a lighter mix.
-2. **Drift with payload.** 10 kg at 100 m drifted 19 to 77 m on 10,100 with nobody steering. Run 20 cut the centred case to about 11 m, while offset payloads stayed at 43 to 61 m.
+1. **Keeping 5.8 m/s while becoming robust.** Runs 20 and 21 both lost about 0.4 m/s. Run 22 scales back the heading rewards and ties the straight-line reward to speed.
+2. **Drift at every speed.** 10 kg at 100 m drifted 19 to 77 m on 10,100 with nobody steering, and low speeds drift too (9 m at a 2 m/s command). Run 22 trains heading from 0.3 m/s up.
 3. **Going well above 6 m/s.** Run 19 showed the current gait is good for about 6.0 m/s (section 10). The plan: repeat the speed-only test with exploration kept high and standing launches at full command, search for other gaits such as bounding on the CPU, and then train the winner with a fading action prior. 10 m/s does not fit these motors.
 4. **Payload speed.** Each kilogram costs about 0.056 m/s, and the real test carries at least 10 kg. Cruise at 10 kg is 5.36 m/s on 10,100. Run 19 reached 5.66 m/s without payload training.
-5. **Front legs.** Front wheels land about 20 cm ahead of the hip and FR does much less than FL. Run 21 adds landing and balance terms at fast commands. Run 19's balanced checkpoint is another possible starting point.
+5. **Front legs.** Front wheels land about 20 cm ahead of the hip and FR does much less than FL. Run 21's landing and balance terms made landing worse, so they are off for now. Run 19's balanced checkpoint is another possible starting point.
 6. **Not yet trained:** motor strength and PD variation, battery voltage sag (about 0.33 m/s lost per 5 % sag), turning above 0.5 rad/s, and the wider limits in `WIDE_MARGIN`.
 7. **Knee limits (CaT, arXiv 2403.18765).** Replace the knee-stop penalties with stochastic terminations. It cannot remove the calf's motor speed limit, so expect safer joints and only a small speed gain.
 8. **Policy memory.** The LSTM sees only the 6 frames (0.12 s, about 38 % of a stride) and is reset at every step. A true recurrent policy would keep the 360-in, 16-out contract but needs recurrent training and care that memory resets between rollouts.
@@ -1422,7 +1454,7 @@ The `submission/` folder, all from the same run and checkpoint:
 
 ## Appendix A. Every reward term with its exact weight
 
-Current values for the TwoFold-Skate task (run 21), read from the built configuration. Weights are per second.
+Current values for the TwoFold-Skate task (run 22), read from the built configuration. Weights are per second.
 
 | Term | Weight | Settings |
 |---|---|---|
@@ -1430,12 +1462,11 @@ Current values for the TwoFold-Skate task (run 21), read from the built configur
 | base_height | -15 | max_error 0.3 |
 | coordinated_stroke | +5 | v_max 3.5, sigma_z 0.8, cmd_ramp (3.4, 4), body_ramp (3.2, 3.8) |
 | joint_stop_proximity | -5 | margin 0.1 |
-| heading_hold | -5 | ramp (2, 3), clip 0.5 |
 | low_speed_linear | +4 | scale 1, max_cmd 7.5, scale_k 0.3, target_ramp (4.5, 5.5) |
-| straight_line_bias | +4 | tau_s 1, ramp (2.5, 3.5), sigma_wz 0.05 |
 | track_ang_vel_z_lin | +3 | scale 1 |
-| stance_balance | -3 | tau_s 1, ramp (4.5, 5.5) |
+| heading_hold | -3 | ramp (0.3, 0.6), clip 0.5 |
 | flat_orientation | -2.5 | max_slope_deg 40 |
+| straight_line_bias | +2.5 | tau_s 1, ramp (0.3, 0.6), sigma_wz 0.05, speed_gate_ratio 0.85 |
 | lin_vel_z | -2 | max_vel 1 |
 | segment_position_goal | +2 | t_r 2, sigma 1, e_max 5 |
 | speed_beyond_rolling | +2 | v_roll 3.2, target_ramp (4.5, 5.5) |
@@ -1450,7 +1481,6 @@ Current values for the TwoFold-Skate task (run 21), read from the built configur
 | self_collision | -1 | – |
 | position_stall | -1 | speed_thr 0.1, dist_thr 0.5, cmd_thr 0.3, e_max 5 |
 | stance_width | -1 | near_m 0.3, far_m 0.55 |
-| landing_window | -1 | front_max 0.15, rear_min 0.05, min_air_s 0.04, ramp (4.5, 5.5) |
 | stopping_speed | -1 | – |
 | track_avg_lin_vel_xy | +0.5 | k 0.25, std_min 0.1, std_max 1.26562, window_s 1 |
 | joint_pos_penalty | -0.5 | stand_still_scale 15, velocity_threshold 0.1, command_threshold 0.1, gate_lo 2.5, gate_hi 3.4, relax 0.8, agility_relax 0.7, vy_ref 0.4, wz_ref 2 |

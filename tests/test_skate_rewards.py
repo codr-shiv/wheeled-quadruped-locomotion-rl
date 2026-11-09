@@ -635,6 +635,23 @@ class Run18GaitTest(unittest.TestCase):
         self.assertGreater(sbr(6.0, ramp) - sbr(5.6, ramp), sbr(6.0, None) - sbr(5.6, None))
 
 
+class Run22Test(unittest.TestCase):
+    def test_straight_reward_needs_commanded_speed(self):
+        env = make_env(n=1)
+        env.episode_length_buf[:] = 100
+        env.cmd[0, 0] = 2.0
+        d = env.scene["robot"].data
+        d.root_link_ang_vel_b = torch.zeros(1, 3)
+        d.root_link_lin_vel_b[0, 0] = 0.0
+        slow = skr.straight_line_bias(env, "twist", ramp=(0.3, 0.6), speed_gate_ratio=0.85).item()
+        d.root_link_lin_vel_b[0, 0] = 2.0
+        full = skr.straight_line_bias(env, "twist", ramp=(0.3, 0.6), speed_gate_ratio=0.85).item()
+        self.assertEqual(slow, 0.0)
+        self.assertAlmostEqual(full, 1.0, places=5)
+        d.root_link_lin_vel_b[0, 0] = 0.0
+        self.assertAlmostEqual(skr.straight_line_bias(env, "twist", ramp=(0.3, 0.6)).item(), 1.0, places=5)
+
+
 class Run20Test(unittest.TestCase):
     def _env(self, v, shown, target):
         env = make_env(n=1)

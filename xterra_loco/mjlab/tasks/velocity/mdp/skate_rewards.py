@@ -918,8 +918,12 @@ def straight_line_bias(
     sigma_vy: float = 0.20,
     ramp: tuple[float, float] = (2.5, 3.5),
     asset_cfg: SceneEntityCfg = SceneEntityCfg("robot"),
+    speed_gate_ratio: float = 0.0,
 ) -> torch.Tensor:
     """``exp(-(wz_f/sigma_wz)^2 - (vy_f/sigma_vy)^2)`` on straight fast commands (run 14).
+
+    With ``speed_gate_ratio`` > 0 (run 22) the reward only pays in full once forward
+    speed reaches that fraction of the command, so going slower cannot earn it.
 
     ``wz_f`` and ``vy_f`` are the yaw rate and sideways speed low-pass filtered
     over ``tau_s``, so the stroke-by-stroke wobble averages out and only the
@@ -941,6 +945,9 @@ def straight_line_bias(
     env._xt_line_bias = st
     straight = ((cmd[:, 1].abs() < 0.1) & (cmd[:, 2].abs() < 0.1)).float()
     gate = torch.clamp((cmd[:, 0] - ramp[0]) / max(ramp[1] - ramp[0], 1e-6), min=0.0, max=1.0)
+    if speed_gate_ratio > 0.0:
+        vx = asset.data.root_link_lin_vel_b[:, 0]
+        gate = gate * torch.clamp(vx / (speed_gate_ratio * cmd[:, 0].clamp(min=0.1)), min=0.0, max=1.0)
     return torch.exp(-((st["wz"] / sigma_wz) ** 2) - ((st["vy"] / sigma_vy) ** 2)) * straight * gate
 
 

@@ -8,6 +8,7 @@ plus payload COM offsets and wheel friction) in fixed worlds, and writes
 <tb_logdir>/_suite at step <iteration>. Prints lines starting with SUITE.
 
   drift    7 m/s command for 20 s with nobody steering, unloaded and with payload.
+  lowdrift 1, 2 and 3 m/s commands for 12 s with nobody steering.
   stop     7 m/s for 10 s, then full stick release to zero.
   driver   a simulated driver holds a straight line for 100 m (0.3 s reaction).
   stand    zero command with payload: distance from the calibrated standing pose.
@@ -147,6 +148,9 @@ def jobs_for(quick: bool, voltage: bool, margin: bool = False) -> list[dict]:
         _job("stop_0kg", "stop", full7, 16, stop_at=10.0),
         _job("stop_10kg", "stop", full7, 16, kg=10, stop_at=10.0),
     ]
+    for v in (1.0, 2.0, 3.0):
+        for kg in (0.0, 10.0):
+            j.append(_job(f"lowdrift_{v:g}_{kg:g}kg", "plain", (v, 0.0, 0.0), 12, kg=kg))
     if quick:
         return j
     j += [
@@ -270,6 +274,9 @@ def _summary(R: dict[str, dict]) -> tuple[dict[str, float], list[str]]:
         tags[f"Suite/{t}_yaw_100m_deg"] = abs(math.degrees(g(t, "yaw_100m")))
         tags[f"Suite/{t}_cruise"] = g(t, "cruise")
     for t in R:
+        if t.startswith("lowdrift_"):
+            tags[f"Suite/{t}_y"] = abs(g(t, "y_end"))
+            tags[f"Suite/{t}_yaw_deg"] = abs(math.degrees(g(t, "yaw_end")))
         if t.startswith("stop_"):
             tags[f"Suite/{t}_stop_m"] = g(t, "stop_m")
             tags[f"Suite/{t}_tilt"] = g(t, "tilt_deg")
@@ -291,6 +298,9 @@ def _summary(R: dict[str, dict]) -> tuple[dict[str, float], list[str]]:
         lines.append("SUITE cruise " + " ".join(f"{t[6:]} {g(t, 'cruise'):.2f}" for t in drift))
     if "margin_drift" in R:
         lines.append(f"SUITE beyond-spec 12 kg COM +10/-10/+18 cm: drift {abs(g('margin_drift', 'y_100m')):.1f} m, cruise {g('margin_drift', 'cruise'):.2f}, stop tilt {g('margin_stop', 'tilt_deg'):.0f}, falls {sum(bool(g(t, 'fell')) for t in ('margin_drift', 'margin_stop'))}/2")
+    if "lowdrift_1_0kg" in R:
+        lines.append("SUITE low-speed drift over 12 s, sideways m (heading deg): " + " | ".join(
+            f"{t[9:]} {abs(g(t, 'y_end')):.1f} ({abs(math.degrees(g(t, 'yaw_end'))):.0f})" for t in R if t.startswith("lowdrift_")))
     if "stop_10kg" in R:
         lines.append("SUITE stop " + " | ".join(
             f"{t[5:]} {g(t, 'stop_m'):.1f} m {g(t, 'stop_s'):.1f} s tilt {g(t, 'tilt_deg'):.0f}" for t in R if t.startswith("stop_")))
