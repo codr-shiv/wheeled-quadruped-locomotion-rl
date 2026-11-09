@@ -829,7 +829,7 @@ The worst body tilt for 10,100 was about 30°, against the 70° fall limit. Ther
 
 Baseline for comparison, iteration 10,100 on `main`: 0 falls of 12 randomised runs, 0 falls of 3 kerb runs, 17 m mean sideways drift, worst tilt 28°.
 
-**Run 16 outcome (stopped at 14,040).** Top speed stayed at 5.36–5.63 m/s from 10,800 on, below the 5.74 it started from. The extra stroke rewards raised wheel-down time (no wheel down fell from 51 % to 29 % of the time, and forward force from 27 to 34 N), but speed did not follow, so more contact on its own was not the answer. The mirror loss and hip-mirror penalty brought no measurable drift gain. Kerb falls appeared in 5 of 8 tests. Accuracy improved.
+**Run 16 outcome (stopped at 14,040).** Top speed stayed at 5.36–5.63 m/s from 10,800 on, below the 5.74 it started from. The extra stroke rewards raised wheel-down time (no wheel down fell from 51 % to 29 % of the time, and forward force from 27 to 34 N), but speed did not follow, so more contact on its own was not the answer. The mirror loss and hip-mirror penalty brought no measurable drift gain. Kerb falls appeared in 5 of 9 tests. Accuracy improved.
 
 ### Run 17: a high-speed stage from the fastest checkpoint
 
