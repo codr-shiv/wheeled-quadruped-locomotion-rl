@@ -557,6 +557,26 @@ class SkateCfg:
     ang_vel_xy_ramp: tuple[float, float] = (2.0, 5.0)  # m/s forward command
 
 
+@dataclass
+class RobustMarginCfg:
+    """How far training goes beyond the problem statement. Edit values here only.
+
+    The problem statement is a minimum, so training covers more than it asks. Each
+    limit is reached at full robustness level (rho = 1). Too much randomisation can
+    cost top speed (README section 6; Tao et al., arXiv 2609.13289), so check the
+    speed guard after widening any of these.
+    """
+
+    payload_max_kg: float = 12.0  # problem statement: at least 10
+    com_xy_max: float = 0.10  # m, either way; problem statement: 0.07
+    com_z_max: float = 0.18  # m, upward; problem statement: 0.14
+    push_force_max: float = 300.0  # N for 0.1 s; problem statement: 250
+    obstacle_height_max: float = 0.12  # m; problem statement: about 0.10
+    friction_min: float = 0.15
+    friction_max: float = 1.25
+
+
 TWOFOLD_CURRICULUM = TwoFoldCurriculumCfg()
 COMMON_FIXES = CommonFixesCfg()
 SKATE = SkateCfg()
+ROBUST_MARGIN = RobustMarginCfg()

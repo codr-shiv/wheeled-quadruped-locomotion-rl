@@ -17,6 +17,7 @@ plus payload COM offsets and wheel friction) in fixed worlds, and writes
   voltage  (only with --voltage) motor speed and torque scaled down for battery sag.
 
 --quick runs only the drift, launch and stop checks, for use at every checkpoint.
+--margin adds worlds beyond the problem statement (12 kg, COM +10/-10/+18 cm).
 CPU only, so it does not slow a training run on the GPU.
 """
 
@@ -133,7 +134,7 @@ def _job(tag: str, mode: str, cmd, duration: float, kg=0.0, z=0.1, xy=None, mu=N
     return dict(tag=tag, mode=mode, cmd=cmd, duration=duration, kg=kg, z=z, xy=xy, mu=mu, **kw)
 
 
-def jobs_for(quick: bool, voltage: bool) -> list[dict]:
+def jobs_for(quick: bool, voltage: bool, margin: bool = False) -> list[dict]:
     full7 = (7.0, 0.0, 0.0)
     j = [
         _job("drift_0kg", "plain", full7, 20),
@@ -162,6 +163,11 @@ def jobs_for(quick: bool, voltage: bool) -> list[dict]:
         _job("grass_soft_only", "plain", full7, 14, kg=10, mu=0.6, solref=GRASS_SOLREF),
         _job("grass_drag_only", "plain", full7, 14, kg=10, mu=0.6, crr=GRASS_CRR),
     ]
+    if margin:
+        j += [
+            _job("margin_drift", "plain", full7, 20, kg=12, z=0.18, xy=(0.10, -0.10)),
+            _job("margin_stop", "stop", full7, 16, kg=12, z=0.18, xy=(0.10, -0.10), stop_at=10.0),
+        ]
     if voltage:
         for f in (1.0, 0.95, 0.9, 0.85):
             j.append(_job(f"volt_{int(f * 100)}", "plain", full7, 20, kg=10, voltage=f))
@@ -245,11 +251,11 @@ def _measure(job: dict, out: str) -> dict:
     return res
 
 
-def probe(ckpt: str, quick: bool, voltage: bool) -> dict[str, dict]:
+def probe(ckpt: str, quick: bool, voltage: bool, margin: bool = False) -> dict[str, dict]:
     deploy = _deploy_for(ckpt)
     work = tempfile.mkdtemp(prefix="suite_")
     with ThreadPoolExecutor(int(os.environ.get("XT_SUITE_WORKERS", "12"))) as ex:
-        rows = list(ex.map(lambda j: _run(ckpt, deploy, work, j), jobs_for(quick, voltage)))
+        rows = list(ex.map(lambda j: _run(ckpt, deploy, work, j), jobs_for(quick, voltage, margin)))
     return {r["tag"]: r for r in rows}
 
 
@@ -273,6 +279,9 @@ def _summary(R: dict[str, dict]) -> tuple[dict[str, float], list[str]]:
             tags[f"Suite/{t}_y_max"] = g(t, "y_max")
         if t.startswith("stand_"):
             tags[f"Suite/{t}_pose_err_max"] = g(t, "pose_err_max")
+        if t.startswith("margin_"):
+            tags[f"Suite/{t}_tilt"] = g(t, "tilt_deg")
+            tags[f"Suite/{t}_fell"] = float(bool(g(t, "fell")))
         if t.startswith(("grass_", "stick_", "volt_")):
             tags[f"Suite/{t}_cruise"] = g(t, "cruise")
     lines = [f"SUITE falls {len(fell)}/{len(R)}{' ' + ','.join(fell) if fell else ''}{' ERR ' + ','.join(err) if err else ''}"]
@@ -280,6 +289,8 @@ def _summary(R: dict[str, dict]) -> tuple[dict[str, float], list[str]]:
         lines.append("SUITE drift at 100 m, sideways m (heading deg): " + " | ".join(
             f"{t[6:]} {abs(g(t, 'y_100m')):.1f} ({abs(math.degrees(g(t, 'yaw_100m'))):.0f})" for t in drift))
         lines.append("SUITE cruise " + " ".join(f"{t[6:]} {g(t, 'cruise'):.2f}" for t in drift))
+    if "margin_drift" in R:
+        lines.append(f"SUITE beyond-spec 12 kg COM +10/-10/+18 cm: drift {abs(g('margin_drift', 'y_100m')):.1f} m, cruise {g('margin_drift', 'cruise'):.2f}, stop tilt {g('margin_stop', 'tilt_deg'):.0f}, falls {sum(bool(g(t, 'fell')) for t in ('margin_drift', 'margin_stop'))}/2")
     if "stop_10kg" in R:
         lines.append("SUITE stop " + " | ".join(
             f"{t[5:]} {g(t, 'stop_m'):.1f} m {g(t, 'stop_s'):.1f} s tilt {g(t, 'tilt_deg'):.0f}" for t in R if t.startswith("stop_")))
@@ -309,7 +320,7 @@ def main() -> int:
         return 2
     sys.path.insert(0, str(REPO / "scripts"))
     ckpt, it, logdir = os.path.abspath(args[0]), int(args[1]), args[2]
-    R = probe(ckpt, "--quick" in sys.argv, "--voltage" in sys.argv)
+    R = probe(ckpt, "--quick" in sys.argv, "--voltage" in sys.argv, "--margin" in sys.argv)
     tags, lines = _summary(R)
     json.dump(R, open(os.path.join(logdir, f"suite_{it}.json"), "w"), indent=1)
     from torch.utils.tensorboard import SummaryWriter

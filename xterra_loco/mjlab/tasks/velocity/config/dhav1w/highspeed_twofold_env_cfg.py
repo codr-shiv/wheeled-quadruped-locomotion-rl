@@ -53,6 +53,8 @@ from xterra_loco.mjlab.tasks.velocity.mdp.twofold_curriculum import (
 from .env_cfgs import AXLE_SITES
 from .phase1_highspeed_env_cfg import dhav1w_phase1_highspeed_env_cfg
 from .twofold_curriculum_cfg import (
+    ROBUST_MARGIN,
+    RobustMarginCfg,
     COMMON_FIXES,
     SKATE,
     TWOFOLD_CURRICULUM,
@@ -542,11 +544,20 @@ def dhav1w_highspeed_twofold_skate_env_cfg(
     tf: TwoFoldCurriculumCfg | None = None,
     fx: CommonFixesCfg | None = None,
     sk: SkateCfg | None = None,
+    margin: RobustMarginCfg | None = None,
 ) -> ManagerBasedRlEnvCfg:
     """``xTerra-Mjlab-Velocity-HighSpeed-Dhav1w-TwoFold-Skate``."""
     sk = copy.deepcopy(sk or SKATE)
     tf = copy.deepcopy(tf or TWOFOLD_CURRICULUM)
     fx = copy.deepcopy(fx or COMMON_FIXES)
+    m = margin or ROBUST_MARGIN
+    sk.payload_max_kg = m.payload_max_kg
+    sk.friction_hi_range = (sk.friction_hi_range[0], m.friction_max)
+    tf.friction_lo_range = (tf.friction_lo_range[0], m.friction_min)
+    tf.com_xy_range = (tf.com_xy_range[0], m.com_xy_max)
+    tf.com_z_max_range = (tf.com_z_max_range[0], m.com_z_max)
+    tf.push_force_hi_range = (tf.push_force_hi_range[0], m.push_force_max)
+    fx.obstacle_height_m = (fx.obstacle_height_m[0], m.obstacle_height_max)
     tf.friction_hi_range = sk.friction_hi_range
     tf.rho_step = sk.rho_step
     if sk.robust_first:

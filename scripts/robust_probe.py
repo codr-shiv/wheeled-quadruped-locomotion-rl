@@ -65,7 +65,7 @@ def _deploy_for(ckpt: str) -> str:
 
 def _kerb_scene(path: Path) -> None:
     text = (XMLS / "scene_flat.xml").read_text()
-    h = 0.10
+    h = float(os.environ.get("XT_KERB_H", "0.10"))  # margin runs use 0.12
     boxes = "".join(
         f'    <geom name="curb{i}" type="box" pos="{4 + 6 * i} 0 {h / 2}" size="0.25 4 {h / 2}" rgba="0.6 0.3 0.3 1"/>\n'
         for i in range(12)

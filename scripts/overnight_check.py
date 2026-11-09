@@ -152,6 +152,8 @@ import json as _json
 suite = None
 if it % int(os.environ.get("XT_SUITE_EVERY", "0") or 1000000) == 0:
     _args = [] if it % int(os.environ.get("XT_SUITE_FULL_EVERY", "400")) == 0 else ["--quick"]
+    if os.environ.get("XT_SUITE_MARGIN"):
+        _args.append("--margin")
     _sp = subprocess.run([PY, "scripts/robust_suite.py", EVAL_CK, str(it), run, *_args], capture_output=True, text=True, cwd=REPO)
     _sl = [l for l in _sp.stdout.splitlines() if l.startswith("SUITE")]
     print("\n".join(_sl) if _sl else "SUITE err " + (_sp.stdout + _sp.stderr)[-400:])
