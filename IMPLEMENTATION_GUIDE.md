@@ -1,6 +1,6 @@
 # DHAV-Hy High-Speed Locomotion: Implementation Guide
 
-**Branch:** `test/gait_worthy` · **Team:** 8914 · **Written:** 8 November 2026 · **Updated for run 19 (9 November 2026)**
+**Branch:** `test/sub1_robust` · **Team:** 8914 · **Written:** 8 November 2026 · **Updated for run 21 (10 November 2026)**
 
 This guide is kept up to date as training moves on. Rebuild the PDF from the Markdown source with `scripts/build_guide_pdf.sh`.
 
@@ -21,7 +21,7 @@ It is written for someone who has never seen this codebase and does not already 
 7. The curriculum: what the robot is asked to do, and when
 8. Domain randomisation: training for a world we cannot predict
 9. The reward function, term by term
-10. The story of runs 1 to 19: what happened and what we changed
+10. The story of runs 1 to 21: what happened and what we changed
 11. Results so far
 12. How to monitor a training run
 13. How to evaluate a policy (xTerra's tools and ours)
@@ -497,7 +497,7 @@ The smoothness weights are 0.75 × the starter values. In run 2 we halved them, 
 
 ---
 
-## 10. The story of runs 1 to 19: what happened and what we changed
+## 10. The story of runs 1 to 21: what happened and what we changed
 
 This section is the "lab notebook". It explains why the code looks the way it does. All iteration numbers are PPO iterations.
 
@@ -976,6 +976,65 @@ This is an estimate from the motor limits, not a test. Body speed is about the w
 
 So 10 m/s does not fit these motors. A better gait might reach 6.5 to 7.5 m/s unloaded, which is a guess that nothing has yet demonstrated.
 
+### Run 20: real-run robustness from iteration 10,100
+
+Runs 20 and 21 are on branch `test/sub1_robust`, which starts from `main`. A new check, `scripts/robust_suite.py`, tests what the official evaluator does not cover. Measured on iteration 10,100:
+
+| Check | Result on 10,100 |
+|---|---|
+| Drift at 100 m, nobody steering | 1.3 m unloaded, 44.5 m with 10 kg centred, 19.2 m with COM forward-left, 77.0 m with COM back-right, 70.9 m with 12 kg high offset COM |
+| Heading change at 100 m | 3° unloaded, up to 154° with payload |
+| Stick released at top speed | stops in 2.2 m with 10 kg; **falls with no payload** |
+| Simulated driver (0.3 s reaction) | holds within 0.2 to 2.6 m, but by steering constantly |
+| Standing pose under load (largest joint error) | 0.206 rad at 10 kg, 0.298 rad at 12 kg |
+| Full-stick launches, 10 kg | 0.87 / 2.81 / 4.68 / 5.34 m/s at 1 / 3 / 5 / 7 m/s commands, no falls |
+| Stick jitter | no speed loss |
+| Grass, 10 kg | soft ground alone costs nothing; rolling drag of 0.08 costs about 0.5 m/s (5.35 to 4.82) |
+| Battery sag, 10 kg | 5.35 m/s at full voltage, 5.03 at 95 %, 4.67 at 90 %, 4.31 at 85 %, no falls |
+| Motor heating | not testable without thermal data; a published case took about 7 minutes to overheat (arXiv 2603.01631), and the dash lasts about 20 s |
+
+Instant full-stick starts were already trained: 20 % of episodes begin with one. What had never been trained were sudden stick changes mid-run, stick releases at speed, and stick jitter.
+
+**Changes:**
+
+- **Drift:** `heading_hold` −5, `straight_line_bias` 4 (narrower, filtered over 1 s), and the heading reference is kept across consecutive straight segments. Gyro noise went from ±0.2 to ±0.05 rad/s, closer to a real IMU.
+- **Radio:** 25 % of command segments jump with no ramp or leash, 15 % of fast robots get the stick released, and the observed command carries jitter. A new `stopping_speed` term pays for stopping, because the tracking rewards had no slope at a zero command.
+- **Grass:** soft wheel contact (MuJoCo time constant 0.02 to 0.08 s, after arXiv 2504.13619) and rolling drag of 0.02 to 0.12, with 35 % of episodes on hard ground. Published grass values are about 0.05 (short) to 0.08 (long).
+- **Standing pose:** `stand_still_scale` 15, up from 3.
+- **Payload:** 6 to 12 kg, 30 % unloaded.
+- **Speed:** rewards scored against the real target once the robot is fast. A new `best_robust` folder only keeps checkpoints that cruise at 5.8 m/s or more with no falls in the checks.
+
+**Run 20 outcome (stopped at about 10,500): speed fell, so it was restarted.** Stopping, standing pose and centred-payload drift improved, but cruise fell in three reports in a row and kerb falls appeared.
+
+| Check | 10,100 | 10,200 | 10,300 | 10,400 |
+|---|---|---|---|---|
+| Cruise, no payload (m/s) | 5.92 | 5.85 | 5.72 | 5.53 |
+| Cruise, 10 kg (m/s) | 5.35 | 5.40 | 5.25 | 5.09 |
+| Short speed check, 7 m/s command | 5.68 | 5.61 | 5.46 | 5.21 |
+| 10 cm kerb falls (of 3) | 0 | | | 2 |
+| Drift, 10 kg centred (m) | 44.5 | 20.3 | 10.2 | 11.6 |
+| Standing pose error, 10 kg (rad, largest) | 0.206 | | | 0.146 |
+| Stick release, no payload | falls | 2.5 m | 2.6 m | 3.1 m |
+
+The likely cause is too much new difficulty at once: most robots carried heavy payloads and rolling drag, and command changes cut into time at top speed. Motors were on their limit less often (front thigh 44 %, down from 73 %), so the policy was holding back. This is a reading of the results and has not been proven by a controlled test.
+
+### Run 21: the same robustness with a lighter mix, plus landing and balance
+
+Resumed from iteration 10,100 for 5,000 iterations on `test/sub1_robust`.
+
+| Setting | Run 20 | Run 21 |
+|---|---|---|
+| Payload | 6–12 kg, 30 % unloaded | 0–12 kg, 40 % unloaded |
+| Grass drag | up to 0.12, 35 % hard ground | up to 0.06, 60 % hard ground |
+| Instant command changes | 25 % | 15 % |
+| Stick releases at speed | 15 % | 8 % |
+| `landing_window` | off | −1, half of run 18's −2 |
+| `stance_balance` | off | −3, stronger than run 18's −2 |
+
+Heading, stopping and standing-pose rewards are kept. `landing_window` and `stance_balance` only act on fast commands, so low-speed behaviour is not affected. Together they are a risk to top speed, so the same flags and speed guard apply.
+
+**Going beyond the problem statement.** `RobustMarginCfg` in `twofold_curriculum_cfg.py` is the one place to set how far training goes past the problem statement. Run 21 uses the statement's own limits. `WIDE_MARGIN` holds the wider ones (COM ±10 cm and +18 cm, 12 cm obstacles), to use once top speed is secure.
+
 ### Lessons learned
 
 1. **One difficulty ramp at a time.** Robustness, terrain and speed ramps running together overwhelmed the policy.
@@ -986,7 +1045,8 @@ So 10 m/s does not fit these motors. A better gait might reach 6.5 to 7.5 m/s un
 6. **Resume, don't warm-start, when the curriculum is advanced.** A warm start copies the network but resets the curriculum, costing about 1,000 iterations.
 7. **Measure the gait before tuning rewards.** Runs 15 to 17 changed rewards and gained no speed; measuring landing position and motor limits showed why.
 8. **Test the limit on its own.** A short speed-only run answers whether a gait has room, far faster than tuning a full training setup.
-9. **Train the same launch you test.** Run 19 only saw ramped commands and lost the ability to start at full command from standing.
+9. **Train the same launch you test.** Run 19 had instant starts switched off and lost the ability to start at full command from standing.
+10. **Add difficulty gradually, even robustness.** Run 20 added payload, grass and sudden commands at once, and cruise fell by about 0.4 m/s in 300 iterations.
 
 ---
 
@@ -1314,6 +1374,7 @@ The `submission/` folder, all from the same run and checkpoint:
 | `scripts/sim2sim_mujoco_dhav1w.py` | Single MuJoCo rollouts, viewer, video, analysis |
 | `scripts/speed_probe.py`, `scripts/tb_dashboard.py` | Our speed measurement and dashboard |
 | `scripts/motor_probe.py`, `scripts/robust_probe.py`, `scripts/gait_probe.py` | Motor use, randomised and kerb tests, top-speed gait |
+| `scripts/robust_suite.py` | Real-run checks: drift, stopping, driver, standing pose, launches, stick, grass, battery sag |
 | `scripts/overnight_watch.sh`, `scripts/overnight_check.py`, `scripts/health_check.py` | Automatic checks during training |
 | `scripts/dev/` | Our simulator copy for viewing, so the official scripts stay identical to `main` |
 | `xterra_loco/mjlab/tasks/velocity/config/dhav1w/speed_only_env_cfg.py` | Run 19's speed-only task |

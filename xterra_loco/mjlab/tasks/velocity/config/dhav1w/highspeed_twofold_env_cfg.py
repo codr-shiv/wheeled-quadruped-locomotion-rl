@@ -490,6 +490,21 @@ def apply_skate(cfg: ManagerBasedRlEnvCfg, sk: SkateCfg, fx: CommonFixesCfg) -> 
             params={"command_name": "twist", "tau_s": sk.straight_bias_tau_s, "ramp": sk.straight_bias_ramp,
                     "sigma_wz": sk.straight_bias_sigma_wz},
         )
+    if sk.landing_window:
+        R["landing_window"] = RewardTermCfg(
+            func=skr.landing_window,
+            weight=sk.w_landing_window,
+            params={"sensor_name": contact, "asset_cfg": axles, "command_name": "twist",
+                    "front_max": sk.landing_front_max, "rear_min": sk.landing_rear_min,
+                    "min_air_s": sk.landing_min_air_s, "ramp": sk.landing_ramp},
+        )
+    if sk.stance_balance:
+        R["stance_balance"] = RewardTermCfg(
+            func=skr.stance_balance,
+            weight=sk.w_stance_balance,
+            params={"sensor_name": contact, "command_name": "twist",
+                    "tau_s": sk.stance_balance_tau_s, "ramp": sk.stance_balance_ramp},
+        )
     if sk.w_stopping_speed != 0.0:
         R["stopping_speed"] = RewardTermCfg(
             func=skr.stopping_speed, weight=sk.w_stopping_speed, params={"command_name": "twist"},

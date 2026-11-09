@@ -554,6 +554,87 @@ class PositionTest(unittest.TestCase):
         self.assertAlmostEqual(torch.norm(env._xt_skate_pos["e"]).item(), 5.0, places=4)
 
 
+class Run18GaitTest(unittest.TestCase):
+    def _env(self, front=(0.20, 0.10), rear=(0.0, 0.10), cmd=7.0):
+        env = make_env(n=1)
+        d = env.scene["robot"].data
+        hip = (0.224, 0.224, -0.224, -0.224)
+        for i, x in enumerate((*front, *rear)):
+            d.site_pos_w[0, i, 0] = hip[i] + x
+        env.scene["wheels"].data.last_air_time[0] = torch.full((4,), 0.1)
+        env.scene["wheels"].first[0] = True
+        env.cmd[0, 0] = cmd
+        return env
+
+    def test_landing_window_charges_only_outside(self):
+        r = skr.landing_window(self._env(), "wheels", ASSET, "twist")
+        # FL 5 cm too far ahead, FR inside, RL 5 cm short, RR inside; per landing (/dt).
+        self.assertAlmostEqual(r.item() * 0.02, 0.05 + 0.05, places=4)
+
+    def test_landing_window_off_when_slow_or_chatter(self):
+        self.assertEqual(skr.landing_window(self._env(cmd=4.0), "wheels", ASSET, "twist").item(), 0.0)
+        env = self._env()
+        env.scene["wheels"].data.last_air_time[0] = torch.full((4,), 0.01)  # chatter, not a landing
+        self.assertEqual(skr.landing_window(env, "wheels", ASSET, "twist").item(), 0.0)
+
+    def test_landing_window_ramp(self):
+        r = skr.landing_window(self._env(cmd=5.0), "wheels", ASSET, "twist")
+        self.assertAlmostEqual(r.item() * 0.02, 0.5 * 0.10, places=4)
+
+    def test_stance_balance(self):
+        env = make_env(n=1, dt=0.02)
+        env.cmd[0, 0] = 7.0
+        env.episode_length_buf[:] = 100
+        air = env.scene["wheels"].data.current_air_time
+        air[0, 1] = air[0, 2] = 0.1  # FR and RL always in the air: fully lopsided
+        for _ in range(600):
+            r = skr.stance_balance(env, "wheels", "twist", tau_s=1.0)
+        self.assertGreater(r.item(), 1.9)  # both pairs differ by about 1
+        env.cmd[0, 2] = 0.5  # a turn may load one side
+        self.assertEqual(skr.stance_balance(env, "wheels", "twist", tau_s=1.0).item(), 0.0)
+
+    def test_stance_balance_zero_when_even_and_on_reset(self):
+        env = make_env(n=1)
+        env.cmd[0, 0] = 7.0
+        self.assertEqual(skr.stance_balance(env, "wheels", "twist").item(), 0.0)
+        air = env.scene["wheels"].data.current_air_time
+        air[0, 1] = 0.1
+        env.episode_length_buf[:] = 1  # reset: filter restarts at the current contact state
+        skr.stance_balance(env, "wheels", "twist")
+        self.assertEqual(env._xt_stance_duty[0, 1].item(), 0.0)
+        self.assertEqual(env._xt_stance_duty[0, 0].item(), 1.0)
+
+    def _leash_env(self, v, shown, target):
+        env = make_env(n=1)
+        env.cmd[0, 0] = shown
+        env.term.target = torch.tensor([[target, 0.0, 0.0]])
+        env.scene["robot"].data.root_link_lin_vel_b[0, 0] = v
+        return env
+
+    def test_target_reference_only_when_fast_and_held(self):
+        ramp = (4.5, 5.5)
+        ref = skr._speed_reference(self._leash_env(6.0, 7.0, 7.2), "twist", ramp, ASSET)
+        self.assertAlmostEqual(ref[0, 0].item(), 7.2, places=5)  # fast and leashed: real target
+        ref = skr._speed_reference(self._leash_env(2.0, 3.0, 7.2), "twist", ramp, ASSET)
+        self.assertAlmostEqual(ref[0, 0].item(), 3.0, places=5)  # launch: shown command
+        ref = skr._speed_reference(self._leash_env(5.0, 6.0, 7.0), "twist", ramp, ASSET)
+        self.assertAlmostEqual(ref[0, 0].item(), 6.5, places=5)  # half way up the ramp
+        ref = skr._speed_reference(self._leash_env(6.0, 6.0, 5.0), "twist", ramp, ASSET)
+        self.assertAlmostEqual(ref[0, 0].item(), 6.0, places=5)  # braking: shown command
+        ref = skr._speed_reference(self._leash_env(6.0, 7.0, 7.2), "twist", None, ASSET)
+        self.assertAlmostEqual(ref[0, 0].item(), 7.0, places=5)  # off: shown command
+
+    def test_speed_terms_regain_slope_under_the_leash(self):
+        ramp = (4.5, 5.5)
+        def lin(v, tr):
+            return skr.low_speed_linear(self._leash_env(v, min(7.2, v + 1.0), 7.2), "twist", scale=1.0, max_cmd=7.5,
+                                        scale_k=0.3, target_ramp=tr).item()
+        def sbr(v, tr):
+            return skr.speed_beyond_rolling(self._leash_env(v, min(7.2, v + 1.0), 7.2), "twist", target_ramp=tr).item()
+        self.assertGreater(lin(6.0, ramp) - lin(5.6, ramp), 3 * (lin(6.0, None) - lin(5.6, None)))
+        self.assertGreater(sbr(6.0, ramp) - sbr(5.6, ramp), sbr(6.0, None) - sbr(5.6, None))
+
+
 class Run20Test(unittest.TestCase):
     def _env(self, v, shown, target):
         env = make_env(n=1)

@@ -329,8 +329,8 @@ class SkateCfg:
     skate_frac: float = 0.10
     skate_vx_range: tuple[float, float] = (3.6, 4.5)
     payload_max_kg: float = 12.0  # added to the 7.312 kg trunk; PS minimum 10 kg + margin
-    payload_min_kg: float = 6.0  # run 20: -1 -> 6, the real run carries at least 10 kg
-    payload_zero_frac: float = 0.30  # run 20: 0.10 -> 0.30, unloaded top speed stays practised
+    payload_min_kg: float = 0.0  # run 20: 6 cost speed; run 21: 0
+    payload_zero_frac: float = 0.40  # run 21: 0.40, unloaded top speed stays practised
     max_fall_frac_fast: float = 0.08  # forward gate above fast_cap_x (3.4 m/s)
 
     # ---- dense rewards ----------------------------------------------------------
@@ -528,8 +528,8 @@ class SkateCfg:
     heading_hold_clip: float = 0.5  # rad
 
     # ---- run 20: robust real-run behaviour, from the suite results on iteration 10,100 --
-    step_segment_frac: float = 0.25  # command segments that jump instantly (radio stick)
-    stop_segment_frac: float = 0.15  # fast robots whose stick is released to zero
+    step_segment_frac: float = 0.15  # run 20: 0.25; command segments that jump instantly (radio stick)
+    stop_segment_frac: float = 0.08  # run 20: 0.15; fast robots whose stick is released to zero
     stick_noise: float = 0.05  # radio jitter on the observed command, m/s and rad/s
     gyro_noise: float = 0.05  # rad/s; was 0.2. A BMI088 datasheet gives about 0.002 at 32 Hz
     w_stopping_speed: float = -1.0  # m/s still moving while the command is zero
@@ -537,9 +537,23 @@ class SkateCfg:
     soft_ground: bool = True
     soft_time_const: tuple[float, float] = (0.02, 0.08)  # s; 0.02 is the model's stiff default
     grass_drag: bool = True
-    grass_crr: tuple[float, float] = (0.02, 0.12)
-    grass_hard_frac: float = 0.35  # episodes with no rolling drag
+    grass_crr: tuple[float, float] = (0.02, 0.06)  # run 20: up to 0.12 cost speed
+    grass_hard_frac: float = 0.60  # run 20: 0.35; episodes with no rolling drag
     stand_still_scale: float = 15.0  # was 3: pose held under payload at zero command
+    # ---- run 21: spread the work across all four legs, at fast commands only -----------
+    # Wheels landing outside these windows pay per landing. Hub x relative to the hip:
+    # front wheels land about 20 cm ahead today, rear wheels at or behind the hip.
+    landing_window: bool = True
+    w_landing_window: float = -1.0  # run 18 used -2 and kerb falls rose
+    landing_front_max: float = 0.15  # m ahead of the hip
+    landing_rear_min: float = 0.05  # m ahead of the hip
+    landing_min_air_s: float = 0.04
+    landing_ramp: tuple[float, float] = (4.5, 5.5)
+    # Left-right difference in ground time (FL-FR, RL-RR) on straight fast commands.
+    stance_balance: bool = True
+    w_stance_balance: float = -3.0  # run 18 used -2, too weak to even out the front pair
+    stance_balance_tau_s: float = 1.0
+    stance_balance_ramp: tuple[float, float] = (4.5, 5.5)
     # Speed rewards score against the real target once the robot is this fast (run 18).
     speed_ref_target_ramp: tuple[float, float] | None = (4.5, 5.5)
 
@@ -568,10 +582,10 @@ class RobustMarginCfg:
     """
 
     payload_max_kg: float = 12.0  # problem statement: at least 10
-    com_xy_max: float = 0.10  # m, either way; problem statement: 0.07
-    com_z_max: float = 0.18  # m, upward; problem statement: 0.14
+    com_xy_max: float = 0.07  # m, either way; problem statement: 0.07
+    com_z_max: float = 0.14  # m, upward; problem statement: 0.14
     push_force_max: float = 300.0  # N for 0.1 s; problem statement: 250
-    obstacle_height_max: float = 0.12  # m; problem statement: about 0.10
+    obstacle_height_max: float = 0.10  # m; problem statement: about 0.10
     friction_min: float = 0.15
     friction_max: float = 1.25
 
@@ -580,3 +594,5 @@ TWOFOLD_CURRICULUM = TwoFoldCurriculumCfg()
 COMMON_FIXES = CommonFixesCfg()
 SKATE = SkateCfg()
 ROBUST_MARGIN = RobustMarginCfg()
+# The wider limits to use once top speed is secure: pass as ``margin=WIDE_MARGIN``.
+WIDE_MARGIN = RobustMarginCfg(com_xy_max=0.10, com_z_max=0.18, obstacle_height_max=0.12)

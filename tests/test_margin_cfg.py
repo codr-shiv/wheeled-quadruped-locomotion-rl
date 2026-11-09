@@ -11,12 +11,12 @@ from xterra_loco.mjlab.tasks.velocity.config.dhav1w.highspeed_twofold_env_cfg im
     dhav1w_highspeed_twofold_skate_env_cfg as build,
     payload_alpha,
 )
-from xterra_loco.mjlab.tasks.velocity.config.dhav1w.twofold_curriculum_cfg import RobustMarginCfg
+from xterra_loco.mjlab.tasks.velocity.config.dhav1w.twofold_curriculum_cfg import RobustMarginCfg, WIDE_MARGIN
 
 
 class MarginTest(unittest.TestCase):
-    def test_defaults_exceed_problem_statement(self):
-        m = RobustMarginCfg()
+    def test_wide_margin_exceeds_problem_statement(self):
+        m = WIDE_MARGIN
         self.assertGreater(m.payload_max_kg, 10.0)
         self.assertGreater(m.com_xy_max, 0.07)
         self.assertGreater(m.com_z_max, 0.14)
