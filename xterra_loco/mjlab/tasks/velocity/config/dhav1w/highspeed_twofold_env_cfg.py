@@ -521,6 +521,16 @@ def apply_skate(cfg: ManagerBasedRlEnvCfg, sk: SkateCfg, fx: CommonFixesCfg) -> 
             R[name].func = fn
             R[name].params = {**R[name].params, "command_name": "twist", "relax": sk.action_relax,
                               "ramp": sk.action_relax_ramp}
+    for name, relax in sk.speed_stage_relax:
+        if name in R:
+            R[name].params = {"inner": R[name].func, "gate_command": "twist", "gate_relax": relax,
+                              "gate_ramp": sk.speed_stage_ramp, **R[name].params}
+            R[name].func = skr.scaled_at_speed
+    if sk.speed_stage_track_boost > 0.0 and "track_lin_vel_x" in R:
+        R["track_lin_vel_x"].params = {"inner": R["track_lin_vel_x"].func, "gate_command": "twist",
+                                       "gate_relax": -sk.speed_stage_track_boost, "gate_ramp": sk.speed_stage_track_ramp,
+                                       **R["track_lin_vel_x"].params}
+        R["track_lin_vel_x"].func = skr.scaled_at_speed
     if sk.ang_vel_xy_speed_scale and "ang_vel_xy" in R:
         r = R["ang_vel_xy"]
         r.func = skr.ang_vel_xy_speed_scaled
@@ -566,6 +576,8 @@ def dhav1w_highspeed_twofold_skate_env_cfg(
     tf.skate_frac = sk.skate_frac
     tf.turn_frac = sk.turn_lane_frac if sk.lateral_yaw else 0.0
     tf.stairs_cmd_vx = sk.stairs_cmd_vx
+    tf.speed_terrain_row = sk.speed_terrain_row
+    tf.speed_terrain_hard_speed = sk.speed_terrain_hard_speed
     tf.stairs_cmd_vy = sk.stairs_cmd_vy
     tf.skate_vx_range = sk.skate_vx_range
     cfg = dhav1w_highspeed_twofold_env_cfg(play=play, tf=tf, fx=fx)

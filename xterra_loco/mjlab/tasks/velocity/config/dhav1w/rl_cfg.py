@@ -199,6 +199,8 @@ def dhav1w_skate_ppo_runner_cfg() -> RslRlOnPolicyRunnerCfg:
     class _PpoWithMirrorCfg(RslRlPpoAlgorithmCfg):
         symmetry_cfg: dict | None = None
 
+    if SkateCfg().mirror_loss_coeff <= 0.0:  # run 17: mirror loss off
+        return cfg
     alg = cfg.algorithm
     cfg.algorithm = _PpoWithMirrorCfg(
         **{f.name: getattr(alg, f.name) for f in dataclasses.fields(alg)},

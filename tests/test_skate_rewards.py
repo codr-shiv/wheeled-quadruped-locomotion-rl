@@ -476,6 +476,17 @@ class AbadMirrorTest(unittest.TestCase):
         self.assertEqual(skr.abad_mirror(env, "twist", asset_cfg=cfg).item(), 0.0)
 
 
+class ScaledAtSpeedTest(unittest.TestCase):
+    def test_eases_and_strengthens_only_at_high_commands(self):
+        env = make_env(n=3)
+        env.cmd[:, 0] = torch.tensor([3.0, 5.0, 6.0])
+        inner = lambda e, **kw: torch.ones(3) * kw["x"]
+        r = skr.scaled_at_speed(env, inner, "twist", gate_relax=0.6, gate_ramp=(4.5, 5.5), x=2.0)
+        self.assertTrue(torch.allclose(r, torch.tensor([2.0, 1.4, 0.8]), atol=1e-5))
+        b = skr.scaled_at_speed(env, inner, "twist", gate_relax=-1.0, gate_ramp=(4.0, 6.0), x=1.0)
+        self.assertTrue(torch.allclose(b, torch.tensor([1.0, 1.5, 2.0]), atol=1e-5))
+
+
 class HeadingHoldTest(unittest.TestCase):
     def test_uncommanded_drift_charged_commanded_turn_free(self):
         env = make_env(n=2)

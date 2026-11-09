@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Run scripts/overnight_check.py on every 100th checkpoint of a run, by itself, until
+# Run scripts/overnight_check.py on every XT_EVERY-th (default 100) checkpoint of a run, by itself, until
 # training stops (so the checks do not depend on an open Claude session).
 #   XT_RUN=skate_v16_overnight nohup scripts/overnight_watch.sh > analysis/overnight_watch.log 2>&1 &
 set -uo pipefail
@@ -14,7 +14,7 @@ while true; do
     n=$(basename "$f" .pt); n=${n#model_}
     case "$done_list" in *" $n "*) continue ;; esac
     done_list="$done_list$n "
-    [ $((n % 100)) -eq 0 ] && [ "$n" -ge "${XT_FROM:-0}" ] || continue
+    [ $((n % ${XT_EVERY:-100})) -eq 0 ] && [ "$n" -ge "${XT_FROM:-0}" ] || continue
     echo "=== CHECK $n $(date +%H:%M)"
     OMP_NUM_THREADS=2 MKL_NUM_THREADS=2 XT_RUN="$RUN" "$PY" scripts/overnight_check.py "$n" 2>&1 | tail -6
   done

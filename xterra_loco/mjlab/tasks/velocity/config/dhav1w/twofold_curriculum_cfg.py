@@ -117,6 +117,8 @@ class TwoFoldCurriculumCfg:
     # Run 15: command limits on the stairs column (None = no limit). Set by the skate task.
     stairs_cmd_vx: tuple[float, float] | None = None
     stairs_cmd_vy: float | None = None
+    speed_terrain_row: tuple[float, float] | None = None  # run 17; set by the skate task
+    speed_terrain_hard_speed: float = 4.0
     yaw_delay_s: tuple[float, float] = (1.0, 3.0)
     # Speed-dependent yaw cap: |w| <= max(floor, a_lat / |vx|). Quasi-static
     # rollover with the +14 cm payload: g * 0.198 m half-track / ~0.55 m COM
@@ -405,7 +407,7 @@ class SkateCfg:
     # clamp((v - 3.2)/(cmd - 3.2), 0, 1) for commands > 3.4 m/s: linear credit
     # for every m/s past rolling speed, capped at the command.
     speed_beyond_rolling: bool = True
-    w_speed_beyond_rolling: float = 2.0  # run 6: 1.0 -> 2.0, stronger pull past 5 m/s
+    w_speed_beyond_rolling: float = 5.0  # run 6: 2.0; run 17: 5.0
     v_roll: float = 3.2
 
     # ---- lateral and yaw (run 5) ------------------------------------------------
@@ -485,8 +487,8 @@ class SkateCfg:
     # cancels earns nothing. The joint-stop and calf-overspeed penalties still
     # steer the work from the knee to the thigh.
     coordinated_stroke: bool = True
-    w_coordinated_stroke: float = 7.0  # run 14: 5.0 with the mean over all four legs; run 15: 7.0
-    coord_rear_weight: float = 1.5  # run 15: rear legs count 1.5x (their thighs were underused)
+    w_coordinated_stroke: float = 5.0  # run 14: 5.0; run 15-16: 7.0 raised wheel-down time but not speed; run 17: back to 5.0
+    coord_rear_weight: float = 1.0  # run 15-16: 1.5; run 17: back to 1.0
     coord_v_max: float = 3.5  # m/s of rearward hub sweep that saturates the term
     coord_sigma_z: float = 0.8  # run 12: 0.3 -> 0.8 (measured 0.5 m/s RMS left the term at ~0)
     coord_ramp: tuple[float, float] = (3.4, 4.0)
@@ -519,8 +521,8 @@ class SkateCfg:
     # exp(-(wz_f/0.10)^2 - (vy_f/0.20)^2) on straight commands from 2.5-3.5 m/s,
     # with yaw rate and sideways speed filtered over 0.5 s.
     # ---- run 15 ---------------------------------------------------------------------
-    mirror_loss_coeff: float = 0.02  # soft left-right mirror loss on the actor mean
-    stride_air_fade: tuple[float, float] = (4.5, 5.5)  # air-time pay fades out over these commands
+    mirror_loss_coeff: float = 0.0  # run 15-16: 0.02 (no measurable drift gain); run 17: off
+    stride_air_fade: tuple[float, float] | None = None  # run 15-16: (4.5, 5.5); run 17: off
     stairs_cmd_vx: tuple[float, float] = (-1.0, 1.5)  # commands on the stairs column stay low
     stairs_cmd_vy: float = 0.5
     # Run 15b: stairs off. They cut training from 15.8k to 6.6k steps/s and the rules name ~10 cm obstacles only.
@@ -528,9 +530,25 @@ class SkateCfg:
     stairs_step_height: tuple[float, float] = (0.03, 0.12)
 
     # Run 16 (Tao et al. 2026, arXiv 2609.13289): hips mirror each other on fast straight runs.
-    abad_mirror: bool = True
+    abad_mirror: bool = False  # run 16 on: no drift gain measured; run 17 off
     w_abad_mirror: float = -2.0
     abad_mirror_ramp: tuple[float, float] = (3.0, 4.0)
+
+    # ---- run 17: a high-speed stage ---------------------------------------------------
+    # Terms eased above 4.5-5.5 m/s commands; forward tracking strengthened above 5-6.5.
+    # Below these commands nothing changes.
+    speed_stage_ramp: tuple[float, float] = (4.5, 5.5)
+    speed_stage_relax: tuple[tuple[str, float], ...] = (
+        ("neighbor_swing", 0.8), ("soft_landing", 0.7), ("joint_pos_penalty", 0.7), ("base_height", 0.6),
+    )
+    speed_stage_track_boost: float = 1.0  # track_lin_vel_x x (1 + this) at the top of the ramp
+    speed_stage_track_ramp: tuple[float, float] = (5.0, 6.5)
+
+    # Speed limited on hard terrain (TransCurriculum 2603.14156 couples these). Robots on
+    # flat ground keep the full cap; on rows above lo, the top command falls to
+    # hard_speed by row hi, so top speed is practised where it can be reached.
+    speed_terrain_row: tuple[float, float] | None = (6.0, 15.0)
+    speed_terrain_hard_speed: float = 4.0
 
     straight_bias: bool = True
     w_straight_bias: float = 1.5

@@ -1,6 +1,6 @@
 # DHAV-Hy High-Speed Locomotion: Implementation Guide
 
-**Branch:** `test/2_fold/skater` · **Team:** 8914 · **Written:** 8 November 2026 · **Updated for run 16**
+**Branch:** `test/2_fold/skater` · **Team:** 8914 · **Written:** 8 November 2026 · **Updated for run 17**
 
 This guide is kept up to date as training moves on. Rebuild the PDF from the Markdown source with `scripts/build_guide_pdf.sh`.
 
@@ -828,6 +828,21 @@ The worst body tilt for 10,100 was about 30°, against the 70° fall limit. Ther
 **Automatic tests.** `scripts/overnight_watch.sh` runs by itself, independent of any Claude session. Every 200 iterations it runs the speed, motor, sideways and turning checks. Every 400 iterations it also runs `scripts/robust_probe.py`: 12 fixed randomised worlds at 5.5 and 6.5 m/s (10–12 kg, COM offsets, friction 0.3–1.2, 250 N push) and 10 cm kerbs at 2, 4 and 5.5 m/s with a 12 kg offset payload. Results go to `analysis/overnight_log.md` and TensorBoard section 6. A checkpoint is saved to `best_balanced/` only if it passes those tests with no falls. Before this, randomisation was always on in training, but the regular checks measured only the undisturbed robot.
 
 Baseline for comparison, iteration 10,100 on `main`: 0 falls of 12 randomised runs, 0 falls of 3 kerb runs, 17 m mean sideways drift, worst tilt 28°.
+
+**Run 16 outcome (stopped at 14,040).** Top speed stayed at 5.36–5.63 m/s from 10,800 on, below the 5.74 it started from. The extra stroke rewards raised wheel-down time (no wheel down fell from 51 % to 29 % of the time, and forward force from 27 to 34 N), but speed did not follow, so more contact on its own was not the answer. The mirror loss and hip-mirror penalty brought no measurable drift gain. Kerb falls appeared in 5 of 8 tests. Accuracy improved.
+
+### Run 17: a high-speed stage from the fastest checkpoint
+
+**Start point.** Tested with xTerra's evaluator at commands up to 7 m/s: iteration 10,500 reached 5.83 m/s (12,800: 5.55; 11,400: 5.71). So run 17 resumes from 10,500.
+
+**Changes** (all effects are limited to high forward commands):
+- **Undoing what did not help:** `coordinated_stroke` back to 5.0, rear legs back to 1×, airtime fade off, mirror loss off, hip mirror off.
+- **Speed limited on hard terrain** (TransCurriculum, arXiv 2603.14156, ties speed, terrain and randomisation together). The top command falls with the terrain row: full cap to row 6, falling to 4 m/s by row 15. The flat column keeps the full cap. Before, most of the fleet practised top speed on rough rows it could not reach; average terrain row had climbed to 12.8.
+- **A high-speed stage** (idea from Tao et al. 2026, arXiv 2609.13289, who use a separate stage for high speed). Above 4.5–5.5 m/s commands, `neighbor_swing`, `soft_landing`, `joint_pos_penalty` and `base_height` are eased by 60–80 %.
+- **Stronger pull to go fast:** `speed_beyond_rolling` 2 → 5, and `track_lin_vel_x` doubled above 6.5 m/s commands.
+- Kept from run 16: leash share 90 %, low friction end 0.25, automatic randomised and kerb tests.
+
+Checks now run every 200 iterations to leave more CPU for training, and training runs at about 21,000 steps per second.
 
 ### Lessons learned
 

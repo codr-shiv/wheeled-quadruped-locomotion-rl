@@ -919,3 +919,15 @@ def abad_mirror(
     gate = torch.clamp((cmd[:, 0] - ramp[0]) / max(ramp[1] - ramp[0], 1e-6), min=0.0, max=1.0)
     straight = ((cmd[:, 1].abs() < 0.1) & (cmd[:, 2].abs() < 0.1)).float()
     return ((h[:, 0] + h[:, 1]) ** 2 + (h[:, 2] + h[:, 3]) ** 2) * gate * straight
+
+
+def scaled_at_speed(env, inner, gate_command: str, gate_relax: float, gate_ramp: tuple[float, float], **params) -> torch.Tensor:
+    """``inner(env, **params) * (1 - gate_relax * ramp(cmd_vx))`` (run 17).
+
+    ``gate_relax`` > 0 eases a term at high forward commands; ``gate_relax`` < 0 strengthens
+    it (Tao et al. 2026 add/raise terms in a separate high-speed stage). Commands
+    below ``gate_ramp[0]`` are unchanged, so ordinary driving keeps its behaviour.
+    """
+    c = env.command_manager.get_command(gate_command)[:, 0]
+    r = torch.clamp((c - gate_ramp[0]) / max(gate_ramp[1] - gate_ramp[0], 1e-6), min=0.0, max=1.0)
+    return inner(env, **params) * (1.0 - gate_relax * r)

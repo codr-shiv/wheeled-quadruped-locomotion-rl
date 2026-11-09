@@ -168,6 +168,21 @@ class TwoFoldVelocityCommand(XTerraVelocityCommand):
                     lo, hi = tf.stairs_cmd_vx
                     tgt[on, 0] = tgt[on, 0].clamp(min=lo, max=hi)
                     tgt[on, 1] = tgt[on, 1].clamp(min=-tf.stairs_cmd_vy, max=tf.stairs_cmd_vy)
+        # Run 17: on harder terrain the top command falls with the row, so top speed is
+        # practised where it can be reached. The flat column keeps the full cap.
+        if tf.speed_terrain_row is not None:
+            terrain = self._env.scene.terrain
+            gen = terrain.cfg.terrain_generator if terrain is not None else None
+            if gen is not None and terrain.terrain_levels is not None:
+                names = list(gen.sub_terrains.keys())
+                lo, hi = tf.speed_terrain_row
+                frac = ((terrain.terrain_levels[env_ids].float() - lo) / max(hi - lo, 1e-6)).clamp(0.0, 1.0)
+                cap = self._caps()[0]
+                limit = cap - frac * max(cap - tf.speed_terrain_hard_speed, 0.0)
+                if "flat" in names:
+                    flat = terrain.terrain_types[env_ids] == names.index("flat")
+                    limit = torch.where(flat, torch.full_like(limit, cap), limit)
+                tgt[:, 0] = torch.minimum(tgt[:, 0], limit)
         self.target[env_ids] = tgt
         self.is_dash[env_ids] = dash
 
