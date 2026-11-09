@@ -60,13 +60,36 @@ LAYOUT = {
         "Test run: forward speed (m/s) and sideways drift after 10 s (m)": [
             "Multiline", [r"Motors/test/forward_speed$", r"Motors/test/sideways_drift_m$"]],
     },
-    "6. Gait": {
+    "6. Randomised high-speed and 10 cm kerb tests (scripts/robust_probe.py)": {
+        "Falls: high-speed randomised (of 12) and 10 cm kerbs (of 3)": [
+            "Multiline", [r"Robust/falls_highspeed$", r"Robust/falls_kerb$"]],
+        "Mean speed in the high-speed randomised worlds (m/s)": ["Multiline", [r"Robust/speed_highspeed$"]],
+        "Sideways drift in those worlds over 12 s (m)": ["Multiline", [r"Robust/drift_highspeed$"]],
+        "Worst body tilt (deg; 70 = fall)": ["Multiline", [r"Robust/max_tilt_deg$"]],
+    },
+    "7. Gait": {
         "Speed above rolling (dense speed reward)": ["Multiline", [r"Episode_Reward/speed_beyond_rolling$"]],
         "Leg strokes: stride air time / diagonal stroke / stance push": [
             "Multiline", [r"Episode_Reward/stride_air_time$", r"Episode_Reward/diagonal_stroke$",
                           r"Episode_Reward/stance_leg_push$"]],
         "Coordinated stroke (thigh + knee sweep the hub back flat)": [
             "Multiline", [r"Episode_Reward/coordinated_stroke$"]],
+    },
+    "8. Top-speed gait, official simulator (scripts/gait_probe.py)": {
+        "Cruise speed at a 7 m/s command, 0 and 10 kg (m/s)": [
+            "Multiline", [r"Gait/cruise_speed_0kg$", r"Gait/cruise_speed_10kg$"]],
+        "Where wheels land ahead of the hip (cm)": [
+            "Multiline", [r"Gait/landing_ahead_of_hip_cm_front$", r"Gait/landing_ahead_of_hip_cm_rear$"]],
+        "Ground time per stride (ms)": [
+            "Multiline", [r"Gait/stance_ms_FL$", r"Gait/stance_ms_FR$", r"Gait/stance_ms_RL$", r"Gait/stance_ms_RR$"]],
+        "Left-right difference in ground time (ms)": [
+            "Multiline", [r"Gait/left_right_stance_diff_ms_front$", r"Gait/left_right_stance_diff_ms_rear$"]],
+        "Time on the torque limit during stance (%)": [
+            "Multiline", [r"Gait/torque_limited_pct_front_thigh$", r"Gait/torque_limited_pct_rear_thigh$",
+                          r"Gait/torque_limited_pct_front_calf$", r"Gait/torque_limited_pct_rear_calf$"]],
+        "All four wheels in the air (%)": ["Multiline", [r"Gait/no_wheel_down_pct$"]],
+        "Run 18 penalties in training (closer to 0 is better)": [
+            "Multiline", [r"Episode_Reward/landing_window$", r"Episode_Reward/stance_balance$"]],
     },
 }
 

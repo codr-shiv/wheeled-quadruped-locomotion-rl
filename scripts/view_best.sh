@@ -77,6 +77,9 @@ fi
 echo "[view] policy : $CKPT"
 echo "[view] chosen : $INFO"
 
+# Our own simulator copy (scripts/dev/): the official scripts stay identical to main.
+export PYTHONPATH="$REPO/scripts:${PYTHONPATH:-}"
+
 ARGS=(-m xterra_loco/mjlab/assets/dhav1w/xmls/scene_flat.xml -p "$CKPT" --deploy-cfg "$DEPLOY")
 if [[ "$DR" == 1 ]]; then
   read -r PK CZ CX CY FR PD PT <<< "$("$PY" -c "import random as r; print(round(r.uniform(10,12),1), round(r.uniform(0,0.14),3), round(r.uniform(-0.07,0.07),3), round(r.uniform(-0.07,0.07),3), round(r.uniform(0.3,1.25),2), r.choice(['0,1,0','0,-1,0','1,0,0','-1,0,0']), round(r.uniform(5,15),1))")"
@@ -89,8 +92,8 @@ else
 fi
 
 if [[ -n "$VIDEO" ]]; then
-  exec "$PY" scripts/sim2sim_mujoco_dhav1w.py "${ARGS[@]}" --cmd-vel 4.5 0 0 --duration 12 --video-out "$VIDEO"
+  exec "$PY" scripts/dev/sim2sim_dr.py "${ARGS[@]}" --cmd-vel 4.5 0 0 --duration 12 --video-out "$VIDEO"
 fi
 export PYGLFW_LIBRARY_VARIANT=x11
 echo "[view] keys   : Up/Down speed, Left/Right turn, ',' '.' sideways, Backspace stop"
-exec "$PY" scripts/sim2sim_mujoco_dhav1w.py "${ARGS[@]}" --cmd-vel 0 0 0 --viewer
+exec "$PY" scripts/dev/sim2sim_dr.py "${ARGS[@]}" --cmd-vel 0 0 0 --viewer
