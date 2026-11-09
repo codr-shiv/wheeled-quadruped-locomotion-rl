@@ -523,6 +523,7 @@ class SkateCfg:
     w_straight_bias: float = 2.5  # run 20-21: 4.0 lost speed; run 22: 2.5, paid only at commanded speed
     straight_bias_tau_s: float = 1.0  # run 14: 0.5; run 20: 1.0, a steady bias shows over several strides
     straight_bias_sigma_wz: float = 0.05  # rad/s; run 14: 0.10; run 20: 0.05 (the drift is about 0.05 rad/s)
+    heading_keep_straight: bool = True  # reference kept across consecutive straight segments
     straight_bias_speed_gate: float = 0.85  # full pay only at 85 % of the commanded speed or more
     straight_bias_ramp: tuple[float, float] = (0.3, 0.6)  # run 22: was (2.5, 3.5); drift at low speed was untrained
     heading_hold_ramp: tuple[float, float] = (0.3, 0.6)  # run 22: was (2.0, 3.0)
@@ -589,6 +590,48 @@ class RobustMarginCfg:
     obstacle_height_max: float = 0.10  # m; problem statement: about 0.10
     friction_min: float = 0.15
     friction_max: float = 1.25
+
+
+ABLATIONS = ("control", "heading", "commands", "grass", "payload", "noise", "stand", "target")
+
+
+def apply_ablation(sk: "SkateCfg", name: str) -> None:
+    """One-change tests: restore the settings of iteration 10,100, then add back one group.
+
+    ``control`` adds nothing. Set with the ``XT_ABLATION`` environment variable, read when
+    the task is built, so one run can test one group against the same starting checkpoint.
+    """
+    if name not in ABLATIONS:
+        raise ValueError(f"unknown ablation {name!r}; choose from {ABLATIONS}")
+    target = sk.speed_ref_target_ramp
+    sk.w_heading_hold, sk.heading_hold_ramp = -2.5, (2.0, 3.0)
+    sk.w_straight_bias, sk.straight_bias_tau_s, sk.straight_bias_sigma_wz = 1.5, 0.5, 0.10
+    sk.straight_bias_ramp, sk.straight_bias_speed_gate = (2.5, 3.5), 0.0
+    sk.heading_keep_straight = False
+    sk.step_segment_frac = sk.stop_segment_frac = sk.w_stopping_speed = 0.0
+    sk.soft_ground = sk.grass_drag = False
+    sk.payload_min_kg, sk.payload_zero_frac = -1.0, 0.10
+    sk.gyro_noise, sk.stick_noise = 0.2, 0.0
+    sk.stand_still_scale = 3.0
+    sk.speed_ref_target_ramp = None
+    sk.landing_window = sk.stance_balance = False
+    if name == "heading":
+        sk.w_heading_hold, sk.heading_hold_ramp = -3.0, (0.3, 0.6)
+        sk.w_straight_bias, sk.straight_bias_tau_s, sk.straight_bias_sigma_wz = 2.5, 1.0, 0.05
+        sk.straight_bias_ramp, sk.straight_bias_speed_gate = (0.3, 0.6), 0.85
+        sk.heading_keep_straight = True
+    elif name == "commands":
+        sk.step_segment_frac, sk.stop_segment_frac, sk.w_stopping_speed = 0.15, 0.08, -1.0
+    elif name == "grass":
+        sk.soft_ground = sk.grass_drag = True
+    elif name == "payload":
+        sk.payload_min_kg, sk.payload_zero_frac = 0.0, 0.40
+    elif name == "noise":
+        sk.gyro_noise, sk.stick_noise = 0.05, 0.05
+    elif name == "stand":
+        sk.stand_still_scale = 15.0
+    elif name == "target":
+        sk.speed_ref_target_ramp = target
 
 
 TWOFOLD_CURRICULUM = TwoFoldCurriculumCfg()

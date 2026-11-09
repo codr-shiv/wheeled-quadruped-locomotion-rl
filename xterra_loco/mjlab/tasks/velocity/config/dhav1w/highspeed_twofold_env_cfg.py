@@ -16,6 +16,7 @@ from __future__ import annotations
 import copy
 import dataclasses
 import math
+import os
 
 from mjlab.envs import ManagerBasedRlEnvCfg
 from mjlab.envs import mdp as envs_mdp
@@ -53,6 +54,7 @@ from xterra_loco.mjlab.tasks.velocity.mdp.twofold_curriculum import (
 from .env_cfgs import AXLE_SITES
 from .phase1_highspeed_env_cfg import dhav1w_phase1_highspeed_env_cfg
 from .twofold_curriculum_cfg import (
+    apply_ablation,
     ROBUST_MARGIN,
     RobustMarginCfg,
     COMMON_FIXES,
@@ -565,6 +567,9 @@ def dhav1w_highspeed_twofold_skate_env_cfg(
     sk = copy.deepcopy(sk or SKATE)
     tf = copy.deepcopy(tf or TWOFOLD_CURRICULUM)
     fx = copy.deepcopy(fx or COMMON_FIXES)
+    if os.environ.get("XT_ABLATION"):
+        apply_ablation(sk, os.environ["XT_ABLATION"])
+    skr.HEADING_KEEP_STRAIGHT = sk.heading_keep_straight
     m = margin or ROBUST_MARGIN
     sk.payload_max_kg = m.payload_max_kg
     sk.friction_hi_range = (sk.friction_hi_range[0], m.friction_max)
@@ -606,7 +611,8 @@ def _real_run_randomisation(cfg: ManagerBasedRlEnvCfg, sk: SkateCfg) -> None:
     terms = cfg.observations["actor"].terms
     noise = type(terms["base_ang_vel"].noise)
     terms["base_ang_vel"].noise = noise(n_min=-sk.gyro_noise, n_max=sk.gyro_noise)
-    terms["command"].noise = noise(n_min=-sk.stick_noise, n_max=sk.stick_noise)
+    if sk.stick_noise > 0.0:
+        terms["command"].noise = noise(n_min=-sk.stick_noise, n_max=sk.stick_noise)
     wheels = SceneEntityCfg("robot", geom_names=(".*_wheel_collision",))
     if sk.soft_ground:
         cfg.events["wheel_contact_softness"] = EventTermCfg(

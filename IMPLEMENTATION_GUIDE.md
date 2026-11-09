@@ -1071,6 +1071,25 @@ Resumed from iteration 10,100 for 5,000 iterations on `test/sub1_robust`.
 
 Stick releases, sudden commands, the standing pose, soft ground, grass drag and the payload mix are unchanged from run 21. Low-speed drift at 1, 2 and 3 m/s, with and without 10 kg, is added to the checks at every report.
 
+**Run 22 outcome (stopped at 10,400): speed fell again, so the heading rewards were not the main cause.** Cruise was 5.77 m/s at 10,200 and 5.60 at 10,300, the same decline as runs 20 and 21, even with the heading rewards scaled back and the straight-line reward tied to speed. There were no falls in the real-run checks and stopping stayed good, but drift was mixed.
+
+### One-change tests: finding what costs speed
+
+Runs 20, 21 and 22 all lost about 0.3 to 0.4 m/s of cruise within 300 iterations, so changing the mix by guesswork stopped being useful. `scripts/run_ablations.sh` now runs eight tests, one after another. Each one resumes from iteration 10,100 for 400 iterations, with `XT_ABLATION` selecting exactly one group of changes.
+
+| Test | What it adds to the settings of 10,100 |
+|---|---|
+| `control` | Nothing |
+| `heading` | Heading and straight-line rewards, as in run 22 |
+| `commands` | Sudden commands, stick releases and the stopping reward |
+| `grass` | Grass drag and soft ground |
+| `payload` | Payload 0 to 12 kg, 40 % unloaded |
+| `noise` | Gyro noise 0.05 and stick jitter |
+| `stand` | Stronger standing pose |
+| `target` | Speed reward scored against the real target |
+
+The results are in `ABLATION_REPORT.md`.
+
 ### Lessons learned
 
 1. **One difficulty ramp at a time.** Robustness, terrain and speed ramps running together overwhelmed the policy.
@@ -1300,7 +1319,7 @@ PYGLFW_LIBRARY_VARIANT=x11 $PY scripts/sim2sim_mujoco_dhav1w.py -m xterra_loco/m
 
 **Open problems, in order of importance:**
 
-1. **Keeping 5.8 m/s while becoming robust.** Runs 20 and 21 both lost about 0.4 m/s. Run 22 scales back the heading rewards and ties the straight-line reward to speed.
+1. **Keeping 5.8 m/s while becoming robust.** Runs 20, 21 and 22 all lost about 0.4 m/s. The one-change tests in section 10 are finding which change costs the speed.
 2. **Drift at every speed.** 10 kg at 100 m drifted 19 to 77 m on 10,100 with nobody steering, and low speeds drift too (9 m at a 2 m/s command). Run 22 trains heading from 0.3 m/s up.
 3. **Going well above 6 m/s.** Run 19 showed the current gait is good for about 6.0 m/s (section 10). The plan: repeat the speed-only test with exploration kept high and standing launches at full command, search for other gaits such as bounding on the CPU, and then train the winner with a fading action prior. 10 m/s does not fit these motors.
 4. **Payload speed.** Each kilogram costs about 0.056 m/s, and the real test carries at least 10 kg. Cruise at 10 kg is 5.36 m/s on 10,100. Run 19 reached 5.66 m/s without payload training.
@@ -1438,6 +1457,7 @@ The `submission/` folder, all from the same run and checkpoint:
 | `scripts/speed_probe.py`, `scripts/tb_dashboard.py` | Our speed measurement and dashboard |
 | `scripts/motor_probe.py`, `scripts/robust_probe.py`, `scripts/gait_probe.py` | Motor use, randomised and kerb tests, top-speed gait |
 | `scripts/robust_suite.py` | Real-run checks: drift, stopping, driver, standing pose, launches, stick, grass, battery sag |
+| `scripts/run_ablations.sh`, `scripts/ablation_report.py` | One-change tests from 10,100 and their report |
 | `scripts/overnight_watch.sh`, `scripts/overnight_check.py`, `scripts/health_check.py` | Automatic checks during training |
 | `scripts/dev/` | Our simulator copy for viewing, so the official scripts stay identical to `main` |
 | `speed_only_env_cfg.py` (branch `test/gait_worthy` only) | Run 19's speed-only task |

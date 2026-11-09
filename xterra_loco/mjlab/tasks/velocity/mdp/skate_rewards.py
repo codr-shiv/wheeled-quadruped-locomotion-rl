@@ -747,6 +747,11 @@ def joint_speed_over_no_load(
     return torch.sum(torch.clamp(dq / no_load_speed - frac, min=0.0), dim=1)
 
 
+# Keep the heading reference across consecutive straight segments (run 20). The
+# one-change tests turn this off to reproduce the run 14 behaviour.
+HEADING_KEEP_STRAIGHT = True
+
+
 def _heading_ref(env: "ManagerBasedRlEnv", command_name: str, asset_cfg: SceneEntityCfg) -> torch.Tensor:
     """Heading each robot should have: segment-start heading + integrated commanded yaw rate.
 
@@ -764,7 +769,8 @@ def _heading_ref(env: "ManagerBasedRlEnv", command_name: str, asset_cfg: SceneEn
         # heading bias keeps adding up instead of being forgiven every 7 s.
         straight = (cmd[:, 1].abs() < 0.1) & (cmd[:, 2].abs() < 0.1)
         changed = _segment_changed(env, command_name, "_xt_heading_ref_counter")
-        reset = (changed & ~(st.get("straight", straight) & straight)) | (env.episode_length_buf <= 1)
+        keep = (st.get("straight", straight) & straight) if HEADING_KEEP_STRAIGHT else torch.zeros_like(straight)
+        reset = (changed & ~keep) | (env.episode_length_buf <= 1)
         st = {"ref": torch.where(reset, yaw, st["ref"] + cmd[:, 2] * env.step_dt), "step": step, "straight": straight}
         env._xt_heading_ref = st
     return st["ref"]
