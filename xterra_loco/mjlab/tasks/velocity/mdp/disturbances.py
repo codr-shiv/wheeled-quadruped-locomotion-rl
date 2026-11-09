@@ -25,6 +25,8 @@ from typing import TYPE_CHECKING
 import torch
 
 from mjlab.entity import Entity
+from mjlab.envs.mdp.dr._core import _randomize_model_field
+from mjlab.managers.event_manager import requires_model_fields
 from mjlab.managers.scene_entity_config import SceneEntityCfg
 from mjlab.utils.lab_api.math import quat_apply
 
@@ -124,3 +126,76 @@ class horizontal_push_impulse:
             self._asset.write_external_wrench_to_sim(zeros, zeros, env_ids=ids, body_ids=self._body_ids)
             self._active[ids] = False
             self._time_remaining[ids] = 0.0
+
+
+@requires_model_fields("geom_solref")
+def wheel_contact_softness(
+    env: "ManagerBasedRlEnv",
+    env_ids: torch.Tensor | None,
+    time_const_range: tuple[float, float],
+    asset_cfg: SceneEntityCfg,
+) -> None:
+    """Randomise how soft the ground feels to the wheels (run 20, football field).
+
+    The time constant of MuJoCo's contact spring is set on the wheel geoms, which
+    carry contact priority, as Singh et al. (arXiv 2504.13619) do for feet on soft
+    ground. 0.02 s is the model's stiff default. Use with ``mode="reset"``.
+    """
+    _randomize_model_field(
+        env, env_ids, "geom_solref", entity_type="geom", ranges=time_const_range,
+        distribution="uniform", operation="abs", asset_cfg=asset_cfg, axes=[0],
+        shared_random=True, default_axes=[0], valid_axes=[0, 1],
+    )
+
+
+def rolling_drag_force(normal_n: torch.Tensor, vel_xy: torch.Tensor, crr: torch.Tensor) -> torch.Tensor:
+    """Horizontal drag on each wheel: ``-crr * N`` along its velocity, zero when nearly still. [B, W, 2]"""
+    speed = torch.norm(vel_xy, dim=-1, keepdim=True)
+    moving = (speed > 0.05).float()
+    direction = vel_xy / speed.clamp(min=1e-6)
+    return -crr.view(-1, 1, 1) * normal_n.unsqueeze(-1) * direction * moving
+
+
+class ground_rolling_drag:
+    """Rolling resistance of grass, applied to the wheels (run 20).
+
+    A rigid floor has no rolling loss, while published values for grass are about
+    0.05 (short) to 0.08 (long), and 0.13 for long wet grass (Stinton, via Pytka
+    et al., Sensors 2019). Each episode draws one coefficient; a share of episodes
+    keep hard ground so that top speed on a hard surface is still practised.
+    Use with ``mode="step"``.
+    """
+
+    def __init__(self, cfg, env: "ManagerBasedRlEnv"):
+        asset_cfg: SceneEntityCfg = cfg.params["asset_cfg"]
+        self._asset: Entity = env.scene[asset_cfg.name]
+        self._body_ids = asset_cfg.body_ids
+        self._crr = torch.zeros(env.num_envs, device=env.device)
+        self._last_len = torch.full_like(env.episode_length_buf, -1)
+
+    def __call__(
+        self,
+        env: "ManagerBasedRlEnv",
+        env_ids: torch.Tensor | None,
+        sensor_name: str,
+        crr_range: tuple[float, float],
+        hard_ground_frac: float,
+        asset_cfg: SceneEntityCfg,
+    ) -> None:
+        del env_ids, asset_cfg
+        started = env.episode_length_buf <= self._last_len
+        self._last_len = env.episode_length_buf.clone()
+        n = int(started.sum())
+        if n:
+            lo, hi = crr_range
+            crr = lo + (hi - lo) * torch.rand(n, device=env.device)
+            crr[torch.rand(n, device=env.device) < hard_ground_frac] = 0.0
+            self._crr[started] = crr
+        force = env.scene[sensor_name].data.force
+        assert force is not None
+        normal = torch.norm(force, dim=-1).view(env.num_envs, -1)
+        vel = self._asset.data.body_link_lin_vel_w[:, self._body_ids, :2]
+        drag = rolling_drag_force(normal, vel, self._crr)
+        f = torch.zeros((env.num_envs, drag.shape[1], 3), device=env.device)
+        f[..., :2] = drag
+        self._asset.write_external_wrench_to_sim(f, torch.zeros_like(f), body_ids=self._body_ids)

@@ -586,11 +586,56 @@ def stance_width(
     return (near + far).sum(dim=1)
 
 
+def _speed_reference(
+    env: "ManagerBasedRlEnv",
+    command_name: str,
+    target_ramp: tuple[float, float] | None,
+    asset_cfg: SceneEntityCfg,
+) -> torch.Tensor:
+    """The command a speed reward should score against. [B, 3]
+
+    The leash holds the shown command at most 1 m/s above the measured speed, so a
+    robot chasing a far target keeps the same error however fast it goes. Once the
+    robot is past ``target_ramp`` this blends the reference from the shown command
+    to the real target, only while the target is above the command.
+    """
+    cmd = env.command_manager.get_command(command_name)
+    target = getattr(env.command_manager.get_term(command_name), "target", None) if target_ramp is not None else None
+    if target is None:
+        return cmd
+    asset: Entity = env.scene[asset_cfg.name]
+    vx = asset.data.root_link_lin_vel_b[:, 0]
+    blend = torch.clamp((vx - target_ramp[0]) / max(target_ramp[1] - target_ramp[0], 1e-6), min=0.0, max=1.0)
+    held = (target[:, 0] > cmd[:, 0]) & (cmd[:, 0] > 0.0)
+    out = cmd.clone()
+    out[:, 0] = torch.where(held, cmd[:, 0] + blend * (target[:, 0] - cmd[:, 0]), cmd[:, 0])
+    return out
+
+
+def stopping_speed(
+    env: "ManagerBasedRlEnv",
+    command_name: str,
+    cmd_thr: float = 0.1,
+    asset_cfg: SceneEntityCfg = SceneEntityCfg("robot"),
+) -> torch.Tensor:
+    """Body speed in m/s while the command is zero (run 20). Use with a negative weight.
+
+    The exp tracking kernels are flat this far from a zero command and the linear
+    tracking term is off at zero, so stopping from top speed earned nothing, and
+    iteration 10,100 fell when the stick was released at 5.9 m/s.
+    """
+    asset: Entity = env.scene[asset_cfg.name]
+    cmd = env.command_manager.get_command(command_name)[:, :2]
+    off = (torch.norm(cmd, dim=1) < cmd_thr).float()
+    return torch.norm(asset.data.root_link_lin_vel_b[:, :2], dim=1) * off
+
+
 def speed_beyond_rolling(
     env: "ManagerBasedRlEnv",
     command_name: str,
     v_roll: float = 3.2,
     asset_cfg: SceneEntityCfg = SceneEntityCfg("robot"),
+    target_ramp: tuple[float, float] | None = None,
 ) -> torch.Tensor:
     """Dense credit for every m/s gained above rolling speed, up to the command.
 
@@ -603,7 +648,7 @@ def speed_beyond_rolling(
     """
     asset: Entity = env.scene[asset_cfg.name]
     vx = asset.data.root_link_lin_vel_b[:, 0]
-    cmd = env.command_manager.get_command(command_name)[:, 0]
+    cmd = _speed_reference(env, command_name, target_ramp, asset_cfg)[:, 0]
     span = (cmd - v_roll).clamp(min=1e-3)
     r = torch.clamp((vx - v_roll) / span, min=0.0, max=1.0)
     return torch.where(cmd > v_roll + 0.2, r, torch.zeros_like(r))
@@ -642,6 +687,7 @@ def low_speed_linear(
     max_cmd: float = 4.0,
     scale_k: float = 0.0,
     asset_cfg: SceneEntityCfg = SceneEntityCfg("robot"),
+    target_ramp: tuple[float, float] | None = None,
 ) -> torch.Tensor:
     """``clamp(1 - |e_xy| / width, 0, 1)`` for command speeds in (min_cmd, max_cmd],
     ``width = max(scale, scale_k * |cmd|)``.
@@ -655,7 +701,7 @@ def low_speed_linear(
     settled ~13 % slow at every command between 1 and 5 m/s.
     """
     asset: Entity = env.scene[asset_cfg.name]
-    cmd = env.command_manager.get_command(command_name)[:, :2]
+    cmd = _speed_reference(env, command_name, target_ramp, asset_cfg)[:, :2]
     e = torch.norm(cmd - asset.data.root_link_lin_vel_b[:, :2], dim=1)
     c = torch.norm(cmd, dim=1)
     on = ((c > min_cmd) & (c <= max_cmd)).float()
@@ -714,8 +760,12 @@ def _heading_ref(env: "ManagerBasedRlEnv", command_name: str, asset_cfg: SceneEn
     if st is None or st["ref"].shape[0] != env.num_envs:
         st = {"ref": yaw.clone(), "step": -1}
     if st["step"] != step:
-        reset = _segment_changed(env, command_name, "_xt_heading_ref_counter") | (env.episode_length_buf <= 1)
-        st = {"ref": torch.where(reset, yaw, st["ref"] + cmd[:, 2] * env.step_dt), "step": step}
+        # Run 20: keep the reference across consecutive straight segments, so a slow
+        # heading bias keeps adding up instead of being forgiven every 7 s.
+        straight = (cmd[:, 1].abs() < 0.1) & (cmd[:, 2].abs() < 0.1)
+        changed = _segment_changed(env, command_name, "_xt_heading_ref_counter")
+        reset = (changed & ~(st.get("straight", straight) & straight)) | (env.episode_length_buf <= 1)
+        st = {"ref": torch.where(reset, yaw, st["ref"] + cmd[:, 2] * env.step_dt), "step": step, "straight": straight}
         env._xt_heading_ref = st
     return st["ref"]
 

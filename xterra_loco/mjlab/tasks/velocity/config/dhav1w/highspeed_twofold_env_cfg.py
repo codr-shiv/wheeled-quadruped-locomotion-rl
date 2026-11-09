@@ -37,7 +37,11 @@ from xterra_loco.mjlab.terrains import HfDropPlatformTerrainCfg
 from xterra_loco.mjlab.tasks.velocity.mdp import common_fix_rewards as cfr
 from xterra_loco.mjlab.tasks.velocity.mdp import skate_rewards as skr
 from xterra_loco.mjlab.tasks.velocity.mdp.commands import XTerraVelocityCommandCfg
-from xterra_loco.mjlab.tasks.velocity.mdp.disturbances import horizontal_push_impulse
+from xterra_loco.mjlab.tasks.velocity.mdp.disturbances import (
+    ground_rolling_drag,
+    horizontal_push_impulse,
+    wheel_contact_softness,
+)
 from xterra_loco.mjlab.tasks.velocity.mdp.nan_guard import nonfinite_obs_reset, wrap_obs_terms
 from xterra_loco.mjlab.tasks.velocity.mdp.twofold_commands import TwoFoldVelocityCommandCfg
 from xterra_loco.mjlab.tasks.velocity.mdp.twofold_curriculum import (
@@ -416,7 +420,7 @@ def apply_skate(cfg: ManagerBasedRlEnvCfg, sk: SkateCfg, fx: CommonFixesCfg) -> 
         R["speed_beyond_rolling"] = RewardTermCfg(
             func=skr.speed_beyond_rolling,
             weight=sk.w_speed_beyond_rolling,
-            params={"command_name": "twist", "v_roll": sk.v_roll},
+            params={"command_name": "twist", "v_roll": sk.v_roll, "target_ramp": sk.speed_ref_target_ramp},
         )
     if sk.lateral_yaw:
         if "track_lin_vel_y" in R:
@@ -452,7 +456,8 @@ def apply_skate(cfg: ManagerBasedRlEnvCfg, sk: SkateCfg, fx: CommonFixesCfg) -> 
             func=skr.low_speed_linear,
             weight=sk.w_low_speed_linear,
             params={"command_name": "twist", "scale": sk.low_speed_linear_scale,
-                    "max_cmd": sk.low_speed_linear_max_cmd, "scale_k": sk.low_speed_linear_scale_k},
+                    "max_cmd": sk.low_speed_linear_max_cmd, "scale_k": sk.low_speed_linear_scale_k,
+                    "target_ramp": sk.speed_ref_target_ramp},
         )
     if sk.joint_stop:
         R["joint_stop_proximity"] = RewardTermCfg(
@@ -480,7 +485,12 @@ def apply_skate(cfg: ManagerBasedRlEnvCfg, sk: SkateCfg, fx: CommonFixesCfg) -> 
         R["straight_line_bias"] = RewardTermCfg(
             func=skr.straight_line_bias,
             weight=sk.w_straight_bias,
-            params={"command_name": "twist", "tau_s": sk.straight_bias_tau_s, "ramp": sk.straight_bias_ramp},
+            params={"command_name": "twist", "tau_s": sk.straight_bias_tau_s, "ramp": sk.straight_bias_ramp,
+                    "sigma_wz": sk.straight_bias_sigma_wz},
+        )
+    if sk.w_stopping_speed != 0.0:
+        R["stopping_speed"] = RewardTermCfg(
+            func=skr.stopping_speed, weight=sk.w_stopping_speed, params={"command_name": "twist"},
         )
     if sk.heading_hold:
         R["heading_hold"] = RewardTermCfg(
@@ -549,16 +559,41 @@ def dhav1w_highspeed_twofold_skate_env_cfg(
     tf.skate_frac = sk.skate_frac
     tf.turn_frac = sk.turn_lane_frac if sk.lateral_yaw else 0.0
     tf.skate_vx_range = sk.skate_vx_range
+    tf.step_frac = sk.step_segment_frac
+    tf.stop_frac = sk.stop_segment_frac
     cfg = dhav1w_highspeed_twofold_env_cfg(play=play, tf=tf, fx=fx)
     apply_skate(cfg, sk, fx)
     _payload(cfg, sk)
+    _set_params(cfg, "joint_pos_penalty", stand_still_scale=sk.stand_still_scale)
     if not play:
         cfg.commands["twist"].rel_atcap_envs = sk.atcap_frac
+        _real_run_randomisation(cfg, sk)
     if not play and "terrain_levels" in cfg.curriculum and sk.robust_first:
         tl = cfg.curriculum["terrain_levels"]
         if tl.func is terrain_levels_tracking:
             tl.params = {**tl.params, "max_row_until_unlock": sk.terrain_max_row_until_unlock}
     return cfg
+
+
+def _real_run_randomisation(cfg: ManagerBasedRlEnvCfg, sk: SkateCfg) -> None:
+    """Run 20: radio jitter, a realistic gyro, soft ground and grass drag."""
+    terms = cfg.observations["actor"].terms
+    noise = type(terms["base_ang_vel"].noise)
+    terms["base_ang_vel"].noise = noise(n_min=-sk.gyro_noise, n_max=sk.gyro_noise)
+    terms["command"].noise = noise(n_min=-sk.stick_noise, n_max=sk.stick_noise)
+    wheels = SceneEntityCfg("robot", geom_names=(".*_wheel_collision",))
+    if sk.soft_ground:
+        cfg.events["wheel_contact_softness"] = EventTermCfg(
+            func=wheel_contact_softness, mode="reset",
+            params={"time_const_range": sk.soft_time_const, "asset_cfg": wheels},
+        )
+    if sk.grass_drag:
+        cfg.events["ground_rolling_drag"] = EventTermCfg(
+            func=ground_rolling_drag, mode="step",
+            params={"sensor_name": "wheels_ground_contact", "crr_range": sk.grass_crr,
+                    "hard_ground_frac": sk.grass_hard_frac,
+                    "asset_cfg": SceneEntityCfg("robot", body_names=(".*_wheel",), preserve_order=True)},
+        )
 
 
 _TRUNK_KG = 7.312  # nominal trunk mass the payload alpha is relative to (env_cfgs.py)

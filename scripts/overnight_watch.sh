@@ -16,7 +16,7 @@ while true; do
     done_list="$done_list$n "
     [ $((n % ${XT_EVERY:-100})) -eq 0 ] && [ "$n" -ge "${XT_FROM:-0}" ] || continue
     echo "=== CHECK $n $(date +%H:%M)"
-    OMP_NUM_THREADS=2 MKL_NUM_THREADS=2 XT_RUN="$RUN" "$PY" scripts/overnight_check.py "$n" 2>&1 | tail -9
+    OMP_NUM_THREADS=2 MKL_NUM_THREADS=2 XT_RUN="$RUN" "$PY" scripts/overnight_check.py "$n" 2>&1 | tail -20
   done
   [ "$running" = 1 ] || { echo "=== TRAINING ENDED $(date +%H:%M)"; break; }
   sleep 30

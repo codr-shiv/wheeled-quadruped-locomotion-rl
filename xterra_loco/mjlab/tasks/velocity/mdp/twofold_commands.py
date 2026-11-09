@@ -157,6 +157,17 @@ class TwoFoldVelocityCommand(XTerraVelocityCommand):
             self.is_probe_env[ids] = False
             self.is_lowspeed_env[ids] = False
             self.is_atcap_env[ids] = False
+        # Run 20: a human on a radio can move the stick instantly at any time. A share of
+        # segments jump to their target with no ramp or leash, and a share of fast robots
+        # get the stick released to zero.
+        stepped = torch.zeros(n, dtype=torch.bool, device=dev)
+        if tf.step_frac > 0.0 or tf.stop_frac > 0.0:
+            moving = ~standing & ~dash & ~skate & ~start
+            vx = self.robot.data.root_link_lin_vel_b[env_ids, 0]
+            stop = moving & (vx > tf.stop_min_vx) & (torch.rand(n, device=dev) < tf.stop_frac)
+            tgt[stop] = 0.0
+            step = moving & ~stop & (torch.rand(n, device=dev) < tf.step_frac)
+            stepped = stop | step
         self.target[env_ids] = tgt
         self.is_dash[env_ids] = dash
 
@@ -164,7 +175,7 @@ class TwoFoldVelocityCommand(XTerraVelocityCommand):
         self.accel_x[env_ids] = lo + (hi - lo) * torch.rand(n, device=dev)
         lo, hi = tf.accel_yaw_range
         self.accel_yaw[env_ids] = lo + (hi - lo) * torch.rand(n, device=dev)
-        self.is_leashed[env_ids] = ((torch.rand(n, device=dev) < tf.leash_frac) & ~dash) | skate
+        self.is_leashed[env_ids] = ((torch.rand(n, device=dev) < tf.leash_frac) & ~dash & ~stepped) | skate
 
         lo, hi = tf.yaw_delay_s
         delayed = (torch.rand(n, device=dev) < tf.delayed_yaw_frac) & (tgt[:, 2] != 0.0)
@@ -178,6 +189,8 @@ class TwoFoldVelocityCommand(XTerraVelocityCommand):
         self.cmd[env_ids] = cur
         if dash.any():
             self.cmd[env_ids[dash]] = tgt[dash]  # a step: the stick pushed fully
+        if stepped.any():
+            self.cmd[env_ids[stepped]] = tgt[stepped]
 
         dvx = (tgt[:, 0] - cur[:, 0]).abs()
         self.settle_left[env_ids] = dvx / tf.settle_accel + tf.settle_margin_s

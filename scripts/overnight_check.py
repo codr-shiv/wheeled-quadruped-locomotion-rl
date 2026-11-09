@@ -14,7 +14,7 @@ import numpy as np
 from tensorboard.backend.event_processing.event_accumulator import EventAccumulator
 
 REPO = "/home/robotics/xterra_high_speed_challenge"
-RUN_NAME = os.environ.get("XT_RUN", "skate_v18_gait")
+RUN_NAME = os.environ.get("XT_RUN", "skate_v20_robust")
 PY = "/home/robotics/miniconda3/envs/dhav/bin/python"
 HC = os.path.join(REPO, "scripts/health_check.py")
 LOG = os.path.join(REPO, f"logs/him_rsl_rl/mjlab/overnight/{RUN_NAME}.stdout.log")
@@ -145,6 +145,44 @@ if it % int(os.environ.get("XT_GAIT_EVERY", "400")) == 0:
     if _gl:
         with open(OUT, "a") as f:
             f.write(f"\n> {it}: {_gl[-1]}\n")
+
+# ---- real-run suite (run 20): drift, stopping, launches; the full set every XT_SUITE_FULL_EVERY ----
+import json as _json
+
+suite = None
+if it % int(os.environ.get("XT_SUITE_EVERY", "0") or 1000000) == 0:
+    _args = [] if it % int(os.environ.get("XT_SUITE_FULL_EVERY", "400")) == 0 else ["--quick"]
+    _sp = subprocess.run([PY, "scripts/robust_suite.py", EVAL_CK, str(it), run, *_args], capture_output=True, text=True, cwd=REPO)
+    _sl = [l for l in _sp.stdout.splitlines() if l.startswith("SUITE")]
+    print("\n".join(_sl) if _sl else "SUITE err " + (_sp.stdout + _sp.stderr)[-400:])
+    if _sl:
+        with open(OUT, "a") as f:
+            f.write("\n> " + f"{it}: " + "\n> ".join(_sl) + "\n")
+    _sj = os.path.join(run, f"suite_{it}.json")
+    if os.path.exists(_sj):
+        suite = _json.load(open(_sj))
+
+# ---- best_robust (run 20): keeps top speed, no falls in the suite, least drift ----
+if suite is not None:
+    _cruise = suite.get("drift_0kg", {}).get("cruise", float("nan"))
+    _falls = sum(1 for r in suite.values() if r.get("fell") or "error" in r)
+    _dr = [abs(r["y_100m"]) for t, r in suite.items() if t.startswith("drift_") and "y_100m" in r]
+    _drift = sum(_dr) / len(_dr) if _dr else float("inf")
+    if _cruise == _cruise and _cruise < 5.75:
+        print(f"SPEED GUARD: cruise {_cruise:.2f} m/s is below 5.75 (10,100 cruises at 5.92)")
+    _d = os.path.join(run, "best_robust")
+    _i = os.path.join(_d, "best_info.yaml")
+    _p = dict(l.split(": ", 1) for l in open(_i).read().splitlines() if ": " in l) if os.path.exists(_i) else {}
+    if _falls == 0 and _cruise >= 5.8 and (not _p or _drift < float(_p["mean_drift_m"])):
+        os.makedirs(os.path.join(_d, "params"), exist_ok=True)
+        shutil.copy2(os.path.join(run, f"model_{it}.pt"), os.path.join(_d, "model_best.pt"))
+        for src, dst in ((f"deploy_model_{it}.yaml", "deploy.yaml"), ("agent.yaml", "agent.yaml")):
+            sp_ = os.path.join(run, "params", src)
+            if os.path.exists(sp_):
+                shutil.copy2(sp_, os.path.join(_d, "params", dst))
+        with open(_i, "w") as f:
+            f.write(f"checkpoint: model_{it}\ncruise_0kg: {_cruise}\nmean_drift_m: {_drift}\nsuite_falls: {_falls}\n")
+        print(f"BEST ROBUST model_{it}: cruise {_cruise:.2f} m/s, mean drift {_drift:.1f} m at 100 m")
 
 # ---- best_balanced: speed, accuracy, sideways, turning together (run 12) ----
 bal_txt = "none yet"

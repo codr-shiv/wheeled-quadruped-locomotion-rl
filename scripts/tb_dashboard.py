@@ -67,6 +67,21 @@ LAYOUT = {
         "Sideways drift in those worlds over 12 s (m)": ["Multiline", [r"Robust/drift_highspeed$"]],
         "Worst body tilt (deg; 70 = fall)": ["Multiline", [r"Robust/max_tilt_deg$"]],
     },
+    "9. Real-run checks (scripts/robust_suite.py)": {
+        "Sideways drift at 100 m, nobody steering (m)": [
+            "Multiline", [r"Suite/drift_.*_y_100m$"]],
+        "Heading change at 100 m, nobody steering (deg)": [
+            "Multiline", [r"Suite/drift_.*_yaw_100m_deg$"]],
+        "Cruise speed in the drift runs (m/s)": ["Multiline", [r"Suite/drift_.*_cruise$"]],
+        "Stopping distance from top speed (m)": ["Multiline", [r"Suite/stop_.*_stop_m$"]],
+        "Tilt while stopping (deg)": ["Multiline", [r"Suite/stop_.*_tilt$"]],
+        "Speed after a full-stick launch, 10 kg (m/s)": ["Multiline", [r"Suite/launch_.*_v_last3s$"]],
+        "Simulated driver: largest sideways error (m)": ["Multiline", [r"Suite/driver_.*_y_max$"]],
+        "Standing pose error under load (rad)": ["Multiline", [r"Suite/stand_.*_pose_err_max$"]],
+        "Cruise on grass and with stick jitter (m/s)": ["Multiline", [r"Suite/(grass|stick)_.*_cruise$"]],
+        "Falls in the suite": ["Multiline", [r"Suite/falls$"]],
+        "Self-collision (fraction of steps)": ["Multiline", [r"Suite/self_collision_frac_max$"]],
+    },
     "7. Gait": {
         "Speed above rolling (dense speed reward)": ["Multiline", [r"Episode_Reward/speed_beyond_rolling$"]],
         "Leg strokes: stride air time / diagonal stroke / stance push": [

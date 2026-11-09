@@ -450,8 +450,10 @@ class HeadingHoldTest(unittest.TestCase):
         d.heading_w = torch.full((2,), 0.5 * 0.02 * 10)
         self.assertAlmostEqual(skr.heading_hold(env, "twist")[0].item(), 0.05, places=5)
         env.common_step_counter = 12
-        env.term.command_counter[:] = 2  # new segment: reference resets
-        self.assertEqual(skr.heading_hold(env, "twist").abs().sum().item(), 0.0)
+        env.term.command_counter[:] = 2  # new segment: kept if straight, reset if turning
+        r = skr.heading_hold(env, "twist")
+        self.assertAlmostEqual(r[0].item(), 0.05, places=5)
+        self.assertAlmostEqual(r[1].item(), 0.0, places=5)
 
 
 class Run6Test(unittest.TestCase):
@@ -550,6 +552,52 @@ class PositionTest(unittest.TestCase):
         self._step(env)
         skr.position_stall(env, "twist", e_max=5.0)
         self.assertAlmostEqual(torch.norm(env._xt_skate_pos["e"]).item(), 5.0, places=4)
+
+
+class Run20Test(unittest.TestCase):
+    def _env(self, v, shown, target):
+        env = make_env(n=1)
+        env.cmd[0, 0] = shown
+        env.term.target = torch.tensor([[target, 0.0, 0.0]])
+        env.scene["robot"].data.root_link_lin_vel_b[0, 0] = v
+        return env
+
+    def test_speed_reference(self):
+        ramp = (4.5, 5.5)
+        self.assertAlmostEqual(skr._speed_reference(self._env(6.0, 7.0, 7.2), "twist", ramp, ASSET)[0, 0].item(), 7.2, places=5)
+        self.assertAlmostEqual(skr._speed_reference(self._env(2.0, 3.0, 7.2), "twist", ramp, ASSET)[0, 0].item(), 3.0, places=5)
+        self.assertAlmostEqual(skr._speed_reference(self._env(6.0, 6.0, 5.0), "twist", ramp, ASSET)[0, 0].item(), 6.0, places=5)
+        self.assertAlmostEqual(skr._speed_reference(self._env(6.0, 7.0, 7.2), "twist", None, ASSET)[0, 0].item(), 7.0, places=5)
+
+    def test_stopping_speed_only_at_zero_command(self):
+        env = make_env(n=1)
+        env.scene["robot"].data.root_link_lin_vel_b[0, 0] = 5.0
+        self.assertAlmostEqual(skr.stopping_speed(env, "twist").item(), 5.0, places=5)
+        env.cmd[0, 0] = 3.0
+        self.assertEqual(skr.stopping_speed(env, "twist").item(), 0.0)
+
+    def test_heading_reference_survives_straight_segments(self):
+        env = make_env(n=1)
+        env.episode_length_buf[:] = 100
+        d = env.scene["robot"].data
+        skr._heading_ref(env, "twist", ASSET)
+        env.common_step_counter = 1
+        d.heading_w[:] = 0.2
+        env.term.command_counter[:] += 1  # new straight segment: reference kept
+        self.assertAlmostEqual(skr._heading_ref(env, "twist", ASSET).item(), 0.0, places=5)
+        env.common_step_counter = 2
+        env.cmd[0, 2] = 0.5  # a commanded turn starts
+        env.term.command_counter[:] += 1
+        self.assertAlmostEqual(skr._heading_ref(env, "twist", ASSET).item(), 0.2, places=5)
+
+    def test_rolling_drag(self):
+        from xterra_loco.mjlab.tasks.velocity.mdp.disturbances import rolling_drag_force as drag
+
+        f = drag(torch.tensor([[100.0, 0.0]]), torch.tensor([[[3.0, 0.0], [3.0, 0.0]]]), torch.tensor([0.1]))
+        self.assertAlmostEqual(f[0, 0, 0].item(), -10.0, places=4)  # opposes motion
+        self.assertAlmostEqual(f[0, 1, 0].item(), 0.0, places=4)  # wheel off the ground
+        f = drag(torch.tensor([[100.0]]), torch.tensor([[[0.01, 0.0]]]), torch.tensor([0.1]))
+        self.assertAlmostEqual(f[0, 0, 0].item(), 0.0, places=4)  # standing still
 
 
 if __name__ == "__main__":

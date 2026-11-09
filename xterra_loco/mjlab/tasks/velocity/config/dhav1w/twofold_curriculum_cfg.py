@@ -114,6 +114,11 @@ class TwoFoldCurriculumCfg:
     # Turn lane (0 here; the skate task sets it): pure lateral or pure yaw
     # targets for this share of moving envs, counted in the y / yaw gates.
     turn_frac: float = 0.0
+    # Run 20: share of segments whose command jumps with no ramp or leash, and share of
+    # robots above stop_min_vx whose stick is released to zero. Set by the skate task.
+    step_frac: float = 0.0
+    stop_frac: float = 0.0
+    stop_min_vx: float = 3.5
     yaw_delay_s: tuple[float, float] = (1.0, 3.0)
     # Speed-dependent yaw cap: |w| <= max(floor, a_lat / |vx|). Quasi-static
     # rollover with the +14 cm payload: g * 0.198 m half-track / ~0.55 m COM
@@ -324,8 +329,8 @@ class SkateCfg:
     skate_frac: float = 0.10
     skate_vx_range: tuple[float, float] = (3.6, 4.5)
     payload_max_kg: float = 12.0  # added to the 7.312 kg trunk; PS minimum 10 kg + margin
-    payload_min_kg: float = -1.0
-    payload_zero_frac: float = 0.10  # unloaded envs (TwoFold: 0.20)
+    payload_min_kg: float = 6.0  # run 20: -1 -> 6, the real run carries at least 10 kg
+    payload_zero_frac: float = 0.30  # run 20: 0.10 -> 0.30, unloaded top speed stays practised
     max_fall_frac_fast: float = 0.08  # forward gate above fast_cap_x (3.4 m/s)
 
     # ---- dense rewards ----------------------------------------------------------
@@ -509,17 +514,34 @@ class SkateCfg:
     # yaw rate)|, capped at heading_hold_clip rad, for forward commands ramping in
     # over heading_hold_ramp m/s.
     heading_hold: bool = True
-    w_heading_hold: float = -2.5  # run 12: -1 -> -2.5
+    w_heading_hold: float = -5.0  # run 12: -2.5; run 20: -5 (10 kg drifted 45 m in 100 m)
 
     # ---- run 14: straight-line bias -------------------------------------------------
     # exp(-(wz_f/0.10)^2 - (vy_f/0.20)^2) on straight commands from 2.5-3.5 m/s,
     # with yaw rate and sideways speed filtered over 0.5 s.
     straight_bias: bool = True
-    w_straight_bias: float = 1.5
-    straight_bias_tau_s: float = 0.5
+    w_straight_bias: float = 4.0  # run 14: 1.5; run 20: 4.0
+    straight_bias_tau_s: float = 1.0  # run 14: 0.5; run 20: 1.0, a steady bias shows over several strides
+    straight_bias_sigma_wz: float = 0.05  # rad/s; run 14: 0.10; run 20: 0.05 (the drift is about 0.05 rad/s)
     straight_bias_ramp: tuple[float, float] = (2.5, 3.5)
     heading_hold_ramp: tuple[float, float] = (2.0, 3.0)
     heading_hold_clip: float = 0.5  # rad
+
+    # ---- run 20: robust real-run behaviour, from the suite results on iteration 10,100 --
+    step_segment_frac: float = 0.25  # command segments that jump instantly (radio stick)
+    stop_segment_frac: float = 0.15  # fast robots whose stick is released to zero
+    stick_noise: float = 0.05  # radio jitter on the observed command, m/s and rad/s
+    gyro_noise: float = 0.05  # rad/s; was 0.2. A BMI088 datasheet gives about 0.002 at 32 Hz
+    w_stopping_speed: float = -1.0  # m/s still moving while the command is zero
+    # Grass (Singh et al. arXiv 2504.13619 for softness; Stinton via Pytka 2019 for drag).
+    soft_ground: bool = True
+    soft_time_const: tuple[float, float] = (0.02, 0.08)  # s; 0.02 is the model's stiff default
+    grass_drag: bool = True
+    grass_crr: tuple[float, float] = (0.02, 0.12)
+    grass_hard_frac: float = 0.35  # episodes with no rolling drag
+    stand_still_scale: float = 15.0  # was 3: pose held under payload at zero command
+    # Speed rewards score against the real target once the robot is this fast (run 18).
+    speed_ref_target_ramp: tuple[float, float] | None = (4.5, 5.5)
 
     alive_bonus: bool = True
     w_alive: float = 0.5
