@@ -128,7 +128,7 @@ if prev:
 
 # ---- randomised high-speed and 10 cm kerb tests (run 16), every 400 iterations ----
 robust_ok = False
-if it % 400 == 0:
+if it % int(os.environ.get("XT_ROBUST_EVERY", "400")) == 0:
     _rp = subprocess.run([PY, "scripts/robust_probe.py", EVAL_CK, str(it), run], capture_output=True, text=True, cwd=REPO)
     _rl = [l for l in _rp.stdout.splitlines() if l.startswith("ROBUST")]
     print(_rl[-1] if _rl else "ROBUST err " + (_rp.stdout + _rp.stderr)[-300:])
@@ -137,7 +137,8 @@ if it % 400 == 0:
             f.write(f"\n> {it}: {_rl[-1]}\n")
         _m = re.search(r"highspeed (\d+)/\d+ kerb (\d+)/\d+", _rl[-1])
         robust_ok = bool(_m) and int(_m.group(1)) == 0 and int(_m.group(2)) == 0
-    # ---- top-speed gait (run 18): cruise speed, landing position, left-right stance, motor limits ----
+# ---- top-speed gait (run 18): cruise speed, landing position, left-right stance, motor limits ----
+if it % int(os.environ.get("XT_GAIT_EVERY", "400")) == 0:
     _gp = subprocess.run([PY, "scripts/gait_probe.py", EVAL_CK, str(it), run], capture_output=True, text=True, cwd=REPO)
     _gl = [l for l in _gp.stdout.splitlines() if l.startswith("GAIT")]
     print(_gl[-1] if _gl else "GAIT err " + (_gp.stdout + _gp.stderr)[-300:])

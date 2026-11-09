@@ -67,6 +67,14 @@ LAYOUT = {
         "Sideways drift in those worlds over 12 s (m)": ["Multiline", [r"Robust/drift_highspeed$"]],
         "Worst body tilt (deg; 70 = fall)": ["Multiline", [r"Robust/max_tilt_deg$"]],
     },
+    "7. Gait": {
+        "Speed above rolling (dense speed reward)": ["Multiline", [r"Episode_Reward/speed_beyond_rolling$"]],
+        "Leg strokes: stride air time / diagonal stroke / stance push": [
+            "Multiline", [r"Episode_Reward/stride_air_time$", r"Episode_Reward/diagonal_stroke$",
+                          r"Episode_Reward/stance_leg_push$"]],
+        "Coordinated stroke (thigh + knee sweep the hub back flat)": [
+            "Multiline", [r"Episode_Reward/coordinated_stroke$"]],
+    },
     "8. Top-speed gait, official simulator (scripts/gait_probe.py)": {
         "Cruise speed at a 7 m/s command, 0 and 10 kg (m/s)": [
             "Multiline", [r"Gait/cruise_speed_0kg$", r"Gait/cruise_speed_10kg$"]],
@@ -80,14 +88,8 @@ LAYOUT = {
             "Multiline", [r"Gait/torque_limited_pct_front_thigh$", r"Gait/torque_limited_pct_rear_thigh$",
                           r"Gait/torque_limited_pct_front_calf$", r"Gait/torque_limited_pct_rear_calf$"]],
         "All four wheels in the air (%)": ["Multiline", [r"Gait/no_wheel_down_pct$"]],
-    },
-    "7. Gait": {
-        "Speed above rolling (dense speed reward)": ["Multiline", [r"Episode_Reward/speed_beyond_rolling$"]],
-        "Leg strokes: stride air time / diagonal stroke / stance push": [
-            "Multiline", [r"Episode_Reward/stride_air_time$", r"Episode_Reward/diagonal_stroke$",
-                          r"Episode_Reward/stance_leg_push$"]],
-        "Coordinated stroke (thigh + knee sweep the hub back flat)": [
-            "Multiline", [r"Episode_Reward/coordinated_stroke$"]],
+        "Run 18 penalties in training (closer to 0 is better)": [
+            "Multiline", [r"Episode_Reward/landing_window$", r"Episode_Reward/stance_balance$"]],
     },
 }
 

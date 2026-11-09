@@ -53,6 +53,16 @@ register_mjlab_task(
     runner_cls=Dhav1wVelocityRunner,
 )
 
+from .speed_only_env_cfg import dhav1w_speed_only_env_cfg
+
+register_mjlab_task(
+    task_id="xTerra-Mjlab-Velocity-HighSpeed-Dhav1w-TwoFold-SpeedOnly",
+    env_cfg=dhav1w_speed_only_env_cfg(),
+    play_env_cfg=dhav1w_speed_only_env_cfg(play=True),
+    rl_cfg=dhav1w_skate_ppo_runner_cfg(),
+    runner_cls=Dhav1wVelocityRunner,
+)
+
 from .atros_rl_cfg import dhav1w_atros_runner_cfg, dhav1w_atros_e2_runner_cfg
 from .e2_env_cfg import dhav1w_e2_env_cfg
 

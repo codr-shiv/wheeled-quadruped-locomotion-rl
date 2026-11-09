@@ -114,6 +114,8 @@ class TwoFoldCurriculumCfg:
     # Turn lane (0 here; the skate task sets it): pure lateral or pure yaw
     # targets for this share of moving envs, counted in the y / yaw gates.
     turn_frac: float = 0.0
+    # Run 19 speed-only task: every target is straight ahead in this band. None = normal lanes.
+    speed_only_vx: tuple[float, float] | None = None
     yaw_delay_s: tuple[float, float] = (1.0, 3.0)
     # Speed-dependent yaw cap: |w| <= max(floor, a_lat / |vx|). Quasi-static
     # rollover with the +14 cm payload: g * 0.198 m half-track / ~0.55 m COM

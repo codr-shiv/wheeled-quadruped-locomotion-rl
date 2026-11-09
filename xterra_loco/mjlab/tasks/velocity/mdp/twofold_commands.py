@@ -157,6 +157,10 @@ class TwoFoldVelocityCommand(XTerraVelocityCommand):
             self.is_probe_env[ids] = False
             self.is_lowspeed_env[ids] = False
             self.is_atcap_env[ids] = False
+        if tf.speed_only_vx is not None:  # run 19: straight-line speed test, every env
+            lo, hi = tf.speed_only_vx
+            tgt[:, 0] = lo + (hi - lo) * torch.rand(n, device=dev)
+            tgt[:, 1:] = 0.0
         self.target[env_ids] = tgt
         self.is_dash[env_ids] = dash
 
