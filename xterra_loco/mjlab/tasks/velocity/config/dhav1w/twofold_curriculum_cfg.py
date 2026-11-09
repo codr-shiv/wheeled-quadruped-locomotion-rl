@@ -521,6 +521,26 @@ class SkateCfg:
     heading_hold_ramp: tuple[float, float] = (2.0, 3.0)
     heading_hold_clip: float = 0.5  # rad
 
+    # ---- run 18: spread the work across all four legs (from iteration 10,100's gait) --
+    # Wheels landing outside these windows pay per landing, above 4.5-5.5 m/s commands.
+    # Hub x relative to the hip: front wheels land 19-27 cm ahead today, rear wheels at
+    # or behind the hip. A physics-only gait search gained from a 3-5 cm shift and
+    # collapsed at 8-10 cm, so the windows ask for about that much.
+    landing_window: bool = True
+    w_landing_window: float = -2.0
+    landing_front_max: float = 0.15  # m ahead of the hip
+    landing_rear_min: float = 0.05  # m ahead of the hip
+    landing_min_air_s: float = 0.04
+    landing_ramp: tuple[float, float] = (4.5, 5.5)
+    # Left-right difference in ground time (FL-FR, RL-RR) on straight fast commands.
+    stance_balance: bool = True
+    w_stance_balance: float = -2.0
+    stance_balance_tau_s: float = 1.0
+    stance_balance_ramp: tuple[float, float] = (4.5, 5.5)
+    # Speed rewards score against the real target, not the leashed command, once the
+    # measured speed is in this band. None = always the shown command.
+    speed_ref_target_ramp: tuple[float, float] | None = (4.5, 5.5)
+
     alive_bonus: bool = True
     w_alive: float = 0.5
 

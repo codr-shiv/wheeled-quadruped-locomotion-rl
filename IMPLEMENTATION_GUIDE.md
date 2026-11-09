@@ -1,6 +1,6 @@
 # DHAV-Hy High-Speed Locomotion: Implementation Guide
 
-**Branch:** `test/2_fold/skater` · **Team:** 8914 · **Written:** 8 November 2026 · **Updated for run 14**
+**Branch:** `test/knee_method` · **Team:** 8914 · **Written:** 8 November 2026 · **Updated for run 18**
 
 This guide is kept up to date as training moves on. Rebuild the PDF from the Markdown source with `scripts/build_guide_pdf.sh`.
 
@@ -777,6 +777,109 @@ Two things were still holding the stroke back:
 
 - **Setup:** resumed from run 13's iteration 9,900, to 13,000.
 - **Judged against run 13 at 9,900:** max 5.57 m/s (5.61 at 10,000), commands 1–5 m/s: 0.94, 2.01, 2.78, 3.95, 4.75, sideways +0.47 / −0.49, turning +0.25 / −0.30.
+- **Result:** iteration 10,100 reached 5.78 m/s in xTerra's evaluator with much better turning at high rates, but fell twice on stairs (100 runs in total). It is the submission on `main` (commit `ad9784b`).
+
+### Run 15: stairs, more thrust, left-right symmetry
+
+**Stairs.** Earlier runs never trained on stairs: the terrains were flat, rough, slopes, 10 cm obstacles and drops. That is why stair runs fell. Run 15 adds an ascending-stairs column (steps from 3 to 12 cm, about 12 % of the robots). Commands on that column are limited to −1 to 1.5 m/s forward and ±0.5 m/s sideways, because the policy cannot see the steps and has to feel them. The stairs column is excluded from the speed gates, so it cannot hold the speed cap back.
+
+**More thrust.** `coordinated_stroke` weight 5 → 7, with rear legs counting 1.5 times (their thighs were doing less work). `stride_air_time` now fades out between 4.5 and 5.5 m/s commands, so that above that speed flight no longer earns anything and wheels are pushed to stay on the ground.
+
+**Left-right symmetry.** A small *mirror loss* (coefficient 0.02): the policy is asked to act as the left-right mirror of itself when given a mirrored input, so the gait stops favouring one side. That targets drift and uneven turning. Full mirror *data augmentation* is deliberately not used: it collapsed a warm-started run on `main` (84 % falls), because it assumes the policy is already nearly symmetric.
+
+**The 10 cm obstacle requirement.** The problem statement asks for stable high speed on flat and uneven ground with obstacles up to about 10 cm. A 10 cm obstacle is taller than the 8.6 cm wheel radius, so a wheel cannot roll over it and the leg must lift. xTerra's evaluator has no obstacle test, so we built one: a row of 10 cm kerbs every 6 m across the path, at commands from 1 to 5.5 m/s.
+
+| 10 cm kerbs | Iteration 10,100 (on `main`) | Iteration 9,900 |
+|---|---|---|
+| No payload | 0 falls in 5 | 0 falls in 5 |
+| 12 kg, COM +7/−7/+14 cm, friction 0.6 | 0 falls in 5 | 2 falls in 5 (2 and 4 m/s) |
+
+The worst body tilt for 10,100 was about 30°, against the 70° fall limit. There was no push during the crossings, so this is evidence and not proof.
+
+**Training cost of the stairs.** Adding the stairs column dropped training from about 15,800 to 6,650 steps per second, because stairs are built from many box shapes, and GPU memory rose to 15.2 of 16 GB. An iteration now takes about 14 s instead of 6 s.
+
+**Viewing without touching the submission.** `scripts/view_best.sh` now runs its own simulator copy in `scripts/dev/` (raw LSTM checkpoints, keyboard, wheel friction, payload COM offsets). The official `scripts/sim2sim_mujoco_dhav1w.py` and `scripts/_scene_load.py` stay identical to `main`.
+
+**Charts after a resume.** Speed and motor charts have one point per checked checkpoint, so a new run shows nothing until it has two. Earlier values are copied into a new run's `_speedprobe` and `_motorprobe` folders so that the curves are continuous.
+
+**Run 15 outcome.** Stairs were removed after 200 iterations (run 15b kept the thrust and mirror changes without them), because the rules name about 10 cm obstacles and stairs cut training speed by more than half.
+
+### Run 16: the overnight plan
+
+**What limits speed now (iteration 10,500, 7 m/s command).** Average tangential force from all wheels together is about 27 N. The wheels on the ground spin at 34–37 rad/s, where the motors still give 2.4–3.6 N·m (28–41 N each), but no wheel touches the ground for 51 % of the time, and each wheel is down only 13–25 % of the time. Top speed is set by thrust *time*, not by the motors alone. The knees are at 105–108 % of their no-load speed, so faster strokes have to come from the thighs.
+
+**What recent papers say (2024 onward).**
+
+| Paper | Key point | Use here |
+|---|---|---|
+| Tao et al. 2026, arXiv 2609.13289 (quadruped sprinting, 11.65 m/s outdoors) | Adaptive command scheduling, with next command within ±1 m/s of the current speed, beat uniform sampling (12.4 vs 11.0 m/s in sim) and fixed-acceleration schedules (collapsed). A second training stage adds regularisation at high speed. Too much randomisation limits the top speed | Leash share 75 % → 90 %. Low friction end 0.15 → 0.25. Hip-mirror penalty from their stage 2 |
+| Mittal et al. 2024, arXiv 2403.04359 (symmetry) | Data augmentation gave the most symmetric policies; a mirror loss alone is weaker, and its weight is task-dependent | Kept the mirror loss, since augmentation collapsed a resumed run on `main` |
+| Chane-Sane et al. 2024, arXiv 2403.18765 (CaT) | Constraints as stochastic terminations gave near-zero joint-limit violations | Not used yet: needs changes inside PPO. A candidate if the knee limits stay a problem |
+| Lee et al. 2024, arXiv 2405.01792 / Science Robotics | Wheeled-legged ANYmal: 5.0 m/s on flat ground, on a 6.3 m/s hardware limit | Context: our 5.78 m/s in simulation is already beyond that reported speed |
+| Sun et al. 2025, arXiv 2510.09980 (ATRos) | Wheeled-legged energy-efficient locomotion with a learned state predictor | Idea for later: an estimator for body speed |
+| Wang et al. 2026, arXiv 2603.18408 (quadruped skating) | Passive wheels; wheel toe angle gives thrust through side friction | Not applicable: our wheels have no steering joint |
+
+**Changes in run 16.** Resumed from run 14's iteration 10,500, to 15,500 (about 8–10 hours), with run 15's changes (`coordinated_stroke` 7.0, rear legs ×1.5, airtime fading above 4.5–5.5 m/s, mirror loss 0.02), no stairs, and:
+
+- **Hip mirror** (`abad_mirror`, weight −2): on fast straight runs the left and right hip angles should mirror each other. At 7 m/s the rear hips sat at −0.23 and +0.09 rad.
+- **Leash share 75 % → 90 %.**
+- **Friction low end 0.15 → 0.25.** A football field is not ice, and very slippery worlds cost top speed.
+
+**Automatic tests.** `scripts/overnight_watch.sh` runs by itself, independent of any Claude session. Every 200 iterations it runs the speed, motor, sideways and turning checks. Every 400 iterations it also runs `scripts/robust_probe.py`: 12 fixed randomised worlds at 5.5 and 6.5 m/s (10–12 kg, COM offsets, friction 0.3–1.2, 250 N push) and 10 cm kerbs at 2, 4 and 5.5 m/s with a 12 kg offset payload. Results go to `analysis/overnight_log.md` and TensorBoard section 6. A checkpoint is saved to `best_balanced/` only if it passes those tests with no falls. Before this, randomisation was always on in training, but the regular checks measured only the undisturbed robot.
+
+Baseline for comparison, iteration 10,100 on `main`: 0 falls of 12 randomised runs, 0 falls of 3 kerb runs, 17 m mean sideways drift, worst tilt 28°.
+
+**Run 16 outcome (stopped at 14,040).** Top speed stayed at 5.36–5.63 m/s from 10,800 on, below the 5.74 it started from. The extra stroke rewards raised wheel-down time (no wheel down fell from 51 % to 29 % of the time, and forward force from 27 to 34 N), but speed did not follow, so more contact on its own was not the answer. The mirror loss and hip-mirror penalty brought no measurable drift gain. Kerb falls appeared in 5 of 9 tests. Accuracy improved.
+
+### Run 17: a high-speed stage from the fastest checkpoint
+
+**Start point.** Tested with xTerra's evaluator at commands up to 7 m/s: iteration 10,500 reached 5.83 m/s (12,800: 5.55; 11,400: 5.71). So run 17 resumes from 10,500.
+
+**Changes** (all effects are limited to high forward commands):
+- **Undoing what did not help:** `coordinated_stroke` back to 5.0, rear legs back to 1×, airtime fade off, mirror loss off, hip mirror off.
+- **Speed limited on hard terrain** (TransCurriculum, arXiv 2603.14156, ties speed, terrain and randomisation together). The top command falls with the terrain row: full cap to row 6, falling to 4 m/s by row 15. The flat column keeps the full cap. Before, most of the fleet practised top speed on rough rows it could not reach; average terrain row had climbed to 12.8.
+- **A high-speed stage** (idea from Tao et al. 2026, arXiv 2609.13289, who use a separate stage for high speed). Above 4.5–5.5 m/s commands, `neighbor_swing`, `soft_landing`, `joint_pos_penalty` and `base_height` are eased by 60–80 %.
+- **Stronger pull to go fast:** `speed_beyond_rolling` 2 → 5, and `track_lin_vel_x` doubled above 6.5 m/s commands.
+- Kept from run 16: leash share 90 %, low friction end 0.25, automatic randomised and kerb tests.
+
+Checks now run every 200 iterations to leave more CPU for training, and training runs at about 21,000 steps per second.
+
+**Run 17 outcome (stopped at about 14,400).** The best was 5.81 m/s in xTerra's evaluator at iteration 11,200, level with run 14. At a 7 m/s command speed held better than in run 16, but kerb falls rose to 9 of 21 runs, and the 1 and 3 m/s commands reached only 0.32–0.93 and 2.36–2.71 m/s. We went back to iteration 10,100.
+
+### Why top speed stopped at 5.9 m/s
+
+Runs 15 to 17 changed rewards without gaining speed: the best stayed at 5.83 m/s, from run 14. So before run 18 we measured what iteration 10,100 physically does at a 7 m/s command, in the official simulator, with the first 6 s discarded.
+
+| Measured at a 7 m/s command | Result |
+|---|---|
+| Cruise speed | 5.92 m/s with no payload, 5.66 at 5 kg, 5.36 at 10 kg, 5.23 at 12 kg with the COM 14 cm up |
+| Where the speed comes from | about 3.3 m/s from the wheel rolling on the ground, about 2.6 m/s from the leg sweeping the wheel back |
+| Front legs | wheels land 19 to 27 cm ahead of the hip; front thighs are on their torque-speed limit for 72 to 74 % of stance |
+| Rear legs | wheels land at or just ahead of the hip and finish 22 to 26 cm behind it, so the knee does the pushing: rear calves are on their limit for 41 to 54 % of stance (60 to 89 % with 12 kg), rear thighs for 0 to 2 % |
+| Left-right balance | stance is 91 ms FL and 106 ms RR, but 60 ms FR and 40 ms RL. One diagonal does most of the work |
+| Stride | about 3.2 Hz, with the calves at 104 to 106 % of their no-load speed during the leg's return |
+| Payload | each kilogram costs about 0.056 m/s and lowers the body about 5 mm (0.43 m with no payload, 0.37 m at 12 kg) |
+
+**Why 9 m/s does not apply.** Adding the wheel's 3.44 m/s to the sweep a thigh gives at its no-load speed comes to around 9 m/s, but a motor at its no-load speed has no torque left. At 10 rad/s a thigh has about 20 N·m, and carrying 240 N with the wheel 19 cm ahead of the hip needs about 45 N·m. The README says leg limits rarely bind; above 5 m/s they do.
+
+**Why more thrust rewards did not help.** At a steady speed the average forward force is zero, so more force on its own does not raise the speed. Run 16 raised wheel-down time and force without any speed gain. What has to grow is how fast the leg can sweep while it also carries the body.
+
+**The leash flattened the speed reward.** The leash keeps the shown command at most 1 m/s above the measured speed. With a target more than 1 m/s away, the tracking error stays at 1 m/s however fast the robot goes. From 5.5 to 6.2 m/s at a 7.2 m/s target, the tracking terms pay 0.55 reward per m/s, against 3.35 without the leash. Raising the leash share to 90 % in run 16 made this worse, so it stays at 75 %.
+
+**A physics-only gait search.** With no RL and the real motor curves and PD gains, a search over periodic joint-target gaits reached 5.76 m/s in the official simulator, held for 6 s. Moving the strokes 3 to 5 cm toward the hips gave 5.75 m/s against 5.63 for the same search time; moving them 8 to 10 cm gave about 5.0. Nothing tested so far has held 6 m/s, so 6+ m/s is an estimate and not a demonstrated result. A short-horizon predictive controller was also tried, and it only found plain rolling at 3.4 m/s.
+
+### Run 18: spread the work across all four legs
+
+- **Setup:** resumed from iteration 10,100 (run 14) on branch `test/knee_method`, for 1,100 iterations (about 2 hours). None of the run 15 to 17 reward changes are in this code.
+- **`landing_window`** (new, weight −2): above 4.5–5.5 m/s commands, each real landing pays the distance a wheel lands outside its window. Front wheels should land at most 15 cm ahead of the hip, rear wheels at least 5 cm ahead of it.
+- **`stance_balance`** (new, weight −2): on straight commands above 4.5–5.5 m/s, pays the left-right difference in ground time, for the front pair and the rear pair. Ground time is filtered over 1 s.
+- **Speed rewards use the real target.** Once the robot is above 4.5–5.5 m/s and the target is above the shown command, `low_speed_linear` and `speed_beyond_rolling` score against the target. The policy still sees the leashed command, and the launch from standing is unchanged.
+- **New test:** `scripts/gait_probe.py` measures cruise speed at 0 and 10 kg, landing position, stance time per leg and motor limits in the official simulator, every 400 iterations (TensorBoard section 8).
+- **Physics, observations and actions are unchanged.**
+- **Pass at the end of the run:** at least 6.05 m/s cruise with no payload, at least 0.9 and 2.75 m/s at 1 and 3 m/s commands, and 0 kerb and 0 randomised falls.
+- **Next if it passes:** train top speed mostly at 8 to 12 kg (target: at least 5.8 m/s at 10 kg), then the knee-limit method. **If it fails:** a fading action prior built by mirroring the stronger diagonal (APEX, arXiv 2505.10022).
+
+Baseline for comparison, iteration 10,100: cruise 5.92 m/s (5.36 at 10 kg), commands 1 to 7 m/s reach 0.90, 1.93, 2.84, 3.90, 4.69, 5.55, 5.68 in the speed check, 0 falls of 12 randomised runs, 0 falls of 3 kerb runs.
 
 ### Lessons learned
 
@@ -786,6 +889,7 @@ Two things were still holding the stroke back:
 4. **A reward with no gradient teaches nothing.** A narrow kernel that gives about 0 for "far off" makes a skill impossible to discover (sideways and turning).
 5. **Measure, don't trust the training reward.** The reward's meaning changes every time we change the reward function. Measured speed in a separate simulator is the honest yardstick.
 6. **Resume, don't warm-start, when the curriculum is advanced.** A warm start copies the network but resets the curriculum, costing about 1,000 iterations.
+7. **Measure the gait before tuning rewards.** Runs 15 to 17 changed rewards and gained no speed; measuring landing position and motor limits showed why.
 
 ---
 

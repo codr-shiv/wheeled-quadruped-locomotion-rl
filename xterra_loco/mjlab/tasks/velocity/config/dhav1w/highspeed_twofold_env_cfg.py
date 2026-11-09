@@ -416,7 +416,7 @@ def apply_skate(cfg: ManagerBasedRlEnvCfg, sk: SkateCfg, fx: CommonFixesCfg) -> 
         R["speed_beyond_rolling"] = RewardTermCfg(
             func=skr.speed_beyond_rolling,
             weight=sk.w_speed_beyond_rolling,
-            params={"command_name": "twist", "v_roll": sk.v_roll},
+            params={"command_name": "twist", "v_roll": sk.v_roll, "target_ramp": sk.speed_ref_target_ramp},
         )
     if sk.lateral_yaw:
         if "track_lin_vel_y" in R:
@@ -452,7 +452,8 @@ def apply_skate(cfg: ManagerBasedRlEnvCfg, sk: SkateCfg, fx: CommonFixesCfg) -> 
             func=skr.low_speed_linear,
             weight=sk.w_low_speed_linear,
             params={"command_name": "twist", "scale": sk.low_speed_linear_scale,
-                    "max_cmd": sk.low_speed_linear_max_cmd, "scale_k": sk.low_speed_linear_scale_k},
+                    "max_cmd": sk.low_speed_linear_max_cmd, "scale_k": sk.low_speed_linear_scale_k,
+                    "target_ramp": sk.speed_ref_target_ramp},
         )
     if sk.joint_stop:
         R["joint_stop_proximity"] = RewardTermCfg(
@@ -481,6 +482,21 @@ def apply_skate(cfg: ManagerBasedRlEnvCfg, sk: SkateCfg, fx: CommonFixesCfg) -> 
             func=skr.straight_line_bias,
             weight=sk.w_straight_bias,
             params={"command_name": "twist", "tau_s": sk.straight_bias_tau_s, "ramp": sk.straight_bias_ramp},
+        )
+    if sk.landing_window:
+        R["landing_window"] = RewardTermCfg(
+            func=skr.landing_window,
+            weight=sk.w_landing_window,
+            params={"sensor_name": contact, "asset_cfg": axles, "command_name": "twist",
+                    "front_max": sk.landing_front_max, "rear_min": sk.landing_rear_min,
+                    "min_air_s": sk.landing_min_air_s, "ramp": sk.landing_ramp},
+        )
+    if sk.stance_balance:
+        R["stance_balance"] = RewardTermCfg(
+            func=skr.stance_balance,
+            weight=sk.w_stance_balance,
+            params={"sensor_name": contact, "command_name": "twist",
+                    "tau_s": sk.stance_balance_tau_s, "ramp": sk.stance_balance_ramp},
         )
     if sk.heading_hold:
         R["heading_hold"] = RewardTermCfg(

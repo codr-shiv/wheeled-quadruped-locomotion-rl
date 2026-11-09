@@ -586,11 +586,41 @@ def stance_width(
     return (near + far).sum(dim=1)
 
 
+def _speed_reference(
+    env: "ManagerBasedRlEnv",
+    command_name: str,
+    target_ramp: tuple[float, float] | None,
+    asset_cfg: SceneEntityCfg,
+) -> torch.Tensor:
+    """The command a speed reward should score against. [B, 3]
+
+    Run 18. The leash holds the shown command at most 1 m/s above the measured
+    speed, so a robot chasing a far target keeps the same 1 m/s error however fast
+    it goes: from 5.5 to 6.2 m/s at a 7.2 m/s target, the tracking terms paid 0.55
+    reward per m/s, against 3.35 for an unleashed command. Once the robot is past
+    ``target_ramp`` this blends the reference from the shown command to the real
+    target, only while the target is above the command. The policy still sees the
+    leashed command, and the launch from standing keeps scoring against it.
+    """
+    cmd = env.command_manager.get_command(command_name)
+    target = getattr(env.command_manager.get_term(command_name), "target", None) if target_ramp is not None else None
+    if target is None:
+        return cmd
+    asset: Entity = env.scene[asset_cfg.name]
+    vx = asset.data.root_link_lin_vel_b[:, 0]
+    blend = torch.clamp((vx - target_ramp[0]) / max(target_ramp[1] - target_ramp[0], 1e-6), min=0.0, max=1.0)
+    held = (target[:, 0] > cmd[:, 0]) & (cmd[:, 0] > 0.0)
+    out = cmd.clone()
+    out[:, 0] = torch.where(held, cmd[:, 0] + blend * (target[:, 0] - cmd[:, 0]), cmd[:, 0])
+    return out
+
+
 def speed_beyond_rolling(
     env: "ManagerBasedRlEnv",
     command_name: str,
     v_roll: float = 3.2,
     asset_cfg: SceneEntityCfg = SceneEntityCfg("robot"),
+    target_ramp: tuple[float, float] | None = None,
 ) -> torch.Tensor:
     """Dense credit for every m/s gained above rolling speed, up to the command.
 
@@ -603,7 +633,7 @@ def speed_beyond_rolling(
     """
     asset: Entity = env.scene[asset_cfg.name]
     vx = asset.data.root_link_lin_vel_b[:, 0]
-    cmd = env.command_manager.get_command(command_name)[:, 0]
+    cmd = _speed_reference(env, command_name, target_ramp, asset_cfg)[:, 0]
     span = (cmd - v_roll).clamp(min=1e-3)
     r = torch.clamp((vx - v_roll) / span, min=0.0, max=1.0)
     return torch.where(cmd > v_roll + 0.2, r, torch.zeros_like(r))
@@ -642,6 +672,7 @@ def low_speed_linear(
     max_cmd: float = 4.0,
     scale_k: float = 0.0,
     asset_cfg: SceneEntityCfg = SceneEntityCfg("robot"),
+    target_ramp: tuple[float, float] | None = None,
 ) -> torch.Tensor:
     """``clamp(1 - |e_xy| / width, 0, 1)`` for command speeds in (min_cmd, max_cmd],
     ``width = max(scale, scale_k * |cmd|)``.
@@ -655,7 +686,7 @@ def low_speed_linear(
     settled ~13 % slow at every command between 1 and 5 m/s.
     """
     asset: Entity = env.scene[asset_cfg.name]
-    cmd = env.command_manager.get_command(command_name)[:, :2]
+    cmd = _speed_reference(env, command_name, target_ramp, asset_cfg)[:, :2]
     e = torch.norm(cmd - asset.data.root_link_lin_vel_b[:, :2], dim=1)
     c = torch.norm(cmd, dim=1)
     on = ((c > min_cmd) & (c <= max_cmd)).float()
@@ -892,3 +923,71 @@ def straight_line_bias(
     straight = ((cmd[:, 1].abs() < 0.1) & (cmd[:, 2].abs() < 0.1)).float()
     gate = torch.clamp((cmd[:, 0] - ramp[0]) / max(ramp[1] - ramp[0], 1e-6), min=0.0, max=1.0)
     return torch.exp(-((st["wz"] / sigma_wz) ** 2) - ((st["vy"] / sigma_vy) ** 2)) * straight * gate
+
+
+# ---- run 18: spread the work across all four legs ---------------------------------
+
+
+def _forward_ramp(env: "ManagerBasedRlEnv", command_name: str, ramp: tuple[float, float]) -> torch.Tensor:
+    c = env.command_manager.get_command(command_name)[:, 0]
+    return torch.clamp((c - ramp[0]) / max(ramp[1] - ramp[0], 1e-6), min=0.0, max=1.0)
+
+
+def landing_window(
+    env: "ManagerBasedRlEnv",
+    sensor_name: str,
+    asset_cfg: SceneEntityCfg,
+    command_name: str,
+    hip_x: tuple[float, float, float, float] = (0.224, 0.224, -0.224, -0.224),
+    front_max: float = 0.15,
+    rear_min: float = 0.05,
+    min_air_s: float = 0.04,
+    ramp: tuple[float, float] = (4.5, 5.5),
+) -> torch.Tensor:
+    """Metres a wheel lands outside its window, ahead of or behind its hip. Use a negative weight.
+
+    Measured on iteration 10,100 at a 7 m/s command: the front wheels land 19-27 cm
+    ahead of the hip, where carrying the body needs about 45 N.m from a thigh that
+    has about 20 N.m left at its stance speed, and the rear wheels land at or just
+    behind the hip, so the knee does the pushing while the rear thighs sit idle.
+    Front wheels past ``front_max`` and rear wheels short of ``rear_min`` (hub x
+    relative to the hip, base frame) pay per landing. Only real landings count
+    (``min_air_s`` airborne first), and only at fast forward commands.
+    """
+    sensor: ContactSensor = env.scene[sensor_name]
+    first = sensor.compute_first_contact(env.step_dt).float()
+    air = sensor.data.last_air_time
+    assert air is not None
+    x = _axle_pos_b(env, asset_cfg)[..., 0] - torch.tensor(hip_x, device=first.device)
+    over = torch.stack(
+        (torch.relu(x[:, 0] - front_max), torch.relu(x[:, 1] - front_max),
+         torch.relu(rear_min - x[:, 2]), torch.relu(rear_min - x[:, 3])), dim=1)
+    return (first * (air >= min_air_s).float() * over).sum(dim=1) / env.step_dt * _forward_ramp(env, command_name, ramp)
+
+
+def stance_balance(
+    env: "ManagerBasedRlEnv",
+    sensor_name: str,
+    command_name: str,
+    tau_s: float = 1.0,
+    ramp: tuple[float, float] = (4.5, 5.5),
+) -> torch.Tensor:
+    """Left-right difference in ground time, front pair plus rear pair. Use a negative weight.
+
+    At a 7 m/s command iteration 10,100 is lopsided: stance is 91 ms FL, 106 ms RR
+    but 60 ms FR, 40 ms RL, so one diagonal does most of the pushing. Ground time
+    per wheel is low-pass filtered over ``tau_s`` (several strides) so that
+    contact chatter and the half-stride offset between the two sides average out.
+    Paid only on straight, fast commands: a turn may load one side.
+    """
+    grounded = (~_airborne(env, sensor_name)).float()
+    st = getattr(env, "_xt_stance_duty", None)
+    if st is None or st.shape[0] != env.num_envs:
+        st = grounded.clone()
+    a = min(env.step_dt / max(tau_s, 1e-6), 1.0)
+    st = torch.where((env.episode_length_buf <= 1).unsqueeze(1), grounded, st + a * (grounded - st))
+    env._xt_stance_duty = st
+    cmd = env.command_manager.get_command(command_name)
+    straight = ((cmd[:, 1].abs() < 0.1) & (cmd[:, 2].abs() < 0.1)).float()
+    diff = (st[:, 0] - st[:, 1]).abs() + (st[:, 2] - st[:, 3]).abs()
+    return diff * straight * _forward_ramp(env, command_name, ramp)
