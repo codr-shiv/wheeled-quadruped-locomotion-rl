@@ -948,6 +948,21 @@ Nothing so far has shown that 6 m/s is reachable, so run 19 tests that directly 
 - **How sure this is:** strong evidence, not proof of a hard limit. Action noise fell from 0.42 to 0.17, so a resumed policy may have been unable to explore a different gait.
 - **Best checkpoint for later use:** iteration 10,400 of `skate_v19_speedonly` (cruise 6.03 m/s, 5.61 at 10 kg, 0 randomised falls of 12, 0 kerb falls of 3). Its low-speed accuracy is poor (1 m/s command reaches 0.59) and sideways motion is lost, so it is a starting point and not a submission.
 
+### Speeds under full randomisation
+
+Both policies were tested at a 7 m/s command for 14 s in 42 worlds (30 flat, 12 uneven), with the first 6 s and 1.5 s after each push left out. Each world drew a payload of 10 to 12 kg, COM offsets up to ±7 cm in x and y and up to +14 cm in z, friction from 0.3 to 1.2, and one 250 N push for 0.1 s in a random direction. Worlds were the same for both.
+
+| Forward speed (m/s) | 10,100 (on `main`) | Run 19, iteration 10,400 |
+|---|---|---|
+| Best | 5.37 | **5.64** |
+| Worst | 4.17 | **5.40** |
+| Average | 5.24 | 5.53 |
+| Middle 80 % of worlds | 5.18 to 5.35 | 5.47 to 5.59 |
+| Falls | 0 of 42 | 0 of 42 |
+| Worst tilt (70° is a fall) | 17° | 19° |
+
+10,100's slowest run (4.17 m/s) was at friction 0.35; its next slowest was 5.07 m/s. These results cover flat and uneven ground only. Kerbs are tested separately, and run 19's checkpoint has poor low-speed accuracy and little sideways motion.
+
 ### What 10 m/s would take
 
 This is an estimate from the motor limits, not a test. Body speed is about the wheel's spin speed plus how fast the leg rotates about the hip and sweeps the wheel back. For 10 m/s:
