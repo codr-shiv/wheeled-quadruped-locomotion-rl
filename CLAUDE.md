@@ -1,23 +1,52 @@
 # CLAUDE.md
 
-Start with `CONTEXT.md`: it is the hand-over from earlier work (rules, user preferences, measured facts, branch map, traps). Then `RETRAINING_PLAYBOOK.md` for the lessons to apply when training from scratch.
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+
+Start with `CONTEXT.md`: it is the hand-over from earlier work (rules, user preferences, measured facts, branch map, traps). Then `RETRAINING_PLAYBOOK.md` for the lessons to apply when training from scratch. `README.md` is the organisers' document (submission contract, robot envelope, leaderboard); `xTerra Robotics.pdf` is the problem statement.
 
 ## Non-negotiable rules
 
 1. Never change the URDF/MJCF files or any physical constraint: masses, inertias, actuator limits and torque curves, PD gains, action scales, joint limits, wheel speed limits.
-2. The actor takes 360-d (6 × 60-d frames, term-major, oldest first) and outputs 16-d (per leg FL, FR, RL, RR: hip, thigh, calf, wheel). Never change the dimensions or their order.
-3. Submissions follow `README.md` section 1 exactly.
-4. Git (`AGENTS.md`): commit only when asked; never push unless the user explicitly asks; identity `team-8914`; technical branch names; private repository only.
+2. The actor takes 360-d (6 × 60-d frames, term-major, oldest first) and outputs 16-d (per leg FL, FR, RL, RR: hip, thigh, calf, wheel). Never change the dimensions or their order. A wrong order raises no error; the policy just behaves like noise.
+3. The policy is blind: the actor sees only what the real robot measures (joint encoders, IMU). Privileged terms go to the critic only.
+4. Submissions follow `README.md` section 1 exactly: `submission/` holds `final.pt` (TorchScript), `final_weights.pt`, `deploy.yaml`, `agent.yaml`, `MODEL_CARD.md`, all from one run, and the architecture code is committed in the same commit as its weights.
+5. Git (`AGENTS.md`): commit only when asked; never push unless the user explicitly asks; identity `team-8914`; technical branch names; private repository only; no personal names or identifiers anywhere.
+6. Never switch branches in this folder while a training or test job runs from it; use a separate `git worktree` with `PYTHONPATH=<worktree>`.
 
 ## Commands
 
+The shell scripts default to `python` on PATH, so pass the conda interpreter as `PY=` on the same line (or `export` it).
+
 ```bash
-PY=/home/robotics/miniconda3/envs/dhav/bin/python
-NUM_ENVS=4096 scripts/train_hs_dhav1w.sh               # organisers' training script (default task on this branch)
-scripts/eval_hs_dhav1w.sh <ckpt_or_final.pt>          # official evaluation
-$PY scripts/eval_battery.py --policy <final.pt> --deploy-cfg <deploy.yaml> --vmax 7.0   # problem-statement battery
+export PY=/home/robotics/miniconda3/envs/dhav/bin/python
+NUM_ENVS=4096 scripts/train_hs_dhav1w.sh                 # train (background nohup; FOREGROUND=1 to watch; extra args pass to scripts/mjlab/train.py)
+scripts/eval_hs_dhav1w.sh <model_N.pt|final.pt>         # official evaluation -> analysis/hs_dhav1w/ (VIEWER=1, TERRAIN=1)
+$PY scripts/eval_battery.py --policy <final.pt> --deploy-cfg <deploy.yaml> --vmax 7.0   # problem-statement battery, 3 time steps
 $PY scripts/robust_suite.py <policy.pt> <iteration> <tb_logdir>                        # drift, stop, launch, grass ...
-$PY scripts/drift_check.py --policy <final.pt> --deploy-cfg <deploy.yaml>             # drift check (port it from test/heading_hold first)
-PYTHONPATH=. $PY -m unittest tests.test_window_rnn tests.test_heading_hold -v          # unit tests (no pytest)
-python scripts/export_final.py --check submission/final.pt
+$PY scripts/export_final.py logs/.../<run>/model_<N>.pt   # write submission/ (stock MLP actor only)
+$PY scripts/export_final.py --check submission/final.pt
+PYTHONPATH=. $PY -m unittest tests.test_window_rnn tests.test_heading_hold -v           # unit tests (stdlib unittest; no pytest)
+PYTHONPATH=. $PY -m unittest tests.test_heading_hold.<TestClass>.<test_method>          # single test
 ```
+
+- `scripts/drift_check.py` is not on this branch yet; port it from `test/heading_hold` before relying on it.
+- Resume a run with `--resume` (keeps optimizer, iteration and curriculum); `--warm_start <ckpt>` copies weights only. The last checkpoint of a run is N−1, so use `MAX_ITER=N+1` to get `model_N.pt`.
+- Runs land in `logs/him_rsl_rl/<experiment>/<run>/` with `params/deploy.yaml`; `logs/` and `analysis/` are git-ignored and shared by all branches in this folder.
+- GPU is one 16 GB RTX A4000: `NUM_ENVS=4096`.
+
+## Architecture
+
+Stack: mjlab (MuJoCo-Warp, GPU-parallel envs) + rsl_rl PPO; evaluation replays policies in plain CPU MuJoCo.
+
+- **Task registration:** `xterra_loco/mjlab/tasks/velocity/config/dhav1w/__init__.py` registers `xTerra-Mjlab-Velocity-HighSpeed-Dhav1w-Phase1` (the default `TASK` of the train script) from an env config, a PPO config and a runner class. New tasks are added here.
+- **Env config:** `phase1_highspeed_env_cfg.py` builds on `phase1_env_cfg.py` / `env_cfgs.py` and wires observations, rewards, commands, the per-env speed curriculum (`speed_levels`), terrain and domain randomization. Term implementations live in `tasks/velocity/mdp/` (`rewards.py`, `observations.py`, `commands.py`, `curriculums.py`, `terminations.py`, `domain_randomization.py`).
+- **Runner / network:** `xterra_loco/mjlab/rl/runner.py` (`XTerraOnPolicyRunner`) wraps the mjlab runner: warm start, curriculum state saved in checkpoints (env attributes named `_xt_speed*`), and the deploy-contract assertion. `rl_cfg.py` picks the actor; it is a plain MLP on this branch. `rl/window_rnn.py` (LSTM over the 6 frames) and `rl/heading_hold.py` (deploy-time PI heading correction) exist but are not wired in; see `test/sub1_robust` and `test/heading_hold`.
+- **Deploy contract:** `xterra_loco/deploy/mjlab_writer.py` writes `deploy.yaml` next to every checkpoint (joint order, action scales and kinds, PD gains, clips, obs layout, `history_layout`, velocity limits). The evaluator reads only this file plus `final.pt`, so any change to obs or action structure must stay described there. Check its velocity limits before any submission.
+- **Evaluation side:** `scripts/eval_hs_dhav1w.sh` → `eval_policy_dhav1w.py` (command sweep) → `sim2sim_mujoco_dhav1w.py` (single-rollout MuJoCo driver; its module docstring is the authoritative obs/action wire format) with `scripts/_*.py` helpers (actuator torque–speed model, scene building, contacts, analytics). `scripts/dev/` is our simulator copy with payload COM shift and grass, used by `robust_suite.py`.
+- **Export:** `scripts/export_final.py` is the organisers' stock version and only exports the MLP actor; the LSTM / `--heading-hold` version is on `test/heading_hold`. Export with the checkpoint's own `params/deploy_model_N.yaml`.
+
+## Before any submission push
+
+1. `$PY scripts/export_final.py --check submission/final.pt`
+2. `scripts/eval_hs_dhav1w.sh submission/final.pt` (ideally in a clean checkout of that exact commit)
+3. Full `scripts/eval_battery.py` at all three time steps, including stairs and sideways commands (the leaderboard counts any fall or self-collision).
