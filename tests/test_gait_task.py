@@ -98,6 +98,19 @@ class ConfigTest(unittest.TestCase):
         self.assertIn("push_impulse", c.events)
         self.assertNotIn("ground_rolling_drag", c.events)
 
+    def test_decimation_two_at_50_hz(self):
+        c = built()
+        self.assertEqual(c.decimation, 2)
+        self.assertAlmostEqual(c.sim.mujoco.timestep, 0.01)
+        self.assertAlmostEqual(c.decimation * c.sim.mujoco.timestep, 0.02)
+        for s in c.scene.sensors:
+            if getattr(s, "history_length", 0):
+                self.assertEqual(s.history_length, 2, s.name)  # one policy step of substeps
+        from xterra_loco.mjlab.tasks.velocity.config.dhav1w.gait_cfg import SimCfg
+
+        with self.assertRaises(ValueError):
+            dhav1w_gait_env_cfg(g=replace(GaitCfg(), sim=SimCfg(decimation=2, sim_dt=0.005)))
+
     def test_ppo(self):
         rl = dhav1w_gait_ppo_runner_cfg()
         self.assertEqual(rl.algorithm.entropy_coef, 0.005)

@@ -20,6 +20,8 @@ What it adds, in build order:
    world-frame vector tracking and the yaw rewards gated by |e| (``DriftCfg``).
 5. Real-run randomisation: payload 0-12 kg, gyro noise, stick jitter, soft
    ground; grass drag only when ``RobustCfg.grass_drag`` is set.
+6. Decimation 2 at a 0.01 s physics step (``SimCfg``; the starter code uses 4 at
+   0.005 s), policy still at 50 Hz.
 """
 
 from __future__ import annotations
@@ -65,7 +67,7 @@ from xterra_loco.mjlab.tasks.velocity.mdp.twofold_curriculum import (
 )
 
 from .env_cfgs import AXLE_SITES, VEL_ACTION_TERMS
-from .gait_cfg import GAIT, CurriculumCfg, DriftCfg, GaitCfg, RewardCfg, RobustCfg
+from .gait_cfg import GAIT, CurriculumCfg, DriftCfg, GaitCfg, RewardCfg, RobustCfg, SimCfg
 from .phase1_highspeed_env_cfg import dhav1w_phase1_highspeed_env_cfg
 
 _LEG_BODIES = (r"[FR][LR]_thigh_link", r"[FR][LR]_calf_link", r"[FR][LR]_wheel")
@@ -435,10 +437,25 @@ def _randomisation(cfg: ManagerBasedRlEnvCfg, rb: RobustCfg) -> None:
         )
 
 
+def _sim(cfg: ManagerBasedRlEnvCfg, sc: SimCfg) -> None:
+    """Decimation and physics step, keeping the 50 Hz policy (deploy.yaml records both)."""
+    if abs(sc.decimation * sc.sim_dt - 0.02) > 1e-9:
+        raise ValueError(f"decimation {sc.decimation} x sim_dt {sc.sim_dt} must be the 0.02 s policy period")
+    cfg.decimation = sc.decimation
+    cfg.sim.mujoco.timestep = sc.sim_dt
+    # Contact histories are stored per physics substep and must span one policy step
+    # (soft_landing reads the impact peak from them; env_cfgs.py).
+    cfg.scene.sensors = tuple(
+        dataclasses.replace(s, history_length=sc.decimation) if getattr(s, "history_length", 0) else s
+        for s in cfg.scene.sensors
+    )
+
+
 def dhav1w_gait_env_cfg(play: bool = False, g: GaitCfg | None = None) -> ManagerBasedRlEnvCfg:
     g = resolve(g or GAIT)
     cfg = dhav1w_phase1_highspeed_env_cfg(play=play)
     _fixes(cfg, g.reward, play)
+    _sim(cfg, g.sim)
     _rewards(cfg, g.curriculum, g.reward, g.drift)
     if play:
         return cfg

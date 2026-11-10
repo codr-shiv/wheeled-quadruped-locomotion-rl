@@ -46,7 +46,7 @@ last = blocks[-1] if len(blocks) > 1 else ""
 
 
 def metric(name):
-    m = re.search(rf"{re.escape(name)}:\s*(-?[\d.]+(?:e-?\d+)?)", last)
+    m = re.search(rf"{re.escape(name)}:\s*(-?[\d.]+(?:e-?\d+)?)", last, re.IGNORECASE)
     return float(m.group(1)) if m else float("nan")
 
 

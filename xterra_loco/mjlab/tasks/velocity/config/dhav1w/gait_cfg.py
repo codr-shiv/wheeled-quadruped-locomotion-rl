@@ -16,6 +16,7 @@ Five objects:
 * ``RewardCfg``      reward weights and shapes (PB section 8 rules).
 * ``DriftCfg``       world-frame tracking, the heading hold in the loop, the tight
   straight-line yaw term and symmetry (PB section 6.4-6.5).
+* ``SimCfg``         decimation and physics step (policy at 50 Hz).
 * ``PpoCfg``         the PPO settings that differ from the stock runner.
 
 TensorBoard: ``Curriculum/twofold/*`` (cap_x, rho, speed_unlocked, hi_falls ...),
@@ -327,6 +328,14 @@ class DriftCfg:
 
 
 @dataclass
+class SimCfg:
+    """Physics stepping. The policy runs at 50 Hz (PS): decimation x sim_dt = 0.02 s."""
+
+    decimation: int = 2  # README 6: "Keep decimation at 2 or 4. We use 2." (starter code: 4 at 0.005 s)
+    sim_dt: float = 0.01  # s; the checks also run 0.0005 and 0.005 / 0.01 s (PB 3.2)
+
+
+@dataclass
 class PpoCfg:
     entropy_coef: float = 0.005  # rule 2: start near 0.005, lower it when std climbs
     std_max: float = 2.0  # skate runner cap; with no cap wheel std reached 84
@@ -340,6 +349,7 @@ class GaitCfg:
     robust: RobustCfg = field(default_factory=RobustCfg)
     reward: RewardCfg = field(default_factory=RewardCfg)
     drift: DriftCfg = field(default_factory=DriftCfg)
+    sim: SimCfg = field(default_factory=SimCfg)
     ppo: PpoCfg = field(default_factory=PpoCfg)
 
 
