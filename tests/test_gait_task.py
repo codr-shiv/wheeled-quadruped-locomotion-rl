@@ -73,6 +73,7 @@ class ConfigTest(unittest.TestCase):
                      "coordinated_stroke", "speed_beyond_rolling", "joint_stop_proximity", "calf_overspeed",
                      "self_collision", "body_contact", "wheel_nominal_velocity", "stopping_speed"):
             self.assertIn(name, R)
+        self.assertEqual(R["wheel_nominal_velocity"].params["action_scale"], 5.0)  # the deploy wheel scale
         self.assertEqual(R["track_ang_vel_z"].func.__name__, "track_ang_vel_z_exp_gated")
         self.assertEqual(R["track_ang_vel_z_lin"].func.__name__, "track_ang_vel_z_lin_gated")
         for gone in ("heading_hold", "straight_line_bias", "landing_window", "stance_balance", "thigh_stroke"):

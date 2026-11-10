@@ -345,7 +345,7 @@ def _rewards(cfg: ManagerBasedRlEnvCfg, tf: CurriculumCfg, rw: RewardCfg, dr: Dr
     R["wheel_nominal_velocity"] = T(
         func=skr.wheel_nominal_velocity, weight=rw.w_wheel_nominal,
         params={"command_name": "twist", "sensor_name": _CONTACT, "asset_cfg": axles,
-                "action_term_names": VEL_ACTION_TERMS, "action_scale": DHAV1W_WHEEL_ACTION_SCALE,
+                "action_term_names": VEL_ACTION_TERMS, "action_scale": DHAV1W_WHEEL_ACTION_SCALE[".*_wheel_joint"],
                 "radius": dc.DHAV1W_WHEEL_RADIUS, "wheel_limit": dc.WHEEL_MAX_SPEED,
                 "sigma": rw.wheel_nominal_sigma, "fade": rw.wheel_nominal_fade, "vy_ref": rw.agility_vy_ref},
     )
