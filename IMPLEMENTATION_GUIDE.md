@@ -1360,6 +1360,21 @@ PYGLFW_LIBRARY_VARIANT=x11 $PY scripts/sim2sim_mujoco_dhav1w.py -m xterra_loco/m
 
 ## 16. Submission checklist and open flags
 
+### Heading hold: straight runs without retraining (branch `test/heading_hold`)
+
+**The problem.** On the 10 November leaderboard the policy lost speed because it drifts. The network sees only 0.12 s of data and has no sense of heading. It holds its turn rate near zero, but with a 10 kg payload at 7 m/s it keeps turning about 2.5°/s, ending 46–56° off course after 18 s. The trained turn reward tolerates such a small error (kernel 0.3–0.8 rad/s), so training never removed it.
+
+**The fix.** `submission/final.pt` wraps the unchanged 10,100 network in `HeadingHold` (`xterra_loco/mjlab/rl/heading_hold.py`):
+- It works out the heading from the gyro and gravity frames the network already receives, using the exact Euler heading rate.
+- While no turn is commanded, it adds a small, limited correction to the turn command the network sees (kp 2.0, ki 0.5, ±0.3 rad/s).
+- A commanded turn or a stop resets it, so the driver keeps full control.
+- `export_final.py --heading-hold` builds it. `agent.yaml` has a `heading_hold` block, so a rebuild from weights (`WindowRNNModel.as_jit()`) includes it too.
+
+**Results.** 10 kg went from 56° to 2.7° off course. The worst side-COM case went from 150° to 4.8°, now reaching 100 m in 20.5 s instead of never. The battery passes 137 of 138 gates (130 before). No falls under pushes; speed and commanded turns are unchanged. Full table: `submission/MODEL_CARD.md`.
+
+**Open question.** The wrapper keeps state between calls (the heading estimate). It uses only IMU data the network already gets, but ask the organisers whether a stateful TorchScript policy is acceptable.
+
+
 ### What the submission must contain
 
 The `submission/` folder, all from the same run and checkpoint:

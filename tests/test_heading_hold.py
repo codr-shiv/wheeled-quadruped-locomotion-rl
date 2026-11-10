@@ -96,5 +96,29 @@ class HeadingHoldTest(unittest.TestCase):
         self.assertAlmostEqual(float(out[2, 17]), 0.0, places=6)
 
 
+class RebuildFromConfigTest(unittest.TestCase):
+    """The organisers may rebuild the actor from agent.yaml; as_jit() must then hold heading too."""
+
+    def _model(self, **extra):
+        import copy
+
+        from tensordict import TensorDict
+
+        from xterra_loco.mjlab.rl.window_rnn import WindowRNNModel
+        dist = {"class_name": "GaussianDistribution", "init_std": 1.0, "std_type": "scalar", "std_range": (1e-6, 4.0)}
+        return WindowRNNModel(
+            TensorDict({"actor": torch.zeros(4, 360)}, batch_size=[4]), {"actor": ["actor"]}, "actor", 16,
+            rnn_type="lstm", rnn_hidden_dim=16, hidden_dims=(32,), activation="elu",
+            obs_normalization=False, distribution_cfg=copy.deepcopy(dist), **extra)
+
+    def test_as_jit_wraps_when_configured(self):
+        ts = torch.jit.script(self._model(heading_hold={"kp": 2.0, "ki": 0.5}).as_jit())
+        self.assertTrue(hasattr(ts, "psi"))
+        self.assertEqual(tuple(ts(obs()).shape), (1, 16))
+
+    def test_as_jit_plain_by_default(self):
+        self.assertFalse(isinstance(self._model().as_jit(), HeadingHold))
+
+
 if __name__ == "__main__":
     unittest.main()

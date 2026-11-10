@@ -61,10 +61,10 @@ turning ±0.5 rad/s. The authoritative machine-readable contract is `deploy.yaml
 
 | File | Purpose | SHA256 |
 |---|---|---|
-| `final.pt` | TorchScript actor, iteration 10,100 | `6b3b8e3a72c46613da7fa53c0c80ae7a80d88c80059833338ae5db22660be833` |
+| `final.pt` | TorchScript actor, iteration 10,100, wrapped in the heading hold | `1bb272ede6b390c34fd50014912dc9693036d25053f614f92a6ed907f08b9f56` |
 | `final_weights.pt` | raw training checkpoint, iteration 10,100 | `3f6e3fa194e0ad7b6e687ff4ea760a27a4113ed9494147448decc43a64f741fc` |
 | `deploy.yaml` | action/observation/gain contract | `5bfd2ff952e3995a132ba6ae87f0c8945debfa8af8d436976ae2eb68bda84e28` |
-| `agent.yaml` | runner config, incl. the activation function | `2079d2dd35b87bcce366c440eb39b18fa754cda26931fbb8775c9b817b19b5d0` |
+| `agent.yaml` | runner config, incl. the activation function and the deploy-only `heading_hold` block | `43a3cfa7f5e0e8313246f53965751cbf13799b233a3d1f4cdbb2c01a5102d3b9` |
 
 ## Evaluation
 
@@ -138,13 +138,39 @@ Falls on stairs: forward at 2 m/s, and sideways at +1 m/s.
 
 **Randomised stability at a 5.5 m/s command** (`scripts/sim2sim_mujoco_dhav1w.py`, 12 s, one world each): nominal; 12 kg payload, COM (+7, −7, +14) cm, friction 0.5, 250 N sideways push; 10 kg, COM (−7, +7, +5) cm, friction 1.0, 250 N sideways push; 12 kg, COM (−7, +7, +14) cm, friction 0.5, 250 N sideways push. No falls. Sideways displacement over the 12 s: 11.4 m, 18.6 m, 17.0 m and 18.2 m respectively.
 
+## Heading hold (deploy-time, no retraining)
+
+The actor sees only 0.12 s of IMU and joint data, so it can hold its yaw rate near the command but cannot see its heading. A small yaw-rate bias then adds up over a straight run: with 10 kg at a 7 m/s command the network alone turns about 2.5 deg/s and is 46–56 deg off course after 18 s.
+
+`final.pt` therefore wraps the unchanged iteration-10,100 network in `HeadingHold` (`xterra_loco/mjlab/rl/heading_hold.py`):
+
+- It reads only the actor's own newest gyro and projected-gravity frame and computes the heading rate with the exact Euler relation psi_dot = (q sin(phi) + r cos(phi)) / cos(theta).
+- While no turn is commanded (|wz| < 0.05 rad/s) and a move is commanded (|v_xy| > 0.3 m/s), it adds a PI correction (kp 2.0, ki 0.5, limited to ±0.3 rad/s) to the yaw-rate command the network sees.
+- A commanded turn or a stop resets the reference, so the operator keeps full control.
+- A back-filled history (every episode start) or `reset()` clears its state.
+- Input and output are unchanged: 360 -> 16. The same wrapper is applied when the actor is rebuilt from `agent.yaml`: `WindowRNNModel.as_jit()` reads the `heading_hold` block.
+
+Straight runs at a 7 m/s command (official evaluator, physics step 0.0005 s unless noted):
+
+| Case | Network alone | With heading hold |
+|---|---|---|
+| Unloaded | 3.4° off, 1.3 m sideways at 100 m | 0.8°, 1.0 m, 18.1 s |
+| 10 kg | 56° off, 100 m not reached in 22 s | 2.7°, 1.1 m, 19.8 s |
+| 12 kg, COM +14 cm | 66°, not reached | 1.3°, 1.6 m, 20.2 s |
+| 10 kg, COM 7 cm sideways | 150° (turns round), not reached | 3.7°, 3.3 m, 20.4 s |
+| 10 kg, COM (+7, −7, +14) cm | 150°, not reached | 4.8°, 3.9 m, 20.5 s |
+| 10 kg, physics step 0.01 s | 50°, not reached | 3.3°, 2.8 m, 19.8 s |
+| 2 m/s (10 kg) and 4 m/s commands | 33–62° | under 2°, under 0.5 m |
+
+The problem-statement battery (`scripts/eval_battery.py`, physics steps 0.0005 / 0.005 / 0.01 s) passes 137 of 138 gates, against 130 without the hold. The 3 m/s self-collision is gone and drift in the 40 s dash is 1.0–1.2 m (10.6 m at 0.01 s). The remaining failure is on 10 cm stairs. 250 N pushes at 0, 2 and 7 m/s, with and without 10 kg, cause no falls. Top speed and commanded turns are unchanged.
+
 ## Known limitations
 
 - **Top speed about 5.78 m/s**, against a 7 m/s command. Rolling alone stops at 3.44 m/s; the remainder comes from leg strokes.
-- **Stairs are not climbed, and the policy can fall on them.** 2 of the stair runs fell (forward 2 m/s, sideways +1 m/s); a 2 m/s command reaches 0.19 m/s.
+- **Stairs are not climbed, and the policy can fall on them.** Stairs were never in training. With the heading hold, 1 of the stair runs falls (sideways +1 m/s into the steps); a 2 m/s forward command reaches 0.24 m/s.
 - **Turning is partial:** about 40–80 % of the command up to ±2 rad/s (the trained range is ±0.5 rad/s).
 - **Forward accuracy:** 0.5 and 1 m/s commands run 12 % short; 2 to 4 m/s commands within about 6 %; 4.5 to 6 m/s commands 5–7 % short.
-- **Sideways drift on straight runs** is 11–19 m over 12 s at 5.5 m/s in the tests above. The actor has no heading observation, so it cannot correct accumulated heading.
+- **Heading is held by the deploy-time wrapper, not by the network.** If the network is run without `HeadingHold`, a 10 kg payload makes it turn about 2.5 deg/s at speed. The wrapper keeps state between calls and resets on a back-filled history or `reset()`.
 - **The calf joints exceed their no-load speed** at top speed (about 108 %), and the wheels are at their torque-speed limit there. Expect these to be the first hardware limits met.
 - **Not hardware-validated.** Simulation only. Randomised results are a small sample.
 
