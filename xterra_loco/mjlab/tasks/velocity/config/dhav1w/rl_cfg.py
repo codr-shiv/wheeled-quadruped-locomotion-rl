@@ -185,7 +185,7 @@ def dhav1w_gait_ppo_runner_cfg(ppo=None, symmetry: bool | None = None) -> RslRlO
     ppo = ppo or GAIT.ppo
     symmetry = GAIT.drift.symmetry if symmetry is None else symmetry
     cfg = copy.deepcopy(dhav1w_phase1_ppo_runner_cfg())  # _PPO_CFG is shared: never mutate it
-    cfg.experiment_name = "mjlab/dhav1w/gait"
+    cfg.experiment_name = "mjlab/dhav1w"  # logs/him_rsl_rl/mjlab/dhav1w/<XTERRA_LOG_BUCKET or highspeed>/
     cfg.num_steps_per_env = ppo.num_steps_per_env
     cfg.save_interval = ppo.save_interval
     cfg.actor.distribution_cfg = {**cfg.actor.distribution_cfg, "std_range": (1e-6, ppo.std_max)}

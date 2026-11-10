@@ -116,12 +116,28 @@ def main() -> int:
     ap.add_argument("--check", action="store_true",
                     help="verify an existing final.pt instead of converting")
     ap.add_argument("--out", type=Path, default=Path("submission/final.pt"))
+    ap.add_argument("--lin-vel-x-max", type=float, default=None,
+                    help="forward speed [m/s] to declare in deploy.yaml's "
+                         "twist_command.lin_vel_x (the highest command the full "
+                         "test battery passed at). deploy.yaml is written when "
+                         "training STARTS, so without this it keeps the "
+                         "curriculum's starting box (e.g. +0.5) and the policy is "
+                         "commanded at that speed. Required unless --keep-deploy-range.")
+    ap.add_argument("--heading-hold", action="store_true",
+                    help="wrap the actor in HeadingHold (xterra_loco/mjlab/rl/heading_hold.py): "
+                         "a heading loop on the yaw-rate command while no turn is commanded")
+    ap.add_argument("--keep-deploy-range", action="store_true",
+                    help="copy deploy.yaml's twist_command unchanged")
     a = ap.parse_args()
 
     if a.check:
         return check(a.checkpoint)
     if not a.checkpoint.is_file():
         raise SystemExit(f"[ERROR] no such checkpoint: {a.checkpoint}")
+    if a.lin_vel_x_max is None and not a.keep_deploy_range:
+        raise SystemExit(
+            "[ERROR] pass --lin-vel-x-max <validated m/s> (or --keep-deploy-range). "
+            "deploy.yaml records the curriculum's STARTING forward range.")
 
     ckpt = torch.load(a.checkpoint, map_location="cpu", weights_only=False)
     if not (isinstance(ckpt, dict) and "actor_state_dict" in ckpt):
@@ -137,10 +153,22 @@ def main() -> int:
     net, dims = build_stock_actor(ckpt, activation)
     print(f"[INFO] actor {' -> '.join(map(str, dims))}  {activation}")
 
+    if a.heading_hold:
+        from xterra_loco.mjlab.rl.heading_hold import HeadingHold
+        from xterra_loco.mjlab.tasks.velocity.config.dhav1w.gait_cfg import GAIT
+
+        dc = GAIT.drift  # the same gains the policy trained with (heading hold in the loop)
+        net = HeadingHold(net, kp=dc.hh_kp, ki=dc.hh_ki, limit=dc.hh_limit,
+                          wz_deadband=dc.hh_deadband, min_speed=dc.hh_min_speed).eval()
+        print("[INFO] heading hold on (stateful: resets on a back-filled history or reset())")
+
     ts = torch.jit.script(net)
     obs = torch.randn(4, dims[0])
     with torch.inference_mode():
         err = (ts(obs) - net(obs)).abs().max().item()
+    if a.heading_hold:
+        ts.reset()
+        net.reset()
     if err > 1e-6:
         raise SystemExit(f"[ERROR] scripted output differs by {err:.3e}; aborting")
     print(f"[INFO] scripted output matches eager to {err:.1e}")
@@ -153,8 +181,14 @@ def main() -> int:
     shutil.copy2(a.checkpoint, weights)
     print(f"[INFO] wrote {weights}")
 
+    # A curriculum widens the trained command range, so prefer the deploy.yaml
+    # the runner pinned to THIS checkpoint (params/deploy_<model_N>.yaml).
+    pinned = run_dir / "params" / f"deploy_{a.checkpoint.stem}.yaml"
     for name in ("deploy.yaml", "agent.yaml"):
-        for cand in (run_dir / "params" / name, run_dir / name):
+        cands = (run_dir / "params" / name, run_dir / name)
+        if name == "deploy.yaml":
+            cands = (pinned,) + cands
+        for cand in cands:
             if cand.exists():
                 shutil.copy2(cand, a.out.parent / name)
                 print(f"[INFO] copied {name}")
@@ -162,6 +196,26 @@ def main() -> int:
         else:
             print(f"[WARN] no {name} found next to the checkpoint -- "
                   "we need it to replay your policy")
+    deploy = a.out.parent / "deploy.yaml"
+    if (a.lin_vel_x_max is not None or a.heading_hold) and deploy.exists():
+        import yaml
+        d = yaml.safe_load(deploy.read_text())
+        if a.lin_vel_x_max is not None:
+            tw = d.setdefault("twist_command", {})
+            lo = float((tw.get("lin_vel_x") or [-0.5, 0.5])[0])
+            tw["lin_vel_x"] = [lo, float(a.lin_vel_x_max)]
+            print(f"[INFO] deploy.yaml twist_command.lin_vel_x = {tw['lin_vel_x']}")
+        if a.heading_hold:
+            # The README contract allows hidden state only if deploy.yaml says so.
+            d["policy_state"] = {
+                "stateful": True,
+                "kind": "heading_hold",
+                "detail": "PI heading loop on the yaw-rate command while no turn is commanded "
+                          "(xterra_loco/mjlab/rl/heading_hold.py); IMU data only",
+                "reset": "automatic on a back-filled observation history (episode start), "
+                         "or call reset() on the TorchScript module",
+            }
+        deploy.write_text(yaml.safe_dump(d, sort_keys=False))
     print("\nCommit submission/ and push. Verify with:\n"
           f"  python scripts/export_final.py --check {a.out}")
     return 0

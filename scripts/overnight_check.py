@@ -1,256 +1,258 @@
-"""Check the overnight run at a checkpoint and append a row to analysis/overnight_log.md.
+"""Checks for one checkpoint of a TwoFold-Gait run: append a report row, log to TensorBoard, flag dips.
 
-python overnight_check.py <iteration>
+    XT_RUN=<run name> python scripts/overnight_check.py <iteration>
+
+Environment:
+  XT_RUN          run name (the folder ends with it), required
+  XT_EXP          experiment folder under logs/him_rsl_rl (default mjlab/dhav1w/gait)
+  XT_STAGE_START  iteration the current stage started from (dips are judged against it;
+                  default: the first checked iteration of the run)
+  XT_FULL_EVERY   full checks every N iterations (default 400)
+
+Every checkpoint (CPU only, so the GPU keeps training):
+  health_check   log, checkpoint, two exports (network alone, heading hold) + --check + evaluator
+  speed_probe    speed at 1-7 m/s commands, official evaluator
+  motor_probe    motor speed and torque as % of limits at 6 m/s
+  gait_probe     cruise at 0 and 10 kg, landing, stance per leg, torque limits
+  drift_check    network alone: 2, 4, 7 m/s x (0 kg, 10 kg, 12 kg COM +14 cm, 10 kg COM 7 cm
+                 left / right) x physics steps 0.0005 / 0.01 s; heading from the quaternion;
+                 pass at 5 deg and 5 m at 100 m (PB 3.2)
+  robust_suite   stop from 7 m/s, launches, stick jitter, standing pose under payload
+Every XT_FULL_EVERY iterations, also:
+  robust_probe   randomised high-speed worlds and 10 cm kerbs
+  eval_battery   problem-statement battery at steps 0.0005 / 0.005 / 0.01 s with a forward sweep
+                 through the 2.5-3.5 m/s self-collision band; falls AND self-collision
+  official       eval_policy_dhav1w.py --terrain all (flat, uneven, stairs), sideways and yaw
+                 included; falls
+  drift_check    again on the heading-hold export (the submission candidate)
+
+Writes analysis/checks/<run>/<iteration>/ (exports, CSVs), a row in analysis/checks/<run>/report.md,
+TensorBoard scalars in <run folder>/_checks, the best folders best_measured/, best_balanced/ and
+best_robust/, and prints DIP lines for anything worse than at the stage start.
 """
+
+import csv
 import glob
+import json
 import os
-os.environ.update(OMP_NUM_THREADS="2", MKL_NUM_THREADS="2")
 import re
+import shutil
 import subprocess
 import sys
 import time
 
-import numpy as np
-from tensorboard.backend.event_processing.event_accumulator import EventAccumulator
+os.environ.update(OMP_NUM_THREADS="2", MKL_NUM_THREADS="2")
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-RUN_NAME = os.environ.get("XT_RUN", "skate_v22_robust")
-PY = "/home/robotics/miniconda3/envs/dhav/bin/python"
-HC = os.path.join(REPO, "scripts/health_check.py")
-LOG = os.path.join(REPO, f"logs/him_rsl_rl/mjlab/overnight/{RUN_NAME}.stdout.log")
-OUT = os.path.join(REPO, "analysis/overnight_log.md")
+PY = sys.executable
+RUN = os.environ["XT_RUN"]
+EXP = os.environ.get("XT_EXP", "mjlab/dhav1w/gait")
+FULL_EVERY = int(os.environ.get("XT_FULL_EVERY", "400"))
 it = int(sys.argv[1])
-run = sorted(glob.glob(os.path.join(REPO, f"logs/him_rsl_rl/mjlab/overnight/highspeed/*{RUN_NAME}")))[-1]
-
-# Probes use a TorchScript export: main's evaluator helpers cannot load LSTM model_N.pt.
-import tempfile as _tf
-_x = _tf.mkdtemp(prefix="ckpt_ts_")
-_ex = subprocess.run([PY, "scripts/export_final.py", os.path.join(run, f"model_{it}.pt"), "--out", os.path.join(_x, "final.pt"), "--keep-deploy-range"],
-                     capture_output=True, text=True, cwd=REPO, env={**os.environ, "CUDA_VISIBLE_DEVICES": ""})
-EVAL_CK = os.path.join(_x, "final.pt")
-if not os.path.exists(EVAL_CK):
-    print("EXPORT FAILED", (_ex.stdout + _ex.stderr)[-400:])
-r = subprocess.run([PY, HC, run, LOG, str(it)], capture_output=True, text=True, cwd=REPO)
-# "evaluator load" only says main's helpers cannot load the raw LSTM checkpoint; probes use an export.
-fails = [l for l in r.stdout.splitlines() if l.startswith("FAIL") and "evaluator load" not in l]
-health = "PASS" if not fails else "FAIL"
-
-ev = sorted(glob.glob(os.path.join(run, "events.out*")))[-1]
-ea = EventAccumulator(ev, size_guidance={"scalars": 0})
-ea.Reload()
-have = set(ea.Tags()["scalars"])
+# A resumed run writes a new folder; use the newest one that holds this checkpoint.
+run = [d for d in sorted(glob.glob(os.path.join(REPO, "logs", "him_rsl_rl", EXP, f"*_{RUN}")))
+       if os.path.exists(os.path.join(d, f"model_{it}.pt"))][-1]
+LOG = os.path.join(REPO, "logs", "him_rsl_rl", EXP, f"{RUN}.stdout.log")
+CHK = os.path.join(REPO, "analysis", "checks", RUN)
+OUT = os.path.join(CHK, str(it))
+os.makedirs(OUT, exist_ok=True)
+ENV = {**os.environ, "CUDA_VISIBLE_DEVICES": ""}
+full = it % FULL_EVERY == 0
+M = {}  # measured numbers for this checkpoint (also history.json and TensorBoard)
+lines = []
 
 
-def last(tag, n=20):
-    if tag not in have:
+def sh(args, timeout=3600):
+    t0 = time.time()
+    try:
+        r = subprocess.run([PY, *args], cwd=REPO, capture_output=True, text=True, env=ENV, timeout=timeout)
+        out = r.stdout + r.stderr
+    except subprocess.TimeoutExpired as e:
+        out = f"TIMEOUT after {timeout}s " + str(e.stdout or "")[-300:]
+    M[f"t_{os.path.basename(args[0]).split('.')[0]}"] = round(time.time() - t0)
+    return out
+
+
+def grab(text, prefix):
+    hits = [l for l in text.splitlines() if l.startswith(prefix)]
+    return hits[-1] if hits else f"{prefix} err " + text[-300:].replace("\n", " ")
+
+
+def num(s):
+    try:
+        return float(s)
+    except (TypeError, ValueError):
         return float("nan")
-    v = [s.value for s in ea.Scalars(tag)][-n:]
-    return float(np.nanmean(v)) if v else float("nan")
 
 
-def final(tag):
-    if tag not in have:
-        return float("nan")
-    return float(ea.Scalars(tag)[-1].value)
+# ---- health and exports ---------------------------------------------------------
+h = sh(["scripts/health_check.py", run, LOG, str(it), OUT])
+M["health_fails"] = float(h.count("\nFAIL") + h.startswith("FAIL"))
+lines.append(f"health {'PASS' if 'RESULT PASS' in h else 'FAIL'}" + "".join(
+    f"\n  {l}" for l in h.splitlines() if l.startswith("FAIL") or l.startswith("action std")))
+NET, HH = os.path.join(OUT, "net", "final.pt"), os.path.join(OUT, "hh", "final.pt")
+if not os.path.exists(NET):
+    print("\n".join(lines))
+    sys.exit(1)
+
+# ---- speed, motors, gait ----------------------------------------------------------
+sp = grab(sh(["scripts/speed_probe.py", NET, str(it), run]), "SPEED")
+lines.append(sp)
+m = re.search(r"SPEED top (\S+) median (\S+)", sp)
+M["top_speed"] = num(m.group(1)) if m else float("nan")
+pc = re.search(r"per_cmd (.*)$", sp)
+per = {float(k): float(v) for k, v in (x.split(":") for x in pc.group(1).split())} if pc else {}
+acc = [abs(per[c] - c) / c for c in (1.0, 2.0, 3.0, 4.0, 5.0) if c in per]
+M["accuracy_err"] = sum(acc) / len(acc) if acc else float("nan")  # mean relative speed error at 1-5 m/s
+lines.append(grab(sh(["scripts/motor_probe.py", NET, str(it), run]), "MOTORS"))
+gp = grab(sh(["scripts/gait_probe.py", NET, str(it), run]), "GAIT")
+lines.append(gp)
+m = re.search(r"GAIT cruise (\S+) m/s \(10 kg (\S+)\)", gp)
+M["cruise_0kg"], M["cruise_10kg"] = (num(m.group(1)), num(m.group(2))) if m else (float("nan"),) * 2
 
 
-fell = [s.value for s in ea.Scalars("Episode_Termination/fell_over")][-20:] if "Episode_Termination/fell_over" in have else []
-tout = [s.value for s in ea.Scalars("Episode_Termination/time_out")][-20:] if "Episode_Termination/time_out" in have else []
-fall_frac = sum(fell) / max(sum(fell) + sum(tout), 1e-9) if fell else float("nan")
+# ---- drift ---------------------------------------------------------------------------
+def drift(policy, tag, deploy):
+    csv_path = os.path.join(OUT, f"drift_{tag}.csv")
+    txt = sh(["scripts/drift_check.py", "--policy", policy, "--deploy-cfg", deploy, "--jobs", "10", "--out", csv_path])
+    rows = list(csv.DictReader(open(csv_path))) if os.path.exists(csv_path) else []
+    if not rows:
+        lines.append(f"DRIFT {tag} err " + txt[-300:].replace("\n", " "))
+        return
+    ok = sum(r["pass_"] == "True" for r in rows)
+    M[f"drift_{tag}_pass"] = ok / len(rows)
+    M[f"drift_{tag}_falls"] = float(sum(r["fell"] == "True" for r in rows))
+    by = {}
+    for r in rows:
+        by.setdefault(float(r["cmd"]), []).append(r)
+    parts = []
+    for v, rs in sorted(by.items()):
+        hd = max(abs(num(r["heading_deg"])) for r in rs)
+        sd = max(abs(num(r["side_m"])) for r in rs)
+        M[f"drift_{tag}_{v:g}_heading_deg"], M[f"drift_{tag}_{v:g}_side_m"] = hd, sd
+        parts.append(f"{v:g} m/s worst {hd:.1f} deg {sd:.1f} m")
+    worst = sorted(rows, key=lambda r: -abs(num(r["heading_deg"])))[:2]
+    lines.append(f"DRIFT {tag} {ok}/{len(rows)} pass (5 deg, 5 m) | " + " | ".join(parts) + " | worst " + ", ".join(
+        f"{r['case']} {num(r['cmd']):g} m/s dt {r['dt']}: {num(r['heading_deg']):+.1f} deg {num(r['side_m']):+.1f} m" for r in worst))
 
-best = os.path.join(run, "best", "best_info.yaml")
-best_txt = "none yet"
-if os.path.exists(best):
-    d = dict(l.split(": ", 1) for l in open(best).read().splitlines() if ": " in l)
-    best_txt = f"{d['checkpoint']} @ {float(d['cap_x']):.1f} m/s"
 
-sp = subprocess.run([PY, "scripts/speed_probe.py", EVAL_CK, str(it),
-                     run], capture_output=True, text=True, cwd=REPO)
-msp = re.search(r"SPEED top (\S+) median (\S+) wheel_peak (\S+)", sp.stdout)
-top, med, wpk = (msp.group(1), msp.group(2), msp.group(3)) if msp else ("err", "err", "err")
+deploy_net = os.path.join(OUT, "net", "deploy.yaml")
+drift(NET, "net", deploy_net)
 
-# ---- motor usage at 6 m/s (run 8) ----
-_mp = subprocess.run([PY, "scripts/motor_probe.py", EVAL_CK, str(it), run],
-                     capture_output=True, text=True, cwd=REPO)
-_mm = [l for l in _mp.stdout.splitlines() if l.startswith("MOTORS")]
-print(_mm[-1] if _mm else "MOTORS err " + (_mp.stdout + _mp.stderr)[-300:])
+# ---- real-run suite: stop, launch, stick, standing pose -------------------------------
+st = sh(["scripts/robust_suite.py", NET, str(it), run, "--only=launch_,stop_,stick_,stand_"])
+lines += [l for l in st.splitlines() if l.startswith("SUITE")] or ["SUITE err " + st[-300:].replace("\n", " ")]
+suite = {}
+if os.path.exists(os.path.join(run, f"suite_{it}.json")):
+    suite = json.load(open(os.path.join(run, f"suite_{it}.json")))
+M["suite_falls"] = float(sum(bool(r.get("fell")) or "error" in r for r in suite.values())) if suite else float("nan")
 
-# ---- lateral / yaw probe (run 5 goal) ----
-import csv, tempfile
-_tmp = tempfile.mkdtemp(prefix="latyaw_")
-_r = subprocess.run([PY, "scripts/eval_policy_dhav1w.py", "--policy", EVAL_CK,
-                     "--terrain", "flat", "--axes", "lateral", "yaw", "--vy", "0.5", "--wz", "0.5",
-                     "--duration", "6", "--transient", "2", "--out", _tmp],
-                    capture_output=True, text=True, cwd=REPO, env={**os.environ, "CUDA_VISIBLE_DEVICES": ""})
-lat_v = yaw_v = "err"
-try:
-    for _row in csv.DictReader(open(os.path.join(_tmp, "runs.csv"))):
-        if _row["axis"] == "lateral" and abs(float(_row["cmd_vy"]) - 0.5) < 1e-6:
-            lat_v = f"{float(_row['vy_mean']):.2f}"
-        if _row["axis"] == "yaw" and abs(float(_row["cmd_wz"]) - 0.5) < 1e-6:
-            yaw_v = f"{float(_row['yaw_mean']):.2f}"
-except Exception:
-    pass
+# ---- full checks ---------------------------------------------------------------------------
+if full:
+    rp = grab(sh(["scripts/robust_probe.py", NET, str(it), run]), "ROBUST")
+    lines.append(rp)
+    m = re.search(r"highspeed (\d+)/\d+ kerb (\d+)/\d+", rp)
+    M["robust_highspeed_falls"], M["kerb_falls"] = (float(m.group(1)), float(m.group(2))) if m else (float("nan"),) * 2
 
-# ---- Plan B: best by MEASURED speed (outside training) ----
-import shutil
-mpc = re.search(r"per_cmd (.*)$", sp.stdout.strip().splitlines()[-1]) if msp else None
-mean_v = float("nan")
-if mpc:
-    vals = [float(x.split(":")[1]) for x in mpc.group(1).split()]
-    mean_v = sum(vals) / len(vals)
-falls_now = final("Curriculum/twofold/hi_falls")
-bm_dir = os.path.join(run, "best_measured")
-bm_info = os.path.join(bm_dir, "best_info.yaml")
-bm_txt = "none yet"
-try:
-    top_f = float(top)
-except ValueError:
-    top_f = float("nan")
-prev = {}
-if os.path.exists(bm_info):
-    prev = dict(l.split(": ", 1) for l in open(bm_info).read().splitlines() if ": " in l)
-better = (top_f == top_f and falls_now <= 0.08 and
-          (not prev or (top_f, mean_v) > (float(prev["top_speed"]), float(prev["mean_speed"]))))
-if better:
-    os.makedirs(os.path.join(bm_dir, "params"), exist_ok=True)
-    shutil.copy2(os.path.join(run, f"model_{it}.pt"), os.path.join(bm_dir, "model_best.pt"))
+    deploy_hh = os.path.join(OUT, "hh", "deploy.yaml")
+    bat_dir = os.path.join(OUT, "battery")
+    sweep = ["1.0", "2.0", "2.5", "2.75", "3.0", "3.25", "3.5", "4.0", "4.5", "5.0", "5.5", "6.0", "6.5", "7.0"]
+    bt = sh(["scripts/eval_battery.py", "--policy", HH, "--deploy-cfg", deploy_hh, "--vmax", "7.0",
+             "--sweep", *sweep, "--out", bat_dir], timeout=7200)
+    g = re.search(r"gates: (\d+)/(\d+) passed", bt)
+    rows = list(csv.DictReader(open(os.path.join(bat_dir, "battery.csv")))) if os.path.exists(os.path.join(bat_dir, "battery.csv")) else []
+    M["battery_gates_failed"] = float(int(g.group(2)) - int(g.group(1))) if g else float("nan")
+    M["battery_falls"] = float(sum(r.get("fell") == "True" for r in rows)) if rows else float("nan")
+    M["battery_self_collision"] = float(sum(num(r.get("self")) > 0 for r in rows)) if rows else float("nan")
+    lines.append(f"BATTERY gates {g.group(1)}/{g.group(2)} | runs {len(rows)} falls {M['battery_falls']:.0f} "
+                 f"self-collision {M['battery_self_collision']:.0f} | " + " ".join(
+                     l.strip() for l in bt.splitlines() if l.strip().startswith("FAILED"))[:600] if g else "BATTERY err " + bt[-300:])
+
+    off_dir = os.path.join(OUT, "official")
+    of = sh(["scripts/eval_policy_dhav1w.py", "--policy", HH, "--deploy-cfg", deploy_hh, "--terrain", "all",
+             "--axes", "forward", "lateral", "yaw", "--vx", "-2", "-1", "0", "1", "2", "3", "4", "5", "6", "7",
+             "--out", off_dir], timeout=7200)  # the default sweep stops at 3 m/s (PB 1)
+    rows = list(csv.DictReader(open(os.path.join(off_dir, "runs.csv")))) if os.path.exists(os.path.join(off_dir, "runs.csv")) else []
+    falls = [r for r in rows if r.get("fell") == "True"]
+    M["official_falls"] = float(len(falls)) if rows else float("nan")
+    lines.append(f"OFFICIAL --terrain all: runs {len(rows)} falls {len(falls)}" + (" | " + ", ".join(
+        f"{r.get('terrain')} {r.get('axis')} vx {num(r.get('cmd_vx')):g} vy {num(r.get('cmd_vy')):g} wz {num(r.get('cmd_wz')):g}"
+        for r in falls[:8]) if falls else "") if rows else "OFFICIAL err " + of[-300:].replace("\n", " "))
+    drift(HH, "hh", deploy_hh)
+
+# ---- TensorBoard -----------------------------------------------------------------------------
+from torch.utils.tensorboard import SummaryWriter  # noqa: E402
+
+w = SummaryWriter(os.path.join(run, "_checks"))
+for k, v in M.items():
+    if isinstance(v, float) and v == v and not k.startswith("t_"):
+        w.add_scalar(f"Checks/{k}", v, it)
+w.close()
+
+# ---- history, dips against the stage start ---------------------------------------------------
+hist_path = os.path.join(CHK, "history.json")
+hist = json.load(open(hist_path)) if os.path.exists(hist_path) else {}
+hist[str(it)] = M
+json.dump(hist, open(hist_path, "w"), indent=1)
+start = os.environ.get("XT_STAGE_START") or min(hist, key=int)
+base = hist.get(str(start), {})
+HIGHER_IS_BETTER = ("top_speed", "cruise_0kg", "cruise_10kg", "drift_net_pass", "drift_hh_pass")
+TOL = {"top_speed": 0.05, "cruise_0kg": 0.05, "cruise_10kg": 0.05, "accuracy_err": 0.02,
+       "drift_net_pass": 0.0, "drift_hh_pass": 0.0}
+dips = []
+for k, v in M.items():
+    b = base.get(k)
+    if k.startswith("t_") or b is None or not (v == v and b == b) or str(start) == str(it):
+        continue
+    if k in HIGHER_IS_BETTER:
+        worse = v < b - TOL.get(k, 0.0)
+    elif k.endswith(("falls", "self_collision", "gates_failed", "_heading_deg", "_side_m", "health_fails")) or k == "accuracy_err":
+        worse = v > b + TOL.get(k, (0.5 if k.endswith(("_heading_deg", "_side_m")) else 0.0))
+    else:
+        continue
+    if worse:
+        dips.append(f"DIP {k}: {v:.3g} (stage start {start}: {b:.3g})")
+lines += dips or [f"no dip against the stage start ({start})"]
+
+
+# ---- best folders ------------------------------------------------------------------------------
+def save_best(name, score, info):
+    d = os.path.join(run, name)
+    i = os.path.join(d, "best_info.json")
+    prev = json.load(open(i)) if os.path.exists(i) else None
+    if prev is not None and score <= prev["score"]:
+        return f"{name}: {prev['checkpoint']}"
+    os.makedirs(os.path.join(d, "params"), exist_ok=True)
+    shutil.copy2(os.path.join(run, f"model_{it}.pt"), os.path.join(d, "model_best.pt"))
     for src, dst in ((f"deploy_model_{it}.yaml", "deploy.yaml"), ("agent.yaml", "agent.yaml")):
-        sp_ = os.path.join(run, "params", src)
-        if os.path.exists(sp_):
-            shutil.copy2(sp_, os.path.join(bm_dir, "params", dst))
-    with open(bm_info, "w") as f:
-        f.write(f"checkpoint: model_{it}\ntop_speed: {top_f}\nmean_speed: {mean_v}\n"
-                f"median_speed: {med}\ntraining_top_speed_falls: {falls_now}\n")
-    prev = {"checkpoint": f"model_{it}", "top_speed": str(top_f)}
-if prev:
-    bm_txt = f"{prev['checkpoint']} @ {float(prev['top_speed']):.2f} m/s"
+        if os.path.exists(os.path.join(run, "params", src)):
+            shutil.copy2(os.path.join(run, "params", src), os.path.join(d, "params", dst))
+    json.dump({"checkpoint": f"model_{it}", "score": score, **info}, open(i, "w"), indent=1)
+    return f"{name}: model_{it} (new)"
 
-# ---- randomised high-speed and 10 cm kerb tests (run 16), every 400 iterations ----
-robust_ok = False
-if it % int(os.environ.get("XT_ROBUST_EVERY", "400")) == 0:
-    _rp = subprocess.run([PY, "scripts/robust_probe.py", EVAL_CK, str(it), run], capture_output=True, text=True, cwd=REPO)
-    _rl = [l for l in _rp.stdout.splitlines() if l.startswith("ROBUST")]
-    print(_rl[-1] if _rl else "ROBUST err " + (_rp.stdout + _rp.stderr)[-300:])
-    if _rl:
-        with open(OUT, "a") as f:
-            f.write(f"\n> {it}: {_rl[-1]}\n")
-        _m = re.search(r"highspeed (\d+)/\d+ kerb (\d+)/\d+", _rl[-1])
-        robust_ok = bool(_m) and int(_m.group(1)) == 0 and int(_m.group(2)) == 0
-# ---- top-speed gait (run 18): cruise speed, landing position, left-right stance, motor limits ----
-if it % int(os.environ.get("XT_GAIT_EVERY", "400")) == 0:
-    _gp = subprocess.run([PY, "scripts/gait_probe.py", EVAL_CK, str(it), run], capture_output=True, text=True, cwd=REPO)
-    _gl = [l for l in _gp.stdout.splitlines() if l.startswith("GAIT")]
-    print(_gl[-1] if _gl else "GAIT err " + (_gp.stdout + _gp.stderr)[-300:])
-    if _gl:
-        with open(OUT, "a") as f:
-            f.write(f"\n> {it}: {_gl[-1]}\n")
 
-# ---- real-run suite (run 20): drift, stopping, launches; the full set every XT_SUITE_FULL_EVERY ----
-import json as _json
+best = []
+top, falls = M.get("top_speed", float("nan")), M.get("suite_falls", float("nan"))
+if top == top and falls == 0:
+    best.append(save_best("best_measured", top, {"top_speed": top}))
+if full and top == top:
+    clean = M.get("kerb_falls") == 0 and M.get("official_falls") == 0 and M.get("battery_self_collision") == 0
+    if clean:
+        score = min(top, 7.0) / 6.0 + (1.0 - M.get("accuracy_err", 1.0)) + M.get("drift_net_pass", 0.0)
+        best.append(save_best("best_balanced", score, {k: M.get(k) for k in ("top_speed", "accuracy_err", "drift_net_pass")}))
+    if clean and falls == 0 and M.get("battery_falls") == 0:
+        score = M.get("drift_hh_pass", 0.0) * 10.0 + M.get("cruise_10kg", 0.0)
+        best.append(save_best("best_robust", score, {k: M.get(k) for k in ("drift_hh_pass", "cruise_0kg", "cruise_10kg")}))
+lines.append("BEST " + (" | ".join(best) or "none qualified"))
 
-suite = None
-if it % int(os.environ.get("XT_SUITE_EVERY", "0") or 1000000) == 0:
-    _args = [] if it % int(os.environ.get("XT_SUITE_FULL_EVERY", "400")) == 0 else ["--quick"]
-    if os.environ.get("XT_SUITE_MARGIN"):
-        _args.append("--margin")
-    _sp = subprocess.run([PY, "scripts/robust_suite.py", EVAL_CK, str(it), run, *_args], capture_output=True, text=True, cwd=REPO)
-    _sl = [l for l in _sp.stdout.splitlines() if l.startswith("SUITE")]
-    print("\n".join(_sl) if _sl else "SUITE err " + (_sp.stdout + _sp.stderr)[-400:])
-    if _sl:
-        with open(OUT, "a") as f:
-            f.write("\n> " + f"{it}: " + "\n> ".join(_sl) + "\n")
-    _sj = os.path.join(run, f"suite_{it}.json")
-    if os.path.exists(_sj):
-        suite = _json.load(open(_sj))
-
-# ---- best_robust (run 20): keeps top speed, no falls in the suite, least drift ----
-if suite is not None:
-    _cruise = suite.get("drift_0kg", {}).get("cruise", float("nan"))
-    _falls = sum(1 for r in suite.values() if r.get("fell") or "error" in r)
-    _dr = [abs(r["y_100m"]) for t, r in suite.items() if t.startswith("drift_") and "y_100m" in r]
-    _drift = sum(_dr) / len(_dr) if _dr else float("inf")
-    if _cruise == _cruise and _cruise < 5.75:
-        print(f"SPEED GUARD: cruise {_cruise:.2f} m/s is below 5.75 (10,100 cruises at 5.92)")
-    _d = os.path.join(run, "best_robust")
-    _i = os.path.join(_d, "best_info.yaml")
-    _p = dict(l.split(": ", 1) for l in open(_i).read().splitlines() if ": " in l) if os.path.exists(_i) else {}
-    if _falls == 0 and _cruise >= 5.8 and (not _p or _drift < float(_p["mean_drift_m"])):
-        os.makedirs(os.path.join(_d, "params"), exist_ok=True)
-        shutil.copy2(os.path.join(run, f"model_{it}.pt"), os.path.join(_d, "model_best.pt"))
-        for src, dst in ((f"deploy_model_{it}.yaml", "deploy.yaml"), ("agent.yaml", "agent.yaml")):
-            sp_ = os.path.join(run, "params", src)
-            if os.path.exists(sp_):
-                shutil.copy2(sp_, os.path.join(_d, "params", dst))
-        with open(_i, "w") as f:
-            f.write(f"checkpoint: model_{it}\ncruise_0kg: {_cruise}\nmean_drift_m: {_drift}\nsuite_falls: {_falls}\n")
-        print(f"BEST ROBUST model_{it}: cruise {_cruise:.2f} m/s, mean drift {_drift:.1f} m at 100 m")
-
-# ---- best_balanced: speed, accuracy, sideways, turning together (run 12) ----
-bal_txt = "none yet"
-try:
-    _pc = dict((float(x.split(":")[0]), float(x.split(":")[1])) for x in mpc.group(1).split())
-    _acc = 1.0 - sum(abs(c - _pc[c]) / c for c in (1.0, 2.0, 3.0, 4.0, 5.0)) / 5.0
-    _lat = min(abs(float(lat_v)) / 0.5, 1.0)
-    _yaw = min(abs(float(yaw_v)) / 0.5, 1.0)
-    _score = min(top_f, 7.0) / 6.0 + _acc + 0.5 * _lat + 0.5 * _yaw
-    _d = os.path.join(run, "best_balanced")
-    _i = os.path.join(_d, "best_info.yaml")
-    _p = dict(l.split(": ", 1) for l in open(_i).read().splitlines() if ": " in l) if os.path.exists(_i) else {}
-    if robust_ok and falls_now <= 0.08 and (not _p or _score > float(_p["score"])):
-        os.makedirs(os.path.join(_d, "params"), exist_ok=True)
-        shutil.copy2(os.path.join(run, f"model_{it}.pt"), os.path.join(_d, "model_best.pt"))
-        for src, dst in ((f"deploy_model_{it}.yaml", "deploy.yaml"), ("agent.yaml", "agent.yaml")):
-            sp_ = os.path.join(run, "params", src)
-            if os.path.exists(sp_):
-                shutil.copy2(sp_, os.path.join(_d, "params", dst))
-        _p = {"checkpoint": f"model_{it}", "score": str(_score)}
-        with open(_i, "w") as f:
-            f.write(f"checkpoint: model_{it}\nscore: {_score}\ntop_speed: {top_f}\naccuracy: {_acc}\nlateral: {lat_v}\nyaw: {yaw_v}\ntraining_top_speed_falls: {falls_now}\n")
-    if _p:
-        bal_txt = f"{_p['checkpoint']} score {float(_p['score']):.3f}"
-    print(f"BALANCED now {_score:.3f} (top {top_f:.2f} acc {_acc:.3f} lat {lat_v} yaw {yaw_v}) | best {bal_txt}")
-except Exception as _e:
-    print("BALANCED err", _e)
-
-eta = ""
-txt = open(LOG, errors="ignore").read()
-m = re.findall(r"ETA:\s*([\d:]+)", txt)
-if m:
-    eta = m[-1]
-
-row = (f"| {it} | {time.strftime('%H:%M')} | {health} | **{top}** | {med} | {wpk} | {lat_v} | {yaw_v} | {last('Train/mean_reward'):.1f} | "
-       f"{final('Curriculum/twofold/cap_x'):.1f} | {final('Curriculum/twofold/rho'):.2f} | "
-       f"{'yes' if final('Curriculum/twofold/speed_unlocked') > 0.5 else 'no'} | "
-       f"{final('Curriculum/twofold/hi_falls'):.3f} | {fall_frac:.3f} | {final('Curriculum/twofold/hi_err'):.2f} | "
-       f"{last('Curriculum/twofold/skate_vx'):.2f} | {last('Episode_Reward/stance_leg_push'):.3f} | "
-       f"{last('Policy/mean_std'):.2f} | {best_txt} | {bm_txt} | {eta} |")
-
-HDR = f"## {RUN_NAME}"
-if HDR not in (open(OUT).read() if os.path.exists(OUT) else ""):
-    with open(OUT, "a") as f:
-        f.write(f"\n{HDR}\n\nRun folder: `{os.path.relpath(run, REPO)}`\n\n"
-                "| Iter | Time | Health | Top speed (m/s) | Median speed | Wheel peak (rad/s) | Lateral vy @0.5 | Yaw wz @0.5 | Reward | Cap (m/s) | rho | Speed unlocked | Top-speed falls | All falls | Top-speed err | Skate-lane vx | Stance push | Action std | Best policy (runner) | Best by measured speed | ETA |\n"
-                "|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|\n")
-if not os.path.exists(OUT):
-    with open(OUT, "w") as f:
-        f.write("# Overnight run: skate_overnight\n\n"
-                f"Run folder: `{os.path.relpath(run, REPO)}`  \n"
-                "Task TwoFold-Skate, LSTM actor, 4096 envs, 10,000 iterations. Started 23:37.\n\n"
-                "| Iter | Time | Health | Top speed (m/s) | Median speed | Wheel peak (rad/s) | Lateral vy @0.5 | Yaw wz @0.5 | Reward | Cap (m/s) | rho | Speed unlocked | Top-speed falls | All falls | Top-speed err | Skate-lane vx | Stance push | Action std | Best policy (runner) | Best by measured speed | ETA |\n"
-                "|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|\n")
-with open(OUT, "a") as f:
-    f.write(row + "\n")
-    for l in fails:
-        f.write(f"\n> {it}: {l}\n")
-print(row)
-print("PERCMD", mpc.group(1) if mpc else "err")
-try:
-    if float(top) < 4.8:
-        print(f"RETENTION WARNING: measured max speed {top} m/s < 4.8 (run 8 reached 4.99)")
-        with open(OUT, "a") as f:
-            f.write(f"\n> {it}: RETENTION WARNING: measured max speed {top} m/s below 4.8 m/s\n")
-except ValueError:
-    pass
-for l in fails:
-    print(l)
+# ---- report ------------------------------------------------------------------------------------------
+eta = re.findall(r"ETA:\s*([\d:]+)", open(LOG, errors="ignore").read()) if os.path.exists(LOG) else []
+rep = os.path.join(CHK, "report.md")
+with open(rep, "a") as f:
+    if os.path.getsize(rep) == 0:
+        f.write(f"# {RUN}\n\nRun folder: `{os.path.relpath(run, REPO)}`\n")
+    f.write(f"\n## {it} ({time.strftime('%Y-%m-%d %H:%M')}{', ETA ' + eta[-1] if eta else ''}{', full' if full else ''})\n\n")
+    f.write("\n".join(f"    {l}" for l in lines) + "\n")
+print(f"=== CHECK {it}{' (full)' if full else ''}")
+print("\n".join(lines))
+print("TIMES " + " ".join(f"{k[2:]}:{v}s" for k, v in M.items() if k.startswith("t_")))

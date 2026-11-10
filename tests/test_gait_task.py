@@ -100,6 +100,7 @@ class ConfigTest(unittest.TestCase):
     def test_ppo(self):
         rl = dhav1w_gait_ppo_runner_cfg()
         self.assertEqual(rl.algorithm.entropy_coef, 0.005)
+        self.assertEqual(rl.experiment_name, "mjlab/dhav1w")
         self.assertEqual(rl.actor.distribution_cfg["std_range"][1], 2.0)
         self.assertEqual(tuple(rl.actor.hidden_dims), (512, 256, 128))
         self.assertTrue(rl.algorithm.symmetry_cfg["use_data_augmentation"])

@@ -18,6 +18,7 @@ plus payload COM offsets and wheel friction) in fixed worlds, and writes
   voltage  (only with --voltage) motor speed and torque scaled down for battery sag.
 
 --quick runs only the drift, launch and stop checks, for use at every checkpoint.
+--only=launch_,stop_,stick_,stand_ runs only the tests whose tag starts with one of these.
 --margin adds worlds beyond the problem statement (12 kg, COM +10/-10/+18 cm).
 CPU only, so it does not slow a training run on the GPU.
 """
@@ -255,11 +256,14 @@ def _measure(job: dict, out: str) -> dict:
     return res
 
 
-def probe(ckpt: str, quick: bool, voltage: bool, margin: bool = False) -> dict[str, dict]:
+def probe(ckpt: str, quick: bool, voltage: bool, margin: bool = False, only: tuple[str, ...] = ()) -> dict[str, dict]:
     deploy = _deploy_for(ckpt)
     work = tempfile.mkdtemp(prefix="suite_")
+    jobs = jobs_for(quick and not only, voltage, margin)
+    if only:  # --only=launch_,stop_ : tags starting with any of these prefixes
+        jobs = [j for j in jobs if j["tag"].startswith(only)]
     with ThreadPoolExecutor(int(os.environ.get("XT_SUITE_WORKERS", "12"))) as ex:
-        rows = list(ex.map(lambda j: _run(ckpt, deploy, work, j), jobs_for(quick, voltage, margin)))
+        rows = list(ex.map(lambda j: _run(ckpt, deploy, work, j), jobs))
     return {r["tag"]: r for r in rows}
 
 
@@ -330,7 +334,8 @@ def main() -> int:
         return 2
     sys.path.insert(0, str(REPO / "scripts"))
     ckpt, it, logdir = os.path.abspath(args[0]), int(args[1]), args[2]
-    R = probe(ckpt, "--quick" in sys.argv, "--voltage" in sys.argv, "--margin" in sys.argv)
+    only = next((tuple(a.split("=", 1)[1].split(",")) for a in sys.argv if a.startswith("--only=")), ())
+    R = probe(ckpt, "--quick" in sys.argv, "--voltage" in sys.argv, "--margin" in sys.argv, only)
     tags, lines = _summary(R)
     json.dump(R, open(os.path.join(logdir, f"suite_{it}.json"), "w"), indent=1)
     from torch.utils.tensorboard import SummaryWriter
