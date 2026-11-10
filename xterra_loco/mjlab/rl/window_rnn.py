@@ -67,8 +67,12 @@ class WindowRNNModel(MLPModel):
         rnn_num_layers: int = 1,
         term_dims: tuple[int, ...] = DHAV1W_TERM_DIMS,
         frames: int = DHAV1W_FRAMES,
+        heading_hold: dict | None = None,
         **kwargs,
     ) -> None:
+        # Deploy-only: when set (e.g. in submission/agent.yaml), as_jit() wraps the
+        # actor in HeadingHold (heading_hold.py). Training never reads it.
+        self._heading_hold = dict(heading_hold) if heading_hold else None
         # Plain attributes may be set before nn.Module.__init__; the parent
         # calls _get_latent_dim() while building the head, so they must exist.
         self._term_dims = [int(d) for d in term_dims]
@@ -96,10 +100,14 @@ class WindowRNNModel(MLPModel):
 
     def as_jit(self) -> nn.Module:
         det = self.distribution.as_deterministic_output_module() if self.distribution is not None else nn.Identity()
-        return TorchWindowRNNActor(
+        actor = TorchWindowRNNActor(
             copy.deepcopy(self.rnn), copy.deepcopy(self.mlp), det,
             copy.deepcopy(self.obs_normalizer), self._term_dims, self._frames,
         )
+        if self._heading_hold is not None:
+            from xterra_loco.mjlab.rl.heading_hold import HeadingHold
+            return HeadingHold(actor, **self._heading_hold)
+        return actor
 
     def as_onnx(self, verbose: bool) -> nn.Module:  # pragma: no cover
         raise NotImplementedError("Export WindowRNNModel with TorchScript (scripts/export_final.py).")

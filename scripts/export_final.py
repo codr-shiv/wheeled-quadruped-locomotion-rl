@@ -123,6 +123,9 @@ def main() -> int:
                          "training STARTS, so without this it keeps the "
                          "curriculum's starting box (e.g. +0.5) and the policy is "
                          "commanded at that speed. Required unless --keep-deploy-range.")
+    ap.add_argument("--heading-hold", action="store_true",
+                    help="wrap the actor in HeadingHold (xterra_loco/mjlab/rl/heading_hold.py): "
+                         "a heading loop on the yaw-rate command while no turn is commanded")
     ap.add_argument("--keep-deploy-range", action="store_true",
                     help="copy deploy.yaml's twist_command unchanged")
     a = ap.parse_args()
@@ -164,10 +167,18 @@ def main() -> int:
     else:
         print(f"[INFO] actor {' -> '.join(map(str, dims))}  {activation}")
 
+    if a.heading_hold:
+        from xterra_loco.mjlab.rl.heading_hold import HeadingHold
+        net = HeadingHold(net).eval()
+        print("[INFO] heading hold on (stateful: resets on a back-filled history or reset())")
+
     ts = torch.jit.script(net)
     obs = torch.randn(4, dims[0])
     with torch.inference_mode():
         err = (ts(obs) - net(obs)).abs().max().item()
+    if a.heading_hold:
+        ts.reset()
+        net.reset()
     if err > 1e-6:
         raise SystemExit(f"[ERROR] scripted output differs by {err:.3e}; aborting")
     print(f"[INFO] scripted output matches eager to {err:.1e}")
