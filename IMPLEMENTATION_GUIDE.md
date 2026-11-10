@@ -29,7 +29,8 @@ It is written for someone who has never seen this codebase and does not already 
 15. How to improve from here
 16. Submission checklist and open flags
 17. Glossary
-18. File map
+18. File structure: every important file, explained
+19. Saving and sharing your work: commit and push
 
 **Appendices:** A. Every reward term with its exact weight · B. Curriculum and training parameters
 
@@ -1090,6 +1091,11 @@ Runs 20, 21 and 22 all lost about 0.3 to 0.4 m/s of cruise within 300 iterations
 
 The results are in `ABLATION_REPORT.md`.
 
+**Progress so far (10 November):**
+- **Control:** finished at 05:03. Cruise 5.85 m/s unloaded and 5.30 at 10 kg at 10,500, against 5.92 and 5.36 at the start. Plain resumed training costs only about 0.07 m/s, far less than runs 20-22 lost. Control still fell in both stop-from-speed checks.
+- **Shutdown:** the PC shut down at about 05:15, during `heading` at iteration 10,200. That partial run was kept, renamed `..._skate_abl_heading_interrupted`, and is not used.
+- **Restart:** `run_ablations.sh` gained an optional list of tests. The sequence restarted at 10:33 with `heading` from 10,100, so every test still gets a clean 400 iterations.
+
 ### Lessons learned
 
 1. **One difficulty ramp at a time.** Robustness, terrain and speed ramps running together overwhelmed the policy.
@@ -1435,40 +1441,469 @@ The `submission/` folder, all from the same run and checkpoint:
 
 ---
 
-## 18. File map
+## 18. File structure: every important file, explained
 
-| File | What it holds |
+This section is a map of the repository for someone who has never opened it. Use it to find the file behind a problem and debug it yourself. It has five parts:
+
+- **18.1 How to read this map**: a few words you need first.
+- **18.2 The whole tree at a glance**.
+- **18.3 Files common to `main` and this branch**: everything that is the same on both, folder by folder.
+- **18.4 What is new or changed on `test/sub1_robust` only**: kept separate, so you can see exactly what this branch adds.
+- **18.5 Where to look when something goes wrong**: symptom to file.
+
+### 18.1 How to read this map
+
+A few words come up again and again:
+
+| Word | Meaning here |
 |---|---|
-| `xterra_loco/mjlab/tasks/velocity/config/dhav1w/twofold_curriculum_cfg.py` | **All tuning values**: `TwoFoldCurriculumCfg`, `CommonFixesCfg`, `SkateCfg` |
-| `xterra_loco/mjlab/tasks/velocity/config/dhav1w/highspeed_twofold_env_cfg.py` | Builds the TwoFold and TwoFold-Skate tasks; `apply_common_fixes`, `apply_skate` |
-| `xterra_loco/mjlab/tasks/velocity/config/dhav1w/rl_cfg.py` | PPO settings and the network; `dhav1w_skate_ppo_runner_cfg` |
-| `xterra_loco/mjlab/tasks/velocity/config/dhav1w/__init__.py` | Registers the tasks |
-| `xterra_loco/mjlab/tasks/velocity/mdp/twofold_curriculum.py` | Fold 1 and 3: gates, speed lock, rho, terrain curriculum |
-| `xterra_loco/mjlab/tasks/velocity/mdp/twofold_commands.py` | Fold 2: ramps, leash, lanes (dash, skate, turn) |
-| `xterra_loco/mjlab/tasks/velocity/mdp/skate_rewards.py` | Skating, position, stance, speed and precision reward terms |
-| `xterra_loco/mjlab/tasks/velocity/mdp/common_fix_rewards.py` | Speed-gated anti-lift terms, CoT, yaw linear tracking, self-collision |
-| `xterra_loco/mjlab/tasks/velocity/mdp/rewards.py`, `go2_parity_rewards.py` | Starter reward functions |
-| `xterra_loco/mjlab/tasks/velocity/mdp/nan_guard.py` | Catches broken numbers from physics glitches |
-| `xterra_loco/mjlab/rl/runner.py` | Training runner: checkpoints, per-checkpoint `deploy.yaml`, best-policy saving, curriculum resume |
-| `xterra_loco/mjlab/rl/window_rnn.py` | The LSTM/GRU actor over the 6-frame window |
-| `scripts/train_hs_dhav1w.sh` | Start training (defaults: skate task, LSTM) |
-| `scripts/eval_hs_dhav1w.sh`, `scripts/eval_policy_dhav1w.py` | xTerra's evaluation |
-| `scripts/sim2sim_mujoco_dhav1w.py` | Single MuJoCo rollouts, viewer, video, analysis |
-| `scripts/speed_probe.py`, `scripts/tb_dashboard.py` | Our speed measurement and dashboard |
-| `scripts/motor_probe.py`, `scripts/robust_probe.py`, `scripts/gait_probe.py` | Motor use, randomised and kerb tests, top-speed gait |
-| `scripts/robust_suite.py` | Real-run checks: drift, stopping, driver, standing pose, launches, stick, grass, battery sag |
-| `scripts/run_ablations.sh`, `scripts/ablation_report.py` | One-change tests from 10,100 and their report |
-| `scripts/overnight_watch.sh`, `scripts/overnight_check.py`, `scripts/health_check.py` | Automatic checks during training |
-| `scripts/dev/` | Our simulator copy for viewing, so the official scripts stay identical to `main` |
-| `speed_only_env_cfg.py` (branch `test/gait_worthy` only) | Run 19's speed-only task |
-| `scripts/view_best.sh` | Watch the fastest measured policy in a random problem-statement world |
-| `scripts/build_guide_pdf.sh` | Rebuild this PDF from `IMPLEMENTATION_GUIDE.md` |
-| `scripts/export_final.py` | Export and check `final.pt` |
-| `tests/test_skate_rewards.py`, `test_twofold_curriculum.py`, `test_window_rnn.py`, `test_margin_cfg.py` | Unit tests |
-| `HIGH_SPEED_LOCOMOTION_IMPLEMENTATION_PLAN.md` | The design plan and its revisions (section 8 is the reviewed version) |
-| `CLAUDE.md` | Short guide and rules for AI assistants working in this repository |
-| `analysis/overnight_log.md` | Progress log of every check (not committed; `analysis/` is ignored by git) |
-| `logs/him_rsl_rl/mjlab/overnight/` | The current run; `logs/him_rsl_rl/previous_runs/` holds runs 3 and 4 (not committed) |
+| **Repository (repo)** | This whole folder, `xterra_high_speed_challenge/`, with its history kept by git. |
+| **Tracked file** | A file git keeps a history of. It goes to GitHub when you push. |
+| **Ignored file / folder** | Listed in `.gitignore`. Git never saves it, so it stays on this PC only. Our training output (`logs/`, `analysis/`) is ignored because it is huge. |
+| **Branch** | A named line of commits. `main` is the submitted version; `test/sub1_robust` is this robustness work. Switching branch swaps the tracked files on disk. Ignored files stay put. |
+| **Python package** | A folder with an `__init__.py` file. `xterra_loco/` is our package; Python code imports it as `xterra_loco....`. |
+| **Task** | A named training setup, for example `xTerra-Mjlab-Velocity-HighSpeed-Dhav1w-TwoFold-Skate`. It fixes the robot, rewards, commands, randomisation and network. |
+| **Config (cfg)** | A Python file that only sets values (weights, ranges, on/off flags). No physics happens there. |
+| **mdp** | "Markov decision process". The folder `mdp/` holds the pieces that define the problem the robot learns: rewards, commands, curriculum, disturbances, observations. |
+| **Checkpoint** | A saved policy, `model_N.pt`, where N is the training iteration. |
+| **Run folder** | One training run's output folder under `logs/`. |
+
+**Three rules from the problem statement and `CLAUDE.md`** decide which files you may change:
+
+1. Never edit the robot model (`dhav1w.xml`, `dhav1w_rl.urdf`, meshes) or any physical constant: masses, motor limits, PD gains, action scales, joint limits.
+2. The policy must take 360 numbers in and give 16 out, in a fixed order. Never change that.
+3. `submission/` must hold five files from the same run.
+
+**The path you will use most:** almost every tuning value lives in one file, `xterra_loco/mjlab/tasks/velocity/config/dhav1w/twofold_curriculum_cfg.py`. If you only remember one file, remember that one.
+
+### 18.2 The whole tree at a glance
+
+Files marked **[B]** are new or changed on `test/sub1_robust` (see 18.4). Folders marked *(ignored)* are on this PC only and never reach GitHub.
+
+```
+xterra_high_speed_challenge/
+├── README.md                     organisers' starter guide: rules, contract
+├── CLAUDE.md, AGENTS.md, GEMINI.md   rules for AI assistants
+├── IMPLEMENTATION_GUIDE.md / .pdf  [B]  this document
+├── reward_functions.md           older reward reference (runs 8-9 era)
+├── xTerra Robotics.pdf           the problem statement
+├── requirements.txt, pyproject.toml  Python dependencies, package setup
+├── LICENSE, licenses/            licences of the code we use (mjlab, MuJoCo, rsl_rl)
+├── .gitignore                    what git must not save
+├── .vscode/                      editor settings
+│
+├── xterra_loco/                  OUR PYTHON PACKAGE
+│   ├── mjlab/assets/dhav1w/      the robot: MJCF, URDF, meshes, constants (DO NOT EDIT)
+│   ├── mjlab/rl/                 training runner, LSTM actor, console logger
+│   ├── mjlab/tasks/velocity/
+│   │   ├── config/dhav1w/        task definitions and all tuning values  [B: 2 files]
+│   │   └── mdp/                  rewards, commands, curriculum  [B: 3 files]
+│   ├── mjlab/terrains/           extra terrain (cliff)
+│   └── deploy/mjlab_writer.py    writes deploy.yaml for every checkpoint
+│
+├── scripts/                      everything you run from the terminal
+│   ├── train_hs_dhav1w.sh        start training
+│   ├── mjlab/train.py            the training program the .sh calls
+│   ├── eval_hs_dhav1w.sh         official evaluation (battery)
+│   ├── eval_policy_dhav1w.py     official evaluator
+│   ├── sim2sim_mujoco_dhav1w.py  official single-run simulator
+│   ├── _*.py                     helpers for the simulator (contacts, motors, scenes)
+│   ├── export_final.py           checkpoint -> submission/final.pt
+│   ├── speed_probe.py, motor_probe.py         speed and motor checks
+│   ├── gait_probe.py, robust_probe.py, robust_suite.py   [B] gait and real-run checks
+│   ├── overnight_check.py, overnight_watch.sh, health_check.py   [B] automatic checks
+│   ├── run_ablations.sh, ablation_report.py   [B] the eight one-change tests
+│   ├── tb_dashboard.py, view_best.sh          [B changed] dashboard, viewer
+│   ├── dev/                      [B] our simulator copy with payload COM and grass
+│   ├── build_guide_pdf.sh        rebuild this PDF
+│   └── older experiments: hpc/, stride_probe/, diagnose_*, eval_*_suite, test_*.py ...
+│
+├── tests/                        unit tests (CPU, no simulator)  [B: 2 new, 1 changed]
+├── submission/                   the five graded files (final.pt ...)
+├── models/                       bestmodel.pt + its deploy.yaml (policy chosen by hand)
+│
+├── logs/          (ignored)      every training run: checkpoints, TensorBoard, results
+├── analysis/      (ignored)      check logs, status files, TensorBoard links
+├── outputs/, videos/ (ignored)   simulator outputs and recordings
+├── MUJOCO_LOG.TXT (ignored)      MuJoCo's own warnings
+└── xterra_loco.egg-info/         created by "pip install -e ."; ignore it
+```
+
+### 18.3 Files common to `main` and this branch
+
+Everything in this part is identical on `main` and `test/sub1_robust`, unless it is marked [B] in the tree above.
+
+#### 18.3.1 Top-level files
+
+| File | What it is | When you open it |
+|---|---|---|
+| `README.md` | The organisers' starter guide: the challenge, the submission contract (section 1), how to train and evaluate. | To check a rule or the exact submission format. |
+| `xTerra Robotics.pdf` | The problem statement: scoring (100 m dash 60%, hidden sim 25%, report 10%, presentation 5%), payload, push, obstacles, fall rule. | Before any decision about what to train for. |
+| `CLAUDE.md` | Short rules and commands for AI assistants, and a compact description of the architecture. It is also a good cheat sheet for you. | For the training, test and export commands. |
+| `AGENTS.md`, `GEMINI.md` | The same rules for other AI tools: never push, keep personal identity out, keep the repo private. | Rarely. |
+| `reward_functions.md` | A detailed reward reference written around runs 8-9. Some weights are out of date; Appendix A of this guide is current. | For the maths behind an older reward term. |
+| `requirements.txt`, `pyproject.toml` | Python dependencies and the package description. `pip install -e .` uses `pyproject.toml` and creates `xterra_loco.egg-info/`. | Only when setting up a new PC. |
+| `.gitignore` | The list of what git must not save: `logs/`, `analysis/`, `outputs/`, `videos/`, `__pycache__/`, `MUJOCO_LOG.TXT`, generated scene files. It says `submission/` and `models/` are saved on purpose. | If a file you expected to commit does not show in `git status`. |
+| `LICENSE`, `licenses/` | Licences of MuJoCo, MuJoCo-Warp, mjlab and rsl_rl. | Never, unless you add a library. |
+| `.vscode/` | Editor settings. `browse.vc.db*` files there are an editor cache; never commit them. | Never. |
+
+#### 18.3.2 The robot: `xterra_loco/mjlab/assets/dhav1w/` (do not edit)
+
+| File | What it is |
+|---|---|
+| `xmls/dhav1w.xml` | The **MJCF**: MuJoCo's description of the robot. Bodies, joints, masses, inertias, joint limits, motors, contact geometry. Training and every simulator script load it. Total mass 22.914 kg, wheel radius 0.086 m. |
+| `xmls/scene_flat.xml`, `scene_stairs.xml`, `scene_uneven.xml` | Scene files: they include the robot and add ground. `scene_flat.xml` is used by most of our checks. Other `scene_*` files are generated by `scripts/_scene_builder.py` and ignored by git. |
+| `urdf/dhav1w_rl.urdf` | The same robot in URDF format (another robot-description standard). |
+| `meshes/*.STL` | 3D shapes of each body part, used for drawing and contact. |
+| `dhav1w_constants.py` | Python constants from the model: joint names and order, default stance angles, motor limits (hip/thigh 40 N·m, calf 80 N·m, wheel 14 N·m), PD gains (Kp 40, Kd 1). Training reads them from here. |
+| `LICENSE` | The organisers' licence for the robot model. |
+
+**Debug tip:** if something "physical" looks wrong (a joint limit, a motor too weak), the answer is never to change these files. Check that the code reads them correctly instead.
+
+#### 18.3.3 The training machinery: `xterra_loco/mjlab/rl/`
+
+| File | What it does | Read it when |
+|---|---|---|
+| `runner.py` | `XTerraOnPolicyRunner`, the class that runs training. It adds three things to the stock rsl_rl runner: (1) it checks the joint order and action layout at start-up and stops if they are wrong; (2) at every save it writes `params/deploy.yaml` and a pinned copy `params/deploy_model_N.yaml`; (3) it saves the curriculum state (every env attribute named `_xt_speed*`) so `--resume` continues where it stopped. It also saves `best/` (the best policy by the curriculum's measure). | A resumed run behaves as if it started over; `deploy.yaml` looks wrong; `best/` is missing. |
+| `window_rnn.py` | The actor network: an LSTM (or GRU) reads the six 60-number frames, oldest first, and an MLP (512-256-128) turns the result plus the newest frame into 16 actions. No memory is kept between steps, so it behaves like a plain function of the 360 inputs. | You change the network; an export fails. |
+| `logging.py` | Prints the training table in the terminal in clean sections. TensorBoard values are unchanged. | The console output looks odd. |
+| `algorithms/atros_ppo.py`, `networks/prpn.py` | An older experiment (ATRos, a paper that adds a speed estimator). Not used by the current task. | Never for current work. |
+
+#### 18.3.4 Task definitions: `xterra_loco/mjlab/tasks/velocity/config/dhav1w/`
+
+A task is built in layers. Each layer takes the one below and changes some things:
+
+```
+env_cfgs.py                    robot, actions, observations, events (the base)
+  -> phase1_env_cfg.py         organisers' flat recipe: rewards, payload, pushes
+     -> phase1_highspeed_env_cfg.py   higher speed range, terrain, stance height
+        -> highspeed_twofold_env_cfg.py   our curriculum, command generator, fixes
+           -> dhav1w_highspeed_twofold_skate_env_cfg()   + skate rewards   <- WE TRAIN THIS
+```
+
+| File | What it does |
+|---|---|
+| `__init__.py` | **Registers the tasks**: gives each task its name and says which env config and which training config build it. If a task name is "not found", look here. |
+| `env_cfgs.py` | The base: scene, the 16 action terms (12 leg positions, 4 wheel speeds, interleaved per leg FL, FR, RL, RR), the 60-number observation and its 6-frame history, start-up events. |
+| `phase1_env_cfg.py` | The organisers' flat recipe: 6-number command (speed x, y, turn rate, plus body height, pitch, roll), reward terms, payload randomisation, pushes. |
+| `phase1_highspeed_env_cfg.py` | Phase 1 aimed at top speed: wider speed range, terrain mix, divergence guard. |
+| `highspeed_twofold_env_cfg.py` **[B]** | Builds our two tasks, TwoFold and TwoFold-Skate. `apply_common_fixes` adds the shared fixes; `dhav1w_highspeed_twofold_skate_env_cfg` adds the skate rewards. All values come from `twofold_curriculum_cfg.py`. Changes on this branch: 18.4. |
+| `twofold_curriculum_cfg.py` **[B]** | **The tuning file.** `TwoFoldCurriculumCfg` (curriculum), `CommonFixesCfg` (shared fixes, each with on/off), `SkateCfg` (every skate reward weight and setting). Changes on this branch: 18.4. |
+| `rl_cfg.py` | PPO settings (learning rate, epochs, batch sizes), network sizes, and the wheel action noise cap (4.0). `dhav1w_skate_ppo_runner_cfg` is the one for our task. |
+| `atros_e2_env_cfg.py`, `atros_rl_cfg.py`, `b0_env_cfg.py`, `e2_env_cfg.py`, `r1_env_cfg.py` | Older experiments (ATRos, B0, E2, R1), kept so their tasks still load. Not used now. |
+
+#### 18.3.5 What the robot learns from: `xterra_loco/mjlab/tasks/velocity/mdp/`
+
+| File | What it does | Read it when |
+|---|---|---|
+| `rewards.py` | The organisers' reward functions plus some of ours (speed tracking, posture, torque, power, contact terms). About 2,000 lines. | A starter reward term behaves oddly. |
+| `go2_parity_rewards.py` | Reward functions ported from the Go2 robot reference set: `directional_progress`, the `*_when_stalled` terms, plain tracking terms. | |
+| `common_fix_rewards.py` | Shared fixes: anti-lift penalties that fade above about 2.5-3.4 m/s command (so the legs may stride), progress capped to the command, cost of transport, yaw tracking, self-collision count. | The robot refuses to lift its wheels at speed. |
+| `skate_rewards.py` **[B]** | Our skating rewards: leg utility, diagonal stroke, stance push, position goal and progress, touchdown slip, stride air time, low-speed precision, heading hold, straight-line bias, stopping, landing window, stance balance. About 1,000 lines; one function per term. | Any reward in Appendix A misbehaves. |
+| `twofold_commands.py` **[B]** | **The command generator** (curriculum fold 2). Draws a target speed and turn rate, ramps the command toward it, leashes it to the real speed, and runs the lanes: dash from standing, skate practice, delayed turns. | Commands look wrong in TensorBoard. |
+| `twofold_curriculum.py` | **The curriculum** (folds 1 and 3). Every few hundred steps it decides to widen, hold or shrink the speed range (`cap_x`) and raises the robustness level `rho`. Also the terrain curriculum. State lives in `env._xt_speed_twofold`. | `cap_x` stops rising, or falls. |
+| `commands.py` | The base command class and the body-pose command (height, pitch, roll). | |
+| `curriculums.py` | The organisers' simple speed curriculum, used by older tasks. | |
+| `disturbances.py` **[B]** | Pushes (250 N for 0.1 s, as a real force), and on this branch soft wheel contact and grass rolling drag. | Push or grass tests fail. |
+| `domain_randomization.py` | Payload mixture (some robots unloaded, most loaded) and short foot impulses. | Payload range looks wrong. |
+| `nan_guard.py` | Catches "not a number" values from rare physics blow-ups and resets only that robot. Without it one bad robot out of 4096 stops the whole run. | Log shows `[NAN-GUARD]` often. |
+| `observations.py` | Extra observation functions, mostly for the critic (terrain rays). | |
+| `terminations.py` | When an episode ends: falls (tilt), bad states. | Episodes end too early. |
+| `b0.py`, `r1.py` | Building blocks for the old B0 and R1 tasks. | Never for current work. |
+
+`xterra_loco/mjlab/terrains/drop_terrain.py` adds a cliff terrain for landing tests. `xterra_loco/deploy/mjlab_writer.py` writes the `deploy.yaml` file: joint order, action scales, PD gains, observation layout, control rate. The evaluator and the hardware read that file, so it must always match training.
+
+#### 18.3.6 Scripts you run: `scripts/`
+
+**Training**
+
+| File | What it does | Example |
+|---|---|---|
+| `train_hs_dhav1w.sh` | Starts training in the background. Defaults: our skate task, LSTM actor, 1536 robots (we use `NUM_ENVS=4096`). Writes the console output to `<run_name>.stdout.log`. Extra arguments pass to `train.py`. | `NUM_ENVS=4096 MAX_ITER=20000 scripts/train_hs_dhav1w.sh` |
+| `mjlab/train.py` | The actual training program: builds the task, the runner and PPO, and handles `--resume`, `--load_run`, `--checkpoint`, `--warm_start`. | Called by the .sh file. |
+
+`--resume true --load_run <folder> --checkpoint model_N.pt` continues a run with its optimiser and curriculum. `--warm_start model_N.pt` copies only the weights; the curriculum starts again.
+
+**Official evaluation (from the organisers; keep identical to `main`)**
+
+| File | What it does |
+|---|---|
+| `eval_hs_dhav1w.sh` | Runs the evaluator over a speed battery and writes figures. `VIEWER=1` to watch, `TERRAIN=1` for terrain. Default speeds stop at 3 m/s; add `--vx ...` for more. |
+| `eval_policy_dhav1w.py` | The evaluator itself: speed, side and turn sweeps on flat, uneven, stairs or cliff. Writes `runs.csv`. |
+| `sim2sim_mujoco_dhav1w.py` | Runs one policy in plain MuJoCo (CPU, fine 0.0005 s step). Viewer, video, and with `--analyze`, detailed CSVs. Its docstring is the reference for the exact 360-in/16-out layout. |
+| `_actuator.py` | The motor torque-speed law, identical to training. |
+| `_contacts.py` | Per-wheel contact forces. |
+| `_analytics.py` | The `--analyze` reports: torque limits, power, transfer checks. |
+| `_scene_builder.py`, `_scene_load.py` | Build scenes (flat, cliff, stairs) and load the robot with a payload. |
+| `_rewards.py` | Recomputes training rewards from a MuJoCo rollout. |
+| `_chase_cam.py`, `_replay_recorder.py`, `_pose_frame.py` | Camera, CSV recorder, and reading the pose block of `deploy.yaml`. |
+
+**Our measurement scripts (on main)**
+
+| File | What it measures |
+|---|---|
+| `speed_probe.py` | Speed reached at commands 1-7 m/s on the official evaluator. Logs `Speed/top_speed` and friends to TensorBoard. |
+| `motor_probe.py` | How hard each motor type works at 6 m/s: speed and torque as a percentage of the limit. |
+| `export_final.py` | Turns `model_N.pt` into `submission/final.pt` (TorchScript, needs no code of ours) and copies `deploy.yaml` and `agent.yaml`. `--check` tests a `final.pt`. |
+| `tb_dashboard.py` | Writes a TensorBoard Custom Scalars page with only the useful charts. |
+| `deep_analysis.py` | A full report of one run: every scalar, NaN events, how much the weights changed. |
+| `analyze_log.py`, `mjlab/plot_training_curves.py` | Read a console log, or plot standard curves. |
+| `mjlab/eval_speed_sweep.py` | Pins the command at fixed speeds in the training simulator (GPU). |
+| `mjlab/play.py` | Organisers' viewer for older tasks. |
+| `view_best.sh` | Opens the MuJoCo viewer on `models/bestmodel.pt` in a random problem-statement world. |
+| `build_guide_pdf.sh` | Rebuilds `IMPLEMENTATION_GUIDE.pdf` from the `.md` using headless Chrome. |
+
+**Older experiments (kept for reference, not used now):** `hpc/*.sbatch` (cluster job files), `stride_probe/` (hand-coded stride controller), `test_scripted_gaits.py`, `test_b0.py`, `test_r1_mirror.py`, `eval_battery.py`, `eval_steer.py`, `eval_corrected_suite.py`, `eval_fixed_speed_suite.py`, `diagnose_atros_drift.py`, `diagnose_steering_deep.py`, `monitor_resume500.py`, `inspect_checkpoints_pre_launch.py`.
+
+#### 18.3.7 Tests, submission and saved models
+
+| Path | What it holds |
+|---|---|
+| `tests/test_twofold_curriculum.py` | Checks the curriculum's decisions (widen, hold, retreat) and shared reward fixes with a fake environment. |
+| `tests/test_skate_rewards.py` **[B]** | Checks every skate reward: sign, gating, size. |
+| `tests/test_window_rnn.py` | Checks the LSTM/GRU actor: 360 in, 16 out, same as the exported version. |
+| `submission/` | What the organisers grade: `final.pt` (the policy), `final_weights.pt` (raw checkpoint), `deploy.yaml` (contract), `agent.yaml` (training settings), `MODEL_CARD.md` (description). All five from one run. Currently run 14, iteration 10,100. |
+| `models/bestmodel.pt`, `bestmodel_deploy.yaml` | The policy chosen by hand for viewing, with its contract. |
+
+Run all tests (takes seconds, CPU only):
+
+```
+PYTHONPATH=. python -m unittest tests.test_twofold_curriculum tests.test_skate_rewards tests.test_window_rnn tests.test_ablation_cfg tests.test_margin_cfg -v
+```
+
+#### 18.3.8 What a run folder contains (`logs/`, not in git)
+
+Every run lands in `logs/him_rsl_rl/mjlab/overnight/highspeed/<date>_<time>_<run name>/`. The console output is next to it as `logs/him_rsl_rl/mjlab/overnight/<run name>.stdout.log`. Older runs (3-11) are in `logs/him_rsl_rl/previous_runs/`. Using the control test as the example:
+
+| Item | What it is |
+|---|---|
+| `model_10100.pt` ... `model_10500.pt` | Checkpoints every 100 iterations. A run started with `MAX_ITER=401` from 10,100 ends at 10,500. |
+| `events.out.tfevents.*` | TensorBoard data from training (rewards, curriculum, losses). |
+| `params/agent.yaml` | The training settings used. |
+| `params/deploy.yaml`, `params/deploy_model_N.yaml` | The contract at the latest save, and pinned per checkpoint. `export_final.py` uses the pinned one. |
+| `best/` | Best policy by the curriculum (highest `cap_x` with `rho ≥ 0.8` and few falls). |
+| `best_measured/` | Fastest policy measured by `speed_probe.py`. |
+| `best_balanced/` | Best overall score of speed, tracking, side drift and turning. |
+| `best_robust/` | Best policy that passes the real-run checks while keeping speed (from run 20 on). |
+| `_speedprobe/`, `_motorprobe/`, `_gaitprobe/`, `_robustprobe/`, `_suite/` | TensorBoard data written by each check. |
+| `suite_N.json` | Full real-run check results at checkpoint N (read by the ablation report). |
+| `git/` | The git state when training started, so you know which code produced the run. |
+
+### 18.4 What is new or changed on `test/sub1_robust` only
+
+`test/sub1_robust` was created from `main` (run 14, checkpoint 10,100) to make the robot robust for the real dash without losing speed. Compared with `main`, it adds 13 files and changes 10:
+
+| Status | File | In one line |
+|---|---|---|
+| changed | `IMPLEMENTATION_GUIDE.md`, `.pdf` | This guide, updated through runs 20-22 and the one-change tests. |
+| changed | `config/dhav1w/twofold_curriculum_cfg.py` | New robustness settings in `SkateCfg`, `RobustMarginCfg`, the eight test definitions. |
+| changed | `config/dhav1w/highspeed_twofold_env_cfg.py` | Plugs the new settings into the task; reads `XT_ABLATION`. |
+| changed | `mdp/skate_rewards.py` | New terms: `stopping_speed`, `landing_window`, `stance_balance`; heading and straight-line changes. |
+| changed | `mdp/twofold_commands.py` | Instant command jumps and stick releases. |
+| changed | `mdp/disturbances.py` | Soft wheel contact and grass rolling drag. |
+| new | `scripts/robust_suite.py` | Real-run checks: drift, stopping, launch, driver, standing pose, grass, stick, battery. |
+| new | `scripts/robust_probe.py` | High speed in randomised worlds, and 10 cm kerbs. |
+| new | `scripts/gait_probe.py` | Top-speed gait: landing position, stance times, motor limits. |
+| new | `scripts/overnight_check.py`, `overnight_watch.sh`, `health_check.py` | Run all checks on each checkpoint automatically. |
+| new | `scripts/run_ablations.sh`, `ablation_report.py` | The eight one-change tests and their report. |
+| new | `scripts/dev/sim2sim_dr.py`, `_scene_load.py`, `README.md` | Our copy of the simulator with payload COM shift, friction and grass. |
+| changed | `scripts/tb_dashboard.py`, `scripts/view_best.sh` | Fewer, more useful charts; viewer picks up new best folders. |
+| new | `tests/test_ablation_cfg.py`, `tests/test_margin_cfg.py` | Tests for the test definitions and the margin dial. |
+| changed | `tests/test_skate_rewards.py` | Tests for the new reward terms. |
+
+#### 18.4.1 `twofold_curriculum_cfg.py`: the new settings
+
+New fields in **`SkateCfg`** (values as of run 22; comments in the file give the history):
+
+| Setting | Value | What it does |
+|---|---|---|
+| `w_heading_hold`, `heading_hold_ramp` | -3, (0.3, 0.6) m/s | Penalty for turning away from the starting heading when no turn is commanded. On from 0.3 m/s so slow driving is straight too. |
+| `heading_keep_straight` | True | Keeps the heading reference across straight segments, so slow drift adds up and is punished. |
+| `w_straight_bias`, `straight_bias_tau_s`, `straight_bias_sigma_wz`, `straight_bias_ramp`, `straight_bias_speed_gate` | 2.5, 1 s, 0.05 rad/s, (0.3, 0.6), 0.85 | Reward for an average turn rate near zero over about 1 s. Pays in full only at 85% or more of the commanded speed, so it does not reward slowing down to go straight. |
+| `step_segment_frac`, `stop_segment_frac` | 0.15, 0.08 | Share of commands that jump instantly (like a radio stick) and of fast robots whose stick is released to zero. |
+| `w_stopping_speed` | -1 | Penalty for still moving after the command went to zero. |
+| `stick_noise`, `gyro_noise` | 0.05, 0.05 | Noise on the observed command (radio) and on the gyro. |
+| `soft_ground`, `soft_time_const` | True, 0.02-0.08 s | Softer wheel contact, like grass. |
+| `grass_drag`, `grass_crr`, `grass_hard_frac` | True, 0.02-0.06, 0.6 | Rolling drag like grass, off in 60% of episodes. |
+| `payload_min_kg`, `payload_zero_frac` | 0, 0.4 | Payload range and the share of unloaded robots. |
+| `stand_still_scale` | 15 | How strongly the standing pose is held at zero command (was 3). |
+| `speed_ref_target_ramp` | (4.5, 5.5) | Scores speed against the real target rather than the ramped command, for fast targets. |
+| `landing_window`, `stance_balance` | False | Run 21's landing and balance terms, off until speed holds. |
+
+**`RobustMarginCfg`** sets how far beyond the problem statement training goes: payload up to 12 kg, COM ±7 cm sideways and +14 cm up, pushes up to 300 N, obstacles 10 cm, friction 0.15-1.25. `ROBUST_MARGIN` holds these values; `WIDE_MARGIN` goes further (COM ±10 cm and +18 cm, 12 cm obstacles) for later.
+
+**`ABLATIONS`** and **`apply_ablation(sk, name)`** define the eight one-change tests. `control` turns every new group off, at run 14 settings. Each other name turns on one group: `heading`, `commands`, `grass`, `payload`, `noise`, `stand`, `target`. Training picks the test from the `XT_ABLATION` environment variable.
+
+#### 18.4.2 `highspeed_twofold_env_cfg.py`: plugging it in
+
+- In `dhav1w_highspeed_twofold_skate_env_cfg`: reads `XT_ABLATION` and calls `apply_ablation`; passes the heading setting to the reward module; applies the margin.
+- `_real_run_randomisation(cfg, sk)`: adds the command and gyro noise, the soft-contact event and the grass drag event.
+- Adds the `stopping_speed`, `landing_window` and `stance_balance` reward terms when switched on.
+
+#### 18.4.3 `skate_rewards.py`: new and changed terms
+
+| Function | What it computes |
+|---|---|
+| `_speed_reference` | The speed a reward compares against: the ramped command, or the target for fast segments (`speed_ref_target_ramp`). |
+| `stopping_speed` | Forward speed left while the command is zero (penalty). |
+| `_heading_ref`, `heading_hold` | Heading error from the reference kept since the last commanded turn. |
+| `straight_line_bias` | Averaged turn rate near zero, scaled by the speed gate. |
+| `_forward_ramp` | Fades a term in between two command speeds. |
+| `landing_window` | Penalises a front wheel landing more than 15 cm ahead of the hip, or a rear wheel less than 5 cm ahead. |
+| `stance_balance` | Penalises unequal ground time between left and right legs of a pair. |
+
+#### 18.4.4 `twofold_commands.py` and `disturbances.py`
+
+- `twofold_commands.py`, in `_resample_command`: a share of segments jump straight to the target (stick pushed fully), and a share of fast robots get the target set to zero (stick released).
+- `disturbances.py`: `wheel_contact_softness` sets each robot's wheel contact softness at reset (MuJoCo's `geom_solref`). `rolling_drag_force` and `ground_rolling_drag` push back on each grounded wheel with force = coefficient × wheel load, like rolling on grass.
+
+#### 18.4.5 The check scripts
+
+All of them run on the CPU, so they do not slow training on the GPU.
+
+- **`robust_suite.py`**: the real-run checks. Prints lines starting with `SUITE`. Writes `suite_N.json` and TensorBoard `_suite`. Tests:
+    - drift at 7 m/s (unloaded, 10 kg, COM forward/back, 12 kg);
+    - low-speed drift at 1, 2, 3 m/s;
+    - stop from speed;
+    - launch from standing;
+    - a simulated driver over 100 m;
+    - standing pose under payload;
+    - stick jitter;
+    - grass;
+    - battery sag (`--voltage`).
+    - `--margin` uses the wider worlds.
+- **`robust_probe.py`**: 12 randomised high-speed worlds and 3 kerb runs. Prints `ROBUST falls ... | speed ... drift ...`.
+- **`gait_probe.py`**: one unloaded and one 10 kg run at 7 m/s. Prints `GAIT cruise ...` with landing position, stance times and torque limits.
+- **`overnight_check.py N`**: runs all of the above on checkpoint N, appends a row to `analysis/overnight_log.md`, and keeps `best_balanced/` and `best_robust/` up to date. The `SPEED GUARD` line flags speed below the target. Environment variables choose how often each check runs: `XT_GAIT_EVERY`, `XT_ROBUST_EVERY`, `XT_SUITE_EVERY`, `XT_SUITE_FULL_EVERY`, `XT_SUITE_MARGIN`.
+- **`overnight_watch.sh`**: waits for each new checkpoint of the run named by `XT_RUN` and calls `overnight_check.py` on it. Runs by itself, so it works with no Claude session open.
+- **`health_check.py`**: checks a checkpoint loads, exports and gives identical actions in `final.pt`.
+- **`run_ablations.sh`**: runs the one-change tests one after another, each 400 iterations from 10,100. Each test resumes the start folder with `XT_ABLATION=<name>` and runs the watcher. Status lines (`START`, `DONE`, `ALL DONE`) go to `analysis/ablation_status.txt`, check output to `analysis/ablation_watch.log`. With no arguments it runs all eight and clears the status file. With names (`scripts/run_ablations.sh heading commands ...`) it runs only those and appends; this is how the sequence resumed after the shutdown on 10 November.
+- **`ablation_report.py`**: reads every test's checks and writes `ABLATION_REPORT.md` with tables against the control.
+- **`scripts/dev/sim2sim_dr.py`**: our copy of the official simulator with payload COM shift, wheel friction and grass. The official script stays byte-identical to `main`.
+
+### 18.5 Where to look when something goes wrong
+
+| Symptom | First file to open | What to check |
+|---|---|---|
+| Training will not start: "task not found" | `config/dhav1w/__init__.py` | Task name spelled the same as in `train_hs_dhav1w.sh`. |
+| Start-up error about joint order or action layout | `rl/runner.py`, `config/dhav1w/env_cfgs.py` | The order must be FL, FR, RL, RR, each hip, thigh, calf, wheel. |
+| Error in a reward function | `mdp/skate_rewards.py` (or `rewards.py`) | The traceback names the function; test it in `tests/test_skate_rewards.py`. |
+| Run stops with NaN | `mdp/nan_guard.py`, the `.stdout.log` | Count `[NAN-GUARD]` lines; check recent reward or randomisation changes. |
+| `cap_x` (speed range) stuck or falling | `mdp/twofold_curriculum.py`, `TwoFoldCurriculumCfg` | Gate thresholds; fall rate; slow-band regression. |
+| Commands look wrong in TensorBoard | `mdp/twofold_commands.py` | Lane shares, ramp rates, leash. |
+| Robot drifts sideways | `SkateCfg` heading and straight-line settings; `robust_suite.py` drift lines | Is the heading term on at that speed? |
+| Robot falls when stopping | `stopping_speed`, `stop_segment_frac` | Is the stop lane on? Look at `SUITE stop`. |
+| `--resume` restarts the curriculum | `rl/runner.py` | State must live in an attribute starting `_xt_speed`. |
+| Checks stop appearing | `analysis/ablation_watch.log`, `overnight_watch.sh` | Is the watcher still running? (`ps -eo pid,args | grep overnight`) |
+| Export fails or `final.pt` differs | `scripts/export_final.py`, `health_check.py` | LSTM weights present; use the pinned `deploy_model_N.yaml`. |
+| Evaluator speed lower than training | `eval_policy_dhav1w.py`, `deploy.yaml` | Same gains, scales, joint order; evaluator uses a finer time step. |
+| TensorBoard charts empty | `scripts/tb_dashboard.py` | Re-run it on the folder TensorBoard reads; check `_suite`, `_gaitprobe` folders exist. |
+| Guide PDF out of date | `scripts/build_guide_pdf.sh` | Run it after editing the `.md`. |
+
+---
+
+## 19. Saving and sharing your work: commit and push
+
+This section explains git from zero, for this repository. **Only you push.** AI assistants working here commit when asked but never push.
+
+### 19.1 The four ideas
+
+1. **Working folder**: the files on disk as you see them now.
+2. **Commit**: a saved snapshot of chosen files, with a message and an author. It lives only on this PC until pushed.
+3. **Branch**: a named line of commits. `main` holds the submitted version. Experiments live on `test/...` branches, so `main` stays safe.
+4. **Remote (`origin`)**: the private GitHub copy at `git@github.com:team-8914/xterra_high_speed_challenge.git`. **Push** sends your commits there; **pull** brings others' commits here.
+
+Commits are made with the team identity `team-8914` (`git config user.name`). Never put a personal name or email in commits, branch names, code or documents.
+
+### 19.2 See where you are
+
+```bash
+git status -sb          # branch, ahead/behind GitHub, and changed files
+git branch -vv          # every branch and what it tracks on GitHub
+git log --oneline -10   # last 10 commits
+git diff                # exact changes not yet committed
+git diff --stat main    # which files differ from main
+```
+
+`git status -sb` shows `## test/sub1_robust...origin/test/sub1_robust [ahead 1]`. That means one commit here is not on GitHub yet.
+
+### 19.3 Commit (save a snapshot)
+
+**Step 1.** Check what changed: `git status` and `git diff`.
+
+**Step 2.** Add only the files you mean to save, by name. Avoid `git add .`, which can sweep in editor caches such as `.vscode/browse.vc.db*`, or large files.
+
+```bash
+git add IMPLEMENTATION_GUIDE.md IMPLEMENTATION_GUIDE.pdf ABLATION_REPORT.md
+```
+
+**Step 3.** Commit with a message saying what and why:
+
+```bash
+git commit -m "Ablation report: which change costs speed"
+```
+
+**Step 4.** Check: `git log --oneline -3`.
+
+What never gets committed: anything under `logs/`, `analysis/`, `outputs/`, `videos/` (ignored). To keep a policy in git, copy it to `models/` (with its `deploy.yaml`) or export it to `submission/`.
+
+### 19.4 Push (send to GitHub)
+
+On this branch, which already exists on GitHub:
+
+```bash
+git push origin test/sub1_robust
+```
+
+On a new branch, the first push also links it to GitHub:
+
+```bash
+git push -u origin <branch-name>
+```
+
+Afterwards `git status -sb` should show no `ahead`. **Never use `git push --force`** on a shared branch: it deletes commits others may have.
+
+### 19.5 Before pushing to `main` (the submission)
+
+`main` is what the organisers grade. Before anything goes to `main`:
+
+1. Open `submission/deploy.yaml`. Check velocity limits, joint order, action scales and PD gains match training.
+2. `python scripts/export_final.py --check submission/final.pt`
+3. `scripts/eval_hs_dhav1w.sh submission/final.pt`
+4. Confirm all five `submission/` files come from the same run and checkpoint.
+
+To bring this branch into `main`, either open a pull request on GitHub (it stays private) and merge there, or do it locally:
+
+```bash
+git checkout main
+git pull origin main
+git merge test/sub1_robust
+git push origin main
+```
+
+Do not switch branches while a training run or the test sequence is running. The checks re-read scripts from disk, and a branch switch changes those files under them.
+
+### 19.6 Undoing mistakes
+
+| Situation | Command |
+|---|---|
+| Throw away uncommitted changes to one file | `git restore <file>` |
+| Un-stage a file added by mistake | `git restore --staged <file>` |
+| Fix the last commit's message or add a forgotten file, **before pushing** | `git add <file>` then `git commit --amend` |
+| Undo a commit that is already pushed | `git revert <commit>` (adds a new commit that reverses it) |
+| See an old version of a file | `git show <commit>:<path>` |
+| Put work aside to switch branch | `git stash`, later `git stash pop` |
+
+### 19.7 Branches in this repository
+
+| Branch | Purpose |
+|---|---|
+| `main` | Submitted policy: run 14, iteration 10,100. |
+| `test/sub1_robust` | This branch: robustness for the real dash, runs 20-22, the one-change tests. |
+| `test/gait_worthy` | Run 19, speed-only training to test the flying-trot gait. |
+| `test/knee_method` | Run 18: landing position and left-right balance. |
+| `test/2_fold/skater` | Earlier skate runs (to run 16). |
+| `test/grid_curriculum` | An alternative grid curriculum. Two commits behind GitHub; pull before using. |
 
 ---
 
