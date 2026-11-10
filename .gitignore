@@ -25,3 +25,6 @@ xterra_loco/mjlab/assets/dhav1w/xmls/scene_**
 
 # models/: all models and configs outside logs/ are allowed
 # (training checkpoints under logs/ remain ignored)
+
+# editor settings and VS Code browse cache
+.vscode/
