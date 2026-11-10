@@ -1091,10 +1091,31 @@ Runs 20, 21 and 22 all lost about 0.3 to 0.4 m/s of cruise within 300 iterations
 
 The results are in `ABLATION_REPORT.md`.
 
-**Progress so far (10 November):**
-- **Control:** finished at 05:03. Cruise 5.85 m/s unloaded and 5.30 at 10 kg at 10,500, against 5.92 and 5.36 at the start. Plain resumed training costs only about 0.07 m/s, far less than runs 20-22 lost. Control still fell in both stop-from-speed checks.
-- **Shutdown:** the PC shut down at about 05:15, during `heading` at iteration 10,200. That partial run was kept, renamed `..._skate_abl_heading_interrupted`, and is not used.
-- **Restart:** `run_ablations.sh` gained an optional list of tests. The sequence restarted at 10:33 with `heading` from 10,100, so every test still gets a clean 400 iterations.
+**Results (10 November).** Cruise in m/s at 10,500; control was 5.85 unloaded and 5.30 at 10 kg. Differences under about 0.05 m/s are noise. Full tables are in `ABLATION_REPORT.md`.
+
+| Test | Unloaded | 10 kg | Verdict |
+|---|---|---|---|
+| `heading` | −0.08 | −0.14 | Small cost; low-speed drift 6.0 → 2.1 m |
+| `commands` | +0.05 | +0.05 | Helps; the only test that stops cleanly at both loads |
+| `grass` | **−0.26** | **−0.22** | **Main cause of the speed loss in runs 20–22**; steady decline, more kerb falls |
+| `payload` | −0.01 | +0.02 | Free |
+| `noise` | +0.01 | −0.06 | Free |
+| `stand` | +0.03 | +0.01 | Free, but the pose did not improve |
+| `target` | −0.01 | −0.05 | Peaked at 6.03 m/s at 10,200, then fell back |
+
+No test fixed high-speed drift with payload (36–52 m sideways at 100 m in every test).
+
+**Next run:** start from 10,100 with `commands`, `payload`, `noise` and `stand` on. Leave grass off at first, then add it weaker. Keep heading for low speed. Add stairs, sideways steps, and a heading signal that stays on at full speed with an off-centre payload.
+
+**Interruptions:**
+- The PC shut down at about 05:15. `heading` restarted at 10:33; the partial run is kept as `..._heading_interrupted`.
+- At 15:32 the main folder was switched to `main`, so `target`'s first try trained on `main`'s code. It is kept as `..._target_on_main_invalid`.
+- `target` was rerun in a separate git worktree, `/home/robotics/xterra_sub1_robust` (see section 19).
+
+**Leaderboard, 10 November.** The policy on `main` was listed as fallen, with 2.59 m/s. In our runs of the official tools:
+- It falls only on stairs, which were never in training: 2.0 m/s forward into 8 cm steps, and 1.0 m/s sideways into a step edge.
+- With 10 kg it turns about 3°/s, 46–54° off course after 18 s, and its speed along the track falls to 3.3–3.8 m/s.
+- If the leaderboard measures progress along the track, that explains the low number. This is not confirmed.
 
 ### Lessons learned
 
@@ -1325,7 +1346,8 @@ PYGLFW_LIBRARY_VARIANT=x11 $PY scripts/sim2sim_mujoco_dhav1w.py -m xterra_loco/m
 
 **Open problems, in order of importance:**
 
-1. **Keeping 5.8 m/s while becoming robust.** Runs 20, 21 and 22 all lost about 0.4 m/s. The one-change tests in section 10 are finding which change costs the speed.
+1. **Keeping 5.8 m/s while becoming robust.** The one-change tests found that grass training costs about 0.25 m/s and the heading terms about 0.1. Everything else was free. Add grass late and weaker.
+2. **Payload drift at speed and stairs.** With 10 kg the robot turns about 3°/s at 7 m/s, and it has never trained on stairs. Both cost points on the leaderboard and in the real dash (section 10).
 2. **Drift at every speed.** 10 kg at 100 m drifted 19 to 77 m on 10,100 with nobody steering, and low speeds drift too (9 m at a 2 m/s command). Run 22 trains heading from 0.3 m/s up.
 3. **Going well above 6 m/s.** Run 19 showed the current gait is good for about 6.0 m/s (section 10). The plan: repeat the speed-only test with exploration kept high and standing launches at full command, search for other gaits such as bounding on the CPU, and then train the winner with a fading action prior. 10 m/s does not fit these motors.
 4. **Payload speed.** Each kilogram costs about 0.056 m/s, and the real test carries at least 10 kg. Cruise at 10 kg is 5.36 m/s on 10,100. Run 19 reached 5.66 m/s without payload training.
@@ -1904,6 +1926,8 @@ Do not switch branches while a training run or the test sequence is running. The
 | `test/knee_method` | Run 18: landing position and left-right balance. |
 | `test/2_fold/skater` | Earlier skate runs (to run 16). |
 | `test/grid_curriculum` | An alternative grid curriculum. Two commits behind GitHub; pull before using. |
+
+**Worktrees.** A worktree is a second folder checked out at another branch from the same repository, so two branches can be open at once. `/home/robotics/xterra_sub1_robust` holds `test/sub1_robust`; its `logs/` and `analysis/` are links to the main folder's. While it exists, `test/sub1_robust` cannot be checked out in the main folder: work on it in the worktree. Run Python there with `PYTHONPATH=$PWD`, or the installed package imports the main folder's code. List worktrees with `git worktree list`; remove one with `git worktree remove /home/robotics/xterra_sub1_robust`.
 
 ---
 
