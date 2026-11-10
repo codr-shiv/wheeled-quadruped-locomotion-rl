@@ -36,6 +36,7 @@ from xterra_loco.mjlab.assets.dhav1w.dhav1w_constants import FULL_COLLISION
 from xterra_loco.mjlab.terrains import HfDropPlatformTerrainCfg
 from xterra_loco.mjlab.tasks.velocity.mdp import common_fix_rewards as cfr
 from xterra_loco.mjlab.tasks.velocity.mdp import skate_rewards as skr
+from xterra_loco.mjlab.tasks.velocity.mdp import world_frame_rewards as wfr
 from xterra_loco.mjlab.tasks.velocity.mdp.commands import XTerraVelocityCommandCfg
 from xterra_loco.mjlab.tasks.velocity.mdp.disturbances import horizontal_push_impulse
 from xterra_loco.mjlab.tasks.velocity.mdp.nan_guard import nonfinite_obs_reset, wrap_obs_terms
@@ -52,9 +53,11 @@ from .twofold_curriculum_cfg import (
     COMMON_FIXES,
     SKATE,
     TWOFOLD_CURRICULUM,
+    WORLD_FRAME,
     CommonFixesCfg,
     SkateCfg,
     TwoFoldCurriculumCfg,
+    WorldFrameCfg,
 )
 
 _LEG_BODIES = (r"[FR][LR]_thigh_link", r"[FR][LR]_calf_link", r"[FR][LR]_wheel")
@@ -558,6 +561,59 @@ def dhav1w_highspeed_twofold_skate_env_cfg(
         tl = cfg.curriculum["terrain_levels"]
         if tl.func is terrain_levels_tracking:
             tl.params = {**tl.params, "max_row_until_unlock": sk.terrain_max_row_until_unlock}
+    return cfg
+
+
+# --------------------------------------------------------------------------- #
+# World-frame tracking: vector velocity error + gated yaw (WorldFrameCfg)      #
+# --------------------------------------------------------------------------- #
+def apply_world_frame(cfg: ManagerBasedRlEnvCfg, wf: WorldFrameCfg) -> None:
+    """Swap the body-frame exp velocity kernels for one world-frame vector kernel.
+
+    Removes ``track_lin_vel_x`` and ``track_lin_vel_y`` (exp, body frame), adds
+    ``track_lin_vel_world`` (exp) and ``track_lin_vel_world_lin`` (linear) on
+    ``e = v_w - R(psi_ref) cmd_xy``, and gates ``track_ang_vel_z`` and
+    ``track_ang_vel_z_lin`` by |e|. Every other term is unchanged.
+    """
+    R = cfg.rewards
+    for name in ("track_lin_vel_x", "track_lin_vel_y"):
+        R.pop(name, None)
+    R["track_lin_vel_world"] = RewardTermCfg(
+        func=wfr.track_lin_vel_world_exp,
+        weight=wf.w_world_exp,
+        params={"command_name": "twist", "k": wf.world_std_k,
+                "std_min": wf.world_std_min, "std_max": wf.world_std_max},
+    )
+    if wf.w_world_lin:
+        R["track_lin_vel_world_lin"] = RewardTermCfg(
+            func=wfr.track_lin_vel_world_lin,
+            weight=wf.w_world_lin,
+            params={"command_name": "twist", "v_floor": wf.world_lin_v_floor},
+        )
+    if not wf.yaw_gate:
+        return
+    gate = {"lo_abs": wf.gate_lo_abs, "lo_rel": wf.gate_lo_rel,
+            "hi_abs": wf.gate_hi_abs, "hi_rel": wf.gate_hi_rel}
+    swaps = (("track_ang_vel_z", wfr.track_ang_vel_z_exp_gated),
+             ("track_ang_vel_z_lin", wfr.track_ang_vel_z_lin_gated))
+    for name, fn in swaps:
+        if name not in R:
+            continue
+        r = R[name]
+        if r.func.__name__ not in ("track_ang_vel_z_percmd_exp", "track_ang_vel_z_lin"):
+            raise ValueError(f"world frame: cannot gate {name} with func {r.func.__name__}")
+        r.func = fn
+        r.params = {**r.params, "gate": gate}
+
+
+def dhav1w_highspeed_twofold_skate_world_env_cfg(
+    play: bool = False,
+    wf: WorldFrameCfg | None = None,
+) -> ManagerBasedRlEnvCfg:
+    """``xTerra-Mjlab-Velocity-HighSpeed-Dhav1w-TwoFold-Skate-World``: the skate task
+    with world-frame vector velocity tracking and a gated yaw reward."""
+    cfg = dhav1w_highspeed_twofold_skate_env_cfg(play=play)
+    apply_world_frame(cfg, copy.deepcopy(wf or WORLD_FRAME))
     return cfg
 
 

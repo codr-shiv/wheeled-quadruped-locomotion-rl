@@ -112,3 +112,15 @@ register_mjlab_task(
     rl_cfg=dhav1w_atros_e2_runner_cfg(),
     runner_cls=Dhav1wVelocityRunner,
 )
+
+from .highspeed_twofold_env_cfg import dhav1w_highspeed_twofold_skate_world_env_cfg  # noqa: E402
+
+# Skate task with world-frame vector velocity tracking and a gated yaw reward
+# (WorldFrameCfg). Resumed from run 13 iteration 9,900: scripts/train_world_from_9900.sh.
+register_mjlab_task(
+    task_id="xTerra-Mjlab-Velocity-HighSpeed-Dhav1w-TwoFold-Skate-World",
+    env_cfg=dhav1w_highspeed_twofold_skate_world_env_cfg(),
+    play_env_cfg=dhav1w_highspeed_twofold_skate_world_env_cfg(play=True),
+    rl_cfg=dhav1w_skate_ppo_runner_cfg(),
+    runner_cls=Dhav1wVelocityRunner,
+)

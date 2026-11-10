@@ -538,3 +538,34 @@ class SkateCfg:
 TWOFOLD_CURRICULUM = TwoFoldCurriculumCfg()
 COMMON_FIXES = CommonFixesCfg()
 SKATE = SkateCfg()
+
+
+@dataclass
+class WorldFrameCfg:
+    """World-frame velocity tracking (task ``...-TwoFold-Skate-World``).
+
+    The body-frame exp kernels ``track_lin_vel_x`` and ``track_lin_vel_y`` are
+    replaced by ONE kernel on the 2-D world-frame error vector
+    ``e = v_w - R(psi_ref) cmd_xy`` (``mdp/world_frame_rewards.py``). A linear
+    kernel on |e| is added, and both yaw-rate rewards are gated by |e|. Why:
+    10,100 drifted 46-56 deg at 10 kg because a body-frame kernel cannot see a
+    slow turn away from the line.
+    """
+
+    # exp kernel on |e|; its weight is the sum of the two body-frame kernels it replaces (1.0 + 1.5)
+    w_world_exp: float = 2.5
+    world_std_k: float = 0.25  # std = clip(k |cmd_xy|, min, max), as track_lin_vel_x
+    world_std_min: float = 0.3  # m/s, as track_lin_vel_y (track_lin_vel_x used 0.1)
+    world_std_max: float = 1.875  # m/s, = track_std_k * x_limit, as track_lin_vel_x
+    # linear kernel on |e|: 1 - |e| / max(|cmd_xy|, v_floor)
+    w_world_lin: float = 1.0
+    world_lin_v_floor: float = 1.0  # m/s
+    # yaw gate k: 1 below lo, linear to 0 at hi; lo/hi = abs + rel * |cmd_xy| (m/s)
+    yaw_gate: bool = True
+    gate_lo_abs: float = 0.3
+    gate_lo_rel: float = 0.25
+    gate_hi_abs: float = 0.6
+    gate_hi_rel: float = 0.5
+
+
+WORLD_FRAME = WorldFrameCfg()
