@@ -168,3 +168,41 @@ def dhav1w_phase1_ppo_runner_cfg() -> RslRlOnPolicyRunnerCfg:
     cfg = dhav1w_ppo_runner_cfg()
     cfg.num_steps_per_env = 24
     return cfg
+
+
+def dhav1w_gait_ppo_runner_cfg(ppo=None, symmetry: bool | None = None) -> RslRlOnPolicyRunnerCfg:
+    """Runner cfg for ``...-TwoFold-Gait``: the stock MLP actor (360 -> 512-256-128 -> 16),
+    the 414-d critic, and the PPO settings from ``gait_cfg.PpoCfg``.
+
+    With ``DriftCfg.symmetry`` the batch is doubled with its left-right mirror
+    (``mdp/symmetry.py``) through rsl_rl's ``symmetry_cfg``.
+    """
+    import copy
+    import dataclasses
+
+    from .gait_cfg import GAIT
+
+    ppo = ppo or GAIT.ppo
+    symmetry = GAIT.drift.symmetry if symmetry is None else symmetry
+    cfg = copy.deepcopy(dhav1w_phase1_ppo_runner_cfg())  # _PPO_CFG is shared: never mutate it
+    cfg.experiment_name = "mjlab/dhav1w/gait"
+    cfg.num_steps_per_env = ppo.num_steps_per_env
+    cfg.save_interval = ppo.save_interval
+    cfg.actor.distribution_cfg = {**cfg.actor.distribution_cfg, "std_range": (1e-6, ppo.std_max)}
+
+    @dataclasses.dataclass
+    class _PpoWithSymmetryCfg(RslRlPpoAlgorithmCfg):
+        symmetry_cfg: dict | None = None
+
+    alg = cfg.algorithm
+    cfg.algorithm = _PpoWithSymmetryCfg(
+        **{f.name: getattr(alg, f.name) for f in dataclasses.fields(alg)},
+        symmetry_cfg=None if not symmetry else {
+            "data_augmentation_func": "xterra_loco.mjlab.tasks.velocity.mdp.symmetry:lr_mirror_augmentation",
+            "use_data_augmentation": True,
+            "use_mirror_loss": False,
+            "mirror_loss_coeff": 0.0,
+        },
+    )
+    cfg.algorithm.entropy_coef = ppo.entropy_coef
+    return cfg

@@ -33,6 +33,41 @@ import torch
 from torch import nn
 
 
+def euler_yaw_rate(w: torch.Tensor, g: torch.Tensor) -> torch.Tensor:
+    """Heading rate psi_dot = (q sin(phi) + r cos(phi)) / cos(theta), from IMU data only.
+
+    ``w``: body angular velocity in rad/s (B, 3). ``g``: projected gravity in the body
+    frame (B, 3), any scale. With ZYX Euler angles, g_b = (sin th, -sin ph cos th,
+    -cos ph cos th), so -g_y / cos th = sin ph and -g_z / cos th = cos ph.
+    """
+    g = g / torch.linalg.vector_norm(g, dim=1, keepdim=True).clamp_min(1e-6)
+    sth = g[:, 0].clamp(-0.99, 0.99)
+    cth = torch.sqrt(1.0 - sth * sth)
+    return (w[:, 1] * (-g[:, 1] / cth) + w[:, 2] * (-g[:, 2] / cth)) / cth
+
+
+def pi_step(
+    psi: torch.Tensor,
+    integ: torch.Tensor,
+    rate: torch.Tensor,
+    active: torch.Tensor,
+    kp: float,
+    ki: float,
+    limit: float,
+    dt: float,
+) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor]:
+    """One heading-hold step: ``(psi, integ, correction)``. Inactive envs reset to 0.
+
+    Shared by the deployed wrapper and the training command (``twofold_commands``), so
+    the policy trains on exactly the correction it gets at deploy time.
+    """
+    zero = torch.zeros_like(psi)
+    psi = torch.where(active, psi + rate * dt, zero)
+    integ = torch.where(active, (integ + psi * dt).clamp(-1.0, 1.0), zero)
+    corr = torch.where(active, (-kp * psi - ki * integ).clamp(-limit, limit), zero)
+    return psi, integ, corr
+
+
 class HeadingHold(nn.Module):
     def __init__(
         self,
@@ -41,7 +76,7 @@ class HeadingHold(nn.Module):
         ki: float = 0.5,
         limit: float = 0.3,
         dt: float = 0.02,
-        wz_deadband: float = 0.05,
+        wz_deadband: float = 0.1,
         min_speed: float = 0.3,
         ang_vel_scale: float = 0.25,
         frames: int = 6,
@@ -82,16 +117,11 @@ class HeadingHold(nn.Module):
         self.integ = torch.where(fresh, zero, self.integ)
         self.wz_hist = torch.where(fresh.unsqueeze(1), wz.unsqueeze(1).repeat(1, f), self.wz_hist)
 
-        w = gyro[:, -1] / self.ang_vel_scale
-        g = grav[:, -1] / torch.linalg.vector_norm(grav[:, -1], dim=1, keepdim=True).clamp_min(1e-6)
-        sth = g[:, 0].clamp(-0.99, 0.99)
-        cth = torch.sqrt(1.0 - sth * sth)
-        rate = (w[:, 1] * (-g[:, 1] / cth) + w[:, 2] * (-g[:, 2] / cth)) / cth
-
+        rate = euler_yaw_rate(gyro[:, -1] / self.ang_vel_scale, grav[:, -1])
         active = (wz.abs() < self.wz_deadband) & (torch.linalg.vector_norm(cmd[:, -1, :2], dim=1) > self.min_speed)
-        self.psi = torch.where(active, self.psi + rate * self.dt, zero)
-        self.integ = torch.where(active, (self.integ + self.psi * self.dt).clamp(-1.0, 1.0), zero)
-        corr = torch.where(active, (-self.kp * self.psi - self.ki * self.integ).clamp(-self.limit, self.limit), zero)
+        self.psi, self.integ, corr = pi_step(
+            self.psi, self.integ, rate, active, self.kp, self.ki, self.limit, self.dt
+        )
 
         self.wz_hist = torch.cat((self.wz_hist[:, 1:], (wz + corr).unsqueeze(1)), dim=1)
         y = x.clone()

@@ -24,6 +24,7 @@ Only three things are added on top of the stock runner:
 from __future__ import annotations
 
 import os
+import shutil
 
 import torch
 from rsl_rl.env import VecEnv
@@ -78,11 +79,12 @@ class XTerraOnPolicyRunner(MjlabOnPolicyRunner):
         if log_dir is not None:
             try:
                 _tc = train_cfg if isinstance(train_cfg, dict) else vars(train_cfg)
+                self._raw_action_clip = _tc.get("clip_actions")
                 dump_deploy_descriptor(
                     self.env.unwrapped,
                     log_dir,
                     num_one_step_obs=self._num_one_step_obs(),
-                    raw_action_clip=_tc.get("clip_actions"),
+                    raw_action_clip=self._raw_action_clip,
                 )
             except Exception as e:  # noqa: BLE001
                 print(f"[WARN] deploy.yaml not written: {e}")
@@ -140,7 +142,6 @@ class XTerraOnPolicyRunner(MjlabOnPolicyRunner):
             "iteration counter and curriculum start fresh"
         )
 
-    # ------------------------------------------------------------------ obs
     def _num_one_step_obs(self) -> int:
         """Width of ONE frame of the actor group (360 / 6 = 60 for dhav1w).
 
@@ -210,15 +211,87 @@ class XTerraOnPolicyRunner(MjlabOnPolicyRunner):
                 f"{skipped}"
             )
 
+    # -------------------------------------------------------- deploy.yaml
+    def _refresh_deploy_descriptor(self, ckpt_path: str) -> None:
+        """Rewrite ``params/deploy.yaml`` at every save and keep a per-checkpoint copy.
+
+        A curriculum widens the command ranges during training, but deploy.yaml
+        was written once, at construction, with the STARTING range, and the
+        controller clamps operator input to that envelope. Refreshing it here
+        records the range trained so far; ``params/deploy_<model_N>.yaml``
+        pins it to its checkpoint, and ``scripts/export_final.py`` prefers that
+        copy.
+        """
+        log_dir = os.path.dirname(ckpt_path)
+        if not log_dir:
+            return
+        try:
+            dump_deploy_descriptor(
+                self.env.unwrapped,
+                log_dir,
+                num_one_step_obs=self._num_one_step_obs(),
+                raw_action_clip=getattr(self, "_raw_action_clip", None),
+            )
+            stem = os.path.splitext(os.path.basename(ckpt_path))[0]
+            src = os.path.join(log_dir, "params", "deploy.yaml")
+            if os.path.isfile(src):
+                shutil.copy2(src, os.path.join(log_dir, "params", f"deploy_{stem}.yaml"))
+        except Exception as e:  # noqa: BLE001
+            print(f"[WARN] deploy.yaml not refreshed: {e}")
+
     # ----------------------------------------------------------- checkpoint
     def save(self, path: str, infos=None) -> None:
         super().save(path, infos)
+        self._refresh_deploy_descriptor(path)
         xt = self._curriculum_state()
-        if not xt:
-            return
-        ckpt = torch.load(path, map_location="cpu", weights_only=False)
-        ckpt["xt_curriculum"] = xt
-        torch.save(ckpt, path)
+        if xt:
+            ckpt = torch.load(path, map_location="cpu", weights_only=False)
+            ckpt["xt_curriculum"] = xt
+            torch.save(ckpt, path)
+        self._update_best(path)
+
+    # ------------------------------------------------------- best policy
+    # A checkpoint qualifies once the policy is robust (rho >= BEST_MIN_RHO) and
+    # top-speed falls are at most BEST_MAX_FALLS; the best is the highest forward
+    # cap reached, ties broken by fewer falls. Unattended runs then need no
+    # manual search: export <run>/best/model_best.pt.
+    BEST_MIN_RHO = 0.8
+    BEST_MAX_FALLS = 0.08
+
+    def _update_best(self, ckpt_path: str) -> None:
+        try:
+            st = getattr(self.env.unwrapped, "_xt_speed_twofold", None)
+            if not st or not st.get("log"):
+                return
+            cap, rho = float(st["cap_x"]), float(st["rho"])
+            falls = float(st["log"].get("hi_falls", 1.0))
+            if rho < self.BEST_MIN_RHO or falls > self.BEST_MAX_FALLS:
+                return
+            prev = getattr(self, "_xt_best", None)
+            if prev is not None and (cap, -falls) <= (prev["cap_x"], -prev["hi_falls"]):
+                return
+            run_dir = os.path.dirname(ckpt_path)
+            stem = os.path.splitext(os.path.basename(ckpt_path))[0]
+            best = os.path.join(run_dir, "best")
+            os.makedirs(os.path.join(best, "params"), exist_ok=True)
+            shutil.copy2(ckpt_path, os.path.join(best, "model_best.pt"))
+            for src, dst in (
+                (os.path.join(run_dir, "params", f"deploy_{stem}.yaml"), "deploy.yaml"),
+                (os.path.join(run_dir, "params", "agent.yaml"), "agent.yaml"),
+            ):
+                if os.path.isfile(src):
+                    shutil.copy2(src, os.path.join(best, "params", dst))
+            info = {
+                "checkpoint": stem, "cap_x": cap, "rho": rho, "hi_falls": falls,
+                "hi_err": float(st["log"].get("hi_err", float("nan"))),
+            }
+            with open(os.path.join(best, "best_info.yaml"), "w") as f:
+                for k, v in info.items():
+                    f.write(f"{k}: {v}\n")
+            self._xt_best = info
+            print(f"[BEST] {stem}: cap_x {cap:.2f} m/s, rho {rho:.2f}, top-speed falls {falls:.3f}")
+        except Exception as e:  # noqa: BLE001
+            print(f"[WARN] best policy not updated: {e}")
 
     def load(
         self,
