@@ -1,17 +1,19 @@
 # Retraining playbook: what to do differently when training DHAV-Hy from scratch
 
-This file collects everything learned from runs 1–22, the eight one-change tests, the leaderboard check of 10 November and the drift work on 10 November. Read it before writing the first line of a new training setup. It is written so that a new run can start with the right defaults instead of rediscovering them over ten resumed runs.
+This file collects everything learned from runs 1–22, the eight one-change tests, the leaderboard check of 10 November and the drift work on 10–11 November. Read it before writing the first line of a new training setup. It is written so that a new run can start with the right defaults instead of rediscovering them over ten resumed runs.
 
 Sources inside this repository:
 - `IMPLEMENTATION_GUIDE.md`: section 10 has the run-by-run story.
 - `ABLATION_REPORT.md`: the one-change tests.
 - `submission/MODEL_CARD.md` on branch `test/heading_hold`: the heading hold.
 - `scripts/robust_suite.py`, `scripts/eval_battery.py`: the checks.
+- `scripts/drift_check.py` on branch `test/heading_hold`: the drift check (section 3.2).
+- `xterra_loco/mjlab/tasks/velocity/mdp/world_frame_rewards.py` on branch `test/heading_hold`: world-frame velocity tracking (section 6.4), the drift correction to train with.
 
 Branches:
 - `main`: run 14, iteration 10,100, the submission.
 - `test/sub1_robust`: robustness code, the checks, and this file.
-- `test/heading_hold`: the heading hold.
+- `test/heading_hold`: the heading hold, `drift_check.py`, and the world-frame task (`...-TwoFold-Skate-World`, resumed from run 13 iteration 9,900).
 - `test/gait_worthy`: run 19, speed-only.
 - `test/knee_method`: run 18.
 
@@ -80,7 +82,7 @@ Run them with `scripts/overnight_watch.sh` and `scripts/overnight_check.py`, on 
 | Speed at 1–7 m/s commands | `speed_probe.py` | 100 | Official evaluator |
 | Motor use at top speed | `motor_probe.py` | 100 | Speed and torque as % of limit per motor |
 | Gait: cruise 0/10 kg, landing, stance per leg, torque limits | `gait_probe.py` | 100 | |
-| **Drift: heading angle and sideways at 100 m** | `robust_suite.py` (drift, lowdrift) | **100** | See 3.2: this was the most important missing check |
+| **Drift: heading angle and sideways at 100 m** | `drift_check.py` (bring it over from `test/heading_hold`); `robust_suite.py` (drift, lowdrift) | **100** | See 3.2: this was the most important missing check. Run it on the network alone and on the heading-hold export |
 | Stop from speed, launch from standing, stick, standing pose, grass | `robust_suite.py` | 100 (quick), 400 (full) | |
 | Randomised worlds and 10 cm kerbs | `robust_probe.py` | 400 | |
 | **Leaderboard-style battery** | `eval_hs_dhav1w.sh`, `eval_policy_dhav1w.py --terrain all`, `eval_battery.py` (time steps 0.0005, 0.005, 0.01) | 400 | Falls **and self-collision** in every scenario, including stairs and sideways into stairs. We only ran this after the leaderboard came out |
@@ -94,6 +96,15 @@ We only started measuring drift at every check in run 20, and only measured payl
 - **Straight runs at 2, 4 and 7 m/s commands**, each at 0 kg, 10 kg centred, 12 kg with COM +14 cm, and 10 kg with COM ±7 cm sideways. Record the heading at 18 s, sideways distance at 100 m, and the time to reach 100 m.
 - **Physics time steps 0.0005 and 0.01 s.** Drift grew from 1 m to 12 m unloaded on the coarser step, and the hidden evaluator's step is unknown.
 - **A pass/fail line:** at most 5° heading and 5 m sideways at 100 m in every case. Flag any check above it in the report.
+- **Sideways is measured against the line the robot started on** (the start heading), and scaled to 100 m when a slow run stops short. A loaded robot cruises well below the command (about 5.2 m/s at a 7 m/s command with 10 kg), so give each run time for 70 % of the commanded speed.
+- **Two exports per checkpoint:** the network alone shows what training fixed; the heading-hold export is what would be submitted.
+
+**The tool: `scripts/drift_check.py`** (branch `test/heading_hold`, commits `0afd20a` and `c0092e0`). It runs a TorchScript `final.pt` straight with no turn commanded, in the official evaluator's simulation, over the grid above: 3 speeds × 5 loads × 2 time steps = 30 runs on several CPU processes. It writes `analysis/drift/<folder>_<name>.csv` and exits non-zero if any run fails. `--quick` runs only 7 m/s at 0.0005 s (5 runs, a few minutes). Port it to the new branch unchanged; it needs only the evaluator's helpers in `scripts/`.
+
+```bash
+python scripts/export_final.py <run>/model_N.pt --keep-deploy-range --out analysis/drift_N/net/final.pt
+python scripts/drift_check.py --policy analysis/drift_N/net/final.pt --deploy-cfg analysis/drift_N/net/deploy.yaml
+```
 
 Baseline drift of 10,100 for comparison (7 m/s command, heading at 18 s):
 
@@ -104,6 +115,18 @@ Baseline drift of 10,100 for comparison (7 m/s command, heading at 18 s):
 | 12 kg, COM +14 cm | 66° | 1.3° |
 | 10 kg, COM 7 cm sideways | **150°** (turns round) | 3.7° |
 | Unloaded, 2 m/s | +4.5°/s (62° in 12 s with 10 kg) | under 2° |
+
+`drift_check.py --quick` (7 m/s, 0.0005 s) on the heading-hold exports, final heading and sideways at 100 m:
+
+| Case | 10,100 | 9,910 (9,900 + 10 world-frame iterations) |
+|---|---|---|
+| Unloaded | −0.8°, 1.0 m | −3.5°, 4.0 m |
+| 10 kg | −2.7°, 1.1 m | −2.2°, 1.9 m |
+| 12 kg, COM +14 cm | −1.3°, 1.6 m | −2.2°, 2.4 m |
+| 10 kg, COM 7 cm left | −1.7°, 0.9 m | −1.1°, 4.6 m |
+| 10 kg, COM 7 cm right | −3.7°, 3.3 m (9.3° mid-run) | **−23.6°, 28.7 m: fails** |
+
+The heading hold alone does not rescue an earlier, more lopsided policy (9,900). Training must remove most of the bias; the hold then trims what is left.
 
 ### 3.3 Training mechanics that bit us
 
@@ -136,7 +159,7 @@ Baseline drift of 10,100 for comparison (7 m/s command, heading at 18 s):
 
 - **History:** an LSTM (128) over the 6 frames, then an MLP 512-256-128 (360,336 actor parameters, 0.65 ms per step on one CPU thread). MLP, GRU and LSTM were close (reward 13.4 / 13.9 / 14.7 after 300 iterations); LSTM is about 1.5× slower per iteration.
 - **The LSTM is reset every step**, so the policy is a pure function of the 6 frames (0.12 s, about 38 % of a stride). It cannot remember anything longer, including its heading.
-- **Heading is not observable.** Plan the heading hold from day one (section 6). Do not expect a reward to make a blind, memoryless policy hold a heading it cannot see.
+- **Heading is not observable.** Plan the drift correction from day one (section 6.5): world-frame velocity tracking in the reward, plus the heading hold on the command. Do not expect a heading reward alone to make a blind, memoryless policy hold a heading it cannot see.
 - **The command the policy sees is leashed** (at most 1 m/s above measured speed in 75 % of segments). This flattens the speed reward 6× when the target is far above the current speed. Keep the leash share at 75 %: 90 % made it worse.
 - **Optional, if the network may change:** a truly recurrent actor with memory between steps (360 in, 16 out unchanged). It needs recurrent PPO and resets between rollouts, and is a new architecture to export and commit with its weights.
 
@@ -165,7 +188,7 @@ Run one difficulty ramp at a time.
 
 **A good from-scratch order:**
 1. Steps 1 → 5, with section 7's "free" robustness on from the start.
-2. Section 6's drift measures on from the start.
+2. Section 6.5's drift measures on from the start: world-frame velocity tracking, the heading hold in the loop, side COM, symmetry, and the drift check.
 3. Stairs at a low share from the start, with commands limited on them.
 4. Grass last and weak.
 5. A speed-only stage at the end, keeping the instant-start lane.
@@ -178,6 +201,7 @@ Run one difficulty ramp at a time.
 
 - **The policy cannot see its heading.** It sees only its yaw rate over 0.12 s, so a small, steady yaw-rate bias adds up into a large heading error.
 - **The yaw reward ignores that bias.** The yaw-rate tracking kernel is 0.3–0.8 rad/s wide, and the drift is about 0.04 rad/s, which costs about 2 % of the reward. Training never had a reason to remove it.
+- **The velocity reward is in the body frame.** `track_lin_vel_x` and `track_lin_vel_y` compare the command with the velocity in the robot's own frame. A robot that slowly turns off its line still matches `cmd_x` in its own frame, so the main tracking reward pays in full while it drifts. Section 6.4 moves it to the world frame.
 - **The drift changes with payload, COM and speed** (7 m/s command unless noted):
 
 | Case | Turn rate |
@@ -212,14 +236,33 @@ Run one difficulty ramp at a time.
   - The `heading_hold` block in `agent.yaml` makes `WindowRNNModel.as_jit()` include it when the organisers rebuild from weights.
   - It keeps state between calls. **Ask the organisers whether a stateful TorchScript policy is allowed.**
 
-### 6.4 How to train against drift from scratch
+### 6.4 The training fix: world-frame velocity tracking with a vector error and a gated yaw reward
 
-1. **Put the heading hold in the training loop.** Use the same correction on the command the policy sees, as legged_gym turns a heading target into a yaw-rate command (Rudin et al., arXiv 2109.11978). The policy then learns to follow the small corrections it will get at deploy time. Use the privileged heading for training if needed, but the deployed loop must use only the IMU.
-2. **A yaw-rate term that does not tolerate bias on straight commands.** Keep the wide kernel for turning. Add a narrow term (about 0.05 rad/s), or a linear one, on the yaw rate filtered over about 1 s, active only when the commanded yaw is 0. Pay it only near the commanded speed, so slowing down cannot earn it.
-3. **Randomise lateral COM from the start** (±7 cm, margin ±10 cm). The sideways COM causes the largest drift (6.6°/s).
-4. **Left-right symmetry from scratch:** data augmentation or an equivariant network (Su et al., arXiv 2403.17320; Mittal et al., arXiv 2403.04359). It is safe from scratch; it only collapsed when added to an already lopsided policy.
-5. **Randomise the physics time step** in training or at least in the checks (0.005–0.01 s): drift depended strongly on it.
-6. **Check drift every 100 iterations** (section 3.2), and stop or change course if a check shows more than 5° or 5 m.
+Built on 11 November on branch `test/heading_hold` (commit `243258c`): task `xTerra-Mjlab-Velocity-HighSpeed-Dhav1w-TwoFold-Skate-World`, code in `mdp/world_frame_rewards.py`, values in `WorldFrameCfg` (`twofold_curriculum_cfg.py`), 9 CPU tests in `tests/test_world_frame.py`. It follows the world-frame command idea from the paper shared on 11 November (its eq. 7a–7c and Fig. 4: linear velocity tracked in the world frame, yaw tracking scaled by a factor k that falls when the velocity error is large). Add its full citation to the sources when writing the report.
+
+- **Reference heading `psi_ref`:** the heading when the command segment starts (and at episode start), plus the integrated **commanded** yaw rate (`skate_rewards._heading_ref`). Commanded turns move the reference with the robot, so they cost nothing; only uncommanded turning does. This uses the true heading, which is fine for a reward: rewards are not observations.
+- **Command in the world frame:** `cmd_w = R(psi_ref) · (cmd_x, cmd_y)`.
+- **Vector error:** `e = v_world[:2] − cmd_w`, both axes in one 2-D vector, computed once per step and shared by all terms. A heading error θ at speed v adds about 2v·sin(θ/2) ≈ vθ to |e|: 0.37 m/s for 3° at 7 m/s. Drift now costs reward in proportion to speed, which the body-frame kernels never did.
+- **Rewards:**
+  - `track_lin_vel_world` = exp(−|e|² / σ²), σ = clip(0.25·|cmd_xy|, 0.3, 1.875) m/s. It **replaces** the body-frame exp kernels `track_lin_vel_x` and `track_lin_vel_y`; weight 2.5 (their sum, 1.0 + 1.5), so the reward scale stays the same.
+  - `track_lin_vel_world_lin` = clamp(1 − |e| / max(|cmd_xy|, 1 m/s), 0, 1), weight 1.0: a steady pull on |e| when the exp kernel is flat (rule 4 in section 8).
+  - The body-frame linear kernels, averaged tracking, progress and speed terms stay as they are.
+- **Yaw gate k:** both yaw-rate rewards (`track_ang_vel_z`, `track_ang_vel_z_lin`) are multiplied by k. k = 1 while |e| ≤ lo and falls linearly to 0 at hi, with lo = 0.3 + 0.25·|cmd_xy| and hi = 0.6 + 0.5·|cmd_xy| (m/s). The robot may then turn its body as it needs to get back onto the world-frame velocity, instead of being held to the commanded yaw rate while off course.
+  - **Why the thresholds scale with speed:** at top speed the along-track shortfall alone is about 1 m/s (7 m/s command, 5.9 m/s cruise). With fixed thresholds that would switch the yaw reward off on every fast straight run. At 7 m/s, lo is 2.05 and hi 4.1 m/s.
+- **Status (11 November):**
+  - 10-iteration smoke test from 9,900: no NaN, curriculum restored, new terms active, top-speed falls 2.3 % → 1.9 %.
+  - **Drift results from a long run are not in yet.** Judge it with `drift_check.py` on the network alone every 100–200 iterations. If the side-COM case is not improving by 300–400 iterations, change course.
+  - A blind policy still cannot see its heading. The world-frame reward pays it to remove its yaw **bias**, which it can sense as a yaw rate; it cannot correct heading it has already lost. That is why it goes with the heading hold on the command (section 6.5, item 2).
+
+### 6.5 How to train against drift from scratch
+
+1. **World-frame velocity tracking from iteration 0** (section 6.4): one exp kernel and one linear kernel on the vector error `e = v_world − R(psi_ref) cmd_xy`, replacing the body-frame `track_lin_vel_x` / `_y` exp kernels, and the yaw-rate rewards gated by |e| with speed-scaled thresholds. From scratch there is no old reward scale to protect, so tune σ and the weights in the first smoke runs, and log mean k and |e| to TensorBoard.
+2. **Put the heading hold in the training loop.** Use the same correction on the command the policy sees, as legged_gym turns a heading target into a yaw-rate command (Rudin et al., arXiv 2109.11978). The policy then learns to follow the small corrections it will get at deploy time, and the world-frame reward becomes reachable: the policy is told which way to turn back. Use the privileged heading for training if needed, but the deployed loop must use only the IMU.
+3. **A yaw-rate term that does not tolerate bias on straight commands.** Keep the wide kernel for turning. Add a narrow term (about 0.05 rad/s), or a linear one, on the yaw rate filtered over about 1 s, active only when the commanded yaw is 0. Pay it only near the commanded speed, so slowing down cannot earn it. Leave it ungated by k.
+4. **Randomise lateral COM from the start** (±7 cm, margin ±10 cm). The sideways COM causes the largest drift (6.6°/s).
+5. **Left-right symmetry from scratch:** data augmentation or an equivariant network (Su et al., arXiv 2403.17320; Mittal et al., arXiv 2403.04359). It is safe from scratch; it only collapsed when added to an already lopsided policy. Mirror `e` and the yaw gate with everything else.
+6. **Randomise the physics time step** in training or at least in the checks (0.005–0.01 s): drift depended strongly on it.
+7. **Check drift every 100 iterations** with `drift_check.py` (section 3.2), on the network alone, and stop or change course if a check shows more than 5° or 5 m.
 
 ---
 
@@ -276,6 +319,7 @@ Values in **bold** are the defaults to start with. "Margin" is beyond the proble
 12. **Score speed against the real target only briefly.** The `target` test peaked at 6.03 m/s at 10,200, then fell back to 5.84 by 10,500.
 13. **Train the same launch you test:** keep the instant full-stick lane in every stage.
 14. **Judge by measured results, never by training reward.** The reward's meaning changes with every reward edit.
+15. **Track velocity in the world frame, as one vector.** A body-frame velocity kernel pays in full while the robot turns off its line. Use `e = v_world − R(psi_ref) cmd_xy` with the reference heading integrating only the commanded yaw rate, and gate the yaw reward by |e| with thresholds that grow with speed (section 6.4).
 
 ---
 
@@ -314,14 +358,15 @@ Values in **bold** are the defaults to start with. "Margin" is beyond the proble
 3. **Zero command must hold the calibrated stance** (`default_joint_pos`, base 0.44 m) with 10 kg on top: the dash starts from it.
 4. **The organisers may rebuild the policy from `final_weights.pt` and the model code**, not only from `final.pt`. Anything deploy-time, like the heading hold, must live in the model code (`as_jit()`) and in `agent.yaml` as well as in `final.pt`.
 5. **Ask the organisers** whether a stateful TorchScript policy (the heading hold) is allowed, before relying on it.
-6. Model card: state the architecture, the heading hold, measured drift, stairs and the 3 m/s self-collision band honestly.
+6. Model card: state the architecture, the world-frame tracking reward, the heading hold, measured drift (network alone and with the hold, from `drift_check.py`), stairs and the 3 m/s self-collision band honestly.
 7. Real hardware: wheel targets saturate at 45 rad/s for the whole dash. A radio stick with jitter above the heading hold's 0.05 rad/s dead band would switch the hold off; set the dead band from the real radio.
 
 ---
 
 ## 12. Things we never got to (do these in the new bot)
 
-- [ ] Drift check every 100 iterations with payload, side COM, three speeds and two time steps (section 3.2).
+- [ ] Drift check every 100 iterations with `drift_check.py`: payload, side COM, three speeds and two time steps, network alone and with the hold (section 3.2).
+- [ ] World-frame vector velocity tracking with the gated yaw reward, from iteration 0 (section 6.4). Built and smoke-tested on `test/heading_hold` from 9,900; not yet trained from scratch.
 - [ ] Heading hold in the training loop; a tight straight-line yaw term; symmetry from scratch.
 - [ ] Stairs and sideways-into-step training; leaderboard-style battery every 400 iterations.
 - [ ] Self-collision check across 2.5–3.5 m/s commands, and a penalty for it.
@@ -340,10 +385,10 @@ Values in **bold** are the defaults to start with. "Margin" is beyond the proble
 
 | Stage | Iterations (rough) | On | Gate to move on |
 |---|---|---|---|
-| A. Robust rolling | 0–1,000 | Payload 0–12 kg, COM, push, friction 0.25–1.25, rough and obstacles (row ≤ 5), gyro noise 0.05, stick jitter, instant starts 20 %, stops 8 %, sudden commands 15 %, stand-still 15, side COM, symmetry augmentation, heading hold in the loop, stairs 5–10 % (low commands) | `rho ≥ 0.8`; falls under 5 %; drift check under 5° at 2 m/s |
+| A. Robust rolling | 0–1,000 | Payload 0–12 kg, COM, push, friction 0.25–1.25, rough and obstacles (row ≤ 5), gyro noise 0.05, stick jitter, instant starts 20 %, stops 8 %, sudden commands 15 %, stand-still 15, side COM, symmetry augmentation, world-frame vector velocity tracking with the gated yaw reward, heading hold in the loop, stairs 5–10 % (low commands) | `rho ≥ 0.8`; falls under 5 %; `drift_check.py` under 5° and 5 m at 2 m/s, network alone |
 | B. Speed past rolling | 1,000–5,000 | Speed unlock, skate lane, `speed_beyond_rolling`, `coordinated_stroke`, gate 12–14 % | Cruise at least 4.8 m/s; no kerb falls |
 | C. Sideways, turning, accuracy | 5,000–8,000 | Wide plus linear kernels, turn lane 10 %, leg-penalty relaxation by lateral command, `low_speed_linear` 4 | Sideways at least 0.45 of 0.5; turning at least 0.3 of 0.5; 1–5 m/s within 7 % |
-| D. High-speed stroke | 8,000–11,000 | Smoothness eased above 4 m/s, joint-stop and over-speed penalties, top speed at 8–12 kg | Cruise at least 5.9 unloaded, 5.5 at 10 kg; drift under 5° in every case |
+| D. High-speed stroke | 8,000–11,000 | Smoothness eased above 4 m/s, joint-stop and over-speed penalties, top speed at 8–12 kg | Cruise at least 5.9 unloaded, 5.5 at 10 kg; `drift_check.py` under 5° and 5 m in all 30 cases |
 | E. Real-run extras | one group at a time | Grass (weak, late), motor strength scaling, PD variation, delay, time-step randomisation | Each passes a 400-iteration one-change test with no speed loss over 0.05 m/s |
 | F. Optional speed-only stage | short | Speed-only rewards, exploration floor, instant starts kept | Cruise above 6.0 unloaded; then return to D's checks |
 
@@ -367,3 +412,4 @@ At every stage:
 - SKATER, arXiv 2601.04948; AMP roller skating, arXiv 2607.10815.
 - Motor thermal case, arXiv 2603.01631; TransCurriculum, arXiv 2603.14156.
 - RGB: RL-guided whole-body MPPI (drift-correcting layer over a frozen policy), arXiv 2606.25123.
+- World-frame command with a yaw-tracking scale k gated by the velocity error (eq. 7a–7c, Fig. 4): the paper shared on 11 November; add its full reference to the report.

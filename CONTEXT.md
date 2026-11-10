@@ -35,10 +35,13 @@ The user's end goal is **speed**, with robustness that does not cost speed.
     - `scripts/eval_battery.py`: problem-statement battery at physics steps 0.0005 / 0.005 / 0.01 s, counting falls and self-collision.
     - `scripts/tb_dashboard.py`: TensorBoard Custom Scalars layout.
     - `scripts/build_guide_pdf.sh`: rebuilds the guide PDF.
+  - **Not on this branch yet, bring over from `test/heading_hold`:**
+    - `scripts/drift_check.py`: the drift check (playbook section 3.2). Straight runs of a `final.pt` at 2/4/7 m/s × 0 kg, 10 kg, 12 kg COM +14 cm, 10 kg COM ±7 cm sideways × time steps 0.0005 and 0.01 s; heading from the quaternion; pass at 5° and 5 m at 100 m.
+    - `xterra_loco/mjlab/tasks/velocity/mdp/world_frame_rewards.py`, `WorldFrameCfg` and `tests/test_world_frame.py`: world-frame velocity tracking (section 6). They are written for the skate task, so adapt them as you port the two-fold code.
   - **Need adapting before use with a new task:** `scripts/overnight_check.py`, `overnight_watch.sh`, `health_check.py`, `run_ablations.sh`. They were written for the old skate task (curriculum tags, `XT_ABLATION`, run names).
   - **Network pieces:**
     - `xterra_loco/mjlab/rl/window_rnn.py`: the LSTM-over-6-frames actor we used. It is **not wired** into `rl_cfg.py` or `train_hs_dhav1w.sh` on this branch; see branch `test/sub1_robust` for how it was wired (`ACTOR_ARCH=lstm`).
-    - `xterra_loco/mjlab/rl/heading_hold.py`: the deploy-time heading hold (section 6).
+    - `xterra_loco/mjlab/rl/heading_hold.py`: the deploy-time heading hold (section 6.2).
     - Tests: `tests/test_window_rnn.py`, `tests/test_heading_hold.py`.
 - **`scripts/export_final.py` is the organisers' stock version:** it only knows an MLP actor. Branch `test/heading_hold` has the version that exports the LSTM actor and `--heading-hold`.
 
@@ -90,13 +93,28 @@ The user's end goal is **speed**, with robustness that does not cost speed.
 - **Drift:**
   - The policy cannot see its heading.
   - With 10 kg it turns about 2.5–3°/s at 7 m/s: 46–56° off course after 18 s; up to 150° with a side COM.
-  - Measure heading from the base quaternion, not by integrating the gyro.
+  - Measure heading from the base quaternion, not by integrating the gyro (`drift_check.py`).
+  - Part of the cause is the reward: the velocity kernels were in the body frame, so a robot turning off its line was still paid in full.
+  - Run 13 iteration 9,900 (the first policy submitted to `main`, 5.65 m/s) drifts more than 10,100: with 10 kg and the COM 7 cm to one side it ends 23.6° off course even with the heading hold (10,100: 3.7°).
 - **Leaderboard (10 November):** `main` listed as fell = yes, 2.59 m/s.
   - The fall was on stairs (never trained), at 2 m/s forward and 1 m/s sideways into steps.
   - The low speed is most likely payload drift.
-- **Heading hold** (branch `test/heading_hold`): the measured fix for drift; see section 6.
+- **Drift correction** (branch `test/heading_hold`): world-frame velocity tracking in training, plus the heading hold at deploy; see section 6.
 
-## 6. Heading hold (the drift fix)
+## 6. Drift correction: world-frame velocity tracking and the heading hold
+
+Use both in the new bot (playbook sections 6.4 and 6.5).
+
+### 6.1 World-frame velocity tracking (training)
+
+Task `xTerra-Mjlab-Velocity-HighSpeed-Dhav1w-TwoFold-Skate-World` on `test/heading_hold` (commit `243258c`), resumed from run 13 iteration 9,900 by `scripts/train_world_from_9900.sh`:
+- **Reference heading:** the heading at the start of the command segment, plus the integrated commanded yaw rate. Commanded turns are free.
+- **Vector error:** `e = v_world − R(psi_ref) · (cmd_x, cmd_y)`, both axes in one vector.
+- **Rewards:** one exp kernel on |e| (σ = clip(0.25·|cmd|, 0.3, 1.875) m/s, weight 2.5) replaces the body-frame `track_lin_vel_x` / `_y` exp kernels. A linear kernel on |e| is added (weight 1.0).
+- **Yaw gate k:** the yaw-rate rewards are multiplied by k: 1 while |e| is small, linear to 0 past a threshold that grows with speed (2.05 → 4.1 m/s at a 7 m/s command), so the normal top-speed shortfall does not switch it off.
+- **Status:** a 10-iteration smoke test passed. No long-run drift results yet; judge it with `drift_check.py` on the network alone.
+
+### 6.2 Heading hold (deploy)
 
 `xterra_loco/mjlab/rl/heading_hold.py` wraps an unchanged actor:
 - **Heading estimate:** from the actor's own gyro and gravity frames, with the exact Euler rate (q sin φ + r cos φ)/cos θ.
@@ -108,7 +126,9 @@ Results on 10,100:
 - The battery went from 130 to 137 of 138 gates.
 - No speed loss.
 
-It keeps state between calls, so ask the organisers whether a stateful TorchScript policy is allowed. For a new training, the playbook recommends putting the same correction in the training loop.
+It keeps state between calls, so ask the organisers whether a stateful TorchScript policy is allowed. For a new training, the playbook recommends putting the same correction in the training loop, next to the world-frame reward.
+
+It does not rescue a more lopsided policy: on 9,900 the side-COM case still ends 23.6° off course. Training must remove most of the bias first.
 
 ## 7. Environment
 
@@ -133,7 +153,7 @@ It keeps state between calls, so ask the organisers whether a stateful TorchScri
 | `test/clean` | Organisers' starter code only (their latest, `0184237`) |
 | **`test/2_fold/gait`** | **This branch:** clean code + docs + tools, for retraining from scratch |
 | `test/sub1_robust` | Runs 20–22, robustness code (grass, commands, payload mix, margin config), the one-change tests, all check scripts, playbook |
-| `test/heading_hold` | 10,100 with heading hold in `submission/final.pt`; LSTM-aware `export_final.py --heading-hold` |
+| `test/heading_hold` | 10,100 with heading hold in `submission/final.pt`; LSTM-aware `export_final.py --heading-hold`; `scripts/drift_check.py`; the world-frame task and `scripts/train_world_from_9900.sh` |
 | `test/gait_worthy` | Run 19 speed-only task |
 | `test/knee_method` | Run 18 (landing window, stance balance) |
 | `test/2_fold/skater`, `test/grid_curriculum` | Older experiments |

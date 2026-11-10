@@ -1349,6 +1349,10 @@ PYGLFW_LIBRARY_VARIANT=x11 $PY scripts/sim2sim_mujoco_dhav1w.py -m xterra_loco/m
 1. **Keeping 5.8 m/s while becoming robust.** The one-change tests found that grass training costs about 0.25 m/s and the heading terms about 0.1. Everything else was free. Add grass late and weaker.
 2. **Payload drift at speed and stairs.** With 10 kg the robot turns about 3°/s at 7 m/s, and it has never trained on stairs. Both cost points on the leaderboard and in the real dash (section 10).
 2. **Drift at every speed.** 10 kg at 100 m drifted 19 to 77 m on 10,100 with nobody steering, and low speeds drift too (9 m at a 2 m/s command). Run 22 trains heading from 0.3 m/s up.
+   - **The correction to use from now on** (11 November, branch `test/heading_hold`): track velocity in the **world frame** as one vector, `e = v_world − R(psi_ref)·cmd_xy`. Here `psi_ref` is the heading at the start of the command plus the commanded turning, so commanded turns are free. One exp kernel and one linear kernel on |e| replace the body-frame forward and sideways kernels. The yaw-rate rewards are scaled by k, which is 1 while |e| is small and falls to 0 past a threshold that grows with speed. A body-frame kernel kept paying while the robot turned off its line; this one charges about 0.37 m/s of error for 3° at 7 m/s.
+   - **Measure it** with `scripts/drift_check.py`: straight runs at 2, 4 and 7 m/s with 0–12 kg and side COM, at two time steps, heading from the base orientation, pass at 5° and 5 m per 100 m.
+   - **At deploy**, the heading hold trims what is left.
+   - Details in `RETRAINING_PLAYBOOK.md` sections 3.2, 6.4 and 6.5.
 3. **Going well above 6 m/s.** Run 19 showed the current gait is good for about 6.0 m/s (section 10). The plan: repeat the speed-only test with exploration kept high and standing launches at full command, search for other gaits such as bounding on the CPU, and then train the winner with a fading action prior. 10 m/s does not fit these motors.
 4. **Payload speed.** Each kilogram costs about 0.056 m/s, and the real test carries at least 10 kg. Cruise at 10 kg is 5.36 m/s on 10,100. Run 19 reached 5.66 m/s without payload training.
 5. **Front legs.** Front wheels land about 20 cm ahead of the hip and FR does much less than FL. Run 21's landing and balance terms made landing worse, so they are off for now. Run 19's balanced checkpoint is another possible starting point.
@@ -1373,7 +1377,8 @@ PYGLFW_LIBRARY_VARIANT=x11 $PY scripts/sim2sim_mujoco_dhav1w.py -m xterra_loco/m
 | `RobustMarginCfg`, `WIDE_MARGIN` | How far randomisation goes at full level |
 | `SkateCfg.step_segment_frac`, `stop_segment_frac`, `stick_noise` | Radio command behaviour |
 | `SkateCfg.grass_crr`, `grass_hard_frac`, `soft_time_const` | Grass drag and soft ground |
-| `SkateCfg.w_heading_hold`, `w_straight_bias`, `straight_bias_sigma_wz` | Drift |
+| `SkateCfg.w_heading_hold`, `w_straight_bias`, `straight_bias_sigma_wz` | Drift (heading rewards; they did not fix high-speed payload drift) |
+| `WorldFrameCfg` (branch `test/heading_hold`): `w_world_exp`, `world_std_*`, `w_world_lin`, `gate_*` | Drift: world-frame vector velocity tracking and the yaw gate |
 | `SkateCfg.w_landing_window`, `w_stance_balance` | Landing position and left-right balance at fast commands |
 
 **Always test a change** with the unit tests (`PYTHONPATH=. python -m unittest tests.test_twofold_curriculum tests.test_skate_rewards tests.test_window_rnn`) and a short smoke run before a long training run. For a fair comparison between two versions, start both from the same checkpoint with the same seed and compare measured outcomes, not reward totals.

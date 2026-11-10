@@ -17,6 +17,7 @@ NUM_ENVS=4096 scripts/train_hs_dhav1w.sh               # organisers' training sc
 scripts/eval_hs_dhav1w.sh <ckpt_or_final.pt>          # official evaluation
 $PY scripts/eval_battery.py --policy <final.pt> --deploy-cfg <deploy.yaml> --vmax 7.0   # problem-statement battery
 $PY scripts/robust_suite.py <policy.pt> <iteration> <tb_logdir>                        # drift, stop, launch, grass ...
+$PY scripts/drift_check.py --policy <final.pt> --deploy-cfg <deploy.yaml>             # drift check (port it from test/heading_hold first)
 PYTHONPATH=. $PY -m unittest tests.test_window_rnn tests.test_heading_hold -v          # unit tests (no pytest)
 python scripts/export_final.py --check submission/final.pt
 ```
