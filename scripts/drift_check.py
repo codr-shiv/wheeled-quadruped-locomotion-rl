@@ -83,7 +83,8 @@ def _one(job: tuple) -> dict:
         w, x, y, z = d.qpos[3:7]
         rec.append((d.time, d.qpos[0], d.qpos[1], math.atan2(2 * (w * z + x * y), 1 - 2 * (y * y + z * z)), d.qpos[2]))
 
-    duration = min(max_time, 100.0 / max(vx, 0.1) + 4.0)
+    # Loaded runs cruise well below the command (5.2 m/s at 7 with 10 kg), so allow for 70 % of it.
+    duration = min(max_time, 100.0 / max(0.7 * vx, 0.1) + 4.0)
     mujoco.set_mjcb_control(cb)
     try:
         log = ev.rollout(model, data, _RT, idx, (vx, 0.0, 0.0), duration,
@@ -120,7 +121,7 @@ def main() -> int:
     ap.add_argument("--deploy-cfg", default=str(root / "submission" / "deploy.yaml"))
     ap.add_argument("--speeds", type=float, nargs="+", default=[2.0, 4.0, 7.0])
     ap.add_argument("--dts", type=float, nargs="+", default=[0.0005, 0.01])
-    ap.add_argument("--max-time", type=float, default=40.0, help="cap per run [s] (2 m/s would need 54 s)")
+    ap.add_argument("--max-time", type=float, default=40.0, help="cap per run [s]; 2 m/s runs end near 80 m and are scaled to 100 m")
     ap.add_argument("--jobs", type=int, default=6, help="parallel CPU processes")
     ap.add_argument("--quick", action="store_true", help="7 m/s and dt 0.0005 only")
     ap.add_argument("--out", default=None, help="CSV path (default analysis/drift/<policy folder>_<stem>.csv)")
