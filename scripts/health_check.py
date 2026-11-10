@@ -16,7 +16,7 @@ import sys
 import numpy as np
 import torch
 
-REPO = "/home/robotics/xterra_high_speed_challenge"
+REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PY = "/home/robotics/miniconda3/envs/dhav/bin/python"
 run_dir, log, it = sys.argv[1], sys.argv[2], int(sys.argv[3])
 fails = []

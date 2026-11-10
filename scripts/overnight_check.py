@@ -13,7 +13,7 @@ import time
 import numpy as np
 from tensorboard.backend.event_processing.event_accumulator import EventAccumulator
 
-REPO = "/home/robotics/xterra_high_speed_challenge"
+REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 RUN_NAME = os.environ.get("XT_RUN", "skate_v22_robust")
 PY = "/home/robotics/miniconda3/envs/dhav/bin/python"
 HC = os.path.join(REPO, "scripts/health_check.py")
