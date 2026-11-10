@@ -14,7 +14,7 @@ Read `xTerra Robotics.pdf` in this repo for the full problem statement.
 
 ## Leaderboard
 
-_Generated 2026-11-04 19:06:29 UTC · 22 teams · 18 evaluated._
+_Generated 2026-11-10 05:14:59 UTC · 22 teams · 19 evaluated._
 
 **xTerra baseline** is the organisers' reference policy, shown for scale and re-measured on every run. It is not an entrant: it takes no rank and is not counted in the totals above.
 
@@ -24,24 +24,22 @@ Fastest forward speed reached without falling.
 
 | Team | Fell | Self-collision | Max vx (m/s) |
 | --- | :-: | :-: | --: |
+| IIT_8511 | no | no | 6.87 |
+| 1960 | no | no | 6.21 |
+| 2152 | no | no | 6.03 |
+| 7669 | no | yes | 5.96 |
+| 6522 | no | no | 5.88 |
+| 7882 | no | no | 5.72 |
+| 6621 | no | no | 5.63 |
+| 5624 | no | no | 5.61 |
 | xTerra baseline | no | no | 5.54 |
-| 7882 | no | no | 5.15 |
-| 4389 | no | no | 3.70 |
-| 5624 | no | no | 3.26 |
-| 2152 | no | no | 3.13 |
-| 1960 | no | no | 3.08 |
+| 2259 | no | no | 5.03 |
 | 5709 | no | no | 2.99 |
-| IIT_8511 | no | no | 1.19 |
-| 9309 | no | no | 0.97 |
-| 6522 | no | no | 0.54 |
+| 8914 | no | no | 2.59 |
+| 4389 | no | no | 0.53 |
 | 9786 | no | no | 0.52 |
-| 7532 | no | no | 0.51 |
-| 6739 | no | no | 0.51 |
-| 8914 | no | no | 0.51 |
-| 4860 | no | no | 0.51 |
-| 3962 | no | no | 0.51 |
-| 3089 | no | no | 0.51 |
-| 6621 | no | no | 0.40 |
+| IIT_2477 | no | no | 0.51 |
+| 3962 | no | no | 0.47 |
 
 ### Fell (not ranked)
 
@@ -49,7 +47,10 @@ The run ended on the floor, so it does not place — but the speed it reached be
 
 | Team | Fell | Self-collision | Max vx (m/s) |
 | --- | :-: | :-: | --: |
-| 7114 | yes | no | 0.55 |
+| 7114 | yes | yes | 5.31 |
+| 9309 | yes | no | 3.26 |
+| 6739 | yes | yes | 3.14 |
+| 4860 | yes | yes | 3.12 |
 
 ### Not evaluated
 
@@ -57,10 +58,9 @@ No result to report — listed so that the roll call is complete.
 
 | Team | Fell | Self-collision | Max vx (m/s) |
 | --- | :-: | :-: | --: |
-| 2259 | — | — | — |
-| 7669 | — | — | — |
+| 3089 | — | — | — |
+| 7532 | — | — | — |
 | 9984 | — | — | — |
-| IIT_2477 | — | — | — |
 
 ---
 
