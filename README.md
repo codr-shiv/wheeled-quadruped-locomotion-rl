@@ -14,53 +14,51 @@ Read `xTerra Robotics.pdf` in this repo for the full problem statement.
 
 ## Leaderboard
 
-_Generated 2026-11-10 05:14:59 UTC · 22 teams · 19 evaluated._
+_Updated 2026-11-10 · 22 teams · 19 evaluated._
 
-**xTerra baseline** is the organisers' reference policy, shown for scale and re-measured on every run. It is not an entrant: it takes no rank and is not counted in the totals above.
+**xTerra baseline** is the organisers' reference policy, shown for scale. It is not an entrant: it takes no rank and is not counted in the totals above.
 
 ### Ranked
 
-Fastest forward speed reached without falling.
+No fall and no self-collision in any evaluation scenario.
 
 | Team | Fell | Self-collision | Max vx (m/s) |
 | --- | :-: | :-: | --: |
-| IIT_8511 | no | no | 6.87 |
 | 1960 | no | no | 6.21 |
-| 2152 | no | no | 6.03 |
-| 7669 | no | yes | 5.96 |
-| 6522 | no | no | 5.88 |
-| 7882 | no | no | 5.72 |
-| 6621 | no | no | 5.63 |
-| 5624 | no | no | 5.61 |
 | xTerra baseline | no | no | 5.54 |
-| 2259 | no | no | 5.03 |
-| 5709 | no | no | 2.99 |
-| 8914 | no | no | 2.59 |
-| 4389 | no | no | 0.53 |
+| 4389 | no | no | 0.54 |
 | 9786 | no | no | 0.52 |
 | IIT_2477 | no | no | 0.51 |
 | 3962 | no | no | 0.47 |
 
-### Fell (not ranked)
+### Not ranked
 
-The run ended on the floor, so it does not place — but the speed it reached before that is still shown.
+Fell or self-collided in at least one evaluation scenario. The speed reached is still shown.
 
 | Team | Fell | Self-collision | Max vx (m/s) |
 | --- | :-: | :-: | --: |
+| IIT_8511 | no | yes | 6.87 |
+| 2152 | yes | yes | 6.03 |
+| 7669 | yes | yes | 5.96 |
+| 6522 | yes | yes | 5.88 |
+| 7882 | yes | yes | 5.72 |
+| 6621 | yes | no | 5.63 |
+| 5624 | yes | yes | 5.61 |
 | 7114 | yes | yes | 5.31 |
-| 9309 | yes | no | 3.26 |
+| 2259 | no | yes | 5.03 |
+| 9309 | yes | yes | 3.26 |
 | 6739 | yes | yes | 3.14 |
 | 4860 | yes | yes | 3.12 |
+| 5709 | yes | yes | 2.98 |
+| 8914 | yes | no | 2.59 |
 
 ### Not evaluated
 
-No result to report — listed so that the roll call is complete.
-
-| Team | Fell | Self-collision | Max vx (m/s) |
-| --- | :-: | :-: | --: |
-| 3089 | — | — | — |
-| 7532 | — | — | — |
-| 9984 | — | — | — |
+| Team |
+| --- |
+| 3089 |
+| 7532 |
+| 9984 |
 
 ---
 
