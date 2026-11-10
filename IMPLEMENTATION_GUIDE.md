@@ -1,6 +1,6 @@
 # DHAV-Hy High-Speed Locomotion: Implementation Guide
 
-**Branch:** `test/sub1_robust` · **Team:** 8914 · **Written:** 8 November 2026 · **Updated for run 22 (10 November 2026)**
+**Branch:** `test/2_fold/gait` (runs 1-22 on `test/sub1_robust`) · **Team:** 8914 · **Written:** 8 November 2026 · **Updated for run 23 setup (11 November 2026)**
 
 This guide is kept up to date as training moves on. Rebuild the PDF from the Markdown source with `scripts/build_guide_pdf.sh`.
 
@@ -21,7 +21,7 @@ It is written for someone who has never seen this codebase and does not already 
 7. The curriculum: what the robot is asked to do, and when
 8. Domain randomisation: training for a world we cannot predict
 9. The reward function, term by term
-10. The story of runs 1 to 22: what happened and what we changed
+10. The story of runs 1 to 23: what happened and what we changed
 11. Results so far
 12. How to monitor a training run
 13. How to evaluate a policy (xTerra's tools and ours)
@@ -504,7 +504,7 @@ The smoothness weights are 0.75 × the starter values. In run 2 we halved them, 
 
 ---
 
-## 10. The story of runs 1 to 22: what happened and what we changed
+## 10. The story of runs 1 to 23: what happened and what we changed
 
 This section is the "lab notebook". It explains why the code looks the way it does. All iteration numbers are PPO iterations.
 
@@ -1116,6 +1116,46 @@ No test fixed high-speed drift with payload (36–52 m sideways at 100 m in ever
 - It falls only on stairs, which were never in training: 2.0 m/s forward into 8 cm steps, and 1.0 m/s sideways into a step edge.
 - With 10 kg it turns about 3°/s, 46–54° off course after 18 s, and its speed along the track falls to 3.3–3.8 m/s.
 - If the leaderboard measures progress along the track, that explains the low number. This is not confirmed.
+
+### Run 23 (`test/2_fold/gait`): a new policy from scratch, with every lesson built in
+
+Runs 1-22 were a chain of resumed runs with rewards changed between them, and the best policy (10,100) drifts 46-56 degrees with 10 kg. Run 23 starts again from zero on the organisers' clean code, with one reproducible command and the playbook's lessons on from iteration 0 (`RETRAINING_PLAYBOOK.md`). Algorithm and actor stay as before: PPO, the stock MLP over the 360 inputs, 16 outputs, the 414-input critic.
+
+**One task, one tuning file.** `xTerra-Mjlab-Velocity-HighSpeed-Dhav1w-TwoFold-Gait`. Every value is in `config/dhav1w/gait_cfg.py` with the run or paper it comes from; the builder is `gait_env_cfg.py`. Terms that did not help were removed, not left switched off: the heading reward and the old straight-line bias (they cost 0.08-0.14 m/s and did not fix payload drift), the landing window and stance balance (run 21), the thigh stroke (run 10), the target-speed reference (its gain did not last) and the ablation switches.
+
+**Robustness first, one ramp at a time.** Speed is held at 2 m/s until the robustness level rho reaches 0.8, or after 60 decisions (about 875 iterations), whichever comes first; it then stays unlocked. rho rises in steps of 0.025, and terrain stays at row 5 or below until speed unlocks. The skate lane (straight targets past rolling speed) opens only after the unlock.
+
+**Randomisation, beyond the problem statement.** Payload 0-12 kg with 40 % of robots unloaded; COM up to 7 cm either way and 14 cm up; pushes of 250-300 N for 0.1 s; friction 0.25-1.25; obstacles 2-10 cm; a stairs column (steps 3-12 cm, 10 % of robots) where commands stay at -1 to 1.5 m/s forward and 0.5 m/s sideways and which never counts for the speed gates; gyro noise 0.05 rad/s; stick jitter 0.05; soft ground. Grass rolling drag stays off until a late one-change test. Radio commands: 20 % instant full-stick starts, 15 % sudden jumps, 8 % stick releases at speed with the stopping reward. A wider set (`WIDE_ROBUST`: COM 10 / 18 cm, 12 cm obstacles) is ready for once top speed is secure.
+
+**Drift measures from iteration 0** (playbook section 6.5):
+
+- World-frame velocity tracking: one kernel on the vector error `e = v_world - R(psi_ref) cmd` replaces the body-frame x and y kernels, plus a linear kernel; the yaw rewards are multiplied by a gate that falls when the robot is far off its line.
+- The heading hold in the training loop: the same PI correction as the deployed wrapper is added to the yaw-rate command the policy sees, from a heading estimated only from the gyro and gravity (the exact Euler relation). The reference heading of the rewards follows the driver's command, not the correction, so a correction is never a free turn. A unit test checks that the training correction equals what the deployed wrapper adds.
+- A tight straight-line term: the yaw rate minus the shown yaw command, filtered over 1 s, scored with a 0.05 rad/s kernel, only when no turn is commanded, and paid in full only at 85 % of the commanded speed or more.
+- Left-right mirror augmentation from scratch (it only collapsed when added to an already lopsided policy).
+
+**Two ideas from Yang et al. (arXiv 2601.10723)**, adapted to our fixed 360 / 16 contract:
+
+- Their nominal wheel velocity (their eq. 3), `w = (v_x - y_i w_z) / R` for wheel i at lateral offset y_i, is a reward on our own wheel targets: yaw by wheel-speed difference, equal speeds on straight commands. It counts only grounded wheels and fades out above the rolling limit (3.0-3.6 m/s commands). Their ablation without it tracked forward speed and yaw rate worse.
+- Their collision penalty (-2 per body part): hips, thighs, calves and the trunk's corner pads touching the ground are now charged (on stairs the calves hit the first riser before the flips), and self-collision is charged -2 instead of -1. The trunk itself touching the ground already ended the episode.
+
+Their main robustness gain comes from switching between preset gaits under a residual policy; that needs a different action space, so it is not used.
+
+**Decimation 2.** The organisers train with decimation 2 (README section 6); the starter code used 4 at a 0.005 s physics step. Run 23 uses 2 at 0.01 s, so the policy still runs at 50 Hz, and the contact-sensor histories follow (two substeps per policy step). Nothing physical changes. The checks still run at 0.0005, 0.005 and 0.01 s.
+
+**Checks every 100 iterations, from iteration 0** (`scripts/overnight_check.py`, started by `scripts/train_gait.sh`): health and two exports (the network alone, and with the heading hold); speed at 1-7 m/s; motor use; gait; the drift grid (2, 4, 7 m/s x 0 kg, 10 kg, 12 kg COM +14 cm, 10 kg COM 7 cm left and right x physics steps 0.0005 and 0.01 s, heading from the quaternion, pass at 5 degrees and 5 m at 100 m, and the robot must move at 30 % of the command or more); stop, launch, stick jitter and standing pose. Every 400: randomised worlds and 10 cm kerbs; the battery at three physics steps with a sweep through the 2.5-3.5 m/s self-collision band; the official evaluator on flat, uneven and stairs with sideways and yaw commands and forward commands to 7 m/s; drift again with the heading hold. Results go to TensorBoard (`_checks`), `analysis/checks/<run>/report.md`, the folders `best_measured/`, `best_balanced/`, `best_robust/`, and DIP lines against the stage start.
+
+**Smoke tests (11 November).**
+
+| Test | Result |
+|---|---|
+| 50 iterations, decimation 4, 4096 robots | no NaN, no errors; 18.8k steps/s at the start, 11.2k at iteration 60 |
+| Resume 50 -> 60 with `train_gait.sh` | curriculum state restored (decision counter and gate sums carried over); `model_60.pt` and its pinned `deploy_model_60.yaml` written |
+| Export and `--check`, network alone and heading hold | both load; `deploy.yaml` records the heading hold as a stateful policy (the README contract allows state only when `deploy.yaml` says so) |
+| 100 iterations, decimation 2, with the checks running | no NaN; 24k steps/s at the start, 16.7k at iteration 50; 100 iterations in 11 minutes |
+| Check at every 100 | about 5.3 minutes; a full check (every 400) about 18 minutes; they keep up with training |
+
+The first smoke attempt crashed on the first reward step: the wheel action scale is stored per joint (`{".*_wheel_joint": 5.0}`), not as a number. Fixed, with a test. The checks also showed that a policy that stands still "passed" drift (it cannot drift if it does not move) and was saved as best; drift now needs 30 % of the commanded speed, the best folders need 1 m/s, and dips are judged from the first checkpoint that moves.
 
 ### Lessons learned
 

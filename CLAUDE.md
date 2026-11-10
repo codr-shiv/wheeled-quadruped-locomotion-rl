@@ -23,13 +23,14 @@ NUM_ENVS=4096 scripts/train_hs_dhav1w.sh                 # train (background noh
 scripts/eval_hs_dhav1w.sh <model_N.pt|final.pt>         # official evaluation -> analysis/hs_dhav1w/ (VIEWER=1, TERRAIN=1)
 $PY scripts/eval_battery.py --policy <final.pt> --deploy-cfg <deploy.yaml> --vmax 7.0   # problem-statement battery, 3 time steps
 $PY scripts/robust_suite.py <policy.pt> <iteration> <tb_logdir>                        # drift, stop, launch, grass ...
-$PY scripts/export_final.py logs/.../<run>/model_<N>.pt   # write submission/ (stock MLP actor only)
+$PY scripts/drift_check.py --policy <final.pt> --deploy-cfg <deploy.yaml>             # drift grid, pass 5 deg / 5 m at 100 m
+$PY scripts/export_final.py logs/.../<run>/model_<N>.pt --lin-vel-x-max <m/s> [--heading-hold]   # write submission/ (stock MLP actor)
 $PY scripts/export_final.py --check submission/final.pt
-PYTHONPATH=. $PY -m unittest tests.test_window_rnn tests.test_heading_hold -v           # unit tests (stdlib unittest; no pytest)
+PYTHONPATH=. $PY -m unittest tests.test_gait_task tests.test_twofold_curriculum tests.test_skate_rewards tests.test_world_frame tests.test_heading_hold tests.test_window_rnn   # unit tests (stdlib unittest; no pytest)
 PYTHONPATH=. $PY -m unittest tests.test_heading_hold.<TestClass>.<test_method>          # single test
 ```
 
-- `scripts/drift_check.py` is not on this branch yet; port it from `test/heading_hold` before relying on it.
+- Run 23 task: `xTerra-Mjlab-Velocity-HighSpeed-Dhav1w-TwoFold-Gait`, every value in `config/dhav1w/gait_cfg.py`. Train it with `RUN=<name> STAGES="A:1000 B:5000" PY=$PY scripts/train_gait.sh` (resumable; rerun the same command after a crash; status in `analysis/checks/<run>/train.status`; checks run alongside and report to `analysis/checks/<run>/report.md`). Logs go to `logs/him_rsl_rl/mjlab/dhav1w/gait/`. Training runs on this PC.
 - Resume a run with `--resume` (keeps optimizer, iteration and curriculum); `--warm_start <ckpt>` copies weights only. The last checkpoint of a run is N−1, so use `MAX_ITER=N+1` to get `model_N.pt`.
 - Runs land in `logs/him_rsl_rl/<experiment>/<run>/` with `params/deploy.yaml`; `logs/` and `analysis/` are git-ignored and shared by all branches in this folder.
 - GPU is one 16 GB RTX A4000: `NUM_ENVS=4096`.

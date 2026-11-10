@@ -35,15 +35,11 @@ The user's end goal is **speed**, with robustness that does not cost speed.
     - `scripts/eval_battery.py`: problem-statement battery at physics steps 0.0005 / 0.005 / 0.01 s, counting falls and self-collision.
     - `scripts/tb_dashboard.py`: TensorBoard Custom Scalars layout.
     - `scripts/build_guide_pdf.sh`: rebuilds the guide PDF.
-  - **Not on this branch yet, bring over from `test/heading_hold`:**
-    - `scripts/drift_check.py`: the drift check (playbook section 3.2). Straight runs of a `final.pt` at 2/4/7 m/s × 0 kg, 10 kg, 12 kg COM +14 cm, 10 kg COM ±7 cm sideways × time steps 0.0005 and 0.01 s; heading from the quaternion; pass at 5° and 5 m at 100 m.
-    - `xterra_loco/mjlab/tasks/velocity/mdp/world_frame_rewards.py`, `WorldFrameCfg` and `tests/test_world_frame.py`: world-frame velocity tracking (section 6). They are written for the skate task, so adapt them as you port the two-fold code.
-  - **Need adapting before use with a new task:** `scripts/overnight_check.py`, `overnight_watch.sh`, `health_check.py`, `run_ablations.sh`. They were written for the old skate task (curriculum tags, `XT_ABLATION`, run names).
-  - **Network pieces:**
-    - `xterra_loco/mjlab/rl/window_rnn.py`: the LSTM-over-6-frames actor we used. It is **not wired** into `rl_cfg.py` or `train_hs_dhav1w.sh` on this branch; see branch `test/sub1_robust` for how it was wired (`ACTOR_ARCH=lstm`).
-    - `xterra_loco/mjlab/rl/heading_hold.py`: the deploy-time heading hold (section 6.2).
-    - Tests: `tests/test_window_rnn.py`, `tests/test_heading_hold.py`.
-- **`scripts/export_final.py` is the organisers' stock version:** it only knows an MLP actor. Branch `test/heading_hold` has the version that exports the LSTM actor and `--heading-hold`.
+  - **Run 23 code (11 November):** task `xTerra-Mjlab-Velocity-HighSpeed-Dhav1w-TwoFold-Gait` (stock MLP actor), values in `config/dhav1w/gait_cfg.py`, builder `gait_env_cfg.py`. Two-fold curriculum ported from `test/sub1_robust`, world-frame tracking and `scripts/drift_check.py` from `test/heading_hold`, heading hold in the training loop, mirror augmentation, two terms from Yang et al. arXiv 2601.10723, decimation 2. See `IMPLEMENTATION_GUIDE.md` section 10, run 23.
+  - **Training:** `RUN=<name> STAGES="A:1000" scripts/train_gait.sh` (resumable, status file, checks alongside). Checks: `scripts/overnight_check.py` via `scripts/overnight_watch.sh`; report in `analysis/checks/<run>/report.md`.
+  - **Export:** `scripts/export_final.py` exports the MLP, with `--heading-hold` for the deployed wrapper (recorded as stateful in `deploy.yaml`).
+  - **Training runs on this PC** (decided 11 November), not the HPC.
+  - `xterra_loco/mjlab/rl/window_rnn.py` (LSTM actor) stays unused in run 23.
 
 ## 3. Hard rules (never break)
 

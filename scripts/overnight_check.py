@@ -132,7 +132,8 @@ def drift(policy, tag, deploy):
         M[f"drift_{tag}_{v:g}_heading_deg"], M[f"drift_{tag}_{v:g}_side_m"] = hd, sd
         parts.append(f"{v:g} m/s worst {hd:.1f} deg {sd:.1f} m")
     worst = sorted(rows, key=lambda r: -abs(num(r["heading_deg"])))[:2]
-    lines.append(f"DRIFT {tag} {ok}/{len(rows)} pass (5 deg, 5 m) | " + " | ".join(parts) + " | worst " + ", ".join(
+    still = sum(r.get("moved") == "False" for r in rows)
+    lines.append(f"DRIFT {tag} {ok}/{len(rows)} pass (5 deg, 5 m, moving){f' ({still} too slow)' if still else ''} | " + " | ".join(parts) + " | worst " + ", ".join(
         f"{r['case']} {num(r['cmd']):g} m/s dt {r['dt']}: {num(r['heading_deg']):+.1f} deg {num(r['side_m']):+.1f} m" for r in worst))
 
 
@@ -194,7 +195,9 @@ hist_path = os.path.join(CHK, "history.json")
 hist = json.load(open(hist_path)) if os.path.exists(hist_path) else {}
 hist[str(it)] = M
 json.dump(hist, open(hist_path, "w"), indent=1)
-start = os.environ.get("XT_STAGE_START") or min(hist, key=int)
+# Default baseline: the first checkpoint that moves (a standing policy "passes" drift trivially).
+moving = [k for k, h in hist.items() if h.get("top_speed", 0.0) >= 0.5] or list(hist)
+start = os.environ.get("XT_STAGE_START") or min(moving, key=int)
 base = hist.get(str(start), {})
 HIGHER_IS_BETTER = ("top_speed", "cruise_0kg", "cruise_10kg", "drift_net_pass", "drift_hh_pass")
 TOL = {"top_speed": 0.05, "cruise_0kg": 0.05, "cruise_10kg": 0.05, "accuracy_err": 0.02,
@@ -233,6 +236,8 @@ def save_best(name, score, info):
 
 best = []
 top, falls = M.get("top_speed", float("nan")), M.get("suite_falls", float("nan"))
+if top == top and top < 1.0:
+    top = float("nan")  # nothing qualifies before the policy drives at 1 m/s
 if top == top and falls == 0:
     best.append(save_best("best_measured", top, {"top_speed": top}))
 if full and top == top:

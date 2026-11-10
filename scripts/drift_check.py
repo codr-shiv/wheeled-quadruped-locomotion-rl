@@ -15,7 +15,8 @@ Each run lasts until 100 m forward or ``--max-time`` s. It reports:
   vx       mean body forward speed after 4 s [m/s]
   fell     tilt above 64 deg or base below 0.15 m
 
-PASS needs |heading| <= 5 deg, |side| <= 5 m and no fall, in every run.
+PASS needs |heading| <= 5 deg, |side| <= 5 m, no fall, and a mean speed of at least 30 % of the
+command (a robot that stands still does not pass), in every run.
 
   python scripts/drift_check.py                                 # submission/final.pt (heading hold on)
   python scripts/drift_check.py --policy /path/main_final.pt    # the network alone, for comparison
@@ -38,6 +39,7 @@ sys.path.insert(0, str(_SCRIPT_DIR))
 HEADING_MAX_DEG = 5.0
 SIDE_MAX_M = 5.0
 TILT_FALL_DEG = 64.0
+MIN_SPEED_FRAC = 0.3  # of the command, mean body speed after 4 s
 
 CASES = [  # (label, payload kg, COM offset on the base)
     ("0kg", 0.0, (0.0, 0.0, 0.10)),
@@ -107,11 +109,13 @@ def _one(job: tuple) -> dict:
     tb, vb = np.asarray(log["t"]), np.asarray(log["vx"])
     fell = bool(tilt.max() > TILT_FALL_DEG or Z.min() < 0.15)
     head = float(yaw[i] - head0)
-    ok = (not fell) and abs(head) <= HEADING_MAX_DEG and abs(side100) <= SIDE_MAX_M
+    vx_mean = float(vb[tb > 4.0].mean()) if (tb > 4.0).any() else float("nan")
+    moved = vx_mean >= MIN_SPEED_FRAC * vx  # a robot that stands still cannot drift; it does not pass
+    ok = (not fell) and moved and abs(head) <= HEADING_MAX_DEG and abs(side100) <= SIDE_MAX_M
     return dict(case=label, cmd=vx, dt=dt, heading_deg=round(head, 2), max_heading_deg=round(float(np.abs(yaw - head0).max()), 2),
                 side_m=round(side100, 2), t100=round(float(t[i]), 2) if hit.size else float("nan"),
-                along_m=round(float(along[i]), 1), vx=round(float(vb[tb > 4.0].mean()) if (tb > 4.0).any() else float("nan"), 3),
-                fell=fell, max_tilt_deg=round(float(tilt.max()), 1), pass_=ok)
+                along_m=round(float(along[i]), 1), vx=round(vx_mean, 3),
+                fell=fell, moved=moved, max_tilt_deg=round(float(tilt.max()), 1), pass_=ok)
 
 
 def main() -> int:
@@ -149,7 +153,7 @@ def main() -> int:
         w.writerows(rows)
     bad = [r for r in rows if not r["pass_"]]
     worst = max(rows, key=lambda r: abs(r["heading_deg"]))
-    print(f"[drift] {len(rows) - len(bad)}/{len(rows)} pass (<= {HEADING_MAX_DEG} deg, <= {SIDE_MAX_M} m, no fall). "
+    print(f"[drift] {len(rows) - len(bad)}/{len(rows)} pass (<= {HEADING_MAX_DEG} deg, <= {SIDE_MAX_M} m, no fall, moving). "
           f"Worst heading {worst['heading_deg']:+.1f} deg ({worst['case']}, {worst['cmd']:.0f} m/s, dt {worst['dt']}).")
     return 0 if not bad else 1
 
