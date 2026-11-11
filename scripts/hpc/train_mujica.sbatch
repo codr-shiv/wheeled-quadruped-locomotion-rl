@@ -3,12 +3,12 @@
 #SBATCH --gres=gpu:1
 #SBATCH --cpus-per-task=8
 #SBATCH --mem=32G
-#SBATCH --time=04:10:00
+#SBATCH --time=24:00:00
 #SBATCH --output=logs/slurm-%j.out
-# MUJICA S1 training for a fixed wall-clock budget, then export + check + quick eval.
-#   sbatch scripts/hpc/train_mujica_4h.sbatch        (SLURM; add -p <partition> if needed)
-#   bash   scripts/hpc/train_mujica_4h.sbatch        (any GPU box, no SLURM)
-# Knobs (env vars): HOURS (default 3.75 of training), NUM_ENVS (4096), VENV, SEED,
+# MUJICA S1 training for MAX_ITER iterations (default 20k), then export + check + quick eval.
+#   sbatch scripts/hpc/train_mujica.sbatch        (SLURM; add -p <partition> if needed)
+#   bash   scripts/hpc/train_mujica.sbatch        (any GPU box, no SLURM)
+# Knobs (env vars): MAX_ITER (20000), NUM_ENVS (4096), HOURS (safety stop, 23.5), VENV, SEED,
 #                   WARM_START=<model_N.pt> to continue a previous run as a new stage.
 set -euo pipefail
 REPO="${SLURM_SUBMIT_DIR:-$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)}"; cd "$REPO"
@@ -22,10 +22,10 @@ elif [[ -f "$VENV/bin/activate" ]]; then
 fi
 export PY="${PY:-python}"
 
-HOURS="${HOURS:-3.75}"                      # leaves ~20 min of the 4 h slot for export/eval
+HOURS="${HOURS:-23.5}"                      # safety stop only: saves before the 24 h slot ends
 export XTERRA_WALLCLOCK_S="$("$PY" -c "print(int(float('$HOURS') * 3600))")"
 export NUM_ENVS="${NUM_ENVS:-4096}"         # MUJICA used 4096; drop to 2048 on a <24 GB GPU
-export MAX_ITER="${MAX_ITER:-100000}"       # the wall clock, not this, ends the run
+export MAX_ITER="${MAX_ITER:-20000}"        # the run ends here
 export RUN_NAME="${RUN_NAME:-mujica_hpc_$(date +%Y%m%d_%H%M%S)}"
 export EXPERIMENT="${EXPERIMENT:-mjlab/dhav1w/mujica}"
 export FOREGROUND=1
@@ -36,7 +36,7 @@ nvidia-smi --query-gpu=name,memory.total,driver_version --format=csv || true
 
 EXTRA=(--seed "${SEED:-42}")
 [[ -n "${WARM_START:-}" ]] && EXTRA+=(--warm_start "$WARM_START")
-echo "[hpc] training $HOURS h (${XTERRA_WALLCLOCK_S}s) with $NUM_ENVS envs -> $EXPERIMENT/$RUN_NAME"
+echo "[hpc] training $MAX_ITER iterations (safety stop ${HOURS} h) with $NUM_ENVS envs -> $EXPERIMENT/$RUN_NAME"
 scripts/train_mujica_dhav1w.sh "${EXTRA[@]}" || echo "[hpc] trainer exited non-zero; exporting what was saved"
 
 RUN_DIR="$(find "logs/him_rsl_rl" -type d -name "*${RUN_NAME}" | head -1)"

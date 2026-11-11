@@ -72,11 +72,11 @@ and `Loss/p3o/rate_*` (constraint rates vs. limits; self-collision must go to
 ~0), `Loss/diag/est_vel_rmse` (velocity estimate quality),
 `Episode_Termination/*`, `Loss/mirror`.
 
-## HPC (fixed 4 h slot)
+## HPC (20k iterations)
 
 ```bash
 bash scripts/hpc/setup_env.sh                    # once; CUDA_TAG=cu126 if the driver is older
-sbatch scripts/hpc/train_mujica_4h.sbatch        # or: bash scripts/hpc/train_mujica_4h.sbatch
+sbatch scripts/hpc/train_mujica.sbatch        # or: bash scripts/hpc/train_mujica.sbatch
 ```
 
 Training stops on wall clock (`XTERRA_WALLCLOCK_S`, default 3.75 h) and saves
