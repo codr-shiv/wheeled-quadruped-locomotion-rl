@@ -5,7 +5,8 @@
         [--quick] [--out DIR]
 
 Every test runs at each physics timestep in ``--dts`` (the hidden sim eval's is
-unknown; xTerra trains with decimation 2). Uses ``eval_policy_dhav1w``'s
+unknown; xTerra trains with decimation 4, sim_dt 0.005, policy_dt 0.02 -- see
+submission/deploy.yaml). Uses ``eval_policy_dhav1w``'s
 ``build_runtime`` / ``rollout`` / ``summarize`` so the policy is replayed through
 the run's own deploy.yaml exactly as the evaluator does.
 

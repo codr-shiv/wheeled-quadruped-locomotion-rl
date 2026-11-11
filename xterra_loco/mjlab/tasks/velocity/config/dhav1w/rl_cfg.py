@@ -188,6 +188,19 @@ def dhav1w_skate_ppo_runner_cfg() -> RslRlOnPolicyRunnerCfg:
     # reward fell, after the curriculum had saturated.
     cfg.algorithm.entropy_coef = 0.0012  # run 14: 0.0025 -> 0.0012, action noise had climbed to 0.56
     cfg.actor.distribution_cfg = {**cfg.actor.distribution_cfg, "std_range": (1e-6, 2.0)}
+    # Left-right mirror augmentation (Mittal et al. 2024), reused from the R1
+    # experiment (r1_env_cfg.py): b0's own notes record a 64 m sideways drift
+    # over 40 s without it. Augmentation-only (R1's validated setting), not
+    # the mirror LOSS variant -- b0 notes that coefficient needs its own
+    # tuning pass. Operates by permuting/negating the flattened obs/action
+    # tensors (r1.py), so it is architecture-agnostic, but this is its first
+    # use with the LSTM/WindowRNN actor rather than R1/b0's stock MLP --
+    # smoke-test before trusting it in a long run.
+    cfg.algorithm.symmetry_cfg = {
+        "data_augmentation_func": "xterra_loco.mjlab.tasks.velocity.mdp.r1:lr_mirror_augmentation",
+        "use_mirror_loss": False,
+        "mirror_loss_coeff": 0.0,
+    }
     return cfg
 
 

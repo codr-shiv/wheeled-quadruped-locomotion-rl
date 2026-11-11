@@ -33,8 +33,9 @@ from mjlab.terrains import (
 )
 
 from xterra_loco.mjlab.assets.dhav1w.dhav1w_constants import FULL_COLLISION
-from xterra_loco.mjlab.terrains import HfDropPlatformTerrainCfg
+from xterra_loco.mjlab.terrains import HfDropPlatformTerrainCfg, HfDropTerrainCfg
 from xterra_loco.mjlab.tasks.velocity.mdp import common_fix_rewards as cfr
+from xterra_loco.mjlab.tasks.velocity.mdp import rewards as xr
 from xterra_loco.mjlab.tasks.velocity.mdp import skate_rewards as skr
 from xterra_loco.mjlab.tasks.velocity.mdp import world_frame_rewards as wfr
 from xterra_loco.mjlab.tasks.velocity.mdp.commands import XTerraVelocityCommandCfg
@@ -225,7 +226,7 @@ def _terrain(cfg: ManagerBasedRlEnvCfg, fx: CommonFixesCfg, border_m: float) -> 
     # obstacles for the PS's ~10 cm; slopes kept mild; the cliff capped at 0.3 m
     # (team decision). Gate evidence excludes "drop" and "obstacles".
     gen.sub_terrains = {
-        "flat": BoxFlatTerrainCfg(proportion=0.25),
+        "flat": BoxFlatTerrainCfg(proportion=0.20),
         "random_rough": HfRandomUniformTerrainCfg(
             proportion=0.30, noise_range=(0.005, 0.10), noise_step=0.005,
             downsampled_scale=0.2, horizontal_scale=0.2,
@@ -238,13 +239,20 @@ def _terrain(cfg: ManagerBasedRlEnvCfg, fx: CommonFixesCfg, border_m: float) -> 
             horizontal_scale=0.2,
         ),
         "obstacles": HfDiscreteObstaclesTerrainCfg(
-            proportion=0.15, obstacle_height_mode="choice", obstacle_width_range=(0.4, 1.2),
+            proportion=0.10, obstacle_height_mode="choice", obstacle_width_range=(0.4, 1.2),
             obstacle_height_range=fx.obstacle_height_m, num_obstacles=150, platform_width=2.0,
             horizontal_scale=0.2,
         ),
         "drop": HfDropPlatformTerrainCfg(
             proportion=0.10, drop_height=fx.drop_range_m[1], min_drop=fx.drop_range_m[0],
             platform_size=3.0, horizontal_scale=0.2,
+        ),
+        # Contiguous ground rise/fall (not stairs, not a small pedestal): a
+        # continuous plateau-to-apron face spanning half the tile, capped at the
+        # PS's ~10 cm envelope. Reuses HfDropTerrainCfg (previously unused).
+        "ground_shift": HfDropTerrainCfg(
+            proportion=0.10, drop_height=fx.ground_shift_range_m[1],
+            min_drop=fx.ground_shift_range_m[0], plateau_frac=0.5, horizontal_scale=0.2,
         ),
     }
 
@@ -479,6 +487,18 @@ def apply_skate(cfg: ManagerBasedRlEnvCfg, sk: SkateCfg, fx: CommonFixesCfg) -> 
             params={"no_load_speed": _dc.KNEE_NO_LOAD_SPEED, "frac": sk.overspeed_frac,
                     "asset_cfg": SceneEntityCfg("robot", joint_names=(".*_calf_joint",))},
         )
+    if sk.thigh_torque_reserve:
+        # Bounded utilization shoulder (xr.torque_reserve), NOT a blanket torque
+        # penalty: zero below thigh_torque_u0, rising only as the thigh
+        # approaches its (hip-shared) actuator's torque-speed limit. Distinct
+        # from the flat thigh penalty tried in run 18 and rejected (it fought
+        # the gait instead of just protecting headroom).
+        R["thigh_torque_reserve"] = RewardTermCfg(
+            func=xr.torque_reserve,
+            weight=sk.w_thigh_torque_reserve,
+            params={"u0": sk.thigh_torque_u0,
+                    "asset_cfg": SceneEntityCfg("robot", joint_names=(".*_thigh_joint",))},
+        )
     if sk.straight_bias:
         R["straight_line_bias"] = RewardTermCfg(
             func=skr.straight_line_bias,
@@ -632,3 +652,12 @@ def _payload(cfg: ManagerBasedRlEnvCfg, sk: SkateCfg) -> None:
         return
     ev.params["alpha_range"] = (payload_alpha(sk.payload_min_kg), payload_alpha(sk.payload_max_kg))
     ev.params["zero_frac"] = sk.payload_zero_frac
+    # Corner-COM stress lane: a share of (non-zero-payload) envs gets the
+    # COM offset pinned at the current rho-scaled corner (full xy magnitude,
+    # max z) instead of sampled uniformly inside the box, so the worst-case
+    # PS corner is actually trained against rather than just statistically
+    # possible. Static here; twofold_curriculum._apply keeps rewriting
+    # t1_range/t2_range/t3_range with the live rho-scaled magnitude each
+    # decision, and pseudo_inertia_with_zero_frac reads the corner from
+    # those same ranges, so the pinned corner tracks rho automatically.
+    ev.params["corner_frac"] = sk.com_corner_frac

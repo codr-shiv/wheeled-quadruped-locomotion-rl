@@ -87,8 +87,13 @@ class TwoFoldCurriculumCfg:
     lo_err_max: float = 0.25  # m/s, mean |err| on 0.15-0.5 m/s commands
     stand_speed_max: float = 0.25  # m/s, mean |v_xy| while commanded zero
     # Gate evidence only from easier ground (as the grid branch does).
-    gate_max_terrain_row: int = 9
-    gate_exclude_terrains: tuple[str, ...] = ("drop", "obstacles")
+    # 9 -> 14: widen which rows count as evidence for the speed-cap gate, so
+    # expansion genuinely demands good tracking on harder terrain once speed has
+    # already unlocked. This does NOT touch terrain_max_row_until_unlock (the
+    # Run-1 lesson: never compound the terrain ramp with the speed/robustness
+    # ramp) -- that pre-unlock pacing cap is untouched.
+    gate_max_terrain_row: int = 14
+    gate_exclude_terrains: tuple[str, ...] = ("drop", "obstacles", "ground_shift")
 
     # ---- lateral / yaw gates ---------------------------------------------------
     y_up_rel: float = 0.30
@@ -230,6 +235,9 @@ class CommonFixesCfg:
     slope_deg: float = 20.0
     drop_range_m: tuple[float, float] = (0.1, 0.3)  # team decision: no 2 m cliff
     obstacle_height_m: tuple[float, float] = (0.02, 0.10)  # PS: ~10 cm obstacles
+    # Contiguous ground rise/fall (HfDropTerrainCfg, half-tile plateau -> flat
+    # apron), capped at the PS's ~10 cm envelope -- not stairs, not a pedestal.
+    ground_shift_range_m: tuple[float, float] = (0.02, 0.10)
     tracking_terrain_curriculum: bool = True
 
 
@@ -326,6 +334,13 @@ class SkateCfg:
     payload_max_kg: float = 12.0  # added to the 7.312 kg trunk; PS minimum 10 kg + margin
     payload_min_kg: float = -1.0
     payload_zero_frac: float = 0.10  # unloaded envs (TwoFold: 0.20)
+    # Corner-COM stress lane (potential_cause.md: off-center 10 kg + high-speed
+    # straight commands caused an undetected world-heading curl). Share of
+    # non-zero-payload envs pinned at the current rho-scaled COM corner (full
+    # xy magnitude, max z) instead of sampled uniformly inside the box, so the
+    # worst-case PS corner is actually exercised -- including in the at-cap
+    # lane -- rather than just reachable by chance.
+    com_corner_frac: float = 0.2
     max_fall_frac_fast: float = 0.08  # forward gate above fast_cap_x (3.4 m/s)
 
     # ---- dense rewards ----------------------------------------------------------
@@ -501,6 +516,17 @@ class SkateCfg:
     joint_overspeed: bool = True
     w_joint_overspeed: float = -2.0  # per unit of no-load-speed fraction above the knee
     overspeed_frac: float = 0.9
+
+    # ---- thigh load: bounded utilization shoulder, not a blanket penalty -------
+    # rewards.torque_reserve scoped to the thigh joints only: zero below
+    # thigh_torque_u0 utilization of the (hip-shared) actuator's torque-speed
+    # bound, rising smoothly to its max at saturation. Protects capability/
+    # thermal headroom without discouraging legitimate high-effort strokes --
+    # the opposite shape from the flat thigh penalty tried in run 18 (rejected:
+    # "needs a different gait, not a penalty").
+    thigh_torque_reserve: bool = True
+    w_thigh_torque_reserve: float = -1.0
+    thigh_torque_u0: float = 0.90
 
     # ---- run 8: heading hold ------------------------------------------------------
     # At 4.5-6 m/s run 7 drifted 4-21 m sideways in 10-12 s (direction varies):

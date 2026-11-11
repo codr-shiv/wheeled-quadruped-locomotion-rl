@@ -6,8 +6,16 @@
 #   NUM_ENVS=1024 MAX_ITER=25000 scripts/train_hs_dhav1w.sh
 #   scripts/train_hs_dhav1w.sh --seed 7         # extra args pass through
 #
-# Task (default): xTerra-Mjlab-Velocity-HighSpeed-Dhav1w-TwoFold-Skate, which
-# trains robustness first, then speed (see CLAUDE.md). TASK=... to change it.
+# Task (default): xTerra-Mjlab-Velocity-HighSpeed-Dhav1w-TwoFold-Skate-World,
+# which trains robustness first, then speed (see CLAUDE.md), with world-frame
+# command tracking + a gated yaw reward on top of the plain -Skate task.
+# TASK=... to change it (e.g. back to plain -Skate).
+#
+# With no --warm_start/--resume of your own, this launches warm-started
+# (weights only; curriculum restarts fresh under the current terrain/reward/DR
+# mix) from models/world_from9900/model_10900.pt, the furthest-trained
+# checkpoint of this recipe so far. Pass your own --warm_start/--resume/
+# --load_run/--checkpoint to override.
 #
 # ROLLING tops out at WHEEL_MAX_SPEED 40 rad/s x r 0.086 m = 3.44 m/s, where
 # the wheel's available torque exactly cancels its own losses. That caps the
@@ -21,7 +29,11 @@ cd "$REPO"
 
 # Override with PY=... if your interpreter is not on PATH.
 PY="${PY:-python}"
-TASK="${TASK:-xTerra-Mjlab-Velocity-HighSpeed-Dhav1w-TwoFold-Skate}"
+TASK="${TASK:-xTerra-Mjlab-Velocity-HighSpeed-Dhav1w-TwoFold-Skate-World}"
+# Default warm-start checkpoint when the caller passes neither --warm_start
+# nor --resume themselves (weights only; curriculum state restarts clean
+# against the current terrain/reward/DR mix -- see header).
+DEFAULT_WARM_START="${DEFAULT_WARM_START:-models/world_from9900/model_10900.pt}"
 # Actor history encoder: mlp | gru | lstm (all 360-d in, 16-d out). On the
 # skate task, 300 iterations each at 4096 envs, seed 1, MLP / GRU / LSTM ended at
 # reward 13.4 / 13.9 / 14.7, tracking error 0.47 / 0.47 / 0.44 m/s and falls
@@ -60,10 +72,26 @@ ARGS=(
   --logger tensorboard
   --headless
   --actor_arch "$ACTOR_ARCH"
-  "$@"
 )
 
+# Only apply the default warm-start if the caller didn't already ask for a
+# specific warm-start/resume of their own.
+HAS_OWN_RESUME=0
+for arg in "$@"; do
+  case "$arg" in
+    --warm_start|--resume) HAS_OWN_RESUME=1 ;;
+  esac
+done
+if [[ "$HAS_OWN_RESUME" -eq 0 && -n "$DEFAULT_WARM_START" && -f "$REPO/$DEFAULT_WARM_START" ]]; then
+  ARGS+=(--warm_start "$DEFAULT_WARM_START")
+fi
+
+ARGS+=("$@")
+
 echo "[hs] task      : $TASK"
+if [[ "$HAS_OWN_RESUME" -eq 0 && -n "$DEFAULT_WARM_START" && -f "$REPO/$DEFAULT_WARM_START" ]]; then
+  echo "[hs] warm_start: $DEFAULT_WARM_START (default; pass --warm_start/--resume to override)"
+fi
 echo "[hs] actor     : $ACTOR_ARCH"
 echo "[hs] envs      : $NUM_ENVS on $DEVICE"
 echo "[hs] iterations: $MAX_ITER  (absolute total, not additional)"

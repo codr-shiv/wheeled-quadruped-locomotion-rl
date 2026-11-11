@@ -44,6 +44,7 @@ def pseudo_inertia_with_zero_frac(
     t3_range: tuple[float, float] = (0.0, 0.0),
     zero_frac: float = 0.0,
     fixed_zero: bool = False,
+    corner_frac: float = 0.0,
     distribution: Distribution | str = "uniform",
     asset_cfg: SceneEntityCfg = _DEFAULT_ASSET_CFG,
 ) -> None:
@@ -61,6 +62,17 @@ def pseudo_inertia_with_zero_frac(
     ``round(n * zero_frac)`` of ``env_ids`` are the zero set — deterministic and
     stable across re-fires (the interval event always passes the full fleet in
     the same order), so those envs train nominal-only for the whole run.
+
+    ``corner_frac``: of the REMAINING (non-zero) envs, this share is pinned at
+    the COM corner instead of sampled uniformly inside the box -- xy magnitude
+    at ``t1_range``/``t2_range``'s upper bound (one of the 4 sign combinations,
+    split evenly), z at ``t3_range``'s upper bound. A uniform draw over the box
+    can land near the origin by chance and rarely stress-tests the worst case;
+    this guarantees a fixed share of the fleet always sees it. Mass (``alpha``)
+    stays randomized normally -- only the COM offset is pinned. Tracks whatever
+    ``t1_range``/``t2_range``/``t3_range`` this call receives, so a live
+    curriculum that rewrites those ranges each decision (e.g. rho-scaled COM
+    bands) pins the corner at the CURRENT magnitude automatically.
     """
     if env_ids is None:
         env_ids = torch.arange(env.num_envs, device=env.device, dtype=torch.int)
@@ -68,11 +80,11 @@ def pseudo_inertia_with_zero_frac(
     n_zero = round(n * zero_frac)
     if fixed_zero:
         zero_ids = env_ids[:n_zero]
-        payload_ids = env_ids[n_zero:]
+        rest_ids = env_ids[n_zero:]
     else:
         perm = torch.randperm(n, device=env_ids.device)
         zero_ids = env_ids[perm[:n_zero]]
-        payload_ids = env_ids[perm[n_zero:]]
+        rest_ids = env_ids[perm[n_zero:]]
     if zero_ids.numel() > 0:
         pseudo_inertia(
             env,
@@ -84,6 +96,28 @@ def pseudo_inertia_with_zero_frac(
             distribution=distribution,
             asset_cfg=asset_cfg,
         )
+    n_rest = rest_ids.numel()
+    n_corner = round(n_rest * corner_frac) if n_rest > 0 else 0
+    corner_ids = rest_ids[:n_corner]
+    payload_ids = rest_ids[n_corner:]
+    if corner_ids.numel() > 0:
+        x_hi, y_hi, z_hi = t1_range[1], t2_range[1], t3_range[1]
+        quarters = torch.tensor_split(
+            corner_ids[torch.randperm(corner_ids.numel(), device=corner_ids.device)], 4
+        )
+        for q, (sx, sy) in zip(quarters, ((1, 1), (1, -1), (-1, 1), (-1, -1))):
+            if q.numel() == 0:
+                continue
+            pseudo_inertia(
+                env,
+                q,
+                alpha_range=alpha_range,
+                t1_range=(sx * x_hi, sx * x_hi),
+                t2_range=(sy * y_hi, sy * y_hi),
+                t3_range=(z_hi, z_hi),
+                distribution=distribution,
+                asset_cfg=asset_cfg,
+            )
     if payload_ids.numel() > 0:
         pseudo_inertia(
             env,

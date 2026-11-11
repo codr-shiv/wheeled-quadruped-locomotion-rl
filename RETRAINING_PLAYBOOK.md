@@ -3,12 +3,14 @@
 This file collects everything learned from runs 1–22, the eight one-change tests, the leaderboard check of 10 November and the drift work on 10 November. Read it before writing the first line of a new training setup. It is written so that a new run can start with the right defaults instead of rediscovering them over ten resumed runs.
 
 Sources inside this repository:
+
 - `IMPLEMENTATION_GUIDE.md`: section 10 has the run-by-run story.
 - `ABLATION_REPORT.md`: the one-change tests.
 - `submission/MODEL_CARD.md` on branch `test/heading_hold`: the heading hold.
 - `scripts/robust_suite.py`, `scripts/eval_battery.py`: the checks.
 
 Branches:
+
 - `main`: run 14, iteration 10,100, the submission.
 - `test/sub1_robust`: robustness code, the checks, and this file.
 - `test/heading_hold`: the heading hold.
@@ -19,7 +21,7 @@ Branches:
 
 ## 0. The rules that never change
 
-1. **Never edit the robot model** (`dhav1w.xml`, URDF, meshes) or any physical value: masses, inertias, motor limits and torque curves, PD gains (Kp 40, Kd 1 on legs), action scales (hip 0.125, thigh/calf 0.25, wheel 5.0 rad/s), joint limits, wheel speed limits. To fix a training problem, change rewards, curriculum, randomisation or network. Never the robot.
+1. **Never edit the robot model** (`dhav1w.xml`, URDF, meshes) or any physical value: masses, inertias, motor limits and torque curves, PD gains (Kp 40, Kd 1 on legs), action scales (hip 0.125, thigh/calf 0.25, wheel 5.0 rad/s), joint limits, wheel speed limits. To fix a trainingop from problem, change rewards, curriculum, randomisation or network. Never the robot.
 2. **The actor takes 360 numbers and gives 16, in a fixed order.**
    - Input: 6 frames × 60, term-major, oldest first: command 3, gyro 3, gravity 3, joint position 16 (wheels zeroed), joint velocity 16, last action 16, pose command 3.
    - Output: interleaved per leg FL, FR, RL, RR, each hip, thigh, calf, wheel.
@@ -32,14 +34,15 @@ Branches:
 
 ## 1. What is actually scored, and what that means for training
 
-| Part | Weight | What it really tests | Training consequence |
-|---|---|---|---|
-| Real 100 m dash on a football field | 60 % | Standing start with at least 10 kg on top, a human radio driver, two attempts, **a fall scores zero** | Payload is the normal case, not a corner case. Launch from standing at full stick. Hold a straight line by itself under payload. Grass. Never fall |
-| Hidden simulation evaluation (leaderboard) | 25 % | Ranked only with **no fall and no self-collision in any scenario**; then by max forward speed. Mostly one-direction commands | One fall anywhere (stairs, sideways into a step) removes the ranking. Self-collision counts. Drift lowers the speed they measure |
-| Report | 10 % | Asks for ablations | Plan one-change tests from the start; most of our runs changed several things at once |
-| Presentation | 5 % | Novelty | |
+| Part                                       | Weight | What it really tests                                                                                                               | Training consequence                                                                                                                               |
+| ------------------------------------------ | ------ | ---------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Real 100 m dash on a football field        | 60 %   | Standing start with at least 10 kg on top, a human radio driver, two attempts, **a fall scores zero**                        | Payload is the normal case, not a corner case. Launch from standing at full stick. Hold a straight line by itself under payload. Grass. Never fall |
+| Hidden simulation evaluation (leaderboard) | 25 %   | Ranked only with **no fall and no self-collision in any scenario**; then by max forward speed. Mostly one-direction commands | One fall anywhere (stairs, sideways into a step) removes the ranking. Self-collision counts. Drift lowers the speed they measure                   |
+| Report                                     | 10 %   | Asks for ablations                                                                                                                 | Plan one-change tests from the start; most of our runs changed several things at once                                                              |
+| Presentation                               | 5 %    | Novelty                                                                                                                            |                                                                                                                                                    |
 
 **Leaderboard lesson (10 November).** Our policy was listed as fell = yes, max vx 2.59 m/s, while it ran 5.78 m/s with no fall on flat ground in our own runs of the official evaluator.
+
 - **The fall:** on stairs, which were never in training.
 - **The low speed:** most likely payload drift. With 10 kg the robot turned about 3°/s, so its speed along the track fell from 5.2 to 3.3 m/s within 18 s.
 
@@ -51,19 +54,19 @@ Branches:
 
 Measured in the official simulator unless marked as an estimate.
 
-| Fact | Number | Consequence |
-|---|---|---|
-| Wheel rolling ceiling | 40 rad/s × 0.086 m ≈ **3.44 m/s** (45 rad/s is no-load, unreachable) | Above about 3.4 m/s only leg strokes add speed |
-| Wheel command at speed | The policy asks for the full ±45 rad/s cap **100 % of the time** at every command from 4 to 7 m/s (raw output 108–186 rad/s before the clip) | The wheel channel is saturated; all extra speed is leg sweep. The real wheel drivers must accept 45 rad/s targets |
-| Where speed comes from (7 m/s command) | about 3.3 m/s wheel rolling + about 2.6 m/s rearward hub sweep | |
-| Knee (calf) motor | no-load 9.52 rad/s; runs at **104–108 %** at top speed | Faster strokes must come from the thigh (no-load 19.03 rad/s) |
-| Front thigh | torque-limited 72–74 % of stance; front wheels land 19–27 cm ahead of the hip | Landing closer to the hip needs a different gait, not a penalty (run 18) |
-| Payload cost | about **0.056 m/s per kg**; body sags 0.43 → 0.37 m at 12 kg | 10 kg costs about 0.5 m/s: train top speed under payload |
-| Gait limit | the flying trot is good for about **6.0 m/s** unloaded (run 19 speed-only peaked at 6.04) | 6+ needs a different gait or a different start, not more reward tuning |
-| Realistic ceiling (estimate) | 7.1–7.3 m/s unloaded, 6.6–6.8 with 10 kg; 8.1–8.7 absolute | **10 m/s does not fit these motors** (about 500–700 N per leg in about 34 ms of stance) |
-| Thrust at steady speed | averages to zero | More thrust rewards do not add speed (run 16 raised wheel-down time and force, no speed gain) |
-| Low friction 0.3 | 1.7 m/s, no fall | Football grass is not ice; keep the friction floor at about 0.25 |
-| Battery sag | about −0.33 m/s per 5 % voltage drop | Not trained yet (section 7) |
+| Fact                                   | Number                                                                                                                                               | Consequence                                                                                                       |
+| -------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| Wheel rolling ceiling                  | 40 rad/s × 0.086 m ≈ **3.44 m/s** (45 rad/s is no-load, unreachable)                                                                         | Above about 3.4 m/s only leg strokes add speed                                                                    |
+| Wheel command at speed                 | The policy asks for the full ±45 rad/s cap **100 % of the time** at every command from 4 to 7 m/s (raw output 108–186 rad/s before the clip) | The wheel channel is saturated; all extra speed is leg sweep. The real wheel drivers must accept 45 rad/s targets |
+| Where speed comes from (7 m/s command) | about 3.3 m/s wheel rolling + about 2.6 m/s rearward hub sweep                                                                                       |                                                                                                                   |
+| Knee (calf) motor                      | no-load 9.52 rad/s; runs at **104–108 %** at top speed                                                                                        | Faster strokes must come from the thigh (no-load 19.03 rad/s)                                                     |
+| Front thigh                            | torque-limited 72–74 % of stance; front wheels land 19–27 cm ahead of the hip                                                                      | Landing closer to the hip needs a different gait, not a penalty (run 18)                                          |
+| Payload cost                           | about **0.056 m/s per kg**; body sags 0.43 → 0.37 m at 12 kg                                                                                  | 10 kg costs about 0.5 m/s: train top speed under payload                                                          |
+| Gait limit                             | the flying trot is good for about **6.0 m/s** unloaded (run 19 speed-only peaked at 6.04)                                                      | 6+ needs a different gait or a different start, not more reward tuning                                            |
+| Realistic ceiling (estimate)           | 7.1–7.3 m/s unloaded, 6.6–6.8 with 10 kg; 8.1–8.7 absolute                                                                                        | **10 m/s does not fit these motors** (about 500–700 N per leg in about 34 ms of stance)                    |
+| Thrust at steady speed                 | averages to zero                                                                                                                                     | More thrust rewards do not add speed (run 16 raised wheel-down time and force, no speed gain)                     |
+| Low friction 0.3                       | 1.7 m/s, no fall                                                                                                                                     | Football grass is not ice; keep the friction floor at about 0.25                                                  |
+| Battery sag                            | about −0.33 m/s per 5 % voltage drop                                                                                                                | Not trained yet (section 7)                                                                                       |
 
 ---
 
@@ -75,16 +78,16 @@ Set all of this up and test it in a 50-iteration smoke run before a long run.
 
 Run them with `scripts/overnight_watch.sh` and `scripts/overnight_check.py`, on the CPU, so the GPU keeps training.
 
-| Check | Script | Every | Notes |
-|---|---|---|---|
-| Speed at 1–7 m/s commands | `speed_probe.py` | 100 | Official evaluator |
-| Motor use at top speed | `motor_probe.py` | 100 | Speed and torque as % of limit per motor |
-| Gait: cruise 0/10 kg, landing, stance per leg, torque limits | `gait_probe.py` | 100 | |
-| **Drift: heading angle and sideways at 100 m** | `robust_suite.py` (drift, lowdrift) | **100** | See 3.2: this was the most important missing check |
-| Stop from speed, launch from standing, stick, standing pose, grass | `robust_suite.py` | 100 (quick), 400 (full) | |
-| Randomised worlds and 10 cm kerbs | `robust_probe.py` | 400 | |
-| **Leaderboard-style battery** | `eval_hs_dhav1w.sh`, `eval_policy_dhav1w.py --terrain all`, `eval_battery.py` (time steps 0.0005, 0.005, 0.01) | 400 | Falls **and self-collision** in every scenario, including stairs and sideways into stairs. We only ran this after the leaderboard came out |
-| Health: checkpoint finite, export works, `final.pt` equals the checkpoint | `health_check.py` | 100 | |
+| Check                                                                       | Script                                                                                                               | Every                   | Notes                                                                                                                                            |
+| --------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- | ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Speed at 1–7 m/s commands                                                  | `speed_probe.py`                                                                                                   | 100                     | Official evaluator                                                                                                                               |
+| Motor use at top speed                                                      | `motor_probe.py`                                                                                                   | 100                     | Speed and torque as % of limit per motor                                                                                                         |
+| Gait: cruise 0/10 kg, landing, stance per leg, torque limits                | `gait_probe.py`                                                                                                    | 100                     |                                                                                                                                                  |
+| **Drift: heading angle and sideways at 100 m**                        | `robust_suite.py` (drift, lowdrift)                                                                                | **100**           | See 3.2: this was the most important missing check                                                                                               |
+| Stop from speed, launch from standing, stick, standing pose, grass          | `robust_suite.py`                                                                                                  | 100 (quick), 400 (full) |                                                                                                                                                  |
+| Randomised worlds and 10 cm kerbs                                           | `robust_probe.py`                                                                                                  | 400                     |                                                                                                                                                  |
+| **Leaderboard-style battery**                                         | `eval_hs_dhav1w.sh`, `eval_policy_dhav1w.py --terrain all`, `eval_battery.py` (time steps 0.0005, 0.005, 0.01) | 400                     | Falls **and self-collision** in every scenario, including stairs and sideways into stairs. We only ran this after the leaderboard came out |
+| Health: checkpoint finite, export works, `final.pt` equals the checkpoint | `health_check.py`                                                                                                  | 100                     |                                                                                                                                                  |
 
 ### 3.2 Drift check: what we forgot, and how to do it right
 
@@ -97,13 +100,13 @@ We only started measuring drift at every check in run 20, and only measured payl
 
 Baseline drift of 10,100 for comparison (7 m/s command, heading at 18 s):
 
-| Case | Network alone | With heading hold |
-|---|---|---|
-| Unloaded | 3.4° | 0.8° |
-| 10 kg | 46–56° | 2.7° |
-| 12 kg, COM +14 cm | 66° | 1.3° |
-| 10 kg, COM 7 cm sideways | **150°** (turns round) | 3.7° |
-| Unloaded, 2 m/s | +4.5°/s (62° in 12 s with 10 kg) | under 2° |
+| Case                     | Network alone                      | With heading hold |
+| ------------------------ | ---------------------------------- | ----------------- |
+| Unloaded                 | 3.4°                              | 0.8°             |
+| 10 kg                    | 46–56°                           | 2.7°             |
+| 12 kg, COM +14 cm        | 66°                               | 1.3°             |
+| 10 kg, COM 7 cm sideways | **150°** (turns round)      | 3.7°             |
+| Unloaded, 2 m/s          | +4.5°/s (62° in 12 s with 10 kg) | under 2°         |
 
 ### 3.3 Training mechanics that bit us
 
@@ -118,17 +121,17 @@ Baseline drift of 10,100 for comparison (7 m/s command, heading at 18 s):
 
 ### 3.4 Operations: incidents that cost us hours
 
-| Incident | Fix to build in from the start |
-|---|---|
-| PC shut down mid-test (05:15) | Every long job is a resumable sequence (`run_ablations.sh <names…>` takes a list); status file with START/DONE lines; checkpoints every 100 iterations |
+| Incident                                                                                       | Fix to build in from the start                                                                                                                                                                                    |
+| ---------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| PC shut down mid-test (05:15)                                                                  | Every long job is a resumable sequence (`run_ablations.sh <names…>` takes a list); status file with START/DONE lines; checkpoints every 100 iterations                                                         |
 | Folder switched to another branch while a test ran (15:32): the test trained on the wrong code | **Never switch branches in a folder that is training.** Run each branch in its own `git worktree`, and run Python with `PYTHONPATH=<worktree>`, or the installed package imports the main folder's code |
-| Check scripts had the main folder's path hardcoded | Find the repository from the script's own path (fixed in `5d6804a`). No absolute paths in scripts |
-| `logs/` moved to the desktop Trash during run 3 | Keep a copy of every checkpoint you care about outside `logs/` (`models/`), with its `params/` folder |
-| `pkill -f` killed its own shell | Find processes by PID with `ps -eo pid,args \| awk …`, then `kill <pid>` |
-| A waiter script matched the wrong process and exited at once | Test the waiter's process match before relying on it |
-| A regex in a monitor filter missed iterations 10,600 and 10,800 | Test filters on real log lines |
-| A guide was emptied by redirecting `git show` of a stash that did not exist | Never redirect a git command's output over a tracked file |
-| `pytest` and `pandas` are not installed | Tests use stdlib `unittest`; analysis uses `csv`/`numpy` |
+| Check scripts had the main folder's path hardcoded                                             | Find the repository from the script's own path (fixed in `5d6804a`). No absolute paths in scripts                                                                                                               |
+| `logs/` moved to the desktop Trash during run 3                                              | Keep a copy of every checkpoint you care about outside `logs/` (`models/`), with its `params/` folder                                                                                                       |
+| `pkill -f` killed its own shell                                                              | Find processes by PID with `ps -eo pid,args \| awk …`, then `kill <pid>`                                                                                                                                      |
+| A waiter script matched the wrong process and exited at once                                   | Test the waiter's process match before relying on it                                                                                                                                                              |
+| A regex in a monitor filter missed iterations 10,600 and 10,800                                | Test filters on real log lines                                                                                                                                                                                    |
+| A guide was emptied by redirecting `git show` of a stash that did not exist                  | Never redirect a git command's output over a tracked file                                                                                                                                                         |
+| `pytest` and `pandas` are not installed                                                    | Tests use stdlib `unittest`; analysis uses `csv`/`numpy`                                                                                                                                                    |
 
 ---
 
@@ -164,6 +167,7 @@ Run one difficulty ramp at a time.
 6. **Real-run robustness** (runs 20–22 and the one-change tests): add one group at a time (section 7).
 
 **A good from-scratch order:**
+
 1. Steps 1 → 5, with section 7's "free" robustness on from the start.
 2. Section 6's drift measures on from the start.
 3. Stairs at a low share from the start, with commands limited on them.
@@ -180,17 +184,18 @@ Run one difficulty ramp at a time.
 - **The yaw reward ignores that bias.** The yaw-rate tracking kernel is 0.3–0.8 rad/s wide, and the drift is about 0.04 rad/s, which costs about 2 % of the reward. Training never had a reason to remove it.
 - **The drift changes with payload, COM and speed** (7 m/s command unless noted):
 
-| Case | Turn rate |
-|---|---|
-| Unloaded | −0.2 °/s |
-| 5 kg | −1.8 °/s |
-| 10 kg | −2.45 °/s |
-| 12 kg | −2.6 °/s |
-| COM 7 cm to one side | −6.6 °/s |
-| COM 7 cm to the other side | +1.0 °/s |
-| 2 m/s command, unloaded | +4.5 °/s |
+| Case                       | Turn rate   |
+| -------------------------- | ----------- |
+| Unloaded                   | −0.2 °/s  |
+| 5 kg                       | −1.8 °/s  |
+| 10 kg                      | −2.45 °/s |
+| 12 kg                      | −2.6 °/s  |
+| COM 7 cm to one side       | −6.6 °/s  |
+| COM 7 cm to the other side | +1.0 °/s   |
+| 2 m/s command, unloaded    | +4.5 °/s   |
 
   No fixed trim can cancel all of these.
+
 - **The gait is lopsided.** Stance FL/FR 91/60 ms, RL/RR 40/106 ms: one diagonal does most of the work, which twists the body every stride.
 - **The policy does follow small turn commands at speed.** At 10 kg, +0.06 rad/s cancels the drift almost exactly. That is why a feedback loop works.
 
@@ -227,33 +232,34 @@ Run one difficulty ramp at a time.
 
 Values in **bold** are the defaults to start with. "Margin" is beyond the problem statement, set in `RobustMarginCfg` / `WIDE_MARGIN` in `twofold_curriculum_cfg.py`. The problem statement is a minimum, so training goes past it.
 
-| Item | Problem statement | Train with | Verdict from tests |
-|---|---|---|---|
-| Payload mass | at least 10 kg | **0–12 kg, 40 % unloaded** (margin 12 kg) | Free (one-change test: −0.01 / +0.02 m/s). 6–12 kg with 30 % unloaded (run 20) cost speed |
-| Payload COM | ±7 cm xy, +14 cm z | **±7 cm xy, +14 cm z**; later ±10 / +18 cm | Sideways COM drives drift; randomise it from the start |
-| Push | 250 N × 0.1 s lateral | **250–300 N × 0.1 s**, a real force at the top of the trunk | No falls at 0, 2 and 7 m/s |
-| Friction | unknown | **0.25–1.25** (0.15 floor cost top speed) | 0.3 gives 1.7 m/s, no fall |
-| Obstacles | about 10 cm | **discrete 2–10 cm** (margin 12 cm) | A 10 cm kerb is taller than the wheel radius, so the leg must lift. Test kerbs every check |
-| **Stairs** | not named, but in the evaluator | **3–12 cm steps, about 10 % of robots, forward −1 to 1.5 m/s and sideways ±0.5 m/s on that column, excluded from speed gates** | Never trained → the leaderboard fall. Costs half the training throughput |
-| **Sideways into a step edge** | | in the stairs column, at low speed | Rolls over at 1 m/s sideways into 8–10 cm steps |
-| Uneven ground | yes | random rough 0.5–10 cm | 0 falls |
-| Instant full-stick start | yes (standing start) | **20 % of episodes** | Never remove it (run 19 lost launches without it) |
-| Sudden command changes | radio driver | **15 % of segments jump with no ramp or leash** | Free; part of `commands` (+0.05 m/s) |
-| Stick released at speed | radio driver | **8 % of fast robots, plus `stopping_speed` −1** | The only setting that stops cleanly at both loads |
-| Stick jitter | radio | **±0.05 on the observed command** | Free |
-| Gyro noise | real IMU (BMI088 about 0.002 rad/s) | **±0.05 rad/s** (0.2 was far too high) | Free |
-| Standing pose under payload | the dash starts from it | `stand_still_scale` 15 | Free, but the pose did not improve (0.066 rad mean error at 10 kg); needs a stronger, payload-aware posture term |
-| **Grass: soft ground** | football field | MuJoCo contact time constant 0.02–0.08 s | Soft ground alone costs nothing |
-| **Grass: rolling drag** | football field | Crr **0.02–0.03 at most**, 70–80 % hard-ground episodes, added late | **Main speed cost:** −0.26 m/s in 400 iterations; up to 0.12 cost about 0.5 m/s |
-| Physics time step | hidden evaluator unknown | check 0.0005 / 0.005 / 0.01 s; randomise if possible | Drift 1 m → 12 m between steps |
-| Self-collision | counted on the leaderboard | penalty or termination; check the 3 m/s band | The right thigh touched the base at exactly a 3.0 m/s command (rolling-to-stride switch) |
-| Battery voltage sag | real hardware | **motor strength scaling 0.85–1.0** (not trained yet) | −0.33 m/s per 5 % sag; no falls down to 85 % |
-| Motor strength and PD variation | sim-to-real | ±10 % torque, ±10 % Kp/Kd (not trained yet) | Not tested |
-| Action / sensor delay | sim-to-real | 0–1 control steps (not trained yet) | Not tested |
-| Turning above 0.5 rad/s | driver may steer hard | widen the turn range once speed holds | Reaches 40–80 % of the command up to ±2 rad/s |
-| Motor heating | real hardware | not needed: the dash lasts about 20 s; a published overheating case took about 7 minutes (arXiv 2603.01631) | |
+| Item                                | Problem statement                   | Train with                                                                                                                              | Verdict from tests                                                                                               |
+| ----------------------------------- | ----------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| Payload mass                        | at least 10 kg                      | **0–12 kg, 40 % unloaded** (margin 12 kg)                                                                                        | Free (one-change test: −0.01 / +0.02 m/s). 6–12 kg with 30 % unloaded (run 20) cost speed                      |
+| Payload COM                         | ±7 cm xy, +14 cm z                 | **±7 cm xy, +14 cm z**; later ±10 / +18 cm                                                                                      | Sideways COM drives drift; randomise it from the start                                                           |
+| Push                                | 250 N × 0.1 s lateral              | **250–300 N × 0.1 s**, a real force at the top of the trunk                                                                     | No falls at 0, 2 and 7 m/s                                                                                       |
+| Friction                            | unknown                             | **0.25–1.25** (0.15 floor cost top speed)                                                                                        | 0.3 gives 1.7 m/s, no fall                                                                                       |
+| Obstacles                           | about 10 cm                         | **discrete 2–10 cm** (margin 12 cm)                                                                                              | A 10 cm kerb is taller than the wheel radius, so the leg must lift. Test kerbs every check                       |
+| **Stairs**                    | not named, but in the evaluator     | **3–12 cm steps, about 10 % of robots, forward −1 to 1.5 m/s and sideways ±0.5 m/s on that column, excluded from speed gates** | Never trained → the leaderboard fall. Costs half the training throughput                                        |
+| **Sideways into a step edge** |                                     | in the stairs column, at low speed                                                                                                      | Rolls over at 1 m/s sideways into 8–10 cm steps                                                                 |
+| Uneven ground                       | yes                                 | random rough 0.5–10 cm                                                                                                                 | 0 falls                                                                                                          |
+| Instant full-stick start            | yes (standing start)                | **20 % of episodes**                                                                                                              | Never remove it (run 19 lost launches without it)                                                                |
+| Sudden command changes              | radio driver                        | **15 % of segments jump with no ramp or leash**                                                                                   | Free; part of `commands` (+0.05 m/s)                                                                           |
+| Stick released at speed             | radio driver                        | **8 % of fast robots, plus `stopping_speed` −1**                                                                               | The only setting that stops cleanly at both loads                                                                |
+| Stick jitter                        | radio                               | **±0.05 on the observed command**                                                                                                | Free                                                                                                             |
+| Gyro noise                          | real IMU (BMI088 about 0.002 rad/s) | **±0.05 rad/s** (0.2 was far too high)                                                                                           | Free                                                                                                             |
+| Standing pose under payload         | the dash starts from it             | `stand_still_scale` 15                                                                                                                | Free, but the pose did not improve (0.066 rad mean error at 10 kg); needs a stronger, payload-aware posture term |
+| **Grass: soft ground**        | football field                      | MuJoCo contact time constant 0.02–0.08 s                                                                                               | Soft ground alone costs nothing                                                                                  |
+| **Grass: rolling drag**       | football field                      | Crr **0.02–0.03 at most**, 70–80 % hard-ground episodes, added late                                                             | **Main speed cost:** −0.26 m/s in 400 iterations; up to 0.12 cost about 0.5 m/s                           |
+| Physics time step                   | hidden evaluator unknown            | check 0.0005 / 0.005 / 0.01 s; randomise if possible                                                                                    | Drift 1 m → 12 m between steps                                                                                  |
+| Self-collision                      | counted on the leaderboard          | penalty or termination; check the 3 m/s band                                                                                            | The right thigh touched the base at exactly a 3.0 m/s command (rolling-to-stride switch)                         |
+| Battery voltage sag                 | real hardware                       | **motor strength scaling 0.85–1.0** (not trained yet)                                                                            | −0.33 m/s per 5 % sag; no falls down to 85 %                                                                    |
+| Motor strength and PD variation     | sim-to-real                         | ±10 % torque, ±10 % Kp/Kd (not trained yet)                                                                                           | Not tested                                                                                                       |
+| Action / sensor delay               | sim-to-real                         | 0–1 control steps (not trained yet)                                                                                                    | Not tested                                                                                                       |
+| Turning above 0.5 rad/s             | driver may steer hard               | widen the turn range once speed holds                                                                                                   | Reaches 40–80 % of the command up to ±2 rad/s                                                                  |
+| Motor heating                       | real hardware                       | not needed: the dash lasts about 20 s; a published overheating case took about 7 minutes (arXiv 2603.01631)                             |                                                                                                                  |
 
 **How to add them:**
+
 - One group at a time, each with a 400-iteration one-change test against a control, same seed and same start.
 - Differences under about 0.05 m/s are noise.
 - Stop a group if cruise falls in 2–3 reports in a row.
@@ -338,16 +344,17 @@ Values in **bold** are the defaults to start with. "Margin" is beyond the proble
 
 ## 13. Suggested from-scratch plan
 
-| Stage | Iterations (rough) | On | Gate to move on |
-|---|---|---|---|
-| A. Robust rolling | 0–1,000 | Payload 0–12 kg, COM, push, friction 0.25–1.25, rough and obstacles (row ≤ 5), gyro noise 0.05, stick jitter, instant starts 20 %, stops 8 %, sudden commands 15 %, stand-still 15, side COM, symmetry augmentation, heading hold in the loop, stairs 5–10 % (low commands) | `rho ≥ 0.8`; falls under 5 %; drift check under 5° at 2 m/s |
-| B. Speed past rolling | 1,000–5,000 | Speed unlock, skate lane, `speed_beyond_rolling`, `coordinated_stroke`, gate 12–14 % | Cruise at least 4.8 m/s; no kerb falls |
-| C. Sideways, turning, accuracy | 5,000–8,000 | Wide plus linear kernels, turn lane 10 %, leg-penalty relaxation by lateral command, `low_speed_linear` 4 | Sideways at least 0.45 of 0.5; turning at least 0.3 of 0.5; 1–5 m/s within 7 % |
-| D. High-speed stroke | 8,000–11,000 | Smoothness eased above 4 m/s, joint-stop and over-speed penalties, top speed at 8–12 kg | Cruise at least 5.9 unloaded, 5.5 at 10 kg; drift under 5° in every case |
-| E. Real-run extras | one group at a time | Grass (weak, late), motor strength scaling, PD variation, delay, time-step randomisation | Each passes a 400-iteration one-change test with no speed loss over 0.05 m/s |
-| F. Optional speed-only stage | short | Speed-only rewards, exploration floor, instant starts kept | Cruise above 6.0 unloaded; then return to D's checks |
+| Stage                          | Iterations (rough)  | On                                                                                                                                                                                                                                                                              | Gate to move on                                                                 |
+| ------------------------------ | ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------- |
+| A. Robust rolling              | 0–1,000            | Payload 0–12 kg, COM, push, friction 0.25–1.25, rough and obstacles (row ≤ 5), gyro noise 0.05, stick jitter, instant starts 20 %, stops 8 %, sudden commands 15 %, stand-still 15, side COM, symmetry augmentation, heading hold in the loop, stairs 5–10 % (low commands) | `rho ≥ 0.8`; falls under 5 %; drift check under 5° at 2 m/s                 |
+| B. Speed past rolling          | 1,000–5,000        | Speed unlock, skate lane, `speed_beyond_rolling`, `coordinated_stroke`, gate 12–14 %                                                                                                                                                                                       | Cruise at least 4.8 m/s; no kerb falls                                          |
+| C. Sideways, turning, accuracy | 5,000–8,000        | Wide plus linear kernels, turn lane 10 %, leg-penalty relaxation by lateral command, `low_speed_linear` 4                                                                                                                                                                     | Sideways at least 0.45 of 0.5; turning at least 0.3 of 0.5; 1–5 m/s within 7 % |
+| D. High-speed stroke           | 8,000–11,000       | Smoothness eased above 4 m/s, joint-stop and over-speed penalties, top speed at 8–12 kg                                                                                                                                                                                        | Cruise at least 5.9 unloaded, 5.5 at 10 kg; drift under 5° in every case       |
+| E. Real-run extras             | one group at a time | Grass (weak, late), motor strength scaling, PD variation, delay, time-step randomisation                                                                                                                                                                                        | Each passes a 400-iteration one-change test with no speed loss over 0.05 m/s    |
+| F. Optional speed-only stage   | short               | Speed-only rewards, exploration floor, instant starts kept                                                                                                                                                                                                                      | Cruise above 6.0 unloaded; then return to D's checks                            |
 
 At every stage:
+
 - the checks in section 3.1 run every 100 iterations;
 - every dip is flagged;
 - one change goes in at a time where possible.

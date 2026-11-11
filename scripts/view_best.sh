@@ -27,7 +27,38 @@ set -euo pipefail
 
 REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$REPO"
-PY="${PY:-/home/robotics/miniconda3/envs/dhav/bin/python}"
+DEFAULT_PY="/home/robotics/miniconda3/envs/dhav/bin/python"
+if [[ -n "${PY:-}" ]]; then
+  if ! { [[ -x "$PY" ]] || command -v "$PY" >/dev/null 2>&1; }; then
+    echo "[view] error: configured PY=$PY is not executable" >&2
+    exit 1
+  fi
+elif [[ -x "$DEFAULT_PY" ]]; then
+  PY="$DEFAULT_PY"
+else
+  PY=""
+  for _cand in \
+    "${MAMBA_ROOT_PREFIX:+$MAMBA_ROOT_PREFIX/bin/python}" \
+    "$HOME/micromamba/bin/python" \
+    "$HOME/.local/share/micromamba/bin/python"; do
+    if [[ -n "$_cand" && -x "$_cand" ]]; then
+      PY="$_cand"
+      break
+    fi
+  done
+  if [[ -z "$PY" ]] && command -v micromamba >/dev/null 2>&1; then
+    _mamba_py="$(micromamba run -n base which python 2>/dev/null || true)"
+    [[ -n "$_mamba_py" && -x "$_mamba_py" ]] && PY="$_mamba_py"
+  fi
+  if [[ -z "$PY" ]]; then
+    PY="$(command -v python3 || command -v python || true)"
+  fi
+  if [[ -z "$PY" ]]; then
+    echo "[view] error: python not found (checked $DEFAULT_PY and micromamba base)" >&2
+    exit 1
+  fi
+  echo "[view] python : $PY (fallback: $DEFAULT_PY not found)"
+fi
 
 DR=1; VIDEO=""; LIST=0; RANKED=0
 while [[ $# -gt 0 ]]; do
@@ -41,7 +72,11 @@ while [[ $# -gt 0 ]]; do
   shift
 done
 
-read -r CKPT DEPLOY INFO <<< "$("$PY" - "$LIST" <<'EOF'
+if [[ "$LIST" == 0 && "$RANKED" == 0 && -f models/bestmodel.pt ]]; then
+  [[ -f models/bestmodel_deploy.yaml ]] || { echo "models/bestmodel_deploy.yaml is missing; use --ranked" >&2; exit 2; }
+  CKPT=models/bestmodel.pt; DEPLOY=models/bestmodel_deploy.yaml; INFO="models/bestmodel.pt"
+else
+  _PICK="$("$PY" - "$LIST" <<'EOF'
 import glob, os, sys
 rows = []
 for info in glob.glob("logs/him_rsl_rl/**/best_measured/best_info.yaml", recursive=True):
@@ -67,11 +102,8 @@ else:
     print(f"{folder}/model_best.pt {folder}/params/deploy.yaml runner-best")
 EOF
 )"
-[[ "$LIST" == 1 ]] && exit 0
-
-if [[ "$RANKED" == 0 && -f models/bestmodel.pt ]]; then
-  [[ -f models/bestmodel_deploy.yaml ]] || { echo "models/bestmodel_deploy.yaml is missing; use --ranked" >&2; exit 2; }
-  CKPT=models/bestmodel.pt; DEPLOY=models/bestmodel_deploy.yaml; INFO="models/bestmodel.pt"
+  read -r CKPT DEPLOY INFO <<< "$_PICK"
+  [[ "$LIST" == 1 ]] && exit 0
 fi
 
 echo "[view] policy : $CKPT"

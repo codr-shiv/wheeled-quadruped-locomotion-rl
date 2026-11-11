@@ -408,14 +408,19 @@ def _resolve_deploy_cfg(policy_path: str, override: str | None) -> dict:
     if override:
         cfg_path = Path(override)
     else:
+        p = Path(policy_path)
         candidates = [
+            # Per-checkpoint sidecar next to the weights (e.g. bestmodel_deploy.yaml).
+            p.parent / f"{p.stem}_deploy.yaml",
             # Bundled next to the policy file.
-            Path(policy_path).parent / "deploy.yaml",
+            p.parent / "deploy.yaml",
+            # Checkpoint-pinned descriptor in training run.
+            p.parent / "params" / f"deploy_{p.stem}.yaml",
             # Training run: deploy.yaml sits under params/.
-            Path(policy_path).parent / "params" / "deploy.yaml",
-            Path(policy_path).parent.parent / "params" / "deploy.yaml",
+            p.parent / "params" / "deploy.yaml",
+            p.parent.parent / "params" / "deploy.yaml",
         ]
-        cfg_path = next((p for p in candidates if p.exists()), candidates[-1])
+        cfg_path = next((c for c in candidates if c.exists()), candidates[-1])
 
     if not cfg_path.exists():
         print(f"[WARN] No deploy.yaml found (looked at {cfg_path}); using DHAV1W_SPEC defaults — "
@@ -650,6 +655,46 @@ class _MlpActor:
         return self.mlp(obs)
 
 
+# GLFW key codes used by the live viewer's command keyboard.
+_KEY_UP, _KEY_DOWN, _KEY_LEFT, _KEY_RIGHT = 265, 264, 263, 262
+_KEY_COMMA, _KEY_PERIOD, _KEY_BACKSPACE = 44, 46, 259
+
+
+def _make_cmd_keyboard(cmd_vel, steps):
+    """Key callback for ``--viewer``: edits ``cmd_vel`` in place while running.
+
+    Up/Down: forward speed +/- steps[0] m/s; Left/Right: yaw rate +/- steps[2]
+    rad/s (Left turns left); ',' / '.': lateral speed +/- steps[1] m/s (',' =
+    left); Backspace: stop (all zero). The rollout reads the same array every
+    policy step, so a change takes effect on the next step.
+    """
+    vx_step, vy_step, wz_step = (float(v) for v in steps)
+
+    def _cb(key: int) -> None:
+        if key == _KEY_UP:
+            cmd_vel[0] += vx_step
+        elif key == _KEY_DOWN:
+            cmd_vel[0] -= vx_step
+        elif key == _KEY_LEFT:
+            cmd_vel[2] += wz_step
+        elif key == _KEY_RIGHT:
+            cmd_vel[2] -= wz_step
+        elif key == _KEY_COMMA:
+            cmd_vel[1] += vy_step
+        elif key == _KEY_PERIOD:
+            cmd_vel[1] -= vy_step
+        elif key == _KEY_BACKSPACE:
+            cmd_vel[:] = 0.0
+        else:
+            return
+        print(f"[CMD] vx {cmd_vel[0]:+.2f} m/s   vy {cmd_vel[1]:+.2f} m/s   wz {cmd_vel[2]:+.2f} rad/s",
+              flush=True)
+
+    print("[INFO] live command keys: Up/Down forward +/-%.2f m/s, Left/Right yaw +/-%.2f rad/s, "
+          "',' / '.' lateral +/-%.2f m/s, Backspace stop" % (vx_step, wz_step, vy_step), flush=True)
+    return _cb
+
+
 def _actor_activation_from_run(policy_path: str) -> str:
     """Actor nonlinearity recorded in the run's ``params/agent.yaml``.
 
@@ -759,6 +804,35 @@ def _build_torch_policy(
     std = sd.get("distribution.std_param")
     if std is None and "distribution.log_std_param" in sd:
         std = sd["distribution.log_std_param"].exp()
+
+    if any(k.startswith("rnn.") for k in sd):
+        repo_root = str(Path(__file__).resolve().parent.parent)
+        if repo_root not in sys.path:
+            sys.path.insert(0, repo_root)
+        from xterra_loco.mjlab.rl.window_rnn import TorchWindowRNNActor, rnn_from_state_dict
+
+        rnn = rnn_from_state_dict(sd)
+        for prm in rnn.parameters():
+            prm.requires_grad_(False)
+        rnn.eval()
+        rnn_actor = TorchWindowRNNActor(rnn, mlp).eval()
+        rnn_actor.act_inference = rnn_actor.forward
+        obs_dim_full = int(rnn.input_size) * int(rnn_actor.frames)
+        n1, hist = _resolve_obs_split(obs_dim_full, deploy_cfg)
+        kind_rnn = "LSTM" if isinstance(rnn, nn.LSTM) else "GRU"
+        std_txt = (
+            f", action std min/median/max "
+            f"{std.min():.3f}/{std.median():.3f}/{std.max():.3f}"
+            if std is not None else ""
+        )
+        print(
+            f"[INFO] Loaded WindowRNN checkpoint: {policy_path} "
+            f"(iter {ckpt.get('iter')}, actor {obs_dim_full}->{kind_rnn}({rnn.hidden_size})"
+            f"->head {'->'.join(map(str, hidden))}->{out_dim} {activation}, "
+            f"num_one_step_obs={n1}, history_length={hist}{std_txt})"
+        )
+        return ("mlp", rnn_actor, n1, hist)
+
     actor = _MlpActor(mlp, action_std=std)
 
     n1, hist = _resolve_obs_split(in_dim, deploy_cfg)
@@ -905,6 +979,11 @@ def _build_parser():
                              "until encode, so 960x540 is ~660 MB for a 17 s "
                              "rollout -- drop it for batch video runs.")
     parser.add_argument("--video-height", type=int, default=540)
+    parser.add_argument("--key-step", type=float, nargs=3, default=[0.25, 0.1, 0.25],
+                        help="With --viewer: command change per key press "
+                             "(forward m/s, lateral m/s, yaw rad/s). Keys: Up/Down "
+                             "forward, Left/Right yaw, ',' / '.' lateral, "
+                             "Backspace stop.")
     parser.add_argument("--viewer", action="store_true",
                         help="Open the interactive MuJoCo passive viewer.")
     parser.add_argument("--track-cam", action=argparse.BooleanOptionalAction, default=True,
@@ -1100,7 +1179,15 @@ def build_context(args):
         print("[INFO] --cmd-pose ignored: 57-d policy has no pose command input.")
 
     # ----- Load MuJoCo model + index joints/actuators in POLICY order -----
-    model = load_model(args.model, args.payload_kg, args.payload_com_z)
+    _com_xy = getattr(args, "payload_com_xy", (0.0, 0.0)) or (0.0, 0.0)
+    model = load_model(
+        args.model,
+        args.payload_kg,
+        args.payload_com_z,
+        payload_com_x=float(_com_xy[0]),
+        payload_com_y=float(_com_xy[1]),
+        friction=getattr(args, "wheel_friction", None),
+    )
     if args.sim_timestep:
         # Set before the decimation is derived below, so the policy rate is
         # preserved and only the solver substep changes.
@@ -1135,6 +1222,8 @@ def build_context(args):
     _last_contact_w = np.zeros((len(FOOT_GEOM_NAMES), 3))
     _NAN_SLIP = np.full(len(FOOT_GEOM_NAMES), np.nan)
     analytics = None
+    contact_probe = None
+    self_probe = None
     if args.analyze:
         # Unlimited joints (the wheels spin continuously) carry a meaningless
         # jnt_range of [0, 0]; report them unbounded so the margin-to-hard-stop
@@ -1313,7 +1402,9 @@ def build_context(args):
     viewer = None
     if args.viewer:
         from mujoco import viewer as _mj_viewer
-        viewer = _mj_viewer.launch_passive(model, data)
+        viewer = _mj_viewer.launch_passive(
+            model, data, key_callback=_make_cmd_keyboard(cmd_vel, args.key_step)
+        )
         if args.track_cam:
             cam_id = mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_CAMERA, "tracking")
             if cam_id >= 0:

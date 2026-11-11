@@ -211,6 +211,53 @@ def stairs_scene_name(step_height: float, step_run: float = STAIR_RUN) -> str:
     return f"{stem}.xml"
 
 
+def build_steps_scene(
+    step_height: float = 0.08,
+    width: float = 200.0,
+    start_x: float = 1.0,
+    plateau_len: float = 3.0,
+    n_plateaus: int = 20,
+    robot: str = "dhav1w",
+) -> str:
+    """MJCF string for full-width ground steps with 100% +/- ``step_height`` transitions.
+
+    Spans the entire ground laterally (``width`` m centered on y=0) so the robot
+    cannot bypass or fall off a side edge. Plateaus alternate along +x across
+    levels ``(1, 0, 1, 2, 1, 0, ...) * step_height``, giving both full
+    ``+step_height`` step-ups and full ``-step_height`` step-downs across ~60 m.
+    """
+    if step_height <= 0:
+        raise ValueError(f"step_height must be > 0, got {step_height}")
+    hw = width / 2.0
+    hx = plateau_len / 2.0
+    level_pattern = (1, 0, 1, 2, 1, 0)
+    boxes = []
+    for k in range(n_plateaus):
+        lvl = level_pattern[k % len(level_pattern)]
+        if lvl <= 0:
+            continue  # z=0 uses the infinite floor plane cleanly
+        h = lvl * step_height
+        hz = h / 2.0
+        cx = start_x + (k + 0.5) * plateau_len
+        boxes.append(
+            f'    <geom name="step_{k + 1}" type="box" material="stair" contype="1" conaffinity="1"\n'
+            f'          size="{hx:.4f} {hw:.4f} {hz:.4f}" pos="{cx:.4f} 0 {hz:.4f}"/>'
+        )
+    return (
+        _scene_header(f"{robot}_steps_{int(round(step_height*100))}cm", robot)
+        + "  <worldbody>\n"
+        + _SCENE_LIGHT
+        + _FLOOR_GEOM
+        + "\n".join(boxes) + "\n"
+        + "  </worldbody>\n"
+        + "</mujoco>\n"
+    )
+
+
+def steps_scene_name(step_height: float) -> str:
+    return f"scene_steps_h{int(round(step_height*100)):02d}.xml"
+
+
 # --------------------------------------------------------------------------- #
 # Uneven (random rough) terrain — a flat plane studded with half-buried spheres.
 # --------------------------------------------------------------------------- #
@@ -400,6 +447,16 @@ def resolve_scene(token: str, robot: str = "dhav1w") -> Path:
                                robot=robot),
             name, robot=robot)
 
+    if token == "steps" or token.startswith("steps:"):
+        if ":" in token:
+            val = float(token.split(":", 1)[1])
+            h = val / 100.0 if val >= 1.0 else val
+        else:
+            h = 0.08
+        name = "scene_steps.xml" if abs(h - 0.08) < 1e-9 else steps_scene_name(h)
+        return write_scene(build_steps_scene(step_height=h, robot=robot),
+                           name, robot=robot)
+
     if token == "uneven" or token.startswith("uneven:"):
         if ":" in token:
             val = float(token.split(":", 1)[1])
@@ -420,7 +477,7 @@ def resolve_scene(token: str, robot: str = "dhav1w") -> Path:
 
     raise ValueError(
         f"unrecognised scene token {token!r}; expected 'flat', 'uneven', 'stairs', "
-        "'drop', 'stairs:<height>[:<angle>]', 'uneven:<height>', "
+        "'steps', 'drop', 'stairs:<height>[:<angle>]', 'steps:<height>', 'uneven:<height>', "
         "'drop:<height_m>', or a "
         "path to a .xml"
     )
@@ -466,6 +523,14 @@ def main() -> None:
         "--name", default=None,
         help="output filename (default scene_drop.xml for 2 m, else scene_drop_h<cm>.xml)",
     )
+
+    p_steps = sub.add_parser("steps", help="full-width step rises and falls along +x")
+    p_steps.add_argument("--step-height", type=float, default=0.08, help="step rise/drop height [m]")
+    p_steps.add_argument("--width", type=float, default=200.0, help="step width across y [m]")
+    p_steps.add_argument("--start-x", type=float, default=1.0, help="x of first step [m]")
+    p_steps.add_argument("--plateau-len", type=float, default=3.0, help="length of each step plateau [m]")
+    p_steps.add_argument("--n-plateaus", type=int, default=20, help="number of step plateaus")
+    p_steps.add_argument("--name", default=None)
     args = ap.parse_args()
 
     if args.kind == "flat":
@@ -494,6 +559,17 @@ def main() -> None:
         name = args.name or (
             "scene_drop.xml" if abs(args.drop_height - DROP_HEIGHT) < 1e-9
             else drop_scene_name(args.drop_height)
+        )
+        path = write_scene(content, name, robot=args.robot)
+    elif args.kind == "steps":
+        content = build_steps_scene(
+            step_height=args.step_height, width=args.width, start_x=args.start_x,
+            plateau_len=args.plateau_len, n_plateaus=args.n_plateaus,
+            robot=args.robot,
+        )
+        name = args.name or (
+            "scene_steps.xml" if abs(args.step_height - 0.08) < 1e-9
+            else steps_scene_name(args.step_height)
         )
         path = write_scene(content, name, robot=args.robot)
     else:  # uneven
