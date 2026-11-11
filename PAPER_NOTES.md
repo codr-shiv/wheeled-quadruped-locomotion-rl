@@ -24,6 +24,8 @@ Measured facts the notes refer to (`CONTEXT.md` section 5):
 | 5 | AttnWalk: attention and reward-predicted curriculum (IEEE 11695297) | Stairs method, not a speed method. Attention needs more history than our 6 frames; curriculum only as a simplified test; second paper backing the in-network velocity estimator |
 | 6 | Jumping control via NMPC and DE optimisation (arXiv 2602.21612) | Not RL (model-based control); nothing to implement, one supporting point on motor limits |
 | 7 | MUJICA: multi-skill blind control, Unitree Go2-W (arXiv 2605.13058) | <mark>**Best match for the estimator: same 6-frame history as ours**</mark>. Motor-limit constraint matters for the real run. Not a speed paper; its skill switching is not allowed |
+| 8 | Control of wheeled-legged quadrupeds using deep RL, ETH (Springer, CLAWAR 2022) | Abstract only (paywalled). One policy that drives and walks; nothing concrete to take until the full text is read |
+| 9 | Hybrid motion control for a wheeled quadruped, Pegasus (IEEE CASE 2025) | Not RL (model-predictive control) at 0.1–0.2 m/s with a driver-set mode; nothing to implement, one supporting point on cost of transport |
 
 **Highest-value items so far**
 
@@ -150,19 +152,23 @@ Measured facts the notes refer to (`CONTEXT.md` section 5):
 
 - **Link:** <https://arxiv.org/abs/2312.17507> (read: <https://arxiv.org/html/2312.17507>)
 - **Authors:** Shin, Song, Ji, Park (KAIST), December 2023.
-- **Journal version:** IEEE Robotics and Automation Magazine 32(2), 49–59, 2025, titled "Reinforcement Learning for High-Speed Quadrupedal Locomotion With Motor Operating Region Constraints": <https://pure.kaist.ac.kr/en/publications/reinforcement-learning-for-high-speed-quadrupedal-locomotion-with/> (DOI 10.1109/MRA.2024.3487322). Same authors and the same abstract as the arXiv preprint. Only the abstract is open on that page, so these notes are from the preprint.
-- **Robot:** KAIST Hound, 45 kg, 12 leg joints, no wheels. RaiSim contact model, 100 Hz policy, about 6 hours of training.
+- **Journal version:** IEEE Robotics and Automation Magazine 32(2), 49–59, June 2025, titled "Reinforcement Learning for High-Speed Quadrupedal Locomotion With Motor Operating Region Constraints": <https://pure.kaist.ac.kr/en/publications/reinforcement-learning-for-high-speed-quadrupedal-locomotion-with/> (DOI 10.1109/MRA.2024.3487322).
+- **Source read:** the arXiv preprint and the full journal article (PDF supplied by the user). Where they differ, these notes follow the journal.
+- **Robot:** KAIST Hound, 45 kg, 12 leg joints, no wheels. RaiSim, policy trained at 100 Hz, 400 parallel robots, about 6 hours of training.
 - **Speeds reached:**
     - **Treadmill:** 6.5 m/s, held for 35 s; 7 m/s failed.
-    - **Outdoor track:** 100 m from a standing start in 19.87 s, peak 5.9 m/s, nine runs with no fall.
-    - **Cost of transport:** 0.29 at 6.5 m/s.
+    - **Outdoor track:** 100 m from a standing start in 19.87 s, peak 5.9 m/s, nine runs with no fall. This needed the policy to be run at 1 kHz (see results).
+    - **Power:** 838 W at 6.5 m/s (cost of transport 0.29 in the preprint).
+    - **Stride at top speed:** one cycle is 0.25 s; the foot is on the ground for about 0.07 s of it (read from its Figure 8).
 
 ### What it does
 
 - **Motor operating region in training.** Each motor's torque is clipped to its voltage-limited torque-speed region: `−V_bus ≤ (R/K_t)·τ + (1/K_v)·ω ≤ V_bus`.
 - **One policy** ([256, 128, 64]) with a state estimator trained at the same time ([256, 128], Ji et al.). The estimator outputs body linear velocity, foot height and contact probability, which are fed to the actor with the raw observations.
 - **Rewards** (weights from its Table I):
-    - **Gait (+1.2):** paid when one diagonal pair is in stance and the other pair is in swing, to spread torque evenly over the four legs.
+    - **Gait (+1.2):** paid when one diagonal pair is in stance and the other pair is in swing (a trot). The reason given: without it, motor power was biased to one side and the robot's speed was limited by one saturated motor.
+    - **Total reward:** `r = r_positive · exp(0.2 · r_negative)`, so penalties scale the positive reward down and never make it negative.
+    - **Foot clearance (−10):** swing-foot height error, weighted by foot speed.
     - **Contact velocity (−6.0):** foot vertical speed squared, in the step just before touchdown.
     - **Smoothness:** action rate (−2.5) and action second difference (−0.8). Without them the real robot vibrated.
     - **Tracking weights** (linear 6.0, angular 3.0) are raised gradually during training.
@@ -178,9 +184,14 @@ Measured facts the notes refer to (`CONTEXT.md` section 5):
 | Full method | 6.5 |
 | Without gait reward | 6.0 |
 | Without the light foot | 5.5 |
-| Without motor operating region | 4.5 |
+| Trained with the flat (box) torque and speed limits | 4.5 |
 
-- Both policies reached 6.5 m/s in simulation. On the real robot, the one trained without the motor region fell at 5 m/s. The gap between simulation and reality opens above about 3.5 m/s.
+- All four variants reached 6.5 m/s in simulation. On the real robot, the one trained with flat limits fell at 5 m/s. Below 4 m/s the torque stays inside the real motor region, so there is no difference; the gap to reality grows above about 3.5 m/s.
+- **Soft ground and control rate (journal only):**
+    - On the polyurethane athletics track, the policy run at its training rate of 100 Hz stalled or fell. The authors put this down to the softer, deforming surface.
+    - The same network run at 1 kHz, with no retraining, finished the 100 m nine times out of nine.
+    - On the treadmill, running the 100 Hz network at 200 Hz or 1 kHz raised the reward at high speed and made no difference at low speed.
+- **Violations during training (journal only):** the share of torque commands outside the motor region rises as the command range widens, then settles at a low level. The second-difference smoothness term also pushes the policy to stay inside the region.
 
 ### Rule check
 
@@ -209,8 +220,13 @@ Measured facts the notes refer to (`CONTEXT.md` section 5):
 4. **Benchmarks to compare against.**
     - Hound's stride cycle at top speed is 0.25 s. Compare with ours in `gait_probe.py`.
     - 100 m in 19.87 s from standing, peaking at 5.9 m/s, is a reference for the dash time we can expect at similar top speed.
-5. **Keep the diagonal gait reward.**
+5. **Keep the diagonal gait reward, and check our load balance.**
     - Removing the gait reward cost the paper 0.5 m/s. This supports `w_diagonal_stroke` and weakens the case for the bound test in paper 2.
+    - The paper's reason is our situation: its speed was capped by one saturated motor. Ours has the front thighs torque-limited for 72–74 % of stance while other joints have margin.
+    - Check with `motor_probe.py` and `gait_probe.py` whether load is uneven between front and rear legs. If it is, a term that evens out thigh torque across the four legs is a candidate speed gain.
+6. **Soft ground is a risk for the real dash.**
+    - Their policy worked on a treadmill and failed on a soft track at its training rate. Our dash is on a football field, and our policy is fixed at 50 Hz, so the 1 kHz fix is not open to us.
+    - Keep `soft_ground` randomisation on (contact time constant 0.02–0.08 s) and keep the grass test in `robust_suite.py` as a gate before the real run.
 
 ### Already in run 23
 
@@ -503,3 +519,85 @@ Suggested order: finish run 23 on 6 frames; then one separate run with 15 frames
 
 - **Estimator:** a separate branch. Compare with the stock MLP at equal iterations on `speed_probe.py`, `drift_check.py` and the low-speed accuracy gates.
 - **Motor use:** a measurement, not a training change: `motor_probe.py` on the current best policy at 0 and 10 kg, reporting the share of steps at the torque limit per joint.
+
+---
+
+## 8. Control of wheeled-legged quadrupeds using deep reinforcement learning
+
+- **Link:** <https://link.springer.com/chapter/10.1007/978-3-031-15226-9_14> (DOI 10.1007/978-3-031-15226-9_14)
+- **Authors:** Joonho Lee, Marko Bjelonic, Marco Hutter (Robotic Systems Lab, ETH Zürich); CLAWAR 2022, Lecture Notes in Networks and Systems vol. 530.
+- **Source read:** the abstract and the reference list only. The chapter is behind the Springer paywall, there is no arXiv copy, and the ETH repository holds metadata only. No observations, rewards, speeds or results are known.
+
+### What it does (from the abstract)
+
+- A model-free RL controller for a wheeled-legged quadruped, trained in simulation with the full dynamics and random external disturbances, then run on the real robot.
+- **One policy** learns to switch between driving and walking in response to the user command and the terrain. No hand-made contact sequence.
+- The authors call the results preliminary.
+
+### Hints from the reference list (not confirmed by the text)
+
+- It cites DAgger (Ross et al.) and the group's teacher-student locomotion papers, so the policy is probably trained by privileged learning: a teacher that sees the terrain, then a blind student.
+- It cites the Pacejka tyre model, so wheel-ground friction may be modelled beyond plain Coulomb friction.
+
+### Rule check
+
+| Part of the paper | Allowed? | Why |
+|---|---|---|
+| One policy that drives and walks by itself | Yes | A single policy; the mode comes from the network, not from the driver |
+| Teacher-student training, if that is what it uses | Yes | The teacher is training-side only; the submitted student stays blind with the 360-d input |
+
+### Useful for us
+
+- Nothing concrete at abstract level. It confirms the direction we already follow: one blind policy that rolls and steps as the command and the terrain require.
+- If the full text confirms teacher-student training, that would be a candidate for the stairs problem: a teacher with a height scan, distilled into our blind actor.
+
+### Follow-up by the same group, open access
+
+- Lee, Bjelonic, Reske, Wellhausen, Miki, Hutter, "Learning Robust Autonomous Navigation and Locomotion for Wheeled-Legged Robots", Science Robotics 2024: <https://arxiv.org/abs/2405.01792>.
+- Its abstract describes the same kind of locomotion controller (model-free RL with privileged learning, smooth transitions between walking and driving). Not read yet; it is the better source for the method details.
+
+### Test plan
+
+- Nothing to test until the chapter or the follow-up is read.
+
+---
+
+## 9. Hybrid motion control for a novel wheeled quadruped robot (Pegasus)
+
+- **Link:** DOI 10.1109/CASE58245.2025.11164116 (IEEE CASE 2025; PDF supplied by the user)
+- **Authors:** Zhang, Li, Zhang, Khan, Pan, Zhao, Li, Zhou, Shang (Fudan University and others).
+- **Robot:** Pegasus, a wheeled quadruped with an extra steering ankle joint on each leg, driven by linear actuators. Our robot has no such joint.
+- **Method type:** model-based control, no learning. Tests ran at 0.1–0.2 m/s.
+
+### What it does
+
+- **Two models at once:** a 12-joint quadruped model for the legs (trot gait, model-predictive control with a 0.5 s horizon) and a "telescopic vehicle" model for the ankles and wheels.
+- **Hybrid velocity allocation:** a mode factor μ between 0 and 1, set by the user, splits the commanded speed and turn rate between the trot and the wheels. μ = 0 is pure rolling, μ = 1 is pure trotting with locked wheels.
+- **Results:**
+    - Tracking errors below 2.5 cm/s and 0.05 rad/s.
+    - Cost of transport: 1.13 with the ankles against 1.42 without on a sharp turn (20 % better); 0.16 for pure rolling against 1.63 for the same path with trotting; below 0.4 on a slope in pure rolling, below 3 in hybrid mode.
+
+### Rule check
+
+| Part of the paper | Allowed? | Why |
+|---|---|---|
+| Model-predictive controller | **No** | The task is one RL policy as a TorchScript network |
+| Mode factor set by the driver | **No** | The driver gives velocity commands only; this is mode toggling |
+| Steering ankles | **No** | Hardware we do not have |
+
+### Useful for us
+
+1. **Rolling is several times cheaper than stepping.**
+    - Pure rolling cost 0.16–0.4; the same robot trotting cost 1.1–3.
+    - Cost of transport is judged in our task. Below the 3.4 m/s rolling ceiling the policy should roll and keep its legs quiet; run 23 already pushes this with `w_cot` and the nominal wheel velocity term, which fades out above 3.0–3.6 m/s.
+    - Check in `gait_probe.py` that the legs are not stepping at commands below about 3 m/s on flat ground.
+2. **The speed split matches our own measurement.**
+    - The paper adds a rolling speed and a leg speed. Our top speed is the same sum: about 3.3 m/s from rolling plus about 2.6 m/s from the leg sweep. No new term follows from this.
+
+### Leave out
+
+- The controller, the allocation rule and the ankle steering.
+
+### Test plan
+
+- Nothing to test from this paper beyond the low-speed leg check above.
