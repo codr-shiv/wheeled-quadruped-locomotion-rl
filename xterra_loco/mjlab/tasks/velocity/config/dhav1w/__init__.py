@@ -28,3 +28,26 @@ register_mjlab_task(
     rl_cfg=dhav1w_phase1_ppo_runner_cfg(),
     runner_cls=Dhav1wVelocityRunner,
 )
+
+# --- MUJICA: GRU estimator + P3O constraints + skill indicator --------------
+from .mujica_env_cfg import dhav1w_mujica_env_cfg  # noqa: E402
+from .mujica_rl_cfg import MujicaDhav1wRunner, dhav1w_mujica_runner_cfg  # noqa: E402
+
+register_mjlab_task(
+    task_id="xTerra-Mjlab-Velocity-Mujica-Dhav1w",
+    env_cfg=dhav1w_mujica_env_cfg(),
+    play_env_cfg=dhav1w_mujica_env_cfg(play=True),
+    rl_cfg=dhav1w_mujica_runner_cfg(),
+    runner_cls=MujicaDhav1wRunner,
+)
+
+from .mujica_env_cfg import dhav1w_mujica_selector_env_cfg  # noqa: E402
+from .mujica_rl_cfg import dhav1w_mujica_selector_runner_cfg  # noqa: E402
+
+register_mjlab_task(
+    task_id="xTerra-Mjlab-Velocity-Mujica-Selector-Dhav1w",
+    env_cfg=dhav1w_mujica_selector_env_cfg(),
+    play_env_cfg=dhav1w_mujica_selector_env_cfg(play=True),
+    rl_cfg=dhav1w_mujica_selector_runner_cfg(),
+    runner_cls=Dhav1wVelocityRunner,
+)

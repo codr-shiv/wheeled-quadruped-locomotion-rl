@@ -62,6 +62,15 @@ Fell or self-collided in at least one evaluation scenario. The speed reached is 
 
 ---
 
+## MUJICA implementation (this branch)
+
+`xTerra-Mjlab-Velocity-Mujica-Dhav1w`: GRU state estimator + SwAV, P3O
+constrained PPO (DC-motor, collision, self-collision, tilt, joint-limit
+constraints), skill indicator with fall recovery, optional skill selector.
+Train with `scripts/train_mujica_dhav1w.sh`; details in `docs/MUJICA.md`.
+
+---
+
 ## 1. Submission contract — read this first
 
 **The architecture in your committed code must match the weights in your

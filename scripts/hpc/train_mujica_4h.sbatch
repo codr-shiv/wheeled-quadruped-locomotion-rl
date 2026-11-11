@@ -1,0 +1,50 @@
+#!/usr/bin/env bash
+#SBATCH --job-name=dhav-mujica
+#SBATCH --gres=gpu:1
+#SBATCH --cpus-per-task=8
+#SBATCH --mem=32G
+#SBATCH --time=04:10:00
+#SBATCH --output=logs/slurm-%j.out
+# MUJICA S1 training for a fixed wall-clock budget, then export + check + quick eval.
+#   sbatch scripts/hpc/train_mujica_4h.sbatch        (SLURM; add -p <partition> if needed)
+#   bash   scripts/hpc/train_mujica_4h.sbatch        (any GPU box, no SLURM)
+# Knobs (env vars): HOURS (default 3.75 of training), NUM_ENVS (4096), VENV, SEED,
+#                   WARM_START=<model_N.pt> to continue a previous run as a new stage.
+set -euo pipefail
+REPO="${SLURM_SUBMIT_DIR:-$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)}"; cd "$REPO"
+mkdir -p logs
+VENV="${VENV:-$REPO/.venv-dhav}"
+[[ -f "$VENV/bin/activate" ]] && source "$VENV/bin/activate"
+export PY="${PY:-python}"
+
+HOURS="${HOURS:-3.75}"                      # leaves ~20 min of the 4 h slot for export/eval
+export XTERRA_WALLCLOCK_S="$("$PY" -c "print(int(float('$HOURS') * 3600))")"
+export NUM_ENVS="${NUM_ENVS:-4096}"         # MUJICA used 4096; drop to 2048 on a <24 GB GPU
+export MAX_ITER="${MAX_ITER:-100000}"       # the wall clock, not this, ends the run
+export RUN_NAME="${RUN_NAME:-mujica_hpc_$(date +%Y%m%d_%H%M%S)}"
+export EXPERIMENT="${EXPERIMENT:-mjlab/dhav1w/mujica}"
+export FOREGROUND=1
+export MUJOCO_GL="${MUJOCO_GL:-egl}"
+
+"$PY" -c "import torch; assert torch.cuda.is_available(), 'no CUDA GPU visible'; print('GPU:', torch.cuda.get_device_name(0))"
+nvidia-smi --query-gpu=name,memory.total,driver_version --format=csv || true
+
+EXTRA=(--seed "${SEED:-42}")
+[[ -n "${WARM_START:-}" ]] && EXTRA+=(--warm_start "$WARM_START")
+echo "[hpc] training $HOURS h (${XTERRA_WALLCLOCK_S}s) with $NUM_ENVS envs -> $EXPERIMENT/$RUN_NAME"
+scripts/train_mujica_dhav1w.sh "${EXTRA[@]}" || echo "[hpc] trainer exited non-zero; exporting what was saved"
+
+RUN_DIR="$(find "logs/him_rsl_rl" -type d -name "*${RUN_NAME}" | head -1)"
+CKPT="$(ls -t "$RUN_DIR"/model_*.pt 2>/dev/null | head -1 || true)"
+[[ -n "$CKPT" ]] || { echo "[hpc] no checkpoint found in $RUN_DIR"; exit 1; }
+echo "[hpc] final checkpoint: $CKPT"
+grep -A2 "lin_vel_x" "$RUN_DIR/params/deploy.yaml" | head -3 || true
+
+OUT="$RUN_DIR/export/final.pt"                 # submission/ is NOT overwritten automatically
+"$PY" scripts/export_final.py "$CKPT" --out "$OUT"
+"$PY" scripts/export_final.py --check "$OUT"
+# quick flat speed sweep with the organisers' evaluator (non-fatal)
+OUT="$RUN_DIR/export/eval" "$PY" scripts/eval_policy_dhav1w.py --policy "$RUN_DIR/export/final.pt" \
+  --terrain flat --axes forward yaw --vx 0.0 1.0 2.0 3.0 4.0 5.0 6.0 7.0 --wz -1.0 0.0 1.0 \
+  --duration 8 --transient 2.5 --out "$RUN_DIR/export/eval" || echo "[hpc] eval skipped (no EGL?)"
+echo "[hpc] done. Copy back: $RUN_DIR  (policy: $RUN_DIR/export/final.pt, TB: $RUN_DIR)"

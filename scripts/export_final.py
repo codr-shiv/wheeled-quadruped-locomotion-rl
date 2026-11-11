@@ -62,6 +62,12 @@ def _activation(run_dir: Path) -> str:
 def build_stock_actor(ckpt: dict, activation: str) -> tuple[nn.Module, list[int]]:
     """Rebuild the stock rsl-rl MLP actor from its state_dict."""
     sd = ckpt["actor_state_dict"]
+    if any(k.startswith(("estimator.", "reshaper.")) for k in sd):
+        raise SystemExit(
+            "[ERROR] this is a MUJICA actor (GRU estimator) but the checkpoint has no "
+            "'mujica_actor_meta'; re-save it with the current trainer. Exporting only "
+            "the MLP head would produce a policy that behaves like noise."
+        )
     idx = sorted({int(k.split(".")[1]) for k in sd
                   if k.startswith("mlp.") and k.endswith(".weight")})
     if not idx:
@@ -81,6 +87,38 @@ def build_stock_actor(ckpt: dict, activation: str) -> tuple[nn.Module, list[int]
                          if k.startswith("mlp.")})
     net.eval()
     return net, dims
+
+
+def build_mujica_policy(ckpt: dict, skill: int, use_selector: bool) -> tuple[nn.Module, list[int]]:
+    """Rebuild the MUJICA actor (GRU estimator + MLP) and wrap it for export.
+
+    The exported module is stateless: (B, H*F) term-major history -> (B, 16)
+    action mean. The skill indicator is baked in (``--skill``, default 0 =
+    locomotion) or chosen by the learned skill selector (``--selector``).
+    """
+    repo = Path(__file__).resolve().parents[1]
+    if str(repo) not in sys.path:
+        sys.path.insert(0, str(repo))
+    from xterra_loco.mjlab.rl.mujica.networks import MujicaActor, SkillSelectorNet
+
+    meta = ckpt["mujica_actor_meta"]
+    actor = MujicaActor.from_meta(meta)
+    actor.load_state_dict(ckpt["actor_state_dict"], strict=True)
+    actor.eval()
+    selector = None
+    if use_selector:
+        if "selector_state_dict" not in ckpt:
+            raise SystemExit("[ERROR] --selector: checkpoint has no trained skill selector")
+        sm = ckpt["selector_meta"]
+        selector = SkillSelectorNet(sm["input_dim"], sm["num_skills"], sm["hidden_dims"], sm["activation"])
+        selector.load_state_dict(ckpt["selector_state_dict"])
+        selector.eval()
+    net = actor.as_jit(skill_index=skill, selector=selector)
+    net.eval()
+    print(f"[INFO] MUJICA policy: obs {actor.obs_dim} (H={meta['history_length']} x {sum(meta['term_dims'])}) "
+          f"-> GRU estimator -> MLP {meta['hidden_dims']} -> {meta['output_dim']}; "
+          f"skills={meta['num_skills']} ({'selector' if selector is not None else f'fixed {skill}'})")
+    return net, [actor.obs_dim, meta["output_dim"]]
 
 
 def check(path: Path) -> int:
@@ -116,6 +154,10 @@ def main() -> int:
     ap.add_argument("--check", action="store_true",
                     help="verify an existing final.pt instead of converting")
     ap.add_argument("--out", type=Path, default=Path("submission/final.pt"))
+    ap.add_argument("--skill", type=int, default=0,
+                    help="MUJICA: skill indicator baked into the export (0 = locomotion)")
+    ap.add_argument("--selector", action="store_true",
+                    help="MUJICA: embed the learned skill selector instead of a fixed skill")
     a = ap.parse_args()
 
     if a.check:
@@ -133,9 +175,12 @@ def main() -> int:
         )
 
     run_dir = a.checkpoint.parent
-    activation = _activation(run_dir)
-    net, dims = build_stock_actor(ckpt, activation)
-    print(f"[INFO] actor {' -> '.join(map(str, dims))}  {activation}")
+    if "mujica_actor_meta" in ckpt:
+        net, dims = build_mujica_policy(ckpt, a.skill, a.selector)
+    else:
+        activation = _activation(run_dir)
+        net, dims = build_stock_actor(ckpt, activation)
+        print(f"[INFO] actor {' -> '.join(map(str, dims))}  {activation}")
 
     ts = torch.jit.script(net)
     obs = torch.randn(4, dims[0])
@@ -162,6 +207,14 @@ def main() -> int:
         else:
             print(f"[WARN] no {name} found next to the checkpoint -- "
                   "we need it to replay your policy")
+    lim = ckpt.get("mujica_twist_command")
+    dy = a.out.parent / "deploy.yaml"
+    if lim and dy.exists():
+        import yaml
+        doc = yaml.safe_load(dy.read_text()) or {}
+        doc["twist_command"] = lim
+        dy.write_text(yaml.safe_dump(doc, sort_keys=False))
+        print(f"[INFO] deploy.yaml twist_command <- trained envelope of this checkpoint: {lim}")
     print("\nCommit submission/ and push. Verify with:\n"
           f"  python scripts/export_final.py --check {a.out}")
     return 0
