@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
 #SBATCH --job-name=dhav-mujica
+#SBATCH --partition=dgx
 #SBATCH --gres=gpu:1
-#SBATCH --cpus-per-task=8
-#SBATCH --mem=32G
-#SBATCH --time=24:00:00
+#SBATCH --cpus-per-task=16
+#SBATCH --mem-per-cpu=4G
+#SBATCH --time=12:00:00
 #SBATCH --output=logs/slurm-%j.out
 # MUJICA S1 training for MAX_ITER iterations (default 20k), then export + check + quick eval.
 #   sbatch scripts/hpc/train_mujica.sbatch        (SLURM; add -p <partition> if needed)
@@ -22,7 +23,7 @@ elif [[ -f "$VENV/bin/activate" ]]; then
 fi
 export PY="${PY:-python}"
 
-HOURS="${HOURS:-23.5}"                      # safety stop only: saves before the 24 h slot ends
+HOURS="${HOURS:-11.5}"                      # safety stop only: saves before the 12 h slot ends
 export XTERRA_WALLCLOCK_S="$("$PY" -c "print(int(float('$HOURS') * 3600))")"
 export NUM_ENVS="${NUM_ENVS:-4096}"         # MUJICA used 4096; drop to 2048 on a <24 GB GPU
 export MAX_ITER="${MAX_ITER:-20000}"        # the run ends here
