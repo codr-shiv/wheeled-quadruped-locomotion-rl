@@ -4,7 +4,9 @@
     python scripts/tb_dashboard.py <logdir>
     tensorboard --logdir <logdir>        # then open the CUSTOM SCALARS tab
 
-The charts read results written per checkpoint by the monitoring checks. <logdir> is the folder you point TensorBoard at (a run folder, or a folder of
+Four sections: speed achieved, falls, terrain difficulty, drift angle. Checks/* come from
+the MuJoCo checks every 100 iterations (scripts/overnight_check.py); the rest from
+training. <logdir> is the folder you point TensorBoard at (a run folder, or a folder of
 runs). The layout is written to <logdir>/_dashboard/ and does not touch the
 runs themselves, so it is safe while training is running.
 """
@@ -17,53 +19,34 @@ from pathlib import Path
 from torch.utils.tensorboard import SummaryWriter
 
 LAYOUT = {
-    "1. Curriculum (robust first, then speed)": {
-        "Forward command cap (m/s)": ["Multiline", [r"Curriculum/twofold/cap_x$"]],
-        "Robustness level rho and speed unlock": [
+    "1. Speed achieved": {
+        "Measured top speed and cruise at 0 / 10 kg (MuJoCo, every 100 it) vs commanded cap (m/s)": [
+            "Multiline", [r"Checks/top_speed$", r"Checks/cruise_0kg$", r"Checks/cruise_10kg$",
+                          r"Curriculum/twofold/cap_x$"]],
+        "Speed lock: robustness rho and unlock (cap held at 2 m/s until rho 0.8)": [
             "Multiline", [r"Curriculum/twofold/rho$", r"Curriculum/twofold/speed_unlocked$"]],
-        "Top-band falls in training (fraction)": ["Multiline", [r"Curriculum/twofold/hi_falls$"]],
-        "Terrain level (mean)": ["Multiline", [r"Curriculum/terrain_levels/mean$"]],
     },
-    "2. Speed and accuracy (measured)": {
-        "Cruise at a 7 m/s command, 0 and 10 kg (m/s)": [
-            "Multiline", [r"Gait/cruise_speed_0kg$", r"Gait/cruise_speed_10kg$"]],
-        "Top speed, official evaluator (m/s)": ["Multiline", [r"Speed/top_speed$"]],
-        "Speed reached at 1, 3, 5 m/s commands": [
-            "Multiline", [r"Speed/vx_at_cmd_1$", r"Speed/vx_at_cmd_3$", r"Speed/vx_at_cmd_5$"]],
-        "Mean relative speed error at 1-5 m/s": ["Multiline", [r"Checks/accuracy_err$"]],
+    "2. Falls": {
+        "Training: fall terminations and top-band fall fraction": [
+            "Multiline", [r"Episode_Termination/fell_over$", r"Curriculum/twofold/hi_falls$"]],
+        "MuJoCo checks: falls and self-collision runs (any one costs the leaderboard)": [
+            "Multiline", [r"Checks/.*falls$", r"Checks/battery_self_collision$"]],
     },
-    "3. Drift (pass: 5 deg and 5 m at 100 m)": {
-        "Share of drift runs passing (network alone, heading hold)": [
-            "Multiline", [r"Checks/drift_net_pass$", r"Checks/drift_hh_pass$"]],
-        "Worst heading at 100 m, network alone (deg)": ["Multiline", [r"Checks/drift_net_.*_heading_deg$"]],
-        "Worst sideways at 100 m, network alone (m)": ["Multiline", [r"Checks/drift_net_.*_side_m$"]],
-        "Training: heading-hold correction (rad/s) and filtered yaw error": [
-            "Multiline", [r"Curriculum/drift/hh_corr_abs$", r"Curriculum/drift/straight_yaw_err$"]],
-        "Training: world-frame error |e| (m/s) and yaw gate k": [
-            "Multiline", [r"Curriculum/drift/world_err$", r"Curriculum/drift/yaw_gate_k$"]],
+    "3. Terrain difficulty": {
+        "Terrain row, mean and max (higher = harder; held at row 5 until the speed unlock)": [
+            "Multiline", [r"Curriculum/terrain_levels/mean$", r"Curriculum/terrain_levels/max$"]],
+        "Terrain row per terrain type": [
+            "Multiline", [r"Curriculum/terrain_levels/(?!mean$|max$).*"]],
     },
-    "4. Falls and self-collision (any one unranks the leaderboard)": {
-        "Falls: suite, kerbs, randomised, battery, official": [
-            "Multiline", [r"Checks/suite_falls$", r"Checks/kerb_falls$", r"Checks/robust_highspeed_falls$",
-                          r"Checks/battery_falls$", r"Checks/official_falls$"]],
-        "Self-collision runs in the battery": ["Multiline", [r"Checks/battery_self_collision$"]],
-        "Battery gates failed": ["Multiline", [r"Checks/battery_gates_failed$"]],
-        "Stopping distance from 7 m/s (m)": ["Multiline", [r"Suite/stop_.*_stop_m$"]],
-    },
-    "5. Gait and motors": {
-        "Ground time per stride (ms)": [
-            "Multiline", [r"Gait/stance_ms_FL$", r"Gait/stance_ms_FR$", r"Gait/stance_ms_RL$", r"Gait/stance_ms_RR$"]],
-        "Where wheels land ahead of the hip (cm)": [
-            "Multiline", [r"Gait/landing_ahead_of_hip_cm_front$", r"Gait/landing_ahead_of_hip_cm_rear$"]],
-        "Motor speed at 6 m/s, % of no-load": ["Multiline", [r"Motors/.*/speed_pct_of_no_load$"]],
-    },
-    "6. Training health": {
-        "Action noise, legs and wheels (watch first: rising = warning)": [
-            "Multiline", [r"Policy/mean_std$", r"Policy/std.*"]],
-        "Episode length (s) and fall terminations": [
-            "Multiline", [r"Train/mean_episode_length$", r"Episode_Termination/fell_over$",
-                          r"Episode_Termination/base_contact$"]],
-        "Mean reward (compare only within this run)": ["Multiline", [r"Train/mean_reward$"]],
+    "4. Drift angle": {
+        "Training: angle between measured and desired velocity direction, straight commands (deg; signed + = left)": [
+            "Multiline", [r"Curriculum/drift/vel_angle_deg$", r"Curriculum/drift/vel_angle_signed_deg$"]],
+        "Training: heading off the desired heading, IMU estimate (deg)": [
+            "Multiline", [r"Curriculum/drift/hh_heading_deg$"]],
+        "MuJoCo drift check: course angle over 100 m, worst per speed (deg; 5 m = 2.9 deg)": [
+            "Multiline", [r"Checks/drift_net_.*_course_deg$"]],
+        "MuJoCo drift check: heading after 100 m, worst per speed (deg; pass 5)": [
+            "Multiline", [r"Checks/drift_net_.*_heading_deg$"]],
     },
 }
 

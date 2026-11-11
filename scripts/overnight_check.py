@@ -34,6 +34,7 @@ best_robust/, and prints DIP lines for anything worse than at the stage start.
 import csv
 import glob
 import json
+import math
 import os
 import re
 import shutil
@@ -130,7 +131,10 @@ def drift(policy, tag, deploy):
         hd = max(abs(num(r["heading_deg"])) for r in rs)
         sd = max(abs(num(r["side_m"])) for r in rs)
         M[f"drift_{tag}_{v:g}_heading_deg"], M[f"drift_{tag}_{v:g}_side_m"] = hd, sd
-        parts.append(f"{v:g} m/s worst {hd:.1f} deg {sd:.1f} m")
+        # Course angle: direction travelled vs the desired one over 100 m (side is scaled to 100 m).
+        cd = max(abs(math.degrees(math.atan2(num(r["side_m"]), 100.0))) for r in rs)
+        M[f"drift_{tag}_{v:g}_course_deg"] = cd
+        parts.append(f"{v:g} m/s worst {hd:.1f} deg {sd:.1f} m (course {cd:.1f} deg)")
     worst = sorted(rows, key=lambda r: -abs(num(r["heading_deg"])))[:2]
     still = sum(r.get("moved") == "False" for r in rows)
     lines.append(f"DRIFT {tag} {ok}/{len(rows)} pass (5 deg, 5 m, moving){f' ({still} too slow)' if still else ''} | " + " | ".join(parts) + " | worst " + ", ".join(
@@ -209,8 +213,8 @@ for k, v in M.items():
         continue
     if k in HIGHER_IS_BETTER:
         worse = v < b - TOL.get(k, 0.0)
-    elif k.endswith(("falls", "self_collision", "gates_failed", "_heading_deg", "_side_m", "health_fails")) or k == "accuracy_err":
-        worse = v > b + TOL.get(k, (0.5 if k.endswith(("_heading_deg", "_side_m")) else 0.0))
+    elif k.endswith(("falls", "self_collision", "gates_failed", "_heading_deg", "_course_deg", "_side_m", "health_fails")) or k == "accuracy_err":
+        worse = v > b + TOL.get(k, (0.5 if k.endswith(("_heading_deg", "_course_deg", "_side_m")) else 0.0))
     else:
         continue
     if worse:

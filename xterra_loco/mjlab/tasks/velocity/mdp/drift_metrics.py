@@ -1,8 +1,9 @@
 """Logging-only curriculum term for the drift measures (``Curriculum/drift/*``).
 
 PB 6.5 item 1: log the mean yaw gate k and |e| so the world-frame kernels can be
-judged in TensorBoard, plus the heading-hold correction and the filtered straight-line
-yaw-rate error. Changes nothing in the environment.
+judged in TensorBoard, plus the heading-hold correction, the filtered straight-line
+yaw-rate error and the drift angle between the measured and the desired velocity
+direction. Changes nothing in the environment.
 """
 
 from __future__ import annotations
@@ -43,6 +44,14 @@ def drift_metrics(env: "ManagerBasedRlEnv", env_ids, command_name: str) -> dict[
         lo = dc.gate_lo_abs + dc.gate_lo_rel * v
         hi = torch.maximum(dc.gate_hi_abs + dc.gate_hi_rel * v, lo + 1e-3)
         out["yaw_gate_k"] = _mean(torch.clamp((hi - e) / (hi - lo), 0.0, 1.0), moving)
+        # Angle between the measured world velocity and the desired one (the driver's
+        # command rotated by psi_ref), on straight commands: the drift angle in degrees.
+        # Signed: + = the robot travels to the left of the desired direction.
+        vw, cw = st["e"] + st["cmd_w"], st["cmd_w"]
+        ang = torch.rad2deg(torch.atan2(cw[:, 0] * vw[:, 1] - cw[:, 1] * vw[:, 0], (cw * vw).sum(dim=1)))
+        rolling = straight & (torch.linalg.vector_norm(vw, dim=1) > 0.3)
+        out["vel_angle_deg"] = _mean(ang.abs(), rolling)
+        out["vel_angle_signed_deg"] = _mean(ang, rolling)
     sy = getattr(env, "_xt_straight_yaw", None)
     if sy is not None and sy.shape[0] == env.num_envs:
         out["straight_yaw_err"] = _mean(sy.abs(), straight)

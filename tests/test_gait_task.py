@@ -291,5 +291,25 @@ class CommandLaneTest(unittest.TestCase):
         self.assertTrue(torch.equal(term.vel_command_b, term.cmd))
 
 
+class DriftMetricsTest(unittest.TestCase):
+    def test_velocity_angle(self):
+        """Drift angle = angle from the desired to the measured world velocity, straight commands only."""
+        from types import SimpleNamespace
+
+        from xterra_loco.mjlab.tasks.velocity.mdp.drift_metrics import drift_metrics
+
+        drv = torch.tensor([[3.0, 0.0, 0.0], [3.0, 0.0, 0.0], [3.0, 0.0, 1.0]])  # last one turns
+        term = SimpleNamespace(driver_command=drv, cfg=SimpleNamespace(drift=DriftCfg()))
+        cmd_w = torch.tensor([[0.0, 3.0], [0.0, 3.0], [0.0, 3.0]])  # desired: world +y
+        v_w = torch.tensor([[-math.sin(math.radians(10)), math.cos(math.radians(10))],  # 10 deg left
+                            [math.sin(math.radians(4)), math.cos(math.radians(4))],  # 4 deg right
+                            [1.0, 0.0]]) * 3.0
+        env = SimpleNamespace(num_envs=3, command_manager=SimpleNamespace(get_term=lambda n: term),
+                              _xt_world_err={"e": v_w - cmd_w, "cmd_w": cmd_w})
+        out = drift_metrics(env, None, "twist")
+        self.assertAlmostEqual(out["vel_angle_deg"].item(), 7.0, places=3)
+        self.assertAlmostEqual(out["vel_angle_signed_deg"].item(), 3.0, places=3)
+
+
 if __name__ == "__main__":
     unittest.main()
