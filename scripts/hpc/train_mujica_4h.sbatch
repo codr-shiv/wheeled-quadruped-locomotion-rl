@@ -14,7 +14,12 @@ set -euo pipefail
 REPO="${SLURM_SUBMIT_DIR:-$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)}"; cd "$REPO"
 mkdir -p logs
 VENV="${VENV:-$REPO/.venv-dhav}"
-[[ -f "$VENV/bin/activate" ]] && source "$VENV/bin/activate"
+if [[ -n "${CONDA_ROOT:-}" ]]; then            # cluster conda: CONDA_ROOT=... CONDA_ENV=<env>
+  source "$CONDA_ROOT/etc/profile.d/conda.sh"
+  conda activate "${CONDA_ENV:-dhav}"
+elif [[ -f "$VENV/bin/activate" ]]; then
+  source "$VENV/bin/activate"
+fi
 export PY="${PY:-python}"
 
 HOURS="${HOURS:-3.75}"                      # leaves ~20 min of the 4 h slot for export/eval
