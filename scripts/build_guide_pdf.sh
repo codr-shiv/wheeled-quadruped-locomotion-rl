@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
-# Rebuild IMPLEMENTATION_GUIDE.pdf from IMPLEMENTATION_GUIDE.md.
+# Rebuild a PDF from a Markdown file (default: IMPLEMENTATION_GUIDE.md).
 #
 #   scripts/build_guide_pdf.sh
+#   scripts/build_guide_pdf.sh PAPER_NOTES.md PAPER_NOTES.pdf "DHAV-Hy Paper Notes"
 #
 # Markdown -> styled HTML (python-markdown, already in the dhav env) -> PDF via
 # headless Google Chrome. No other tools needed.
@@ -9,9 +10,12 @@ set -euo pipefail
 REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$REPO"
 PY="${PY:-/home/robotics/miniconda3/envs/dhav/bin/python}"
+SRC="${1:-IMPLEMENTATION_GUIDE.md}"
+OUT="${2:-IMPLEMENTATION_GUIDE.pdf}"
+TITLE="${3:-DHAV-Hy Implementation Guide}"
 TMP="$(mktemp -d)"
 trap 'rm -rf "$TMP"' EXIT
-"$PY" - IMPLEMENTATION_GUIDE.md "$TMP/guide.html" <<'PYEOF'
+"$PY" - "$SRC" "$TMP/guide.html" "$TITLE" <<'PYEOF'
 import markdown, sys, pathlib
 body = markdown.markdown(pathlib.Path(sys.argv[1]).read_text(), extensions=["tables", "fenced_code", "sane_lists"])
 css = """
@@ -32,8 +36,8 @@ pre code { background: none; padding: 0; }
 hr { border: none; border-top: 1px solid #c9d6e3; margin: 18px 0; }
 strong { color: #10263d; }
 """
-pathlib.Path(sys.argv[2]).write_text(f"<!doctype html><html><head><meta charset='utf-8'><title>DHAV-Hy Implementation Guide</title><style>{css}</style></head><body>{body}</body></html>")
+pathlib.Path(sys.argv[2]).write_text(f"<!doctype html><html><head><meta charset='utf-8'><title>{sys.argv[3]}</title><style>{css}</style></head><body>{body}</body></html>")
 PYEOF
 google-chrome --headless=new --disable-gpu --no-sandbox --no-pdf-header-footer \
-  --print-to-pdf="$REPO/IMPLEMENTATION_GUIDE.pdf" "$TMP/guide.html" 2>/dev/null
-echo "[pdf] wrote IMPLEMENTATION_GUIDE.pdf ($(pdfinfo IMPLEMENTATION_GUIDE.pdf 2>/dev/null | awk '/Pages/{print $2}') pages)"
+  --print-to-pdf="$REPO/$OUT" "$TMP/guide.html" 2>/dev/null
+echo "[pdf] wrote $OUT ($(pdfinfo "$OUT" 2>/dev/null | awk '/Pages/{print $2}') pages)"
