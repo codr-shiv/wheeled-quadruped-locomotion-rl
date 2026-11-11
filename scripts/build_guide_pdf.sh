@@ -35,6 +35,7 @@ pre { background: #f1f3f5; border-left: 3px solid #0b3d6b; padding: 8px 10px; wh
 pre code { background: none; padding: 0; }
 hr { border: none; border-top: 1px solid #c9d6e3; margin: 18px 0; }
 strong { color: #10263d; }
+mark { background: #ffe680; padding: 1px 3px; border-radius: 2px; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 """
 pathlib.Path(sys.argv[2]).write_text(f"<!doctype html><html><head><meta charset='utf-8'><title>{sys.argv[3]}</title><style>{css}</style></head><body>{body}</body></html>")
 PYEOF

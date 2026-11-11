@@ -19,6 +19,17 @@ Measured facts the notes refer to (`CONTEXT.md` section 5):
 |---|---|---|
 | 1 | CaT: Constraints as Terminations (arXiv 2403.18765) | Use for self-collision and body contact; style terms off on stairs |
 | 2 | Symmetry-guided gait transitions (arXiv 2403.10723) | Method breaks our rules; only reward ideas, as a one-change test |
+| 3 | Actuator-constrained RL, KAIST Hound (arXiv 2312.17507) | Main idea already in our simulator; take running starts, the in-network estimator and its benchmarks |
+| 4 | Mixture of experts for a blind wheeled-legged quadruped (IEEE 10680005) | Method is policy switching, not allowed; nothing to implement, two small supporting points |
+| 5 | AttnWalk: attention and reward-predicted curriculum (IEEE 11695297) | Stairs method, not a speed method. Attention needs more history than our 6 frames; curriculum only as a simplified test; second paper backing the in-network velocity estimator |
+| 6 | Jumping control via NMPC and DE optimisation (arXiv 2602.21612) | Not RL (model-based control); nothing to implement, one supporting point on motor limits |
+| 7 | MUJICA: multi-skill blind control, Unitree Go2-W (arXiv 2605.13058) | <mark>**Best match for the estimator: same 6-frame history as ours**</mark>. Motor-limit constraint matters for the real run. Not a speed paper; its skill switching is not allowed |
+
+**Highest-value items so far**
+
+- <mark>**Velocity estimator inside the actor**</mark>: backed by three papers (3, 5, 7); paper 7 uses the same 6-frame history we have. First architecture change to try after run 23.
+- **Hard constraints for self-collision and body contact** (paper 1), matching how the leaderboard scores.
+- **Motor-limit use on the real robot** (papers 3, 6, 7): measure it before the dash.
 
 ---
 
@@ -116,6 +127,7 @@ Measured facts the notes refer to (`CONTEXT.md` section 5):
         - Fade out `w_diagonal_stroke` there, since it pushes for a trot.
         - Add duty-factor and air-time targets that depend on speed, adapted from the paper's formula.
     - **Risk:** a bound pitches the body more with 10 kg on top, and one fall on the real dash scores zero.
+    - **Evidence against:** paper 3 (KAIST Hound) reached 6.5 m/s with a diagonal-pair gait reward and only 6.0 m/s without it. Run this test after the paper 3 items.
 2. **The morphological term, against drift.**
     - Pay left/right mirror legs for matching joint angles, to reduce the left-right bias behind our drift.
     - Pair only mirror legs. Front and rear legs may not be geometrically equal.
@@ -131,3 +143,363 @@ Measured facts the notes refer to (`CONTEXT.md` section 5):
 - One change at a time, 400 iterations from 10,100.
 - Judge with `speed_probe.py`, `gait_probe.py` (stance per leg, landing position) and cruise at 0 and 10 kg.
 - Before keeping any change, run `eval_battery.py` for falls.
+
+---
+
+## 3. Actuator-constrained RL for high-speed quadrupedal locomotion (KAIST Hound)
+
+- **Link:** <https://arxiv.org/abs/2312.17507> (read: <https://arxiv.org/html/2312.17507>)
+- **Authors:** Shin, Song, Ji, Park (KAIST), December 2023.
+- **Journal version:** IEEE Robotics and Automation Magazine 32(2), 49–59, 2025, titled "Reinforcement Learning for High-Speed Quadrupedal Locomotion With Motor Operating Region Constraints": <https://pure.kaist.ac.kr/en/publications/reinforcement-learning-for-high-speed-quadrupedal-locomotion-with/> (DOI 10.1109/MRA.2024.3487322). Same authors and the same abstract as the arXiv preprint. Only the abstract is open on that page, so these notes are from the preprint.
+- **Robot:** KAIST Hound, 45 kg, 12 leg joints, no wheels. RaiSim contact model, 100 Hz policy, about 6 hours of training.
+- **Speeds reached:**
+    - **Treadmill:** 6.5 m/s, held for 35 s; 7 m/s failed.
+    - **Outdoor track:** 100 m from a standing start in 19.87 s, peak 5.9 m/s, nine runs with no fall.
+    - **Cost of transport:** 0.29 at 6.5 m/s.
+
+### What it does
+
+- **Motor operating region in training.** Each motor's torque is clipped to its voltage-limited torque-speed region: `−V_bus ≤ (R/K_t)·τ + (1/K_v)·ω ≤ V_bus`.
+- **One policy** ([256, 128, 64]) with a state estimator trained at the same time ([256, 128], Ji et al.). The estimator outputs body linear velocity, foot height and contact probability, which are fed to the actor with the raw observations.
+- **Rewards** (weights from its Table I):
+    - **Gait (+1.2):** paid when one diagonal pair is in stance and the other pair is in swing, to spread torque evenly over the four legs.
+    - **Contact velocity (−6.0):** foot vertical speed squared, in the step just before touchdown.
+    - **Smoothness:** action rate (−2.5) and action second difference (−0.8). Without them the real robot vibrated.
+    - **Tracking weights** (linear 6.0, angular 3.0) are raised gradually during training.
+- **Curriculum:**
+    - Commands start at U(−0.3, 1.5) m/s and widen to U(−1.4, 7.0) m/s.
+    - 75 % of episodes start from a stop, with the command ramped over the first second.
+    - 25 % start from the previous episode's final state, with the command at most 2 m/s away from the previous one.
+- **Randomisation:** body mass, inertia and centre of mass (ranges not given).
+- **Ablation** (its Table II, best treadmill speed):
+
+| Variant | Best speed (m/s) |
+|---|---|
+| Full method | 6.5 |
+| Without gait reward | 6.0 |
+| Without the light foot | 5.5 |
+| Without motor operating region | 4.5 |
+
+- Both policies reached 6.5 m/s in simulation. On the real robot, the one trained without the motor region fell at 5 m/s. The gap between simulation and reality opens above about 3.5 m/s.
+
+### Rule check
+
+| Part of the paper | Allowed? | Why |
+|---|---|---|
+| Torque-speed limit in training | Already there | `DcMotorActuatorCfg` in `dhav1w_constants.py` (linear droop), read by training and evaluation |
+| Estimator inside the network, fed from the 360-d input | Yes | Input stays 360, output 16, no state between calls. It is an architecture change: commit it with its weights and adapt `export_final.py` |
+| Estimator outputs as extra actor observations | **No** | Changes the 360-d input |
+| 100 Hz policy | **No** | The problem statement fixes 50 Hz |
+| Changing or randomising the torque curve | **No** | Our rule 1: actuator limits and torque curves stay as given |
+
+### Useful for us
+
+1. **Running starts for part of the episodes.**
+    - Run 23 starts every episode from rest (`twist.init_velocity_prob = 0.0`, `gait_env_cfg.py:226`).
+    - The paper starts 25 % of episodes from the previous final state. Those robots spend the whole episode at speed, so the top band gets more samples.
+    - Test: `init_velocity_prob` about 0.25, keeping the 20 % instant full-stick starts from rest (playbook rule 13).
+2. **Estimator inside the actor.**
+    - A small head predicts base linear velocity and foot contact from the 360-d history, trained against simulator truth, and feeds the actor layers.
+    - Our policy has no velocity measurement, and tracking at speed and drift both depend on knowing it.
+    - Medium effort: new actor class, export support, same-commit rule. Not for run 23, which uses the stock MLP.
+3. **Warning for the real dash: do not live on the edge of the torque curve.**
+    - The paper's policy without the motor region ran 6.5 m/s in simulation and fell at 5 m/s on hardware.
+    - The README says our curve's endpoints are real but the line between them is an approximation. Our knee runs at 104–108 % of no-load speed at top speed.
+    - Keep `w_joint_overspeed` and `w_joint_stop` on. Before the real run, report the share of time each motor spends near its limit (`motor_probe.py`).
+4. **Benchmarks to compare against.**
+    - Hound's stride cycle at top speed is 0.25 s. Compare with ours in `gait_probe.py`.
+    - 100 m in 19.87 s from standing, peaking at 5.9 m/s, is a reference for the dash time we can expect at similar top speed.
+5. **Keep the diagonal gait reward.**
+    - Removing the gait reward cost the paper 0.5 m/s. This supports `w_diagonal_stroke` and weakens the case for the bound test in paper 2.
+
+### Already in run 23
+
+- Torque-speed model in training and evaluation.
+- Landing: `soft_landing` (peak impact force) and `touchdown_slip`. The paper's contact velocity term targets the same thing; add it only if `gait_probe.py` shows hard landings.
+- Action rate and second-difference smoothness terms.
+- Command curriculum to 7.5 m/s with ramps and a leash; payload and COM randomisation.
+
+### Leave out
+
+- Its reward weights: tuned for a 45 kg legged robot at 100 Hz.
+- The light foot: hardware, not ours to change.
+
+### Test plan
+
+- **Running starts:** one change, 400 iterations from 10,100. Judge top speed with `speed_probe.py` and the standing start with the launch test in `robust_suite.py`, since fewer starts from rest could hurt the launch.
+- **Estimator:** a separate branch and run, compared with the stock MLP at equal iterations on speed and `drift_check.py`.
+
+---
+
+## 4. Deep RL in a mixture of experts control system for blind wheeled-legged quadrupedal locomotion
+
+- **Link:** <https://ieeexplore.ieee.org/document/10680005>
+- **Authors:** William Zhang, Ke Wang; IEEE conference paper, 2024.
+- **Robot:** "Wheely", a low-cost blind wheeled-legged quadruped (leg joints position-controlled, wheels velocity-controlled, like ours). Isaac Gym, rsl_rl PPO, 2048 robots.
+- **Evidence:** simulation only; the authors state it was not tested on a real robot. The reward table and terrain table did not come through in the page text, so reward weights are not recorded here.
+
+### What it does
+
+- **Separate expert policies,** one per terrain type: stairs, smooth slopes, rough slopes, flat ground.
+- **A selector network** reads the last 5 s of robot state, predicts the terrain type, and switches to that terrain's policy. It is trained separately by supervised learning.
+- **Position-based task** (after Rudin et al.): reach a target point within a 60 s episode, with proximity, arrival and heading rewards. The actor sees base inertial data, joint states, a reached-target flag and the heading error to the target.
+- **Curriculum by position:** a robot that reaches the target moves up one difficulty level; one that covers less than half the distance moves down.
+- **Results:**
+    - **Stairs:** 10 cm steps (33 % of body height) with 67 % success, 90 % at 8 cm. Each step is 1 m long.
+    - **Slopes:** up to 30°, where success drops to near zero.
+    - **Speed:** maximum 3.37 m/s, average 1.57 m/s.
+    - On 10 cm steps the robot bounds forward on its hind legs.
+- The text gives no numbers comparing the experts against a single all-terrain policy.
+
+### Rule check
+
+| Part of the paper | Allowed? | Why |
+|---|---|---|
+| Several policies with a selector | **No** | The problem statement expects a single policy; this is policy switching, even though the selector is automatic |
+| Heading error to a target as an actor input | **No** | Not measured by the robot, and it changes the 360-d input |
+| 5 s of history for the selector | **No** | Our actor input is fixed at 6 frames |
+| Position-based reward and curriculum | Yes | Training-side only |
+
+### Useful for us
+
+1. **Blind stairs at 10 cm are hard even for a specialist.**
+    - A policy trained only on stairs reached 67 % at 10 cm and 90 % at 8 cm, on 1 m long steps.
+    - Our stairs go to 12 cm (`stairs_step_m`), and the leaderboard counts any fall. Do not expect a clean pass on the stairs gates from run 23 without checking; keep stairs commands low, as now (`stairs_cmd_vx`).
+2. **Terrain specialisation costs are real, which supports what we already do.**
+    - The paper's premise is that one policy for all terrains gets worse on each.
+    - We measured the same: grass drag cost 0.26 m/s. Our answer within the rules is already in place: stairs excluded from the speed gates, grass drag off until a late test.
+
+### Already in run 23
+
+- Position goal and progress rewards (`w_position_goal`, `w_position_progress`).
+- A stairs column with its own low command range, excluded from every curriculum gate.
+
+### Leave out
+
+- The expert policies and the selector.
+- Its speed results: 3.37 m/s is below our rolling ceiling.
+
+### Test plan
+
+- Nothing to test from this paper.
+
+---
+
+## 5. AttnWalk: attention-enhanced RL with reward-predicted curriculum for wheel-legged robots
+
+- **Link:** <https://ieeexplore.ieee.org/document/11695297> (DOI 10.1109/TIE.2026.3722976)
+- **Authors:** Zhang, Ding, Zhang, Xu, Zhou, Ye, Gao, Deng; IEEE Transactions on Industrial Electronics, early access, 2026.
+- **Robot:** Elspider-Air-W, a hexapod with a wheel on each leg (24 joints: legs position-controlled, wheels velocity-controlled). Proprioception only. Isaac Gym, PPO, asymmetric actor-critic.
+- **Source read:** the full paper (PDF supplied by the user). Not given in the paper: history length, attention sizes, network sizes, PPO settings, randomisation ranges, and the numbers behind the curriculum comparison (figure only).
+
+### What it does
+
+- **Actor input:** orientation, gyro, command, joint positions (wheel angles left out), joint velocities, last action. The critic also gets base velocity, joint accelerations and torques, wheel contact states and a 35-point height scan.
+- **Velocity estimator:** a small MLP predicts the 3-D base velocity from the current observation, trained with an MSE loss together with the policy. Its output is joined to the observation inside the actor, which outputs a nominal action.
+- **Attention modulation:**
+    - The recent observations are embedded; the current one is the query, the history gives the keys and values (multi-head attention).
+    - The result passes through a small network that outputs one scale per joint, limited to [0.5, 1.5] with a Softsign.
+    - Final action = scale × nominal action. On flat ground the wheel scales sit near the maximum; at a step the leg scales rise and the wheel scales fall.
+- **Reward-prediction curriculum:**
+    - Task units are cells of (forward command, sideways command, yaw command, terrain difficulty), cut 15 × 5 × 5 × 10. Command ranges: forward 0–3.0 m/s, sideways 0–1.0 m/s, yaw 0–1.5 rad/s.
+    - A recurrent network reads (cell, episode return) pairs and predicts each cell's return `r̂(b)`.
+    - Cell weight: `w(b) ← clip(w(b) + 0.2·r̂(b), 0, 1)`. Sampling probability is `(w + ε)` normalised over all cells, so no cell drops to zero.
+    - Effect: sampling moves to cells the policy can do or nearly do, and away from infeasible ones such as high speed on the hardest terrain.
+- **Rewards** (weights as extracted from its Table I, each × dt): linear velocity tracking 5.0, angular velocity tracking 4.0, base height −2.0, vertical base velocity −0.8, orientation −1.0, and −0.01 each for stand still, contact force, joint velocity, joint torque and cost of transport. Tracking kernel `exp(−x²/0.25)`.
+- **Terrain at the hardest level:** stairs 0.20 m high with 0.30 m treads, rough ground 0.08 m, obstacles 0.20 m.
+
+### Results
+
+| Test (simulation, 0.8 m/s, 50 trials) | Plain end-to-end | RMA | DreamWaQ | AttnWalk |
+|---|---|---|---|---|
+| 14 cm stairs, success | 0 % | 80 % | 92 % | 100 % |
+| 14 cm stairs, contact-to-lift time | – | 0.456 s | 0.381 s | 0.299 s |
+| 10 cm one-side obstacle, success | 0 % | 100 % | 100 % | 100 % |
+| 10 cm one-side obstacle, contact-to-lift time | – | 0.398 s | 0.335 s | 0.262 s |
+
+- **Masking test:** with the single most-attended history step masked, stairs success fell to 92 % and the time rose from 5.68 s to 8.76 s. With the top five masked, success was 0 %.
+- **Curriculum:** after 10,000 iterations it gave a higher top speed at every terrain difficulty than a fixed curriculum, and passed harder terrain. The paper shows this in a figure without numbers.
+- **Hardware:** 2.5 m/s on flat ground with the wheel motors near maximum power; continuous 13 cm steps.
+
+### Rule check
+
+| Part of the paper | Allowed? | Why |
+|---|---|---|
+| Velocity estimator inside the actor | Yes | Input stays 360, output 16, no state between calls. Architecture change: commit with its weights and adapt `export_final.py` |
+| Attention over the history, per-joint action scales | Yes, within 6 frames | Computed inside the network from the 360-d input; `deploy.yaml` action scales stay as they are |
+| A longer history window | Not under our rule | Our rule fixes 6 frames. The organisers' README does allow changing the history length (section 8), so this is a team decision, not an organiser ban |
+| Sampling curriculum over command and terrain cells | Yes | Training-side only |
+| Height scan for the critic | Yes | Privileged information may go to the critic |
+
+### Useful for us
+
+1. **The in-network velocity estimator, now backed by two papers** (this one and paper 3).
+    - Same design in both: an MLP head trained against simulator velocity, feeding the actor.
+    - Keep it as the first architecture change to try after run 23.
+2. **Attention modulation is a stairs tool, and our history is too short for it.**
+    - It targets our leaderboard failure: a plain policy scored 0 % on 14 cm stairs in the paper, and attention 100 %.
+    - The robot needs about 0.3 s from contact to lift, and the policy keeps attending to the contact step during that time. Our 6 frames cover 0.12 s, so the contact cue leaves the window before the lift is finished.
+    - It would need a longer history, which changes the 360-d input. That is allowed by the README but not by our own rule 2, so it is a decision for the team.
+    - The paper measures no speed gain on flat ground from attention.
+3. **Reward-prediction curriculum, in a simpler form.**
+    - It does what run 23 does by hand: it stops sampling high speed on hard terrain (ours: low `stairs_cmd_vx`, stairs out of the gates).
+    - A light version without the recurrent predictor: keep a running average of the return per (speed band, terrain row) cell and use the same weight rule.
+    - The gain is unproven for us: the paper's range ends at 3.0 m/s and gives no numbers. Our gate-based cap already holds speed back until tracking passes.
+    - We have an older grid curriculum on `test/grid_curriculum`; check why it was dropped first.
+4. **Stairs reference numbers.**
+    - Its hardest stairs are 0.20 m with 0.30 m treads; hardware passed 13 cm steps at low speed. Our 12 cm maximum is in a range a blind wheel-legged robot can do, given the right reaction.
+
+### Leave out
+
+- The reward weights: tuned for a hexapod at up to 3 m/s.
+- Its speed results: 2.5 m/s is below our rolling ceiling.
+
+### Test plan
+
+- **Estimator:** a separate branch and run, as in paper 3.
+- **Light cell curriculum:** only if run 23 shows speed bands or terrain rows starved of samples in `Curriculum/twofold/*`. One change, same start checkpoint, judged with `speed_probe.py` and the stairs gates of `eval_battery.py`.
+- **Attention:** not before the team decides on the history length.
+
+### Open decision: a longer history (checked 12 November)
+
+It is possible. What was checked in the repo:
+
+- **Allowed by the organisers:** README section 8 says "Change the history length if you want; do not change the ordering." The problem statement says the input is joint states and IMU data "or a history of".
+- **Already supported by the starter code:** the actor's frame count is one setting, `history_length=int(os.environ.get("XT_ACTOR_HISTORY_LEN", 6))` in `env_cfgs.py:240`. `deploy.yaml` records it as `history_size`, and the official simulator (`sim2sim_mujoco_dhav1w.py`) works out the frame count from the policy's input width.
+- **Our own code that assumes 6 frames or 360 inputs:** `scripts/health_check.py`, the `--check` in `scripts/export_final.py` (tries 360, 270 and 60 only), `rl/window_rnn.py` (default 6), the heading hold (default 6, already a parameter), and the unit tests. The mirror augmentation already takes the frame count.
+- **Not tested yet:** no config was built or trained with another length.
+
+What it costs:
+
+- **A new run from scratch.** A policy with a different input width cannot warm-start from 10,100 or from `gait_v1`.
+- **Input width:** 15 frames (0.30 s) is 900 inputs; 25 frames (0.50 s) is 1500. Compute is not a problem on the GPU or on a Raspberry Pi class computer.
+- **A plain MLP uses a long flat history poorly.** Pair it with a window encoder (the GRU in `window_rnn.py`, or attention as in this paper), run from a zero state each call.
+- **One unknown:** whether the hidden evaluator and the pre-deployment safety test accept an input other than 360. The public simulator does; ask the organisers to confirm before a submission depends on it.
+
+What it could give: a reaction to steps and obstacles (this paper), and a better velocity estimate for tracking and drift. No paper in these notes shows a top-speed gain from a longer history.
+
+Suggested order: finish run 23 on 6 frames; then one separate run with 15 frames, a window encoder and the velocity estimator, compared with run 23 on speed, drift and the stairs gates.
+
+---
+
+## 6. Jumping control for a quadrupedal wheeled-legged robot via NMPC and DE optimisation
+
+- **Link:** <https://arxiv.org/abs/2602.21612> (read: <https://arxiv.org/html/2602.21612>)
+- **Authors:** Zeng, Zhang, Yue, Song, Zhang, Zhang, Liu (Chinese University of Hong Kong), February 2026.
+- **Robot:** a wheeled-legged quadruped close to ours in size: about 22.5 kg, 12 leg joints and 4 wheels, wheel radius 0.085 m, joint motors 42 N·m and 40 rad/s.
+- **Method type:** model-based control, no learning. There is no policy, reward, curriculum or training to compare with ours.
+
+### What it does
+
+- **Locomotion:** a nonlinear model-predictive controller (centroidal dynamics, OCS2) at 50 Hz with a 1 s horizon. It outputs ground forces and joint velocities; inverse dynamics and a PD loop turn them into torques.
+- **Jumps:** a differential-evolution optimiser plans the take-off (ground-force profile and timing) under torque, joint-speed and friction limits, in under 1 s.
+- **Results:**
+    - **Hardware:** a forward jump over a 0.12 m obstacle (lightly touching it) and a vertical jump of about 0.5 m. Knee peaks: 30 N·m and about 14 rad/s.
+    - **Simulation (Gazebo):** a jump over a 0.25 m wall from 3 m/s, with the knee at its 42 N·m peak; blind walking over 0.1 m stairs with rolling and trotting.
+    - **Backflip:** found in simulation only. It needs 57 N·m at the knee, above the motor limit. The authors put the gap between simulation and hardware down to the motor's torque-speed trade-off, citing the KAIST paper (paper 3).
+- No speeds, cost of transport or ablations are reported.
+
+### Rule check
+
+| Part of the paper | Allowed? | Why |
+|---|---|---|
+| Model-predictive controller in place of the policy | **No** | The task is an RL policy submitted as one TorchScript network |
+| Its wheel and joint control laws | **No** | Our PD gains and action scales are fixed |
+| Jump trajectories as references for RL | Possible | Training-side only, but see below |
+
+### Useful for us
+
+1. **One more warning on motor limits.**
+    - A second team with a robot of our size found that moves which work in simulation fail on hardware because torque falls with speed.
+    - Same conclusion as paper 3: keep the overspeed and joint-stop penalties, and check motor use with `motor_probe.py` before the real run.
+2. **Jumping obstacles is not a path for us.**
+    - Clearing 0.12 m took 30 N·m at the knee unloaded. With 10 kg on top the margin shrinks, a fall scores zero, and the problem statement asks for no fall, not for jumps.
+    - Do not add jump rewards or jump references; stepping over 10 cm obstacles at low speed is the safer behaviour.
+
+### Leave out
+
+- The controller, the optimiser and the jump trajectories.
+
+### Test plan
+
+- Nothing to test from this paper.
+
+---
+
+## 7. MUJICA: multi-skill unified control for wheeled-legged robots
+
+- **Link:** <https://arxiv.org/abs/2605.13058> (read: <https://arxiv.org/html/2605.13058>; project page <https://hyzenthlayer.github.io/mujica/>)
+- **Authors:** Li, Zhang, Wei, Qian, Zhai, He, Yu, Zhang (Fudan University, Power China Huadong), May 2026.
+- **Robot:** Unitree Go2-W, a wheeled-legged quadruped with 12 leg joints and 4 wheels, as ours. Blind. IsaacLab, 4096 robots, 50 Hz policy, 200 Hz physics, 30,000 iterations.
+- **What it is not:** a speed paper. The only speed quoted is a 1 m/s tracking test. It reports no top speed, gait or cost of transport, and no reward weights or PPO settings.
+
+### What it does
+
+- **Three skills in one blind policy:** driving in any direction, climbing high platforms, and fall recovery.
+    - The actor gets a skill indicator as an extra input.
+    - A second network, the skill selector, reads the last 6 observations and picks the skill.
+- **Estimator from 6 frames of history** (GRU after fully connected layers). It predicts:
+    - base linear velocity,
+    - collision probabilities for body parts,
+    - wheel-to-ground distance,
+    - a latent vector, trained with a contrastive loss against an encoding of the next observation.
+    - The actor takes these outputs together with the current observation.
+- **Critic** gets base velocity, body-part collisions and wheel-to-ground distance.
+- **Motor constraint:** the torque limit is flat at low speed and falls linearly at high speed (from the Unitree motor manual). Each step counts the joints whose torque reaches the limit; this is a cost in P3O, a constrained version of PPO.
+- **Collision constraint:** counts thigh and calf contacts, so the robot touches the world with its wheels.
+- **Terrain curriculum:** 20 levels; stairs 0.3 m wide and up to 0.23 m high, slopes to 50 %, bumps to 0.22 m. A robot moves down a level when it covers far less than the commanded distance.
+- **Randomisation:** friction 0.6–1.0, base mass −1 to +3 kg, pushes up to 1 m/s, motor gains ×0.8–1.2. Ours is wider.
+
+### Results
+
+- **Motor constraint:** without it, over 90 % of samples lie outside the feasible motor region, the rear thighs hit their joint limits, and the real robot's motors fault. With it, violations fall below 3.5 % and motor protection never triggers on hardware.
+- **Estimator ablation** (figure only, no numbers): removing any estimator output lowers success; removing the velocity estimate hurts most on the driving and climbing tasks.
+- **Skill selector** (its Table III, 100 episodes):
+
+| Method | Stair recovery | Stair climbing | High platform |
+|---|---|---|---|
+| No indicator, shared reward | fails | fails | fails |
+| No indicator, separate rewards | 72 % | 72 % | 38 % |
+| With skill selector | 95 % | 95 % | 91 % |
+
+- **Hardware:** 20 cm stairs, platforms of 0.8–1.0 m, recovery from upside-down on 30° stairs.
+
+### Rule check
+
+| Part of the paper | Allowed? | Why |
+|---|---|---|
+| Estimator over the 6 frames, run from a zero state each call | Yes | Input stays 360, output 16, nothing kept between calls. Architecture change: commit with its weights and adapt `export_final.py` |
+| GRU state carried between calls | Grey area | Stateful TorchScript; same open question to the organisers as the heading hold |
+| Skill indicator as an actor input | **No** | Changes the 360-d input |
+| Skill selector choosing between behaviours | Avoid | One network on paper, but it is mode switching inside the policy; the problem statement expects a single policy and no fall recovery |
+| Motor-limit and collision costs | Yes | Training-side only; no physical value changes |
+| More privileged inputs for the critic | Yes | The critic may see more than the actor |
+
+### Useful for us
+
+1. <mark>**Velocity estimator from the same 6-frame history we already have.**</mark>
+    - **This is the most directly usable architecture idea in these notes:** it needs no change to the 360-d input.
+    - Three papers now use it (3, 5, 7), and this one reports that removing the velocity estimate is the most damaging ablation for driving.
+    - Build: a head over the six 60-d frames, trained against simulator base velocity (and optionally contact), feeding the actor layers. Start each call from a zero state so `final.pt` stays stateless.
+    - What it could give us: better tracking at speed and less drift, since the policy currently has no velocity measurement. The paper gives no evidence for top speed.
+    - A new run with a new actor class and export; not for run 23.
+2. **Motor-limit use is a real-run risk for us.**
+    - The paper's unconstrained policy ran in simulation with over 90 % of samples past the motor limit, and the real motors faulted.
+    - Ours: front thighs torque-limited for 72–74 % of stance, and the knee past its no-load speed. That is a large share by this paper's measure.
+    - Pressing harder on the limits would cost speed, so do not constrain blindly. First measure the violation share with `motor_probe.py`, and ask the organisers what the DHAV-Hy drives do when a motor sits at its limit (fault, or just saturate).
+    - If a constraint is needed, use the soft CaT form from paper 1 with thresholds at the real curve.
+3. **Thigh and calf contact as a constraint.**
+    - Same conclusion as paper 1; run 23 has these as −2 penalties (`w_body_contact`, `w_self_collision`).
+4. **Two cheap critic inputs.**
+    - Wheel-to-ground distance and per-part collision flags for the critic. Check whether our 414-d critic already has them.
+
+### Leave out
+
+- The skill indicator, the skill selector and fall recovery.
+- Wheel-to-ground distance used to stop leg lifting on flat ground: our speed above 3.4 m/s comes from the leg stroke.
+- Its randomisation ranges: narrower than ours.
+
+### Test plan
+
+- **Estimator:** a separate branch. Compare with the stock MLP at equal iterations on `speed_probe.py`, `drift_check.py` and the low-speed accuracy gates.
+- **Motor use:** a measurement, not a training change: `motor_probe.py` on the current best policy at 0 and 10 kg, reporting the share of steps at the torque limit per joint.
