@@ -1342,7 +1342,7 @@ env_cfgs.py                    robot, actions, observations, events (the base)
 | `view_best.sh` | Opens the MuJoCo viewer on `models/bestmodel.pt` in a random problem-statement world. |
 | `build_guide_pdf.sh` | Rebuilds `IMPLEMENTATION_GUIDE.pdf` from the `.md` using headless Chrome. |
 
-**Older experiments (kept for reference, not used now):** `hpc/*.sbatch` (cluster job files), `stride_probe/` (hand-coded stride controller), `test_scripted_gaits.py`, `test_b0.py`, `test_r1_mirror.py`, `eval_battery.py`, `eval_steer.py`, `eval_corrected_suite.py`, `eval_fixed_speed_suite.py`, `diagnose_atros_drift.py`, `diagnose_steering_deep.py`, `monitor_resume500.py`, `inspect_checkpoints_pre_launch.py`.
+**Older experiments:** removed in the 2026-11-13 cleanup (old drift diagnostics, superseded eval suites, the hand-coded stride controller, one-off run babysitters; all recoverable from git history). Still present: the B0 lane (`test_b0.py`, `scripts/hpc/`, `mdp/b0.py`, `config/dhav1w/b0_env_cfg.py`) — a complete alternative training recipe for an HPC cluster, kept until the team decides to drop it.
 
 #### 17.3.7 Tests, submission and saved models
 
