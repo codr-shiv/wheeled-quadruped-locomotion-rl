@@ -52,7 +52,7 @@ echo "[eval] out    : $OUT"
   --policy "$CKPT" \
   --terrain flat \
   --axes forward lateral yaw pose \
-  --vx -2.0 -1.0 -0.5 0.0 0.5 1.0 1.5 2.0 2.5 3.0 \
+  --vx -2.0 -1.0 -0.5 0.0 0.5 1.0 1.5 2.0 2.5 3.0 4.0 5.0 6.0 \
   --vy -1.5 -1.0 -0.5 0.0 0.5 1.0 1.5 \
   --wz -2.0 -1.5 -1.0 -0.5 0.0 0.5 1.0 1.5 2.0 \
   --duration 8 --transient 2.5 \

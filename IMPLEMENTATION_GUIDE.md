@@ -6,7 +6,7 @@ This guide is kept up to date as training moves on. Rebuild the PDF from the Mar
 
 This document explains everything we built for the xTerra DHAV-Hy high-speed challenge on this branch. It covers what the robot is, how it learns, every reward term, the curriculum, what happened in each training run and what we learned from it, how to monitor and evaluate a run, and how to debug and improve it.
 
-It is written for someone who has never seen this codebase and does not already know reinforcement learning. Every technical word is explained the first time it appears, and again in the glossary at the end (section 17). If a sentence still feels unclear, the glossary is the place to look.
+It is written for someone who has never seen this codebase; it assumes you know reinforcement learning. Every technical word is explained the first time it appears, and again in the glossary at the end (section 16). If a sentence still feels unclear, the glossary is the place to look.
 
 ---
 
@@ -15,22 +15,21 @@ It is written for someone who has never seen this codebase and does not already 
 1. How to read this document
 2. The challenge in plain words
 3. The robot and the physics that shape everything
-4. Reinforcement learning, explained from zero
-5. Our training setup
-6. What the robot sees and what it controls (the policy and its memory)
-7. The curriculum: what the robot is asked to do, and when
-8. Domain randomisation: training for a world we cannot predict
-9. The reward function, term by term
-10. The story of runs 1 to 22: what happened and what we changed
-11. Results so far
-12. How to monitor a training run
-13. How to evaluate a policy (xTerra's tools and ours)
-14. Debugging guide: symptom, cause, fix
-15. How to improve from here
-16. Submission checklist and open flags
-17. Glossary
-18. File structure: every important file, explained
-19. Saving and sharing your work: commit and push
+4. Our training setup
+5. What the robot sees and what it controls (the policy and its memory)
+6. The curriculum: what the robot is asked to do, and when
+7. Domain randomisation: training for a world we cannot predict
+8. The reward function, term by term
+9. The story of the runs: what happened and what we changed
+10. Results so far
+11. How to monitor a training run
+12. How to evaluate a policy (xTerra's tools and ours)
+13. Debugging guide: symptom, cause, fix
+14. How to improve from here
+15. Submission checklist and open flags
+16. Glossary
+17. File structure: every important file, explained
+18. Saving and sharing your work: commit and push
 
 **Appendices:** A. Every reward term with its exact weight · B. Curriculum and training parameters
 
@@ -84,8 +83,8 @@ A **fall** is when the body tips past 70 degrees of pitch (nose up or down) or r
 These are fixed and must never be broken:
 
 1. **Never change the robot model files or any physical constraint we were given.** The robot description (the MJCF/URDF files), masses, inertias, motor limits, motor torque curves, PD gains, action scales, joint limits and wheel speed limits are measurements of the real robot, not tuning knobs. Changing them would make the simulation lie about the hardware.
-2. **The policy's input and output sizes are fixed.** The policy reads exactly 360 numbers and outputs exactly 16 numbers, in a fixed order (section 6). Changing this breaks the contract with xTerra's deployment code.
-3. **Submissions follow the docs exactly** (section 16).
+2. **The policy's input and output sizes are fixed.** The policy reads exactly 360 numbers and outputs exactly 16 numbers, in a fixed order (section 5). Changing this breaks the contract with xTerra's deployment code.
+3. **Submissions follow the docs exactly** (section 15).
 
 ---
 
@@ -156,60 +155,7 @@ This is why the whole project is built around helping the policy discover and re
 
 ---
 
-## 4. Reinforcement learning, explained from zero
-
-### The basic idea
-
-**Reinforcement learning (RL)** is a way of teaching a computer program by trial and error. The program (called the **agent**) tries actions, gets a score for each one (called the **reward**), and slowly changes itself to get more reward in future.
-
-For us:
-
-- the **agent** is the robot controller;
-- an **action** is a set of 16 motor commands, sent 50 times per second;
-- an **observation** is what the controller senses (joint angles, body rotation and so on) before choosing an action;
-- the **reward** is a number we compute every step that says "how good was that" (for example: positive for going at the commanded speed, negative for falling);
-- an **episode** is one attempt: the robot starts, runs for up to 14 seconds (or until it falls), then is reset.
-
-### The policy
-
-The **policy** is the decision maker. It is a **neural network**: a large mathematical function with hundreds of thousands of adjustable numbers called **weights** (or **parameters**). It takes an observation in and produces an action out. Training means adjusting the weights so the actions earn more reward.
-
-During training the policy does not output one exact action. It outputs an average action plus some random variation, called **exploration noise**. The noise makes the robot try slightly different things so it can discover better ones. The size of the noise is measured by its **standard deviation (std)**. A healthy training run slowly reduces the noise as the policy becomes confident. On the real robot the noise is switched off and only the average action is used.
-
-### PPO: the training algorithm
-
-We use **PPO (Proximal Policy Optimization)**, the standard algorithm for training robot locomotion. In plain words, one PPO **iteration** does this:
-
-1. **Collect experience.** 4,096 simulated robots run the current policy for 24 steps each (about half a second of robot time). That gives 98,304 examples of "in this situation I did this and got this reward".
-2. **Judge each action.** A second neural network, the **critic** (or **value function**), estimates how much future reward each situation is worth. Comparing what actually happened with what the critic expected tells us whether each action was better or worse than usual. This difference is called the **advantage**.
-3. **Update the policy.** Change the policy's weights so it makes better-than-usual actions more likely and worse-than-usual actions less likely. PPO deliberately keeps each change small ("proximal" means "nearby"), because big changes can wreck a policy that was working.
-4. **Update the critic** so its predictions get more accurate.
-
-Then it repeats. A run is thousands of iterations. Each iteration takes about 6 seconds on our GPU, so 1,000 iterations is roughly 1 hour 45 minutes.
-
-### Actor and critic
-
-The policy is also called the **actor** (it acts). The critic only helps during training and is thrown away afterwards. The critic is allowed to see extra information that the real robot cannot sense, such as the exact ground height around the feet and the body's true velocity. This is called **privileged information**, and this setup is called an **asymmetric actor-critic**. It helps the critic judge actions better, which helps the actor learn, while the actor itself only uses information the real robot has.
-
-### Important training settings
-
-| Setting | Our value | Plain meaning |
-|---|---|---|
-| Learning rate | starts at 0.001, adjusted automatically | How big a step each update takes. "Adaptive" means it shrinks when updates change the policy too much (measured by **KL divergence**, a number for "how different is the new policy from the old one", target 0.01) |
-| Discount (gamma) | 0.99 | How much the policy cares about future reward versus immediate reward. 0.99 means it looks ahead roughly 100 steps (2 seconds) |
-| GAE lambda | 0.95 | A smoothing setting for how advantages are computed. Standard value |
-| Clip | 0.2 | PPO's limit on how much one update may change the action probabilities |
-| Epochs, mini-batches | 5, 8 | Each batch of experience is reused 5 times, split into 8 pieces |
-| Entropy coefficient | 0.0025 (skate task) | A small bonus for keeping exploration noise high. Too high and the noise grows forever (we saw this; section 10). Too low and the policy stops exploring |
-| Exploration noise cap | std ≤ 2.0 | A hard limit on noise, so wheels cannot get absurdly random commands |
-
-### Checkpoints
-
-Every 100 iterations the training saves a **checkpoint**: a file `model_N.pt` containing the policy's and critic's weights at iteration N. Next to it, `params/deploy_model_N.yaml` records the exact settings the policy was trained with. Checkpoints let us go back to any point in training, compare points, and pick the best one for submission.
-
----
-
-## 5. Our training setup
+## 4. Our training setup
 
 ### Software stack
 
@@ -225,7 +171,7 @@ The training entry point is the shell script `scripts/train_hs_dhav1w.sh`, which
 Our task is registered as **`xTerra-Mjlab-Velocity-HighSpeed-Dhav1w-TwoFold-Skate`**. It is built in three layers:
 
 1. **Phase1** (`phase1_env_cfg.py` + `phase1_highspeed_env_cfg.py`): xTerra's starter task: the robot, its sensors, observations, actions, the base reward set, payload randomisation and terrain.
-2. **TwoFold** (`highspeed_twofold_env_cfg.py`): our "two-fold curriculum" plus a set of environment fixes (section 7).
+2. **TwoFold** (`highspeed_twofold_env_cfg.py`): our "two-fold curriculum" plus a set of environment fixes (section 6).
 3. **Skate** (`apply_skate` in the same file): all the skating, stability and tracking rewards and the robustness-first schedule.
 
 Almost all tuning values live in one file: `xterra_loco/mjlab/tasks/velocity/config/dhav1w/twofold_curriculum_cfg.py`. It contains three groups: `TwoFoldCurriculumCfg` (the curriculum), `CommonFixesCfg` (shared environment fixes) and `SkateCfg` (the skate-task rewards). Each feature has an on/off flag so it can be tested in isolation.
@@ -243,7 +189,7 @@ Training uses one NVIDIA RTX A4000 with 4,096 parallel robots. This workstation'
 
 ---
 
-## 6. What the robot sees and what it controls
+## 5. What the robot sees and what it controls
 
 ### The observation (360 numbers)
 
@@ -297,7 +243,7 @@ The critic sees 414 numbers: the same proprioception, plus the body's true linea
 
 ---
 
-## 7. The curriculum: what the robot is asked to do, and when
+## 6. The curriculum: what the robot is asked to do, and when
 
 A **curriculum** is a schedule that starts easy and makes the task harder as the robot improves, like a training plan for an athlete. If we asked for 6 m/s from the first second, the robot would fall over every time and learn nothing.
 
@@ -365,11 +311,11 @@ Real operators do not jump from 0 to 6 m/s instantly, and the hardware dash star
 
 ### Terrain curriculum
 
-The ground is split into a grid of terrain tiles of increasing difficulty (rows 0 to 19): flat, random rough ground (up to 10 cm), pyramid slopes up to 20°, inverted slopes, discrete obstacles (2–10 cm) and small drops (0.1–0.3 m). A robot is promoted to a harder row when it covers about 80 % of the distance its commands asked for without falling, and demoted when it falls or covers less than half. While the speed lock is active, robots may not go past row 5. We added this after run 1 showed that a terrain ramp and a robustness ramp at the same time overwhelmed the policy (section 10).
+The ground is split into a grid of terrain tiles of increasing difficulty (rows 0 to 19): flat, random rough ground (up to 10 cm), pyramid slopes up to 20°, inverted slopes, discrete obstacles (2–10 cm) and small drops (0.1–0.3 m). A robot is promoted to a harder row when it covers about 80 % of the distance its commands asked for without falling, and demoted when it falls or covers less than half. While the speed lock is active, robots may not go past row 5. We added this after run 1 showed that a terrain ramp and a robustness ramp at the same time overwhelmed the policy (section 9).
 
 ---
 
-## 8. Domain randomisation: training for a world we cannot predict
+## 7. Domain randomisation: training for a world we cannot predict
 
 **Domain randomisation (DR)** means changing the simulated world randomly during training, so the policy cannot rely on any one exact setting and becomes robust to variation. Because the real robot, payload and floor are never exactly like the simulation, this is our main tool for **sim-to-real transfer**.
 
@@ -383,7 +329,7 @@ What we randomise:
 | Pushes | a horizontal force for 0.08–0.12 s every 4–8 s, mostly sideways, up to 300 N (through rho) | PS: 250 N × 0.1 s push |
 | Actuator delay | 1–4 physics steps (5–20 ms) on the legs | real motors respond with a delay |
 | Observation noise, encoder bias | gyro ±0.05 rad/s (run 20, was ±0.2), radio stick jitter ±0.05 on the command, joint noise, encoder bias | real sensors and radios are imperfect |
-| Terrain | see section 7 | uneven ground and obstacles |
+| Terrain | see section 6 | uneven ground and obstacles |
 | Soft ground (run 20) | wheel contact time constant 0.02 to 0.08 s | football field |
 | Grass drag (run 21) | rolling coefficient 0.02 to 0.06; 60 % of episodes on hard ground | football field; published grass values are about 0.05 to 0.08 |
 
@@ -397,7 +343,7 @@ We do **not** randomise motor strength or PD gains: those are given physical cha
 
 ---
 
-## 9. The reward function, term by term
+## 8. The reward function, term by term
 
 *Weights in this section describe each term when it was introduced, and some have changed since. Appendix A has the current values.*
 
@@ -405,16 +351,16 @@ The reward is the sum of many **terms**. Each term measures one thing and is mul
 
 A useful mental picture: the **positive terms** say what we want (go at the commanded speed, stay alive, stroke with the legs when needed); the **negative terms** say what we do not want (falling, wobbling, jerky motors, wasted energy, legs too close together). Balancing them is most of the craft.
 
-### 9.1 How the main tracking rewards work (kernels)
+### 8.1 How the main tracking rewards work (kernels)
 
 Most "do what the operator asked" terms use a **kernel**: a function that turns an error into a reward. Two kinds:
 
-- **Exponential kernel:** `reward = exp(−(error / width)²)`. It gives 1 for zero error and falls smoothly towards 0 as the error grows. The **width** sets how forgiving it is. If the width is too small, a big error gives almost exactly 0, and then improving a little gives no extra reward either; the robot gets **no gradient** (no hint of which direction is better) and never learns. This happened to sideways and turning (section 10, run 5).
+- **Exponential kernel:** `reward = exp(−(error / width)²)`. It gives 1 for zero error and falls smoothly towards 0 as the error grows. The **width** sets how forgiving it is. If the width is too small, a big error gives almost exactly 0, and then improving a little gives no extra reward either; the robot gets **no gradient** (no hint of which direction is better) and never learns. This happened to sideways and turning (section 9, run 5).
 - **Linear kernel:** `reward = max(0, 1 − error / scale)`. It falls in a straight line, so every bit of improvement always helps, even when far from the target.
 
 We use both: the exponential one to reward precision near the target, and the linear one to give a steady pull from far away.
 
-### 9.2 Following the command (tracking)
+### 8.2 Following the command (tracking)
 
 | Term | Weight | What it rewards, and why |
 |---|---|---|
@@ -430,13 +376,13 @@ We use both: the exponential one to reward precision near the target, and the li
 | `directional_progress` | +1.0 | Distance actually covered in the commanded direction, capped at the commanded speed so over-speeding earns nothing extra. |
 | `off_direction` | −0.5 | Movement in a direction that was not asked for (drifting sideways when asked to go straight). |
 
-### 9.3 Speed beyond rolling
+### 8.3 Speed beyond rolling
 
 | Term | Weight | What it rewards, and why |
 |---|---|---|
 | `speed_beyond_rolling` | +2.0 | **New in run 4; doubled from 1.0 in run 6.** For commands above 3.4 m/s: `clamp((speed − 3.2) / (command − 3.2), 0, 1)`. It gives steady, linear credit for every m/s gained above rolling speed, up to the command and no further. At 5.8 m/s commands the exponential tracking kernel is nearly flat between 4.8 and 5.0 m/s, so pushing from 4.8 to 5.0 earned almost nothing; this term fixes that. It does not care which gait produces the speed. Run 6 doubled its weight to pull harder past 5 m/s. |
 
-### 9.4 Skating and gait
+### 8.4 Skating and gait
 
 These terms help the policy discover and refine leg strokes. They come from two papers, adapted to RL (sections 10 and 15 discuss them):
 
@@ -453,7 +399,7 @@ These terms help the policy discover and refine leg strokes. They come from two 
 | `touchdown_slip` | −0.02 | Penalises a wheel that lands spinning at a different speed from the ground, which wastes energy and jolts the body. Only counts landings after at least 0.05 s in the air (real strides, not bounces) and only at commands of 2–3 m/s and above. |
 | `stance_width` | −1.0 | **New in run 4.** Penalises the left and right wheels of the front pair or rear pair being closer than 0.30 m or wider than 0.55 m (standing width: 0.395 m). Added after we saw the legs close in at high speed and the robot roll over. Same idea as the "feet too near / too far" terms in the SKATER and roller-skating papers. |
 
-### 9.5 Chamorro's position goal
+### 8.5 Chamorro's position goal
 
 The policy's input is a velocity command (fixed by the contract), so we build a position goal from it: the commanded velocity, added up over the current 7-second segment, gives "where you should be by now".
 
@@ -463,7 +409,7 @@ The policy's input is a velocity command (fixed by the contract), so we build a 
 | `position_progress` | +0.5 | Every step: how much closer to the goal you got since the last step. Rewards catching up immediately. It is a "potential-based" term, meaning it gives earlier feedback without changing which behaviour is ultimately best. |
 | `position_stall` | −1.0 | Penalises being nearly stopped (under 0.1 m/s) while more than 0.5 m behind the goal and a moving command is active. Chamorro's stall penalty: discourages giving up in front of an obstacle. |
 
-### 9.6 Posture, stability and safety
+### 8.6 Posture, stability and safety
 
 | Term | Weight | What it penalises, and why |
 |---|---|---|
@@ -479,7 +425,7 @@ The policy's input is a velocity command (fixed by the contract), so we build a 
 | `no_command_motion` | −0.005 | Body or wheels moving when the command is zero. |
 | `self_collision` | −1.0 | Each leg body touching another part of the robot. The PS counts self-collisions. |
 
-### 9.7 Wheels on the ground
+### 8.7 Wheels on the ground
 
 | Term | Weight | What it penalises, and why |
 |---|---|---|
@@ -490,7 +436,7 @@ The policy's input is a velocity command (fixed by the contract), so we build a 
 
 **How the run-6 sideways relaxation is measured.** For each robot, "agility" = `|sideways command| / 0.4 + |turn command| / 2.0`, capped at 1. A penalty relaxed by R % is multiplied by `1 − R/100 × agility`. Going straight or standing still gives agility 0, so those penalties keep their full strength exactly where the stable standing pose and efficient rolling matter.
 
-### 9.8 Smoothness and energy
+### 8.8 Smoothness and energy
 
 | Term | Weight | What it penalises, and why |
 |---|---|---|
@@ -500,17 +446,17 @@ The policy's input is a velocity command (fixed by the contract), so we build a 
 | `joint_torques` | −0.00002 | Large motor torques in general. |
 | `cost_of_transport` | −0.4 × a speed-dependent factor | Energy spent per metre: `sum over joints of |torque × joint speed| / (mass × gravity × speed)`, with the speed floored at 0.5 m/s and the result capped at 3. This is the PS's CoT measure. **Until run 5** the factor followed the global speed cap: 1.0 up to a 3.0 m/s cap, 0.3 at 3.4, back to 1.0 at 5.0. Once the cap reached 6 m/s that put the full price on every high-speed command and taxed the leg strokes needed past 5 m/s. **From run 6** the factor follows each robot's own forward command: 1.0 up to 3.5 m/s, easing linearly to 0.3 at 4.5 m/s and above. Low and mid speeds stay fully efficiency-driven. Skate-practice robots always use the low factor. |
 
-The smoothness weights are 0.75 × the starter values. In run 2 we halved them, which made exploration noise grow fastest (section 10), so run 3 restored them part of the way.
+The smoothness weights are 0.75 × the starter values. In run 2 we halved them, which made exploration noise grow fastest (section 9), so run 3 restored them part of the way.
 
 ---
 
-## 10. The story of runs 1 to 22: what happened and what we changed
+## 9. The story of the runs: what happened and what we changed
 
 This section is the "lab notebook". It explains why the code looks the way it does. All iteration numbers are PPO iterations.
 
 ### Before run 1: choosing the network
 
-We ran MLP, GRU and LSTM actors for 300 iterations each from the same start (section 6) and chose the LSTM. The choice was close; MLP would also have been reasonable.
+We ran MLP, GRU and LSTM actors for 300 iterations each from the same start (section 5) and chose the LSTM. The choice was close; MLP would also have been reasonable.
 
 ### Run 1 (`skate_overnight`): from scratch, robustness first
 
@@ -570,7 +516,7 @@ We ran MLP, GRU and LSTM actors for 300 iterations each from the same start (sec
 
 - **Setup:** resumed from run 5's best checkpoint around iteration 6,400–6,500 (keeps the 6 m/s cap, full robustness and the improved turning).
 - **Changes:**
-  - hip deviation, leg pose, wheel touchdown and the negative part of leg utility relaxed by up to 80 / 70 / 80 / 80 % in proportion to the sideways and turning command (section 9.7);
+  - hip deviation, leg pose, wheel touchdown and the negative part of leg utility relaxed by up to 80 / 70 / 80 / 80 % in proportion to the sideways and turning command (section 8.7);
   - CoT eased per robot by its own forward command: full price up to 3.5 m/s, ×0.3 at 4.5 m/s and above;
   - `speed_beyond_rolling` 1.0 → 2.0.
 - **Judged against run 5** at every check: sideways and turning at 0.5, measured max speed, falls.
@@ -788,313 +734,27 @@ Two things were still holding the stroke back:
 - **Judged against run 13 at 9,900:** max 5.57 m/s (5.61 at 10,000), commands 1–5 m/s: 0.94, 2.01, 2.78, 3.95, 4.75, sideways +0.47 / −0.49, turning +0.25 / −0.30.
 - **Result:** iteration 10,100 reached 5.78 m/s in xTerra's evaluator with much better turning at high rates, but fell twice on stairs (100 runs in total). It is the submission on `main` (commit `ad9784b`).
 
-### Run 15: stairs, more thrust, left-right symmetry
-
-**Stairs.** Earlier runs never trained on stairs: the terrains were flat, rough, slopes, 10 cm obstacles and drops. That is why stair runs fell. Run 15 adds an ascending-stairs column (steps from 3 to 12 cm, about 12 % of the robots). Commands on that column are limited to −1 to 1.5 m/s forward and ±0.5 m/s sideways, because the policy cannot see the steps and has to feel them. The stairs column is excluded from the speed gates, so it cannot hold the speed cap back.
-
-**More thrust.** `coordinated_stroke` weight 5 → 7, with rear legs counting 1.5 times (their thighs were doing less work). `stride_air_time` now fades out between 4.5 and 5.5 m/s commands, so that above that speed flight no longer earns anything and wheels are pushed to stay on the ground.
-
-**Left-right symmetry.** A small *mirror loss* (coefficient 0.02): the policy is asked to act as the left-right mirror of itself when given a mirrored input, so the gait stops favouring one side. That targets drift and uneven turning. Full mirror *data augmentation* is deliberately not used: it collapsed a warm-started run on `main` (84 % falls), because it assumes the policy is already nearly symmetric.
-
-**The 10 cm obstacle requirement.** The problem statement asks for stable high speed on flat and uneven ground with obstacles up to about 10 cm. A 10 cm obstacle is taller than the 8.6 cm wheel radius, so a wheel cannot roll over it and the leg must lift. xTerra's evaluator has no obstacle test, so we built one: a row of 10 cm kerbs every 6 m across the path, at commands from 1 to 5.5 m/s.
-
-| 10 cm kerbs | Iteration 10,100 (on `main`) | Iteration 9,900 |
-|---|---|---|
-| No payload | 0 falls in 5 | 0 falls in 5 |
-| 12 kg, COM +7/−7/+14 cm, friction 0.6 | 0 falls in 5 | 2 falls in 5 (2 and 4 m/s) |
-
-The worst body tilt for 10,100 was about 30°, against the 70° fall limit. There was no push during the crossings, so this is evidence and not proof.
-
-**Training cost of the stairs.** Adding the stairs column dropped training from about 15,800 to 6,650 steps per second, because stairs are built from many box shapes, and GPU memory rose to 15.2 of 16 GB. An iteration now takes about 14 s instead of 6 s.
-
-**Viewing without touching the submission.** `scripts/view_best.sh` now runs its own simulator copy in `scripts/dev/` (raw LSTM checkpoints, keyboard, wheel friction, payload COM offsets). The official `scripts/sim2sim_mujoco_dhav1w.py` and `scripts/_scene_load.py` stay identical to `main`.
-
-**Charts after a resume.** Speed and motor charts have one point per checked checkpoint, so a new run shows nothing until it has two. Earlier values are copied into a new run's `_speedprobe` and `_motorprobe` folders so that the curves are continuous.
-
-**Run 15 outcome.** Stairs were removed after 200 iterations (run 15b kept the thrust and mirror changes without them), because the rules name about 10 cm obstacles and stairs cut training speed by more than half.
-
-### Run 16: the overnight plan
-
-**What limits speed now (iteration 10,500, 7 m/s command).** Average tangential force from all wheels together is about 27 N. The wheels on the ground spin at 34–37 rad/s, where the motors still give 2.4–3.6 N·m (28–41 N each), but no wheel touches the ground for 51 % of the time, and each wheel is down only 13–25 % of the time. Top speed is set by thrust *time*, not by the motors alone. The knees are at 105–108 % of their no-load speed, so faster strokes have to come from the thighs.
-
-**What recent papers say (2024 onward).**
-
-| Paper | Key point | Use here |
-|---|---|---|
-| Tao et al. 2026, arXiv 2609.13289 (quadruped sprinting, 11.65 m/s outdoors) | Adaptive command scheduling, with next command within ±1 m/s of the current speed, beat uniform sampling (12.4 vs 11.0 m/s in sim) and fixed-acceleration schedules (collapsed). A second training stage adds regularisation at high speed. Too much randomisation limits the top speed | Leash share 75 % → 90 %. Low friction end 0.15 → 0.25. Hip-mirror penalty from their stage 2 |
-| Mittal et al. 2024, arXiv 2403.04359 (symmetry) | Data augmentation gave the most symmetric policies; a mirror loss alone is weaker, and its weight is task-dependent | Kept the mirror loss, since augmentation collapsed a resumed run on `main` |
-| Chane-Sane et al. 2024, arXiv 2403.18765 (CaT) | Constraints as stochastic terminations gave near-zero joint-limit violations | Not used yet: needs changes inside PPO. A candidate if the knee limits stay a problem |
-| Lee et al. 2024, arXiv 2405.01792 / Science Robotics | Wheeled-legged ANYmal: 5.0 m/s on flat ground, on a 6.3 m/s hardware limit | Context: our 5.78 m/s in simulation is already beyond that reported speed |
-| Sun et al. 2025, arXiv 2510.09980 (ATRos) | Wheeled-legged energy-efficient locomotion with a learned state predictor | Idea for later: an estimator for body speed |
-| Wang et al. 2026, arXiv 2603.18408 (quadruped skating) | Passive wheels; wheel toe angle gives thrust through side friction | Not applicable: our wheels have no steering joint |
-
-**Changes in run 16.** Resumed from run 14's iteration 10,500, to 15,500 (about 8–10 hours), with run 15's changes (`coordinated_stroke` 7.0, rear legs ×1.5, airtime fading above 4.5–5.5 m/s, mirror loss 0.02), no stairs, and:
-
-- **Hip mirror** (`abad_mirror`, weight −2): on fast straight runs the left and right hip angles should mirror each other. At 7 m/s the rear hips sat at −0.23 and +0.09 rad.
-- **Leash share 75 % → 90 %.**
-- **Friction low end 0.15 → 0.25.** A football field is not ice, and very slippery worlds cost top speed.
-
-**Automatic tests.** `scripts/overnight_watch.sh` runs by itself, independent of any Claude session. Every 200 iterations it runs the speed, motor, sideways and turning checks. Every 400 iterations it also runs `scripts/robust_probe.py`: 12 fixed randomised worlds at 5.5 and 6.5 m/s (10–12 kg, COM offsets, friction 0.3–1.2, 250 N push) and 10 cm kerbs at 2, 4 and 5.5 m/s with a 12 kg offset payload. Results go to `analysis/overnight_log.md` and TensorBoard section 6. A checkpoint is saved to `best_balanced/` only if it passes those tests with no falls. Before this, randomisation was always on in training, but the regular checks measured only the undisturbed robot.
-
-Baseline for comparison, iteration 10,100 on `main`: 0 falls of 12 randomised runs, 0 falls of 3 kerb runs, 17 m mean sideways drift, worst tilt 28°.
-
-**Run 16 outcome (stopped at 14,040).** Top speed stayed at 5.36–5.63 m/s from 10,800 on, below the 5.74 it started from. The extra stroke rewards raised wheel-down time (no wheel down fell from 51 % to 29 % of the time, and forward force from 27 to 34 N), but speed did not follow, so more contact on its own was not the answer. The mirror loss and hip-mirror penalty brought no measurable drift gain. Kerb falls appeared in 5 of 9 tests. Accuracy improved.
-
-### Run 17: a high-speed stage from the fastest checkpoint
-
-**Start point.** Tested with xTerra's evaluator at commands up to 7 m/s: iteration 10,500 reached 5.83 m/s (12,800: 5.55; 11,400: 5.71). So run 17 resumes from 10,500.
-
-**Changes** (all effects are limited to high forward commands):
-- **Undoing what did not help:** `coordinated_stroke` back to 5.0, rear legs back to 1×, airtime fade off, mirror loss off, hip mirror off.
-- **Speed limited on hard terrain** (TransCurriculum, arXiv 2603.14156, ties speed, terrain and randomisation together). The top command falls with the terrain row: full cap to row 6, falling to 4 m/s by row 15. The flat column keeps the full cap. Before, most of the fleet practised top speed on rough rows it could not reach; average terrain row had climbed to 12.8.
-- **A high-speed stage** (idea from Tao et al. 2026, arXiv 2609.13289, who use a separate stage for high speed). Above 4.5–5.5 m/s commands, `neighbor_swing`, `soft_landing`, `joint_pos_penalty` and `base_height` are eased by 60–80 %.
-- **Stronger pull to go fast:** `speed_beyond_rolling` 2 → 5, and `track_lin_vel_x` doubled above 6.5 m/s commands.
-- Kept from run 16: leash share 90 %, low friction end 0.25, automatic randomised and kerb tests.
-
-Checks now run every 200 iterations to leave more CPU for training, and training runs at about 21,000 steps per second.
-
-**Run 17 outcome (stopped at about 14,400).** The best was 5.81 m/s in xTerra's evaluator at iteration 11,200, level with run 14. At a 7 m/s command speed held better than in run 16, but kerb falls rose to 9 of 21 runs, and the 1 and 3 m/s commands reached only 0.32–0.93 and 2.36–2.71 m/s. We went back to iteration 10,100.
-
-### Why top speed stopped at 5.9 m/s
-
-Runs 15 to 17 changed rewards without gaining speed: the best stayed at 5.83 m/s, from run 14. So before run 18 we measured what iteration 10,100 physically does at a 7 m/s command, in the official simulator, with the first 6 s discarded.
-
-| Measured at a 7 m/s command | Result |
-|---|---|
-| Cruise speed | 5.92 m/s with no payload, 5.66 at 5 kg, 5.36 at 10 kg, 5.23 at 12 kg with the COM 14 cm up |
-| Where the speed comes from | about 3.3 m/s from the wheel rolling on the ground, about 2.6 m/s from the leg sweeping the wheel back |
-| Front legs | wheels land 19 to 27 cm ahead of the hip; front thighs are on their torque-speed limit for 72 to 74 % of stance |
-| Rear legs | wheels land at or just ahead of the hip and finish 22 to 26 cm behind it, so the knee does the pushing: rear calves are on their limit for 41 to 54 % of stance (60 to 89 % with 12 kg), rear thighs for 0 to 2 % |
-| Left-right balance | stance is 91 ms FL and 106 ms RR, but 60 ms FR and 40 ms RL. One diagonal does most of the work |
-| Stride | about 3.2 Hz, with the calves at 104 to 106 % of their no-load speed during the leg's return |
-| Payload | each kilogram costs about 0.056 m/s and lowers the body about 5 mm (0.43 m with no payload, 0.37 m at 12 kg) |
-
-**Why 9 m/s does not apply.** Adding the wheel's 3.44 m/s to the sweep a thigh gives at its no-load speed comes to around 9 m/s, but a motor at its no-load speed has no torque left. At 10 rad/s a thigh has about 20 N·m, and carrying 240 N with the wheel 19 cm ahead of the hip needs about 45 N·m. The README says leg limits rarely bind; above 5 m/s they do.
-
-**Why more thrust rewards did not help.** At a steady speed the average forward force is zero, so more force on its own does not raise the speed. Run 16 raised wheel-down time and force without any speed gain. What has to grow is how fast the leg can sweep while it also carries the body.
-
-**The leash flattened the speed reward.** The leash keeps the shown command at most 1 m/s above the measured speed. With a target more than 1 m/s away, the tracking error stays at 1 m/s however fast the robot goes. From 5.5 to 6.2 m/s at a 7.2 m/s target, the tracking terms pay 0.55 reward per m/s, against 3.35 without the leash. Raising the leash share to 90 % in run 16 made this worse, so it stays at 75 %.
-
-**A physics-only gait search.** With no RL and the real motor curves and PD gains, a search over periodic joint-target gaits reached 5.76 m/s in the official simulator, held for 6 s. Moving the strokes 3 to 5 cm toward the hips gave 5.75 m/s against 5.63 for the same search time; moving them 8 to 10 cm gave about 5.0. Nothing tested so far has held 6 m/s, so 6+ m/s is an estimate and not a demonstrated result. A short-horizon predictive controller was also tried, and it only found plain rolling at 3.4 m/s.
-
-### Run 18: spread the work across all four legs
-
-- **Setup:** resumed from iteration 10,100 (run 14) on branch `test/knee_method`, for 1,100 iterations (about 2 hours). None of the run 15 to 17 reward changes are in this code.
-- **`landing_window`** (new, weight −2): above 4.5–5.5 m/s commands, each real landing pays the distance a wheel lands outside its window. Front wheels should land at most 15 cm ahead of the hip, rear wheels at least 5 cm ahead of it.
-- **`stance_balance`** (new, weight −2): on straight commands above 4.5–5.5 m/s, pays the left-right difference in ground time, for the front pair and the rear pair. Ground time is filtered over 1 s.
-- **Speed rewards use the real target.** Once the robot is above 4.5–5.5 m/s and the target is above the shown command, `low_speed_linear` and `speed_beyond_rolling` score against the target. The policy still sees the leashed command, and the launch from standing is unchanged.
-- **New test:** `scripts/gait_probe.py` measures cruise speed at 0 and 10 kg, landing position, stance time per leg and motor limits in the official simulator, every 400 iterations (TensorBoard section 8).
-- **Physics, observations and actions are unchanged.**
-- **Pass at the end of the run:** at least 6.05 m/s cruise with no payload, at least 0.9 and 2.75 m/s at 1 and 3 m/s commands, and 0 kerb and 0 randomised falls.
-- **Next if it passes:** train top speed mostly at 8 to 12 kg (target: at least 5.8 m/s at 10 kg), then the knee-limit method. **If it fails:** a fading action prior built by mirroring the stronger diagonal (APEX, arXiv 2505.10022).
-
-Baseline for comparison, iteration 10,100: cruise 5.92 m/s (5.36 at 10 kg), commands 1 to 7 m/s reach 0.90, 1.93, 2.84, 3.90, 4.69, 5.55, 5.68 in the speed check, 0 falls of 12 randomised runs, 0 falls of 3 kerb runs.
-
-**Run 18 outcome (finished at 11,199): failed its target.** The gait changed as intended, but cruise speed did not rise and kerb stability got slightly worse.
-
-| Check | 10,100 | 10,400 | 10,800 | 11,199 | Target |
-|---|---|---|---|---|---|
-| Cruise, no payload (m/s) | 5.92 | 5.87 | 5.88 | **5.86** | at least 6.05 |
-| Cruise, 10 kg (m/s) | 5.36 | 5.40 | 5.39 | 5.35 | |
-| Speed at 1 m/s command | 0.90 | 0.90 | 0.96 | 0.92 | at least 0.9 |
-| Speed at 3 m/s command | 2.84 | 2.89 | 2.83 | 2.97 | at least 2.75 |
-| Speed at 5 m/s command | 4.69 | 4.93 | 4.87 | 4.92 | |
-| 10 cm kerb falls (of 3) | 0 | 0 | 1 | **1** | 0 |
-| Randomised falls (of 12) | 0 | 0 | 0 | 0 | 0 |
-| Falls at top speed in training | 2.9 % | 4.4 % | 4.0 % | 4.0 % | |
-| All falls in training | 4.4 % | 6.8 % | 10.3 % | 9.2 % | |
-| Front / rear landing ahead of the hip (cm) | 19.6 / 3.1 | 16.8 / 5.8 | 17.1 / 6.3 | 16.4 / 7.1 | at most 15 / at least 5 |
-| Stance FL / FR / RL / RR (ms) | 91 / 60 / 40 / 106 | 79 / 42 / 78 / 111 | 80 / 42 / 89 / 107 | 80 / 41 / 99 / 96 | |
-| Front thigh torque-limited in stance | 73 % | 77 % | 72 % | 53 % | |
-| Rear thigh torque-limited in stance | 1 % | 6 % | 26 % | 20 % | |
-| Rear calf torque-limited in stance | 47 % | 43 % | 40 % | 36 % | |
-
-The rear legs became even (99 and 96 ms) and the rear thighs began to work. Front thigh saturation fell from 73 % to 53 %, and accuracy at 3 and 5 m/s improved. But the front pair stayed uneven (FL 80 ms, FR 41 ms), front landings stopped at about 16 cm, and speed did not follow. Iteration 10,100 stays the best policy.
-
-**What the run taught us about the setup.** Penalties say what to avoid, not how to go faster, and a policy this settled explores little. The balance penalty was also weak (about −0.04 against −0.29 for the landing penalty). Three changes went in together, so their separate effects are unknown.
-
-### Run 19: how far can this gait go at all?
-
-Nothing so far has shown that 6 m/s is reachable, so run 19 tests that directly on branch `test/gait_worthy`. It is an upper-bound test, not a submission candidate: nothing in it trains payload, rough ground or turning.
-
-- **Setup:** resumed from iteration 10,100 for 2,000 iterations (to about 12,100), about 2 to 3 hours. Task `xTerra-Mjlab-Velocity-HighSpeed-Dhav1w-TwoFold-SpeedOnly`, built in `config/dhav1w/speed_only_env_cfg.py`.
-- **World:** flat plane, wheel friction fixed at 0.8, no payload, no COM offset, no pushes, no encoder bias, no observation noise.
-- **Commands:** every target is straight ahead at 6.5 to 7.5 m/s, with no leash, starting from standing.
-- **Rewards:** only 21 terms stay, for speed, staying upright, holding course and smooth actions. `speed_beyond_rolling` is 5 instead of 2. All gait and posture terms are removed (stroke, base height, joint pose, landing, balance, cost of transport), so the policy can move however it likes.
-- **Unchanged:** robot model, motor limits, PD gains, observations and actions, so any speed it reaches is physically valid. The entropy coefficient is also unchanged.
-- **Checks:** speed, motor and gait tests every 100 iterations; randomised and kerb tests every 400.
-
-| Cruise, no payload, by the end | Verdict |
-|---|---|
-| 6.2 m/s or more | The gait has room. Return to `test/knee_method` and work on reaching that speed with payload and robustness |
-| 6.0 to 6.2 m/s | Some room, but not enough to count on with a 10 kg payload. A better gait is likely needed too |
-| Under about 6.0 m/s | This gait is at its limit, unless the motor and gait numbers show the resumed policy simply could not explore far enough |
-
-**Run 19 outcome (finished at 12,099): this gait is good for about 6.0 m/s.** It peaked at 6.04 m/s and settled at about 5.96, short of the 6.2 m/s that would show room to grow, and at the edge between "some room" and "at its limit".
-
-| Iteration | 10,100 | 10,200 | 10,300 | 10,400 | 10,600 | 10,800 | 11,000 | 11,100 onward |
-|---|---|---|---|---|---|---|---|---|
-| Cruise, no payload (m/s) | 5.92 | 6.01 | **6.04** | 6.03 | 5.98 | 5.93 | 5.96 | launch fails |
-| Cruise, 10 kg (m/s) | 5.36 | 5.56 | 5.59 | 5.61 | 5.66 | 5.66 | 5.66 | launch fails |
-| Stance FL / FR (ms) | 91 / 60 | 82 / 41 | 71 / 43 | 63 / 44 | 56 / 43 | 40 / 44 | 41 / 43 | |
-| Stance RL / RR (ms) | 40 / 106 | 69 / 103 | 78 / 84 | 79 / 83 | 83 / 83 | 91 / 81 | 83 / 77 | |
-| Front / rear landing ahead of the hip (cm) | 19.6 / 3.1 | 16.8 / 5.6 | 14.9 / 6.3 | 15.2 / 6.7 | 13.6 / 7.2 | 13.9 / 8.3 | 13.0 / 8.6 | |
-| Front thigh torque-limited in stance | 73 % | 83 % | 67 % | 70 % | 54 % | 61 % | 55 % | |
-| Rear thigh torque-limited in stance | 1 % | 15 % | 43 % | 50 % | 47 % | 60 % | 61 % | |
-| Rear calf torque-limited in stance | 47 % | 50 % | 42 % | 40 % | 31 % | 28 % | 29 % | |
-| Randomised falls (of 12) | 0 | | | 0 | | 2 | | 8 at 11,200, 8 at 11,600, 7 at 12,000 |
-| 10 cm kerb falls (of 3) | 0 | | | 0 | | 0 | | 1 at 11,200, 11,600 and 12,000 |
-| Action noise | 0.49 | 0.42 | 0.36 | 0.32 | 0.27 | 0.24 | 0.22 | 0.21 falling to 0.17 |
-
-**What it showed:**
-
-- **The gait moved to where run 18 tried to push it, with no penalty asking for it.** Front wheels landed closer to the hips, rear thighs took on work, and stance became even left to right. Chasing speed alone produced this.
-- **Balance and shared work did not add much speed.** Unloaded cruise rose only about 0.1 m/s and then eased back. Balance appears necessary, but it is not enough by itself.
-- **The largest gain was under payload:** about +0.30 m/s at 10 kg, in a run with no payload training.
-- **From 11,100 the launch failed.** Commanded 6 or 7 m/s from standing in the official simulator, the robot reads about 0 m/s with no wheels down 96 % of the time, so it appears to tip over at launch. At some checks this spread to 5 m/s commands. Training showed 0 % falls because commands ramp up there, while the simulator asks for full speed at once. Later checkpoints are therefore unusable, and cruise cannot be measured on them.
-- **How sure this is:** strong evidence, not proof of a hard limit. Action noise fell from 0.42 to 0.17, so a resumed policy may have been unable to explore a different gait.
-- **Best checkpoint for later use:** iteration 10,400 of `skate_v19_speedonly` (cruise 6.03 m/s, 5.61 at 10 kg, 0 randomised falls of 12, 0 kerb falls of 3). Its low-speed accuracy is poor (1 m/s command reaches 0.59) and sideways motion is lost, so it is a starting point and not a submission.
-
-### Speeds under full randomisation
-
-Both policies were tested at a 7 m/s command for 14 s in 42 worlds (30 flat, 12 uneven), with the first 6 s and 1.5 s after each push left out. Each world drew a payload of 10 to 12 kg, COM offsets up to ±7 cm in x and y and up to +14 cm in z, friction from 0.3 to 1.2, and one 250 N push for 0.1 s in a random direction. Worlds were the same for both.
-
-| Forward speed (m/s) | 10,100 (on `main`) | Run 19, iteration 10,400 |
-|---|---|---|
-| Best | 5.37 | **5.64** |
-| Worst | 4.17 | **5.40** |
-| Average | 5.24 | 5.53 |
-| Middle 80 % of worlds | 5.18 to 5.35 | 5.47 to 5.59 |
-| Falls | 0 of 42 | 0 of 42 |
-| Worst tilt (70° is a fall) | 17° | 19° |
-
-10,100's slowest run (4.17 m/s) was at friction 0.35; its next slowest was 5.07 m/s. These results cover flat and uneven ground only. Kerbs are tested separately, and run 19's checkpoint has poor low-speed accuracy and little sideways motion.
-
-### What 10 m/s would take
-
-This is an estimate from the motor limits, not a test. Body speed is about the wheel's spin speed plus how fast the leg rotates about the hip and sweeps the wheel back. For 10 m/s:
-
-| Needed | Amount | Available |
-|---|---|---|
-| Thigh speed during the push | about 15 rad/s | 19 rad/s at no load, so about 8 N·m is left at that speed |
-| Rearward wheel sweep | about 5.3 m/s | about 2.6 m/s today; the knee's 9.5 rad/s limit keeps a flat sweep this fast within about ±9 cm of the hip |
-| Time on the ground per push | about 34 ms | under 2 control decisions at 50 Hz |
-| Force per leg during the push | about 500 N unloaded, about 700 N with 10 kg | needs the knee's full 80 N·m while it is moving, which it has only at standstill |
-
-So 10 m/s does not fit these motors. A better gait might reach 6.5 to 7.5 m/s unloaded, which is a guess that nothing has yet demonstrated.
-
-### Run 20: real-run robustness from iteration 10,100
-
-Runs 20 and 21 are on branch `test/sub1_robust`, which starts from `main`. A new check, `scripts/robust_suite.py`, tests what the official evaluator does not cover. Measured on iteration 10,100:
-
-| Check | Result on 10,100 |
-|---|---|
-| Drift at 100 m, nobody steering | 1.3 m unloaded, 44.5 m with 10 kg centred, 19.2 m with COM forward-left, 77.0 m with COM back-right, 70.9 m with 12 kg high offset COM |
-| Heading change at 100 m | 3° unloaded, up to 154° with payload |
-| Stick released at top speed | stops in 2.2 m with 10 kg; **falls with no payload** |
-| Simulated driver (0.3 s reaction) | holds within 0.2 to 2.6 m, but by steering constantly |
-| Standing pose under load (largest joint error) | 0.206 rad at 10 kg, 0.298 rad at 12 kg |
-| Full-stick launches, 10 kg | 0.87 / 2.81 / 4.68 / 5.34 m/s at 1 / 3 / 5 / 7 m/s commands, no falls |
-| Stick jitter | no speed loss |
-| Grass, 10 kg | soft ground alone costs nothing; rolling drag of 0.08 costs about 0.5 m/s (5.35 to 4.82) |
-| Battery sag, 10 kg | 5.35 m/s at full voltage, 5.03 at 95 %, 4.67 at 90 %, 4.31 at 85 %, no falls |
-| Motor heating | not testable without thermal data; a published case took about 7 minutes to overheat (arXiv 2603.01631), and the dash lasts about 20 s |
-
-Instant full-stick starts were already trained: 20 % of episodes begin with one. What had never been trained were sudden stick changes mid-run, stick releases at speed, and stick jitter.
-
-**Changes:**
-
-- **Drift:** `heading_hold` −5, `straight_line_bias` 4 (narrower, filtered over 1 s), and the heading reference is kept across consecutive straight segments. Gyro noise went from ±0.2 to ±0.05 rad/s, closer to a real IMU.
-- **Radio:** 25 % of command segments jump with no ramp or leash, 15 % of fast robots get the stick released, and the observed command carries jitter. A new `stopping_speed` term pays for stopping, because the tracking rewards had no slope at a zero command.
-- **Grass:** soft wheel contact (MuJoCo time constant 0.02 to 0.08 s, after arXiv 2504.13619) and rolling drag of 0.02 to 0.12, with 35 % of episodes on hard ground. Published grass values are about 0.05 (short) to 0.08 (long).
-- **Standing pose:** `stand_still_scale` 15, up from 3.
-- **Payload:** 6 to 12 kg, 30 % unloaded.
-- **Speed:** rewards scored against the real target once the robot is fast. A new `best_robust` folder only keeps checkpoints that cruise at 5.8 m/s or more with no falls in the checks.
-
-**Run 20 outcome (stopped at about 10,500): speed fell, so it was restarted.** Stopping, standing pose and centred-payload drift improved, but cruise fell in three reports in a row and kerb falls appeared.
-
-| Check | 10,100 | 10,200 | 10,300 | 10,400 |
-|---|---|---|---|---|
-| Cruise, no payload (m/s) | 5.92 | 5.85 | 5.72 | 5.53 |
-| Cruise, 10 kg (m/s) | 5.35 | 5.40 | 5.25 | 5.09 |
-| Short speed check, 7 m/s command | 5.68 | 5.61 | 5.46 | 5.21 |
-| 10 cm kerb falls (of 3) | 0 | | | 2 |
-| Drift, 10 kg centred (m) | 44.5 | 20.3 | 10.2 | 11.6 |
-| Standing pose error, 10 kg (rad, largest) | 0.206 | | | 0.146 |
-| Stick release, no payload | falls | 2.5 m | 2.6 m | 3.1 m |
-
-The likely cause is too much new difficulty at once: most robots carried heavy payloads and rolling drag, and command changes cut into time at top speed. Motors were on their limit less often (front thigh 44 %, down from 73 %), so the policy was holding back. This is a reading of the results and has not been proven by a controlled test.
-
-### Run 21: the same robustness with a lighter mix, plus landing and balance
-
-Resumed from iteration 10,100 for 5,000 iterations on `test/sub1_robust`.
-
-| Setting | Run 20 | Run 21 |
-|---|---|---|
-| Payload | 6–12 kg, 30 % unloaded | 0–12 kg, 40 % unloaded |
-| Grass drag | up to 0.12, 35 % hard ground | up to 0.06, 60 % hard ground |
-| Instant command changes | 25 % | 15 % |
-| Stick releases at speed | 15 % | 8 % |
-| `landing_window` | off | −1, half of run 18's −2 |
-| `stance_balance` | off | −3, stronger than run 18's −2 |
-
-Heading, stopping and standing-pose rewards are kept. `landing_window` and `stance_balance` only act on fast commands, so low-speed behaviour is not affected. Together they are a risk to top speed, so the same flags and speed guard apply.
-
-**Going beyond the problem statement.** `RobustMarginCfg` in `twofold_curriculum_cfg.py` is the one place to set how far training goes past the problem statement. Run 21 uses the statement's own limits. `WIDE_MARGIN` holds the wider ones (COM ±10 cm and +18 cm, 12 cm obstacles), to use once top speed is secure.
-
-**Run 21 outcome (stopped at about 10,500): speed fell again, so it was restarted.** Stopping, kerbs and low-speed accuracy held, but the landing and balance terms made landing worse.
-
-| Check | 10,100 | 10,200 | 10,300 | 10,400 |
-|---|---|---|---|---|
-| Cruise, no payload (m/s) | 5.92 | 5.81 | 5.54 | 5.48 |
-| Cruise, 10 kg (m/s) | 5.35 | 5.31 | 4.99 | 4.82 |
-| Short speed check, 7 m/s command | 5.68 | 5.53 | 5.34 | 5.24 |
-| Speed at 1 / 3 m/s commands | 0.90 / 2.84 | 0.97 / 2.98 | 1.03 / 2.84 | 1.02 / 2.97 |
-| Stick release, no payload | falls | falls | 2.5 m | 2.5 m |
-| Drift at 100 m, no payload (m) | 1.3 | 38.5 | 16.6 | 4.9 |
-| Drift, 10 kg centred (m) | 44.5 | 61.5 | 39.9 | 27.7 |
-| Drift, 10 kg COM back-right (m) | 77.0 | 67.6 | 68.5 | 68.7 |
-| Front wheels land ahead of the hip (cm) | 19.6 | 21.3 | 22.1 | 23.1 |
-
-Kerbs were 0 falls of 3 and randomised worlds 0 of 12 at 10,400. Run 18, which used landing and balance with the target-speed fix but not the stronger heading rewards, held cruise near 5.86 m/s. Runs 20 and 21 both lost speed and both have the stronger heading and straight-line rewards, so those rewards are the main suspect. That is a reading of the results, not a controlled test.
-
-**Low-speed drift.** Measured on 12 s straight runs with nobody steering, 10,100 drifted 8.9 m at a 2 m/s command, and 13.8 m at 3 m/s with 10 kg. Run 21 at 10,300 drifted 12.9 m at 2 m/s and 17.0 m at 3 m/s, unloaded. The heading rewards only applied above 2 to 3.5 m/s commands, so nothing trained it at low speed.
-
-### Run 22: heading held at all speeds, without paying for going slower
-
-Resumed from iteration 10,100 for 5,000 iterations on `test/sub1_robust`.
-
-| Setting | Run 21 | Run 22 |
-|---|---|---|
-| `heading_hold` | −5, above 2 to 3 m/s commands | −3, above 0.3 to 0.6 m/s commands |
-| `straight_line_bias` | 4, above 2.5 to 3.5 m/s commands | 2.5, above 0.3 to 0.6 m/s commands, and paid in full only at 85 % of the commanded speed or more |
-| `landing_window`, `stance_balance` | on | off until speed holds |
-
-Stick releases, sudden commands, the standing pose, soft ground, grass drag and the payload mix are unchanged from run 21. Low-speed drift at 1, 2 and 3 m/s, with and without 10 kg, is added to the checks at every report.
-
-**Run 22 outcome (stopped at 10,400): speed fell again, so the heading rewards were not the main cause.** Cruise was 5.77 m/s at 10,200 and 5.60 at 10,300, the same decline as runs 20 and 21, even with the heading rewards scaled back and the straight-line reward tied to speed. There were no falls in the real-run checks and stopping stayed good, but drift was mixed.
-
-### One-change tests: finding what costs speed
-
-Runs 20, 21 and 22 all lost about 0.3 to 0.4 m/s of cruise within 300 iterations, so changing the mix by guesswork stopped being useful. `scripts/run_ablations.sh` now runs eight tests, one after another. Each one resumes from iteration 10,100 for 400 iterations, with `XT_ABLATION` selecting exactly one group of changes.
-
-| Test | What it adds to the settings of 10,100 |
-|---|---|
-| `control` | Nothing |
-| `heading` | Heading and straight-line rewards, as in run 22 |
-| `commands` | Sudden commands, stick releases and the stopping reward |
-| `grass` | Grass drag and soft ground |
-| `payload` | Payload 0 to 12 kg, 40 % unloaded |
-| `noise` | Gyro noise 0.05 and stick jitter |
-| `stand` | Stronger standing pose |
-| `target` | Speed reward scored against the real target |
-
-The results are in `ABLATION_REPORT.md`.
-
-**Progress so far (10 November):**
-- **Control:** finished at 05:03. Cruise 5.85 m/s unloaded and 5.30 at 10 kg at 10,500, against 5.92 and 5.36 at the start. Plain resumed training costs only about 0.07 m/s, far less than runs 20-22 lost. Control still fell in both stop-from-speed checks.
-- **Shutdown:** the PC shut down at about 05:15, during `heading` at iteration 10,200. That partial run was kept, renamed `..._skate_abl_heading_interrupted`, and is not used.
-- **Restart:** `run_ablations.sh` gained an optional list of tests. The sequence restarted at 10:33 with `heading` from 10,100, so every test still gets a clean 400 iterations.
+### Runs 15–22, briefly
+
+Everything after run 14 was explored and **none of it beat the submission
+checkpoint** (run 14, iteration 10,100), so the detailed accounts are gone.
+What each attempted, so the lessons below have context:
+
+- **Run 15** added ascending stairs to training; removed after 200 iterations
+  (stairs halved the training speed for a feature the rules describe as
+  ~10 cm obstacles). Its kerb test and mirror-loss ideas survive in the
+  tooling.
+- **Runs 16–18** tuned thrust and per-leg workload rewards. No measured speed
+  gain; measuring the gait (landing position, motor limits) explained why.
+- **Run 19** was a speed-only limit test: the current gait tops out near
+  6.0 m/s (5.66 at 10 kg). An upper bound, not a submission candidate — it
+  does not train payload, rough ground, turning or standing starts.
+- **Runs 20–21** pushed real-run robustness (payload, grass, sudden
+  commands); each cost about 0.4 m/s of cruise.
+- **Run 22** tried to train heading-holding at all speeds. Superseded: the
+  drift is now corrected at deploy time by the heading-hold wrapper inside
+  `submission/final.pt` (see section 10 and `docs/heading_hold_explained.md`),
+  which needs no retraining.
 
 ### Lessons learned
 
@@ -1113,7 +773,7 @@ The results are in `ABLATION_REPORT.md`.
 
 ---
 
-## 11. Results so far
+## 10. Results so far
 
 ### Best policy: run 14, iteration 10,100
 
@@ -1151,13 +811,33 @@ Run 19's 10,400 is a speed-only limit test, not a submission candidate. Both wer
 
 10,100 is the better all-round policy. Iteration 10,400 is faster and better with payload, but it does not track low speeds or sideways commands.
 
+### The deploy-side heading hold (added 2026-11-13)
+
+The straight-line drift turned out to be architectural, not an IMU-frame bug:
+the actor has no heading input, and training corrected heading from outside
+(mjlab's `heading_command`) while deployment fed a constant yaw command.
+`submission/final.pt` now wraps the unchanged actor in the same loop
+(`scripts/export_heading_hold.py`), with the hidden state declared in
+`deploy.yaml`. Paired validation against the bare actor: identical speeds and
+falls everywhere (commanded turns bit-identical), straight-run lateral drift
+1.39 → 0.72 m per 10 m under problem-statement randomisation (corner payload
+1.75 → 0.69), 20 s straight run 1.69 → 0.15 m lateral. Full story, file map
+and caveats: `docs/heading_hold_explained.md`.
+
+**On the 2026-11-10 leaderboard entry (fell = yes, 2.59 m/s):** it most
+likely scored the old rolling-baseline model, not this one — run 14 was
+pushed only 39 minutes after run 13 late on Nov 8, and the rolling baseline
+(3.25 m/s plateau, 24 % falls under randomisation) is the only pushed model
+matching that line; the current model shows 0 falls in 120 randomised runs.
+Worth confirming the evaluated commit with the organisers.
+
 ### Is the policy small enough for a Raspberry Pi 5?
 
-Yes. 360,336 parameters (1.4 MB), about 0.84 million multiply-adds per action; estimated 0.5–1.5 ms per action on a Pi 5 against a 20 ms budget (section 6). It took 0.65 ms on one thread of the workstation CPU. It has not been measured on a Pi.
+Yes. 360,336 parameters (1.4 MB), about 0.84 million multiply-adds per action; estimated 0.5–1.5 ms per action on a Pi 5 against a 20 ms budget (section 5). It took 0.65 ms on one thread of the workstation CPU. It has not been measured on a Pi.
 
 ---
 
-## 12. How to monitor a training run
+## 11. How to monitor a training run
 
 ### TensorBoard dashboard
 
@@ -1214,7 +894,7 @@ Each check appends a row to `analysis/overnight_log.md`.
 - **`<run>/best_measured/`** is chosen by the checks: the highest *measured* max speed with training falls ≤ 8 %. Use this one for speed.
 - **`<run>/best_robust/`** (runs 20 and 21) keeps the checkpoint with the least drift, among those with cruise at or above 5.8 m/s and no falls in the real-run suite. Use this one for a robust submission.
 
-For the final submission, compare the top candidates on the full evaluation (section 13).
+For the final submission, compare the top candidates on the full evaluation (section 12).
 
 ### Training process facts
 
@@ -1224,7 +904,7 @@ For the final submission, compare the top candidates on the full evaluation (sec
 
 ---
 
-## 13. How to evaluate a policy (xTerra's tools and ours)
+## 12. How to evaluate a policy (xTerra's tools and ours)
 
 ### What xTerra provides
 
@@ -1242,9 +922,12 @@ For the final submission, compare the top candidates on the full evaluation (sec
 
 - `scripts/speed_probe.py`: wraps xTerra's evaluator to measure max, median and average forward speed at commands 1–6 m/s, and writes them to TensorBoard.
 - `scripts/tb_dashboard.py`: the TensorBoard dashboard.
-- In `scripts/sim2sim_mujoco_dhav1w.py` and `scripts/_scene_load.py` (see the flag in section 16): live keyboard control in the viewer, payload COM x/y and wheel friction options, LSTM checkpoint loading, and a fix so the viewer runs without `--analyze`.
+- In `scripts/sim2sim_mujoco_dhav1w.py` and `scripts/_scene_load.py` (see the flag in section 15): live keyboard control in the viewer, payload COM x/y and wheel friction options, LSTM checkpoint loading, and a fix so the viewer runs without `--analyze`.
 
-Also ours: `scripts/gait_probe.py` measures the top-speed gait in the official simulator without changing it (section 12).
+Also ours: `scripts/gait_probe.py` measures the top-speed gait in the official simulator without changing it (section 11).
+
+- `scripts/eval_extreme_ps_200.py`: 200-run Monte-Carlo evaluation under problem-statement (or harsher) randomisation — payload with corner COM, pushes, friction, sensor noise, delays — reporting pass/fall/self-collision rates and drift per 10 m.
+- `--heading-hold` (on `sim2sim_mujoco_dhav1w.py`, `eval_extreme_ps_200.py`, `live_mujoco_dr.py`): closes the yaw-rate command around the IMU yaw exactly as training's `heading_command` did, for testing bare checkpoints. The submitted `final.pt` has this loop built in, so it needs no flag.
 
 ### Commands
 
@@ -1298,7 +981,7 @@ PYGLFW_LIBRARY_VARIANT=x11 $PY scripts/sim2sim_mujoco_dhav1w.py -m xterra_loco/m
 
 ---
 
-## 14. Debugging guide: symptom, cause, fix
+## 13. Debugging guide: symptom, cause, fix
 
 | Symptom | Likely cause | What to do |
 |---|---|---|
@@ -1321,13 +1004,13 @@ PYGLFW_LIBRARY_VARIANT=x11 $PY scripts/sim2sim_mujoco_dhav1w.py -m xterra_loco/m
 
 ---
 
-## 15. How to improve from here
+## 14. How to improve from here
 
 **Open problems, in order of importance:**
 
-1. **Keeping 5.8 m/s while becoming robust.** Runs 20, 21 and 22 all lost about 0.4 m/s. The one-change tests in section 10 are finding which change costs the speed.
-2. **Drift at every speed.** 10 kg at 100 m drifted 19 to 77 m on 10,100 with nobody steering, and low speeds drift too (9 m at a 2 m/s command). Run 22 trains heading from 0.3 m/s up.
-3. **Going well above 6 m/s.** Run 19 showed the current gait is good for about 6.0 m/s (section 10). The plan: repeat the speed-only test with exploration kept high and standing launches at full command, search for other gaits such as bounding on the CPU, and then train the winner with a fading action prior. 10 m/s does not fit these motors.
+1. **Keeping 5.8 m/s while becoming robust.** Runs 20, 21 and 22 all lost about 0.4 m/s each; isolating which single change costs the speed (one-change A/B runs from the same checkpoint and seed) is the way forward.
+2. **Drift at every speed — now handled at deploy time.** 10 kg at 100 m drifted 19 to 77 m on the bare 10,100 with nobody steering. The cause is architectural (the actor has no heading observation), so the fix is the heading-hold wrapper inside `submission/final.pt` (`scripts/export_heading_hold.py`): straight-run drift halved under randomisation, 0.15 m lateral over 20 s on flat. The bare weights (`final_weights.pt`) still drift; run 22's training-side attempt is superseded.
+3. **Going well above 6 m/s.** Run 19 showed the current gait is good for about 6.0 m/s (section 9). The plan: repeat the speed-only test with exploration kept high and standing launches at full command, search for other gaits such as bounding on the CPU, and then train the winner with a fading action prior. 10 m/s does not fit these motors.
 4. **Payload speed.** Each kilogram costs about 0.056 m/s, and the real test carries at least 10 kg. Cruise at 10 kg is 5.36 m/s on 10,100. Run 19 reached 5.66 m/s without payload training.
 5. **Front legs.** Front wheels land about 20 cm ahead of the hip and FR does much less than FL. Run 21's landing and balance terms made landing worse, so they are off for now. Run 19's balanced checkpoint is another possible starting point.
 6. **Not yet trained:** motor strength and PD variation, battery voltage sag (about 0.33 m/s lost per 5 % sag), turning above 0.5 rad/s, and the wider limits in `WIDE_MARGIN`.
@@ -1358,13 +1041,13 @@ PYGLFW_LIBRARY_VARIANT=x11 $PY scripts/sim2sim_mujoco_dhav1w.py -m xterra_loco/m
 
 ---
 
-## 16. Submission checklist and open flags
+## 15. Submission checklist and open flags
 
 ### What the submission must contain
 
 The `submission/` folder, all from the same run and checkpoint:
 
-- `final.pt`: the policy as TorchScript (xTerra does not import our code).
+- `final.pt`: the policy as TorchScript (xTerra does not import our code). Ours is the actor wrapped in a declared-state heading hold — built by `scripts/export_heading_hold.py`, declared in `deploy.yaml` under `stateful_wrapper`, validated speed-for-speed against the bare actor (see `docs/heading_hold_explained.md`).
 - `final_weights.pt`: the raw checkpoint.
 - `deploy.yaml`: the policy contract (joint order, gains, action scales, observation layout, velocity limits).
 - `agent.yaml`: the training configuration.
@@ -1372,18 +1055,19 @@ The `submission/` folder, all from the same run and checkpoint:
 
 ### Steps
 
-1. Pick the checkpoint by measured results (section 13).
+1. Pick the checkpoint by measured results (section 12).
 2. `python scripts/export_final.py <checkpoint>` (it copies the checkpoint's own `deploy.yaml`).
-3. Open `submission/deploy.yaml` and check the velocity limits, joint order, action scales and PD gains match training.
-4. `python scripts/export_final.py --check submission/final.pt`.
-5. `scripts/eval_hs_dhav1w.sh submission/final.pt` (add `--vx … 6.0` to see top speed).
-6. Write `MODEL_CARD.md`, including that the actor is an LSTM over the 6-frame window.
-7. The LSTM code (`xterra_loco/mjlab/rl/window_rnn.py`) must be committed in the same commit as the checkpoint.
+3. `python scripts/export_heading_hold.py submission/final.pt --out submission/final.pt.new && mv submission/final.pt.new submission/final.pt` — wraps the actor with the heading hold; keep the `stateful_wrapper` block in `deploy.yaml` in sync.
+4. Open `submission/deploy.yaml` and check the velocity limits, joint order, action scales and PD gains match training.
+5. `python scripts/export_final.py --check submission/final.pt`.
+6. `scripts/eval_hs_dhav1w.sh submission/final.pt` (add `--vx … 6.0` to see top speed).
+7. Write `MODEL_CARD.md`, including that the actor is an LSTM over the 6-frame window and carries the heading-hold wrapper.
+8. The LSTM code (`xterra_loco/mjlab/rl/window_rnn.py`) and the wrapper source (`scripts/export_heading_hold.py`) must be committed in the same commit as the checkpoint.
 
 ### Open flags
 
 - **Evaluation helper files:** `scripts/sim2sim_mujoco_dhav1w.py` and `scripts/_scene_load.py`, which xTerra's `eval_policy_dhav1w.py` imports, were changed on an earlier branch and later restored from `main`. On this branch they are identical to `main`. Our modified simulator copy is in `scripts/dev/`.
-- **"Best" by cap versus by measured speed** (section 12).
+- **"Best" by cap versus by measured speed** (section 11).
 - **Run 19 is an upper-bound test.** Do not submit a policy from it: it does not train payload, rough ground or turning.
 - **Hidden safety check:** its contents are not known, and failing it blocks the hardware run. The closest available test is the official evaluation.
 - **Raspberry Pi timing** has not been measured on real hardware.
@@ -1392,7 +1076,7 @@ The `submission/` folder, all from the same run and checkpoint:
 
 ---
 
-## 17. Glossary
+## 16. Glossary
 
 - **Action:** the 16 numbers the policy outputs each step (12 leg position targets, 4 wheel speed targets).
 - **Actor:** the policy network; it chooses actions.
@@ -1441,7 +1125,7 @@ The `submission/` folder, all from the same run and checkpoint:
 
 ---
 
-## 18. File structure: every important file, explained
+## 17. File structure: every important file, explained
 
 This section is a map of the repository for someone who has never opened it. Use it to find the file behind a problem and debug it yourself. It has five parts:
 
@@ -1451,7 +1135,7 @@ This section is a map of the repository for someone who has never opened it. Use
 - **18.4 What is new or changed on `test/sub1_robust` only**: kept separate, so you can see exactly what this branch adds.
 - **18.5 Where to look when something goes wrong**: symptom to file.
 
-### 18.1 How to read this map
+### 17.1 How to read this map
 
 A few words come up again and again:
 
@@ -1476,9 +1160,9 @@ A few words come up again and again:
 
 **The path you will use most:** almost every tuning value lives in one file, `xterra_loco/mjlab/tasks/velocity/config/dhav1w/twofold_curriculum_cfg.py`. If you only remember one file, remember that one.
 
-### 18.2 The whole tree at a glance
+### 17.2 The whole tree at a glance
 
-Files marked **[B]** are new or changed on `test/sub1_robust` (see 18.4). Folders marked *(ignored)* are on this PC only and never reach GitHub.
+Files marked **[B]** are new or changed on `test/sub1_robust` (see 17.4). Folders marked *(ignored)* are on this PC only and never reach GitHub.
 
 ```
 xterra_high_speed_challenge/
@@ -1529,11 +1213,11 @@ xterra_high_speed_challenge/
 └── xterra_loco.egg-info/         created by "pip install -e ."; ignore it
 ```
 
-### 18.3 Files common to `main` and this branch
+### 17.3 Files common to `main` and this branch
 
 Everything in this part is identical on `main` and `test/sub1_robust`, unless it is marked [B] in the tree above.
 
-#### 18.3.1 Top-level files
+#### 17.3.1 Top-level files
 
 | File | What it is | When you open it |
 |---|---|---|
@@ -1542,12 +1226,13 @@ Everything in this part is identical on `main` and `test/sub1_robust`, unless it
 | `CLAUDE.md` | Short rules and commands for AI assistants, and a compact description of the architecture. It is also a good cheat sheet for you. | For the training, test and export commands. |
 | `AGENTS.md`, `GEMINI.md` | The same rules for other AI tools: never push, keep personal identity out, keep the repo private. | Rarely. |
 | `reward_functions.md` | A detailed reward reference written around runs 8-9. Some weights are out of date; Appendix A of this guide is current. | For the maths behind an older reward term. |
+| `docs/heading_hold_explained.md` | The drift investigation and the heading-hold wrapper: problem, fix, file map, validation numbers, open items. | To understand why `final.pt` is wrapped and what it changes. |
 | `requirements.txt`, `pyproject.toml` | Python dependencies and the package description. `pip install -e .` uses `pyproject.toml` and creates `xterra_loco.egg-info/`. | Only when setting up a new PC. |
 | `.gitignore` | The list of what git must not save: `logs/`, `analysis/`, `outputs/`, `videos/`, `__pycache__/`, `MUJOCO_LOG.TXT`, generated scene files. It says `submission/` and `models/` are saved on purpose. | If a file you expected to commit does not show in `git status`. |
 | `LICENSE`, `licenses/` | Licences of MuJoCo, MuJoCo-Warp, mjlab and rsl_rl. | Never, unless you add a library. |
 | `.vscode/` | Editor settings. `browse.vc.db*` files there are an editor cache; never commit them. | Never. |
 
-#### 18.3.2 The robot: `xterra_loco/mjlab/assets/dhav1w/` (do not edit)
+#### 17.3.2 The robot: `xterra_loco/mjlab/assets/dhav1w/` (do not edit)
 
 | File | What it is |
 |---|---|
@@ -1560,7 +1245,7 @@ Everything in this part is identical on `main` and `test/sub1_robust`, unless it
 
 **Debug tip:** if something "physical" looks wrong (a joint limit, a motor too weak), the answer is never to change these files. Check that the code reads them correctly instead.
 
-#### 18.3.3 The training machinery: `xterra_loco/mjlab/rl/`
+#### 17.3.3 The training machinery: `xterra_loco/mjlab/rl/`
 
 | File | What it does | Read it when |
 |---|---|---|
@@ -1569,7 +1254,7 @@ Everything in this part is identical on `main` and `test/sub1_robust`, unless it
 | `logging.py` | Prints the training table in the terminal in clean sections. TensorBoard values are unchanged. | The console output looks odd. |
 | `algorithms/atros_ppo.py`, `networks/prpn.py` | An older experiment (ATRos, a paper that adds a speed estimator). Not used by the current task. | Never for current work. |
 
-#### 18.3.4 Task definitions: `xterra_loco/mjlab/tasks/velocity/config/dhav1w/`
+#### 17.3.4 Task definitions: `xterra_loco/mjlab/tasks/velocity/config/dhav1w/`
 
 A task is built in layers. Each layer takes the one below and changes some things:
 
@@ -1592,7 +1277,7 @@ env_cfgs.py                    robot, actions, observations, events (the base)
 | `rl_cfg.py` | PPO settings (learning rate, epochs, batch sizes), network sizes, and the wheel action noise cap (4.0). `dhav1w_skate_ppo_runner_cfg` is the one for our task. |
 | `atros_e2_env_cfg.py`, `atros_rl_cfg.py`, `b0_env_cfg.py`, `e2_env_cfg.py`, `r1_env_cfg.py` | Older experiments (ATRos, B0, E2, R1), kept so their tasks still load. Not used now. |
 
-#### 18.3.5 What the robot learns from: `xterra_loco/mjlab/tasks/velocity/mdp/`
+#### 17.3.5 What the robot learns from: `xterra_loco/mjlab/tasks/velocity/mdp/`
 
 | File | What it does | Read it when |
 |---|---|---|
@@ -1613,7 +1298,7 @@ env_cfgs.py                    robot, actions, observations, events (the base)
 
 `xterra_loco/mjlab/terrains/drop_terrain.py` adds a cliff terrain for landing tests. `xterra_loco/deploy/mjlab_writer.py` writes the `deploy.yaml` file: joint order, action scales, PD gains, observation layout, control rate. The evaluator and the hardware read that file, so it must always match training.
 
-#### 18.3.6 Scripts you run: `scripts/`
+#### 17.3.6 Scripts you run: `scripts/`
 
 **Training**
 
@@ -1645,6 +1330,10 @@ env_cfgs.py                    robot, actions, observations, events (the base)
 | `speed_probe.py` | Speed reached at commands 1-7 m/s on the official evaluator. Logs `Speed/top_speed` and friends to TensorBoard. |
 | `motor_probe.py` | How hard each motor type works at 6 m/s: speed and torque as a percentage of the limit. |
 | `export_final.py` | Turns `model_N.pt` into `submission/final.pt` (TorchScript, needs no code of ours) and copies `deploy.yaml` and `agent.yaml`. `--check` tests a `final.pt`. |
+| `export_heading_hold.py` | Wraps a TorchScript actor with the deploy-side heading hold (declared state; same 360-in/16-out contract). Built the current `submission/final.pt`. |
+| `eval_extreme_ps_200.py` | 200-run Monte-Carlo evaluation under problem-statement or harsher randomisation: pass/fall/self-collision rates, drift per 10 m, speed per command band. `--heading-hold` adds the script-side loop for bare checkpoints. |
+| `live_mujoco_dr.py` | Interactive MuJoCo viewer with live randomisation presets, keyboard driving and a drift HUD. |
+| `_ps_dr.py` | Shared library for the two above: policy bundle loading, DR parameter sampling, scaled actuators. |
 | `tb_dashboard.py` | Writes a TensorBoard Custom Scalars page with only the useful charts. |
 | `deep_analysis.py` | A full report of one run: every scalar, NaN events, how much the weights changed. |
 | `analyze_log.py`, `mjlab/plot_training_curves.py` | Read a console log, or plot standard curves. |
@@ -1655,7 +1344,7 @@ env_cfgs.py                    robot, actions, observations, events (the base)
 
 **Older experiments (kept for reference, not used now):** `hpc/*.sbatch` (cluster job files), `stride_probe/` (hand-coded stride controller), `test_scripted_gaits.py`, `test_b0.py`, `test_r1_mirror.py`, `eval_battery.py`, `eval_steer.py`, `eval_corrected_suite.py`, `eval_fixed_speed_suite.py`, `diagnose_atros_drift.py`, `diagnose_steering_deep.py`, `monitor_resume500.py`, `inspect_checkpoints_pre_launch.py`.
 
-#### 18.3.7 Tests, submission and saved models
+#### 17.3.7 Tests, submission and saved models
 
 | Path | What it holds |
 |---|---|
@@ -1671,7 +1360,7 @@ Run all tests (takes seconds, CPU only):
 PYTHONPATH=. python -m unittest tests.test_twofold_curriculum tests.test_skate_rewards tests.test_window_rnn tests.test_ablation_cfg tests.test_margin_cfg -v
 ```
 
-#### 18.3.8 What a run folder contains (`logs/`, not in git)
+#### 17.3.8 What a run folder contains (`logs/`, not in git)
 
 Every run lands in `logs/him_rsl_rl/mjlab/overnight/highspeed/<date>_<time>_<run name>/`. The console output is next to it as `logs/him_rsl_rl/mjlab/overnight/<run name>.stdout.log`. Older runs (3-11) are in `logs/him_rsl_rl/previous_runs/`. Using the control test as the example:
 
@@ -1689,7 +1378,7 @@ Every run lands in `logs/him_rsl_rl/mjlab/overnight/highspeed/<date>_<time>_<run
 | `suite_N.json` | Full real-run check results at checkpoint N (read by the ablation report). |
 | `git/` | The git state when training started, so you know which code produced the run. |
 
-### 18.4 What is new or changed on `test/sub1_robust` only
+### 17.4 What is new or changed on `test/sub1_robust` only
 
 `test/sub1_robust` was created from `main` (run 14, checkpoint 10,100) to make the robot robust for the real dash without losing speed. Compared with `main`, it adds 13 files and changes 10:
 
@@ -1711,7 +1400,7 @@ Every run lands in `logs/him_rsl_rl/mjlab/overnight/highspeed/<date>_<time>_<run
 | new | `tests/test_ablation_cfg.py`, `tests/test_margin_cfg.py` | Tests for the test definitions and the margin dial. |
 | changed | `tests/test_skate_rewards.py` | Tests for the new reward terms. |
 
-#### 18.4.1 `twofold_curriculum_cfg.py`: the new settings
+#### 17.4.1 `twofold_curriculum_cfg.py`: the new settings
 
 New fields in **`SkateCfg`** (values as of run 22; comments in the file give the history):
 
@@ -1734,13 +1423,13 @@ New fields in **`SkateCfg`** (values as of run 22; comments in the file give the
 
 **`ABLATIONS`** and **`apply_ablation(sk, name)`** define the eight one-change tests. `control` turns every new group off, at run 14 settings. Each other name turns on one group: `heading`, `commands`, `grass`, `payload`, `noise`, `stand`, `target`. Training picks the test from the `XT_ABLATION` environment variable.
 
-#### 18.4.2 `highspeed_twofold_env_cfg.py`: plugging it in
+#### 17.4.2 `highspeed_twofold_env_cfg.py`: plugging it in
 
 - In `dhav1w_highspeed_twofold_skate_env_cfg`: reads `XT_ABLATION` and calls `apply_ablation`; passes the heading setting to the reward module; applies the margin.
 - `_real_run_randomisation(cfg, sk)`: adds the command and gyro noise, the soft-contact event and the grass drag event.
 - Adds the `stopping_speed`, `landing_window` and `stance_balance` reward terms when switched on.
 
-#### 18.4.3 `skate_rewards.py`: new and changed terms
+#### 17.4.3 `skate_rewards.py`: new and changed terms
 
 | Function | What it computes |
 |---|---|
@@ -1752,12 +1441,12 @@ New fields in **`SkateCfg`** (values as of run 22; comments in the file give the
 | `landing_window` | Penalises a front wheel landing more than 15 cm ahead of the hip, or a rear wheel less than 5 cm ahead. |
 | `stance_balance` | Penalises unequal ground time between left and right legs of a pair. |
 
-#### 18.4.4 `twofold_commands.py` and `disturbances.py`
+#### 17.4.4 `twofold_commands.py` and `disturbances.py`
 
 - `twofold_commands.py`, in `_resample_command`: a share of segments jump straight to the target (stick pushed fully), and a share of fast robots get the target set to zero (stick released).
 - `disturbances.py`: `wheel_contact_softness` sets each robot's wheel contact softness at reset (MuJoCo's `geom_solref`). `rolling_drag_force` and `ground_rolling_drag` push back on each grounded wheel with force = coefficient × wheel load, like rolling on grass.
 
-#### 18.4.5 The check scripts
+#### 17.4.5 The check scripts
 
 All of them run on the CPU, so they do not slow training on the GPU.
 
@@ -1781,7 +1470,7 @@ All of them run on the CPU, so they do not slow training on the GPU.
 - **`ablation_report.py`**: reads every test's checks and writes `ABLATION_REPORT.md` with tables against the control.
 - **`scripts/dev/sim2sim_dr.py`**: our copy of the official simulator with payload COM shift, wheel friction and grass. The official script stays byte-identical to `main`.
 
-### 18.5 Where to look when something goes wrong
+### 17.5 Where to look when something goes wrong
 
 | Symptom | First file to open | What to check |
 |---|---|---|
@@ -1802,11 +1491,11 @@ All of them run on the CPU, so they do not slow training on the GPU.
 
 ---
 
-## 19. Saving and sharing your work: commit and push
+## 18. Saving and sharing your work: commit and push
 
 This section explains git from zero, for this repository. **Only you push.** AI assistants working here commit when asked but never push.
 
-### 19.1 The four ideas
+### 18.1 The four ideas
 
 1. **Working folder**: the files on disk as you see them now.
 2. **Commit**: a saved snapshot of chosen files, with a message and an author. It lives only on this PC until pushed.
@@ -1815,7 +1504,7 @@ This section explains git from zero, for this repository. **Only you push.** AI 
 
 Commits are made with the team identity `team-8914` (`git config user.name`). Never put a personal name or email in commits, branch names, code or documents.
 
-### 19.2 See where you are
+### 18.2 See where you are
 
 ```bash
 git status -sb          # branch, ahead/behind GitHub, and changed files
@@ -1827,7 +1516,7 @@ git diff --stat main    # which files differ from main
 
 `git status -sb` shows `## test/sub1_robust...origin/test/sub1_robust [ahead 1]`. That means one commit here is not on GitHub yet.
 
-### 19.3 Commit (save a snapshot)
+### 18.3 Commit (save a snapshot)
 
 **Step 1.** Check what changed: `git status` and `git diff`.
 
@@ -1847,7 +1536,7 @@ git commit -m "Ablation report: which change costs speed"
 
 What never gets committed: anything under `logs/`, `analysis/`, `outputs/`, `videos/` (ignored). To keep a policy in git, copy it to `models/` (with its `deploy.yaml`) or export it to `submission/`.
 
-### 19.4 Push (send to GitHub)
+### 18.4 Push (send to GitHub)
 
 On this branch, which already exists on GitHub:
 
@@ -1863,7 +1552,7 @@ git push -u origin <branch-name>
 
 Afterwards `git status -sb` should show no `ahead`. **Never use `git push --force`** on a shared branch: it deletes commits others may have.
 
-### 19.5 Before pushing to `main` (the submission)
+### 18.5 Before pushing to `main` (the submission)
 
 `main` is what the organisers grade. Before anything goes to `main`:
 
@@ -1883,7 +1572,7 @@ git push origin main
 
 Do not switch branches while a training run or the test sequence is running. The checks re-read scripts from disk, and a branch switch changes those files under them.
 
-### 19.6 Undoing mistakes
+### 18.6 Undoing mistakes
 
 | Situation | Command |
 |---|---|
@@ -1894,7 +1583,7 @@ Do not switch branches while a training run or the test sequence is running. The
 | See an old version of a file | `git show <commit>:<path>` |
 | Put work aside to switch branch | `git stash`, later `git stash pop` |
 
-### 19.7 Branches in this repository
+### 18.7 Branches in this repository
 
 | Branch | Purpose |
 |---|---|
