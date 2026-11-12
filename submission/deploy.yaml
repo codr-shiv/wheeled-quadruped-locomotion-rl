@@ -335,3 +335,17 @@ twist_command:
   ang_vel_z:
   - -0.5
   - 0.5
+stateful_wrapper:
+  kind: heading_hold
+  note: final.pt wraps the actor in a declared-state heading hold; final_weights.pt
+    is the bare actor without it. While the incoming yaw-rate command is inside
+    the deadband, the wrapper rewrites the command wz slots (obs indices 2:18:3,
+    all six history frames) with clip(gain * wrap(yaw_target - yaw), +-wz_clip),
+    where yaw is integrated from the newest gyro frame (obs index 35, scale 0.25)
+    at policy_dt. A non-zero incoming yaw command passes through bit-exactly and
+    re-anchors the target. State (yaw, target, command ring) resets when all six
+    history frames are identical, which the backfilled first observation of every
+    episode guarantees (history_backfill_first_frame).
+  gain: 2.0
+  wz_clip: 0.5
+  deadband: 0.02

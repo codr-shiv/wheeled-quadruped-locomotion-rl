@@ -11,7 +11,8 @@ problem-statement randomisation. Iteration 10,100 of the run `skate_v14_contact`
   (FL/FR/RL/RR × hip/thigh/calf) + 4 driven wheels
 - **Algorithm:** `rsl_rl` PPO via `XTerraOnPolicyRunner`. Actor: LSTM (128) over
   the 6-frame window, then an MLP head 512-256-128, ELU. The LSTM is reset every
-  step, so the policy keeps no state between calls. Critic: MLP.
+  step. Critic: MLP. `final.pt` wraps the actor in a declared-state heading
+  hold (see Interfaces); `final_weights.pt` is the bare actor.
 - **Control:** 50 Hz. Leg joints take position targets, wheels take velocity
   targets. Action scales: hip 0.125, thigh/calf 0.25, wheel 5.0.
 - **Physical model:** URDF/MJCF, masses, actuator limits, torque curves, PD gains,
@@ -38,6 +39,23 @@ is a wheel velocity target.
 
 **Critic observation — 414 dims**, privileged: not available at deploy time.
 
+**Heading-hold wrapper (inside `final.pt`).** The actor has no heading
+observation, so a constant yaw-rate command lets heading error integrate
+(drift). `final.pt` therefore wraps the actor with the same loop mjlab's
+`heading_command` used in training: while the incoming yaw-rate command is
+inside a ±0.02 rad/s deadband, the command wz slots the actor sees are
+rewritten with `clip(2.0 · wrap(yaw_target − yaw), ±0.5 rad/s)`, with yaw
+integrated from the observation's own gyro term at the 0.02 s step. A
+non-zero incoming yaw command passes through bit-exactly (verified) and
+re-anchors the target, so commanded turns behave identically to the bare
+actor. State resets on the backfilled first observation of each episode. The
+state is declared in `deploy.yaml` under `stateful_wrapper`. Source:
+`scripts/export_heading_hold.py`. Paired validation against the bare actor
+(flat 25-command battery, terrain battery, 120 problem-statement-randomised
+runs): speeds and falls unchanged (0 falls both), straight-run lateral drift
+halved (1.39 → 0.72 m per 10 m; corner payload 1.75 → 0.69), 20 s straight
+run lateral offset 1.69 → 0.15 m, forward-run yaw error reduced.
+
 Trained command range (`deploy.yaml`): forward -2 to 7.2 m/s, sideways ±1 m/s,
 turning ±0.5 rad/s. The authoritative machine-readable contract is `deploy.yaml`.
 
@@ -61,9 +79,9 @@ turning ±0.5 rad/s. The authoritative machine-readable contract is `deploy.yaml
 
 | File | Purpose | SHA256 |
 |---|---|---|
-| `final.pt` | TorchScript actor, iteration 10,100 | `6b3b8e3a72c46613da7fa53c0c80ae7a80d88c80059833338ae5db22660be833` |
+| `final.pt` | TorchScript actor + heading-hold wrapper, iteration 10,100 | `e3c1e2130bffc61786663feb093075ff451357b7fd972a2be63bc9bd879f15ed` |
 | `final_weights.pt` | raw training checkpoint, iteration 10,100 | `3f6e3fa194e0ad7b6e687ff4ea760a27a4113ed9494147448decc43a64f741fc` |
-| `deploy.yaml` | action/observation/gain contract | `5bfd2ff952e3995a132ba6ae87f0c8945debfa8af8d436976ae2eb68bda84e28` |
+| `deploy.yaml` | action/observation/gain contract (incl. `stateful_wrapper`) | `e99adf9d22bd15eda63f1e0d51a16616726afa46c2eb22624025a8b310224150` |
 | `agent.yaml` | runner config, incl. the activation function | `2079d2dd35b87bcce366c440eb39b18fa754cda26931fbb8775c9b817b19b5d0` |
 
 ## Evaluation
@@ -144,7 +162,12 @@ Falls on stairs: forward at 2 m/s, and sideways at +1 m/s.
 - **Stairs are not climbed, and the policy can fall on them.** 2 of the stair runs fell (forward 2 m/s, sideways +1 m/s); a 2 m/s command reaches 0.19 m/s.
 - **Turning is partial:** about 40–80 % of the command up to ±2 rad/s (the trained range is ±0.5 rad/s).
 - **Forward accuracy:** 0.5 and 1 m/s commands run 12 % short; 2 to 4 m/s commands within about 6 %; 4.5 to 6 m/s commands 5–7 % short.
-- **Sideways drift on straight runs** is 11–19 m over 12 s at 5.5 m/s in the tests above. The actor has no heading observation, so it cannot correct accumulated heading. **An outer heading loop removes this:** each control step, set the yaw-rate command slot to `clip(k * wrap(yaw_target - imu_yaw), ±0.5 rad/s)` with `k = 2.0`, leaving the policy untouched. Measured with `scripts/sim2sim_mujoco_dhav1w.py --heading-hold` (flat, 20 s, 0.5–1 m/s): mean heading drift 15.0° → 1.0°, lateral drift 1.30 m → 0.16 m per 10 m, no falls. The same flag exists on `scripts/eval_extreme_ps_200.py` and `scripts/live_mujoco_dr.py`. On hardware the loop belongs in whatever feeds the command, using yaw from the IMU orientation.
+- **Sideways drift on straight runs** (the actor has no heading observation)
+  is corrected by the heading-hold wrapper inside `final.pt` — see Interfaces.
+  The bare actor (`final_weights.pt`) still drifts: 11–19 m sideways over 12 s
+  at 5.5 m/s with payload in the tests above. If the bare weights are
+  deployed, close the same loop in the command source: each control step set
+  the yaw-rate command to `clip(2.0 · wrap(yaw_target − imu_yaw), ±0.5 rad/s)`.
 - **The calf joints exceed their no-load speed** at top speed (about 108 %), and the wheels are at their torque-speed limit there. Expect these to be the first hardware limits met.
 - **Not hardware-validated.** Simulation only. Randomised results are a small sample.
 
