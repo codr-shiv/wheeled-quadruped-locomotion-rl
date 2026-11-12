@@ -1,0 +1,133 @@
+seed: 42
+num_steps_per_env: 24
+max_iterations: 20000
+obs_groups:
+  actor: !!python/tuple
+  - actor
+  - skill
+  critic: !!python/tuple
+  - critic
+  - skill
+save_interval: 100
+experiment_name: mjlab/dhav1w/mujica
+run_name: mujica_hpc_20261112_021617
+logger: tensorboard
+wandb_project: mjlab
+wandb_tags: !!python/tuple []
+resume: false
+load_run: .*
+load_checkpoint: model_.*.pt
+clip_actions: 100.0
+upload_model: true
+class_name: OnPolicyRunner
+actor:
+  hidden_dims: !!python/tuple
+  - 512
+  - 256
+  - 128
+  activation: elu
+  obs_normalization: false
+  cnn_cfg: null
+  distribution_cfg:
+    class_name: GaussianDistribution
+    init_std: 1.0
+    std_type: scalar
+    std_range: !!python/tuple
+    - 1.0e-06
+    - 4.0
+  rnn_type: null
+  rnn_hidden_dim: 256
+  rnn_num_layers: 1
+  class_name: MujicaActor
+  history_group: actor
+  skill_group: skill
+  latent_dim: 16
+  detach_estimator: true
+  estimator_cfg:
+    embed_hidden_dims: !!python/tuple
+    - 128
+    embed_dim: 64
+    gru_hidden_dim: 128
+    gru_num_layers: 1
+    head_hidden_dims: !!python/tuple
+    - 64
+    activation: elu
+critic:
+  hidden_dims: !!python/tuple
+  - 512
+  - 256
+  - 128
+  activation: elu
+  obs_normalization: true
+  cnn_cfg: null
+  distribution_cfg: null
+  rnn_type: null
+  rnn_hidden_dim: 256
+  rnn_num_layers: 1
+  class_name: MLPModel
+algorithm:
+  num_learning_epochs: 5
+  num_mini_batches: 4
+  learning_rate: 0.001
+  schedule: adaptive
+  gamma: 0.99
+  lam: 0.95
+  entropy_coef: 0.005
+  desired_kl: 0.01
+  max_grad_norm: 1.0
+  value_loss_coef: 1.0
+  use_clipped_value_loss: true
+  clip_param: 0.2
+  normalize_advantage_per_mini_batch: false
+  optimizer: adam
+  share_cnn_encoders: false
+  class_name: xterra_loco.mjlab.rl.mujica.algorithm:MujicaP3O
+  cost_names: !!python/tuple
+  - cost_dc_motor
+  - cost_body_collision
+  - cost_self_collision
+  - cost_tilt
+  - cost_joint_limits
+  cost_limits: !!python/tuple
+  - 0.03
+  - 0.01
+  - 0.0005
+  - 0.01
+  - 0.01
+  cost_kappa: 1.0
+  cost_kappa_growth: 1.0005
+  cost_kappa_max: 5.0
+  cost_gamma: 0.99
+  cost_lam: 0.95
+  cost_value_loss_coef: 1.0
+  estimator_group: estimator
+  estimator_learning_rate: 0.001
+  estimator_max_grad_norm: 10.0
+  estimator_loss_weights:
+    vel: 1.0
+    contact: 1.0
+    clearance: 1.0
+    swav: 1.0
+  reference_encoder_cfg:
+    hidden_dims: !!python/tuple
+    - 128
+    - 64
+  swav_cfg:
+    num_prototypes: 32
+    temperature: 0.1
+    sinkhorn_eps: 0.05
+    sinkhorn_iters: 3
+  mirror_loss_coef: 0.5
+cost_critic:
+  hidden_dims: !!python/tuple
+  - 512
+  - 256
+  - 128
+  activation: elu
+  obs_normalization: true
+  cnn_cfg: null
+  distribution_cfg: null
+  rnn_type: null
+  rnn_hidden_dim: 256
+  rnn_num_layers: 1
+  class_name: MLPModel

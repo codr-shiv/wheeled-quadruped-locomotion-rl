@@ -1,0 +1,6 @@
+case,cmd,dt,heading_deg,max_heading_deg,side_m,t100,along_m,vx,fell,max_tilt_deg,pass_
+0kg,7.0,0.0005,1.66,1.66,-9.43,nan,-4.3,-0.18,False,4.4,False
+10kg,7.0,0.0005,0.18,1.32,-7.59,nan,-4.2,-0.173,False,4.3,False
+12kg_z14,7.0,0.0005,-52.58,52.58,-103.81,nan,-2.0,-0.055,True,24.1,False
+10kg_yL7,7.0,0.0005,-115.48,115.48,-419.6,nan,-1.4,0.125,True,22.9,False
+10kg_yR7,7.0,0.0005,9.18,9.18,-18.21,nan,-3.8,-0.153,False,7.4,False
