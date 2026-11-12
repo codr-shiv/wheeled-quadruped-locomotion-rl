@@ -211,6 +211,74 @@ def _rpy_from_rot(rot):
     ], dtype=np.float64)
 
 
+def _wrap_to_pi(a: float) -> float:
+    return (a + np.pi) % (2.0 * np.pi) - np.pi
+
+
+class HeadingHold:
+    """Deploy-side replica of mjlab's ``heading_command`` loop.
+
+    Training (``UniformVelocityCommandCfg``: ``heading_command=True``,
+    ``rel_heading_envs=0.5``, ``heading_control_stiffness=0.5``) recomputes
+    the yaw-rate command EVERY step for half the fleet as
+    ``clip(k * wrap(heading_target - yaw), ang_vel_z range)``. The policy only
+    ever sees the resulting ``ang_vel_z``; it has no heading observation, so a
+    constant yaw-rate command at deploy lets any yaw bias integrate without
+    bound (the straight-line heading drift in the PS-200 report). This class
+    closes the same loop outside the policy, from the IMU yaw.
+
+    Semantics: while the user's own ``ang_vel_z`` is ~0 the target heading is
+    held and the yaw-rate command is the stiffness-scaled heading error. A
+    non-zero user yaw rate passes straight through (the "non-heading env"
+    case) and re-anchors the target to the current yaw, so releasing the
+    stick resumes the hold from wherever the robot points.
+
+    Stiffness: training's generator uses 0.5, but the policy under-responds to
+    the tiny yaw-rate commands that produces, leaving a steady-state heading
+    error. The command is clipped to the trained ``ang_vel_z`` range either
+    way, so a higher gain stays in-distribution. Measured on ``final.pt``
+    (flat, DR off, 20 s straight runs, ``eval_extreme_ps_200.py``), mean
+    |heading drift| / lateral drift per 10 m:
+    none 15.0 deg / 1.30 m, k=0.5 7.1 / 0.72, k=1.0 3.6 / 0.42, k=2.0 1.0 / 0.16.
+    """
+
+    def __init__(self, stiffness: float = 2.0,
+                 wz_limits: tuple[float, float] = (-0.5, 0.5),
+                 deadband: float = 0.02):
+        self.k = float(stiffness)
+        self.lo, self.hi = float(wz_limits[0]), float(wz_limits[1])
+        self.deadband = float(deadband)
+        self.target: float | None = None
+        self.last_error = 0.0
+
+    @classmethod
+    def from_deploy_cfg(cls, deploy_cfg: dict | None, stiffness: float = 2.0) -> "HeadingHold":
+        lim = (-0.5, 0.5)
+        if deploy_cfg:
+            rng = (deploy_cfg.get("twist_command") or {}).get("ang_vel_z")
+            if rng is not None and len(rng) == 2:
+                lim = (float(rng[0]), float(rng[1]))
+        return cls(stiffness=stiffness, wz_limits=lim)
+
+    def reset(self, yaw: float | None = None) -> None:
+        self.target = None if yaw is None else float(yaw)
+        self.last_error = 0.0
+
+    def apply(self, cmd_vel: np.ndarray, yaw: float) -> np.ndarray:
+        """Return a copy of ``cmd_vel`` with slot 2 replaced by the loop output."""
+        out = np.array(cmd_vel, dtype=np.float32, copy=True)
+        if abs(float(cmd_vel[2])) > self.deadband:
+            self.target = float(yaw)
+            self.last_error = 0.0
+            return out
+        if self.target is None:
+            self.target = float(yaw)
+        err = _wrap_to_pi(self.target - float(yaw))
+        self.last_error = err
+        out[2] = float(np.clip(self.k * err, self.lo, self.hi))
+        return out
+
+
 def _parse_obs_terms(
     deploy_cfg: dict,
 ) -> tuple[dict[str, float], list[str], dict[str, tuple[float, float]]]:
@@ -862,6 +930,14 @@ def _build_parser():
     )
     parser.add_argument("--duration", type=float, default=None,
                         help="Run for this many seconds, then exit. Required for --video-out.")
+    parser.add_argument("--heading-hold", action=argparse.BooleanOptionalAction, default=False,
+                        help="Close the yaw-rate command around the initial heading, exactly as "
+                             "training's heading_command does (k * wrapped heading error, clipped "
+                             "to deploy.yaml twist_command.ang_vel_z). A non-zero --cmd-vel yaw "
+                             "rate passes through unchanged. Removes long-run heading drift.")
+    parser.add_argument("--heading-gain", type=float, default=2.0,
+                        help="HeadingHold stiffness [1/s]. Training's generator uses 0.5; 2.0 "
+                             "measured best on final.pt (see HeadingHold docstring).")
     parser.add_argument("--push-force-n", type=float, default=None,
                         help="Apply a literal external force (Newtons, world frame) "
                              "to the base body via MuJoCo xfrc_applied, held for "
@@ -1135,6 +1211,11 @@ def build_context(args):
     _last_contact_w = np.zeros((len(FOOT_GEOM_NAMES), 3))
     _NAN_SLIP = np.full(len(FOOT_GEOM_NAMES), np.nan)
     analytics = None
+    # Only built under --analyze; every use in _rollout is guarded by
+    # ``analytics is not None``. Without the defaults the headless
+    # non-analyze path died on the missing keyword arguments.
+    contact_probe = None
+    self_probe = None
     if args.analyze:
         # Unlimited joints (the wheels spin continuously) carry a meaningless
         # jnt_range of [0, 0]; report them unbounded so the margin-to-hard-stop
@@ -1270,6 +1351,13 @@ def build_context(args):
             targets[i] = 0.0
     cmd_vel = np.array(args.cmd_vel, dtype=np.float32)
     cmd_pose = np.array(cmd_pose_list, dtype=np.float32)
+    heading_hold = (
+        HeadingHold.from_deploy_cfg(deploy_cfg, stiffness=args.heading_gain)
+        if args.heading_hold else None
+    )
+    if heading_hold is not None:
+        print(f"[INFO] heading hold ON: k={heading_hold.k:.2f}, "
+              f"wz clip=({heading_hold.lo:+.2f}, {heading_hold.hi:+.2f}) rad/s")
 
     sim_dt = model.opt.timestep
     decimation = max(1, int(round(policy_dt / sim_dt)))
@@ -1384,7 +1472,7 @@ def _rollout(*, _NAN_SLIP, _WHEEL_BODY_IDS, _act_hist, _is_position_joint,
         _last_contact_w, _time, act_idx, action_to_joint, actuator, analytics,
         ang_vel_scale, args, auto_cam, backfill_history, base_dof_adr, base_id,
         chase_cam, cmd_pose, cmd_vel, contact_probe, data, decimation,
-        default_joint_pos, dof_idx, frames, has_pose_cmd, history_primed, i,
+        default_joint_pos, dof_idx, frames, has_pose_cmd, heading_hold, history_primed, i,
         is_v2, joint_vel_scale, kd_arr, kp_arr, last_action, last_sim_time,
         legacy_jvel_perm, max_steps, model, num_obs_history, num_one_step_obs,
         obs_history, per_joint_kind, per_joint_scale, push_vec, push_vel_applied,
@@ -1410,6 +1498,8 @@ def _rollout(*, _NAN_SLIP, _WHEEL_BODY_IDS, _act_hist, _is_position_joint,
             sim_anchor = data.time
             obs_history = np.zeros(num_obs_history, dtype=np.float32)
             history_primed = False
+            if heading_hold is not None:
+                heading_hold.reset()
             last_action = np.zeros(NUM_JOINTS, dtype=np.float32)
             targets = default_joint_pos.copy()
             for i in range(NUM_JOINTS):
@@ -1424,6 +1514,12 @@ def _rollout(*, _NAN_SLIP, _WHEEL_BODY_IDS, _act_hist, _is_position_joint,
             rot = _rot_from_quat(data.xquat[base_id])
             proj_grav = (rot.T @ np.array([0.0, 0.0, -1.0])).astype(np.float32)
             ang_vel = (rot.T @ data.cvel[base_id][:3]).astype(np.float32)
+            # Effective twist command: with --heading-hold the yaw-rate slot
+            # is the training-style heading loop output; otherwise the user's.
+            cmd_obs = (
+                heading_hold.apply(cmd_vel, float(_rpy_from_rot(rot)[2]))
+                if heading_hold is not None else cmd_vel
+            )
 
             # joint_pos_rel: zero the freely-spinning wheel positions
             # (mirrors mdp.joint_pos_rel_without_wheel).
@@ -1444,7 +1540,7 @@ def _rollout(*, _NAN_SLIP, _WHEEL_BODY_IDS, _act_hist, _is_position_joint,
             # Single-step obs in the trained term order; pose_cmd appended LAST
             # for 6-D-command policies (57-d -> 60-d).
             parts = [
-                _term("velocity_commands", cmd_vel),
+                _term("velocity_commands", cmd_obs),
                 _term("base_ang_vel", ang_vel, ang_vel_scale),
                 _term("projected_gravity", proj_grav),
                 _term("joint_pos_rel", joint_pos_rel),

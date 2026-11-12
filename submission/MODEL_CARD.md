@@ -144,7 +144,7 @@ Falls on stairs: forward at 2 m/s, and sideways at +1 m/s.
 - **Stairs are not climbed, and the policy can fall on them.** 2 of the stair runs fell (forward 2 m/s, sideways +1 m/s); a 2 m/s command reaches 0.19 m/s.
 - **Turning is partial:** about 40–80 % of the command up to ±2 rad/s (the trained range is ±0.5 rad/s).
 - **Forward accuracy:** 0.5 and 1 m/s commands run 12 % short; 2 to 4 m/s commands within about 6 %; 4.5 to 6 m/s commands 5–7 % short.
-- **Sideways drift on straight runs** is 11–19 m over 12 s at 5.5 m/s in the tests above. The actor has no heading observation, so it cannot correct accumulated heading.
+- **Sideways drift on straight runs** is 11–19 m over 12 s at 5.5 m/s in the tests above. The actor has no heading observation, so it cannot correct accumulated heading. **An outer heading loop removes this:** each control step, set the yaw-rate command slot to `clip(k * wrap(yaw_target - imu_yaw), ±0.5 rad/s)` with `k = 2.0`, leaving the policy untouched. Measured with `scripts/sim2sim_mujoco_dhav1w.py --heading-hold` (flat, 20 s, 0.5–1 m/s): mean heading drift 15.0° → 1.0°, lateral drift 1.30 m → 0.16 m per 10 m, no falls. The same flag exists on `scripts/eval_extreme_ps_200.py` and `scripts/live_mujoco_dr.py`. On hardware the loop belongs in whatever feeds the command, using yaw from the IMU orientation.
 - **The calf joints exceed their no-load speed** at top speed (about 108 %), and the wheels are at their torque-speed limit there. Expect these to be the first hardware limits met.
 - **Not hardware-validated.** Simulation only. Randomised results are a small sample.
 
