@@ -110,11 +110,15 @@ def _one(job: tuple) -> dict:
     fell = bool(tilt.max() > TILT_FALL_DEG or Z.min() < 0.15)
     head = float(yaw[i] - head0)
     vx_mean = float(vb[tb > 4.0].mean()) if (tb > 4.0).any() else float("nan")
+    # Speed ALONG the line the robot should run on (the start heading), after the 4 s launch:
+    # distance gained along that line / time. A robot that drifts off covers less of it.
+    j = int(np.searchsorted(t, 4.0))
+    v_along = float((along[i] - along[j]) / (t[i] - t[j])) if i > j else float("nan")
     moved = vx_mean >= MIN_SPEED_FRAC * vx  # a robot that stands still cannot drift; it does not pass
     ok = (not fell) and moved and abs(head) <= HEADING_MAX_DEG and abs(side100) <= SIDE_MAX_M
     return dict(case=label, cmd=vx, dt=dt, heading_deg=round(head, 2), max_heading_deg=round(float(np.abs(yaw - head0).max()), 2),
                 side_m=round(side100, 2), t100=round(float(t[i]), 2) if hit.size else float("nan"),
-                along_m=round(float(along[i]), 1), vx=round(vx_mean, 3),
+                along_m=round(float(along[i]), 1), vx=round(vx_mean, 3), v_along=round(v_along, 3),
                 fell=fell, moved=moved, max_tilt_deg=round(float(tilt.max()), 1), pass_=ok)
 
 

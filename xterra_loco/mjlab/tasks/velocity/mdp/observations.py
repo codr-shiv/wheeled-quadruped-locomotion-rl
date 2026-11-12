@@ -120,6 +120,52 @@ def joint_pos_rel_without_wheel(
     return jp
 
 
+HEADING_SLOT_SIGN = (1.0, -1.0, 1.0, -1.0)  # wheel slots FL, FR, RL, RR: +psi left, -psi right
+
+
+def joint_pos_rel_heading_in_wheel_slots(
+    env: ManagerBasedRlEnv,
+    asset_cfg: SceneEntityCfg,
+    command_name: str = "twist",
+    scale: float = 5.0,
+    max_rad: float = 0.6,
+    wheel_joint_names: tuple[str, ...] = (".*_wheel_joint",),
+    biased: bool = False,
+) -> torch.Tensor:
+    """:func:`joint_pos_rel_without_wheel` with the IMU heading error in the four wheel slots.
+
+    The wheel columns of the joint-position term are literal zeros in the deploy contract.
+    Here they carry ``scale * clamp(psi, +-max_rad)``: ``+`` on the left wheels (FL, RL),
+    ``-`` on the right (FR, RR), where ``psi`` is the command term's IMU-only heading
+    estimate (``hh_psi``: exact Euler rate from gyro and gravity, integrated while no turn
+    is commanded and a move is; 0 otherwise). The actor input stays 6 x 60 = 360, in the
+    same order. The left-right mirror swaps the left and right wheel slots with sign +1,
+    which turns ``(+psi, -psi)`` into ``(-psi, +psi)``: the mirrored heading error, so
+    ``mdp/symmetry.py`` needs no change.
+
+    At deploy the exported policy fills the same slots from the same IMU data
+    (``rl/heading_hold.py``: ``HeadingObs``). An evaluator that feeds the raw 360-d vector
+    to the bare network leaves zeros there, which reads as "no heading error".
+    """
+    jp = joint_pos_rel_without_wheel(env, asset_cfg, wheel_joint_names=wheel_joint_names, biased=biased)
+    psi = getattr(env.command_manager.get_term(command_name), "hh_psi", None)
+    if psi is None:
+        return jp
+    cols = env._xt_wheel_zero_cols
+    sign = torch.tensor(HEADING_SLOT_SIGN, device=jp.device, dtype=jp.dtype)
+    jp[:, cols] = (scale * psi.clamp(-max_rad, max_rad)).unsqueeze(1) * sign
+    return jp
+
+
+def held_line_error(env: ManagerBasedRlEnv, command_name: str = "twist") -> torch.Tensor:
+    """CRITIC only: true heading error [rad] and sideways offset [m] against the held line. [B, 2]"""
+    term = env.command_manager.get_term(command_name)
+    h, y = getattr(term, "hh_true", None), getattr(term, "hh_cross", None)
+    if h is None or y is None:
+        return torch.zeros(env.num_envs, 2, device=env.device)
+    return torch.stack((h, y.clamp(-5.0, 5.0)), dim=1)
+
+
 def foot_terrain_height_history(
     env: ManagerBasedRlEnv,
     asset_cfg: SceneEntityCfg,

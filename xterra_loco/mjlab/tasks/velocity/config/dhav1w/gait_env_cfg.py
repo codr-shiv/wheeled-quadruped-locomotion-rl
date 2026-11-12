@@ -34,6 +34,7 @@ from mjlab.envs import ManagerBasedRlEnvCfg
 from mjlab.envs import mdp as envs_mdp
 from mjlab.managers import CurriculumTermCfg, TerminationTermCfg
 from mjlab.managers.event_manager import EventTermCfg
+from mjlab.managers.observation_manager import ObservationTermCfg
 from mjlab.managers.reward_manager import RewardTermCfg
 from mjlab.managers.scene_entity_config import SceneEntityCfg
 from mjlab.sensor import ContactMatch, ContactSensorCfg
@@ -49,6 +50,9 @@ from xterra_loco.mjlab.assets.dhav1w import DHAV1W_WHEEL_ACTION_SCALE
 from xterra_loco.mjlab.assets.dhav1w import dhav1w_constants as dc
 from xterra_loco.mjlab.terrains import HfDropPlatformTerrainCfg
 from xterra_loco.mjlab.tasks.velocity.mdp import common_fix_rewards as cfr
+from xterra_loco.mjlab.tasks.velocity.mdp import go2_parity_rewards as gpr
+from xterra_loco.mjlab.tasks.velocity.mdp import observations as xo
+from xterra_loco.mjlab.tasks.velocity.mdp import rewards as xr
 from xterra_loco.mjlab.tasks.velocity.mdp import skate_rewards as skr
 from xterra_loco.mjlab.tasks.velocity.mdp import world_frame_rewards as wfr
 from xterra_loco.mjlab.tasks.velocity.mdp.commands import XTerraVelocityCommandCfg
@@ -57,7 +61,7 @@ from xterra_loco.mjlab.tasks.velocity.mdp.disturbances import (
     horizontal_push_impulse,
     wheel_contact_softness,
 )
-from xterra_loco.mjlab.tasks.velocity.mdp.drift_metrics import drift_metrics
+from xterra_loco.mjlab.tasks.velocity.mdp.drift_metrics import drift_metrics, gait_metrics
 from xterra_loco.mjlab.tasks.velocity.mdp.nan_guard import nonfinite_obs_reset, wrap_obs_terms
 from xterra_loco.mjlab.tasks.velocity.mdp.twofold_commands import TwoFoldVelocityCommandCfg
 from xterra_loco.mjlab.tasks.velocity.mdp.twofold_curriculum import (
@@ -235,6 +239,7 @@ def _curriculum(cfg: ManagerBasedRlEnvCfg, g: GaitCfg) -> None:
             params={"command_name": "twist", "max_row_until_unlock": tf.terrain_max_row_until_unlock},
         ),
         "drift": CurriculumTermCfg(func=drift_metrics, params={"command_name": "twist"}),
+        "gait": CurriculumTermCfg(func=gait_metrics, params={"command_name": "twist"}),
     }
 
 
@@ -274,7 +279,24 @@ def _rewards(cfg: ManagerBasedRlEnvCfg, tf: CurriculumCfg, rw: RewardCfg, dr: Dr
     R["straight_yaw_rate"] = T(
         func=skr.straight_yaw_rate, weight=dr.w_straight_yaw,
         params={"command_name": "twist", "sigma": dr.straight_sigma, "tau_s": dr.straight_tau_s,
-                "speed_ratio": dr.straight_speed_ratio, "ramp": dr.straight_ramp},
+                "speed_ratio": dr.straight_speed_ratio, "ramp": dr.straight_ramp,
+                # With the PI hold in the command the shown yaw rate already turns back; without
+                # it the target itself must (else the term punishes getting back on the line).
+                "restore_kp": 0.0 if dr.heading_hold else dr.straight_restore_kp,
+                "restore_limit": dr.straight_restore_limit},
+    )
+    R["world_vel_drift"] = T(
+        func=wfr.world_cross_track_vel_penalty, weight=dr.w_world_vel_drift,
+        params={"command_name": "twist", "dead": dr.vel_drift_dead, "knee": dr.vel_drift_knee,
+                "max_err": dr.vel_drift_max},
+    )
+    R["world_heading_drift"] = T(
+        func=wfr.world_heading_error_penalty, weight=dr.w_world_heading_drift,
+        params={"command_name": "twist", "knee": dr.heading_drift_knee, "max_err": dr.heading_drift_max},
+    )
+    R["world_pos_drift"] = T(
+        func=wfr.world_cross_track_pos_penalty, weight=dr.w_world_pos_drift,
+        params={"command_name": "twist", "sat_m": dr.pos_drift_sat_m},
     )
     R["track_lin_vel_x_lin"].weight = rw.w_track_x_lin
     _swap(cfg, "track_lin_vel_x_lin", cfr.track_lin_vel_x_lin_percmd)
@@ -302,10 +324,11 @@ def _rewards(cfg: ManagerBasedRlEnvCfg, tf: CurriculumCfg, rw: RewardCfg, dr: Dr
         func=skr.segment_position_goal, weight=rw.w_position_goal,
         params={"command_name": "twist", "t_r": rw.goal_window_s, "sigma": rw.goal_sigma_m, "e_max": rw.goal_e_max_m},
     )
-    R["position_progress"] = T(
-        func=skr.position_progress, weight=rw.w_position_progress,
-        params={"command_name": "twist", "clip": rw.position_progress_clip, "e_max": rw.goal_e_max_m},
-    )
+    if rw.w_position_progress != 0.0:
+        R["position_progress"] = T(
+            func=skr.position_progress, weight=rw.w_position_progress,
+            params={"command_name": "twist", "clip": rw.position_progress_clip, "e_max": rw.goal_e_max_m},
+        )
     R["position_stall"] = T(
         func=skr.position_stall, weight=rw.w_stall,
         params={"command_name": "twist", "speed_thr": rw.stall_speed, "dist_thr": rw.stall_dist,
@@ -320,14 +343,32 @@ def _rewards(cfg: ManagerBasedRlEnvCfg, tf: CurriculumCfg, rw: RewardCfg, dr: Dr
     R["coordinated_stroke"] = T(
         func=skr.coordinated_stroke, weight=rw.w_coordinated_stroke,
         params={"sensor_name": _CONTACT, "asset_cfg": axles, "command_name": "twist", "v_max": rw.coord_v_max,
-                "sigma_z": rw.coord_sigma_z, "cmd_ramp": rw.coord_ramp, "body_ramp": rw.coord_body_ramp},
+                "sigma_z": rw.coord_sigma_z, "cmd_ramp": rw.coord_ramp, "body_ramp": rw.coord_body_ramp,
+                "balance_tau_s": rw.gait_ema_tau_s if rw.coord_balance else None},
     )
-    R["stance_leg_push"] = T(
-        func=skr.stance_leg_push, weight=rw.w_stance_push,
-        params={"sensor_name": _CONTACT, "asset_cfg": axles, "wheel_cfg": wheels, "command_name": "twist",
-                "w_lo": rw.push_wheel_speed[0], "w_hi": rw.push_wheel_speed[1], "v_max": rw.push_v_max,
-                "min_cmd": rw.push_min_cmd},
+    R["gait_lr_balance"] = T(
+        func=skr.gait_lr_balance_penalty, weight=rw.w_gait_lr_balance,
+        params={"sensor_name": _CONTACT, "asset_cfg": axles, "command_name": "twist", "tau_s": rw.gait_ema_tau_s,
+                "v_max": rw.coord_v_max, "sigma_z": rw.coord_sigma_z, "min_cmd": rw.gait_balance_min_cmd},
     )
+    R["load_lr_balance"] = T(
+        func=skr.load_lr_balance_penalty, weight=rw.w_load_lr_balance,
+        params={"sensor_name": _CONTACT, "asset_cfg": axles, "command_name": "twist", "tau_s": rw.gait_ema_tau_s,
+                "v_max": rw.coord_v_max, "sigma_z": rw.coord_sigma_z, "min_cmd": rw.gait_balance_min_cmd,
+                "dead": rw.load_balance_dead},
+    )
+    R["air_time_variance"] = T(
+        func=gpr.air_time_variance_penalty, weight=rw.w_air_time_variance,
+        params={"sensor_name": _CONTACT, "command_name": "twist", "command_threshold": rw.gait_balance_min_cmd,
+                "clip_time": rw.air_time_variance_clip_s},
+    )
+    if rw.w_stance_push != 0.0:
+        R["stance_leg_push"] = T(
+            func=skr.stance_leg_push, weight=rw.w_stance_push,
+            params={"sensor_name": _CONTACT, "asset_cfg": axles, "wheel_cfg": wheels, "command_name": "twist",
+                    "w_lo": rw.push_wheel_speed[0], "w_hi": rw.push_wheel_speed[1], "v_max": rw.push_v_max,
+                    "min_cmd": rw.push_min_cmd},
+        )
     R["stride_air_time"] = T(
         func=skr.stride_air_time, weight=rw.w_stride_air,
         params={"sensor_name": _CONTACT, "command_name": "twist", "threshold_s": rw.stride_air_threshold_s,
@@ -342,7 +383,8 @@ def _rewards(cfg: ManagerBasedRlEnvCfg, tf: CurriculumCfg, rw: RewardCfg, dr: Dr
     R["diagonal_stroke"] = T(
         func=skr.diagonal_stroke, weight=rw.w_diagonal_stroke,
         params={"sensor_name": _CONTACT, "command_name": "twist",
-                "gate_lo": rw.diagonal_gate[0], "gate_hi": rw.diagonal_gate[1]},
+                "gate_lo": rw.diagonal_gate[0], "gate_hi": rw.diagonal_gate[1],
+                "max_air_s": rw.diagonal_max_air_s},
     )
     R["wheel_nominal_velocity"] = T(
         func=skr.wheel_nominal_velocity, weight=rw.w_wheel_nominal,
@@ -370,9 +412,13 @@ def _rewards(cfg: ManagerBasedRlEnvCfg, tf: CurriculumCfg, rw: RewardCfg, dr: Dr
                 "asset_cfg": SceneEntityCfg("robot", joint_names=(".*_hip_joint", ".*_thigh_joint"))},
     )
     R["calf_overspeed"] = T(
-        func=skr.joint_speed_over_no_load, weight=rw.w_joint_overspeed,
-        params={"no_load_speed": dc.KNEE_NO_LOAD_SPEED, "frac": rw.overspeed_frac,
+        func=skr.joint_speed_over_no_load, weight=rw.w_calf_overspeed,
+        params={"no_load_speed": dc.KNEE_NO_LOAD_SPEED, "frac": rw.calf_overspeed_frac,
                 "asset_cfg": SceneEntityCfg("robot", joint_names=(".*_calf_joint",))},
+    )
+    R["hip_range"] = T(
+        func=skr.joint_range_soft, weight=rw.w_hip_range,
+        params={"soft": rw.hip_range_soft, "asset_cfg": SceneEntityCfg("robot", joint_names=(".*_hip_joint",))},
     )
     R["stopping_speed"] = T(func=skr.stopping_speed, weight=rw.w_stopping_speed, params={"command_name": "twist"})
     R["alive"] = T(func=envs_mdp.is_alive, weight=rw.w_alive, params={})
@@ -396,14 +442,32 @@ def _rewards(cfg: ManagerBasedRlEnvCfg, tf: CurriculumCfg, rw: RewardCfg, dr: Dr
     _set(cfg, "no_command_motion", max_lin_vel=3.0, max_ang_vel=2.0, max_wheel_vel=45.0)
     _set(cfg, "lin_vel_z", max_vel=1.0)
     _set(cfg, "soft_landing", max_force=500.0)
-    _swap(cfg, "wheel_air_dwell", cfr.wheel_air_dwell_speed_gated, relax=rw.relax_air_dwell,
-          relax_max=rw.air_dwell_agility_relax, vy_ref=rw.agility_vy_ref, stall_relax=rw.stall_relax,
-          stall_relax_hold=rw.stall_relax_hold_s, stall_velocity_threshold=rw.stall_relax_speed, **gate)
-    _swap(cfg, "wheel_contact_cycles", skr.wheel_touchdown_rate_agility, command_name="twist",
-          relax=rw.relax_touchdown, agility_relax=rw.agility_relax_touchdown, **gate, **ag)
-    _swap(cfg, "ground_reaction_force_moving", cfr.grf_when_moving_speed_gated, relax=rw.relax_grf, **gate)
-    _swap(cfg, "joint_pos_penalty", skr.joint_pos_penalty_agility, relax=rw.relax_joint_pos_moving,
-          agility_relax=rw.agility_relax_joint_pos, stand_still_scale=rw.stand_still_scale, **gate, **ag)
+    # gait_v2: nothing charges a wheel for leaving the ground while a move is commanded
+    # (gait_v1 never left rolling; both terms taxed every lift below 3.4 m/s). At a zero
+    # command the wheels must be down and share the load.
+    R.pop("wheel_air_dwell", None)
+    R.pop("wheel_contact_cycles", None)
+    R["stance_contact_when_still"] = T(
+        func=xr.stance_contact_when_still, weight=rw.w_stance_when_still,
+        params={"sensor_name": _CONTACT, "command_name": "twist", "command_threshold": 0.05,
+                "grace": 0.15, "ramp": 0.15},
+    )
+    R["ground_reaction_force_stalled"] = T(
+        func=xr.ground_reaction_force_when_stalled, weight=rw.w_grf_stalled,
+        params={"sensor_name": _CONTACT, "command_name": "twist", "command_threshold": 0.05,
+                "max_deviation": rw.grf_stalled_max_dev},
+    )
+    _swap(cfg, "ground_reaction_force_moving", cfr.grf_when_moving_speed_gated, relax=rw.relax_grf,
+          reference_force=rw.grf_reference_force, **gate)
+    _swap(cfg, "joint_pos_penalty", skr.joint_pos_penalty_moving_scaled, relax=rw.relax_joint_pos_moving,
+          agility_relax=rw.agility_relax_joint_pos, stand_still_scale=rw.stand_still_scale,
+          moving_scale=rw.joint_pos_moving_scale, **gate, **ag)
+    R["wheel_action_saturation"] = T(
+        func=xr.action_saturation_l2_term, weight=rw.w_wheel_saturation,
+        params={"action_term_names": VEL_ACTION_TERMS,
+                "threshold": dc.DHAV1W_WHEEL_VEL_LIMIT / DHAV1W_WHEEL_ACTION_SCALE[".*_wheel_joint"],
+                "max_excess": rw.wheel_saturation_max_excess},
+    )
     for name in ("action_rate", "smoothness", "wheel_action_rate", "wheel_action_smoothness"):
         R[name].weight *= rw.smoothness_scale
     for name, fn in (("action_rate", skr.action_rate_speed_relaxed), ("smoothness", skr.smoothness_speed_relaxed)):
@@ -437,6 +501,25 @@ def _randomisation(cfg: ManagerBasedRlEnvCfg, rb: RobustCfg) -> None:
         )
 
 
+def _heading_obs(cfg: ManagerBasedRlEnvCfg, dr: DriftCfg) -> None:
+    """IMU heading error in the actor's four wheel-angle slots; true line error for the critic."""
+    if not dr.heading_obs:
+        return
+    jp = cfg.observations["actor"].terms["joint_pos"]
+    jp.func = xo.joint_pos_rel_heading_in_wheel_slots
+    jp.params = {**jp.params, "command_name": "twist", "scale": dr.heading_obs_scale,
+                 "max_rad": dr.heading_obs_max_rad}
+    cfg.observations["critic"].terms["held_line_error"] = ObservationTermCfg(
+        func=xo.held_line_error, params={"command_name": "twist"}, clip=(-100.0, 100.0),
+    )
+    # Stage 2: the critic is told the payload (mass, system COM, inertia; 8 values, last term),
+    # so the value of a state no longer has to average over where the load sits.
+    cfg.observations["critic"].terms["payload"] = ObservationTermCfg(
+        func=xo.payload_system_privileged, params={}, clip=(-100.0, 100.0),
+    )
+    wrap_obs_terms(cfg)
+
+
 def _sim(cfg: ManagerBasedRlEnvCfg, sc: SimCfg) -> None:
     """Decimation and physics step, keeping the 50 Hz policy (deploy.yaml records both)."""
     if abs(sc.decimation * sc.sim_dt - 0.02) > 1e-9:
@@ -462,6 +545,7 @@ def dhav1w_gait_env_cfg(play: bool = False, g: GaitCfg | None = None) -> Manager
     _terrain(cfg, g.curriculum, g.robust)
     _curriculum(cfg, g)
     _randomisation(cfg, g.robust)
+    _heading_obs(cfg, g.drift)
     tf = g.curriculum
     cfg.events["push_impulse"].params["force_range"] = (lerp(tf.push_force_lo_range, 0.0), lerp(tf.push_force_hi_range, 0.0))
     cfg.events["foot_friction"].params["ranges"] = (lerp(tf.friction_lo_range, 0.0), lerp(tf.friction_hi_range, 0.0))

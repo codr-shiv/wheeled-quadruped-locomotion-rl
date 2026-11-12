@@ -86,6 +86,14 @@ class TwoFoldVelocityCommand(XTerraVelocityCommand):
         self.hh_psi = z()
         self.hh_integ = z()
         self.hh_corr = z()
+        # True (simulator) counterpart of hh_psi, for rewards and logs only: the yaw at which the
+        # hold last engaged, the heading error against it, and metres off that line.
+        self.hh_active = b()
+        self.hh_yaw0 = z()
+        self.hh_true = z()
+        self.hh_cross = z()
+        self.hh_cross_vel = z()
+        self._hh_fresh = torch.ones(n, dtype=torch.bool, device=d)
         self._stairs_col = self._terrain_column("stairs")
 
     def _terrain_column(self, name: str) -> int | None:
@@ -134,6 +142,10 @@ class TwoFoldVelocityCommand(XTerraVelocityCommand):
         self.hh_psi[env_ids] = 0.0
         self.hh_integ[env_ids] = 0.0
         self.hh_corr[env_ids] = 0.0
+        self.hh_true[env_ids] = 0.0
+        self.hh_cross[env_ids] = 0.0
+        self.hh_cross_vel[env_ids] = 0.0
+        self._hh_fresh[env_ids] = True
         return extras
 
     # -------------------------------------------------------------- resample
@@ -189,6 +201,9 @@ class TwoFoldVelocityCommand(XTerraVelocityCommand):
             mag = 0.3 + 0.7 * torch.rand(k, device=dev)
             t = torch.zeros(k, 3, device=dev)
             t[:, 0] = torch.where(lateral, 0.5 * torch.rand(k, device=dev), 2.0 * torch.rand(k, device=dev))
+            # Stage 2: a share of the yaw targets turn on the spot (the official sweep does).
+            spot = ~lateral & (torch.rand(k, device=dev) < float(getattr(tf, "turn_in_place_frac", 0.0)))
+            t[:, 0] = torch.where(spot, torch.zeros(k, device=dev), t[:, 0])
             t[:, 1] = torch.where(lateral, sign * mag * cap_y, torch.zeros(k, device=dev))
             t[:, 2] = torch.where(lateral, torch.zeros(k, device=dev), sign * mag * cap_yaw)
             tgt[turn] = t
@@ -294,19 +309,55 @@ class TwoFoldVelocityCommand(XTerraVelocityCommand):
         self._pin_pose_at_speed()
 
     def _heading_hold(self, cmd: torch.Tensor, dt: float) -> torch.Tensor:
-        """PI yaw-rate correction from an IMU-only heading estimate (0 when disabled)."""
+        """IMU-only heading estimate, and the PI yaw-rate correction (0 unless ``heading_hold``).
+
+        ``hh_psi`` (what the robot can know) is integrated when either the PI hold or the
+        heading observation is on. ``hh_true`` / ``hh_cross`` are the simulator's heading
+        error and sideways offset against the line the hold engaged on; rewards and logs
+        read them, the actor never does.
+        """
         dc = getattr(self.cfg, "drift", None)
-        if dc is None or not dc.heading_hold:
+        if dc is None or not (dc.heading_hold or getattr(dc, "heading_obs", False)):
             return self.hh_corr
-        w = self.robot.data.root_link_ang_vel_b
+        d = self.robot.data
+        w = d.root_link_ang_vel_b
         noise = float(getattr(self.cfg, "gyro_noise", 0.0))
         if noise > 0.0:
             w = w + (2.0 * torch.rand_like(w) - 1.0) * noise
-        rate = euler_yaw_rate(w, self.robot.data.projected_gravity_b)
+        rate = euler_yaw_rate(w, d.projected_gravity_b)
         active = (cmd[:, 2].abs() < dc.hh_deadband) & (torch.linalg.vector_norm(cmd[:, :2], dim=1) > dc.hh_min_speed)
-        self.hh_psi, self.hh_integ, self.hh_corr = pi_step(
+        self.hh_psi, self.hh_integ, corr = pi_step(
             self.hh_psi, self.hh_integ, rate, active, dc.hh_kp, dc.hh_ki, dc.hh_limit, dt
         )
+        self.hh_corr = corr if dc.heading_hold else torch.zeros_like(corr)
+
+        yaw = d.heading_w
+        engaged = active & ~self._hh_fresh
+        self.hh_yaw0 = torch.where(engaged, self.hh_yaw0, yaw)
+        # Heading-offset practice (gait_v2 stage 2): when the hold engages, a share of robots
+        # is told it is already off its line by up to +-heading_offset_max. The estimate the
+        # actor sees and the true line get the same offset, so the task is to turn back onto
+        # the line. Without it the policy only ever saw errors of a few degrees (3 deg mean)
+        # and spun round once a side payload pushed it past them at speed.
+        frac = float(getattr(dc, "heading_offset_frac", 0.0))
+        if frac > 0.0:
+            rise = active & (~self.hh_active | self._hh_fresh)
+            pick = rise & (torch.rand_like(self.hh_psi) < frac)
+            off = (2.0 * torch.rand_like(self.hh_psi) - 1.0) * float(dc.heading_offset_max)
+            off = torch.where(pick, off, torch.zeros_like(off))
+            self.hh_psi = self.hh_psi + off
+            self.hh_yaw0 = self.hh_yaw0 - off
+        err = yaw - self.hh_yaw0
+        self.hh_true = torch.atan2(torch.sin(err), torch.cos(err))
+        # Sideways world velocity against the commanded direction on the held line.
+        c, s = torch.cos(self.hh_yaw0), torch.sin(self.hh_yaw0)
+        dx, dy = c * cmd[:, 0] - s * cmd[:, 1], s * cmd[:, 0] + c * cmd[:, 1]
+        nrm = torch.sqrt(dx * dx + dy * dy).clamp(min=1e-6)
+        v = d.root_link_lin_vel_w
+        self.hh_cross_vel = torch.where(active, (dx * v[:, 1] - dy * v[:, 0]) / nrm, torch.zeros_like(nrm))
+        self.hh_cross = torch.where(engaged, self.hh_cross + self.hh_cross_vel * dt, torch.zeros_like(nrm))
+        self.hh_active = active
+        self._hh_fresh[:] = False
         return self.hh_corr
 
     def _pin_pose_at_speed(self) -> None:

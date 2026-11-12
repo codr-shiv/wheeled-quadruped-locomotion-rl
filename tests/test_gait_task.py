@@ -56,7 +56,7 @@ class ConfigTest(unittest.TestCase):
     def test_defaults_from_the_playbook(self):
         tf, rb = GAIT.curriculum, GAIT.robust
         self.assertEqual((tf.rho_first, tf.rho_full_before_cap_x, tf.rho_unlock_at, tf.lock_max_decisions),
-                         (True, 2.0, 0.8, 60))
+                         (False, 2.0, 0.8, 60))  # gait_v2: no speed lock
         self.assertEqual((tf.rho_step, tf.terrain_max_row_until_unlock), (0.025, 5))
         self.assertEqual((tf.dash_frac, tf.step_frac, tf.stop_frac, tf.leash_frac), (0.20, 0.15, 0.08, 0.75))
         self.assertTrue(0.12 <= tf.x_up_rel <= 0.14)
@@ -78,6 +78,46 @@ class ConfigTest(unittest.TestCase):
         self.assertEqual(R["track_ang_vel_z_lin"].func.__name__, "track_ang_vel_z_lin_gated")
         for gone in ("heading_hold", "straight_line_bias", "landing_window", "stance_balance", "thigh_stroke"):
             self.assertNotIn(gone, R)  # did not help (PB 6.2, run 21, run 10)
+
+    def test_gait_v2_rewards(self):
+        R = built().rewards
+        for gone in ("wheel_air_dwell", "wheel_contact_cycles", "stance_leg_push", "position_progress"):
+            self.assertNotIn(gone, R)  # nothing charges a wheel lift while moving
+        for name in ("gait_lr_balance", "air_time_variance", "world_vel_drift", "world_heading_drift",
+                     "world_pos_drift", "stance_contact_when_still", "ground_reaction_force_stalled",
+                     "wheel_action_saturation"):
+            self.assertIn(name, R)
+            self.assertLess(R[name].weight, 0.0)
+        self.assertEqual(R["wheel_action_saturation"].params["threshold"], 9.0)  # 45 rad/s / scale 5
+        # Stage 2
+        for name in ("load_lr_balance", "hip_range"):
+            self.assertIn(name, R)
+            self.assertLess(R[name].weight, 0.0)
+        self.assertEqual(R["self_collision"].weight, -10.0)
+        self.assertEqual(R["hip_range"].params["soft"], 0.45)
+        self.assertEqual((R["calf_overspeed"].weight, R["calf_overspeed"].params["frac"]), (-2.0, 0.9))
+        self.assertEqual(R["hip_thigh_overspeed"].params["frac"], 0.9)
+        self.assertEqual(R["world_heading_drift"].params["knee"], 0.02)
+        self.assertEqual(list(built().observations["critic"].terms)[-1], "payload")
+        self.assertEqual(R["ground_reaction_force_moving"].params["reference_force"], 170.0)
+        self.assertEqual(R["joint_pos_penalty"].params["moving_scale"], 0.25)
+        self.assertEqual(R["joint_pos_penalty"].params["stand_still_scale"], 15.0)
+        self.assertEqual(R["coordinated_stroke"].params["balance_tau_s"], 0.8)
+        self.assertEqual(tuple(R["coordinated_stroke"].params["cmd_ramp"]), (1.8, 2.8))
+        self.assertEqual(R["diagonal_stroke"].params["max_air_s"], 0.35)
+        self.assertEqual(R["straight_yaw_rate"].params["restore_kp"], 1.5)  # the heading hold is off
+        self.assertLess(GAIT.reward.coord_ramp[0], 3.27)  # gait_v1 rolled at 3.27 m/s and never reached 3.4
+
+    def test_heading_observation_keeps_the_contract(self):
+        c = built()
+        self.assertFalse(GAIT.drift.heading_hold)
+        jp = c.observations["actor"].terms["joint_pos"]
+        self.assertEqual(jp.func.__wrapped__.__name__, "joint_pos_rel_heading_in_wheel_slots")
+        self.assertEqual(c.observations["actor"].history_length, 6)
+        self.assertEqual(list(c.observations["actor"].terms), ["command", "base_ang_vel", "projected_gravity",
+                                                               "joint_pos", "joint_vel", "actions", "pose_commands"])
+        self.assertIn("held_line_error", c.observations["critic"].terms)
+        self.assertIn("gait", c.curriculum)
 
     def test_terrain_stairs_share_and_gate_exclusion(self):
         c = built()
@@ -113,9 +153,9 @@ class ConfigTest(unittest.TestCase):
 
     def test_ppo(self):
         rl = dhav1w_gait_ppo_runner_cfg()
-        self.assertEqual(rl.algorithm.entropy_coef, 0.005)
+        self.assertEqual(rl.algorithm.entropy_coef, 0.0025)  # stage 2: the action std was climbing
         self.assertEqual(rl.experiment_name, "mjlab/dhav1w")
-        self.assertEqual(rl.actor.distribution_cfg["std_range"][1], 2.0)
+        self.assertEqual(rl.actor.distribution_cfg["std_range"][1], 1.5)
         self.assertEqual(tuple(rl.actor.hidden_dims), (512, 256, 128))
         self.assertTrue(rl.algorithm.symmetry_cfg["use_data_augmentation"])
         self.assertIsNone(dhav1w_gait_ppo_runner_cfg(symmetry=False).algorithm.symmetry_cfg)
@@ -252,7 +292,7 @@ class CommandLaneTest(unittest.TestCase):
 
     def test_heading_hold_in_the_loop_matches_the_wrapper(self):
         """The training correction equals what HeadingHold adds at deploy for the same IMU data."""
-        dc = replace(DriftCfg(), heading_hold=True)
+        dc = replace(DriftCfg(), heading_hold=True, heading_offset_frac=0.0)
         term, env, data = self._term()
         term.cfg.drift, term.cfg.gyro_noise = dc, 0.0
         ids = torch.arange(term.num_envs)
@@ -280,6 +320,105 @@ class CommandLaneTest(unittest.TestCase):
         term.accel_yaw[:] = 100.0
         term._update_command()
         self.assertTrue(torch.allclose(term.hh_corr, torch.zeros(term.num_envs)))
+
+    def test_heading_observation_matches_the_wrapper(self):
+        from types import SimpleNamespace
+
+        """HeadingObs writes into the wheel slots what the training observation puts there."""
+        from xterra_loco.mjlab.rl.heading_hold import HeadingObs
+        from xterra_loco.mjlab.tasks.velocity.mdp import observations as xo
+
+        dc = replace(DriftCfg(), heading_offset_frac=0.0)  # deploy: no offset practice
+        self.assertTrue(dc.heading_obs)
+        term, env, data = self._term()
+        term.cfg.drift, term.cfg.gyro_noise = dc, 0.0
+        n = term.num_envs
+        term.reset(torch.arange(n))
+        term.target[:] = torch.tensor([3.0, 0.0, 0.0])
+        term.cmd[:] = torch.tensor([3.0, 0.0, 0.0])
+        term.yaw_delay[:] = 0.0
+        term.is_standing_env[:] = False
+        data.joint_pos = torch.zeros(n, 16)
+        data.default_joint_pos = torch.zeros(n, 16)
+        env.scene.robot.joint_names = [f"{l}_{j}_joint" for l in ("FL", "FR", "RL", "RR") for j in ("hip", "thigh", "calf", "wheel")]
+        term._pose_term = False
+        env.command_manager.get_term = lambda name: term
+        asset = SimpleNamespace(name="robot", joint_ids=slice(None))
+        wrap = torch.jit.script(HeadingObs(torch.nn.Identity(), scale=dc.heading_obs_scale, max_rad=dc.heading_obs_max_rad,
+                                           wz_deadband=dc.hh_deadband, min_speed=dc.hh_min_speed))
+        x = torch.zeros(n, 360)
+        x[:, 0:18] = torch.tensor([3.0, 0.0, 0.0]).repeat(6)
+        x[:, 36:54] = torch.tensor([0.0, 0.0, -1.0]).repeat(6)
+        hist = []
+        for k in range(60):
+            data.root_link_ang_vel_b[:, 2] = -0.04 - 0.001 * k  # drifting right, faster and faster
+            x[:, 18:36] = torch.cat((x[:, 21:36], 0.25 * data.root_link_ang_vel_b), dim=1)  # roll the gyro frames
+            if k == 0:
+                x[:, 18:36] = (0.25 * data.root_link_ang_vel_b).repeat(1, 6)  # back-filled: the wrapper resets
+            term._update_command()
+            hist.append(xo.joint_pos_rel_heading_in_wheel_slots(env, asset, scale=dc.heading_obs_scale,
+                                                                 max_rad=dc.heading_obs_max_rad))
+            y = wrap(x)
+        self.assertTrue(torch.equal(term.vel_command_b, term.cmd))  # the command is not touched
+        newest = hist[-1]
+        self.assertTrue(bool((newest[:, 3] < -0.1).all()))  # psi < 0 (turned right), x 5
+        self.assertTrue(torch.equal(newest[:, [3, 11]], -newest[:, [7, 15]]))  # + left, - right
+        self.assertEqual(float(newest[:, [0, 1, 2, 4, 5, 6]].abs().max()), 0.0)
+        for j in range(6):  # all six frames of the joint-position term, oldest first
+            self.assertTrue(torch.allclose(y[:, 54 + 16 * j:70 + 16 * j], hist[-6 + j], atol=1e-5))
+        other = torch.ones(360, dtype=torch.bool)
+        for j in range(6):
+            other[[54 + 16 * j + c for c in (3, 7, 11, 15)]] = False
+        self.assertTrue(torch.equal(y[:, other], x[:, other]))  # nothing else is changed
+        # Mirror: swapping left and right wheel slots flips the sign of the heading error.
+        m = sym.mirror_actor_obs(y)
+        self.assertTrue(torch.allclose(m[:, 54 + 3], -y[:, 54 + 3]))
+        # True heading error and sideways offset follow the simulator, not the IMU.
+        data.heading_w[:] = 0.2
+        data.root_link_lin_vel_w[:, 1] = 0.5
+        term._update_command()
+        self.assertTrue(torch.allclose(term.hh_true, torch.full((n,), 0.2)))
+        self.assertTrue(torch.allclose(term.hh_cross, torch.full((n,), 0.5 * 0.02), atol=1e-6))
+        term.target[:, 2] = 0.5  # the driver turns: estimate and line reset
+        term.accel_yaw[:] = 100.0
+        term._update_command()
+        self.assertEqual(float(term.hh_psi.abs().max()), 0.0)
+        self.assertEqual(float(term.hh_true.abs().max()), 0.0)
+        self.assertEqual(float(term.hh_cross.abs().max()), 0.0)
+
+    def test_heading_offset_practice(self):
+        """Stage 2: a share of robots starts off its line; estimate and true line move together."""
+        dc = replace(DriftCfg(), heading_offset_frac=0.5, heading_offset_max=0.35)
+        term, env, data = self._term()
+        term.cfg.drift, term.cfg.gyro_noise = dc, 0.0
+        n = term.num_envs
+        term.reset(torch.arange(n))
+        term.target[:] = torch.tensor([3.0, 0.0, 0.0])
+        term.cmd[:] = torch.tensor([3.0, 0.0, 0.0])
+        term.yaw_delay[:] = 0.0
+        term.is_standing_env[:] = False
+        data.heading_w[:] = 0.4
+        term._update_command()
+        off = term.hh_psi.clone()
+        picked = off.abs() > 1e-6
+        self.assertTrue(0.35 < float(picked.float().mean()) < 0.65)
+        self.assertLessEqual(float(off.abs().max()), 0.35)
+        self.assertTrue(torch.allclose(term.hh_true, off, atol=1e-6))  # what the actor sees is the true error
+        self.assertTrue(torch.allclose(term.hh_yaw0, 0.4 - off, atol=1e-6))  # the line to turn back onto
+        term._update_command()  # no new offset while the hold stays engaged
+        self.assertTrue(torch.allclose(term.hh_psi, off, atol=1e-6))
+        # The robot turns onto the line: both errors go to zero together.
+        data.heading_w[:] = term.hh_yaw0
+        term._update_command()
+        self.assertLess(float(term.hh_true.abs().max()), 1e-5)
+
+    def test_turn_lane_has_in_place_turns(self):
+        term, env, data = self._term(turn_frac=1.0, turn_in_place_frac=0.5, skate_frac=0.0)
+        env._xt_speed_twofold = {"speed_unlocked": True}
+        term.reset(torch.arange(term.num_envs))
+        yaw = (term.target[:, 2] != 0.0) & (term.target[:, 1] == 0.0)
+        spot = yaw & (term.target[:, 0] == 0.0)
+        self.assertTrue(0.3 < float(spot.sum()) / float(yaw.sum()) < 0.7)
 
     def test_heading_hold_off_without_drift_cfg(self):
         term, env, data = self._term()

@@ -61,14 +61,27 @@ def make_env(n=2, dt=0.02):
 class RobustFirstTest(unittest.TestCase):
     def test_default_ties_rho_to_speed(self):
         from xterra_loco.mjlab.tasks.velocity.config.dhav1w.gait_cfg import CurriculumCfg as TwoFoldCurriculumCfg
-        tf = TwoFoldCurriculumCfg(rho_first=False)
+        tf = TwoFoldCurriculumCfg(rho_first=False, rho_min_cap_x=2.0, rho_full_cap_x=3.4)
         self.assertEqual(rho_ceiling(tf, 1.0), 0.0)
         self.assertAlmostEqual(rho_ceiling(tf, 2.7), 0.5)
         self.assertTrue(speed_unlocked(tf, 3.0, 0.0))
 
+    def test_no_lock_is_unlocked_from_the_start(self):
+        """gait_v2: with rho_first off the state starts unlocked (skate lane, terrain rows past 5)."""
+        from xterra_loco.mjlab.tasks.velocity.config.dhav1w.gait_cfg import CurriculumCfg as TwoFoldCurriculumCfg
+        from xterra_loco.mjlab.tasks.velocity.mdp.twofold_curriculum import _new_state
+
+        self.assertTrue(_new_state(TwoFoldCurriculumCfg(rho_first=False))["speed_unlocked"])
+        self.assertFalse(_new_state(TwoFoldCurriculumCfg(rho_first=True))["speed_unlocked"])
+        tf = TwoFoldCurriculumCfg()  # the gait_v2 defaults
+        self.assertFalse(tf.rho_first)
+        self.assertEqual(rho_ceiling(tf, tf.x_start), 0.0)
+        self.assertAlmostEqual(rho_ceiling(tf, 3.5), 0.5)
+        self.assertEqual(rho_ceiling(tf, 5.5), 1.0)
+
     def test_robust_first(self):
         from xterra_loco.mjlab.tasks.velocity.config.dhav1w.gait_cfg import CurriculumCfg as TwoFoldCurriculumCfg
-        tf = TwoFoldCurriculumCfg(rho_first=True, rho_full_before_cap_x=2.0, rho_unlock_at=1.0, lock_max_decisions=0)
+        tf = TwoFoldCurriculumCfg(rho_first=True, x_step=0.2, rho_full_before_cap_x=2.0, rho_unlock_at=1.0, lock_max_decisions=0)
         self.assertEqual(rho_ceiling(tf, 1.0), 1.0)
         self.assertTrue(speed_unlocked(tf, 1.8, 0.0))  # may still step up to 2.0
         self.assertFalse(speed_unlocked(tf, 1.0 + 5 * 0.2, 0.5))  # float 1.9999999: no step to 2.2
@@ -83,7 +96,7 @@ class RobustFirstTest(unittest.TestCase):
 class AntiStallTest(unittest.TestCase):
     def cfg(self):
         from xterra_loco.mjlab.tasks.velocity.config.dhav1w.gait_cfg import CurriculumCfg as TwoFoldCurriculumCfg
-        return TwoFoldCurriculumCfg(rho_first=True, rho_full_before_cap_x=2.0,
+        return TwoFoldCurriculumCfg(rho_first=True, x_step=0.2, rho_full_before_cap_x=2.0,
                                     rho_unlock_at=0.8, lock_max_decisions=60)
 
     def test_unlock_at_rho_08(self):
@@ -301,6 +314,7 @@ def make_command(n=512, cap=(4.0, 0.5, 1.0), **tf_kw):
         root_link_ang_vel_b=torch.zeros(n, 3),
         heading_w=torch.zeros(n),
         root_link_pos_w=torch.zeros(n, 3),
+        root_link_lin_vel_w=torch.zeros(n, 3),
     )
     env = SimpleNamespace(num_envs=n, device="cpu", step_dt=0.02, command_manager=_StubCmdMgr(n))
     env.scene = _Env(robot=SimpleNamespace(data=data))
@@ -456,3 +470,91 @@ class NanGuardTest(unittest.TestCase):
         self.assertEqual(nonfinite_obs_reset(env).tolist(), [False, True, True])
         self.assertEqual(nonfinite_obs_reset(env).tolist(), [False, False, False])  # cleared
         self.assertEqual(env._xt_nonfinite_counts["critic/x"], 2)
+
+
+class Stage3CapTest(unittest.TestCase):
+    """Stage 3: the forward cap steps back when the top band is far short, and can be reset."""
+
+    def test_gate_settings(self):
+        from xterra_loco.mjlab.tasks.velocity.config.dhav1w.gait_cfg import GAIT
+
+        tf = GAIT.curriculum
+        self.assertEqual((tf.x_down_rel, tf.x_passes_to_expand, tf.x_up_rel), (0.25, 3, 0.14))
+
+    def test_band_15_to_20_percent_short_holds_and_26_retreats(self):
+        from xterra_loco.mjlab.tasks.velocity.config.dhav1w.gait_cfg import GAIT
+
+        tf = GAIT.curriculum
+        kw = dict(start=tf.x_start, limit=tf.x_limit, step=tf.x_step, passes_needed=tf.x_passes_to_expand,
+                  min_cnt=10, up_rel=tf.x_up_rel, up_abs=tf.x_up_abs, down_rel=tf.x_down_rel, down_abs=tf.x_down_abs)
+        for short, want in ((0.16, "hold"), (0.20, "hold"), (0.26, "retreat")):  # gait_v2b sat at 15-20 %
+            cap, _, st = decide_axis(5.5, streak=0, err_sum=short * 5.05 * 100, tgt_sum=5.05 * 100, cnt=100, **kw)
+            self.assertEqual(st, want)
+            self.assertEqual(cap, 5.25 if want == "retreat" else 5.5)
+        cap, streak = 5.0, 0
+        for want in ("pass", "pass", "expand"):  # three passes, not two
+            cap, streak, st = decide_axis(cap, streak=streak, err_sum=0.12 * 460, tgt_sum=460, cnt=100, **kw)
+            self.assertEqual(st, want)
+        self.assertEqual(cap, 5.25)
+
+    def test_reset_state_lowers_cap_and_rho_and_clears_the_gate(self):
+        import sys
+        from pathlib import Path
+
+        sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
+        from set_curriculum import reset_state
+        from xterra_loco.mjlab.tasks.velocity.config.dhav1w.gait_cfg import GAIT
+
+        st = {"cap_x": 5.5, "cap_y": 0.5, "cap_yaw": 0.5, "rho": 1.0, "speed_unlocked": True, "streak_x": 1,
+              "streak_y": 2, "streak_yaw": 0, "sums": {"hi_err": 9.0, "hi_cnt": 3.0}, "eps_hi": 97.0, "falls_hi": 7.0}
+        new = reset_state(st, 4.75, GAIT.curriculum)
+        self.assertEqual(new["cap_x"], 4.75)
+        self.assertAlmostEqual(new["rho"], rho_ceiling(GAIT.curriculum, 4.75))
+        self.assertAlmostEqual(new["rho"], 0.8125)
+        self.assertEqual((new["streak_x"], new["streak_y"], new["eps_hi"], new["falls_hi"]), (0, 0, 0.0, 0.0))
+        self.assertEqual(new["sums"], {"hi_err": 0.0, "hi_cnt": 0.0})
+        self.assertEqual((new["cap_y"], new["speed_unlocked"]), (0.5, True))
+        self.assertEqual(st["cap_x"], 5.5)  # the input is not modified
+        self.assertEqual(reset_state({**st, "rho": 0.5}, 4.75, GAIT.curriculum)["rho"], 0.5)  # never raised
+
+
+class Stage4CeilingTest(unittest.TestCase):
+    """Stage 4: the forward cap may lead the speed measured in MuJoCo by one step at most."""
+
+    def test_ceiling_from_measured_speed(self):
+        from xterra_loco.mjlab.tasks.velocity.config.dhav1w.gait_cfg import GAIT
+        from xterra_loco.mjlab.tasks.velocity.mdp.twofold_curriculum import ceiling_from_speed
+
+        tf = GAIT.curriculum
+        self.assertEqual((tf.x_cap_ceiling, tf.x_cap_lead), (5.0, 0.25))
+        for top, want in ((4.59, 4.75), (4.74, 5.0), (4.77, 5.0), (4.87, 5.0), (4.88, 5.25), (5.04, 5.25), (0.2, 1.5), (9.0, 7.5)):
+            self.assertAlmostEqual(ceiling_from_speed(tf, top), want)
+
+    def test_file_overrides_config_and_bad_file_falls_back(self):
+        import os
+        import tempfile
+
+        from xterra_loco.mjlab.tasks.velocity.config.dhav1w.gait_cfg import GAIT
+        from xterra_loco.mjlab.tasks.velocity.mdp.twofold_curriculum import cap_ceiling
+
+        tf = GAIT.curriculum
+        with tempfile.TemporaryDirectory() as d:
+            p = os.path.join(d, "cap_ceiling")
+            self.assertEqual(cap_ceiling(tf, p), 5.0)  # no file yet
+            for text, want in (("5.25\n", 5.25), ("junk", 5.0), ("", 5.0), ("99", tf.x_limit), ("0.1", tf.x_start)):
+                with open(p, "w") as f:
+                    f.write(text)
+                self.assertEqual(cap_ceiling(tf, p), want)
+
+    def test_cap_cannot_pass_the_ceiling_and_comes_down_to_it(self):
+        from xterra_loco.mjlab.tasks.velocity.config.dhav1w.gait_cfg import GAIT
+
+        tf = GAIT.curriculum
+        kw = dict(start=tf.x_start, step=tf.x_step, passes_needed=tf.x_passes_to_expand, min_cnt=10,
+                  up_rel=tf.x_up_rel, up_abs=tf.x_up_abs, down_rel=tf.x_down_rel, down_abs=tf.x_down_abs)
+        cap, streak = 4.75, 0
+        for _ in range(12):  # 10 % error, the gait_v2c numbers that took the cap to 5.75
+            cap, streak, _s = decide_axis(min(cap, 5.0), limit=5.0, streak=streak, err_sum=0.10 * 440, tgt_sum=440, cnt=100, **kw)
+        self.assertEqual(cap, 5.0)
+        cap, _, _s = decide_axis(min(5.75, 5.0), limit=5.0, streak=0, err_sum=0.16 * 500, tgt_sum=500, cnt=100, **kw)
+        self.assertEqual(cap, 5.0)  # a cap above a lowered ceiling is brought down

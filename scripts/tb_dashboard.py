@@ -4,7 +4,7 @@
     python scripts/tb_dashboard.py <logdir>
     tensorboard --logdir <logdir>        # then open the CUSTOM SCALARS tab
 
-Four sections: speed achieved, falls, terrain difficulty, drift angle. Checks/* come from
+Six charts only: speed, reward, drift, falls, four-leg contact share, self-collision. Everything else stays under SCALARS. Checks/* come from
 the MuJoCo checks every 100 iterations (scripts/overnight_check.py); the rest from
 training. <logdir> is the folder you point TensorBoard at (a run folder, or a folder of
 runs). The layout is written to <logdir>/_dashboard/ and does not touch the
@@ -19,34 +19,20 @@ from pathlib import Path
 from torch.utils.tensorboard import SummaryWriter
 
 LAYOUT = {
-    "1. Speed achieved": {
-        "Measured top speed and cruise at 0 / 10 kg (MuJoCo, every 100 it) vs commanded cap (m/s)": [
-            "Multiline", [r"Checks/top_speed$", r"Checks/cruise_0kg$", r"Checks/cruise_10kg$",
+    "gait run: the six that matter": {
+        "1. Speed: measured top speed, speed along the straight line at 0 / 10 kg, and the commanded cap (m/s)": [
+            "Multiline", [r"Checks/top_speed$", r"Checks/along_speed_0kg$", r"Checks/along_speed_10kg$",
                           r"Curriculum/twofold/cap_x$"]],
-        "Speed lock: robustness rho and unlock (cap held at 2 m/s until rho 0.8)": [
-            "Multiline", [r"Curriculum/twofold/rho$", r"Curriculum/twofold/speed_unlocked$"]],
-    },
-    "2. Falls": {
-        "Training: fall terminations and top-band fall fraction": [
-            "Multiline", [r"Episode_Termination/fell_over$", r"Curriculum/twofold/hi_falls$"]],
-        "MuJoCo checks: falls and self-collision runs (any one costs the leaderboard)": [
-            "Multiline", [r"Checks/.*falls$", r"Checks/battery_self_collision$"]],
-    },
-    "3. Terrain difficulty": {
-        "Terrain row, mean and max (higher = harder; held at row 5 until the speed unlock)": [
-            "Multiline", [r"Curriculum/terrain_levels/mean$", r"Curriculum/terrain_levels/max$"]],
-        "Terrain row per terrain type": [
-            "Multiline", [r"Curriculum/terrain_levels/(?!mean$|max$).*"]],
-    },
-    "4. Drift angle": {
-        "Training: angle between measured and desired velocity direction, straight commands (deg; signed + = left)": [
-            "Multiline", [r"Curriculum/drift/vel_angle_deg$", r"Curriculum/drift/vel_angle_signed_deg$"]],
-        "Training: heading off the desired heading, IMU estimate (deg)": [
-            "Multiline", [r"Curriculum/drift/hh_heading_deg$"]],
-        "MuJoCo drift check: course angle over 100 m, worst per speed (deg; 5 m = 2.9 deg)": [
-            "Multiline", [r"Checks/drift_net_.*_course_deg$"]],
-        "MuJoCo drift check: heading after 100 m, worst per speed (deg; pass 5)": [
-            "Multiline", [r"Checks/drift_net_.*_heading_deg$"]],
+        "2. Reward (training mean)": ["Multiline", [r"Train/mean_reward$"]],
+        "3. Drift: heading after 100 m at 2 / 4 / 7 m/s, worst payload case, official physics step (deg; pass 5)": [
+            "Multiline", [r"Checks/drift_hh_official_.*_heading_deg$"]],
+        "4. Falls: top-speed fall share in training, falls in the MuJoCo checks": [
+            "Multiline", [r"Curriculum/twofold/hi_falls$", r"Checks/suite_falls$", r"Checks/battery_falls$",
+                          r"Checks/official_falls$"]],
+        "6. Self-collision runs: battery and turning test (must be 0 for the leaderboard)": [
+            "Multiline", [r"Checks/battery_self_collision$", r"Checks/turn_self_collision$"]],
+        "5. Four legs: ground-contact share per leg (equal = shared work)": [
+            "Multiline", [r"Curriculum/gait/stance_(FL|FR|RL|RR)$"]],
     },
 }
 
@@ -57,6 +43,8 @@ def main() -> int:
         return 2
     out = Path(sys.argv[1]) / "_dashboard"
     out.mkdir(parents=True, exist_ok=True)
+    for f in out.glob("events.out.tfevents.*"):  # one layout only: drop the previous one
+        f.unlink()
     w = SummaryWriter(str(out))
     w.add_custom_scalars(LAYOUT)
     w.close()

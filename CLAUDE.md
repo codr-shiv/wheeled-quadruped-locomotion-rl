@@ -31,6 +31,7 @@ PYTHONPATH=. $PY -m unittest tests.test_heading_hold.<TestClass>.<test_method>  
 ```
 
 - Run 23 task: `xTerra-Mjlab-Velocity-HighSpeed-Dhav1w-TwoFold-Gait`, every value in `config/dhav1w/gait_cfg.py`. Train it with `RUN=<name> STAGES="A:1000 B:5000" PY=$PY scripts/train_gait.sh` (resumable; rerun the same command after a crash; status in `analysis/checks/<run>/train.status`; checks run alongside and report to `analysis/checks/<run>/report.md`). Logs go to `logs/him_rsl_rl/mjlab/dhav1w/gait/`. Training runs on this PC.
+- gait_v2 (see `GAIT_V2_LOG.md`): the actor reads an IMU heading error from the four wheel-angle slots of its joint-position term (still 360-d). Only the wrapped export fills them: `$PY scripts/export_final.py <ckpt> --heading-obs --lin-vel-x-max <m/s>`; the checks measure that export (`analysis/checks/<run>/<N>/hh/`).
 - Resume a run with `--resume` (keeps optimizer, iteration and curriculum); `--warm_start <ckpt>` copies weights only. The last checkpoint of a run is N−1, so use `MAX_ITER=N+1` to get `model_N.pt`.
 - Runs land in `logs/him_rsl_rl/<experiment>/<run>/` with `params/deploy.yaml`; `logs/` and `analysis/` are git-ignored and shared by all branches in this folder.
 - GPU is one 16 GB RTX A4000: `NUM_ENVS=4096`.

@@ -126,6 +126,10 @@ def main() -> int:
     ap.add_argument("--heading-hold", action="store_true",
                     help="wrap the actor in HeadingHold (xterra_loco/mjlab/rl/heading_hold.py): "
                          "a heading loop on the yaw-rate command while no turn is commanded")
+    ap.add_argument("--heading-obs", action="store_true",
+                    help="wrap the actor in HeadingObs (xterra_loco/mjlab/rl/heading_hold.py): writes the "
+                         "IMU heading error the gait_v2 actor trained with into the four wheel-angle "
+                         "slots of the unchanged 360-d observation")
     ap.add_argument("--keep-deploy-range", action="store_true",
                     help="copy deploy.yaml's twist_command unchanged")
     a = ap.parse_args()
@@ -162,11 +166,22 @@ def main() -> int:
                           wz_deadband=dc.hh_deadband, min_speed=dc.hh_min_speed).eval()
         print("[INFO] heading hold on (stateful: resets on a back-filled history or reset())")
 
+    if a.heading_obs:
+        if a.heading_hold:
+            raise SystemExit("[ERROR] --heading-obs and --heading-hold are alternatives")
+        from xterra_loco.mjlab.rl.heading_hold import HeadingObs
+        from xterra_loco.mjlab.tasks.velocity.config.dhav1w.gait_cfg import GAIT
+
+        dc = GAIT.drift  # the same scale, clamp and engage rule as the training observation
+        net = HeadingObs(net, scale=dc.heading_obs_scale, max_rad=dc.heading_obs_max_rad,
+                         wz_deadband=dc.hh_deadband, min_speed=dc.hh_min_speed).eval()
+        print("[INFO] heading observation on (stateful: resets on a back-filled history or reset())")
+
     ts = torch.jit.script(net)
     obs = torch.randn(4, dims[0])
     with torch.inference_mode():
         err = (ts(obs) - net(obs)).abs().max().item()
-    if a.heading_hold:
+    if a.heading_hold or a.heading_obs:
         ts.reset()
         net.reset()
     if err > 1e-6:
@@ -197,7 +212,7 @@ def main() -> int:
             print(f"[WARN] no {name} found next to the checkpoint -- "
                   "we need it to replay your policy")
     deploy = a.out.parent / "deploy.yaml"
-    if (a.lin_vel_x_max is not None or a.heading_hold) and deploy.exists():
+    if (a.lin_vel_x_max is not None or a.heading_hold or a.heading_obs) and deploy.exists():
         import yaml
         d = yaml.safe_load(deploy.read_text())
         if a.lin_vel_x_max is not None:
@@ -212,6 +227,16 @@ def main() -> int:
                 "kind": "heading_hold",
                 "detail": "PI heading loop on the yaw-rate command while no turn is commanded "
                           "(xterra_loco/mjlab/rl/heading_hold.py); IMU data only",
+                "reset": "automatic on a back-filled observation history (episode start), "
+                         "or call reset() on the TorchScript module",
+            }
+        if a.heading_obs:
+            d["policy_state"] = {
+                "stateful": True,
+                "kind": "heading_obs",
+                "detail": "IMU-only heading error (gyro + gravity, integrated while no turn is commanded) "
+                          "written into the four zero wheel-angle slots of the 360-d observation before "
+                          "the stock MLP (xterra_loco/mjlab/rl/heading_hold.py: HeadingObs)",
                 "reset": "automatic on a back-filled observation history (episode start), "
                          "or call reset() on the TorchScript module",
             }

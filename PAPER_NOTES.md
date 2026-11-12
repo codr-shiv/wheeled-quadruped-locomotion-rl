@@ -26,6 +26,7 @@ Measured facts the notes refer to (`CONTEXT.md` section 5):
 | 7 | MUJICA: multi-skill blind control, Unitree Go2-W (arXiv 2605.13058) | <mark>**Best match for the estimator: same 6-frame history as ours**</mark>. Motor-limit constraint matters for the real run. Not a speed paper; its skill switching is not allowed |
 | 8 | Control of wheeled-legged quadrupeds using deep RL, ETH (Springer, CLAWAR 2022) | Abstract only (paywalled). One policy that drives and walks; nothing concrete to take until the full text is read |
 | 9 | Hybrid motion control for a wheeled quadruped, Pegasus (IEEE CASE 2025) | Not RL (model-predictive control) at 0.1–0.2 m/s with a driver-set mode; nothing to implement, one supporting point on cost of transport |
+| 10 | Search for ways to raise thigh use (Tao et al. arXiv 2609.13289, kickstarting arXiv 1803.03835, APEX arXiv 2505.10022, Rapid Locomotion arXiv 2205.02824) | Commands must stay within reach of the robot: our cap had run 0.7-1.0 m/s ahead. Teacher and action-prior methods tested in MuJoCo and rejected |
 
 **Highest-value items so far**
 
@@ -601,3 +602,50 @@ Suggested order: finish run 23 on 6 frames; then one separate run with 15 frames
 ### Test plan
 
 - Nothing to test from this paper beyond the low-speed leg check above.
+
+---
+
+## 10. Search for ways to raise thigh use (stage 3 of `gait_v2`)
+
+Not a paper sent for review: a search done on 12 Nov 2026 when `gait_v2b` stopped gaining speed near 4.8 m/s. Measurements are in `GAIT_V2_LOG.md` section 5.
+
+- **Links:**
+    - Tao et al., "Extending the Speed Limit of Quadrupedal Locomotion via Refined Actuator Modeling and Adaptive Command Scheduling": <https://arxiv.org/abs/2609.13289>
+    - Schmitt et al., "Kickstarting Deep Reinforcement Learning": <https://arxiv.org/abs/1803.03835>
+    - APEX, action priors that fade out: <https://arxiv.org/abs/2505.10022>
+    - Margolis et al., "Rapid Locomotion via Reinforcement Learning": <https://arxiv.org/abs/2205.02824>
+    - Bellegarda and Nguyen, "Robust High-speed Running for Quadruped Robots via Deep RL": <https://arxiv.org/abs/2103.06484>
+- **Source read:** the Tao et al. HTML page in full; the others from abstracts and search summaries only.
+
+### What they say
+
+- **Tao et al. (13.2 m/s treadmill, 11.65 m/s outdoors, 36.5 kg robot):**
+    - The next command is drawn within 1 m/s of the robot's current speed. Ablation in simulation: 12.4 m/s with it, 11.0 m/s with uniform sampling; a fixed acceleration schedule collapsed.
+    - Two stages: commands to 6 m/s first, then to 12 m/s with stronger posture terms (orientation -5 -> -100, base height -10 -> -20, roll and pitch rate -0.02 -> -0.5).
+    - Top speed is set by the hip (thigh) actuators, the hind legs most. No stride length, duty factor or gait numbers are given.
+    - Too much randomisation is named as a limit on the ceiling; no measurement.
+- **Rapid Locomotion:** if most commanded tasks are out of reach, the agent collects little reward and training stalls; its curriculum only widens the command range where tracking is good.
+- **Kickstarting and APEX:** a teacher's actions, or a prior added to the actions, guide early learning and fade out.
+
+### Rule check
+
+| Idea | Allowed? | Why |
+|---|---|---|
+| Commands within reach of the robot | Already there in part | The leash (75 % of robots, 1 m/s). The cap-pinned lane (35 %) had run ahead of the robot |
+| Teacher term from our 5.9 m/s policy | Yes | Training-side only; the actor stays 360-in, 16-out |
+| Action prior added to the policy output | Yes in training | Must be zero by the end, since the submission is the policy alone |
+| Foot positions as actions (Bellegarda) | **No** | Changes what the 16 outputs mean |
+
+### Useful for us
+
+1. **Keep the cap at what the robot can track.** In `gait_v2b` the cap sat at 5.5-5.75 m/s with the top band at 4.3-4.4 m/s. Fix: retreat rule at 25 %, three passes to expand, and a cap reset to 4.75 (`scripts/set_curriculum.py`).
+2. **Nothing to add for the thigh itself.** `scripts/stroke_probe.py` shows the thigh already gives 60-90 % of the stance stroke, with the same split as the 5.9 m/s policy at equal speed.
+
+### Leave out
+
+- **Teacher term and action prior from the 5.9 m/s policy.** `scripts/blend_probe.py`: mixing the two policies' actions gives 4.98, 4.93, 5.01, 2.37, 1.67, 5.92 m/s at 0, 20, 40, 60, 80, 100 % teacher. The two strokes cancel in between.
+- **Stage-II posture weights:** tuned for a legged robot at 12 m/s; run 17 found no gain from changing these terms at speed.
+
+### Test plan
+
+- Launch stage 3 (`gait_v2c`) from iteration 3200 with the cap reset; judge top speed at 400 and 800 iterations against 4.8 m/s, and the `STROKE` line at every full check.

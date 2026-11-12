@@ -211,6 +211,36 @@ class XTerraOnPolicyRunner(MjlabOnPolicyRunner):
                 f"{skipped}"
             )
 
+    # ------------------------------------------------------- terrain levels
+    def _terrain_levels(self):
+        terrain = getattr(getattr(self.env.unwrapped, "scene", None), "terrain", None)
+        return getattr(terrain, "terrain_levels", None)
+
+    def _restore_terrain_levels(self, saved) -> None:
+        """Put each robot back on the terrain level it had earned.
+
+        Without this a resume starts the whole fleet on level 0 and takes about 600
+        iterations to climb back, during which the policy re-tunes itself to easy ground.
+        A checkpoint written before levels were saved has none; then
+        ``XT_RESUME_TERRAIN_LEVELS="lo,hi"`` draws each robot's level uniformly in [lo, hi].
+        """
+        levels = self._terrain_levels()
+        if levels is None:
+            return
+        terrain = self.env.unwrapped.scene.terrain
+        top = int(terrain.max_terrain_level) - 1
+        if torch.is_tensor(saved) and saved.shape == levels.shape:
+            new, how = saved.to(levels.device, levels.dtype), "checkpoint"
+        elif os.environ.get("XT_RESUME_TERRAIN_LEVELS"):
+            lo, hi = (int(x) for x in os.environ["XT_RESUME_TERRAIN_LEVELS"].split(","))
+            new = torch.randint(lo, hi + 1, levels.shape, device=levels.device).to(levels.dtype)
+            how = f"XT_RESUME_TERRAIN_LEVELS {lo}..{hi}"
+        else:
+            return
+        levels[:] = new.clamp(0, top)
+        terrain.env_origins[:] = terrain.terrain_origins[levels, terrain.terrain_types]
+        print(f"[INFO] restored terrain levels from {how}: mean {levels.float().mean():.2f}, max {int(levels.max())}")
+
     # -------------------------------------------------------- deploy.yaml
     def _refresh_deploy_descriptor(self, ckpt_path: str) -> None:
         """Rewrite ``params/deploy.yaml`` at every save and keep a per-checkpoint copy.
@@ -247,6 +277,9 @@ class XTerraOnPolicyRunner(MjlabOnPolicyRunner):
         if xt:
             ckpt = torch.load(path, map_location="cpu", weights_only=False)
             ckpt["xt_curriculum"] = xt
+            levels = self._terrain_levels()
+            if levels is not None:
+                ckpt["xt_terrain_levels"] = levels.detach().cpu()
             torch.save(ckpt, path)
         self._update_best(path)
 
@@ -309,4 +342,5 @@ class XTerraOnPolicyRunner(MjlabOnPolicyRunner):
         xt = loaded.get("xt_curriculum") or {}
         if xt:
             self._restore_curriculum(xt)
+        self._restore_terrain_levels(loaded.get("xt_terrain_levels"))
         return infos

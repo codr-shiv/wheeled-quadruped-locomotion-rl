@@ -5,7 +5,7 @@
 #   RUN=gait_v1 STAGES="A:1000 B:5000 C:8000 D:11000" scripts/train_gait.sh
 #
 # Each stage trains the SAME run up to an absolute iteration (the curriculum moves through the
-# stages by itself: speed unlocks at rho 0.8, the skate lane opens, caps widen). Before every
+# stages by itself: caps widen and rho rises with the forward cap; gait_v2 has no speed lock). Before every
 # stage, and after a crash, power cut or reboot, the script resumes from the newest checkpoint of
 # the run with --resume (curriculum state kept in _xt_speed*). Progress is in
 # analysis/checks/$RUN/train.status (START / DONE lines); a DONE stage is skipped on a rerun, so
@@ -29,6 +29,7 @@ CHK="analysis/checks/$RUN"
 STATUS="$CHK/train.status"
 mkdir -p "$LOGROOT" "$CHK"
 touch "$STATUS"
+export XT_CAP_CEILING_FILE="$PWD/$CHK/cap_ceiling"  # written by the checks, read by the speed curriculum
 export PYTORCH_CUDA_ALLOC_CONF="${PYTORCH_CUDA_ALLOC_CONF:-expandable_segments:True}"
 
 latest_ckpt() {  # prints "<run dir> <iteration>" of the newest checkpoint of this run, or nothing

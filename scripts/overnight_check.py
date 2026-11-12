@@ -95,6 +95,15 @@ NET, HH = os.path.join(OUT, "net", "final.pt"), os.path.join(OUT, "hh", "final.p
 if not os.path.exists(NET):
     print("\n".join(lines))
     sys.exit(1)
+sys.path.insert(0, REPO)
+from xterra_loco.mjlab.tasks.velocity.config.dhav1w.gait_cfg import GAIT  # noqa: E402
+
+# gait_v2: the actor reads its heading error from the wheel slots, which only the hh/ export
+# fills, so that export is the policy every probe measures; net/ (zeros there) is checked for
+# drift on the full checks only, as the fallback if a stateful policy is not allowed.
+HEADING_OBS = GAIT.drift.heading_obs and os.path.exists(HH)
+if HEADING_OBS:
+    NET, BARE = HH, NET
 
 # ---- speed, motors, gait ----------------------------------------------------------
 sp = grab(sh(["scripts/speed_probe.py", NET, str(it), run]), "SPEED")
@@ -135,6 +144,37 @@ def drift(policy, tag, deploy):
         cd = max(abs(math.degrees(math.atan2(num(r["side_m"]), 100.0))) for r in rs)
         M[f"drift_{tag}_{v:g}_course_deg"] = cd
         parts.append(f"{v:g} m/s worst {hd:.1f} deg {sd:.1f} m (course {cd:.1f} deg)")
+    # Top speed along the straight line the robot should hold (start heading), at the highest
+    # command: mean over the physics steps, per payload case.
+    top_cmd = max(by)
+    al = {}
+    for r in by[top_cmd]:
+        if r.get("v_along") not in (None, "") and r["fell"] != "True":
+            al.setdefault(r["case"], []).append(num(r["v_along"]))
+    al = {c: sum(v) / len(v) for c, v in al.items()}
+    if al:
+        for c in ("0kg", "10kg"):
+            if c in al:
+                M[f"along_speed_{c}"] = al[c]
+        wc = min(al, key=al.get)
+        M["along_speed_worst"] = al[wc]
+        if tag == ("hh" if HEADING_OBS else "net"):
+            lines.append(f"ALONG speed along the line at a {top_cmd:g} m/s command: " + " | ".join(
+                f"{c} {v:.2f}" for c, v in al.items()) + f" | worst {wc} {al[wc]:.2f} m/s")
+    # The robot model's own physics step (0.0005 s, RK4) is what the official evaluator runs.
+    # At 0.01 s its RK4 leaves the gyro it reads from an intermediate solver stage, so the
+    # coarse rows carry an evaluator error on top of the policy's (GAIT_V2_LOG.md section 4).
+    off = [r for r in rows if abs(num(r["dt"]) - 0.0005) < 1e-9]
+    if off:
+        M[f"drift_{tag}_official_pass"] = sum(r["pass_"] == "True" for r in off) / len(off)
+        op = []
+        for v in sorted({float(r["cmd"]) for r in off}):
+            rs = [r for r in off if float(r["cmd"]) == v]
+            hd = max(abs(num(r["heading_deg"])) for r in rs)
+            sd = max(abs(num(r["side_m"])) for r in rs)
+            M[f"drift_{tag}_official_{v:g}_heading_deg"], M[f"drift_{tag}_official_{v:g}_side_m"] = hd, sd
+            op.append(f"{v:g} m/s worst {hd:.1f} deg {sd:.1f} m")
+        lines.append(f"DRIFT {tag} official step 0.0005 s: {sum(r['pass_'] == 'True' for r in off)}/{len(off)} pass | " + " | ".join(op))
     worst = sorted(rows, key=lambda r: -abs(num(r["heading_deg"])))[:2]
     still = sum(r.get("moved") == "False" for r in rows)
     lines.append(f"DRIFT {tag} {ok}/{len(rows)} pass (5 deg, 5 m, moving){f' ({still} too slow)' if still else ''} | " + " | ".join(parts) + " | worst " + ", ".join(
@@ -142,7 +182,10 @@ def drift(policy, tag, deploy):
 
 
 deploy_net = os.path.join(OUT, "net", "deploy.yaml")
-drift(NET, "net", deploy_net)
+if HEADING_OBS:
+    drift(HH, "hh", os.path.join(OUT, "hh", "deploy.yaml"))
+else:
+    drift(NET, "net", deploy_net)
 
 # ---- real-run suite: stop, launch, stick, standing pose -------------------------------
 st = sh(["scripts/robust_suite.py", NET, str(it), run, "--only=launch_,stop_,stick_,stand_"])
@@ -183,7 +226,34 @@ if full:
     lines.append(f"OFFICIAL --terrain all: runs {len(rows)} falls {len(falls)}" + (" | " + ", ".join(
         f"{r.get('terrain')} {r.get('axis')} vx {num(r.get('cmd_vx')):g} vy {num(r.get('cmd_vy')):g} wz {num(r.get('cmd_wz')):g}"
         for r in falls[:8]) if falls else "") if rows else "OFFICIAL err " + of[-300:].replace("\n", " "))
-    drift(HH, "hh", deploy_hh)
+    if HEADING_OBS:
+        drift(BARE, "net", deploy_net)
+    else:
+        drift(HH, "hh", deploy_hh)
+
+    # Turning, yaw tracking, sideways and self-collision at the official step.
+    tp = sh(["scripts/turn_probe.py", "--policy", HH, "--deploy-cfg", deploy_hh, "--cases", "0kg", "10kg",
+             "--out", os.path.join(OUT, "turn.csv")], timeout=3600)
+    tl = grab(tp, "TURN")
+    lines.append(tl)
+    m = re.search(r"TURN runs (\d+) falls (\d+) self-collision runs (\d+) leg-on-ground runs (\d+)", tl)
+    if m:
+        M["turn_falls"], M["turn_self_collision"], M["turn_leg_ground"] = (float(m.group(i)) for i in (2, 3, 4))
+    for w, v in re.findall(r"\|wz\| (\S+): (\S+?)[,\s]", tl):
+        M[f"turn_yaw_ratio_{w}"] = num(v)
+    m = re.search(r"sideways reached / commanded (\S+)", tl)
+    if m:
+        M["turn_side_ratio"] = num(m.group(1))
+
+    # Where the speed above rolling comes from: thigh and knee share of the stance stroke.
+    sp = sh(["scripts/stroke_probe.py", "--policy", HH, "--deploy-cfg", deploy_hh, "--speed", "7"], timeout=900)
+    sl = grab(sp, "STROKE")
+    lines.append(sl)
+    m = re.search(r"front (\S+) \(thigh (\S+) knee (\S+)\) rear (\S+) \(thigh (\S+) knee (\S+)\) \| thigh in stance (\d+)% knee (\d+)%", sl)
+    if m:
+        M["stroke_hub_front"], M["stroke_hub_rear"] = num(m.group(1)), num(m.group(4))
+        M["stroke_thigh_front"], M["stroke_thigh_rear"] = num(m.group(2)), num(m.group(5))
+        M["stroke_thigh_stance_pct"], M["stroke_knee_stance_pct"] = num(m.group(7)), num(m.group(8))
 
 # ---- TensorBoard -----------------------------------------------------------------------------
 from torch.utils.tensorboard import SummaryWriter  # noqa: E402
@@ -199,12 +269,29 @@ hist_path = os.path.join(CHK, "history.json")
 hist = json.load(open(hist_path)) if os.path.exists(hist_path) else {}
 hist[str(it)] = M
 json.dump(hist, open(hist_path, "w"), indent=1)
+# Cap ceiling for the trainer: best MuJoCo top speed of the last three checks plus the lead.
+try:
+    _tf = GAIT.curriculum
+    _tops = [hist[k].get("top_speed", float("nan")) for k in sorted(hist, key=int)[-3:]]
+    _tops = [t for t in _tops if t == t]
+    if _tops:  # same rule as twofold_curriculum.ceiling_from_speed (not imported: it needs torch)
+        _c = _tf.x_start + math.floor((max(_tops) + _tf.x_cap_lead - _tf.x_start) / _tf.x_step + 0.5 + 1e-6) * _tf.x_step
+        _c = min(max(_c, _tf.x_start), _tf.x_limit)
+        with open(os.path.join(CHK, "cap_ceiling.tmp"), "w") as _f:
+            _f.write(f"{_c:.2f}\n")
+        os.replace(os.path.join(CHK, "cap_ceiling.tmp"), os.path.join(CHK, "cap_ceiling"))
+        lines.append(f"    CAP ceiling {_c:.2f} m/s (best top speed of the last {len(_tops)} checks {max(_tops):.2f} + {_tf.x_cap_lead:g})")
+except Exception as _e:  # the ceiling must never break a check
+    lines.append(f"    CAP ceiling not written: {_e}")
 # Default baseline: the first checkpoint that moves (a standing policy "passes" drift trivially).
 moving = [k for k, h in hist.items() if h.get("top_speed", 0.0) >= 0.5] or list(hist)
 start = os.environ.get("XT_STAGE_START") or min(moving, key=int)
 base = hist.get(str(start), {})
-HIGHER_IS_BETTER = ("top_speed", "cruise_0kg", "cruise_10kg", "drift_net_pass", "drift_hh_pass")
-TOL = {"top_speed": 0.05, "cruise_0kg": 0.05, "cruise_10kg": 0.05, "accuracy_err": 0.02,
+HIGHER_IS_BETTER = ("top_speed", "cruise_0kg", "cruise_10kg", "drift_net_pass", "drift_hh_pass",
+                    "drift_hh_official_pass", "drift_net_official_pass", "turn_side_ratio",
+                    "turn_yaw_ratio_0.5", "turn_yaw_ratio_1", "turn_yaw_ratio_2",
+                    "along_speed_0kg", "along_speed_10kg", "along_speed_worst")
+TOL = {"along_speed_0kg": 0.05, "along_speed_10kg": 0.05, "along_speed_worst": 0.05, "top_speed": 0.05, "cruise_0kg": 0.05, "cruise_10kg": 0.05, "accuracy_err": 0.02,
        "drift_net_pass": 0.0, "drift_hh_pass": 0.0}
 dips = []
 for k, v in M.items():
@@ -213,7 +300,7 @@ for k, v in M.items():
         continue
     if k in HIGHER_IS_BETTER:
         worse = v < b - TOL.get(k, 0.0)
-    elif k.endswith(("falls", "self_collision", "gates_failed", "_heading_deg", "_course_deg", "_side_m", "health_fails")) or k == "accuracy_err":
+    elif k.endswith(("falls", "self_collision", "leg_ground", "gates_failed", "_heading_deg", "_course_deg", "_side_m", "health_fails")) or k == "accuracy_err":
         worse = v > b + TOL.get(k, (0.5 if k.endswith(("_heading_deg", "_course_deg", "_side_m")) else 0.0))
     else:
         continue
@@ -247,8 +334,9 @@ if top == top and falls == 0:
 if full and top == top:
     clean = M.get("kerb_falls") == 0 and M.get("official_falls") == 0 and M.get("battery_self_collision") == 0
     if clean:
-        score = min(top, 7.0) / 6.0 + (1.0 - M.get("accuracy_err", 1.0)) + M.get("drift_net_pass", 0.0)
-        best.append(save_best("best_balanced", score, {k: M.get(k) for k in ("top_speed", "accuracy_err", "drift_net_pass")}))
+        dk = "drift_hh_pass" if HEADING_OBS else "drift_net_pass"
+        score = min(top, 7.0) / 6.0 + (1.0 - M.get("accuracy_err", 1.0)) + M.get(dk, 0.0)
+        best.append(save_best("best_balanced", score, {k: M.get(k) for k in ("top_speed", "accuracy_err", dk)}))
     if clean and falls == 0 and M.get("battery_falls") == 0:
         score = M.get("drift_hh_pass", 0.0) * 10.0 + M.get("cruise_10kg", 0.0)
         best.append(save_best("best_robust", score, {k: M.get(k) for k in ("drift_hh_pass", "cruise_0kg", "cruise_10kg")}))

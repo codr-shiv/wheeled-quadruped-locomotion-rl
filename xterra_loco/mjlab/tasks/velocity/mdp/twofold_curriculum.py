@@ -26,6 +26,8 @@ integrates it: ``expected_net_dx/dy``).
 
 from __future__ import annotations
 
+import math
+import os
 from typing import TYPE_CHECKING
 
 import torch
@@ -89,6 +91,30 @@ def lerp(rng: tuple[float, float], t: float) -> float:
     return float(rng[0] + (rng[1] - rng[0]) * t)
 
 
+def cap_ceiling(tf, path: str | None = None) -> float:
+    """Highest forward cap allowed now: the measured-speed ceiling, never above ``x_limit``.
+
+    ``path`` (default: env var ``XT_CAP_CEILING_FILE``) holds one number written by the checks,
+    the MuJoCo top speed plus ``x_cap_lead`` rounded down to a cap step. Missing or unreadable:
+    ``x_cap_ceiling`` from the config.
+    """
+    ceiling = float(getattr(tf, "x_cap_ceiling", tf.x_limit))
+    path = path if path is not None else os.environ.get("XT_CAP_CEILING_FILE")
+    if path:
+        try:
+            with open(path) as f:
+                ceiling = float(f.read().split()[0])
+        except (OSError, ValueError, IndexError):
+            pass
+    return min(max(ceiling, tf.x_start), tf.x_limit)
+
+
+def ceiling_from_speed(tf, top_speed: float) -> float:
+    """Cap ceiling for a measured top speed: speed + lead, rounded to the nearest cap step."""
+    steps = math.floor((top_speed + tf.x_cap_lead - tf.x_start) / tf.x_step + 0.5 + 1e-6)
+    return min(max(tf.x_start + steps * tf.x_step, tf.x_start), tf.x_limit)
+
+
 def rho_ceiling(tf, cap_x: float) -> float:
     """Highest robustness level allowed at this forward cap.
 
@@ -138,7 +164,7 @@ def _new_state(tf) -> dict:
         "cap_y": float(tf.y_start),
         "cap_yaw": float(tf.yaw_start),
         "rho": 0.0,
-        "speed_unlocked": False,
+        "speed_unlocked": not tf.rho_first,
         "locked_decisions": 0,
         "streak_x": 0,
         "streak_y": 0,
@@ -246,6 +272,8 @@ def twofold_command_curriculum(
         falls_ok = fall_frac <= fall_limit
         # Robust first: no speed past rho_full_before_cap_x until speed unlocks
         # (rho >= rho_unlock_at, or the lock timed out). Latches once open.
+        if not tf.rho_first:
+            st["speed_unlocked"] = True  # no lock: skate lane and terrain rows open (also on --resume)
         if not st.get("speed_unlocked", False) and at_lock(tf, st["cap_x"]):
             st["locked_decisions"] = st.get("locked_decisions", 0) + 1
             if unlock_reached(tf, st["rho"], st["locked_decisions"]):
@@ -255,13 +283,17 @@ def twofold_command_curriculum(
         )
         retreat = enough_eps and fall_frac > tf.retreat_fall_frac
 
+        x_ceiling = cap_ceiling(tf)
         st["cap_x"], st["streak_x"], status_x = decide_axis(
-            st["cap_x"], tf.x_start, tf.x_limit, tf.x_step, st["streak_x"],
-            tf.passes_to_expand, s["hi_err"], s["hi_tgt"], s["hi_cnt"],
+            min(st["cap_x"], x_ceiling), tf.x_start, x_ceiling, tf.x_step, st["streak_x"],
+            getattr(tf, "x_passes_to_expand", tf.passes_to_expand), s["hi_err"], s["hi_tgt"], s["hi_cnt"],
             tf.min_band_steps, tf.x_up_rel, tf.x_up_abs, tf.x_down_rel,
             tf.x_down_abs, extra_ok=falls_ok and lo_ok and stand_ok and rho_ok,
             force_retreat=retreat,
         )
+        # rho follows the cap down as well as up: a cap that steps back takes its share of the
+        # randomisation with it (no ceiling with rho_first, where robustness comes first).
+        st["rho"] = min(st["rho"], rho_ceiling(tf, st["cap_x"]))
         st["cap_y"], st["streak_y"], _ = decide_axis(
             st["cap_y"], tf.y_start, tf.y_limit, tf.y_step, st["streak_y"],
             tf.passes_to_expand, s["y_err"], s["y_tgt"], s["y_cnt"],

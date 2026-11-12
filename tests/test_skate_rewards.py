@@ -617,6 +617,142 @@ class WheelNominalTest(unittest.TestCase):
         self.assertAlmostEqual(self._r(env), 1.0, places=5)
 
 
+class GaitBalanceTest(unittest.TestCase):
+    """gait_v2: all four legs share the work; one pumping leg earns about nothing."""
+
+    def _run(self, pattern, steps=200, cmd=5.0):
+        """pattern(k) -> (airborne[4], rearward hub speed[4]); returns the env after ``steps``."""
+        env = make_env(n=1)
+        env.cmd[0, 0] = cmd
+        d = env.scene["robot"].data
+        d.root_link_lin_vel_b[0, 0] = cmd
+        out = {"bal": [], "coord": [], "diag": []}
+        for k in range(steps):
+            env.common_step_counter = k + 1
+            air, push = pattern(k)
+            env.scene["wheels"].data.current_air_time[0] = torch.tensor(air, dtype=torch.float32) * 0.05
+            d.site_lin_vel_w[0, :, 0] = -torch.tensor(push, dtype=torch.float32)
+            out["bal"].append(skr.gait_lr_balance_penalty(env, "wheels", ASSET, "twist").item())
+            out["coord"].append(skr.coordinated_stroke(env, "wheels", ASSET, "twist", cmd_ramp=(2.4, 3.2),
+                                                       body_ramp=(2.0, 2.8), balance_tau_s=0.8).item())
+            out["diag"].append(skr.diagonal_stroke(env, "wheels", "twist", 2.2, 3.0, max_air_s=0.35).item())
+        return {k: sum(v[-100:]) / 100 for k, v in out.items()}
+
+    @staticmethod
+    def trot(k):  # 0.32 s stride: FL+RR push while FR+RL fly, then swap
+        a = (k // 8) % 2 == 0
+        air = [0, 1, 1, 0] if a else [1, 0, 0, 1]
+        return air, [0.0 if x else 2.0 for x in air]
+
+    def test_trot_is_balanced_and_paid(self):
+        r = self._run(self.trot)
+        self.assertLess(r["bal"], 0.15)
+        self.assertGreater(r["coord"], 0.2)  # mean push 2/3.5 on half the legs, x balance ~1
+        self.assertGreater(r["diag"], 0.9)  # every flight alternates
+
+    def test_one_leg_pumping_is_charged_and_unpaid(self):
+        one = self._run(lambda k: ([0, 0, 0, 0], [2.0, 0.0, 0.0, 0.0]))
+        trot = self._run(self.trot)
+        self.assertGreater(one["bal"], 0.8)
+        self.assertLess(one["coord"], 0.02)
+        self.assertLess(one["coord"], 0.1 * trot["coord"])
+
+    def test_one_side_lifted_is_charged(self):
+        r = self._run(lambda k: ([1, 0, 1, 0], [0.0, 0.0, 0.0, 0.0]))  # left wheels held up
+        self.assertGreater(r["bal"], 0.8)
+
+    def test_held_or_repeated_diagonal_pays_nothing(self):
+        held = self._run(lambda k: ([1, 0, 0, 1], [0.0] * 4))
+        self.assertEqual(held["diag"], 0.0)
+        hop = self._run(lambda k: ([1, 0, 0, 1] if (k // 8) % 2 == 0 else [0, 0, 0, 0], [0.0] * 4))
+        self.assertEqual(hop["diag"], 0.0)
+
+    def test_turns_are_not_charged(self):
+        env = make_env(n=1)
+        env.cmd[0] = torch.tensor([2.0, 0.0, 1.0])
+        env.scene["wheels"].data.current_air_time[0, 0] = 0.1
+        for k in range(50):
+            env.common_step_counter = k + 1
+            r = skr.gait_lr_balance_penalty(env, "wheels", ASSET, "twist")
+        self.assertEqual(r.item(), 0.0)
+
+    def test_moving_scale_leaves_standing_alone(self):
+        env = make_env(n=2)
+        d = env.scene["robot"].data
+        d.joint_pos = torch.full((2, 16), 0.1)
+        d.default_joint_pos = torch.zeros(2, 16)
+        d.projected_gravity_b = torch.tensor([[0.0, 0.0, -1.0]]).repeat(2, 1)
+        env.cmd[0, 0] = 1.0  # env 0 moves, env 1 stands
+        legs = SimpleNamespace(name="robot", joint_ids=[i for i in range(16) if i % 4 != 3])
+        kw = dict(command_name="twist", asset_cfg=legs, stand_still_scale=15.0, velocity_threshold=0.1,
+                  command_threshold=0.1, gate_lo=2.5, gate_hi=3.4, relax=0.8)
+        full = skr.joint_pos_penalty_agility(env, **kw)
+        quarter = skr.joint_pos_penalty_moving_scaled(env, moving_scale=0.25, **kw)
+        self.assertAlmostEqual(quarter[0].item(), 0.25 * full[0].item(), places=6)
+        self.assertAlmostEqual(quarter[1].item(), full[1].item(), places=6)
+        self.assertAlmostEqual(full[1].item(), 15.0 * full[0].item(), places=4)
+
+
+class Stage2Test(unittest.TestCase):
+    def test_load_balance(self):
+        """A side payload loads one side; the term charges it on straight commands only."""
+        env = make_env(n=2)
+        env.cmd[:, 0] = 2.0
+        env.cmd[1, 2] = 1.0  # env 1 is turning
+        f = torch.zeros(2, 4, 3)
+        f[:, :, 2] = torch.tensor([90.0, 70.0, 90.0, 70.0])  # left 180 N, right 140 N
+        env.scene["wheels"].data.force = f
+        for k in range(100):
+            env.common_step_counter = k + 1
+            r = skr.load_lr_balance_penalty(env, "wheels", ASSET, "twist", dead=0.02)
+        self.assertAlmostEqual(r[0].item(), 40.0 / 321.0 - 0.02, places=4)
+        self.assertEqual(r[1].item(), 0.0)
+        f[:, :, 2] = 80.0  # even
+        for k in range(100, 400):
+            env.common_step_counter = k + 1
+            r = skr.load_lr_balance_penalty(env, "wheels", ASSET, "twist", dead=0.02)
+        self.assertEqual(r[0].item(), 0.0)
+
+    def test_hip_range(self):
+        env = make_env(n=1)
+        d = env.scene["robot"].data
+        d.joint_pos = torch.zeros(1, 16)
+        d.default_joint_pos = torch.zeros(1, 16)
+        hips = SimpleNamespace(name="robot", joint_ids=[0, 4, 8, 12])
+        d.joint_pos[0, 0] = -0.60  # where the thigh meets the trunk pad
+        d.joint_pos[0, 4] = 0.40  # inside the free range
+        self.assertAlmostEqual(skr.joint_range_soft(env, 0.45, hips).item(), 0.15, places=5)
+
+    def test_reference_follows_the_held_line(self):
+        env = make_env(n=1)
+        env.cmd[0, 0] = 3.0
+        env.term.hh_yaw0 = torch.tensor([-0.3])  # offset practice: the line is 0.3 rad to the right
+        env.term.hh_active = torch.tensor([True])
+        env.common_step_counter = 1
+        self.assertAlmostEqual(skr._heading_ref(env, "twist", ASSET).item(), -0.3, places=6)
+        env.term.hh_active = torch.tensor([False])
+        env.common_step_counter = 2
+        self.assertAlmostEqual(skr._heading_ref(env, "twist", ASSET).item(), -0.3, places=6)  # carried on
+
+
+class RestoringYawTest(unittest.TestCase):
+    def test_turning_back_is_paid(self):
+        """Heading 0.1 rad left of the line: the paid yaw rate is -0.15 rad/s, not 0."""
+        env = make_env(n=1)
+        d = env.scene["robot"].data
+        d.root_link_ang_vel_b = torch.zeros(1, 3)
+        env.cmd[0, 0] = 2.0
+        d.root_link_lin_vel_b[0, 0] = 2.0
+        env.term.hh_true = torch.tensor([0.1])
+        env.term.hh_active = torch.tensor([True])
+        env.episode_length_buf[:] = 1
+        still = skr.straight_yaw_rate(env, "twist", restore_kp=1.5).item()
+        d.root_link_ang_vel_b[0, 2] = -0.15
+        back = skr.straight_yaw_rate(env, "twist", restore_kp=1.5).item()
+        self.assertAlmostEqual(back, 1.0, places=5)
+        self.assertLess(still, 0.01)
+
+
 class BodyContactTest(unittest.TestCase):
     def test_count(self):
         env = make_env(n=2)

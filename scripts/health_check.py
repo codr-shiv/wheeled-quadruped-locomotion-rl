@@ -36,10 +36,20 @@ def fail(msg):
 
 
 txt = open(log, errors="ignore").read() if os.path.exists(log) else ""
-for pat in ("Traceback", "CUDA out of memory", "NAN-GUARD"):
+for pat in ("Traceback", "CUDA out of memory"):
     n = txt.count(pat)
     if n:
         fail(f"log contains {pat!r} x{n}")
+# The NaN guard zeroes the value and resets that robot as a time-out. In gait_v1 and gait_v2 every
+# event was the critic's wheel contact force on the stairs column, with the robot itself in an
+# ordinary state (a sensor value, not a physics blow-up), about one robot per 80 iterations.
+# Those are reported; any other term is a failure. The guard prints its first 20 events only.
+guard = re.findall(r"\[NAN-GUARD\] step \d+ term (\S+):", txt)
+if guard:
+    print(f"nan-guard resets x{len(guard)} (first 20 printed): " + ", ".join(sorted(set(guard))))
+other = sorted({g for g in guard if g != "critic/foot_contact_forces"})
+if other:
+    fail(f"NaN guard fired on {other}")
 
 blocks = txt.split("Learning iteration ")
 last = blocks[-1] if len(blocks) > 1 else ""
@@ -53,7 +63,10 @@ def metric(name):
 vals = {k: metric(k) for k in ("Mean value loss", "Mean action std", "twofold/cap_x", "twofold/speed_unlocked")}
 if vals["Mean value loss"] > 1e3:
     fail(f"value loss exploding: {vals['Mean value loss']}")
-if vals["twofold/speed_unlocked"] < 0.5 and vals["twofold/cap_x"] > 2.0 + 1e-6:
+sys.path.insert(0, REPO)
+from xterra_loco.mjlab.tasks.velocity.config.dhav1w.gait_cfg import GAIT  # noqa: E402
+
+if GAIT.curriculum.rho_first and vals["twofold/speed_unlocked"] < 0.5 and vals["twofold/cap_x"] > 2.0 + 1e-6:
     fail(f"speed lock broken: cap_x {vals['twofold/cap_x']} while speed_unlocked is 0")
 
 ck = os.path.join(run_dir, f"model_{it}.pt")
@@ -79,7 +92,9 @@ if std is not None:
 if not os.path.exists(os.path.join(run_dir, "params", f"deploy_model_{it}.yaml")):
     fail("no pinned deploy yaml for this checkpoint")
 
-for kind, extra in (("net", []), ("hh", ["--heading-hold"])):
+# hh/: the deployed form. gait_v2 policies read the heading error from the wheel slots
+# (--heading-obs); older ones get the PI heading hold on the command.
+for kind, extra in (("net", []), ("hh", ["--heading-obs" if GAIT.drift.heading_obs else "--heading-hold"])):
     out = os.path.join(out_dir, kind, "final.pt")
     os.makedirs(os.path.dirname(out), exist_ok=True)
     r = subprocess.run([PY, "scripts/export_final.py", ck, "--out", out, "--keep-deploy-range", *extra],

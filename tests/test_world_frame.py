@@ -35,6 +35,37 @@ def step(env, heading=None, vel_w=None):
         d.root_link_lin_vel_w[:, :2] = torch.tensor(vel_w, dtype=torch.float32)
 
 
+class DriftPenaltyTest(unittest.TestCase):
+    """gait_v2: drift is charged whatever the forward shortfall is."""
+
+    def test_cross_track_velocity_ignores_forward_shortfall(self):
+        on_speed = wfr.world_cross_track_vel_penalty(env_with([7.0, 0.0, 0.0], [7.0, 0.3]), "twist").item()
+        slow = wfr.world_cross_track_vel_penalty(env_with([7.0, 0.0, 0.0], [2.7, 0.3]), "twist").item()
+        self.assertGreater(slow, 0.05)
+        self.assertAlmostEqual(slow, on_speed, places=6)
+        # The vector kernel barely notices the same drift while the robot is slow.
+        a = wfr.track_lin_vel_world_exp(env_with([7.0, 0.0, 0.0], [2.7, 0.0]), "twist").item()
+        b = wfr.track_lin_vel_world_exp(env_with([7.0, 0.0, 0.0], [2.7, 0.3]), "twist").item()
+        self.assertLess(abs(a - b), 0.01)
+        self.assertEqual(wfr.world_cross_track_vel_penalty(env_with([7.0, 0.0, 0.0], [5.0, 0.02]), "twist").item(), 0.0)
+        self.assertEqual(wfr.world_cross_track_vel_penalty(env_with([0.0, 0.0, 0.0], [0.0, 0.5]), "twist").item(), 0.0)
+
+    def test_heading_and_position_on_the_held_line(self):
+        env = env_with([7.0, 0.0, 0.0], [2.7, 0.0], n=3)
+        env.term.hh_true = torch.tensor([0.0, 0.08, -0.8])
+        env.term.hh_cross = torch.tensor([0.0, 1.0, -5.0])
+        env.term.hh_active = torch.tensor([True, True, True])
+        h = wfr.world_heading_error_penalty(env, "twist")
+        self.assertEqual(h[0].item(), 0.0)
+        self.assertAlmostEqual(h[1].item(), 0.04 / 0.76, places=5)
+        self.assertAlmostEqual(h[2].item(), 1.0, places=5)
+        y = wfr.world_cross_track_pos_penalty(env, "twist")
+        self.assertEqual(y.tolist(), [0.0, 0.5, 1.0])
+        env.term.hh_active = torch.tensor([False, False, False])  # a commanded turn: off
+        self.assertEqual(wfr.world_heading_error_penalty(env, "twist").abs().max().item(), 0.0)
+        self.assertEqual(wfr.world_cross_track_pos_penalty(env, "twist").abs().max().item(), 0.0)
+
+
 class WorldErrorTest(unittest.TestCase):
     def test_on_line_is_zero(self):
         env = env_with([5.0, 0.0, 0.0], [5.0, 0.0])

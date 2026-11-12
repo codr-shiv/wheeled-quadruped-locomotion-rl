@@ -146,3 +146,70 @@ def track_ang_vel_z_lin_gated(
     """``yaw_gate * track_ang_vel_z_lin`` (the linear yaw kernel, gated)."""
     r = track_ang_vel_z_lin(env, command_name, scale=scale, asset_cfg=asset_cfg)
     return yaw_gate(env, command_name, asset_cfg=asset_cfg, **(gate or {})) * r
+
+
+# ---- gait_v2: explicit drift penalties, each 0..1, independent of the forward shortfall ----
+
+
+def huber01(x: torch.Tensor, dead: float, knee: float, max_err: float) -> torch.Tensor:
+    """Dead-zoned Huber of ``|x|``, scaled to 0..1 at ``max_err``: quadratic to ``knee``, then linear."""
+    a = torch.clamp(x.abs() - dead, min=0.0, max=max_err)
+    h = torch.where(a < knee, 0.5 * a * a / knee, a - 0.5 * knee)
+    return h / (max_err - 0.5 * knee)
+
+
+def world_cross_track_vel_penalty(
+    env: "ManagerBasedRlEnv",
+    command_name: str,
+    dead: float = 0.03,
+    knee: float = 0.25,
+    max_err: float = 1.5,
+    min_cmd: float = 0.1,
+    asset_cfg: SceneEntityCfg = _ROBOT,
+) -> torch.Tensor:
+    """World velocity ACROSS the commanded direction, 0..1. Use with a negative weight.
+
+    The vector kernels above use ``|e|`` with both axes together. While the robot is far
+    short along the track (2.7 m/s at a 7 m/s command) a 0.3 m/s sideways drift moves
+    ``|e|`` from 4.30 to 4.31, so it cost nothing (gait_v1: world_err 0.74, 8-24 deg of
+    drift). Here only the component of the measured velocity perpendicular to
+    ``R(psi_ref) cmd_xy`` counts, whatever the forward speed is.
+    """
+    e, cmd_w = world_velocity_error(env, command_name, asset_cfg)
+    n = torch.linalg.vector_norm(cmd_w, dim=-1)
+    v = e + cmd_w
+    cross = (cmd_w[:, 0] * v[:, 1] - cmd_w[:, 1] * v[:, 0]) / n.clamp(min=1e-6)
+    return huber01(cross, dead, knee, max_err) * (n > min_cmd).float()
+
+
+def _hold(env: "ManagerBasedRlEnv", command_name: str, name: str) -> tuple[torch.Tensor, torch.Tensor]:
+    term = env.command_manager.get_term(command_name)
+    x = getattr(term, name, None)
+    if x is None:
+        z = torch.zeros(env.num_envs, device=env.device)
+        return z, z
+    return x, getattr(term, "hh_active", torch.ones_like(x, dtype=torch.bool)).float()
+
+
+def world_heading_error_penalty(
+    env: "ManagerBasedRlEnv", command_name: str, knee: float = 0.08, max_err: float = 0.8
+) -> torch.Tensor:
+    """Heading off the line being held, 0..1 (Huber, knee 4.6 deg). Use with a negative weight.
+
+    The line is the one the command term's heading estimate engaged on (no turn commanded,
+    a move commanded): the simulator's counterpart of the IMU heading error the actor is
+    shown, so what is charged is what the policy can see. Off during commanded turns.
+    """
+    h, on = _hold(env, command_name, "hh_true")
+    return huber01(h, 0.0, knee, max_err) * on
+
+
+def world_cross_track_pos_penalty(env: "ManagerBasedRlEnv", command_name: str, sat_m: float = 2.0) -> torch.Tensor:
+    """Metres off the line being held, ``clamp(|y| / sat_m, 0, 1)``. Use with a negative weight.
+
+    Sideways world velocity integrated since the hold engaged, so it keeps adding up over
+    consecutive straight segments (the 100 m dash allows 5 m). Unlike ``position_progress``
+    it does not charge being behind along the track.
+    """
+    y, on = _hold(env, command_name, "hh_cross")
+    return torch.clamp(y.abs() / sat_m, max=1.0) * on

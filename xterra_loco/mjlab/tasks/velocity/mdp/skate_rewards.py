@@ -182,6 +182,7 @@ def diagonal_stroke(
     command_name: str,
     gate_lo: float = 3.0,
     gate_hi: float = 3.6,
+    max_air_s: float | None = None,
 ) -> torch.Tensor:
     """1 when exactly one diagonal pair (FL+RR or FR+RL) is airborne, at speed.
 
@@ -189,12 +190,35 @@ def diagonal_stroke(
     pairs, this one pays the trotting pair Bjelonic's rule allows, so the
     stroke/recover cycle is found sooner. Scaled by a ramp on the forward
     command (0 below gate_lo), so it never asks for steps at rolling speeds.
+
+    ``max_air_s`` (gait_v2): the pair is paid only while the gait ALTERNATES. A flight
+    of one diagonal pays only if the previous diagonal flight was the other pair (or
+    there was none yet this episode), and for at most ``max_air_s`` seconds. Holding
+    one pair in the air, or hopping on the same pair again and again, pays nothing.
     """
     a = _airborne(env, sensor_name)
     fl, fr, rl, rr = a[:, 0], a[:, 1], a[:, 2], a[:, 3]
-    diag = (fl & rr & ~fr & ~rl) | (fr & rl & ~fl & ~rr)
+    da, db = fl & rr & ~fr & ~rl, fr & rl & ~fl & ~rr
     on = 1.0 - speed_gate_scale(env, command_name, gate_lo, gate_hi, relax=1.0)
-    return diag.float() * on
+    if max_air_s is None:
+        return (da | db).float() * on
+    cur = da.long() - db.long()  # +1: FL+RR flying, -1: FR+RL flying, 0: neither
+    step = int(getattr(env, "common_step_counter", 0))
+    st = getattr(env, "_xt_diag", None)
+    if st is None or st["cur"].shape[0] != env.num_envs:
+        z = torch.zeros(env.num_envs, dtype=torch.long, device=cur.device)
+        st = {"step": -1, "cur": z, "prev": z.clone(), "t": torch.zeros(env.num_envs, device=cur.device)}
+    if st["step"] != step:
+        fresh = env.episode_length_buf <= 1
+        last = torch.where(fresh, torch.zeros_like(cur), st["cur"])
+        prev = torch.where(fresh, torch.zeros_like(cur), st["prev"])
+        changed = cur != last
+        prev = torch.where(changed & (last != 0), last, prev)
+        t = torch.where(changed | fresh, torch.zeros_like(st["t"]), st["t"] + env.step_dt)
+        st = {"step": step, "cur": cur, "prev": prev, "t": t}
+        env._xt_diag = st
+    pay = (cur != 0) & (cur != st["prev"]) & (st["t"] <= max_air_s)
+    return pay.float() * on
 
 
 def neighbor_swing(env: "ManagerBasedRlEnv", sensor_name: str) -> torch.Tensor:
@@ -378,6 +402,32 @@ def joint_pos_penalty_agility(
     base = joint_pos_penalty_speed_gated(env, command_name=command_name, asset_cfg=asset_cfg,
                                          gate_lo=gate_lo, gate_hi=gate_hi, relax=relax, **kwargs)
     return base * agility_scale(env, command_name, agility_relax, vy_ref, wz_ref)
+
+
+def joint_pos_penalty_moving_scaled(
+    env: "ManagerBasedRlEnv",
+    command_name: str,
+    asset_cfg: SceneEntityCfg,
+    stand_still_scale: float,
+    velocity_threshold: float,
+    command_threshold: float,
+    moving_scale: float = 0.25,
+    **kwargs,
+) -> torch.Tensor:
+    """:func:`joint_pos_penalty_agility` with the MOVING branch scaled by ``moving_scale`` (gait_v2).
+
+    Below 2.5 m/s the moving branch charged the full ``|q - q_default|``, which resists the
+    leg motion needed to step, steer or level a side payload. The standing branch
+    (``stand_still_scale``, the README stance at a zero command) is unchanged.
+    """
+    base = joint_pos_penalty_agility(
+        env, command_name=command_name, asset_cfg=asset_cfg, stand_still_scale=stand_still_scale,
+        velocity_threshold=velocity_threshold, command_threshold=command_threshold, **kwargs)
+    asset: Entity = env.scene[asset_cfg.name]
+    cmd = torch.linalg.norm(env.command_manager.get_command(command_name), dim=1)
+    vel = torch.linalg.norm(asset.data.root_link_lin_vel_b[:, :2], dim=1)
+    moving = (cmd > command_threshold) | (vel > velocity_threshold)
+    return torch.where(moving, base * moving_scale, base)
 
 
 def wheel_touchdown_rate_agility(
@@ -700,6 +750,23 @@ def joint_stop_proximity(
     return torch.sum(torch.clamp(margin - d, min=0.0), dim=1)
 
 
+def joint_range_soft(
+    env: "ManagerBasedRlEnv",
+    soft: float,
+    asset_cfg: SceneEntityCfg = SceneEntityCfg("robot"),
+) -> torch.Tensor:
+    """Sum over joints of ``relu(|q - q_default| - soft)`` (rad). Use with a negative weight.
+
+    Stage 2, on the hip abduction joints. The policy turned and sidestepped by swinging
+    the front hips out to about 0.6 rad, where the thigh rests against the trunk's corner
+    pad (self-collision in 45 of 84 MuJoCo turning runs at iteration 1200). The joint
+    limit (0.84) is untouched; this charges the part of the range that leads to the trunk.
+    """
+    asset: Entity = env.scene[asset_cfg.name]
+    q = asset.data.joint_pos[:, asset_cfg.joint_ids] - asset.data.default_joint_pos[:, asset_cfg.joint_ids]
+    return torch.sum(torch.clamp(q.abs() - soft, min=0.0), dim=1)
+
+
 def joint_speed_over_no_load(
     env: "ManagerBasedRlEnv",
     no_load_speed: float,
@@ -752,7 +819,14 @@ def _heading_ref(env: "ManagerBasedRlEnv", command_name: str, asset_cfg: SceneEn
         changed = _segment_changed(env, command_name, "_xt_heading_ref_counter")
         keep = st.get("straight", straight) & straight
         reset = (changed & ~keep) | (env.episode_length_buf <= 1)
-        st = {"ref": torch.where(reset, yaw, st["ref"] + cmd[:, 2] * env.step_dt), "step": step, "straight": straight}
+        ref = torch.where(reset, yaw, st["ref"] + cmd[:, 2] * env.step_dt)
+        # One line for every term: while the command term holds a line (no turn commanded,
+        # a move commanded) the reference IS that line, including its heading-offset practice.
+        term = env.command_manager.get_term(command_name)
+        y0, on = getattr(term, "hh_yaw0", None), getattr(term, "hh_active", None)
+        if y0 is not None and on is not None:
+            ref = torch.where(on, y0, ref)
+        st = {"ref": ref, "step": step, "straight": straight}
         env._xt_heading_ref = st
     return st["ref"]
 
@@ -765,8 +839,15 @@ def straight_yaw_rate(
     speed_ratio: float = 0.85,
     ramp: tuple[float, float] = (0.3, 0.6),
     asset_cfg: SceneEntityCfg = SceneEntityCfg("robot"),
+    restore_kp: float = 0.0,
+    restore_limit: float = 0.35,
 ) -> torch.Tensor:
     """``exp(-(e_f / sigma)^2)``, ``e_f`` = yaw-rate error filtered over ``tau_s`` (PB 6.5 item 3).
+
+    ``restore_kp`` (gait_v2, heading hold off): the target yaw rate is the shown command
+    plus ``clamp(-restore_kp * heading error, +-restore_limit)``, with the heading error
+    the command term tracks against the line being held (``hh_true``). Turning back onto
+    the line is then what the term pays; with a zero target it punished exactly that.
 
     The error is the measured yaw rate minus the yaw rate the policy was SHOWN (the
     heading-hold correction, 0 without one), low-pass filtered so the stride-by-stride
@@ -780,7 +861,14 @@ def straight_yaw_rate(
     asset: Entity = env.scene[asset_cfg.name]
     shown = env.command_manager.get_command(command_name)
     drv = driver_command(env, command_name)
-    err = asset.data.root_link_ang_vel_b[:, 2] - shown[:, 2]
+    target = shown[:, 2]
+    if restore_kp > 0.0:
+        term = env.command_manager.get_term(command_name)
+        h = getattr(term, "hh_true", None)
+        if h is not None:
+            on = getattr(term, "hh_active", torch.ones_like(h, dtype=torch.bool))
+            target = target + torch.where(on, (-restore_kp * h).clamp(-restore_limit, restore_limit), torch.zeros_like(h))
+    err = asset.data.root_link_ang_vel_b[:, 2] - target
     st = getattr(env, "_xt_straight_yaw", None)
     if st is None or st.shape[0] != env.num_envs:
         st = err.clone()
@@ -799,6 +887,130 @@ THIGH_LEN = 0.25  # m, hip pitch axis -> knee (dhav1w.xml calf body pos)
 CALF_LEN = 0.22088353  # m, knee -> wheel axle (dhav1w.xml FL_axle site, x-z plane)
 
 
+def _stroke_per_leg(env, sensor_name: str, asset_cfg: SceneEntityCfg, v_max: float, sigma_z: float) -> torch.Tensor:
+    """Flat rearward hub sweep of each grounded leg, 0..1. [B, 4]"""
+    v = _axle_vel_rel_b(env, asset_cfg)
+    push = torch.clamp(-v[..., 0], min=0.0, max=v_max) / v_max
+    flat = torch.exp(-((v[..., 2] / sigma_z) ** 2))
+    return push * flat * (~_airborne(env, sensor_name)).float()
+
+
+def gait_ema(
+    env: "ManagerBasedRlEnv",
+    sensor_name: str,
+    asset_cfg: SceneEntityCfg,
+    tau_s: float = 0.8,
+    v_max: float = 3.5,
+    sigma_z: float = 0.8,
+) -> dict:
+    """Per-leg stride-window averages (EMA over ``tau_s``), updated once per step (gait_v2).
+
+    ``push`` [B, 4]: the flat rearward sweep of :func:`coordinated_stroke` per leg.
+    ``stance`` [B, 4]: ground-contact duty. Order FL, FR, RL, RR. Reset at episode start
+    (push 0, all wheels down). One stride of the trot is about 0.3-0.4 s, so 0.8 s
+    averages over the alternation: a trot is balanced here, one-leg pumping is not.
+    """
+    step = int(getattr(env, "common_step_counter", 0))
+    st = getattr(env, "_xt_gait_ema", None)
+    if st is not None and st["step"] == step and st["push"].shape[0] == env.num_envs:
+        return st
+    push_now = _stroke_per_leg(env, sensor_name, asset_cfg, v_max, sigma_z)
+    stance_now = (~_airborne(env, sensor_name)).float()
+    force = getattr(env.scene[sensor_name].data, "force", None)
+    load_now = torch.linalg.vector_norm(force, dim=-1) if force is not None else torch.zeros_like(push_now)
+    if st is None or st["push"].shape[0] != env.num_envs:
+        st = {"push": torch.zeros_like(push_now), "stance": torch.ones_like(stance_now), "load": load_now.clone()}
+    a = min(env.step_dt / max(tau_s, 1e-6), 1.0)
+    fresh = (env.episode_length_buf <= 1).unsqueeze(1)
+    push = torch.where(fresh, torch.zeros_like(push_now), st["push"] + a * (push_now - st["push"]))
+    stance = torch.where(fresh, torch.ones_like(stance_now), st["stance"] + a * (stance_now - st["stance"]))
+    load = torch.where(fresh, load_now, st["load"] + a * (load_now - st["load"]))
+    st = {"step": step, "push": push, "stance": stance, "load": load}
+    env._xt_gait_ema = st
+    return st
+
+
+def lr_balance_factor(push: torch.Tensor) -> torch.Tensor:
+    """``4 L R / (L + R)^2`` of the windowed push, L = FL + RL, R = FR + RR: 1 balanced, 0 one-sided. [B]"""
+    left, right = push[:, 0] + push[:, 2], push[:, 1] + push[:, 3]
+    return 4.0 * left * right / ((left + right) ** 2 + 1e-4)
+
+
+def gait_imbalance(push: torch.Tensor, stance: torch.Tensor) -> torch.Tensor:
+    """Left-right imbalance of the windowed gait, about 0..2.5. [B]
+
+    ``(|pFL-pFR| + |pRL-pRR|) / (sum p + 0.05)`` (who pushes), plus
+    ``(|dFL-dFR| + |dRL-dRR|) / 2`` (who carries), plus half the duty mismatch between
+    the two diagonals. The 0.05 floor keeps a robot that barely pushes at all near 0.
+    """
+    p, d = push, stance
+    imb_push = ((p[:, 0] - p[:, 1]).abs() + (p[:, 2] - p[:, 3]).abs()) / (p.sum(dim=1) + 0.05)
+    imb_duty = 0.5 * ((d[:, 0] - d[:, 1]).abs() + (d[:, 2] - d[:, 3]).abs())
+    imb_diag = 0.5 * ((d[:, 0] + d[:, 3]) - (d[:, 1] + d[:, 2])).abs()
+    return imb_push + imb_duty + 0.5 * imb_diag
+
+
+def straight_factor(env: "ManagerBasedRlEnv", command_name: str, min_cmd: float = 0.2,
+                    vy_ref: float = 0.25, wz_ref: float = 0.35) -> torch.Tensor:
+    """1 on a straight moving DRIVER command, fading to 0 with sideways / yaw commands. [B]"""
+    cmd = driver_command(env, command_name)
+    turn = torch.clamp(cmd[:, 1].abs() / vy_ref + cmd[:, 2].abs() / wz_ref, max=1.0)
+    return (1.0 - turn) * (torch.linalg.vector_norm(cmd[:, :2], dim=1) > min_cmd).float()
+
+
+def load_imbalance(load: torch.Tensor) -> torch.Tensor:
+    """``|L - R| / (L + R)`` of the windowed wheel loads, L = FL + RL, R = FR + RR: 0 even, 1 one side. [B]"""
+    left, right = load[:, 0] + load[:, 2], load[:, 1] + load[:, 3]
+    return (left - right).abs() / (left + right + 1.0)
+
+
+def load_lr_balance_penalty(
+    env: "ManagerBasedRlEnv",
+    sensor_name: str,
+    asset_cfg: SceneEntityCfg,
+    command_name: str,
+    tau_s: float = 0.8,
+    v_max: float = 3.5,
+    sigma_z: float = 0.8,
+    min_cmd: float = 0.2,
+    dead: float = 0.02,
+) -> torch.Tensor:
+    """Left-right imbalance of the ground load over the stride window, straight commands (stage 2).
+
+    A payload 7 cm to one side puts about 10 % more load on that side's wheels. The heavier
+    side then has more rolling drag and more grip, a steady yaw torque: the largest single
+    cause of drift measured (6.6 deg/s, PB 6.1). The robot cannot move the payload, but it
+    can move itself under it: leaning or shifting the trunk with the hip joints re-centres
+    the load. ``(|L - R| / (L + R) - dead)`` on the windowed wheel forces pays for that;
+    the actor feels the shift through its joint-position errors and the roll of gravity.
+    Turning and sidestepping are not charged (they load one side by design).
+    """
+    st = gait_ema(env, sensor_name, asset_cfg, tau_s, v_max, sigma_z)
+    return torch.clamp(load_imbalance(st["load"]) - dead, min=0.0) * straight_factor(env, command_name, min_cmd)
+
+
+def gait_lr_balance_penalty(
+    env: "ManagerBasedRlEnv",
+    sensor_name: str,
+    asset_cfg: SceneEntityCfg,
+    command_name: str,
+    tau_s: float = 0.8,
+    v_max: float = 3.5,
+    sigma_z: float = 0.8,
+    min_cmd: float = 0.2,
+) -> torch.Tensor:
+    """:func:`gait_imbalance` on straight moving commands (gait_v2). Use with a negative weight.
+
+    gait_v1 ended with one wheel doing the work (stance 0 / 7998 / 0 / 0 ms): the stroke
+    rewards are means over legs, so one pumping leg earned a quarter of the reward with
+    no cost for the idle three, and the uneven push is a steady yaw torque. Run 10's
+    step-by-step L == R term forbade the trot itself (the diagonals alternate); this one
+    compares stride-window averages. Turning and sidestepping are not charged.
+    """
+    st = gait_ema(env, sensor_name, asset_cfg, tau_s, v_max, sigma_z)
+    return gait_imbalance(st["push"], st["stance"]) * straight_factor(env, command_name, min_cmd)
+
+
 def coordinated_stroke(
     env: "ManagerBasedRlEnv",
     sensor_name: str,
@@ -808,6 +1020,7 @@ def coordinated_stroke(
     sigma_z: float = 0.8,
     cmd_ramp: tuple[float, float] = (3.4, 4.0),
     body_ramp: tuple[float, float] = (3.2, 3.8),
+    balance_tau_s: float | None = None,
 ) -> torch.Tensor:
     """Mean over the four legs of a flat rearward hub sweep on grounded wheels, past rolling speed.
 
@@ -824,15 +1037,17 @@ def coordinated_stroke(
     that, and with sigma_z 0.3 (measured 0.5 m/s RMS) the term was ~0. The gate is
     now on the body: above rolling speed the sweep cannot be the wheel braking.
     Averaged over all four legs, so both the quality and the length of each contact pay.
+
+    ``balance_tau_s`` (gait_v2): the mean is multiplied by :func:`lr_balance_factor` of
+    the push averaged over that window, so the term pays in full only when the left and
+    the right legs do equal work over a stride, and about nothing for one pumping leg.
     """
-    v = _axle_vel_rel_b(env, asset_cfg)
-    push = torch.clamp(-v[..., 0], min=0.0, max=v_max) / v_max
-    flat = torch.exp(-((v[..., 2] / sigma_z) ** 2))
-    grounded = (~_airborne(env, sensor_name)).float()
     # Run 14: mean over ALL four legs, so wheel-down time pays too. At a 7 m/s
     # command no wheel touched the ground for 53 % of the time, and a wheel in
     # the air makes no thrust.
-    per_contact = (push * flat * grounded).mean(dim=1)
+    per_contact = _stroke_per_leg(env, sensor_name, asset_cfg, v_max, sigma_z).mean(dim=1)
+    if balance_tau_s is not None:
+        per_contact = per_contact * lr_balance_factor(gait_ema(env, sensor_name, asset_cfg, balance_tau_s, v_max, sigma_z)["push"])
     asset: Entity = env.scene[asset_cfg.name]
     c = env.command_manager.get_command(command_name)[:, 0]
     vx = asset.data.root_link_lin_vel_b[:, 0]

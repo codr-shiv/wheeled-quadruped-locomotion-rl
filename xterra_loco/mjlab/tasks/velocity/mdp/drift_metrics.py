@@ -52,7 +52,55 @@ def drift_metrics(env: "ManagerBasedRlEnv", env_ids, command_name: str) -> dict[
         rolling = straight & (torch.linalg.vector_norm(vw, dim=1) > 0.3)
         out["vel_angle_deg"] = _mean(ang.abs(), rolling)
         out["vel_angle_signed_deg"] = _mean(ang, rolling)
+    h = getattr(term, "hh_true", None)
+    if h is not None:
+        on = term.hh_active
+        out["heading_err_deg"] = _mean(torch.rad2deg(h.abs()), on)
+        out["heading_err_signed_deg"] = _mean(torch.rad2deg(h), on)
+        out["cross_track_m"] = _mean(term.hh_cross.abs(), on)
+        out["cross_track_vel"] = _mean(term.hh_cross_vel.abs(), on)
+        # How far the IMU estimate the actor is shown is from the true heading error.
+        out["heading_est_err_deg"] = _mean(torch.rad2deg((term.hh_psi - h).abs()), on)
     sy = getattr(env, "_xt_straight_yaw", None)
     if sy is not None and sy.shape[0] == env.num_envs:
         out["straight_yaw_err"] = _mean(sy.abs(), straight)
+    return {k: torch.tensor(v) for k, v in out.items()}
+
+
+def gait_metrics(env: "ManagerBasedRlEnv", env_ids, command_name: str) -> dict[str, torch.Tensor]:
+    """``Curriculum/gait/*``: who pushes and who carries, over the stride window (logging only).
+
+    Read from ``skate_rewards.gait_ema`` (the state the balance rewards use), on straight
+    commands above 1 m/s: per-leg push and stance duty, the left-right balance factor
+    (1 = equal work), the imbalance the penalty charges, and the share of robots whose
+    last diagonal flight alternated with the one before.
+    """
+    del env_ids
+    from .skate_rewards import driver_command, gait_imbalance, lr_balance_factor
+
+    st = getattr(env, "_xt_gait_ema", None)
+    if st is None or st["push"].shape[0] != env.num_envs:
+        return {}
+    drv = driver_command(env, command_name)
+    sel = (drv[:, 0] > 1.0) & (drv[:, 1].abs() < 0.1) & (drv[:, 2].abs() < 0.1)
+    fast = sel & (drv[:, 0] > 3.6)
+    out: dict[str, float] = {}
+    for i, leg in enumerate(("FL", "FR", "RL", "RR")):
+        out[f"push_{leg}"] = _mean(st["push"][:, i], sel)
+        out[f"stance_{leg}"] = _mean(st["stance"][:, i], sel)
+    if "load" in st:
+        from .skate_rewards import load_imbalance
+
+        ld = st["load"]
+        out["load_imbalance"] = _mean(load_imbalance(ld), sel)
+        out["load_left_minus_right_N"] = _mean((ld[:, 0] + ld[:, 2]) - (ld[:, 1] + ld[:, 3]), sel)
+        out["load_front_share"] = _mean((ld[:, 0] + ld[:, 1]) / (ld.sum(dim=1) + 1.0), sel)
+    out["lr_balance"] = _mean(lr_balance_factor(st["push"]), sel)
+    out["imbalance"] = _mean(gait_imbalance(st["push"], st["stance"]), sel)
+    out["push_mean_fast"] = _mean(st["push"].mean(dim=1), fast)
+    out["stance_mean_fast"] = _mean(st["stance"].mean(dim=1), fast)
+    out["speed_fast"] = _mean(env.scene["robot"].data.root_link_lin_vel_b[:, 0], fast)
+    dg = getattr(env, "_xt_diag", None)
+    if dg is not None and dg["cur"].shape[0] == env.num_envs:
+        out["diag_alternating"] = _mean(((dg["cur"] != 0) & (dg["cur"] != dg["prev"])).float(), fast)
     return {k: torch.tensor(v) for k, v in out.items()}

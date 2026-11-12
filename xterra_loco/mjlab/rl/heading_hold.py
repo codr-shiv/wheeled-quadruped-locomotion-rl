@@ -127,3 +127,76 @@ class HeadingHold(nn.Module):
         y = x.clone()
         y[:, 2:3 * f:3] = self.wz_hist
         return self.actor(y)
+
+
+class HeadingObs(nn.Module):
+    """Deploy-side counterpart of the heading observation the gait_v2 actor trains with.
+
+    The actor is the stock 360 -> 16 MLP. In training the four wheel-angle slots of its
+    joint-position term (literal zeros in the deploy contract) carry the IMU-only heading
+    error ``scale * clamp(psi, +-max_rad)``, ``+`` on the left wheels (FL, RL) and ``-`` on
+    the right (FR, RR); see ``mdp/observations.joint_pos_rel_heading_in_wheel_slots``. This
+    wrapper takes the unchanged (B, 360) observation, keeps the same heading estimate as the
+    training command term (``euler_yaw_rate`` + ``pi_step`` on the newest gyro and gravity
+    frame; reset on a commanded turn, a stop, or a back-filled history) and writes its last
+    6 values into those slots before calling the actor. Nothing else is changed.
+
+    Unlike ``HeadingHold`` the command is not touched: the network steers by itself from
+    the heading error it sees.
+    """
+
+    def __init__(
+        self,
+        actor: nn.Module,
+        scale: float = 5.0,
+        max_rad: float = 0.6,
+        dt: float = 0.02,
+        wz_deadband: float = 0.1,
+        min_speed: float = 0.3,
+        ang_vel_scale: float = 0.25,
+        frames: int = 6,
+        joints: int = 16,
+    ) -> None:
+        super().__init__()
+        self.actor = actor
+        self.scale, self.max_rad, self.dt = float(scale), float(max_rad), float(dt)
+        self.wz_deadband, self.min_speed = float(wz_deadband), float(min_speed)
+        self.ang_vel_scale = float(ang_vel_scale)
+        self.frames, self.joints = int(frames), int(joints)
+        self.psi = torch.zeros(0)
+        self.hist = torch.zeros(0, self.frames)
+
+    @torch.jit.export
+    def reset(self) -> None:
+        self.psi = torch.zeros(0)
+        self.hist = torch.zeros(0, self.frames)
+
+    def forward(self, x: torch.Tensor) -> torch.Tensor:
+        b, f = x.shape[0], self.frames
+        cmd = x[:, 0:3 * f].reshape(b, f, 3)
+        gyro = x[:, 3 * f:6 * f].reshape(b, f, 3)
+        grav = x[:, 6 * f:9 * f].reshape(b, f, 3)
+
+        fresh = ((cmd == cmd[:, -1:]).all(dim=2).all(dim=1)
+                 & (gyro == gyro[:, -1:]).all(dim=2).all(dim=1)
+                 & (grav == grav[:, -1:]).all(dim=2).all(dim=1))
+        if self.psi.shape[0] != b or self.psi.device != x.device:
+            self.psi = torch.zeros(b, device=x.device, dtype=x.dtype)
+            self.hist = torch.zeros(b, f, device=x.device, dtype=x.dtype)
+            fresh = torch.ones(b, dtype=torch.bool, device=x.device)
+        zero = torch.zeros_like(self.psi)
+        self.psi = torch.where(fresh, zero, self.psi)
+
+        rate = euler_yaw_rate(gyro[:, -1] / self.ang_vel_scale, grav[:, -1])
+        active = (cmd[:, -1, 2].abs() < self.wz_deadband) & (torch.linalg.vector_norm(cmd[:, -1, :2], dim=1) > self.min_speed)
+        self.psi, _, _ = pi_step(self.psi, zero, rate, active, 0.0, 0.0, 1.0, self.dt)
+        val = self.scale * self.psi.clamp(-self.max_rad, self.max_rad)
+        rolled = torch.cat((self.hist[:, 1:], val.unsqueeze(1)), dim=1)
+        self.hist = torch.where(fresh.unsqueeze(1), val.unsqueeze(1).repeat(1, f), rolled)
+
+        y = x.clone()
+        j0 = 9 * f  # the joint-position term starts after command, gyro and gravity
+        for leg in range(4):
+            sign = 1.0 if leg % 2 == 0 else -1.0  # FL, RL: +psi; FR, RR: -psi
+            y[:, j0 + 4 * leg + 3:j0 + self.joints * f:self.joints] = sign * self.hist
+        return self.actor(y)
