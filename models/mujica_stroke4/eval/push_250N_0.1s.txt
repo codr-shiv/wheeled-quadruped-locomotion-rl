@@ -1,0 +1,10 @@
+250 N x 0.1 s lateral push at t=5 s, sim2sim_mujoco_dhav1w.py, flat
+vx=1 dir=1: fell=False roll_max=6.8deg pitch_max=1.0deg heading_change=-3.9deg self_collision_frac=0.0 min_leg_clearance_m=0.100
+vx=1 dir=-1: fell=False roll_max=6.7deg pitch_max=1.0deg heading_change=-8.4deg self_collision_frac=0.0 min_leg_clearance_m=0.100
+vx=3 dir=1: fell=False roll_max=6.5deg pitch_max=2.6deg heading_change=-21.7deg self_collision_frac=0.0 min_leg_clearance_m=0.100
+vx=3 dir=-1: fell=False roll_max=5.0deg pitch_max=2.6deg heading_change=-27.5deg self_collision_frac=0.0 min_leg_clearance_m=0.100
+vx=5.5 dir=1: fell=False roll_max=8.0deg pitch_max=7.3deg heading_change=15.2deg self_collision_frac=0.0 min_leg_clearance_m=0.049
+vx=5.5 dir=-1: fell=False roll_max=11.2deg pitch_max=5.4deg heading_change=-2.8deg self_collision_frac=0.0 min_leg_clearance_m=0.058
+vx=7 dir=1: fell=False roll_max=11.3deg pitch_max=5.2deg heading_change=6.5deg self_collision_frac=0.0 min_leg_clearance_m=0.040
+vx=7 dir=-1: fell=False roll_max=8.6deg pitch_max=7.5deg heading_change=-9.8deg self_collision_frac=0.0 min_leg_clearance_m=0.038
+vx=7 dir=1 +12kg: fell=False roll_max=5.6deg pitch_max=6.9deg heading_change=9.4deg self_collision_frac=0.0 min_leg_clearance_m=0.035

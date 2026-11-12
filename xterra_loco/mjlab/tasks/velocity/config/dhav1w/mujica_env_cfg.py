@@ -82,7 +82,7 @@ WHEEL_GEOMS = tuple(f"{leg}_wheel_collision" for leg in LEG_ORDER)
 
 # Cost names (metrics terms) consumed by the P3O trainer, and their per-step limits.
 COST_LIMITS = {
-    "cost_dc_motor": 0.03,  # MUJICA reports < 3.5 % violating samples
+    "cost_dc_motor": 0.05,  # MUJICA reports < 3.5 %; a stroke gait runs the thighs harder
     "cost_body_collision": 0.01,  # thigh/calf/hip on terrain
     "cost_self_collision": 0.0005,  # disqualifying in evaluation: ~zero tolerance
     "cost_tilt": 0.01,  # tilt beyond 40 deg (fall margin)
@@ -92,7 +92,16 @@ COST_LIMITS = {
 # Self-colliding model: identical to the stock FULL_COLLISION except robot geoms
 # also collide with each other (MuJoCo still filters parent/child pairs), which
 # is exactly how the raw MJCF behaves in the evaluator.
-SELF_COLLISION = dataclasses.replace(K.FULL_COLLISION, conaffinity=1)
+SELF_COLLISION = dataclasses.replace(
+    K.FULL_COLLISION,
+    conaffinity=1,
+    # Wheels as in the evaluator's raw MJCF: condim 6 with torsional 0.02 and
+    # rolling 0.01 friction. Torsional friction resists yaw; training without it
+    # left a straight-line yaw bias (-0.05..-0.07 rad/s at 1-2 m/s) that only
+    # showed up in the evaluator.
+    condim={"^[FR][LR]_wheel_collision$": 6, ".*_collision": 1},
+    friction={"^[FR][LR]_wheel_collision$": (0.6, 0.02, 0.01)},
+)
 
 _LEGS = SceneEntityCfg("robot", joint_names=LEG_JOINT_NAMES)
 
@@ -130,30 +139,48 @@ def _rewards() -> dict[str, RewardTermCfg]:
     return {
         # ---- Table I, locomotion (tasks i/ii) ----
         "track_lin_vel_xy": R(func=mj.masked, weight=2.0, params=_m(
-            mj.track_lin_vel_xy_exp, L, command_name="twist", k=0.25, std_min=0.25, std_max=1.5)),
+            mj.track_lin_vel_xy_exp, L, command_name="twist", k=0.25, std_min=0.5, std_max=1.5)),
         "track_ang_vel_z": R(func=mj.masked, weight=1.5, params=_m(
-            mj.track_ang_vel_z_exp, L, command_name="twist", std=0.3)),
+            mj.track_ang_vel_z_exp, L, command_name="twist", std=0.5)),
+        "yaw_rate_error": R(func=mj.masked, weight=-1.0, params=_m(
+            mj.ang_vel_z_error_l1, L, command_name="twist")),
+        "lateral_vel_error": R(func=mj.masked, weight=-0.5, params=_m(
+            mj.lin_vel_y_error_l1, L, command_name="twist")),
         # ---- speed + drift ----
         "forward_progress": R(func=mj.masked, weight=1.0, params=_m(
             mj.forward_progress, L, command_name="twist")),
         "track_lin_vel_y": R(func=mj.masked, weight=0.5, params=_m(
             mj.track_lin_vel_y_exp, L, command_name="twist", std=0.3)),
-        "heading_drift": R(func=mj.masked, weight=-1.0, params=_m(
+        "heading_drift": R(func=mj.masked, weight=-2.0, params=_m(
             mj.heading_drift_l2, L, command_name="twist")),
-        "stride_air_time": R(func=mj.masked, weight=1.0, params=_m(
+        # ---- past the 3.44 m/s rolling limit: leg-assisted "skating" stroke ----
+        "excess_speed": R(func=mj.masked, weight=1.5, params=_m(
+            mj.excess_speed, L, command_name="twist", v_roll=3.0)),
+        "stance_sweep": R(func=mj.masked, weight=1.5, params=_m(
+            mj.stance_sweep_propulsion, L, sensor_name="wheels_ground_contact",
+            command_name="twist", asset_cfg=SceneEntityCfg("robot", site_names=AXLE_SITES),
+            speed_gate=3.2, min_speed=2.0, swing_weight=1.0)),
+        "stride_air_time": R(func=mj.masked, weight=0.5, params=_m(
             mj.stride_air_time_high_speed, L, sensor_name="wheels_ground_contact",
-            command_name="twist", speed_gate=3.2, target_air_time=0.10)),
+            command_name="twist", speed_gate=3.2, target_air_time=0.08)),
         "wheel_air_low_speed": R(func=mj.masked, weight=-0.5, params=_m(
             mj.wheel_air_low_speed, L, sensor_name="wheels_ground_contact",
             command_name="twist", speed_gate=3.0)),
         # ---- posture / stability (locomotion) ----
-        "lin_vel_z": R(func=mj.masked, weight=-2.0, params=_m(gpr.lin_vel_z_l2, L)),
-        "ang_vel_xy": R(func=mj.masked, weight=-0.05, params=_m(gpr.ang_vel_xy_l2, L)),
+        # bounce / pitch-roll rate: a stroke gait needs some, so x0.25 above 3.2 m/s
+        "lin_vel_z": R(func=mj.masked, weight=-2.0, params=_m(
+            mj.relax_at_speed, L, inner=gpr.lin_vel_z_l2, command_name="twist", factor=0.25)),
+        "ang_vel_xy": R(func=mj.masked, weight=-0.05, params=_m(
+            mj.relax_at_speed, L, inner=gpr.ang_vel_xy_l2, command_name="twist", factor=0.25)),
         "orientation": R(func=mj.masked, weight=-2.0, params=_m(mj.orientation_l2, L)),
         "base_height": R(func=mj.masked, weight=-5.0, params=_m(
             xr.base_height_command, L, command_name="base_pose", height_sensor_name=None)),
         "zero_command_stance": R(func=mj.masked, weight=-1.0, params=_m(
             mj.zero_command_stance_l2, L, command_name="twist")),
+        "lr_symmetry": R(func=mj.masked, weight=-1.0, params=_m(
+            mj.left_right_symmetry_l2, L, command_name="twist")),
+        "rolling_stance": R(func=mj.masked, weight=-0.5, params=_m(
+            mj.rolling_stance_l2, L, command_name="twist", speed_gate=3.0)),
         "joint_deviation_hip": R(func=mj.masked, weight=-0.1, params=_m(
             gpr.joint_deviation_l1, L, asset_cfg=SceneEntityCfg("robot", joint_names=(".*_hip_joint",)))),
         # ---- Table I, recovery (task iii) ----
@@ -162,9 +189,9 @@ def _rewards() -> dict[str, RewardTermCfg]:
         # ---- shared regularization ----
         "joint_torques": R(func=gpr.joint_torques_l2, weight=-2.0e-5, params={"asset_cfg": _LEGS}),
         "power": R(func=mj.mechanical_power, weight=-1.0e-4, params={}),
-        "action_rate": R(func=xr.action_rate_l2_term, weight=-0.05, params={"action_term_names": POS_ACTION_TERMS}),
-        "smoothness": R(func=xr.smoothness_term, weight=-0.02, params={"action_term_names": POS_ACTION_TERMS}),
-        "wheel_action_rate": R(func=xr.action_rate_l2_term, weight=-0.005, params={"action_term_names": VEL_ACTION_TERMS}),
+        "action_rate": R(func=xr.action_rate_l2_term, weight=-0.01, params={"action_term_names": POS_ACTION_TERMS}),
+        "smoothness": R(func=xr.smoothness_term, weight=-0.005, params={"action_term_names": POS_ACTION_TERMS}),
+        "wheel_action_rate": R(func=xr.action_rate_l2_term, weight=-0.001, params={"action_term_names": VEL_ACTION_TERMS}),
         "self_collision": R(func=mj.cost_self_collision, weight=-2.0, params={"sensor_name": "self_collision"}),
         "termination": R(func=mj.is_terminated_not_timeout, weight=-20.0, params={}),
     }
@@ -292,6 +319,13 @@ def dhav1w_mujica_env_cfg(play: bool = False) -> ManagerBasedRlEnvCfg:
     ev = cfg.events
     if "foot_friction" in ev:
         ev["foot_friction"].params["ranges"] = (0.4, 1.25)
+        wheels = SceneEntityCfg("robot", geom_names=WHEEL_GEOMS)
+        ev["wheel_torsional_friction"] = EventTermCfg(
+            func=envs_mdp.dr.geom_friction, mode="startup",
+            params={"asset_cfg": wheels, "ranges": (0.005, 0.04), "operation": "abs", "axes": [1], "shared_random": True})
+        ev["wheel_rolling_friction"] = EventTermCfg(
+            func=envs_mdp.dr.geom_friction, mode="startup",
+            params={"asset_cfg": wheels, "ranges": (0.002, 0.02), "operation": "abs", "axes": [2], "shared_random": True})
     if "base_inertia" in ev:  # payload up to +10 kg, COM shift
         ev["base_inertia"].params = {**ev["base_inertia"].params,
                                      "t1_range": (-0.05, 0.05), "t2_range": (-0.05, 0.05), "t3_range": (-0.03, 0.12)}

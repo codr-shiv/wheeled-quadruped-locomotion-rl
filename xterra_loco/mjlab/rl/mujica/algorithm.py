@@ -590,7 +590,9 @@ class MujicaP3O:
                 out[f"p3o/violation_{name}"] = float(violation[i])
                 out[f"p3o/kappa_{name}"] = float(self.cost_kappa[i])
             if self.cost_kappa_growth != 1.0:
-                self.cost_kappa = self.cost_kappa * self.cost_kappa_growth
+                # Exact-penalty ramp only for constraints that are actually violated.
+                grow = torch.where(violation > 0, self.cost_kappa_growth, 1.0)
+                self.cost_kappa = self.cost_kappa * grow
                 if self.cost_kappa_max is not None:
                     self.cost_kappa = self.cost_kappa.clamp(max=float(self.cost_kappa_max))
         self._cost_sum.zero_()

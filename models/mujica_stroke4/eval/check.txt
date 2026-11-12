@@ -1,0 +1,26 @@
+[INFO] deploy.yaml twist_command <- trained envelope of this checkpoint: {'lin_vel_x': [-2.0, 5.999999523162842], 'lin_vel_y': [-1.0, 1.0], 'ang_vel_z': [-1.5, 1.5]}
+cmd vx  0.0 | vx  0.00  vy -0.000  wz -0.000 | wheel peak  1.1 rad/s | fell False
+cmd vx  1.0 | vx  1.12  vy -0.001  wz -0.008 | wheel peak 14.2 rad/s | fell False
+cmd vx  2.0 | vx  2.15  vy +0.012  wz -0.053 | wheel peak 26.8 rad/s | fell False
+cmd vx  3.0 | vx  2.94  vy +0.029  wz -0.050 | wheel peak 37.3 rad/s | fell False
+cmd vx  3.5 | vx  3.38  vy +0.003  wz +0.038 | wheel peak 39.3 rad/s | fell False
+cmd vx  4.0 | vx  4.08  vy -0.043  wz +0.064 | wheel peak 40.6 rad/s | fell False
+cmd vx  4.5 | vx  4.60  vy +0.027  wz +0.026 | wheel peak 40.8 rad/s | fell False
+cmd vx  5.0 | vx  5.03  vy +0.022  wz +0.000 | wheel peak 40.3 rad/s | fell False
+cmd vx  5.5 | vx  5.34  vy +0.003  wz +0.009 | wheel peak 39.8 rad/s | fell False
+cmd vx  6.0 | vx  5.59  vy +0.003  wz +0.012 | wheel peak 39.8 rad/s | fell False
+cmd vx  6.5 | vx  5.70  vy +0.032  wz +0.001 | wheel peak 39.6 rad/s | fell False
+cmd vx  7.0 | vx  5.77  vy +0.053  wz +0.001 | wheel peak 39.7 rad/s | fell False
+cmd vx +0.0 wz +1.0  ->  vx -0.06  wz +1.14
+cmd vx +0.0 wz -1.0  ->  vx -0.03  wz -1.16
+cmd vx +1.0 wz +1.0  ->  vx +1.11  wz +1.06
+cmd vx +1.0 wz -1.0  ->  vx +1.21  wz -1.10
+cmd vx +2.0 wz +0.5  ->  vx +1.76  wz +0.38
+cmd vx +2.0 wz +0.0  ->  vx +2.10  wz -0.03
+--- +10 kg payload
+cmd vx  1.0 | vx  1.20  vy +0.001  wz -0.017 | fell False
+cmd vx  2.0 | vx  2.22  vy -0.003  wz -0.025 | fell False
+cmd vx  3.0 | vx  3.15  vy +0.044  wz -0.116 | fell False
+cmd vx  5.0 | vx  4.97  vy +0.047  wz -0.007 | fell False
+cmd vx  6.0 | vx  5.29  vy +0.056  wz -0.006 | fell False
+cmd vx  7.0 | vx  5.39  vy +0.054  wz -0.003 | fell False

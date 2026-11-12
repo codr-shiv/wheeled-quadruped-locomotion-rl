@@ -6,10 +6,10 @@
 #SBATCH --mem-per-cpu=4G
 #SBATCH --time=12:00:00
 #SBATCH --output=logs/slurm-%j.out
-# MUJICA S1 training for MAX_ITER iterations (default 20k), then export + check + quick eval.
+# MUJICA S1 training for MAX_ITER iterations (default 10k), then export + check + quick eval.
 #   sbatch scripts/hpc/train_mujica.sbatch        (SLURM; add -p <partition> if needed)
 #   bash   scripts/hpc/train_mujica.sbatch        (any GPU box, no SLURM)
-# Knobs (env vars): MAX_ITER (20000), NUM_ENVS (4096), HOURS (safety stop, 23.5), VENV, SEED,
+# Knobs (env vars): MAX_ITER (10000), NUM_ENVS (4096), HOURS (safety stop, 11.5), VENV, SEED,
 #                   WARM_START=<model_N.pt> to continue a previous run as a new stage.
 set -euo pipefail
 REPO="${SLURM_SUBMIT_DIR:-$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)}"; cd "$REPO"
@@ -26,7 +26,7 @@ export PY="${PY:-python}"
 HOURS="${HOURS:-11.5}"                      # safety stop only: saves before the 12 h slot ends
 export XTERRA_WALLCLOCK_S="$("$PY" -c "print(int(float('$HOURS') * 3600))")"
 export NUM_ENVS="${NUM_ENVS:-4096}"         # MUJICA used 4096; drop to 2048 on a <24 GB GPU
-export MAX_ITER="${MAX_ITER:-20000}"        # the run ends here
+export MAX_ITER="${MAX_ITER:-10000}"        # the run ends here
 export RUN_NAME="${RUN_NAME:-mujica_hpc_$(date +%Y%m%d_%H%M%S)}"
 export EXPERIMENT="${EXPERIMENT:-mjlab/dhav1w/mujica}"
 export FOREGROUND=1

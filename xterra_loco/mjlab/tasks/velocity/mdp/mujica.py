@@ -98,6 +98,33 @@ def _wrap(a: torch.Tensor) -> torch.Tensor:
     return torch.atan2(torch.sin(a), torch.cos(a))
 
 
+LEG_JOINT_REGEX = (".*_hip_joint", ".*_thigh_joint", ".*_calf_joint")
+
+
+def _leg_ids(env: "ManagerBasedRlEnv", asset_name: str = "robot") -> torch.Tensor:
+    """Indices of the 12 leg joints, resolved by NAME (never a default slice).
+
+    mjlab resolves ``SceneEntityCfg`` objects only when they are passed in a
+    term's ``params``; a SceneEntityCfg used as a Python default argument stays
+    unresolved and its ``joint_ids`` is ``slice(None)`` = ALL 16 joints. Wheel
+    joint positions are accumulated rotation (tens to hundreds of rad), so any
+    posture term that silently includes them dominates the whole reward. Every
+    leg-only term in this module goes through this resolver instead.
+    """
+    cache = getattr(env, "_mujica_leg_ids", None)
+    if cache is None:
+        import re
+
+        names = list(env.scene[asset_name].joint_names)
+        pats = [re.compile(p) for p in LEG_JOINT_REGEX]
+        ids = [i for i, n in enumerate(names) if any(p.fullmatch(n) for p in pats)]
+        if len(ids) != 12 or any("wheel" in names[i] for i in ids):
+            raise RuntimeError(f"leg joint resolution failed: {[names[i] for i in ids]}")
+        cache = torch.tensor(ids, dtype=torch.long, device=env.device)
+        env._mujica_leg_ids = cache
+    return cache
+
+
 # --------------------------------------------------------------------------- #
 # Observations: estimator targets & privileged info
 # --------------------------------------------------------------------------- #
@@ -221,6 +248,30 @@ def track_ang_vel_z_exp(
     return torch.exp(-((cmd - w) ** 2) / std**2)
 
 
+def ang_vel_z_error_l1(
+    env: "ManagerBasedRlEnv", command_name: str, asset_cfg: SceneEntityCfg = _ROBOT
+) -> torch.Tensor:
+    """|cmd_w - w_z|: a non-saturating yaw-rate signal.
+
+    The exp kernel (and the clamped heading term) are flat at the error a
+    non-turning policy starts from (1 rad/s -> exp(-4) at sigma 0.5), so on their
+    own they never teach turning; an L1 error has the same gradient at any error.
+    """
+    cmd = env.command_manager.get_command(command_name)[:, 2]
+    w = env.scene[asset_cfg.name].data.root_link_ang_vel_b[:, 2]
+    return torch.abs(cmd - w)
+
+
+def lin_vel_y_error_l1(
+    env: "ManagerBasedRlEnv", command_name: str, asset_cfg: SceneEntityCfg = _ROBOT
+) -> torch.Tensor:
+    """|cmd_vy - v_y|: non-saturating side-slip signal (the fixed-width exp kernel
+    pays exp(-0.8) = 0.45 at a 0.27 m/s slide - almost no gradient to remove it)."""
+    cmd = env.command_manager.get_command(command_name)[:, 1]
+    v = env.scene[asset_cfg.name].data.root_link_lin_vel_b[:, 1]
+    return torch.abs(cmd - v)
+
+
 def gravity_alignment_exp(env: "ManagerBasedRlEnv", std: float = 0.5, asset_cfg: SceneEntityCfg = _ROBOT) -> torch.Tensor:
     """R_gravity = exp(-angle(g_b, g_world)^2 / sigma^2)."""
     return torch.exp(-_tilt(env, asset_cfg) ** 2 / std**2)
@@ -230,12 +281,13 @@ def stand_pose_exp(
     env: "ManagerBasedRlEnv",
     std: float = 0.5,
     upright_angle: float = 0.5,
-    asset_cfg: SceneEntityCfg = SceneEntityCfg("robot", joint_names=(".*_hip_joint", ".*_thigh_joint", ".*_calf_joint")),
+    asset_cfg: SceneEntityCfg = _ROBOT,
 ) -> torch.Tensor:
-    """R_poserr = exp(-||q - q_stand||^2 / sigma^2) once |angle(g_b, g_world)| < eps."""
+    """R_poserr = exp(-||q_leg - q_stand||^2 / sigma^2) once |angle(g_b, g_world)| < eps (legs only)."""
     a: Entity = env.scene[asset_cfg.name]
-    q = a.data.joint_pos[:, asset_cfg.joint_ids]
-    q0 = a.data.default_joint_pos[:, asset_cfg.joint_ids]
+    ids = _leg_ids(env, asset_cfg.name)
+    q = a.data.joint_pos[:, ids]
+    q0 = a.data.default_joint_pos[:, ids]
     r = torch.exp(-torch.sum((q - q0) ** 2, dim=1) / std**2)
     return r * (_tilt(env, asset_cfg) < upright_angle).float()
 
@@ -288,14 +340,81 @@ def zero_command_stance_l2(
     env: "ManagerBasedRlEnv",
     command_name: str,
     command_threshold: float = 0.1,
-    asset_cfg: SceneEntityCfg = SceneEntityCfg("robot", joint_names=(".*_hip_joint", ".*_thigh_joint", ".*_calf_joint")),
+    asset_cfg: SceneEntityCfg = _ROBOT,
 ) -> torch.Tensor:
-    """At (near-)zero command, sit in the calibrated INIT_STATE stance (README section 5)."""
+    """At (near-)zero command, sit in the calibrated INIT_STATE stance (README section 5).
+
+    LEG joints only: wheel positions are accumulated rotation and must never
+    enter a posture error.
+    """
     cmd = env.command_manager.get_command(command_name)
     still = (torch.norm(cmd[:, :2], dim=1) + torch.abs(cmd[:, 2])) < command_threshold
     a: Entity = env.scene[asset_cfg.name]
-    err = torch.sum((a.data.joint_pos[:, asset_cfg.joint_ids] - a.data.default_joint_pos[:, asset_cfg.joint_ids]) ** 2, dim=1)
+    ids = _leg_ids(env, asset_cfg.name)
+    err = torch.sum((a.data.joint_pos[:, ids] - a.data.default_joint_pos[:, ids]) ** 2, dim=1)
     return err * still.float()
+
+
+def rolling_stance_l2(
+    env: "ManagerBasedRlEnv",
+    command_name: str,
+    speed_gate: float = 3.0,
+    asset_cfg: SceneEntityCfg = _ROBOT,
+) -> torch.Tensor:
+    """Below the rolling limit, roll in the calibrated stance (legs only).
+
+    Where wheels alone suffice the legs have no job, and any posture drift loads
+    the wheels unevenly: measured under a 10 kg payload at 1 m/s, a stroke-trained
+    policy rolled crouched with 3.5x the left/right ground-force asymmetry and 5x
+    the wheel slip of the pre-stroke policy, and yawed at +0.15 rad/s.
+    """
+    cmd = env.command_manager.get_command(command_name)
+    slow = (torch.norm(cmd[:, :2], dim=1) < speed_gate).float()
+    a: Entity = env.scene[asset_cfg.name]
+    ids = _leg_ids(env, asset_cfg.name)
+    err = torch.sum((a.data.joint_pos[:, ids] - a.data.default_joint_pos[:, ids]) ** 2, dim=1)
+    return err * slow
+
+
+def left_right_symmetry_l2(
+    env: "ManagerBasedRlEnv",
+    command_name: str,
+    vy_gate: float = 0.2,
+    wz_gate: float = 0.2,
+    asset_cfg: SceneEntityCfg = _ROBOT,
+) -> torch.Tensor:
+    """On straight-line commands, mirrored legs hold mirrored angles.
+
+    Pairs FL/FR and RL/RR: (q_hip_L + q_hip_R)^2 + (q_thigh_L - q_thigh_R)^2 +
+    (q_calf_L - q_calf_R)^2 (hip abduction flips sign under the sagittal mirror).
+    A left/right-symmetric body produces no net yaw torque or side force, so the
+    straight-line run cannot drift whatever the stroke does (at speed this makes
+    the stroke a bound: front pair together, rear pair together). Measured
+    without it: trot-like stroke drifted vy -0.21 m/s, w_z +0.1 rad/s at 4-7 m/s,
+    and a 10 kg payload at 1 m/s yawed +0.12 rad/s from an uneven rolling posture.
+    Off whenever lateral or yaw motion is commanded, so turning is unaffected.
+    """
+    cache = getattr(env, "_mujica_lr_pairs", None)
+    a: Entity = env.scene[asset_cfg.name]
+    if cache is None:
+        names = list(a.joint_names)
+        idx = lambda n: names.index(n)  # noqa: E731
+        L, R, sgn = [], [], []
+        for fl, fr in (("FL", "FR"), ("RL", "RR")):
+            for j, sign in (("hip", 1.0), ("thigh", -1.0), ("calf", -1.0)):
+                L.append(idx(f"{fl}_{j}_joint")); R.append(idx(f"{fr}_{j}_joint")); sgn.append(sign)
+        cache = (
+            torch.tensor(L, device=env.device),
+            torch.tensor(R, device=env.device),
+            torch.tensor(sgn, device=env.device),
+        )
+        env._mujica_lr_pairs = cache
+    li, ri, sgn = cache
+    q = a.data.joint_pos - a.data.default_joint_pos
+    diff = q[:, li] + sgn * q[:, ri]  # hip: L + R ; thigh/calf: L - R
+    cmd = env.command_manager.get_command(command_name)
+    straight = ((cmd[:, 1].abs() < vy_gate) & (cmd[:, 2].abs() < wz_gate)).float()
+    return torch.sum(diff**2, dim=1) * straight
 
 
 def wheel_air_low_speed(
@@ -320,13 +439,118 @@ def stride_air_time_high_speed(
     speed_gate: float = 3.2,
     target_air_time: float = 0.12,
 ) -> torch.Tensor:
-    """Bonus for short, clean wheel strides when commanded past the rolling limit."""
+    """Bonus for wheel strides when commanded past the rolling limit.
+
+    Pays min(air_time, target) at each touchdown - never negative. A
+    (air - target) form PENALIZES the brief lifts that start a stroke and
+    measurably drove exploration away from stepping (validation run: -0.02/s).
+    """
     data = env.scene[sensor_name].data
     first = env.scene[sensor_name].compute_first_contact(env.step_dt)
     air = data.last_air_time
-    r = torch.sum((air.clamp(max=2 * target_air_time) - target_air_time) * first.float(), dim=1)
+    r = torch.sum(air.clamp(min=0.0, max=target_air_time) * first.float(), dim=1) / target_air_time
     fast = (env.command_manager.get_command(command_name)[:, 0] > speed_gate).float()
     return r * fast
+
+
+ROLLING_LIMIT_MPS = 3.44  # 40 rad/s x 0.086 m: wheels alone cannot go faster
+
+
+def excess_speed(
+    env: "ManagerBasedRlEnv",
+    command_name: str,
+    v_roll: float = 3.0,
+    asset_cfg: SceneEntityCfg = _ROBOT,
+) -> torch.Tensor:
+    """m/s of forward speed above ``v_roll``, capped at the command's excess.
+
+    Unnormalized on purpose: above the rolling limit every extra m/s is worth the
+    same, whatever the command (``forward_progress`` divides by the command, so
+    at 6 m/s it pays only 1/6 per m/s).
+    """
+    cmd_x = env.command_manager.get_command(command_name)[:, 0]
+    v_x = env.scene[asset_cfg.name].data.root_link_lin_vel_b[:, 0]
+    room = (cmd_x - v_roll).clamp_min(0.0)
+    return torch.minimum((v_x - v_roll).clamp_min(0.0), room)
+
+
+def stance_sweep_propulsion(
+    env: "ManagerBasedRlEnv",
+    sensor_name: str,
+    command_name: str,
+    asset_cfg: SceneEntityCfg,
+    speed_gate: float = 3.2,
+    min_speed: float = 2.0,
+    max_rel_speed: float = 4.0,
+    swing_weight: float = 0.0,
+) -> torch.Tensor:
+    """Leg-assisted propulsion past the wheel limit ("skating" stroke).
+
+    With ``swing_weight > 0`` this is the FULL-CYCLE stroke reward: wheels in the
+    air are also paid ``swing_weight * (+v_axle_rel_x)`` for swinging FORWARD
+    (and charged for moving back). Stance-only credit never pays the swing half
+    of the cycle, so lifting a wheel earns nothing until a whole coordinated
+    stroke already exists - the policy never starts one (validated: 500
+    iterations plateaued at the wheel limit). Moving a leg back and forth with
+    the wheel always down nets zero either way.
+
+
+    A wheel in contact rolls at most 40 rad/s x r = 3.44 m/s relative to its
+    AXLE; the body goes faster only if stance axles move BACKWARD relative to
+    the body (v_body = v_rim - v_axle_rel). Per wheel in contact this pays
+    ``-v_axle_rel_x`` (body frame): positive for a backward stroke, NEGATIVE for
+    a forward stroke on the ground (drag). The sum is therefore positive only for
+    a gait that returns its legs IN THE AIR - exactly the propulsive pattern -
+    and cannot be farmed by wiggling legs in contact.
+
+    ``asset_cfg`` must carry the 4 axle sites (FL, FR, RL, RR) and be passed in
+    ``params`` so mjlab resolves it. Active only when commanded past
+    ``speed_gate`` and already moving faster than ``min_speed``.
+    """
+    from mjlab.utils.lab_api.math import quat_apply_inverse
+
+    a: Entity = env.scene[asset_cfg.name]
+    d = a.data
+    rel_w = d.site_pos_w[:, asset_cfg.site_ids] - d.root_link_pos_w.unsqueeze(1)  # (B, 4, 3)
+    q = d.root_link_quat_w.unsqueeze(1).expand(-1, rel_w.shape[1], -1)
+    p_b = quat_apply_inverse(q.reshape(-1, 4), rel_w.reshape(-1, 3)).reshape(rel_w.shape)
+    prev = getattr(env, "_mujica_axle_prev_b", None)
+    fresh = (env.episode_length_buf <= 1).view(-1, 1, 1)
+    if prev is None or prev.shape != p_b.shape:
+        prev = p_b.clone()
+    prev = torch.where(fresh, p_b, prev)
+    v_rel_x = (p_b[..., 0] - prev[..., 0]) / env.step_dt  # (B, 4)
+    env._mujica_axle_prev_b = p_b.clone()
+    contact = (env.scene[sensor_name].data.found.reshape(env.num_envs, -1) > 0).float()
+    v = v_rel_x.clamp(-max_rel_speed, max_rel_speed)
+    stroke = -v * contact + swing_weight * v * (1.0 - contact)
+    cmd_x = env.command_manager.get_command(command_name)[:, 0]
+    v_x = d.root_link_lin_vel_b[:, 0]
+    gate = ((cmd_x > speed_gate) & (v_x > min_speed)).float()
+    # Only while still below the command (fading over the last 0.5 m/s): the
+    # stroke is for reaching the commanded speed, not for overshooting it
+    # (uncapped: 4.0 m/s commanded -> 4.7 m/s).
+    need = ((cmd_x - v_x) / 0.5).clamp(0.0, 1.0)
+    return stroke.sum(dim=1) * 0.5 * gate * need  # ~ per stance pair
+
+
+def relax_at_speed(
+    env: "ManagerBasedRlEnv",
+    inner: Callable,
+    command_name: str,
+    speed_gate: float = 3.2,
+    factor: float = 0.25,
+    **kwargs,
+) -> torch.Tensor:
+    """Scale a posture-regularizer by ``factor`` when commanded past ``speed_gate``.
+
+    A stroke gait needs some vertical bounce and pitch/roll rate; full-strength
+    penalties for them would veto the gait. Hard safety (tilt constraint, 60 deg
+    termination, self-collision) is NOT routed through this.
+    """
+    out = inner(env, **kwargs)
+    fast = env.command_manager.get_command(command_name)[:, 0] > speed_gate
+    return out * torch.where(fast, torch.full_like(out, factor), torch.ones_like(out))
 
 
 def mechanical_power(env: "ManagerBasedRlEnv", asset_cfg: SceneEntityCfg = _ROBOT) -> torch.Tensor:
@@ -428,11 +652,12 @@ def cost_tilt(env: "ManagerBasedRlEnv", max_tilt_deg: float = 40.0, asset_cfg: S
     return (_tilt(env, asset_cfg) > math.radians(max_tilt_deg)).float()
 
 
-def cost_joint_limits(env: "ManagerBasedRlEnv", asset_cfg: SceneEntityCfg = SceneEntityCfg("robot", joint_names=(".*_hip_joint", ".*_thigh_joint", ".*_calf_joint"))) -> torch.Tensor:
-    """1 if any leg joint is outside its soft position limits."""
+def cost_joint_limits(env: "ManagerBasedRlEnv", asset_cfg: SceneEntityCfg = _ROBOT) -> torch.Tensor:
+    """1 if any LEG joint is outside its soft position limits."""
     a: Entity = env.scene[asset_cfg.name]
-    q = a.data.joint_pos[:, asset_cfg.joint_ids]
-    lim = a.data.soft_joint_pos_limits[:, asset_cfg.joint_ids]
+    ids = _leg_ids(env, asset_cfg.name)
+    q = a.data.joint_pos[:, ids]
+    lim = a.data.soft_joint_pos_limits[:, ids]
     return ((q < lim[..., 0]) | (q > lim[..., 1])).any(dim=1).float()
 
 
@@ -486,8 +711,17 @@ def reset_recovery_state(
         ids,
         position_range=joint_offset,
         velocity_range=(0.0, 0.0),
-        asset_cfg=SceneEntityCfg("robot", joint_names=(".*_hip_joint", ".*_thigh_joint", ".*_calf_joint")),
+        asset_cfg=_resolved_legs_cfg(env),
     )
+
+
+def _resolved_legs_cfg(env: "ManagerBasedRlEnv") -> SceneEntityCfg:
+    cfg = getattr(env, "_mujica_legs_cfg", None)
+    if cfg is None:
+        cfg = SceneEntityCfg("robot", joint_names=LEG_JOINT_REGEX)
+        cfg.resolve(env.scene)
+        env._mujica_legs_cfg = cfg
+    return cfg
 
 
 def randomize_motor_gains(
@@ -534,6 +768,7 @@ def speed_cap_from_tracking(
     demote_rel_err: float = 0.45,
     min_band_steps: float = 20000.0,
     reverse_max: float = 2.0,
+    cooldown_steps: int = 1200,
 ) -> dict[str, torch.Tensor]:
     """Fleet forward-speed ceiling driven by tracking quality in the at-cap band.
 
@@ -541,10 +776,18 @@ def speed_cap_from_tracking(
     term's high-band accumulators, read before they are zeroed) until
     ``min_band_steps`` band samples are in, then raises the cap by ``step`` if
     the relative error is below ``promote_rel_err`` and lowers it above
-    ``demote_rel_err``. State lives in ``env._xt_speed_*`` so checkpoints carry it.
+    ``demote_rel_err``. At most one change per ``cooldown_steps`` env steps
+    (1200 = 50 PPO iterations of 24 steps): the band statistic must come from a
+    policy that has had time to adapt to the CURRENT cap, otherwise the cap
+    ratchets up on stale, slower-command episodes (seen: 2.3 -> 3.5 m/s in 20
+    iterations, then falls). State lives in ``env._xt_speed_*`` so checkpoints
+    carry it.
     """
     term = env.command_manager.get_term(command_name)
     if not hasattr(env, "_xt_speed_cap"):
+        import os
+
+        x_start = float(os.environ.get("XTERRA_SPEED_CAP_START", x_start))
         env._xt_speed_cap = torch.tensor(float(x_start))
         env._xt_speed_acc = torch.zeros(3)  # err, mag, cnt
         env._xt_speed_rel_err = torch.tensor(float("nan"))
@@ -554,13 +797,21 @@ def speed_cap_from_tracking(
         env._xt_speed_acc = env._xt_speed_acc + acc
     err, mag, cnt = (float(x) for x in env._xt_speed_acc)
     cap = float(env._xt_speed_cap)
-    if cnt >= min_band_steps and mag > 0:
+    last = int(getattr(env, "_xt_speed_last_change", torch.tensor(-10**9)))
+    cooled = int(env.common_step_counter) - last >= cooldown_steps
+    if cnt >= min_band_steps and mag > 0 and not cooled:
+        env._xt_speed_acc = torch.zeros(3)  # discard samples taken right after a change
+    elif cnt >= min_band_steps and mag > 0:
         rel = err / mag
         env._xt_speed_rel_err = torch.tensor(rel)
+        new = cap
         if rel < promote_rel_err:
-            cap = min(cap + step, x_max)
+            new = min(cap + step, x_max)
         elif rel > demote_rel_err:
-            cap = max(cap - step, x_start)
+            new = max(cap - step, x_start)
+        if new != cap:
+            env._xt_speed_last_change = torch.tensor(int(env.common_step_counter))
+        cap = new
         env._xt_speed_cap = torch.tensor(cap)
         env._xt_speed_acc = torch.zeros(3)
     term.cfg.ranges.lin_vel_x = (-min(cap, reverse_max), cap)
@@ -575,7 +826,29 @@ class MujicaVelocityCommand(XTerraVelocityCommand):
 
     def _limit(self, env_ids: torch.Tensor) -> None:
         cmd = self.vel_command_b
+        # Dash lane (at-cap envs): straight-ish runs, the 100 m dash it trains for.
+        dash = env_ids[self.is_atcap_env[env_ids]]
+        if dash.numel():
+            cmd[dash, 1] = 0.0
+            cmd[dash, 2] *= self.cfg.dash_yaw_scale
+        # Transition lane: straight runs through the rolling -> stroke band, which
+        # uniform sampling under a 6 m/s cap visits rarely (it drifted most there).
+        tf = float(self.cfg.rel_transition_envs)
+        if tf > 0.0:
+            pick = env_ids[(torch.rand(env_ids.numel(), device=self.device) < tf) & ~self.is_atcap_env[env_ids]
+                           & ~self.is_standing_env[env_ids]]
+            if pick.numel():
+                lo, hi = self.cfg.transition_range
+                cap = float(self.cfg.ranges.lin_vel_x[1])
+                hi = min(hi, cap)
+                if hi > lo:
+                    cmd[pick, 0] = lo + torch.rand(pick.numel(), device=self.device) * (hi - lo)
+                    cmd[pick, 1] = 0.0
+                    cmd[pick, 2] = 0.0
+        # Lateral command shrinks with forward speed (no 1 m/s side-steps at 6 m/s).
         vx = cmd[env_ids, 0].abs()
+        vy_lim = (1.0 - self.cfg.vy_shrink_per_mps * vx).clamp(min=self.cfg.vy_min_at_speed, max=float(self.cfg.ranges.lin_vel_y[1]))
+        cmd[env_ids, 1] = torch.maximum(torch.minimum(cmd[env_ids, 1], vy_lim), -vy_lim)
         wz_lim = (self.cfg.max_lateral_accel / vx.clamp_min(1e-3)).clamp(max=float(self.cfg.ranges.ang_vel_z[1]))
         cmd[env_ids, 2] = torch.maximum(torch.minimum(cmd[env_ids, 2], wz_lim), -wz_lim)
         rec = get_skill(self._env, self.cfg.recovery_fraction)[env_ids] == RECOVERY
@@ -596,6 +869,14 @@ class MujicaVelocityCommand(XTerraVelocityCommand):
 class MujicaVelocityCommandCfg(XTerraVelocityCommandCfg):
     max_lateral_accel: float = 4.0
     """|w_z| <= a_lat / |v_x|: a 6 m/s dash is asked for curvature it can hold."""
+    dash_yaw_scale: float = 0.3
+    """At-cap (dash) envs: v_y = 0 and yaw command scaled by this (steering, not spinning)."""
+    vy_shrink_per_mps: float = 0.15
+    vy_min_at_speed: float = 0.3
+    rel_transition_envs: float = 0.0
+    """Straight 2.5-4.5 m/s lane. Tried at 0.10 (with yaw_rate_error -2): lost top
+    speed (5.77 -> 5.58) and high-speed straightness for no mid-band gain; off."""
+    transition_range: tuple[float, float] = (2.5, 4.5)
     recovery_fraction: float = 0.0
 
     def build(self, env: "ManagerBasedRlEnv") -> MujicaVelocityCommand:

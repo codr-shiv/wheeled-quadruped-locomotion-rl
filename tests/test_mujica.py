@@ -87,3 +87,53 @@ def test_sinkhorn_and_swav():
     z = torch.nn.functional.normalize(torch.randn(64, 16), dim=-1)
     same, diff = sw(z, z), sw(z, torch.nn.functional.normalize(torch.randn(64, 16), dim=-1))
     assert torch.isfinite(same) and torch.isfinite(diff)
+
+
+def _fake_env(wheel_angle: float):
+    """Minimal env stand-in: 1 env, zero command, legs at default, wheels rotated."""
+    from types import SimpleNamespace as NS
+
+    names = [f"{l}_{j}_joint" for l in ("FL", "FR", "RL", "RR") for j in ("hip", "thigh", "calf", "wheel")]
+    q0 = torch.zeros(1, 16)
+    q = q0.clone()
+    q[:, 3::4] = wheel_angle  # accumulated wheel rotation
+    data = NS(joint_pos=q, default_joint_pos=q0,
+              soft_joint_pos_limits=torch.stack([torch.full((1, 16), -3.0), torch.full((1, 16), 3.0)], -1),
+              projected_gravity_b=torch.tensor([[0.0, 0.0, -1.0]]))
+    robot = NS(joint_names=names, data=data)
+    cmd = NS(get_command=lambda name: torch.zeros(1, 3))
+    return NS(scene={"robot": robot}, command_manager=cmd, device="cpu", num_envs=1)
+
+
+def test_posture_terms_ignore_wheel_rotation():
+    """Regression: a default SceneEntityCfg selector is unresolved (= all 16 joints),
+    which once put accumulated wheel angles into the zero-command posture penalty
+    and taught the policy never to turn its wheels."""
+    from xterra_loco.mjlab.tasks.velocity.mdp import mujica as mj
+
+    for fn in (mj.zero_command_stance_l2,):
+        assert float(fn(_fake_env(0.0), command_name="twist")) == 0.0
+        assert float(fn(_fake_env(500.0), command_name="twist")) == 0.0
+    assert float(mj.stand_pose_exp(_fake_env(500.0))) == 1.0
+    assert float(mj.cost_joint_limits(_fake_env(500.0))) == 0.0
+
+
+def test_left_right_symmetry_reward():
+    """Mirrored legs (hip opposite, thigh/calf equal) score 0; wheel angle ignored."""
+    from types import SimpleNamespace as NS
+
+    from xterra_loco.mjlab.tasks.velocity.mdp import mujica as mj
+
+    names = [f"{l}_{j}_joint" for l in ("FL", "FR", "RL", "RR") for j in ("hip", "thigh", "calf", "wheel")]
+
+    def env(q, cmd):
+        d = NS(joint_pos=q, default_joint_pos=torch.zeros(1, 16))
+        return NS(scene={"robot": NS(joint_names=names, data=d)}, device="cpu", num_envs=1,
+                  command_manager=NS(get_command=lambda n: torch.tensor([cmd])))
+
+    sym = torch.zeros(1, 16)
+    sym[0, [0, 4]] = torch.tensor([0.1, -0.1]); sym[0, [1, 5]] = 0.4; sym[0, [2, 6]] = -0.3; sym[0, 3] = 50.0
+    assert float(mj.left_right_symmetry_l2(env(sym, [3.0, 0.0, 0.0]), "twist")) == 0.0
+    asym = sym.clone(); asym[0, 5] = -0.2
+    assert abs(float(mj.left_right_symmetry_l2(env(asym, [3.0, 0.0, 0.0]), "twist")) - 0.36) < 1e-5
+    assert float(mj.left_right_symmetry_l2(env(asym, [3.0, 0.0, 1.0]), "twist")) == 0.0  # turning: off
