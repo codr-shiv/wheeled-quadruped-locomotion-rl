@@ -72,7 +72,7 @@ def register_robot(key: str, xml_path) -> str:
     return key
 
 
-# Shared scene preamble: skybox, checker groundplane material, stair material.
+# Shared scene preamble: skybox, checker groundplane material, stair material, and authentic grass turf.
 _SCENE_ASSETS = """\
   <asset>
     <texture type="skybox" builtin="gradient" rgb1="0.3 0.5 0.7" rgb2="0 0 0" width="512" height="3072"/>
@@ -80,6 +80,9 @@ _SCENE_ASSETS = """\
              markrgb="0.8 0.8 0.8" width="300" height="300"/>
     <material name="groundplane" texture="groundplane" texuniform="true" texrepeat="5 5" reflectance="0.2"/>
     <material name="stair" rgba="0.45 0.45 0.5 1"/>
+    <!-- Authentic mowed lawn grass turf texture -->
+    <texture type="2d" name="grass" file="../textures/grass.png"/>
+    <material name="grass" texture="grass" texuniform="true" texrepeat="30 30" reflectance="0.04" roughness="0.9"/>
   </asset>
 """
 
@@ -94,10 +97,10 @@ _SCENE_VISUAL = """\
 
 _SCENE_LIGHT = '    <light pos="0 0 3.5" dir="0 0 -1" directional="true"/>\n'
 
-# An infinite checker ground plane. ``contype``/``conaffinity`` 1 so the wheel
+# An infinite lush grass ground plane. ``contype``/``conaffinity`` 1 so the wheel
 # collision geoms (also 1) hit it.
 _FLOOR_GEOM = (
-    '    <geom name="floor" type="plane" size="0 0 0.05" material="groundplane"'
+    '    <geom name="floor" type="plane" size="0 0 0.05" material="grass"'
     ' contype="1" conaffinity="1"/>\n'
 )
 
@@ -108,6 +111,28 @@ def _scene_header(model_name: str, robot: str = "dhav1w") -> str:
         f'  <include file="{ROBOTS[robot][1]}"/>\n'
         f'{_SCENE_VISUAL}'
         f'{_SCENE_ASSETS}'
+    )
+
+
+def build_grass_rough_scene(roughness: float = 0.035, robot: str = "dhav1w") -> str:
+    """MJCF string for a 3D rolling rough grass heightfield using native MuJoCo hfield."""
+    hfield_asset = (
+        f'    <hfield name="rough_grass" file="../meshes/hfield_lrough03.png" '
+        f'size="55 12 {roughness:.4f} 0.1"/>\n'
+    )
+    hdr = _scene_header(f"{robot}_grass_rough", robot)
+    hdr = hdr.replace("  </asset>", hfield_asset + "  </asset>")
+    floor_geom = (
+        '    <geom name="floor" type="hfield" hfield="rough_grass" material="grass" '
+        'pos="50 0 0" contype="1" conaffinity="1" solref="0.005 1"/>\n'
+    )
+    return (
+        hdr
+        + "  <worldbody>\n"
+        + _SCENE_LIGHT
+        + floor_geom
+        + "  </worldbody>\n"
+        + "</mujoco>\n"
     )
 
 
@@ -374,8 +399,12 @@ def resolve_scene(token: str, robot: str = "dhav1w") -> Path:
             raise FileNotFoundError(f"scene xml not found: {token}")
         return p
 
-    if token == "flat":
+    if token in ("flat", "grass"):
         return write_scene(build_flat_scene(robot=robot), "scene_flat.xml", robot=robot)
+
+    if token in ("rough", "grass_rough", "hfield") or token.startswith("rough:"):
+        h = float(token.split(":", 1)[1]) if ":" in token else 0.035
+        return write_scene(build_grass_rough_scene(roughness=h, robot=robot), "scene_grass_rough.xml", robot=robot)
 
     if token == "stairs" or token.startswith("stairs:"):
         step_run = STAIR_RUN
