@@ -205,3 +205,64 @@ def dhav1w_baseline_e2_runner_cfg() -> RslRlOnPolicyRunnerCfg:
     cfg.max_iterations = 6000
     return cfg
 
+
+
+# --- Skate10: fine-tune of 10,100 with estimator + left/right mirror ----------
+import dataclasses as _dc  # noqa: E402
+from dataclasses import dataclass as _dataclass  # noqa: E402
+
+
+@_dataclass(kw_only=True)
+class _PpoSymmetryEstimatorCfg(RslRlPpoAlgorithmCfg):
+    """mjlab's PPO cfg has neither field; ``asdict`` carries both to the algorithm
+    and rsl_rl injects the env into ``symmetry_cfg`` (kachua's pattern)."""
+
+    symmetry_cfg: dict | None = None
+    estimator_cfg: dict | None = None
+
+
+@_dataclass(kw_only=True)
+class _EstimatorActorCfg(RslRlModelCfg):
+    estimator_hidden_dims: tuple[int, ...] = (256, 128)
+    est_dim: int = 11
+
+
+@_dataclass(kw_only=True)
+class _WideningCriticCfg(RslRlModelCfg):
+    zero_input_cols: tuple[int, ...] = ()
+
+
+def dhav1w_skate10_ppo_runner_cfg() -> RslRlOnPolicyRunnerCfg:
+    """Skate10 (fine-tune of run 14's 10,100).
+
+    * actor: ``EstimatorWindowRNNModel`` = run 14's LSTM(128) over the 6 frames
+      + MLP head 512-256-128, with a velocity+payload estimator (11-d,
+      detached, own Adam via ``EstimatorPPO``) as an extra head input;
+    * critic: ``WideningMLPModel`` (the payload descriptor appended to its
+      input; zero columns on loading 10,100);
+    * left/right mirror data augmentation (``mdp.symmetry.lr_mirror_augment``,
+      Mittal et al. 2024; mirror loss logged, not optimised), which doubles
+      each mini-batch. Entropy / std cap as run 14.
+    """
+    import copy
+
+    cfg = copy.deepcopy(dhav1w_skate_ppo_runner_cfg())
+    cfg.actor = _EstimatorActorCfg(**_dc.asdict(cfg.actor), estimator_hidden_dims=(256, 128), est_dim=11)
+    cfg.actor.class_name = "xterra_loco.mjlab.rl.estimator:EstimatorWindowRNNModel"
+    cfg.actor.rnn_type = "lstm"
+    cfg.actor.rnn_hidden_dim = 128
+    cfg.actor.rnn_num_layers = 1
+    cfg.critic = _WideningCriticCfg(**_dc.asdict(cfg.critic), zero_input_cols=(12, 16, 20, 24))
+    cfg.critic.class_name = "xterra_loco.mjlab.rl.estimator:WideningMLPModel"
+    alg = _dc.asdict(cfg.algorithm)
+    alg["class_name"] = "xterra_loco.mjlab.rl.estimator:EstimatorPPO"
+    alg["estimator_cfg"] = {"target_group": "est_target", "learning_rate": 1.0e-3}
+    alg["symmetry_cfg"] = {
+        "data_augmentation_func": "xterra_loco.mjlab.tasks.velocity.mdp.symmetry:lr_mirror_augment",
+        "use_data_augmentation": True,
+        "use_mirror_loss": False,
+        "mirror_loss_coeff": 0.0,
+    }
+    cfg.algorithm = _PpoSymmetryEstimatorCfg(**alg)
+    cfg.experiment_name = "mjlab/dhav1w/highspeed"
+    return cfg

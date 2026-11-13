@@ -576,3 +576,149 @@ def _payload(cfg: ManagerBasedRlEnvCfg, sk: SkateCfg) -> None:
         return
     ev.params["alpha_range"] = (payload_alpha(sk.payload_min_kg), payload_alpha(sk.payload_max_kg))
     ev.params["zero_frac"] = sk.payload_zero_frac
+
+
+# --------------------------------------------------------------------------- #
+# Skate10: fine-tune of run 14's 10,100 (Finetune10Cfg)                       #
+# --------------------------------------------------------------------------- #
+_KNEE_TOUCH_GEOMS = (r".*_thigh_collision[0-9]", r".*_calf_collision[12]")
+
+
+def apply_finetune10(cfg: ManagerBasedRlEnvCfg, ft, play: bool = False) -> None:
+    """Add the Skate10 terms (``mdp/finetune10.py``) to a skate env cfg.
+
+    Observation WIDTHS are unchanged for the actor (360-d): the heading error
+    rides in the four wheel slots of ``joint_pos``, which the contract fills
+    with zeros. The critic gains the 8-d payload descriptor at its END and an
+    ``est_target`` group (body velocity + payload) feeds the estimator's
+    supervised loss; both are training-only.
+    """
+    from mjlab.managers.observation_manager import ObservationGroupCfg, ObservationTermCfg
+    from mjlab.sensor import GridPatternCfg, ObjRef, TerrainHeightSensorCfg
+
+    from xterra_loco.mjlab.tasks.velocity.mdp import finetune10 as f10
+    from xterra_loco.mjlab.tasks.velocity.mdp import observations as xo
+
+    R = cfg.rewards
+
+    # ---- solver-escape guard above the new top speed ----
+    if "bad_root_state" in cfg.terminations:
+        p = cfg.terminations["bad_root_state"].params
+        p["max_lin_vel"] = max(float(p.get("max_lin_vel", 0.0)), ft.max_lin_vel)
+
+    # ---- knee: ray-cast clearance under each knee + hard contact = fall ----
+    cfg.scene.sensors = (cfg.scene.sensors or ()) + (
+        TerrainHeightSensorCfg(
+            name="knee_terrain",
+            frame=tuple(ObjRef(type="body", name=f"{leg}_calf_link", entity="robot") for leg in f10.LEGS),
+            pattern=xo.ElevatedPatternCfg(
+                inner=GridPatternCfg(size=(0.1, 0.1), resolution=0.05), origin_height=2.0,
+            ),
+            max_distance=8.0,
+            include_geom_groups=(0,),
+            ray_alignment="yaw",
+            reduction="none",
+        ),
+        ContactSensorCfg(
+            name="knee_ground_touch",
+            primary=ContactMatch(mode="geom", entity="robot", pattern=_KNEE_TOUCH_GEOMS),
+            secondary=ContactMatch(mode="body", pattern="terrain"),
+            fields=("found", "force"),
+            reduce="none",
+            num_slots=1,
+            history_length=4,
+        ),
+    )
+    if ft.knee_termination:
+        cfg.terminations["knee_contact"] = TerminationTermCfg(
+            func=mjlab_mdp.illegal_contact,
+            params={"sensor_name": "knee_ground_touch", "force_threshold": ft.knee_contact_force_n},
+        )
+    R["knee_clearance"] = RewardTermCfg(
+        func=f10.knee_clearance,
+        weight=ft.w_knee_clearance,
+        params={"sensor_name": "knee_terrain", "radius": ft.knee_radius_m, "knee_offset": ft.knee_offset_m},
+    )
+
+    # ---- turning: lean into the turn, heading charged at every speed ----
+    if ft.lean and "flat_orientation" in R:
+        r = R["flat_orientation"]
+        r.func = f10.orientation_command_lean
+        r.params = {"command_name": r.params.get("command_name", "base_pose"),
+                    "lean_k": ft.lean_k, "lean_max": ft.lean_max_rad}
+    if ft.heading_all_speeds and "heading_hold" in R:
+        r = R["heading_hold"]
+        r.func = f10.heading_hold_all
+        r.params = {"command_name": "twist", "lo": ft.heading_gate[0], "hi": ft.heading_gate[1],
+                    "clip": r.params.get("clip", 0.5)}
+
+    # ---- kachua terms ----
+    R["com_forward_progress"] = RewardTermCfg(
+        func=f10.com_forward_progress, weight=ft.w_com_forward_progress, params={"command_name": "twist"})
+    R["com_off_direction"] = RewardTermCfg(
+        func=f10.com_off_direction, weight=ft.w_com_off_direction, params={"command_name": "twist"})
+    R["self_collision_proximity"] = RewardTermCfg(
+        func=f10.self_collision_proximity, weight=ft.w_self_collision_proximity,
+        params={"min_m": ft.self_collision_min_m})
+
+    # ---- learned heading hold: heading error in the wheel slots ----
+    hs = {"command_name": "twist", "gyro_bias": ft.gyro_bias, "e_max": ft.heading_e_max}
+    if ft.heading_slots:
+        actor = cfg.observations["actor"].terms
+        actor["base_ang_vel"].func = f10.biased_gyro_shared
+        actor["base_ang_vel"].params = {**actor["base_ang_vel"].params, **hs}
+        for group, biased in (("actor", True), ("critic", False)):
+            t = cfg.observations[group].terms["joint_pos"]
+            t.func = f10.joint_pos_heading_slots
+            t.params = {**t.params, **hs, "biased": biased, "k_slot": ft.k_slot}
+
+    # ---- privileged payload (critic, appended LAST) + estimator targets ----
+    payload = ObservationTermCfg(func=xo.payload_system_privileged, clip=(-100.0, 100.0))
+    if ft.critic_payload:
+        cfg.observations["critic"].terms["payload"] = copy.deepcopy(payload)
+    if ft.estimator:
+        cfg.observations["est_target"] = ObservationGroupCfg(
+            terms={
+                "base_lin_vel": ObservationTermCfg(func=f10.est_body_vel, clip=(-100.0, 100.0)),
+                "payload": copy.deepcopy(payload),
+            },
+            concatenate_terms=True,
+            enable_corruption=False,
+        )
+
+    # NaN guard on every term set or added here (apply_common_fixes wrapped the
+    # earlier functions before they were replaced).
+    from xterra_loco.mjlab.tasks.velocity.mdp.nan_guard import _make_safe
+
+    for group in ("actor", "critic", "est_target"):
+        g = cfg.observations.get(group)
+        if g is None:
+            continue
+        for name, t in g.terms.items():
+            if not getattr(t.func, "__name__", "").startswith("nan_safe_"):
+                t.func = _make_safe(t.func, group, name)
+
+    if not play:
+        cfg.curriculum["skate10"] = CurriculumTermCfg(
+            func=f10.skate10_monitor,
+            params={"sensor_name": "knee_terrain", "knee_offset": ft.knee_offset_m},
+        )
+
+
+def dhav1w_highspeed_twofold_skate10_env_cfg(play: bool = False, ft=None) -> ManagerBasedRlEnvCfg:
+    """``xTerra-Mjlab-Velocity-HighSpeed-Dhav1w-TwoFold-Skate10``: skate + Finetune10Cfg."""
+    from .twofold_curriculum_cfg import FINETUNE10
+
+    ft = copy.deepcopy(ft or FINETUNE10)
+    tf = copy.deepcopy(TWOFOLD_CURRICULUM)
+    sk = copy.deepcopy(SKATE)
+    tf.x_limit = ft.x_limit
+    tf.terrain_border_m = ft.terrain_border_m
+    tf.fullstick_frac = ft.fullstick_frac
+    tf.yaw_limit = ft.yaw_limit
+    tf.yaw_step = ft.yaw_step
+    tf.yaw_up_rel = ft.yaw_up_rel
+    sk.low_speed_linear_max_cmd = ft.x_limit
+    cfg = dhav1w_highspeed_twofold_skate_env_cfg(play=play, tf=tf, sk=sk)
+    apply_finetune10(cfg, ft, play=play)
+    return cfg

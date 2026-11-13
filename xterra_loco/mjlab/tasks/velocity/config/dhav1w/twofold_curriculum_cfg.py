@@ -114,6 +114,11 @@ class TwoFoldCurriculumCfg:
     # Turn lane (0 here; the skate task sets it): pure lateral or pure yaw
     # targets for this share of moving envs, counted in the y / yaw gates.
     turn_frac: float = 0.0
+    # Full-stick lane (0 here; Skate10 sets it): at episode start, this share of
+    # moving envs gets an instant straight step to fullstick_vx (None = x_limit)
+    # whatever the current cap is, unleashed, excluded from every gate.
+    fullstick_frac: float = 0.0
+    fullstick_vx: float | None = None
     yaw_delay_s: tuple[float, float] = (1.0, 3.0)
     # Speed-dependent yaw cap: |w| <= max(floor, a_lat / |vx|). Quasi-static
     # rollover with the +14 cm payload: g * 0.198 m half-track / ~0.55 m COM
@@ -535,6 +540,65 @@ class SkateCfg:
     ang_vel_xy_ramp: tuple[float, float] = (2.0, 5.0)  # m/s forward command
 
 
+@dataclass
+class Finetune10Cfg:
+    """Skate10: the fine-tune from run 14's iteration 10,100 (task ``...-TwoFold-Skate10``).
+
+    Resumed from 10,100 (weights, iteration and curriculum state; the actor and
+    critic gain zero-initialised inputs, so the policy is unchanged at the first
+    step). Terms live in ``mdp/finetune10.py``; the estimator and the mirror in
+    ``rl/estimator.py`` and ``mdp/symmetry.py``. Measured reasons (2026-11-13,
+    xTerra's MuJoCo driver, 10,100 + heading hold): an instant 10 m/s command
+    tips it over in 1.2 s and 8-9.2 m/s with 10 kg puts the front knees on the
+    ground; turning reaches 0.21 rad/s at 6 m/s for a 0.5 command, with 25-45
+    deg of roll; the yaw cap never left 0.5 rad/s.
+    """
+
+    # ---- speed: train to 10 m/s, deploy clamp = cap reached (<= 10) -----------
+    x_limit: float = 10.0
+    terrain_border_m: float = 150.0  # 10 m/s x 14 s = 140 m
+    max_lin_vel: float = 14.0  # bad_root_state (solver escape) above 10 m/s
+    fullstick_frac: float = 0.05  # instant step to x_limit from rest, not gated
+
+    # ---- turning, in stages: cap 0.5 -> 4.0 rad/s in 0.1 steps ------------------
+    # Spot and slow turns can reach 2-4 rad/s; at speed the rollover limit
+    # (yaw_lat_accel / |vx|) binds: ~0.6 rad/s at 5 m/s, ~0.3 at 10 m/s.
+    yaw_limit: float = 4.0
+    yaw_step: float = 0.1
+    yaw_up_rel: float = 0.35  # TwoFold 0.30 never passed (51 % error at cap 0.5); kachua used 0.40
+
+    # ---- knee: never on the ground ------------------------------------------------
+    knee_termination: bool = True  # thigh / knee / upper shin on the ground = fall
+    knee_contact_force_n: float = 1.0
+    w_knee_clearance: float = -3.0
+    knee_radius_m: float = 0.08  # inflation radius above the local ground
+    knee_offset_m: float = 0.03  # knee geometry below the calf_link origin
+
+    # ---- turning at speed ----------------------------------------------------------
+    lean: bool = True
+    lean_k: float = 0.6  # fraction of the full coordinated lean atan(v w / g)
+    lean_max_rad: float = 0.25
+    heading_all_speeds: bool = True
+    heading_gate: tuple[float, float] = (0.1, 0.5)  # command magnitude ramp
+
+    # ---- learned heading hold: heading error in the wheel slots -------------------
+    heading_slots: bool = True
+    k_slot: float = 2.0  # slot value = k_slot * e  (e clipped to +-e_max rad)
+    heading_e_max: float = 0.5
+    gyro_bias: float = 0.01  # rad/s per axis, per episode (actor gyro + integrator)
+
+    # ---- kachua terms ---------------------------------------------------------------
+    w_com_forward_progress: float = 1.0
+    w_com_off_direction: float = -0.5
+    w_self_collision_proximity: float = -2.0
+    self_collision_min_m: float = 0.20
+
+    # ---- estimator (velocity + payload) and privileged payload in the critic -------
+    estimator: bool = True
+    critic_payload: bool = True
+
+
 TWOFOLD_CURRICULUM = TwoFoldCurriculumCfg()
 COMMON_FIXES = CommonFixesCfg()
 SKATE = SkateCfg()
+FINETUNE10 = Finetune10Cfg()

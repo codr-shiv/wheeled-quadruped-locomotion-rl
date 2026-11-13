@@ -53,6 +53,19 @@ register_mjlab_task(
     runner_cls=Dhav1wVelocityRunner,
 )
 
+# Skate10: fine-tune of run 14's 10,100 -- 10 m/s, knee clearance, turning stages
+# to 4 rad/s, learned heading hold, estimator, left/right mirror (Finetune10Cfg).
+from .highspeed_twofold_env_cfg import dhav1w_highspeed_twofold_skate10_env_cfg  # noqa: E402
+from .rl_cfg import dhav1w_skate10_ppo_runner_cfg  # noqa: E402
+
+register_mjlab_task(
+    task_id="xTerra-Mjlab-Velocity-HighSpeed-Dhav1w-TwoFold-Skate10",
+    env_cfg=dhav1w_highspeed_twofold_skate10_env_cfg(),
+    play_env_cfg=dhav1w_highspeed_twofold_skate10_env_cfg(play=True),
+    rl_cfg=dhav1w_skate10_ppo_runner_cfg(),
+    runner_cls=Dhav1wVelocityRunner,
+)
+
 from .atros_rl_cfg import dhav1w_atros_runner_cfg, dhav1w_atros_e2_runner_cfg
 from .e2_env_cfg import dhav1w_e2_env_cfg
 

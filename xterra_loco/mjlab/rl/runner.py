@@ -333,6 +333,13 @@ class XTerraOnPolicyRunner(MjlabOnPolicyRunner):
         strict: bool = True,
         map_location: str | None = None,
     ) -> dict:
+        # ``XTERRA_RESUME_FRESH_OPTIMIZER=1``: a resume (weights, iteration,
+        # curriculum) whose networks gained inputs since the checkpoint (Skate10
+        # from 10,100): the Adam state no longer matches the parameter shapes,
+        # so it starts fresh while everything else continues.
+        if load_cfg is None and os.environ.get("XTERRA_RESUME_FRESH_OPTIMIZER"):
+            load_cfg = {"actor": True, "critic": True, "optimizer": False, "iteration": True, "rnd": True}
+            print("[INFO] resume with a fresh optimizer (XTERRA_RESUME_FRESH_OPTIMIZER)")
         infos = super().load(path, load_cfg, strict, map_location)
         # Only a true resume restores the curriculum; a policy-only warm start
         # (``iteration`` off) must start the ramp from the cfg floor.

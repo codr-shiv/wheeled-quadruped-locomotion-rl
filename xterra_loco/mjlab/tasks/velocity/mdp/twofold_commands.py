@@ -68,6 +68,7 @@ class TwoFoldVelocityCommand(XTerraVelocityCommand):
         self.is_leashed = b()
         self.is_dash = b()
         self.is_skate_env = b()
+        self.is_fullstick_env = b()
         self._episode_start = b()
         self.gate = {k: z() for k in GATE_KEYS}
         self._pose_term = None
@@ -124,6 +125,25 @@ class TwoFoldVelocityCommand(XTerraVelocityCommand):
             self.is_probe_env[ids] = False
             self.is_lowspeed_env[ids] = False
             self.is_atcap_env[ids] = False
+        # Full-stick lane (Skate10): the stick at its stop from standing, a
+        # straight step to fullstick_vx (default x_limit) whatever the cap is,
+        # unleashed and never certified. Trains "the command is beyond me: go
+        # as fast as I safely can", which is what an evaluator commanding a
+        # very high speed from rest asks for.
+        fullstick = torch.zeros(n, dtype=torch.bool, device=dev)
+        if getattr(tf, "fullstick_frac", 0.0) > 0.0:
+            fullstick = start & ~standing & ~dash & (torch.rand(n, device=dev) < tf.fullstick_frac)
+        self.is_fullstick_env[env_ids] = fullstick
+        if fullstick.any():
+            vfs = tf.fullstick_vx if getattr(tf, "fullstick_vx", None) else tf.x_limit
+            tgt[fullstick, 0] = float(vfs)
+            tgt[fullstick, 1:] = 0.0
+            ids = env_ids[fullstick]
+            self.is_probe_env[ids] = True
+            self.probe_axis[ids] = 0
+            self.is_lowspeed_env[ids] = False
+            self.is_atcap_env[ids] = False
+        dash = dash | fullstick  # a step command from rest, unleashed, no other lane
         # Skate-practice lane: straight line above the rolling limit, leashed,
         # never certified (marked as probe so every gate skips it).
         skate = ~standing & ~dash & (torch.rand(n, device=dev) < tf.skate_frac)
