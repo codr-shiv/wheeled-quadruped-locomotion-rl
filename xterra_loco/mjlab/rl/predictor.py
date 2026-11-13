@@ -288,7 +288,8 @@ class PredictorPPO(PPO):
         import os
 
         cfg = {"target_group": "est_target", "learning_rate": 1e-3, "num_epochs": 2, "num_mini_batches": 4,
-               "warmup_iters": 0, "friction_weight": 0.25, "stat_momentum": 0.02, **(predictor_cfg or {})}
+               "warmup_iters": 0, "friction_weight": 0.25, "stat_momentum": 0.02,
+               "target_std_floor": 0.05, **(predictor_cfg or {})}
         if os.environ.get("XTERRA_PREDICTOR_WARMUP"):
             cfg["warmup_iters"] = int(os.environ["XTERRA_PREDICTOR_WARMUP"])
         self.pcfg = cfg
@@ -346,15 +347,21 @@ class PredictorPPO(PPO):
         p = raw.predictor
         seq = raw._seq(obs)
         tgt = obs[self.pcfg["target_group"]]
-        m = 1.0 if float(p.stats_ready) == 0.0 else self.pcfg["stat_momentum"]
+        # Running AVERAGE over the first updates (m = 1/k), then a slow EMA. A
+        # first batch can be unrepresentative: at a resume the payload is not
+        # re-drawn yet, which collapsed the payload scales to ~0 and blew the
+        # normalised loss up to ~240 (14 Nov warm-up, first attempt).
+        k = float(p.stats_ready) + 1.0
+        m = max(1.0 / k, self.pcfg["stat_momentum"])
         flat = seq.reshape(-1, seq.shape[-1])
         p.in_mean.lerp_(flat.mean(0), m)
-        p.in_std.lerp_(flat.std(0).clamp(min=1e-3), m)
+        p.in_std.lerp_(flat.std(0).clamp(min=1e-2), m)
         p.tgt_mean.lerp_(tgt.mean(0), m)
-        p.tgt_std.lerp_(tgt.std(0).clamp(min=1e-3), m)
+        p.tgt_std.lerp_(tgt.std(0), m)
+        p.tgt_std.clamp_(min=self.pcfg["target_std_floor"])
         p.tgt_mean[list(CONTACT)] = 0.0  # contacts are logits, not normalised
         p.tgt_std[list(CONTACT)] = 1.0
-        p.stats_ready.fill_(1.0)
+        p.stats_ready.add_(1.0)
 
     def _update_predictor(self) -> dict[str, float]:
         raw = self._raw_actor
