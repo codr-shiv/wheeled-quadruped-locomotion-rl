@@ -252,7 +252,7 @@ observations:
   params:
     command_name: twist
 - name: base_ang_vel
-  func: builtin_sensor
+  func: biased_gyro
   scale: 0.25
   clip:
   - -100.0
@@ -263,6 +263,7 @@ observations:
     n_max: 0.2
   params:
     sensor_name: robot/imu_ang_vel
+    bias: 0.01
 - name: projected_gravity
   func: projected_gravity
   clip:
@@ -305,8 +306,8 @@ observations:
   - 100.0
   params:
     command_name: base_pose
-policy_dt: 0.02
-decimation: 4
+policy_dt: 0.01
+decimation: 2
 sim_dt: 0.005
 history_size: 6
 history_length: 5
@@ -325,13 +326,18 @@ pose_command:
   roll_range:
   - -0.2
   - 0.2
+# Command envelope trained against at the final checkpoint (iteration 7999):
+# the speed curriculum raised the forward cap 1.0 -> 7.75 m/s and the yaw cap
+# 0.5 -> 1.5 rad/s; reverse stays <= 1.0 m/s; lateral +-1.0 m/s (scaled down
+# with forward speed in training: full up to 3 m/s, x0.3 at >= 6 m/s).
+# The run's params/deploy.yaml was written at iteration 0 with the starting caps.
 twist_command:
   lin_vel_x:
   - -1.0
-  - 0.5
+  - 7.75
   lin_vel_y:
-  - -0.5
-  - 0.5
+  - -1.0
+  - 1.0
   ang_vel_z:
-  - -0.5
-  - 0.5
+  - -1.5
+  - 1.5
