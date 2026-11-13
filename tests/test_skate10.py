@@ -175,3 +175,29 @@ class DeployWrapperTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TorqueUseTest(unittest.TestCase):
+    def _env(self, tau, dq):
+        from types import SimpleNamespace as N
+        data = N(qfrc_actuator=tau, joint_vel=dq)
+        return N(scene={"robot": N(data=data)}, device="cpu")
+
+    def test_curve(self):
+        from xterra_loco.mjlab.assets.dhav1w import dhav1w_constants as dc
+        tau = torch.zeros(1, 16)
+        dq = torch.zeros(1, 16)
+        tau[0, 1] = 20.0  # FL thigh, standing still: 20 of 40 N.m
+        tau[0, 2] = 40.0  # FL calf at half its no-load speed, motoring: 40 of 40 available
+        dq[0, 2] = 0.5 * dc.KNEE_NO_LOAD_SPEED
+        tau[0, 6] = -40.0  # FR calf (16-slot 6) braking at the same speed: 40 of 80 (capped at the effort)
+        dq[0, 6] = 0.5 * dc.KNEE_NO_LOAD_SPEED
+        tau[0, 8] = 5.0  # RL hip (16-slot 8) spun past no-load speed while motoring: nothing available
+        dq[0, 8] = 1.1 * dc.HIP_NO_LOAD_SPEED
+        u = f10.torque_use(self._env(tau, dq))
+        self.assertAlmostEqual(float(u[0, 1]), 0.5, places=5)
+        self.assertAlmostEqual(float(u[0, 2]), 1.0, places=5)
+        self.assertAlmostEqual(float(u[0, 5]), 0.5, places=5)  # 12-slot 5 = FR calf
+        self.assertGreaterEqual(float(u[0, 6]), 1.0)  # 12-slot 6 = RL hip
+        pen = f10.actuator_saturation(self._env(tau, dq), start=0.9)
+        self.assertGreaterEqual(float(pen), 2.0)

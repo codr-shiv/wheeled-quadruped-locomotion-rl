@@ -325,6 +325,50 @@ def self_collision_proximity(env, min_m: float = 0.20, asset_cfg: SceneEntityCfg
 
 
 # --------------------------------------------------------------------------- #
+# Actuator saturation (load sharing between hip, thigh and calf)               #
+# --------------------------------------------------------------------------- #
+# Leg joints in the 16-slot model order (FL, FR, RL, RR x hip, thigh, calf).
+LEG_SLOTS = (0, 1, 2, 4, 5, 6, 8, 9, 10, 12, 13, 14)
+
+
+def torque_use(env, asset_cfg: SceneEntityCfg = _ROBOT) -> torch.Tensor:
+    """Applied torque as a fraction of what the motor can give at its current speed, [B, 12].
+
+    Same linear DC curve as the simulator (``mjlab.actuator.dc_motor_clip``,
+    constants from ``dhav1w_constants``): motoring torque available is
+    ``sat * (1 - |dq| / v_no_load)`` capped at the effort limit; braking has
+    ``sat * (1 + |dq| / v_no_load)``. 1.0 = on the curve, nothing left.
+    """
+    from xterra_loco.mjlab.assets.dhav1w import dhav1w_constants as dc
+
+    a = env.scene[asset_cfg.name]
+    ids = list(LEG_SLOTS)
+    tau = a.data.qfrc_actuator[:, ids]
+    dq = a.data.joint_vel[:, ids]
+    calf = torch.tensor([j % 3 == 2 for j in range(12)], device=env.device)
+    sat = torch.where(calf, torch.full_like(dq[0], dc.EFFORT_KNEE), torch.full_like(dq[0], dc.EFFORT_HIP))
+    vnl = torch.where(calf, torch.full_like(dq[0], dc.KNEE_NO_LOAD_SPEED), torch.full_like(dq[0], dc.HIP_NO_LOAD_SPEED))
+    motoring = tau * dq >= 0.0
+    avail = torch.where(motoring, sat * (1.0 - dq.abs() / vnl), sat * (1.0 + dq.abs() / vnl))
+    avail = torch.minimum(avail, sat)
+    return torch.where(avail > 1e-3, tau.abs() / avail.clamp(min=1e-3), torch.ones_like(tau) * (tau.abs() > 1e-3))
+
+
+def actuator_saturation(env, start: float = 0.9, asset_cfg: SceneEntityCfg = _ROBOT) -> torch.Tensor:
+    """Sum over the 12 leg joints of ``clamp((use - start) / (1 - start), 0, 1)``.
+
+    Actuator-constrained RL (KAIST Hound, arXiv 2312.17507): charge torque
+    requested at the edge of the torque-speed curve. It applies to every joint
+    alike, so the policy moves work to joints with headroom. Measured on 10,100
+    at a 7 m/s command: calves at 102-113 % of no-load speed and 56-63 % of the
+    time at the curve, front thighs 60 %, rear thighs 0-8 % (headroom unused).
+    Negative weight.
+    """
+    u = torque_use(env, asset_cfg)
+    return torch.clamp((u - start) / max(1.0 - start, 1e-6), 0.0, 1.0).sum(dim=1)
+
+
+# --------------------------------------------------------------------------- #
 # Estimator target                                                             #
 # --------------------------------------------------------------------------- #
 def est_body_vel(env, asset_cfg: SceneEntityCfg = _ROBOT) -> torch.Tensor:
@@ -344,6 +388,24 @@ def skate10_monitor(env, env_ids, sensor_name: str = "knee_terrain", knee_offset
         "knee_min_rear_m": c[:, 2:].min(dim=1).values.mean(),
         "knee_below_5cm_frac": (c.min(dim=1).values < 0.05).float().mean(),
     }
+    # Knee-contact terminations among the envs resetting now (the curriculum runs
+    # before the reset, so their state is the terminal one): the knee height
+    # they ended at should be near 0 if the contacts are real.
+    if isinstance(env_ids, torch.Tensor) and env_ids.numel() > 0:
+        dones = getattr(env.termination_manager, "_term_dones", {})
+        hit = dones["knee_contact"][env_ids] if "knee_contact" in dones else None
+        if hit is not None and bool(hit.any()):
+            out["knee_term_clearance_m"] = c[env_ids][hit].min(dim=1).values.mean()
+            out["knee_term_frac"] = hit.float().mean()
+    # Load sharing at speed: share of time each joint group is on its
+    # torque-speed curve, among robots above 4.5 m/s.
+    fast = env.scene["robot"].data.root_link_lin_vel_b[:, 0] > 4.5
+    if bool(fast.any()):
+        at = (torque_use(env)[fast] > 0.97).float().mean(dim=0)  # [12]
+        out["sat_thigh_front"] = at[[1, 4]].mean()
+        out["sat_thigh_rear"] = at[[7, 10]].mean()
+        out["sat_calf_front"] = at[[2, 5]].mean()
+        out["sat_calf_rear"] = at[[8, 11]].mean()
     st = getattr(env, "_xt_hslot", None)
     if st is not None:
         out["heading_err_abs"] = st["e"].abs().mean()

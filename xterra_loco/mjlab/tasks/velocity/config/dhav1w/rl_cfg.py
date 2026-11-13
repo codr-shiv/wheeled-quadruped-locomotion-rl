@@ -256,7 +256,7 @@ def dhav1w_skate10_ppo_runner_cfg() -> RslRlOnPolicyRunnerCfg:
     cfg.critic.class_name = "xterra_loco.mjlab.rl.estimator:WideningMLPModel"
     alg = _dc.asdict(cfg.algorithm)
     alg["class_name"] = "xterra_loco.mjlab.rl.estimator:EstimatorPPO"
-    alg["estimator_cfg"] = {"target_group": "est_target", "learning_rate": 1.0e-3}
+    alg["estimator_cfg"] = {"target_group": "est_target", "learning_rate": 1.0e-3, "num_epochs": 1, "num_mini_batches": 4}
     alg["symmetry_cfg"] = {
         "data_augmentation_func": "xterra_loco.mjlab.tasks.velocity.mdp.symmetry:lr_mirror_augment",
         "use_data_augmentation": True,

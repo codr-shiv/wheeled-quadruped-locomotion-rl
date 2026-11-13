@@ -172,6 +172,21 @@ class EstimatorPPO(PPO):
         if not hasattr(raw, "estimator"):
             raise TypeError("EstimatorPPO needs an actor with an `estimator` (EstimatorWindowRNNModel)")
         self.est_optimizer = torch.optim.Adam(raw.estimator.parameters(), lr=cfg["learning_rate"])
+        # The mirror loss is only LOGGED (use_mirror_loss False), yet rsl_rl
+        # recomputes it with an extra actor pass on every mini-batch. Compute
+        # it on the first mini-batch of each update and reuse the value.
+        if self.symmetry is not None and not self.symmetry.use_mirror_loss:
+            real = self.symmetry.compute_loss
+            state = {"n": 0, "v": None}
+            per_update = self.num_learning_epochs * self.num_mini_batches
+
+            def cached(actor, batch, original_batch_size):
+                if state["n"] % per_update == 0 or state["v"] is None:
+                    state["v"] = real(actor, batch, original_batch_size)
+                state["n"] += 1
+                return state["v"]
+
+            self.symmetry.compute_loss = cached
 
     def update(self) -> dict[str, float]:
         clear = self.storage.clear

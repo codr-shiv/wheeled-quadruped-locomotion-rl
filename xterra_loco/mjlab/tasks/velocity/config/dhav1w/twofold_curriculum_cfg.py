@@ -593,6 +593,10 @@ class Finetune10Cfg:
     w_self_collision_proximity: float = -2.0
     self_collision_min_m: float = 0.20
 
+    # ---- load sharing: charge torque at the edge of the torque-speed curve ----------
+    w_actuator_saturation: float = -0.3  # per joint fully on the curve (12 leg joints)
+    saturation_start: float = 0.9
+
     # ---- estimator (velocity + payload) and privileged payload in the critic -------
     estimator: bool = True
     critic_payload: bool = True
