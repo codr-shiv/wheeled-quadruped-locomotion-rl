@@ -1755,7 +1755,7 @@ final.pt input: 50 frames × 60 = 3000 numbers (deploy.yaml history_size 50)
 
 ### 19.5 Fresh start (branch `privileged_predictor`)
 
-The from-scratch alternative lives on its own branch (section 19.6 there). It uses the same predictor architecture, plugs in the warmed-up predictor (`XTERRA_PREDICTOR_INIT`), and learns symmetric from the first step. Fine-tuning stays the main line: it starts at 5.9 m/s with 0 falls, while from-scratch runs have plateaued near 5.0 m/s before. The fresh start wins only if the mirror cannot fix 10,100's one-sidedness without losing speed, or for a single reproducible command for the technical report.
+The from-scratch alternative lives on its own branch (section 19.8 there). It uses the same predictor architecture, plugs in the warmed-up predictor (`XTERRA_PREDICTOR_INIT`), and learns symmetric from the first step. Fine-tuning stays the main line: it starts at 5.9 m/s with 0 falls, while from-scratch runs have plateaued near 5.0 m/s before. The fresh start wins only if the mirror cannot fix 10,100's one-sidedness without losing speed, or for a single reproducible command for the technical report.
 
 ### 19.6 What to watch (TensorBoard, CUSTOM SCALARS: `python scripts/tb_dashboard.py <run> --skate10`)
 
