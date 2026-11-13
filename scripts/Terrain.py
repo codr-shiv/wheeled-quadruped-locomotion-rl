@@ -89,17 +89,32 @@ def build_gamma_scene(
     x_end = 70.0
     y_half = 2.6
 
-    # 1. Raised Plateaus / Mesas: elevated flat-topped tablelands
+    # 1. Raised Plateaus / Mesas: elevated flat-topped tablelands with rounded transition curbs
     plat_spacing = float(8.0 - 2.5 * gamma)
     for px in np.arange(x_start + 4.0, x_end, plat_spacing):
-        hx = float(rng.uniform(0.7, 1.5))
-        hy = float(rng.uniform(0.9, 1.8))
-        h = float(rng.uniform(0.035, 0.055 + 0.025 * gamma))
-        py = float(rng.uniform(-1.0, 1.0))
+        hx = float(rng.uniform(0.7, 1.4))
+        hy = float(rng.uniform(0.9, 1.6))
+        h = float(rng.uniform(0.025, 0.040 + 0.015 * gamma))
+        py = float(rng.uniform(-0.9, 0.9))
         mat = str(rng.choice(["stone_sand", "stone_light", "bump_turf"]))
+        # Flat tableland top
         geoms.append(
             f'    <geom name="tr_obs_{idx}" type="box" material="{mat}" '
             f'size="{hx:.3f} {hy:.3f} {h/2:.4f}" pos="{px:.3f} {py:.3f} {h/2:.4f}" contype="1" conaffinity="1" solref="0.002 1" solimp="0.95 0.99 0.001 0.5 2"/>'
+        )
+        idx += 1
+        # Leading transition curb (rounded cylinder along Y edge to prevent knife-edge clipping)
+        geoms.append(
+            f'    <geom name="tr_obs_{idx}" type="cylinder" material="{mat}" '
+            f'size="{h/2:.4f} {hy:.3f}" pos="{px - hx:.3f} {py:.3f} {h/2:.4f}" '
+            f'quat="0.707107 0.707107 0 0" contype="1" conaffinity="1" solref="0.002 1" solimp="0.95 0.99 0.001 0.5 2"/>'
+        )
+        idx += 1
+        # Trailing transition curb
+        geoms.append(
+            f'    <geom name="tr_obs_{idx}" type="cylinder" material="{mat}" '
+            f'size="{h/2:.4f} {hy:.3f}" pos="{px + hx:.3f} {py:.3f} {h/2:.4f}" '
+            f'quat="0.707107 0.707107 0 0" contype="1" conaffinity="1" solref="0.002 1" solimp="0.95 0.99 0.001 0.5 2"/>'
         )
         idx += 1
 
@@ -199,7 +214,7 @@ def build_gamma_scene(
                 )
             idx += 1
 
-    roughness = float(0.040 * gamma)
+    roughness = float(0.018 * gamma)
     hfield_asset = (
         f'    <hfield name="rough_grass" file="../meshes/hfield_lrough03.png" '
         f'size="150 15 {roughness:.4f} 0.1"/>\n'
@@ -580,6 +595,7 @@ def main() -> None:
         i for i in range(model.ngeom)
         if model.geom(i).name and any(model.geom(i).name.startswith(pfx) for pfx in ("tr_obs_", "tr_bump_", "g_obs_"))
     ]
+    geom_z0 = {gid: float(model.geom_pos[gid][2]) for gid in recycle_geom_ids}
 
     # 2. Derive & apply initial Gamma DR (per-wheel friction, payload, actuator scaling)
     dr_params = get_gamma_dr_params(gamma, rng)
@@ -701,7 +717,7 @@ def main() -> None:
     self_cols = 0
     fall_reason = None
     show_hud = not args.no_hud
-    arrow_mode = "speed"  # "speed" (vx/vy up to 10 m/s) or "steer"
+    arrow_mode = "steer"  # "steer" (Left/Right steers heading hold) or "speed" (vy)
     next_friction_t = 3.0
 
     lin_v = np.zeros(3, dtype=np.float32)
@@ -1006,6 +1022,7 @@ def main() -> None:
                                 for gid, ngx, ngy in recycles:
                                     model.geom_pos[gid][0] = ngx
                                     model.geom_pos[gid][1] = ngy
+                                    model.geom_pos[gid][2] = geom_z0[gid]
 
                     # Track self-collisions and tilt at policy tick
                     sc_n, _, _ = self_probe.read(model, data)
@@ -1088,12 +1105,12 @@ def main() -> None:
                     rot = drv._rot_from_quat(data.xquat[base_id])
                     rpy = drv._rpy_from_rot(rot)
                     mu_d = dr_params.wheel_mu_per_leg or {"FL": 0.8, "FR": 0.8, "RL": 0.8, "RR": 0.8}
+                    target_deg = math.degrees(heading_hold.target) if heading_hold.target is not None else 0.0
                     print(
-                        f"[t={data.time:5.1f}s] CMD vx={cmd_vel[0]:+.1f} m/s vy={cmd_vel[1]:+.1f} m/s | "
+                        f"[t={data.time:5.1f}s] CMD vx={cmd_vel[0]:+.1f} m/s | "
+                        f"YAW={math.degrees(rpy[2]):+5.1f}° -> HOLD={target_deg:+5.1f}° (wz_corr={eff_cmd_vel[2]:+.2f} rad/s) | "
                         f"POS=({data.xpos[base_id][0]:+5.1f}, {data.xpos[base_id][1]:+4.1f})m | "
-                        f"YAW={math.degrees(rpy[2]):+5.1f}° | "
-                        f"GAMMA={gamma:.2f} | "
-                        f"WHEELS mu: FL={mu_d['FL']:.2f}, FR={mu_d['FR']:.2f}, RL={mu_d['RL']:.2f}, RR={mu_d['RR']:.2f}"
+                        f"GAMMA={gamma:.2f}"
                     )
 
                 step += 1
