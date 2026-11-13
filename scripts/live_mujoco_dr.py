@@ -337,12 +337,12 @@ def main() -> None:
     ap.add_argument("--selector", action="store_true", help="Use MUJICA skill selector if present.")
     ap.add_argument(
         "--terrain",
-        default="complex_grass",
-        choices=["complex_grass", "obstacles", "grass", "rough", "ps_gauntlet", "steps", "uneven", "uneven_long", "stairs", "flat", "drop"],
-        help="Terrain to drive on (default: complex_grass 3D rolling rough grass heightfield with speed bumps, river stones, boulders, logs, curbs, and moguls).",
+        default="ps_gauntlet",
+        choices=["ps_gauntlet", "obstacles", "steps", "uneven", "uneven_long", "stairs", "flat", "drop"],
+        help="Terrain to drive on (default: ps_gauntlet with visible steps + obstacles + bumps + sprint lane).",
     )
-    ap.add_argument("--dr", choices=["off", "ps", "extreme"], default="extreme",
-                    help="Initial Domain Randomization profile (default: extreme).")
+    ap.add_argument("--dr", choices=["off", "ps", "extreme"], default="ps",
+                    help="Initial Domain Randomization profile (default: ps).")
     ap.add_argument("--auto-dr", action=argparse.BooleanOptionalAction, default=True,
                     help="Periodically re-sample payload corner/friction/250N shoves (toggle with 'V').")
     ap.add_argument("--auto-dr-interval", type=float, default=6.0,
@@ -364,9 +364,10 @@ def main() -> None:
     ap.add_argument("--stage-dur", type=float, default=4.0,
                     help="Default duration [s] per stage when :dur is omitted (default: 4.0 s).")
     ap.add_argument("--seed", type=int, default=42, help="RNG seed.")
-    ap.add_argument("--heading-hold", action=argparse.BooleanOptionalAction, default=True,
+    ap.add_argument("--heading-hold", action=argparse.BooleanOptionalAction, default=False,
                     help="Close the yaw-rate command around the held heading like training's "
-                         "heading_command (drv.HeadingHold; default: True).")
+                         "heading_command (drv.HeadingHold). Q/E yaw input passes through and "
+                         "re-anchors; C re-anchors the hold with the drift reference.")
     ap.add_argument("--heading-gain", type=float, default=2.0,
                     help="HeadingHold stiffness [1/s] when --heading-hold is enabled (default: 2.0).")
     ap.add_argument("--speed-step", type=float, default=0.5,
@@ -641,27 +642,9 @@ def main() -> None:
         elif k in ("DOWN", "S"):
             cmd_vel[0] = float(np.clip(cmd_vel[0] - args.speed_step, -2.0, 7.0))
         elif k in ("LEFT", "Q"):
-            if heading_hold is not None and abs(float(cmd_vel[2])) <= heading_hold.deadband:
-                rot = drv._rot_from_quat(data.xquat[base_id])
-                curr_yaw = float(drv._rpy_from_rot(rot)[2])
-                if heading_hold.target is None:
-                    heading_hold.target = curr_yaw
-                heading_hold.target = drv._wrap_to_pi(heading_hold.target + math.radians(15.0))
-                drift_anchor_yaw = heading_hold.target
-                print(f"\n[STEER] Steered heading LEFT 15° -> target = {math.degrees(heading_hold.target):+.1f}°")
-            else:
-                cmd_vel[2] = float(np.clip(cmd_vel[2] + args.yaw_step, -2.0, 2.0))
+            cmd_vel[2] = float(np.clip(cmd_vel[2] + args.yaw_step, -2.0, 2.0))
         elif k in ("RIGHT", "E"):
-            if heading_hold is not None and abs(float(cmd_vel[2])) <= heading_hold.deadband:
-                rot = drv._rot_from_quat(data.xquat[base_id])
-                curr_yaw = float(drv._rpy_from_rot(rot)[2])
-                if heading_hold.target is None:
-                    heading_hold.target = curr_yaw
-                heading_hold.target = drv._wrap_to_pi(heading_hold.target - math.radians(15.0))
-                drift_anchor_yaw = heading_hold.target
-                print(f"\n[STEER] Steered heading RIGHT 15° -> target = {math.degrees(heading_hold.target):+.1f}°")
-            else:
-                cmd_vel[2] = float(np.clip(cmd_vel[2] - args.yaw_step, -2.0, 2.0))
+            cmd_vel[2] = float(np.clip(cmd_vel[2] - args.yaw_step, -2.0, 2.0))
         elif k == "A":
             cmd_vel[1] = float(np.clip(cmd_vel[1] + 0.25, -1.5, 1.5))
         elif k == "D":
@@ -936,9 +919,9 @@ def main() -> None:
                                 dy = gy - ry
                                 s = dx * cos_y + dy * sin_y
                                 l = -dx * sin_y + dy * cos_y
-                                if s < -8.0 or (abs(l) > 8.0 and s < 25.0):
-                                    new_s = float(rng.uniform(35.0, 58.0))
-                                    new_l = float(rng.uniform(-2.2, 2.2))
+                                if s < -8.0 or (abs(l) > 12.0 and s < 25.0):
+                                    new_s = float(rng.uniform(42.0, 62.0))
+                                    new_l = float(rng.uniform(-4.2, 4.2))
                                     model.geom_pos[gid][0] = rx + new_s * cos_y - new_l * sin_y
                                     model.geom_pos[gid][1] = ry + new_s * sin_y + new_l * cos_y
 

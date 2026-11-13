@@ -894,8 +894,8 @@ def _build_parser():
     from a synthesised argv instead of a command line.
     """
     parser = argparse.ArgumentParser()
-    parser.add_argument("--model", "-m", default="xterra_loco/mjlab/assets/dhav1w/xmls/scene_complex_grass.xml",
-                        help="Path to MJCF .xml for DHAV-1W (default: scene_complex_grass.xml).")
+    parser.add_argument("--model", "-m", required=True,
+                        help="Path to MJCF .xml for DHAV-1W.")
     parser.add_argument("--policy", "-p", required=True,
                         help="Path to a .pt training checkpoint.")
     parser.add_argument("--legacy", action="store_true",
@@ -1403,11 +1403,16 @@ def build_context(args):
         from mujoco import viewer as _mj_viewer
         viewer = _mj_viewer.launch_passive(model, data)
         if args.track_cam:
-            viewer.cam.type = mujoco.mjtCamera.mjCAMERA_TRACKING
-            viewer.cam.trackbodyid = base_id
-            viewer.cam.distance = 3.2
-            viewer.cam.elevation = -18.0
-            viewer.cam.azimuth = 135.0
+            cam_id = mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_CAMERA, "tracking")
+            if cam_id >= 0:
+                viewer.cam.type = mujoco.mjtCamera.mjCAMERA_FIXED
+                viewer.cam.fixedcamid = cam_id
+            else:
+                viewer.cam.type = mujoco.mjtCamera.mjCAMERA_TRACKING
+                viewer.cam.trackbodyid = base_id
+                viewer.cam.distance = 2.5
+                viewer.cam.elevation = -20.0
+                viewer.cam.azimuth = 90.0
 
     import time as _time
     wall_start = _time.perf_counter()

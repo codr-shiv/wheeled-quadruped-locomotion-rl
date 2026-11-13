@@ -296,19 +296,9 @@ def load_policy_bundle(
 
 
 # --------------------------------------------------------------------------- #
-# 2. High-Visibility Scenes (Grass, Stones, Bumps, Speed Bumps, Obstacles)
+# 2. High-Visibility Scenes (Steps, Obstacles <=10cm, Uneven, Ramps, Sprint)
 # --------------------------------------------------------------------------- #
 _EXTRA_MATERIALS = """\
-    <!-- Natural obstacle materials (stones, rocks, speed bumps, timber, turf) -->
-    <material name="stone_dark" rgba="0.32 0.34 0.36 1" specular="0.15" roughness="0.85"/>
-    <material name="stone_light" rgba="0.60 0.58 0.54 1" specular="0.2" roughness="0.75"/>
-    <material name="stone_sand" rgba="0.64 0.52 0.38 1" specular="0.1" roughness="0.9"/>
-    <material name="speedbump_yellow" rgba="0.94 0.78 0.12 1" specular="0.35" shininess="0.5"/>
-    <material name="speedbump_white" rgba="0.88 0.88 0.88 1" specular="0.25" shininess="0.4"/>
-    <material name="bump_turf" rgba="0.20 0.44 0.16 1" specular="0.08" roughness="0.95"/>
-    <material name="wood_log" rgba="0.42 0.26 0.15 1" specular="0.12" roughness="0.85"/>
-
-    <!-- High-visibility & legacy materials -->
     <material name="obs_low"  rgba="0.20 0.78 0.85 1" specular="0.2" shininess="0.3"/>
     <material name="obs_mid"  rgba="0.95 0.78 0.15 1" specular="0.2" shininess="0.3"/>
     <material name="obs_high" rgba="0.92 0.32 0.18 1" specular="0.2" shininess="0.3"/>
@@ -318,20 +308,15 @@ _EXTRA_MATERIALS = """\
 """
 
 
-def _wrap_scene(model_name: str, body_geoms: list[str], robot: str = "dhav1w", grassy: bool = True) -> str:
+def _wrap_scene(model_name: str, body_geoms: list[str], robot: str = "dhav1w") -> str:
     hdr = scenebuild._scene_header(model_name, robot)
     # Inject high-contrast materials right before </asset>
     hdr = hdr.replace("  </asset>", _EXTRA_MATERIALS + "  </asset>")
-    floor_geom = (
-        '    <geom name="floor" type="plane" size="0 0 0.05" material="grass" contype="1" conaffinity="1"/>\n'
-        if grassy
-        else scenebuild._FLOOR_GEOM
-    )
     return (
         hdr
         + "  <worldbody>\n"
         + scenebuild._SCENE_LIGHT
-        + floor_geom
+        + scenebuild._FLOOR_GEOM
         + "\n".join(body_geoms)
         + "\n  </worldbody>\n"
         + "</mujoco>\n"
@@ -460,236 +445,32 @@ def build_ps_gauntlet_scene(seed: int = 7, robot: str = "dhav1w") -> str:
 
 
 def build_ps_obstacles_track(
-    max_height: float = 0.08,
+    max_height: float = 0.10,
     x_start: float = 2.5,
     x_end: float = 95.0,
-    y_half: float = 2.4,
+    y_half: float = 4.5,
     seed: int = 101,
     robot: str = "dhav1w",
 ) -> str:
-    """Diverse outdoor all-terrain park with grass, stones, bumps, speed bumps, logs, and rock slabs."""
+    """Visible discrete-obstacle track (boxes 2..max_height m, per PS <=10 cm)."""
     rng = np.random.default_rng(seed)
     geoms: list[str] = []
     idx = 0
-
-    # 1. Periodic Speed Bumps across the path every 5.5..8 meters
-    for sb_x in np.arange(x_start + 2.5, x_end, 6.5):
-        r_sb = float(rng.uniform(0.32, 0.48))
-        h_sb = float(rng.uniform(0.035, 0.065))  # 3.5 to 6.5 cm rise above grass
-        w_sb = float(rng.uniform(2.0, 2.8))      # half-width along Y
-        y_center = float(rng.uniform(-0.3, 0.3))
-        mat = "speedbump_yellow" if rng.random() < 0.65 else "speedbump_white"
-        yaw_deg = float(rng.uniform(-8.0, 8.0))
-        yaw_rad = math.radians(yaw_deg)
-        c_y, s_y = math.cos(yaw_rad / 2), math.sin(yaw_rad / 2)
-        q0 = c_y * 0.707107
-        q1 = c_y * 0.707107
-        q2 = -s_y * 0.707107
-        q3 = s_y * 0.707107
-        geoms.append(
-            f'    <geom name="tr_obs_{idx}" type="cylinder" material="{mat}" '
-            f'size="{r_sb:.3f} {w_sb:.3f}" pos="{sb_x:.3f} {y_center:.3f} {h_sb - r_sb:.4f}" '
-            f'quat="{q0:.5f} {q1:.5f} {q2:.5f} {q3:.5f}" contype="1" conaffinity="1" solref="0.005 1"/>'
-        )
-        idx += 1
-
-    # 2. Dense natural distribution of stones, mounds, boulders, logs, and slabs
-    for x_band in np.arange(x_start, x_end, 1.1):
-        n_items = int(rng.integers(2, 5))
-        for _ in range(n_items):
-            cx = float(x_band + rng.uniform(-0.40, 0.40))
-            cy = float(rng.uniform(-y_half, y_half))
-            choice = rng.random()
-
-            if choice < 0.28:
-                # River stone / rounded boulder (sphere)
-                r = float(rng.uniform(0.09, 0.20))
-                h = float(rng.uniform(0.025, min(0.075, max_height)))
-                mat = str(rng.choice(["stone_dark", "stone_light", "stone_sand"]))
-                geoms.append(
-                    f'    <geom name="tr_obs_{idx}" type="sphere" material="{mat}" '
-                    f'size="{r:.3f}" pos="{cx:.3f} {cy:.3f} {h - r:.4f}" contype="1" conaffinity="1" solref="0.005 1"/>'
-                )
-            elif choice < 0.52:
-                # Oblong granite rock (ellipsoid)
-                rx = float(rng.uniform(0.12, 0.26))
-                ry = float(rng.uniform(0.10, 0.22))
-                rz = float(rng.uniform(0.06, 0.13))
-                h = float(rng.uniform(0.025, min(0.075, max_height)))
-                mat = str(rng.choice(["stone_dark", "stone_light", "stone_sand"]))
-                geoms.append(
-                    f'    <geom name="tr_obs_{idx}" type="ellipsoid" material="{mat}" '
-                    f'size="{rx:.3f} {ry:.3f} {rz:.3f}" pos="{cx:.3f} {cy:.3f} {h - rz:.4f}" contype="1" conaffinity="1" solref="0.005 1"/>'
-                )
-            elif choice < 0.72:
-                # Smooth turf mound / grass mogul (gentle hillock)
-                r = float(rng.uniform(0.40, 0.80))
-                h = float(rng.uniform(0.03, min(0.065, max_height)))
-                geoms.append(
-                    f'    <geom name="tr_obs_{idx}" type="sphere" material="bump_turf" '
-                    f'size="{r:.3f}" pos="{cx:.3f} {cy:.3f} {h - r:.4f}" contype="1" conaffinity="1" solref="0.005 1"/>'
-                )
-            elif choice < 0.85:
-                # Fallen timber log (horizontal cylinder)
-                r_log = float(rng.uniform(0.035, 0.055))
-                len_log = float(rng.uniform(0.9, 1.8))
-                ang = float(rng.uniform(-30.0, 30.0))
-                ang_rad = math.radians(ang)
-                c_a, s_a = math.cos(ang_rad / 2), math.sin(ang_rad / 2)
-                q0, q1, q2, q3 = c_a * 0.707107, c_a * 0.707107, -s_a * 0.707107, s_a * 0.707107
-                geoms.append(
-                    f'    <geom name="tr_obs_{idx}" type="cylinder" material="wood_log" '
-                    f'size="{r_log:.3f} {len_log/2:.3f}" pos="{cx:.3f} {cy:.3f} {r_log:.4f}" '
-                    f'quat="{q0:.5f} {q1:.5f} {q2:.5f} {q3:.5f}" contype="1" conaffinity="1" solref="0.005 1"/>'
-                )
-            else:
-                # Low natural stone slab / flat stepping curb
-                hx = float(rng.uniform(0.18, 0.40))
-                hy = float(rng.uniform(0.20, 0.50))
-                h = float(rng.uniform(0.025, min(0.060, max_height)))
-                mat = str(rng.choice(["stone_light", "stone_sand", "stone_dark"]))
-                geoms.append(
-                    f'    <geom name="tr_obs_{idx}" type="box" material="{mat}" '
-                    f'size="{hx:.3f} {hy:.3f} {h/2:.4f}" pos="{cx:.3f} {cy:.3f} {h/2:.4f}" contype="1" conaffinity="1" solref="0.005 1"/>'
-                )
-            idx += 1
-
-    return _wrap_scene("dhav1w_ps_obstacles", geoms, robot=robot, grassy=True)
-
-
-def build_complex_grass_scene(
-    roughness: float = 0.035,
-    max_height: float = 0.08,
-    x_start: float = 2.5,
-    x_end: float = 95.0,
-    y_half: float = 2.2,
-    seed: int = 101,
-    robot: str = "dhav1w",
-) -> str:
-    """Complex 3D outdoor terrain: rolling rough grass heightfield with dense multi-scale obstacles:
-    - 3D undulating grass heightfield surface (ripples, mounds, depressions)
-    - Warning-striped speed bumps across driving path
-    - Granite boulders & river stones
-    - Fallen timber logs at varied angles
-    - Natural stone slabs and stepping curbs
-    - Earth mounds and turf moguls
-    - Corrugated washboard rumble sections
-    - Seamless infinite grass bedrock base
-    """
-    rng = np.random.default_rng(seed)
-    geoms: list[str] = []
-    idx = 0
-
-    # 1. Periodic Speed Bumps across the path every 6.0..7.5 meters
-    for sb_x in np.arange(x_start + 2.5, x_end, 6.5):
-        r_sb = float(rng.uniform(0.32, 0.48))
-        h_sb = float(rng.uniform(0.035, 0.065))  # 3.5 to 6.5 cm rise above grass
-        w_sb = float(rng.uniform(2.0, 2.8))      # half-width along Y
-        y_center = float(rng.uniform(-0.3, 0.3))
-        mat = "speedbump_yellow" if rng.random() < 0.65 else "speedbump_white"
-        yaw_deg = float(rng.uniform(-8.0, 8.0))
-        yaw_rad = math.radians(yaw_deg)
-        c_y, s_y = math.cos(yaw_rad / 2), math.sin(yaw_rad / 2)
-        q0 = c_y * 0.707107
-        q1 = c_y * 0.707107
-        q2 = -s_y * 0.707107
-        q3 = s_y * 0.707107
-        geoms.append(
-            f'    <geom name="tr_obs_{idx}" type="cylinder" material="{mat}" '
-            f'size="{r_sb:.3f} {w_sb:.3f}" pos="{sb_x:.3f} {y_center:.3f} {h_sb - r_sb:.4f}" '
-            f'quat="{q0:.5f} {q1:.5f} {q2:.5f} {q3:.5f}" contype="1" conaffinity="1" solref="0.005 1"/>'
-        )
-        idx += 1
-
-    # 2. Dense multi-scale distribution of stones, boulders, logs, slabs, and moguls
-    for x_band in np.arange(x_start, x_end, 1.15):
-        n_items = int(rng.integers(2, 5))
-        for _ in range(n_items):
+    for x_band in np.arange(x_start, x_end, 1.25):
+        n_obs = int(rng.integers(2, 5))
+        for _ in range(n_obs):
             cx = float(x_band + rng.uniform(-0.45, 0.45))
             cy = float(rng.uniform(-y_half, y_half))
-            choice = rng.random()
-
-            if choice < 0.28:
-                # River stone / rounded boulder (sphere)
-                r = float(rng.uniform(0.09, 0.20))
-                h = float(rng.uniform(0.025, min(0.075, max_height)))
-                mat = str(rng.choice(["stone_dark", "stone_light", "stone_sand"]))
-                geoms.append(
-                    f'    <geom name="tr_obs_{idx}" type="sphere" material="{mat}" '
-                    f'size="{r:.3f}" pos="{cx:.3f} {cy:.3f} {h - r:.4f}" contype="1" conaffinity="1" solref="0.005 1"/>'
-                )
-            elif choice < 0.52:
-                # Oblong granite rock (ellipsoid)
-                rx = float(rng.uniform(0.12, 0.26))
-                ry = float(rng.uniform(0.10, 0.22))
-                rz = float(rng.uniform(0.06, 0.13))
-                h = float(rng.uniform(0.025, min(0.075, max_height)))
-                mat = str(rng.choice(["stone_dark", "stone_light", "stone_sand"]))
-                geoms.append(
-                    f'    <geom name="tr_obs_{idx}" type="ellipsoid" material="{mat}" '
-                    f'size="{rx:.3f} {ry:.3f} {rz:.3f}" pos="{cx:.3f} {cy:.3f} {h - rz:.4f}" contype="1" conaffinity="1" solref="0.005 1"/>'
-                )
-            elif choice < 0.70:
-                # Smooth turf mound / grass mogul (gentle hillock)
-                r = float(rng.uniform(0.40, 0.85))
-                h = float(rng.uniform(0.03, min(0.065, max_height)))
-                geoms.append(
-                    f'    <geom name="tr_obs_{idx}" type="sphere" material="bump_turf" '
-                    f'size="{r:.3f}" pos="{cx:.3f} {cy:.3f} {h - r:.4f}" contype="1" conaffinity="1" solref="0.005 1"/>'
-                )
-            elif choice < 0.85:
-                # Fallen timber log (horizontal cylinder)
-                r_log = float(rng.uniform(0.035, 0.055))
-                len_log = float(rng.uniform(0.9, 1.8))
-                ang = float(rng.uniform(-30.0, 30.0))
-                ang_rad = math.radians(ang)
-                c_a, s_a = math.cos(ang_rad / 2), math.sin(ang_rad / 2)
-                q0, q1, q2, q3 = c_a * 0.707107, c_a * 0.707107, -s_a * 0.707107, s_a * 0.707107
-                geoms.append(
-                    f'    <geom name="tr_obs_{idx}" type="cylinder" material="wood_log" '
-                    f'size="{r_log:.3f} {len_log/2:.3f}" pos="{cx:.3f} {cy:.3f} {r_log:.4f}" '
-                    f'quat="{q0:.5f} {q1:.5f} {q2:.5f} {q3:.5f}" contype="1" conaffinity="1" solref="0.005 1"/>'
-                )
-            else:
-                # Low natural stone slab / flat stepping curb
-                hx = float(rng.uniform(0.18, 0.40))
-                hy = float(rng.uniform(0.20, 0.50))
-                h = float(rng.uniform(0.025, min(0.060, max_height)))
-                mat = str(rng.choice(["stone_light", "stone_sand", "stone_dark"]))
-                geoms.append(
-                    f'    <geom name="tr_obs_{idx}" type="box" material="{mat}" '
-                    f'size="{hx:.3f} {hy:.3f} {h/2:.4f}" pos="{cx:.3f} {cy:.3f} {h/2:.4f}" contype="1" conaffinity="1" solref="0.005 1"/>'
-                )
+            hx = float(rng.uniform(0.15, 0.55))
+            hy = float(rng.uniform(0.20, 0.75))
+            h = float(rng.uniform(0.02, max_height))
+            mat = _mat_for_height(h)
+            geoms.append(
+                f'    <geom name="tr_obs_{idx}" type="box" material="{mat}" contype="1" conaffinity="1" '
+                f'size="{hx:.3f} {hy:.3f} {h/2:.4f}" pos="{cx:.3f} {cy:.3f} {h/2:.4f}"/>'
+            )
             idx += 1
-
-    hfield_asset = (
-        f'    <hfield name="rough_grass" file="../meshes/hfield_lrough03.png" '
-        f'size="55 12 {roughness:.4f} 0.1"/>\n'
-    )
-    hdr = scenebuild._scene_header(f"{robot}_complex_grass", robot)
-    hdr = hdr.replace("  </asset>", _EXTRA_MATERIALS + hfield_asset + "  </asset>")
-    # 3D rolling rough grass heightfield floor + infinite safety bedrock grass plane beneath
-    floor_geoms = (
-        '    <geom name="bedrock" type="plane" size="0 0 0.05" material="grass" pos="0 0 -0.05" contype="1" conaffinity="1"/>\n'
-        '    <geom name="floor" type="hfield" hfield="rough_grass" material="grass" pos="50 0 0" contype="1" conaffinity="1" solref="0.005 1"/>\n'
-    )
-    return (
-        hdr
-        + "  <worldbody>\n"
-        + scenebuild._SCENE_LIGHT
-        + floor_geoms
-        + "\n".join(geoms)
-        + "\n  </worldbody>\n"
-        + "</mujoco>\n"
-    )
-
-
-def build_ps_grass_rough_scene(
-    roughness: float = 0.035,
-    seed: int = 101,
-    robot: str = "dhav1w",
-) -> str:
-    return build_complex_grass_scene(roughness=roughness, seed=seed, robot=robot)
+    return _wrap_scene("dhav1w_ps_obstacles", geoms, robot=robot)
 
 
 def build_ps_steps_track(
@@ -753,34 +534,10 @@ def resolve_ps_scene(token: str, robot: str = "dhav1w", seed: int = 7) -> Path:
             "scene_ps_gauntlet.xml",
             robot=robot,
         )
-    if token in ("complex_grass", "complex", "default"):
+    if token == "obstacles":
         return scenebuild.write_scene(
-            build_complex_grass_scene(seed=seed, robot=robot),
-            "scene_complex_grass.xml",
-            robot=robot,
-        )
-    if token in ("obstacles", "grass_obstacles"):
-        scenebuild.write_scene(
-            build_complex_grass_scene(seed=seed, robot=robot),
-            "scene_complex_grass.xml",
-            robot=robot,
-        )
-        return scenebuild.write_scene(
-            build_complex_grass_scene(seed=seed, robot=robot),
+            build_ps_obstacles_track(seed=seed, robot=robot),
             "scene_ps_obstacles.xml",
-            robot=robot,
-        )
-    if token in ("rough", "grass_rough", "hfield") or token.startswith("rough:"):
-        h = float(token.split(":", 1)[1]) if ":" in token else 0.035
-        return scenebuild.write_scene(
-            build_complex_grass_scene(roughness=h, seed=seed, robot=robot),
-            "scene_grass_rough.xml",
-            robot=robot,
-        )
-    if token in ("grass", "park", "flat"):
-        return scenebuild.write_scene(
-            scenebuild.build_flat_scene(robot=robot),
-            "scene_flat.xml",
             robot=robot,
         )
     if token == "steps":
@@ -812,7 +569,6 @@ class DRParams:
     wheel_mu_slide: float = 0.60
     wheel_mu_spin: float = 0.02
     wheel_mu_roll: float = 0.01
-    wheel_mu_per_leg: dict[str, float] | None = None  # e.g. {"FL": 0.35, "FR": 0.95, "RL": 0.60, "RR": 0.25}
     kp_scale: float = 1.0
     kd_scale: float = 1.0
     effort_scale: float = 1.0
@@ -1019,13 +775,9 @@ def apply_dr_to_model(
     model.geom_rgba[pgid, 3] = 0.94 if dr.payload_kg > 1e-3 else 0.0
 
     # 4. Wheel & floor friction (wheels have priority=1 so wheel friction dominates)
-    leg_keys = ["FL", "FR", "RL", "RR"]
-    for i, g in enumerate(handles["wheel_gids"]):
+    for g in handles["wheel_gids"]:
         if g >= 0:
-            mu_s = dr.wheel_mu_slide
-            if dr.wheel_mu_per_leg and i < len(leg_keys):
-                mu_s = float(dr.wheel_mu_per_leg.get(leg_keys[i], dr.wheel_mu_slide))
-            model.geom_friction[g] = [mu_s, dr.wheel_mu_spin, dr.wheel_mu_roll]
+            model.geom_friction[g] = [dr.wheel_mu_slide, dr.wheel_mu_spin, dr.wheel_mu_roll]
     if handles["floor_gid"] >= 0:
         model.geom_friction[handles["floor_gid"]][0] = dr.wheel_mu_slide
 

@@ -31,24 +31,20 @@ def load_model(path: str, payload_kg: float = 0.0,
     COM offset t3 runs to +0.10 m (PAYLOAD_T3_RANGE in dhav1w/env_cfgs.py).
     """
     if not payload_kg:
-        m = mujoco.MjModel.from_xml_path(path)
-    else:
-        spec = mujoco.MjSpec.from_file(path)
-        base = spec.body("base")
-        if base is None:
-            raise RuntimeError(f"{path}: no body named 'base' to mount a payload on")
-        body = base.add_body(name=PAYLOAD_BODY,
-                             pos=[0.0, 0.0, float(payload_com_z)])
-        geom = body.add_geom(name=f"{PAYLOAD_BODY}_geom",
-                             type=mujoco.mjtGeom.mjGEOM_BOX,
-                             size=list(PAYLOAD_HALF_SIZE),
-                             contype=0, conaffinity=0,
-                             rgba=[0.9, 0.4, 0.1, 1.0])
-        geom.mass = float(payload_kg)
-        m = spec.compile()
-    # Prevent hollow CAD STL mesh near-plane clipping through base/hips in close view
-    m.vis.map.znear = 0.002
-    return m
+        return mujoco.MjModel.from_xml_path(path)
+    spec = mujoco.MjSpec.from_file(path)
+    base = spec.body("base")
+    if base is None:
+        raise RuntimeError(f"{path}: no body named 'base' to mount a payload on")
+    body = base.add_body(name=PAYLOAD_BODY,
+                         pos=[0.0, 0.0, float(payload_com_z)])
+    geom = body.add_geom(name=f"{PAYLOAD_BODY}_geom",
+                         type=mujoco.mjtGeom.mjGEOM_BOX,
+                         size=list(PAYLOAD_HALF_SIZE),
+                         contype=0, conaffinity=0,
+                         rgba=[0.9, 0.4, 0.1, 1.0])
+    geom.mass = float(payload_kg)
+    return spec.compile()
 
 
 def set_spawn_yaw(model: mujoco.MjModel, data: mujoco.MjData,
