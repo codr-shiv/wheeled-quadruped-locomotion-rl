@@ -14,7 +14,7 @@ Read `xTerra Robotics.pdf` in this repo for the full problem statement.
 
 ## Leaderboard
 
-_Updated 2026-11-10 · 22 teams · 19 evaluated._
+_Updated 2026-11-13 · 22 teams · 21 evaluated._
 
 **xTerra baseline** is the organisers' reference policy, shown for scale. It is not an entrant: it takes no rank and is not counted in the totals above.
 
@@ -24,11 +24,18 @@ No fall and no self-collision in any evaluation scenario.
 
 | Team | Fell | Self-collision | Max vx (m/s) |
 | --- | :-: | :-: | --: |
-| 1960 | no | no | 6.21 |
+| IIT_8511 | no | no | 8.43 |
+| 9309 | no | no | 6.38 |
+| 9786 | no | no | 6.28 |
+| 1960 | no | no | 6.25 |
+| 6522 | no | no | 6.01 |
+| 7882 | no | no | 5.73 |
+| 2152 | no | no | 5.71 |
+| 7532 | no | no | 5.61 |
 | xTerra baseline | no | no | 5.54 |
-| 4389 | no | no | 0.54 |
-| 9786 | no | no | 0.52 |
-| IIT_2477 | no | no | 0.51 |
+| 2259 | no | no | 5.29 |
+| 7114 | no | no | 5.00 |
+| IIT_2477 | no | no | 3.07 |
 | 3962 | no | no | 0.47 |
 
 ### Not ranked
@@ -37,28 +44,21 @@ Fell or self-collided in at least one evaluation scenario. The speed reached is 
 
 | Team | Fell | Self-collision | Max vx (m/s) |
 | --- | :-: | :-: | --: |
-| IIT_8511 | no | yes | 6.87 |
-| 2152 | yes | yes | 6.03 |
-| 7669 | yes | yes | 5.96 |
-| 6522 | yes | yes | 5.88 |
-| 7882 | yes | yes | 5.72 |
+| 5624 | yes | yes | 7.20 |
+| 7669 | yes | yes | 6.31 |
+| 4389 | yes | yes | 6.07 |
+| 5709 | yes | yes | 6.05 |
+| 8914 | yes | no | 6.01 |
 | 6621 | yes | no | 5.63 |
-| 5624 | yes | yes | 5.61 |
-| 7114 | yes | yes | 5.31 |
-| 2259 | no | yes | 5.03 |
-| 9309 | yes | yes | 3.26 |
+| 9984 | yes | yes | 5.45 |
 | 6739 | yes | yes | 3.14 |
 | 4860 | yes | yes | 3.12 |
-| 5709 | yes | yes | 2.98 |
-| 8914 | yes | no | 2.59 |
 
 ### Not evaluated
 
 | Team |
 | --- |
 | 3089 |
-| 7532 |
-| 9984 |
 
 ---
 
