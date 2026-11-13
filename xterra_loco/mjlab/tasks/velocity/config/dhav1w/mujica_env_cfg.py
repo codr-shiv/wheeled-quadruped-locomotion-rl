@@ -47,6 +47,8 @@ from mjlab.sensor import ContactMatch, ContactSensorCfg
 from mjlab.tasks.velocity import mdp as mjlab_mdp
 from mjlab.terrains import (
     BoxFlatTerrainCfg,
+    BoxInvertedPyramidStairsTerrainCfg,
+    BoxPyramidStairsTerrainCfg,
     HfDiscreteObstaclesTerrainCfg,
     HfPyramidSlopedTerrainCfg,
     HfRandomUniformTerrainCfg,
@@ -106,26 +108,36 @@ SELF_COLLISION = dataclasses.replace(
 _LEGS = SceneEntityCfg("robot", joint_names=LEG_JOINT_NAMES)
 
 _TERRAIN_SUBS = {
-    # The dash is on flat ground; it gets the biggest share.
-    "flat": BoxFlatTerrainCfg(proportion=0.35),
+    # The dash is on flat ground; it keeps the biggest share.
+    "flat": BoxFlatTerrainCfg(proportion=0.30),
     "random_rough": HfRandomUniformTerrainCfg(
-        proportion=0.25, noise_range=(0.005, 0.08), noise_step=0.005,
+        proportion=0.20, noise_range=(0.005, 0.08), noise_step=0.005,
         downsampled_scale=0.2, horizontal_scale=0.2,
     ),
     "hf_pyramid_slope": HfPyramidSlopedTerrainCfg(
-        proportion=0.10, slope_range=(0.0, math.tan(math.radians(15.0))),
+        proportion=0.08, slope_range=(0.0, math.tan(math.radians(15.0))),
         platform_width=3.0, horizontal_scale=0.2,
     ),
     "hf_pyramid_slope_inv": HfPyramidSlopedTerrainCfg(
-        proportion=0.10, slope_range=(0.0, math.tan(math.radians(15.0))),
+        proportion=0.07, slope_range=(0.0, math.tan(math.radians(15.0))),
         platform_width=3.0, inverted=True, horizontal_scale=0.2,
     ),
     # Obstacles up to ~10 cm (problem statement), no 2 m drop.
     "obstacles": HfDiscreteObstaclesTerrainCfg(
-        proportion=0.20, obstacle_width_range=(0.3, 1.2), obstacle_height_range=(0.02, 0.10),
+        proportion=0.15, obstacle_width_range=(0.3, 1.2), obstacle_height_range=(0.02, 0.10),
         num_obstacles=60, platform_width=2.0, horizontal_scale=0.2,
     ),
+    # Stairs: 3 -> 14 cm risers with the terrain curriculum (the evaluator's
+    # stairs are 8 cm risers on 0.20 m treads). Pyramid = spawn on top, go down;
+    # inverted = spawn in the pit, climb out.
+    "stairs_down": BoxPyramidStairsTerrainCfg(
+        proportion=0.08, step_height_range=(0.03, 0.14), step_width=0.25, platform_width=3.0,
+    ),
+    "stairs_up": BoxInvertedPyramidStairsTerrainCfg(
+        proportion=0.12, step_height_range=(0.03, 0.14), step_width=0.25, platform_width=3.0,
+    ),
 }
+STAIR_COLUMNS = tuple(i for i, k in enumerate(_TERRAIN_SUBS) if k.startswith("stairs"))
 
 
 def _m(func, skill: int, **params) -> dict:
@@ -165,7 +177,7 @@ def _rewards() -> dict[str, RewardTermCfg]:
             command_name="twist", speed_gate=3.2, target_air_time=0.08)),
         "wheel_air_low_speed": R(func=mj.masked, weight=-0.5, params=_m(
             mj.wheel_air_low_speed, L, sensor_name="wheels_ground_contact",
-            command_name="twist", speed_gate=3.0)),
+            command_name="twist", speed_gate=3.0, smooth_sensor="terrain_scan")),
         # ---- posture / stability (locomotion) ----
         # bounce / pitch-roll rate: a stroke gait needs some, so x0.25 above 3.2 m/s
         "lin_vel_z": R(func=mj.masked, weight=-2.0, params=_m(
@@ -180,7 +192,15 @@ def _rewards() -> dict[str, RewardTermCfg]:
         "lr_symmetry": R(func=mj.masked, weight=-1.0, params=_m(
             mj.left_right_symmetry_l2, L, command_name="twist")),
         "rolling_stance": R(func=mj.masked, weight=-0.5, params=_m(
-            mj.rolling_stance_l2, L, command_name="twist", speed_gate=3.0)),
+            mj.rolling_stance_l2, L, command_name="twist", speed_gate=3.0,
+            step_free=True, smooth_sensor="terrain_scan")),
+        # ---- low-speed stepping: steps / curbs, a stall, lateral commands ----
+        "low_speed_step": R(func=mj.masked, weight=1.0, params=_m(
+            mj.low_speed_step, L, sensor_name="wheels_ground_contact",
+            command_name="twist", speed_gate=3.0, smooth_sensor="terrain_scan")),
+        # ---- hold the commanded line (PID state; see MujicaVelocityCommand) ----
+        "cross_track": R(func=mj.masked, weight=-0.5, params=_m(
+            mj.cross_track_l1, L, command_name="twist")),
         "joint_deviation_hip": R(func=mj.masked, weight=-0.1, params=_m(
             gpr.joint_deviation_l1, L, asset_cfg=SceneEntityCfg("robot", joint_names=(".*_hip_joint",)))),
         # ---- Table I, recovery (task iii) ----
@@ -244,6 +264,8 @@ def dhav1w_mujica_env_cfg(play: bool = False) -> ManagerBasedRlEnvCfg:
     old = cfg.commands["twist"]
     twist = mj.MujicaVelocityCommandCfg(**{f.name: getattr(old, f.name) for f in dataclasses.fields(old)})
     twist.recovery_fraction = rec_frac
+    twist.slow_terrain_columns = STAIR_COLUMNS
+    twist.slow_terrain_max_vx = 2.0
     twist.heading_command = False
     twist.rel_heading_envs = 0.0
     twist.init_velocity_prob = 0.0
@@ -293,6 +315,12 @@ def dhav1w_mujica_env_cfg(play: bool = False) -> ManagerBasedRlEnvCfg:
     for group in ("critic", "estimator", "skill"):
         for term in obs[group].terms.values():
             term.clip = (-100.0, 100.0)
+    # Privileged terms: a rare non-finite value (ray grazing a stair edge) must not
+    # abort training; it is zeroed and logged (mj.finite_obs).
+    for group in ("critic", "estimator"):
+        for name, term in obs[group].terms.items():
+            term.params = {"func": term.func, "term_name": f"{group}/{name}", **term.params}
+            term.func = mj.finite_obs
 
     # ---- rewards & costs ----
     cfg.rewards = _rewards()

@@ -133,6 +133,22 @@ def base_lin_vel_b(env: "ManagerBasedRlEnv", asset_cfg: SceneEntityCfg = _ROBOT)
     return env.scene[asset_cfg.name].data.root_link_lin_vel_b
 
 
+def finite_obs(env: "ManagerBasedRlEnv", func, term_name: str = "", **params) -> torch.Tensor:
+    """Run an observation term and replace non-finite values with 0.
+
+    Privileged ray/contact terms can very rarely return NaN (a ray grazing a box
+    stair edge); rsl_rl aborts the whole run on one NaN. Each time one is replaced,
+    the term name and env count are printed so the source stays visible.
+    """
+    x = func(env, **params)
+    bad = ~torch.isfinite(x)
+    if bad.any():
+        n = int(bad.reshape(x.shape[0], -1).any(dim=1).sum())
+        print(f"[finite_obs] step {int(env.common_step_counter)}: term '{term_name}' non-finite in {n} envs -> 0")
+        x = torch.where(bad, torch.zeros_like(x), x)
+    return x
+
+
 def contact_labels(env: "ManagerBasedRlEnv", sensor_name: str) -> torch.Tensor:
     """Per-body terrain-contact flags in {0, 1} (estimator target c_t)."""
     found = env.scene[sensor_name].data.found
@@ -314,26 +330,83 @@ def forward_progress(
 def heading_drift_l2(
     env: "ManagerBasedRlEnv",
     command_name: str,
-    max_error: float = 0.5,
+    max_error: float = 1.0,
     asset_cfg: SceneEntityCfg = _ROBOT,
 ) -> torch.Tensor:
-    """Squared error between the heading and the integral of the commanded yaw rate.
+    """Squared heading error against the integral of the OPERATOR yaw-rate command.
 
-    The yaw-rate kernel cannot see a small CONSISTENT bias (0.02 rad/s for 20 s is
-    0.4 rad of drift); this integral term can. Privileged (world yaw), reward only.
+    The error is the one the heading-hold PID steers on (command term state), so
+    after a push turns the robot the penalty stays until it has turned back - the
+    reference never snaps to the new heading. Clamped so a tumble cannot dominate.
     """
-    a: Entity = env.scene[asset_cfg.name]
-    yaw = a.data.heading_w
-    wz_cmd = env.command_manager.get_command(command_name)[:, 2]
-    ref = getattr(env, "_mujica_heading_ref", None)
-    if ref is None or ref.shape[0] != env.num_envs:
-        ref = yaw.clone()
-    fresh = env.episode_length_buf <= 1
-    ref = torch.where(fresh, yaw, ref + wz_cmd * env.step_dt)
-    err = _wrap(yaw - ref)
-    err_c = err.clamp(-max_error, max_error)
-    env._mujica_heading_ref = _wrap(yaw - err_c)  # keep the reference within reach
-    return err_c**2
+    term = env.command_manager.get_term(command_name)
+    err = getattr(term, "heading_err", None)
+    if err is None:
+        return torch.zeros(env.num_envs, device=env.device)
+    return err.clamp(-max_error, max_error) ** 2
+
+
+def cross_track_l1(env: "ManagerBasedRlEnv", command_name: str, max_error: float = 2.0) -> torch.Tensor:
+    """|lateral offset| from the commanded straight line (PID state), metres."""
+    term = env.command_manager.get_term(command_name)
+    y = getattr(term, "cross_track", None)
+    if y is None:
+        return torch.zeros(env.num_envs, device=env.device)
+    return y.abs().clamp(max=max_error)
+
+
+def stepping_needed(
+    env: "ManagerBasedRlEnv",
+    command_name: str,
+    smooth_sensor: str | None = None,
+    step_threshold: float = 0.04,
+    lateral_threshold: float = 0.1,
+    stall_ratio: float = 0.4,
+    settle_s: float = 1.5,
+    asset_cfg: SceneEntityCfg = _ROBOT,
+) -> torch.Tensor:
+    """1 where rolling cannot do the job, so the legs must step:
+
+    * a lateral command (the wheels cannot roll sideways),
+    * stalled: commanded forward but moving at < ``stall_ratio`` of it (blocked by
+      a step / curb - what a blind robot can feel),
+    * a step edge in the terrain scan (privileged; reward only).
+    """
+    cmd = env.command_manager.get_command(command_name)
+    v = env.scene[asset_cfg.name].data.root_link_lin_vel_b
+    lateral = cmd[:, 1].abs() > lateral_threshold
+    along = v[:, 0] * torch.sign(cmd[:, 0])
+    stalled = (cmd[:, 0].abs() > 0.3) & (along < stall_ratio * cmd[:, 0].abs())
+    # not while still accelerating onto a fresh command (that is not a stall)
+    term = env.command_manager.get_term(command_name)
+    held = float(term.cfg.resampling_time_range[0]) - term.time_left
+    stalled = stalled & (held > settle_s)
+    need = lateral | stalled
+    if smooth_sensor is not None:
+        need = need | (terrain_smooth_mask(env, smooth_sensor, step_threshold) < 0.5)
+    return need.float()
+
+
+def low_speed_step(
+    env: "ManagerBasedRlEnv",
+    sensor_name: str,
+    command_name: str,
+    speed_gate: float = 3.0,
+    target_air_time: float = 0.15,
+    smooth_sensor: str | None = None,
+    step_threshold: float = 0.04,
+) -> torch.Tensor:
+    """Step bonus below the rolling limit, ONLY where stepping is needed.
+
+    Pays min(air_time, target) at each wheel touchdown (never negative), gated by
+    :func:`stepping_needed` - flat-ground rolling stays lift-free.
+    """
+    data = env.scene[sensor_name].data
+    first = env.scene[sensor_name].compute_first_contact(env.step_dt)
+    r = torch.sum(data.last_air_time.clamp(min=0.0, max=target_air_time) * first.float(), dim=1) / target_air_time
+    cmd = env.command_manager.get_command(command_name)
+    slow = (torch.norm(cmd[:, :2], dim=1) < speed_gate).float()
+    return r * slow * stepping_needed(env, command_name, smooth_sensor, step_threshold)
 
 
 def zero_command_stance_l2(
@@ -360,6 +433,8 @@ def rolling_stance_l2(
     command_name: str,
     speed_gate: float = 3.0,
     asset_cfg: SceneEntityCfg = _ROBOT,
+    step_free: bool = False,
+    smooth_sensor: str | None = None,
 ) -> torch.Tensor:
     """Below the rolling limit, roll in the calibrated stance (legs only).
 
@@ -373,6 +448,8 @@ def rolling_stance_l2(
     a: Entity = env.scene[asset_cfg.name]
     ids = _leg_ids(env, asset_cfg.name)
     err = torch.sum((a.data.joint_pos[:, ids] - a.data.default_joint_pos[:, ids]) ** 2, dim=1)
+    if step_free:
+        slow = slow * (1.0 - stepping_needed(env, command_name, smooth_sensor))
     return err * slow
 
 
@@ -417,8 +494,44 @@ def left_right_symmetry_l2(
     return torch.sum(diff**2, dim=1) * straight
 
 
+def terrain_smooth_mask(
+    env: "ManagerBasedRlEnv",
+    sensor_name: str = "terrain_scan",
+    step_threshold: float = 0.04,
+    grid_shape: tuple[int, int] = (11, 17),
+) -> torch.Tensor:
+    """1 where the ground around the robot has no step: the largest height jump
+    between neighbouring scan points (0.1 m apart) is below ``step_threshold``.
+
+    Flat ground and 15 deg slopes (<= 2.7 cm per 10 cm) are smooth; stair risers
+    and large bumps are not. Privileged (reward-side only). Cached per step.
+    """
+    step = int(env.common_step_counter)
+    cache = getattr(env, "_mujica_smooth_cache", None)
+    if cache is not None and cache[0] == step and cache[1].shape[0] == env.num_envs:
+        return cache[1]
+    data = env.scene[sensor_name].data
+    z = data.hit_pos_w[..., 2]
+    miss = (data.distances < 0) | ~torch.isfinite(data.distances) | ~torch.isfinite(z)
+    med = torch.nanmedian(torch.where(miss, torch.nan, z), dim=1, keepdim=True).values
+    med = torch.nan_to_num(med, nan=0.0)
+    z = torch.where(miss, med.expand_as(z), z).reshape(env.num_envs, *grid_shape)
+    jump = torch.maximum(
+        (z[..., :, 1:] - z[..., :, :-1]).abs().amax(dim=(-1, -2)),
+        (z[..., 1:, :] - z[..., :-1, :]).abs().amax(dim=(-1, -2)),
+    )
+    smooth = (jump < step_threshold).float()
+    env._mujica_smooth_cache = (step, smooth)
+    return smooth
+
+
 def wheel_air_low_speed(
-    env: "ManagerBasedRlEnv", sensor_name: str, command_name: str, speed_gate: float = 3.0
+    env: "ManagerBasedRlEnv",
+    sensor_name: str,
+    command_name: str,
+    speed_gate: float = 3.0,
+    smooth_sensor: str | None = None,
+    step_threshold: float = 0.04,
 ) -> torch.Tensor:
     """Number of airborne wheels while the command is within rolling range.
 
@@ -429,7 +542,11 @@ def wheel_air_low_speed(
     found = env.scene[sensor_name].data.found.reshape(env.num_envs, -1)
     cmd = env.command_manager.get_command(command_name)
     slow = (torch.norm(cmd[:, :2], dim=1) < speed_gate).float()
-    return (found <= 0).float().sum(dim=1) * slow
+    out = (found <= 0).float().sum(dim=1) * slow
+    if smooth_sensor is not None:
+        # Only where rolling suffices: steps, a stall and lateral commands NEED a lifted wheel.
+        out = out * (1.0 - stepping_needed(env, command_name, smooth_sensor, step_threshold))
+    return out
 
 
 def stride_air_time_high_speed(
@@ -845,6 +962,13 @@ class MujicaVelocityCommand(XTerraVelocityCommand):
                     cmd[pick, 0] = lo + torch.rand(pick.numel(), device=self.device) * (hi - lo)
                     cmd[pick, 1] = 0.0
                     cmd[pick, 2] = 0.0
+        # Stair tiles: no dash commands into risers (stairs are a <= 2 m/s skill).
+        cols = tuple(self.cfg.slow_terrain_columns)
+        terrain = getattr(self._env.scene, "terrain", None)
+        if cols and terrain is not None and getattr(terrain, "terrain_types", None) is not None:
+            on_slow = torch.isin(terrain.terrain_types[env_ids], torch.tensor(cols, device=self.device))
+            lim = float(self.cfg.slow_terrain_max_vx)
+            cmd[env_ids, 0] = torch.where(on_slow, cmd[env_ids, 0].clamp(-lim, lim), cmd[env_ids, 0])
         # Lateral command shrinks with forward speed (no 1 m/s side-steps at 6 m/s).
         vx = cmd[env_ids, 0].abs()
         vy_lim = (1.0 - self.cfg.vy_shrink_per_mps * vx).clamp(min=self.cfg.vy_min_at_speed, max=float(self.cfg.ranges.lin_vel_y[1]))
@@ -854,15 +978,69 @@ class MujicaVelocityCommand(XTerraVelocityCommand):
         rec = get_skill(self._env, self.cfg.recovery_fraction)[env_ids] == RECOVERY
         cmd[env_ids[rec]] = 0.0
 
+    def _hh_state(self) -> None:
+        if not hasattr(self, "wz_raw"):
+            n, d = self.num_envs, self.device
+            self.wz_raw = torch.zeros(n, device=d)       # operator yaw-rate command
+            self.heading_ref = torch.zeros(n, device=d)  # integral of wz_raw
+            self.heading_err = torch.zeros(n, device=d)  # e, as the deploy wrapper integrates it
+            self.cross_track = torch.zeros(n, device=d)  # y off the commanded line
+            self.gyro_bias = torch.zeros(n, device=d)    # integrated gyro != true heading
+            self.hh_fresh = torch.ones(n, dtype=torch.bool, device=d)
+
+    def reset(self, env_ids=None):
+        self._hh_state()
+        self.hh_fresh[env_ids] = True
+        return super().reset(env_ids)
+
     def _resample_command(self, env_ids: torch.Tensor) -> None:
         super()._resample_command(env_ids)
         if env_ids.numel():
             self._limit(env_ids)
+            self._hh_state()
+            self.wz_raw[env_ids] = self.vel_command_b[env_ids, 2]
 
     def _update_command(self) -> None:
+        self._hh_state()
+        # the base class must see the operator command, not last step's correction
+        self.vel_command_b[:, 2] = self.wz_raw
         super()._update_command()
         rec = get_skill(self._env, self.cfg.recovery_fraction) == RECOVERY
         self.vel_command_b[rec] = 0.0
+        self._heading_hold(rec)
+
+    def _heading_hold(self, rec: torch.Tensor) -> None:
+        """Training twin of ``HeadingHoldPolicy`` (rl/mujica/networks.py): the policy
+        is trained on the PID-corrected yaw-rate command it will be deployed with."""
+        cfg = self.cfg
+        cmd = self.vel_command_b
+        dt = self._env.step_dt
+        yaw = self.robot.data.heading_w
+        wz_cmd = cmd[:, 2].clone()
+        fresh = self.hh_fresh | rec
+        if fresh.any():
+            ids = fresh.nonzero().flatten()
+            self.heading_ref[ids] = yaw[ids]
+            self.cross_track[ids] = 0.0
+            b = float(cfg.hh_gyro_bias)
+            self.gyro_bias[ids] = (torch.rand(ids.numel(), device=self.device) * 2 - 1) * b
+            self.hh_fresh[ids] = False
+        # reference follows the operator command; a gyro bias drifts it like the real integrator
+        self.heading_ref = _wrap(self.heading_ref + (wz_cmd - self.gyro_bias) * dt)
+        e = _wrap(yaw - self.heading_ref)
+        v = self.robot.data.root_link_lin_vel_b
+        straight = (wz_cmd.abs() < cfg.hh_turn_deadband).float()
+        y = (self.cross_track + (v[:, 0] * torch.sin(e) + v[:, 1] * torch.cos(e) - cmd[:, 1]) * dt) * straight
+        self.cross_track = y.clamp(-5.0, 5.0)
+        self.heading_err = e
+        if cfg.hh_kp <= 0.0:
+            return
+        moving = (cmd[:, 0].abs() > 0.3).float() * torch.sign(cmd[:, 0])
+        e_line = (-cfg.hh_ky * self.cross_track).clamp(-cfg.hh_line_angle_max, cfg.hh_line_angle_max) * moving
+        wz = wz_cmd - cfg.hh_kp * (e - e_line)
+        lim = (cfg.max_lateral_accel / cmd[:, 0].abs().clamp_min(1e-3)).clamp(max=float(cfg.ranges.ang_vel_z[1]))
+        wz = torch.maximum(torch.minimum(wz, lim), -lim)
+        cmd[:, 2] = torch.where(rec, torch.zeros_like(wz), wz)
 
 
 @dataclass(kw_only=True)
@@ -873,11 +1051,21 @@ class MujicaVelocityCommandCfg(XTerraVelocityCommandCfg):
     """At-cap (dash) envs: v_y = 0 and yaw command scaled by this (steering, not spinning)."""
     vy_shrink_per_mps: float = 0.15
     vy_min_at_speed: float = 0.3
+    slow_terrain_columns: tuple[int, ...] = ()
+    """Terrain-generator columns (sub-terrain order) whose envs get |v_x| <= slow_terrain_max_vx."""
+    slow_terrain_max_vx: float = 2.0
     rel_transition_envs: float = 0.0
     """Straight 2.5-4.5 m/s lane. Tried at 0.10 (with yaw_rate_error -2): lost top
     speed (5.77 -> 5.58) and high-speed straightness for no mid-band gain; off."""
     transition_range: tuple[float, float] = (2.5, 4.5)
     recovery_fraction: float = 0.0
+    # PID heading / line hold (same law and gains as the exported HeadingHoldPolicy)
+    hh_kp: float = 2.0
+    hh_ky: float = 0.3
+    hh_line_angle_max: float = 0.35
+    hh_turn_deadband: float = 0.05
+    hh_gyro_bias: float = 0.01
+    """rad/s, per-episode: the deployed integrator runs on a biased gyro."""
 
     def build(self, env: "ManagerBasedRlEnv") -> MujicaVelocityCommand:
         return MujicaVelocityCommand(self, env)

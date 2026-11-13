@@ -1,0 +1,161 @@
+diff --git a/xterra_loco/mjlab/tasks/velocity/config/dhav1w/mujica_env_cfg.py b/xterra_loco/mjlab/tasks/velocity/config/dhav1w/mujica_env_cfg.py
+index 789e702..a6205bd 100644
+--- a/xterra_loco/mjlab/tasks/velocity/config/dhav1w/mujica_env_cfg.py
++++ b/xterra_loco/mjlab/tasks/velocity/config/dhav1w/mujica_env_cfg.py
+@@ -47,6 +47,8 @@ from mjlab.sensor import ContactMatch, ContactSensorCfg
+ from mjlab.tasks.velocity import mdp as mjlab_mdp
+ from mjlab.terrains import (
+     BoxFlatTerrainCfg,
++    BoxInvertedPyramidStairsTerrainCfg,
++    BoxPyramidStairsTerrainCfg,
+     HfDiscreteObstaclesTerrainCfg,
+     HfPyramidSlopedTerrainCfg,
+     HfRandomUniformTerrainCfg,
+@@ -106,26 +108,36 @@ SELF_COLLISION = dataclasses.replace(
+ _LEGS = SceneEntityCfg("robot", joint_names=LEG_JOINT_NAMES)
+ 
+ _TERRAIN_SUBS = {
+-    # The dash is on flat ground; it gets the biggest share.
+-    "flat": BoxFlatTerrainCfg(proportion=0.35),
++    # The dash is on flat ground; it keeps the biggest share.
++    "flat": BoxFlatTerrainCfg(proportion=0.30),
+     "random_rough": HfRandomUniformTerrainCfg(
+-        proportion=0.25, noise_range=(0.005, 0.08), noise_step=0.005,
++        proportion=0.20, noise_range=(0.005, 0.08), noise_step=0.005,
+         downsampled_scale=0.2, horizontal_scale=0.2,
+     ),
+     "hf_pyramid_slope": HfPyramidSlopedTerrainCfg(
+-        proportion=0.10, slope_range=(0.0, math.tan(math.radians(15.0))),
++        proportion=0.08, slope_range=(0.0, math.tan(math.radians(15.0))),
+         platform_width=3.0, horizontal_scale=0.2,
+     ),
+     "hf_pyramid_slope_inv": HfPyramidSlopedTerrainCfg(
+-        proportion=0.10, slope_range=(0.0, math.tan(math.radians(15.0))),
++        proportion=0.07, slope_range=(0.0, math.tan(math.radians(15.0))),
+         platform_width=3.0, inverted=True, horizontal_scale=0.2,
+     ),
+     # Obstacles up to ~10 cm (problem statement), no 2 m drop.
+     "obstacles": HfDiscreteObstaclesTerrainCfg(
+-        proportion=0.20, obstacle_width_range=(0.3, 1.2), obstacle_height_range=(0.02, 0.10),
++        proportion=0.15, obstacle_width_range=(0.3, 1.2), obstacle_height_range=(0.02, 0.10),
+         num_obstacles=60, platform_width=2.0, horizontal_scale=0.2,
+     ),
++    # Stairs: 3 -> 14 cm risers with the terrain curriculum (the evaluator's
++    # stairs are 8 cm risers on 0.20 m treads). Pyramid = spawn on top, go down;
++    # inverted = spawn in the pit, climb out.
++    "stairs_down": BoxPyramidStairsTerrainCfg(
++        proportion=0.08, step_height_range=(0.03, 0.14), step_width=0.25, platform_width=3.0,
++    ),
++    "stairs_up": BoxInvertedPyramidStairsTerrainCfg(
++        proportion=0.12, step_height_range=(0.03, 0.14), step_width=0.25, platform_width=3.0,
++    ),
+ }
++STAIR_COLUMNS = tuple(i for i, k in enumerate(_TERRAIN_SUBS) if k.startswith("stairs"))
+ 
+ 
+ def _m(func, skill: int, **params) -> dict:
+@@ -165,7 +177,7 @@ def _rewards() -> dict[str, RewardTermCfg]:
+             command_name="twist", speed_gate=3.2, target_air_time=0.08)),
+         "wheel_air_low_speed": R(func=mj.masked, weight=-0.5, params=_m(
+             mj.wheel_air_low_speed, L, sensor_name="wheels_ground_contact",
+-            command_name="twist", speed_gate=3.0)),
++            command_name="twist", speed_gate=3.0, smooth_sensor="terrain_scan")),
+         # ---- posture / stability (locomotion) ----
+         # bounce / pitch-roll rate: a stroke gait needs some, so x0.25 above 3.2 m/s
+         "lin_vel_z": R(func=mj.masked, weight=-2.0, params=_m(
+@@ -244,6 +256,8 @@ def dhav1w_mujica_env_cfg(play: bool = False) -> ManagerBasedRlEnvCfg:
+     old = cfg.commands["twist"]
+     twist = mj.MujicaVelocityCommandCfg(**{f.name: getattr(old, f.name) for f in dataclasses.fields(old)})
+     twist.recovery_fraction = rec_frac
++    twist.slow_terrain_columns = STAIR_COLUMNS
++    twist.slow_terrain_max_vx = 2.0
+     twist.heading_command = False
+     twist.rel_heading_envs = 0.0
+     twist.init_velocity_prob = 0.0
+diff --git a/xterra_loco/mjlab/tasks/velocity/mdp/mujica.py b/xterra_loco/mjlab/tasks/velocity/mdp/mujica.py
+index 4d3b105..6defffe 100644
+--- a/xterra_loco/mjlab/tasks/velocity/mdp/mujica.py
++++ b/xterra_loco/mjlab/tasks/velocity/mdp/mujica.py
+@@ -417,8 +417,44 @@ def left_right_symmetry_l2(
+     return torch.sum(diff**2, dim=1) * straight
+ 
+ 
++def terrain_smooth_mask(
++    env: "ManagerBasedRlEnv",
++    sensor_name: str = "terrain_scan",
++    step_threshold: float = 0.04,
++    grid_shape: tuple[int, int] = (11, 17),
++) -> torch.Tensor:
++    """1 where the ground around the robot has no step: the largest height jump
++    between neighbouring scan points (0.1 m apart) is below ``step_threshold``.
++
++    Flat ground and 15 deg slopes (<= 2.7 cm per 10 cm) are smooth; stair risers
++    and large bumps are not. Privileged (reward-side only). Cached per step.
++    """
++    step = int(env.common_step_counter)
++    cache = getattr(env, "_mujica_smooth_cache", None)
++    if cache is not None and cache[0] == step and cache[1].shape[0] == env.num_envs:
++        return cache[1]
++    data = env.scene[sensor_name].data
++    z = data.hit_pos_w[..., 2]
++    miss = data.distances < 0
++    med = torch.nanmedian(torch.where(miss, torch.nan, z), dim=1, keepdim=True).values
++    med = torch.nan_to_num(med, nan=0.0)
++    z = torch.where(miss, med.expand_as(z), z).reshape(env.num_envs, *grid_shape)
++    jump = torch.maximum(
++        (z[..., :, 1:] - z[..., :, :-1]).abs().amax(dim=(-1, -2)),
++        (z[..., 1:, :] - z[..., :-1, :]).abs().amax(dim=(-1, -2)),
++    )
++    smooth = (jump < step_threshold).float()
++    env._mujica_smooth_cache = (step, smooth)
++    return smooth
++
++
+ def wheel_air_low_speed(
+-    env: "ManagerBasedRlEnv", sensor_name: str, command_name: str, speed_gate: float = 3.0
++    env: "ManagerBasedRlEnv",
++    sensor_name: str,
++    command_name: str,
++    speed_gate: float = 3.0,
++    smooth_sensor: str | None = None,
++    step_threshold: float = 0.04,
+ ) -> torch.Tensor:
+     """Number of airborne wheels while the command is within rolling range.
+ 
+@@ -429,7 +465,11 @@ def wheel_air_low_speed(
+     found = env.scene[sensor_name].data.found.reshape(env.num_envs, -1)
+     cmd = env.command_manager.get_command(command_name)
+     slow = (torch.norm(cmd[:, :2], dim=1) < speed_gate).float()
+-    return (found <= 0).float().sum(dim=1) * slow
++    out = (found <= 0).float().sum(dim=1) * slow
++    if smooth_sensor is not None:
++        # Only on smooth ground: stairs and big bumps NEED a lifted wheel.
++        out = out * terrain_smooth_mask(env, smooth_sensor, step_threshold)
++    return out
+ 
+ 
+ def stride_air_time_high_speed(
+@@ -845,6 +885,13 @@ class MujicaVelocityCommand(XTerraVelocityCommand):
+                     cmd[pick, 0] = lo + torch.rand(pick.numel(), device=self.device) * (hi - lo)
+                     cmd[pick, 1] = 0.0
+                     cmd[pick, 2] = 0.0
++        # Stair tiles: no dash commands into risers (stairs are a <= 2 m/s skill).
++        cols = tuple(self.cfg.slow_terrain_columns)
++        terrain = getattr(self._env.scene, "terrain", None)
++        if cols and terrain is not None and getattr(terrain, "terrain_types", None) is not None:
++            on_slow = torch.isin(terrain.terrain_types[env_ids], torch.tensor(cols, device=self.device))
++            lim = float(self.cfg.slow_terrain_max_vx)
++            cmd[env_ids, 0] = torch.where(on_slow, cmd[env_ids, 0].clamp(-lim, lim), cmd[env_ids, 0])
+         # Lateral command shrinks with forward speed (no 1 m/s side-steps at 6 m/s).
+         vx = cmd[env_ids, 0].abs()
+         vy_lim = (1.0 - self.cfg.vy_shrink_per_mps * vx).clamp(min=self.cfg.vy_min_at_speed, max=float(self.cfg.ranges.lin_vel_y[1]))
+@@ -873,6 +920,9 @@ class MujicaVelocityCommandCfg(XTerraVelocityCommandCfg):
+     """At-cap (dash) envs: v_y = 0 and yaw command scaled by this (steering, not spinning)."""
+     vy_shrink_per_mps: float = 0.15
+     vy_min_at_speed: float = 0.3
++    slow_terrain_columns: tuple[int, ...] = ()
++    """Terrain-generator columns (sub-terrain order) whose envs get |v_x| <= slow_terrain_max_vx."""
++    slow_terrain_max_vx: float = 2.0
+     rel_transition_envs: float = 0.0
+     """Straight 2.5-4.5 m/s lane. Tried at 0.10 (with yaw_rate_error -2): lost top
+     speed (5.77 -> 5.58) and high-speed straightness for no mid-band gain; off."""

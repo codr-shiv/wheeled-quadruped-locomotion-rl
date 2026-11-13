@@ -586,6 +586,94 @@ class MujicaPolicyExport(nn.Module):
         pass
 
 
+class HeadingHoldPolicy(nn.Module):
+    """PID-type heading / line-hold controller wrapped around the exported policy.
+
+    Uses ONLY the contract inputs (no extra observation):
+
+    * world-frame yaw rate = -(gyro_b . gravity_b)  (IMU rotated by the gravity
+      direction it already reports),
+    * heading error  e = integral(world yaw rate - commanded yaw rate) dt,
+    * cross-track    y = integral(v_x sin e + v_y cos e - v_y_cmd) dt, with the
+      body velocity from the GRU state estimator (IMU + joint states),
+    * corrected command  wz' = wz_cmd - kp (e - e_line) - kd (yaw rate error),
+      e_line = clamp(-ky * y) steering back onto the commanded line.
+
+    The corrected yaw-rate command replaces the newest command frame (a 6-slot
+    buffer keeps the command history consistent). State resets on ``reset()`` or
+    when the driver backfills the history (all frames identical = episode start).
+    """
+
+    def __init__(self, policy: MujicaPolicyExport, kp: float = 2.0, ki: float = 0.0, kd: float = 0.0,
+                 ky: float = 0.0, wz_limit: float = 1.5, line_angle_max: float = 0.35,
+                 ang_vel_scale: float = 0.25, dt: float = 0.02, turn_deadband: float = 0.05,
+                 max_lateral_accel: float = 4.0) -> None:
+        super().__init__()
+        self.max_lateral_accel = float(max_lateral_accel)
+        self.policy = policy
+        self.estimator = policy.estimator  # driver looks for ``.estimator.reset``
+        self.H = int(policy.history_length)
+        self.kp, self.ki, self.kd, self.ky = float(kp), float(ki), float(kd), float(ky)
+        self.wz_limit, self.line_angle_max = float(wz_limit), float(line_angle_max)
+        self.ang_vel_scale, self.dt, self.turn_deadband = float(ang_vel_scale), float(dt), float(turn_deadband)
+        self.register_buffer("heading_err", torch.zeros(1))
+        self.register_buffer("heading_int", torch.zeros(1))
+        self.register_buffer("cross_track", torch.zeros(1))
+        self.register_buffer("wz_hist", torch.zeros(1, self.H))
+        self.eval()
+
+    @torch.jit.export
+    def reset(self) -> None:
+        self.heading_err.zero_()
+        self.heading_int.zero_()
+        self.cross_track.zero_()
+        self.wz_hist.zero_()
+
+    def forward(self, x: torch.Tensor) -> torch.Tensor:
+        H = self.H
+        B = x.shape[0]
+        if self.heading_err.shape[0] != B:
+            self.heading_err = torch.zeros(B, device=x.device, dtype=x.dtype)
+            self.heading_int = torch.zeros(B, device=x.device, dtype=x.dtype)
+            self.cross_track = torch.zeros(B, device=x.device, dtype=x.dtype)
+            self.wz_hist = torch.zeros(B, H, device=x.device, dtype=x.dtype)
+        cmd = x[:, 3 * (H - 1): 3 * H]
+        gyro = x[:, 3 * H + 3 * (H - 1): 3 * H + 3 * H] / self.ang_vel_scale
+        grav = x[:, 6 * H + 3 * (H - 1): 6 * H + 3 * H]
+        # episode start: the driver replicates the first frame into every slot
+        frames = self.policy.reshaper(x)
+        fresh = (frames - frames[:, -1:, :]).abs().amax(dim=(1, 2)) == 0
+        keep = (~fresh).to(x.dtype)
+        self.heading_err = self.heading_err * keep
+        self.heading_int = self.heading_int * keep
+        self.cross_track = self.cross_track * keep
+        self.wz_hist = torch.where(fresh.unsqueeze(1), cmd[:, 2:3].expand(B, H), self.wz_hist)
+
+        wz_world = -(gyro * grav).sum(dim=-1)
+        rate_err = wz_world - cmd[:, 2]
+        e = self.heading_err + rate_err * self.dt
+        e = torch.atan2(torch.sin(e), torch.cos(e))
+        vel = self.estimator(self.policy.reshaper(self.policy.normalizer(x)))[0]
+        straight = (cmd[:, 2].abs() < self.turn_deadband).to(x.dtype)
+        y = (self.cross_track + (vel[:, 0] * torch.sin(e) + vel[:, 1] * torch.cos(e) - cmd[:, 1]) * self.dt) * straight
+        y = y.clamp(-5.0, 5.0)
+        moving = (cmd[:, 0].abs() > 0.3).to(x.dtype) * torch.sign(cmd[:, 0])
+        e_line = (-self.ky * y).clamp(-self.line_angle_max, self.line_angle_max) * moving
+        integ = (self.heading_int + (e - e_line) * self.dt).clamp(-1.0, 1.0)
+        wz = cmd[:, 2] - self.kp * (e - e_line) - self.ki * integ - self.kd * rate_err
+        lim = (self.max_lateral_accel / cmd[:, 0].abs().clamp(min=1e-3)).clamp(max=self.wz_limit)
+        wz = torch.maximum(torch.minimum(wz, lim), -lim)
+        self.heading_err = e.detach()
+        self.heading_int = integ.detach()
+        self.cross_track = y.detach()
+        self.wz_hist = torch.cat([self.wz_hist[:, 1:], wz.unsqueeze(1)], dim=1).detach()
+
+        x2 = x.clone()
+        for h in range(H):
+            x2[:, 3 * h + 2] = self.wz_hist[:, h]
+        return self.policy(x2)
+
+
 class _MujicaOnnxExport(nn.Module):
     is_recurrent: bool = False
 

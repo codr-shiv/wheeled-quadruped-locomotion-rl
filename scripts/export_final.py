@@ -89,7 +89,8 @@ def build_stock_actor(ckpt: dict, activation: str) -> tuple[nn.Module, list[int]
     return net, dims
 
 
-def build_mujica_policy(ckpt: dict, skill: int, use_selector: bool) -> tuple[nn.Module, list[int]]:
+def build_mujica_policy(ckpt: dict, skill: int, use_selector: bool,
+                        heading_hold: list[float] | None = None) -> tuple[nn.Module, list[int]]:
     """Rebuild the MUJICA actor (GRU estimator + MLP) and wrap it for export.
 
     The exported module is stateless: (B, H*F) term-major history -> (B, 16)
@@ -114,6 +115,11 @@ def build_mujica_policy(ckpt: dict, skill: int, use_selector: bool) -> tuple[nn.
         selector.load_state_dict(ckpt["selector_state_dict"])
         selector.eval()
     net = actor.as_jit(skill_index=skill, selector=selector)
+    if heading_hold:
+        from xterra_loco.mjlab.rl.mujica.networks import HeadingHoldPolicy
+        g = list(heading_hold) + [0.0] * (4 - len(heading_hold))
+        net = HeadingHoldPolicy(net, kp=g[0], ky=g[1], ki=g[2], kd=g[3])
+        print(f"[INFO] heading-hold PID wrapper: kp={g[0]} ky={g[1]} ki={g[2]} kd={g[3]}")
     net.eval()
     print(f"[INFO] MUJICA policy: obs {actor.obs_dim} (H={meta['history_length']} x {sum(meta['term_dims'])}) "
           f"-> GRU estimator -> MLP {meta['hidden_dims']} -> {meta['output_dim']}; "
@@ -156,6 +162,8 @@ def main() -> int:
     ap.add_argument("--out", type=Path, default=Path("submission/final.pt"))
     ap.add_argument("--skill", type=int, default=0,
                     help="MUJICA: skill indicator baked into the export (0 = locomotion)")
+    ap.add_argument("--heading-hold", type=float, nargs="+", default=None, metavar="GAIN",
+                    help="MUJICA: wrap the policy in the PID heading/line-hold controller: kp [ky [ki [kd]]]")
     ap.add_argument("--selector", action="store_true",
                     help="MUJICA: embed the learned skill selector instead of a fixed skill")
     a = ap.parse_args()
@@ -176,7 +184,7 @@ def main() -> int:
 
     run_dir = a.checkpoint.parent
     if "mujica_actor_meta" in ckpt:
-        net, dims = build_mujica_policy(ckpt, a.skill, a.selector)
+        net, dims = build_mujica_policy(ckpt, a.skill, a.selector, a.heading_hold)
     else:
         activation = _activation(run_dir)
         net, dims = build_stock_actor(ckpt, activation)
@@ -185,7 +193,12 @@ def main() -> int:
     ts = torch.jit.script(net)
     obs = torch.randn(4, dims[0])
     with torch.inference_mode():
-        err = (ts(obs) - net(obs)).abs().max().item()
+        out_ts = ts(obs)
+        if hasattr(net, "heading_err"):
+            net.reset()  # scripted and eager modules share the PID state buffers
+        err = (out_ts - net(obs)).abs().max().item()
+        if hasattr(net, "heading_err"):
+            net.reset()
     if err > 1e-6:
         raise SystemExit(f"[ERROR] scripted output differs by {err:.3e}; aborting")
     print(f"[INFO] scripted output matches eager to {err:.1e}")
