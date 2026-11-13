@@ -922,9 +922,22 @@ def directional_progress(
     command_name: str,
     command_threshold: float = 0.1,
     max_progress_rate: float = 1.5,
+    command_rate_slack: float | None = None,
     asset_cfg: SceneEntityCfg = _ROBOT,
 ) -> torch.Tensor:
     """Dense reward for NEW base displacement along the commanded direction.
+
+    RAMPED COMMANDS (sprint task): a command term exposing ``target_b`` (the
+    resampled target the ramp moves toward) is used for LEG DETECTION instead
+    of the live command value, which changes every step while ramping. Keying
+    on the live value made every ramp step a new leg: progress paid 0 and the
+    direction re-anchored to the ACTUAL heading each step, so turning/drifting
+    during a launch was free.
+
+    ``command_rate_slack``: if set, the payable rate is also capped per env at
+    ``|cmd_xy| * (1 + slack)``, so out-running the command earns nothing
+    (``max_progress_rate`` alone is fleet-wide and paid a 1.0 m/s command for
+    driving at the curriculum cap).
 
     HIGH-WATER-MARK form: a ``clamp(rate, min=0)`` pays full rate on every
     approach while retreat is free, so oscillating against an obstacle re-earns
@@ -972,7 +985,8 @@ def directional_progress(
         env._xt_dirprog_prev = root_xy.clone()
         env._xt_dirprog_cum = torch.zeros(env.num_envs, device=env.device)
         env._xt_dirprog_hwm = torch.zeros(env.num_envs, device=env.device)
-        env._xt_dirprog_cmd = cmd_xy.clone()
+        _t0 = env.command_manager.get_term(command_name)
+        env._xt_dirprog_cmd = (_t0.target_b[:, :2] if hasattr(_t0, "target_b") else cmd_xy).clone()
         # Anchor NOW: the stored cmd matches next step's, so the leg-change
         # branch won't fire — a zero anchor here would never be replaced
         # and the term would silently pay 0 forever.
@@ -982,8 +996,10 @@ def directional_progress(
     delta_w = root_xy - prev
     env._xt_dirprog_prev = root_xy.clone()
 
+    _term = env.command_manager.get_term(command_name)
+    leg_key = _term.target_b[:, :2] if hasattr(_term, "target_b") else cmd_xy
     new_leg = (
-        torch.any(cmd_xy != env._xt_dirprog_cmd, dim=1)
+        torch.any(leg_key != env._xt_dirprog_cmd, dim=1)
         | (env.episode_length_buf <= 1)
     )
     if torch.any(new_leg):
@@ -994,7 +1010,7 @@ def directional_progress(
             keep, env._xt_dirprog_psides, asset.data.heading_w
         )
         env._xt_dirprog_cmd = torch.where(
-            keep.unsqueeze(1), env._xt_dirprog_cmd, cmd_xy
+            keep.unsqueeze(1), env._xt_dirprog_cmd, leg_key
         )
         env._xt_dirprog_cum = env._xt_dirprog_cum * keep.float()
         env._xt_dirprog_hwm = env._xt_dirprog_hwm * keep.float()
@@ -1018,6 +1034,8 @@ def directional_progress(
     env._xt_dirprog_psides = env._xt_dirprog_psides + wz_cmd * env.step_dt
 
     rate = torch.clamp(new_ground / env.step_dt, min=0.0, max=max_progress_rate)
+    if command_rate_slack is not None:
+        rate = torch.minimum(rate, cmd_norm * (1.0 + command_rate_slack))
     moving = (cmd_norm > command_threshold).float()
     return rate * moving
 

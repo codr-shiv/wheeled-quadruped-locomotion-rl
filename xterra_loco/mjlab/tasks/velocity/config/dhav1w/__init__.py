@@ -28,3 +28,58 @@ register_mjlab_task(
     rl_cfg=dhav1w_phase1_ppo_runner_cfg(),
     runner_cls=Dhav1wVelocityRunner,
 )
+
+from .rl_cfg import dhav1w_sprint_sym_ppo_runner_cfg  # noqa: E402
+from .sprint_env_cfg import dhav1w_sprint_env_cfg  # noqa: E402
+
+# Same env as Sprint; PPO with left-right mirror data augmentation.
+register_mjlab_task(
+    task_id="xTerra-Mjlab-Velocity-Sprint-Sym-Dhav1w",
+    env_cfg=dhav1w_sprint_env_cfg(),
+    play_env_cfg=dhav1w_sprint_env_cfg(play=True),
+    rl_cfg=dhav1w_sprint_sym_ppo_runner_cfg(),
+    runner_cls=Dhav1wVelocityRunner,
+)
+
+register_mjlab_task(
+    task_id="xTerra-Mjlab-Velocity-Sprint-Dhav1w",
+    env_cfg=dhav1w_sprint_env_cfg(),
+    play_env_cfg=dhav1w_sprint_env_cfg(play=True),
+    rl_cfg=dhav1w_phase1_ppo_runner_cfg(),
+    runner_cls=Dhav1wVelocityRunner,
+)
+
+from .rl_cfg import dhav1w_sprint_v2_ppo_runner_cfg  # noqa: E402
+from .sprint_v2_env_cfg import dhav1w_sprint_v2_env_cfg  # noqa: E402
+
+# Sprint + reward/curriculum fixes + heading hold + symmetry + velocity estimator.
+register_mjlab_task(
+    task_id="xTerra-Mjlab-Velocity-SprintV2-Dhav1w",
+    env_cfg=dhav1w_sprint_v2_env_cfg(),
+    play_env_cfg=dhav1w_sprint_v2_env_cfg(play=True),
+    rl_cfg=dhav1w_sprint_v2_ppo_runner_cfg(),
+    runner_cls=Dhav1wVelocityRunner,
+)
+
+from .rl_cfg import dhav1w_sprint_v3_ppo_runner_cfg  # noqa: E402
+from .sprint_v3_env_cfg import dhav1w_sprint_v3_env_cfg  # noqa: E402
+
+# 100 Hz; launch/turn/stop lanes; stance, clearance, joint-limit, drift and
+# low-speed terms; payload COM + push ramp to PS limits. Train from scratch.
+register_mjlab_task(
+    task_id="xTerra-Mjlab-Velocity-SprintV3-Dhav1w",
+    env_cfg=dhav1w_sprint_v3_env_cfg(),
+    play_env_cfg=dhav1w_sprint_v3_env_cfg(play=True),
+    rl_cfg=dhav1w_sprint_v3_ppo_runner_cfg(),
+    runner_cls=Dhav1wVelocityRunner,
+)
+
+# Same task at decimation 2 (100 Hz): EXPERIMENT. The PS runs the policy at
+# 50 Hz, so a submission must come from the decimation-4 task above.
+register_mjlab_task(
+    task_id="xTerra-Mjlab-Velocity-SprintV3-D2-Dhav1w",
+    env_cfg=dhav1w_sprint_v3_env_cfg(decimation=2),
+    play_env_cfg=dhav1w_sprint_v3_env_cfg(play=True, decimation=2),
+    rl_cfg=dhav1w_sprint_v3_ppo_runner_cfg(decimation=2),
+    runner_cls=Dhav1wVelocityRunner,
+)

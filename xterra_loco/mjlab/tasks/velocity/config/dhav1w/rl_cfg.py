@@ -13,6 +13,9 @@ resolves action-term joints in natural model order and the contract depends on
 the MJCF joint nesting (see env_cfgs.py docstring).
 """
 
+import dataclasses
+from dataclasses import dataclass
+
 from mjlab.rl import (
     RslRlModelCfg,
     RslRlOnPolicyRunnerCfg,
@@ -155,6 +158,92 @@ def dhav1w_ppo_runner_cfg() -> RslRlOnPolicyRunnerCfg:
         # (DHAV1W_WHEEL_VEL_LIMIT), enforced like a <velocity> ctrlrange.
         clip_actions=100.0,
     )
+
+
+@dataclass(kw_only=True)
+class _PpoSymmetryCfg(RslRlPpoAlgorithmCfg):
+    """mjlab's PPO cfg has no ``symmetry_cfg`` field; rsl_rl's PPO takes one.
+    ``asdict`` carries it through to ``PPO(**cfg)``, and rsl_rl injects the env."""
+
+    symmetry_cfg: dict | None = None
+    estimator_cfg: dict | None = None
+
+
+@dataclass(kw_only=True)
+class _EstimatorModelCfg(RslRlModelCfg):
+    """Actor cfg for ``EstimatorMLPModel`` (extra ctor kwarg)."""
+
+    estimator_hidden_dims: tuple[int, ...] = (256, 128)
+
+
+def dhav1w_sprint_v2_ppo_runner_cfg() -> RslRlOnPolicyRunnerCfg:
+    """Sprint v2: symmetry augmentation + Go1W-style velocity estimator.
+
+    Actor = ``EstimatorMLPModel`` (MLP on [obs360, v_hat]); algorithm =
+    ``EstimatorPPO`` (PPO + supervised MSE of v_hat vs the ``est_target`` obs
+    group, own Adam, same rollout, mirrored batch when symmetry is on).
+    Warm-starts from a plain 360-d actor (first layer widened with zeros).
+    """
+    cfg = dhav1w_sprint_sym_ppo_runner_cfg()
+    cfg.actor = _EstimatorModelCfg(
+        **dataclasses.asdict(cfg.actor),
+        estimator_hidden_dims=(256, 128),
+    )
+    cfg.actor.class_name = "xterra_loco.mjlab.rl.estimator:EstimatorMLPModel"
+    alg = dataclasses.asdict(cfg.algorithm)
+    alg["class_name"] = "xterra_loco.mjlab.rl.estimator:EstimatorPPO"
+    alg["estimator_cfg"] = {"target_group": "est_target", "learning_rate": 1.0e-3}
+    # Trained at 4096 envs (largest that fits an 8 GB laptop GPU; 6144/8192
+    # OOM in warp graph creation). xTerra's phase1 cfg is 8192 envs x 24 steps
+    # / 8 mini-batches = 24.6k samples per mini-batch; 4096 x 24 / 4 keeps that
+    # mini-batch size (x2 with symmetry augmentation).
+    alg["num_mini_batches"] = 4
+    cfg.algorithm = _PpoSymmetryCfg(**alg)
+    return cfg
+
+
+def dhav1w_sprint_v3_ppo_runner_cfg(decimation: int = 4) -> RslRlOnPolicyRunnerCfg:
+    """SprintV3 (50 Hz, PS): SprintV2's PPO + estimator + symmetry, with the
+    noise fixes from the team's runs 2/14 (entropy 0.01 -> 0.0025, noise cap
+    4 -> 2). 4096 x 24 steps / 4 mini-batches as SprintV2."""
+    cfg = dhav1w_sprint_v2_ppo_runner_cfg()
+    alg = dataclasses.asdict(cfg.algorithm)
+    alg.update(entropy_coef=0.0025)
+    if decimation == 2:
+        # 100 Hz experiment: same 0.48 s rollout and ~2 s horizon in seconds;
+        # 4096 x 48 / 8 = 24.6k samples per mini-batch (x2 mirrored)
+        cfg.num_steps_per_env = 48
+        alg.update(gamma=0.995, lam=0.975, num_mini_batches=8)
+    cfg.algorithm = _PpoSymmetryCfg(**alg)
+    dist = dict(cfg.actor.distribution_cfg)
+    dist["std_range"] = (1e-6, 2.0)
+    cfg.actor.distribution_cfg = dist
+    return cfg
+
+
+def dhav1w_sprint_sym_ppo_runner_cfg() -> RslRlOnPolicyRunnerCfg:
+    """phase1's runner + left-right symmetry data augmentation.
+
+    Every PPO mini-batch is doubled with its mirror (obs and actions through
+    ``mdp.symmetry.lr_mirror_augment``), so the policy and value function are
+    trained on both, which pushes the policy toward mirror-consistent
+    behaviour (no built-in steering bias). Mirror loss is still LOGGED
+    (``symmetry`` in the PPO losses) but not optimized; augmentation alone is
+    the Mittal et al. 2024 recommendation. Doubles mini-batch compute.
+    """
+    cfg = dhav1w_phase1_ppo_runner_cfg()
+    base = dataclasses.asdict(cfg.algorithm)
+    cfg.algorithm = _PpoSymmetryCfg(
+        **base,
+        symmetry_cfg={
+            "data_augmentation_func":
+                "xterra_loco.mjlab.tasks.velocity.mdp.symmetry:lr_mirror_augment",
+            "use_data_augmentation": True,
+            "use_mirror_loss": False,
+            "mirror_loss_coeff": 0.0,
+        },
+    )
+    return cfg
 
 
 def dhav1w_phase1_ppo_runner_cfg() -> RslRlOnPolicyRunnerCfg:
