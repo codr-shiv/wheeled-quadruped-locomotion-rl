@@ -359,8 +359,8 @@ def _map_glfw_keycode(keycode: int) -> str | None:
         32: "SPACE", 256: "ESC", 257: "ENTER", 259: "BACKSPACE",
         87: "W", 83: "S", 65: "A", 68: "D", 81: "Q", 69: "E",
         88: "X", 90: "Z", 67: "C", 82: "R", 84: "T", 72: "H",
-        80: "P", 79: "O", 71: "G", 75: "K", 86: "V",
-        48: "0", 49: "1", 50: "2", 51: "3", 52: "4", 53: "5", 54: "6", 55: "7",
+        80: "P", 79: "O", 71: "G", 75: "K", 86: "V", 77: "M",
+        48: "0", 49: "1", 50: "2", 51: "3", 52: "4", 53: "5", 54: "6", 55: "7", 56: "8", 57: "9",
     }
     return code_map.get(keycode)
 
@@ -569,12 +569,17 @@ def main() -> None:
     print(f"  Obstacles   : {len(recycle_geom_ids)} active geoms streaming endlessly ahead")
     print("-" * 76)
     print("  KEYBOARD CONTROLS (works in MuJoCo GUI window OR terminal):")
-    print("    UP / DOWN Arrows   : Accelerate forward / reverse (±0.5 m/s, up to 7 m/s)")
-    print("    LEFT / RIGHT Arrows: Steer direction (nudges heading ±15° and locks hold)")
-    print("    A / D              : Strafe left / right (±0.3 m/s)")
+    print("    UP / DOWN Arrows   : Adjust vx speed [-10.0 .. +10.0 m/s] (±0.5 m/s step)")
+    print("    LEFT / RIGHT Arrows: Adjust vy lateral speed [-10.0 .. +10.0 m/s] (±0.5 m/s step)")
+    print("    Q / E              : Steer heading direction (yaw target ±15° and lock hold)")
+    print("    W / S              : Adjust vx forward / reverse [-10.0 .. +10.0 m/s]")
+    print("    A / D              : Adjust vy strafe left / right [-10.0 .. +10.0 m/s]")
     print("    SPACE / X / Z      : Immediate brake / stop (vx=0, vy=0, wz=0)")
     print("    C                  : Zero yaw & re-anchor straight heading hold")
-    print("    T                  : Cycle forward speed (0 -> 1 -> 2 -> 3 -> 4 -> 5 -> 6 -> 7 m/s)")
+    print("    M                  : Toggle arrow mode (Speed vx/vy vs Steer yaw)")
+    print("    T                  : Cycle forward speed (0 -> 1 -> 2 -> ... -> 10 m/s)")
+    print("    0 .. 9             : Set vx directly (0 to 9 m/s)")
+    print("    K                  : Re-randomize wheel friction along path")
     print("    P / O              : Apply 250N lateral shove (+Y / -Y) right now")
     print("    G / Shift+G        : Adjust gamma live on the fly (±0.1)")
     print("    H                  : Toggle on-screen HUD overlay text (ON / OFF)")
@@ -647,6 +652,8 @@ def main() -> None:
     self_cols = 0
     fall_reason = None
     show_hud = not args.no_hud
+    arrow_mode = "speed"  # "speed" (vx/vy up to 10 m/s) or "steer"
+    next_friction_t = 3.0
 
     lin_v = np.zeros(3, dtype=np.float32)
     ang_v = np.zeros(3, dtype=np.float32)
@@ -670,32 +677,63 @@ def main() -> None:
         nonlocal targets, obs_history, history_primed, last_action
         nonlocal show_hud, max_tilt_deg, self_cols, drift_anchor_xy, drift_anchor_yaw
         nonlocal prev_was_turning, prev_was_stopped, fall_reason, active_push_vec
+        nonlocal arrow_mode, next_friction_t
+
         if k in ("UP", "W"):
-            cmd_vel[0] = float(np.clip(cmd_vel[0] + 0.5, -1.5, 7.0))
-            print(f"[CMD] Speed forward: {cmd_vel[0]:+.1f} m/s")
+            cmd_vel[0] = float(np.clip(cmd_vel[0] + 0.5, -10.0, 10.0))
+            print(f"[CMD] vx: {cmd_vel[0]:+.1f} m/s")
         elif k in ("DOWN", "S"):
-            cmd_vel[0] = float(np.clip(cmd_vel[0] - 0.5, -1.5, 7.0))
-            print(f"[CMD] Speed forward: {cmd_vel[0]:+.1f} m/s")
-        elif k in ("LEFT", "Q"):
+            cmd_vel[0] = float(np.clip(cmd_vel[0] - 0.5, -10.0, 10.0))
+            print(f"[CMD] vx: {cmd_vel[0]:+.1f} m/s")
+        elif k == "LEFT":
+            if arrow_mode == "speed":
+                cmd_vel[1] = float(np.clip(cmd_vel[1] + 0.5, -10.0, 10.0))
+                print(f"[CMD] vy (lateral left): {cmd_vel[1]:+.1f} m/s")
+            else:
+                rot = drv._rot_from_quat(data.xquat[base_id])
+                curr_yaw = float(drv._rpy_from_rot(rot)[2])
+                if heading_hold.target is None:
+                    heading_hold.target = curr_yaw
+                heading_hold.target = drv._wrap_to_pi(heading_hold.target + math.radians(15.0))
+                drift_anchor_yaw = heading_hold.target
+                print(f"[STEER] Steered heading LEFT 15° -> target = {math.degrees(heading_hold.target):+.1f}°")
+        elif k == "RIGHT":
+            if arrow_mode == "speed":
+                cmd_vel[1] = float(np.clip(cmd_vel[1] - 0.5, -10.0, 10.0))
+                print(f"[CMD] vy (lateral right): {cmd_vel[1]:+.1f} m/s")
+            else:
+                rot = drv._rot_from_quat(data.xquat[base_id])
+                curr_yaw = float(drv._rpy_from_rot(rot)[2])
+                if heading_hold.target is None:
+                    heading_hold.target = curr_yaw
+                heading_hold.target = drv._wrap_to_pi(heading_hold.target - math.radians(15.0))
+                drift_anchor_yaw = heading_hold.target
+                print(f"[STEER] Steered heading RIGHT 15° -> target = {math.degrees(heading_hold.target):+.1f}°")
+        elif k == "A":
+            cmd_vel[1] = float(np.clip(cmd_vel[1] + 0.5, -10.0, 10.0))
+            print(f"[CMD] vy (strafe left): {cmd_vel[1]:+.1f} m/s")
+        elif k == "D":
+            cmd_vel[1] = float(np.clip(cmd_vel[1] - 0.5, -10.0, 10.0))
+            print(f"[CMD] vy (strafe right): {cmd_vel[1]:+.1f} m/s")
+        elif k in ("Q", "STEER_LEFT"):
             rot = drv._rot_from_quat(data.xquat[base_id])
             curr_yaw = float(drv._rpy_from_rot(rot)[2])
             if heading_hold.target is None:
                 heading_hold.target = curr_yaw
             heading_hold.target = drv._wrap_to_pi(heading_hold.target + math.radians(15.0))
+            drift_anchor_yaw = heading_hold.target
             print(f"[STEER] Steered heading LEFT 15° -> target = {math.degrees(heading_hold.target):+.1f}°")
-        elif k in ("RIGHT", "E"):
+        elif k in ("E", "STEER_RIGHT"):
             rot = drv._rot_from_quat(data.xquat[base_id])
             curr_yaw = float(drv._rpy_from_rot(rot)[2])
             if heading_hold.target is None:
                 heading_hold.target = curr_yaw
             heading_hold.target = drv._wrap_to_pi(heading_hold.target - math.radians(15.0))
+            drift_anchor_yaw = heading_hold.target
             print(f"[STEER] Steered heading RIGHT 15° -> target = {math.degrees(heading_hold.target):+.1f}°")
-        elif k == "A":
-            cmd_vel[1] = float(np.clip(cmd_vel[1] + 0.3, -1.5, 1.5))
-            print(f"[CMD] Strafe left: {cmd_vel[1]:+.1f} m/s")
-        elif k == "D":
-            cmd_vel[1] = float(np.clip(cmd_vel[1] - 0.3, -1.5, 1.5))
-            print(f"[CMD] Strafe right: {cmd_vel[1]:+.1f} m/s")
+        elif k == "M":
+            arrow_mode = "steer" if arrow_mode == "speed" else "speed"
+            print(f"[MODE] Arrow keys mode switched to: {arrow_mode.upper()} ({'vx & vy speed commands up to 10 m/s' if arrow_mode == 'speed' else 'vx speed & yaw steer'})")
         elif k in ("SPACE", "X", "Z"):
             cmd_vel[:] = 0.0
             print("[CMD] ZERO STOP (Brake applied)")
@@ -703,20 +741,35 @@ def main() -> None:
             rot = drv._rot_from_quat(data.xquat[base_id])
             curr_yaw = float(drv._rpy_from_rot(rot)[2])
             heading_hold.target = curr_yaw
+            cmd_vel[1] = 0.0
+            cmd_vel[2] = 0.0
             drift_anchor_xy, drift_anchor_yaw = _capture_drift_anchor()
             print(f"\n[DRIFT] Re-anchored heading hold at yaw={math.degrees(drift_anchor_yaw):+.1f}°")
         elif k == "H":
             show_hud = not show_hud
             print(f"[HUD] Toggled overlay: {'ON' if show_hud else 'OFF'}")
         elif k == "T":
-            speeds = [0.0, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0]
+            speeds = [0.0, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0, 10.0]
             cur_s = round(float(cmd_vel[0]))
             nxt_s = speeds[(int(cur_s) + 1) % len(speeds)] if cur_s in speeds else 1.0
             cmd_vel[0] = float(nxt_s)
-            print(f"[CMD] Speed preset: {cmd_vel[0]:.1f} m/s")
-        elif k in ("0", "1", "2", "3", "4", "5", "6", "7"):
+            print(f"[CMD] Speed preset: vx={cmd_vel[0]:.1f} m/s")
+        elif k in ("0", "1", "2", "3", "4", "5", "6", "7", "8", "9"):
             cmd_vel[0] = float(int(k))
-            print(f"[CMD] Set speed directly: {cmd_vel[0]:.1f} m/s")
+            print(f"[CMD] Set vx directly: {cmd_vel[0]:.1f} m/s")
+        elif k == "K":
+            # Re-randomize wheel friction along run
+            fl_mu = float(np.clip(0.80 - 0.55 * gamma + rng.uniform(-0.30, 0.30) * gamma, 0.15, 1.25))
+            fr_mu = float(np.clip(0.80 + 0.15 * gamma + rng.uniform(-0.30, 0.30) * gamma, 0.15, 1.25))
+            rl_mu = float(np.clip(0.80 - 0.20 * gamma + rng.uniform(-0.30, 0.30) * gamma, 0.15, 1.25))
+            rr_mu = float(np.clip(0.80 - 0.50 * gamma + rng.uniform(-0.30, 0.30) * gamma, 0.15, 1.25))
+            dr_params.wheel_mu_per_leg = {"FL": fl_mu, "FR": fr_mu, "RL": rl_mu, "RR": rr_mu}
+            with viewer.lock():
+                leg_order = ["FL", "FR", "RL", "RR"]
+                for i, g in enumerate(handles["wheel_gids"]):
+                    if g >= 0 and i < len(leg_order):
+                        model.geom_friction[g, 0] = dr_params.wheel_mu_per_leg[leg_order[i]]
+            print(f"\n[FRICTION SHIFT] Wheels mu: FL={fl_mu:.2f} FR={fr_mu:.2f} RL={rl_mu:.2f} RR={rr_mu:.2f}")
         elif k == "P":
             _trigger_shove(direction_y=+1.0)
         elif k == "O":
@@ -746,6 +799,7 @@ def main() -> None:
             self_cols = 0
             fall_reason = None
             active_push_vec = None
+            next_friction_t = data.time + 3.0
             print("\n[RESET] Robot reset to standing pose at spawn.")
 
     with _TerminalKeyReader() as term_keys:
@@ -876,7 +930,7 @@ def main() -> None:
                     targets = new_targets
 
                     # Endless obstacle recycling ahead of robot
-                    if recycle_geom_ids and float(cmd_vel[0]) > 0.1:
+                    if recycle_geom_ids and (abs(float(cmd_vel[0])) > 0.1 or abs(float(cmd_vel[1])) > 0.1):
                         rx = float(data.xpos[base_id][0])
                         ry = float(data.xpos[base_id][1])
                         yaw_dir = float(rpy[2])
@@ -927,6 +981,20 @@ def main() -> None:
                     _trigger_shove(direction_y=sgn)
                     next_shove_t = float(data.time) + 6.0
 
+                # Dynamic per-wheel friction varying along the run of the episode
+                if gamma > 0.02 and data.time >= next_friction_t:
+                    next_friction_t = float(data.time) + float(rng.uniform(2.5, 4.0))
+                    fl_mu = float(np.clip(0.80 - 0.55 * gamma + rng.uniform(-0.25, 0.25) * gamma, 0.15, 1.25))
+                    fr_mu = float(np.clip(0.80 + 0.15 * gamma + rng.uniform(-0.25, 0.25) * gamma, 0.15, 1.25))
+                    rl_mu = float(np.clip(0.80 - 0.20 * gamma + rng.uniform(-0.25, 0.25) * gamma, 0.15, 1.25))
+                    rr_mu = float(np.clip(0.80 - 0.50 * gamma + rng.uniform(-0.25, 0.25) * gamma, 0.15, 1.25))
+                    dr_params.wheel_mu_per_leg = {"FL": fl_mu, "FR": fr_mu, "RL": rl_mu, "RR": rr_mu}
+                    with viewer.lock():
+                        leg_order = ["FL", "FR", "RL", "RR"]
+                        for i, g in enumerate(handles["wheel_gids"]):
+                            if g >= 0 and i < len(leg_order):
+                                model.geom_friction[g, 0] = dr_params.wheel_mu_per_leg[leg_order[i]]
+
                 mujoco.mj_step(model, data)
 
                 # Track tilt, trunk hit & self-collisions
@@ -961,7 +1029,7 @@ def main() -> None:
                     rpy = drv._rpy_from_rot(rot)
                     mu_d = dr_params.wheel_mu_per_leg or {"FL": 0.8, "FR": 0.8, "RL": 0.8, "RR": 0.8}
                     print(
-                        f"[t={data.time:5.1f}s] CMD vx={cmd_vel[0]:+.1f} m/s | "
+                        f"[t={data.time:5.1f}s] CMD vx={cmd_vel[0]:+.1f} m/s vy={cmd_vel[1]:+.1f} m/s | "
                         f"POS=({data.xpos[base_id][0]:+5.1f}, {data.xpos[base_id][1]:+4.1f})m | "
                         f"YAW={math.degrees(rpy[2]):+5.1f}° | "
                         f"GAMMA={gamma:.2f} | "
@@ -995,7 +1063,7 @@ def main() -> None:
                             "TERRAIN / AUTO-DR"
                         )
                         right_col = (
-                            f"{cmd_vel[0]:+.2f}, {cmd_vel[1]:+.2f}, {cmd_vel[2]:+.2f}  [MANUAL]\n"
+                            f"{cmd_vel[0]:+.2f}, {cmd_vel[1]:+.2f}, {cmd_vel[2]:+.2f}  [MANUAL - ARROWS:{arrow_mode.upper()}]\n"
                             f"{lin_v[0]:+.2f}, {lin_v[1]:+.2f}, {ang_v[2]:+.2f}\n"
                             f"{hdg_drift_deg:+5.1f}deg | {path_drift_deg:+5.1f}deg | {slip_angle_deg:+5.1f}deg\n"
                             f"{data.xpos[base_id][0]:+.1f}m, {data.xpos[base_id][1]:+.1f}m, {data.xpos[base_id][2]:.2f}m | {d_lat:+.2f}m\n"
@@ -1007,8 +1075,8 @@ def main() -> None:
                             f"GAMMA {gamma:.2f} ({'ROUGH' if gamma > 0.05 else 'FLAT'}) | {status_str}"
                         )
                         help_col = (
-                            "Arrows: UP/DOWN speed +-0.5, LEFT/RIGHT steer +-15 deg | Space: STOP | G: cycle gamma\n"
-                            "W/S: drive | A/D: strafe | C: zero yaw & lock heading | P/O: 250N shove | H: toggle HUD | R: reset"
+                            f"Arrows: UP/DOWN vx ({cmd_vel[0]:+.1f}), LEFT/RIGHT vy ({cmd_vel[1]:+.1f}) [-10..10] | Q/E: steer 15° | Space: STOP\n"
+                            "W/S: vx | A/D: vy | C: lock heading | K: resample friction | G: gamma | H: HUD | M: arrow mode | R: reset"
                         )
                         viewer.set_texts([
                             (mujoco.mjtFontScale.mjFONTSCALE_150, mujoco.mjtGridPos.mjGRID_TOPLEFT, left_col, right_col),
