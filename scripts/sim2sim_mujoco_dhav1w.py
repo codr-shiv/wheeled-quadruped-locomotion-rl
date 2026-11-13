@@ -68,7 +68,10 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from _actuator import ActuatorModel, add_actuator_args  # noqa: E402
 from _analytics import Analytics, add_analytics_args  # noqa: E402
 from _analytics import default_dir as default_analysis_dir  # noqa: E402
-from _rewards import RewardRecomputer  # noqa: E402
+try:
+    from _rewards import RewardRecomputer  # noqa: E402
+except ImportError:
+    RewardRecomputer = None  # noqa: E402
 from _scene_load import add_scene_args, load_model, set_spawn_yaw  # noqa: E402
 from _chase_cam import AutoChaseCam, add_auto_cam_args  # noqa: E402
 from _contacts import ContactProbe, SelfContactProbe  # noqa: E402
@@ -894,8 +897,8 @@ def _build_parser():
     from a synthesised argv instead of a command line.
     """
     parser = argparse.ArgumentParser()
-    parser.add_argument("--model", "-m", required=True,
-                        help="Path to MJCF .xml for DHAV-1W.")
+    parser.add_argument("--model", "-m", default="xterra_loco/mjlab/assets/dhav1w/xmls/scene_complex_grass.xml",
+                        help="Path to MJCF .xml for DHAV-1W (default: scene_complex_grass.xml).")
     parser.add_argument("--policy", "-p", required=True,
                         help="Path to a .pt training checkpoint.")
     parser.add_argument("--legacy", action="store_true",
@@ -1231,7 +1234,7 @@ def build_context(args):
         adir = args.analyze_dir or default_analysis_dir(
             "dhav1w", args.model, args.policy)
         rewards = None
-        if args.analyze_rewards:
+        if args.analyze_rewards and RewardRecomputer is not None:
             env_yaml = os.path.join(
                 os.path.dirname(os.path.abspath(args.policy)), "params", "env.yaml")
             rewards = RewardRecomputer(
@@ -1403,16 +1406,11 @@ def build_context(args):
         from mujoco import viewer as _mj_viewer
         viewer = _mj_viewer.launch_passive(model, data)
         if args.track_cam:
-            cam_id = mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_CAMERA, "tracking")
-            if cam_id >= 0:
-                viewer.cam.type = mujoco.mjtCamera.mjCAMERA_FIXED
-                viewer.cam.fixedcamid = cam_id
-            else:
-                viewer.cam.type = mujoco.mjtCamera.mjCAMERA_TRACKING
-                viewer.cam.trackbodyid = base_id
-                viewer.cam.distance = 2.5
-                viewer.cam.elevation = -20.0
-                viewer.cam.azimuth = 90.0
+            viewer.cam.type = mujoco.mjtCamera.mjCAMERA_TRACKING
+            viewer.cam.trackbodyid = base_id
+            viewer.cam.distance = 3.2
+            viewer.cam.elevation = -18.0
+            viewer.cam.azimuth = 135.0
 
     import time as _time
     wall_start = _time.perf_counter()
