@@ -508,8 +508,11 @@ def main() -> None:
     ap.add_argument("--seed", type=int, default=42, help="RNG seed.")
     args = ap.parse_args()
 
+    # Limit PyTorch inference thread contention for lightweight MLP policy
+    torch.set_num_threads(4)
+
     gamma = float(np.clip(args.gamma, 0.0, 1.0))
-    model_path = args.model_pos or "submission/final.pt"
+    model_path = args.model or args.model_pos or "submission/final.pt"
 
     if not Path(model_path).is_file():
         candidates = [
@@ -616,7 +619,7 @@ def main() -> None:
 
     from mujoco import viewer as _mj_viewer
     viewer = _mj_viewer.launch_passive(
-        model, data, key_callback=_viewer_key_cb, show_right_ui=False
+        model, data, key_callback=_viewer_key_cb, show_left_ui=False, show_right_ui=False
     )
     viewer.cam.type = mujoco.mjtCamera.mjCAMERA_TRACKING
     viewer.cam.trackbodyid = base_id
@@ -626,6 +629,8 @@ def main() -> None:
 
     step = 0
     ps = 0
+    wall_start = time.perf_counter()
+    sim_anchor = data.time
     obs_history = np.zeros(bundle.num_obs_history, dtype=np.float32)
     history_primed = False
     last_action = np.zeros(drv.NUM_JOINTS, dtype=np.float32)
@@ -635,6 +640,7 @@ def main() -> None:
             targets[ii] = 0.0
 
     active_push_vec: np.ndarray | None = None
+    push_now: np.ndarray | None = None
     push_end_t = -1.0
     next_shove_t = 5.0
     last_sim_time = data.time
@@ -677,7 +683,7 @@ def main() -> None:
         nonlocal targets, obs_history, history_primed, last_action
         nonlocal show_hud, max_tilt_deg, self_cols, drift_anchor_xy, drift_anchor_yaw
         nonlocal prev_was_turning, prev_was_stopped, fall_reason, active_push_vec
-        nonlocal arrow_mode, next_friction_t
+        nonlocal arrow_mode, next_friction_t, wall_start, sim_anchor
 
         if k in ("UP", "W"):
             cmd_vel[0] = float(np.clip(cmd_vel[0] + 0.5, -10.0, 10.0))
@@ -800,6 +806,8 @@ def main() -> None:
             fall_reason = None
             active_push_vec = None
             next_friction_t = data.time + 3.0
+            wall_start = time.perf_counter()
+            sim_anchor = data.time
             print("\n[RESET] Robot reset to standing pose at spawn.")
 
     with _TerminalKeyReader() as term_keys:
@@ -810,6 +818,9 @@ def main() -> None:
                 for tk in term_keys.poll_keys():
                     _handle_key(tk)
 
+                # Detect viewer Backspace / GUI Reset
+                if data.time + 1e-6 < last_sim_time:
+                    _handle_key("R")
                 last_sim_time = data.time
 
                 # Control policy tick (50 Hz)
@@ -886,8 +897,20 @@ def main() -> None:
                             raw = np.clip(raw, clip[0], clip[1])
                         return (raw * scale).astype(np.float32)
 
+                    # Clamp command fed to policy network to the trained envelope so extreme commands
+                    # (e.g. 10 m/s) drive cleanly at maximum physical capability without flipping or glitching backwards
+                    tw_cfg = bundle.deploy_cfg.get("twist_command", {})
+                    vx_lim = tw_cfg.get("lin_vel_x", [-2.0, 7.2])
+                    vy_lim = tw_cfg.get("lin_vel_y", [-1.0, 1.0])
+                    wz_lim = tw_cfg.get("ang_vel_z", [-0.5, 0.5])
+                    policy_cmd_vel = np.array([
+                        np.clip(eff_cmd_vel[0], float(vx_lim[0]), float(vx_lim[1])),
+                        np.clip(eff_cmd_vel[1], float(vy_lim[0]), float(vy_lim[1])),
+                        np.clip(eff_cmd_vel[2], float(wz_lim[0]), float(wz_lim[1])),
+                    ], dtype=np.float32)
+
                     parts = [
-                        _term("velocity_commands", eff_cmd_vel),
+                        _term("velocity_commands", policy_cmd_vel),
                         _term("base_ang_vel", ang_v_obs, bundle.ang_vel_scale),
                         _term("projected_gravity", pg_obs),
                         _term("joint_pos_rel", jp_obs),
@@ -949,6 +972,55 @@ def main() -> None:
                                     model.geom_pos[gid][0] = rx + new_s * cos_y - new_l * sin_y
                                     model.geom_pos[gid][1] = ry + new_s * sin_y + new_l * cos_y
 
+                    # On-screen HUD overlay & passive viewer sync at 50 Hz (matches screen refresh, avoids 250 Hz V-Sync bottleneck)
+                    if show_hud:
+                        push_str = (
+                            f"ACTIVE {np.linalg.norm(push_now):.0f} N!"
+                            if push_now is not None else "idle (press P/O)"
+                        )
+                        status_str = (
+                            f"BODY FELL ({fall_reason})!"
+                            if fall_reason is not None
+                            else ("OK" if self_cols == 0 else f"SELF-COL ({self_cols})")
+                        )
+                        hold_str = f"HOLD k={heading_hold.k:.1f}" if heading_hold is not None else "FREE YAW"
+                        mu_d = dr_params.wheel_mu_per_leg or {"FL": 0.8, "FR": 0.8, "RL": 0.8, "RR": 0.8}
+                        left_col = (
+                            "CMD (vx, vy, wz)\n"
+                            "MEAS (vx, vy, wz)\n"
+                            "DRIFT (hdg|path|slip)\n"
+                            "POS (x, y, z | lat)\n"
+                            "TILT (deg / max)\n"
+                            "PAYLOAD\n"
+                            "FRICTION mu\n"
+                            "GAINS kp / kd / lag\n"
+                            "SHOVE / YAW MODE\n"
+                            "TERRAIN / AUTO-DR"
+                        )
+                        right_col = (
+                            f"{cmd_vel[0]:+.2f}, {cmd_vel[1]:+.2f}, {cmd_vel[2]:+.2f}  [MANUAL - ARROWS:{arrow_mode.upper()}]\n"
+                            f"{lin_v[0]:+.2f}, {lin_v[1]:+.2f}, {ang_v[2]:+.2f}\n"
+                            f"{hdg_drift_deg:+5.1f}deg | {path_drift_deg:+5.1f}deg | {slip_angle_deg:+5.1f}deg\n"
+                            f"{data.xpos[base_id][0]:+.1f}m, {data.xpos[base_id][1]:+.1f}m, {data.xpos[base_id][2]:.2f}m | {d_lat:+.2f}m\n"
+                            f"{tilt_deg:4.1f} / {max_tilt_deg:4.1f}  (limit 70)\n"
+                            f"{dr_params.payload_kg:.1f}kg @ ({dr_params.payload_dx*100:+.0f},{dr_params.payload_dy*100:+.0f},{dr_params.payload_dz*100:+.0f})cm\n"
+                            f"FL:{mu_d['FL']:.2f} FR:{mu_d['FR']:.2f} RL:{mu_d['RL']:.2f} RR:{mu_d['RR']:.2f} (spin {dr_params.wheel_mu_spin:.3f})\n"
+                            f"{dr_params.kp_scale:.2f}x / {dr_params.kd_scale:.2f}x / {dr_params.physics_delay_steps}sub\n"
+                            f"{push_str} | {hold_str}\n"
+                            f"GAMMA {gamma:.2f} ({'ROUGH' if gamma > 0.05 else 'FLAT'}) | {status_str}"
+                        )
+                        help_col = (
+                            f"Arrows: UP/DOWN vx ({cmd_vel[0]:+.1f}), LEFT/RIGHT vy ({cmd_vel[1]:+.1f}) [-10..10] | Q/E: steer 15° | Space: STOP\n"
+                            "W/S: vx | A/D: vy | C: lock heading | K: resample friction | G: gamma | H: HUD | M: arrow mode | R: reset"
+                        )
+                        viewer.set_texts([
+                            (mujoco.mjtFontScale.mjFONTSCALE_150, mujoco.mjtGridPos.mjGRID_TOPLEFT, left_col, right_col),
+                            (mujoco.mjtFontScale.mjFONTSCALE_100, mujoco.mjtGridPos.mjGRID_BOTTOMLEFT, help_col, ""),
+                        ])
+                    else:
+                        viewer.set_texts([])
+                    viewer.sync()
+
                 # Physics step actuator law with delay
                 delay_buf.append(targets.copy())
                 lag = min(int(dr_params.physics_delay_steps), len(delay_buf) - 1)
@@ -967,13 +1039,13 @@ def main() -> None:
                         data.ctrl[act_idx[i]] = float(tau_app[i])
 
                 # Apply active lateral shove
-                push_now = None
                 if active_push_vec is not None and data.time <= push_end_t:
                     data.xfrc_applied[base_id, :3] = active_push_vec
                     push_now = active_push_vec
                 else:
                     data.xfrc_applied[base_id, :3] = 0.0
                     active_push_vec = None
+                    push_now = None
 
                 # Periodic auto-shove at gamma > 0
                 if gamma > 0.05 and data.time >= next_shove_t:
@@ -1036,55 +1108,16 @@ def main() -> None:
                         f"WHEELS mu: FL={mu_d['FL']:.2f}, FR={mu_d['FR']:.2f}, RL={mu_d['RL']:.2f}, RR={mu_d['RR']:.2f}"
                     )
 
+                # Real-time wall-clock pacing (1.0x real-time speed)
+                target_wall = wall_start + (data.time - sim_anchor)
+                now = time.perf_counter()
+                if now < target_wall:
+                    time.sleep(target_wall - now)
+                elif now > target_wall + 0.10:
+                    wall_start = time.perf_counter()
+                    sim_anchor = data.time
+
                 step += 1
-                if step % 2 == 0:
-                    if show_hud:
-                        push_str = (
-                            f"ACTIVE {np.linalg.norm(push_now):.0f} N!"
-                            if push_now is not None else "idle (press P/O)"
-                        )
-                        status_str = (
-                            f"BODY FELL ({fall_reason})!"
-                            if fall_reason is not None
-                            else ("OK" if self_cols == 0 else f"SELF-COL ({self_cols})")
-                        )
-                        hold_str = f"HOLD k={heading_hold.k:.1f}" if heading_hold is not None else "FREE YAW"
-                        mu_d = dr_params.wheel_mu_per_leg or {"FL": 0.8, "FR": 0.8, "RL": 0.8, "RR": 0.8}
-                        left_col = (
-                            "CMD (vx, vy, wz)\n"
-                            "MEAS (vx, vy, wz)\n"
-                            "DRIFT (hdg|path|slip)\n"
-                            "POS (x, y, z | lat)\n"
-                            "TILT (deg / max)\n"
-                            "PAYLOAD\n"
-                            "FRICTION mu\n"
-                            "GAINS kp / kd / lag\n"
-                            "SHOVE / YAW MODE\n"
-                            "TERRAIN / AUTO-DR"
-                        )
-                        right_col = (
-                            f"{cmd_vel[0]:+.2f}, {cmd_vel[1]:+.2f}, {cmd_vel[2]:+.2f}  [MANUAL - ARROWS:{arrow_mode.upper()}]\n"
-                            f"{lin_v[0]:+.2f}, {lin_v[1]:+.2f}, {ang_v[2]:+.2f}\n"
-                            f"{hdg_drift_deg:+5.1f}deg | {path_drift_deg:+5.1f}deg | {slip_angle_deg:+5.1f}deg\n"
-                            f"{data.xpos[base_id][0]:+.1f}m, {data.xpos[base_id][1]:+.1f}m, {data.xpos[base_id][2]:.2f}m | {d_lat:+.2f}m\n"
-                            f"{tilt_deg:4.1f} / {max_tilt_deg:4.1f}  (limit 70)\n"
-                            f"{dr_params.payload_kg:.1f}kg @ ({dr_params.payload_dx*100:+.0f},{dr_params.payload_dy*100:+.0f},{dr_params.payload_dz*100:+.0f})cm\n"
-                            f"FL:{mu_d['FL']:.2f} FR:{mu_d['FR']:.2f} RL:{mu_d['RL']:.2f} RR:{mu_d['RR']:.2f} (spin {dr_params.wheel_mu_spin:.3f})\n"
-                            f"{dr_params.kp_scale:.2f}x / {dr_params.kd_scale:.2f}x / {dr_params.physics_delay_steps}sub\n"
-                            f"{push_str} | {hold_str}\n"
-                            f"GAMMA {gamma:.2f} ({'ROUGH' if gamma > 0.05 else 'FLAT'}) | {status_str}"
-                        )
-                        help_col = (
-                            f"Arrows: UP/DOWN vx ({cmd_vel[0]:+.1f}), LEFT/RIGHT vy ({cmd_vel[1]:+.1f}) [-10..10] | Q/E: steer 15° | Space: STOP\n"
-                            "W/S: vx | A/D: vy | C: lock heading | K: resample friction | G: gamma | H: HUD | M: arrow mode | R: reset"
-                        )
-                        viewer.set_texts([
-                            (mujoco.mjtFontScale.mjFONTSCALE_150, mujoco.mjtGridPos.mjGRID_TOPLEFT, left_col, right_col),
-                            (mujoco.mjtFontScale.mjFONTSCALE_100, mujoco.mjtGridPos.mjGRID_BOTTOMLEFT, help_col, ""),
-                        ])
-                    else:
-                        viewer.set_texts([])
-                    viewer.sync()
 
         except KeyboardInterrupt:
             pass
