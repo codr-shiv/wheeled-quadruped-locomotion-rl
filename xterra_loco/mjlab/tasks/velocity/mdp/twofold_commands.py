@@ -136,6 +136,8 @@ class TwoFoldVelocityCommand(XTerraVelocityCommand):
         self.is_fullstick_env[env_ids] = fullstick
         if fullstick.any():
             vfs = tf.fullstick_vx if getattr(tf, "fullstick_vx", None) else tf.x_limit
+            if getattr(tf, "fullstick_margin", None) is not None:
+                vfs = min(tf.x_limit, cap_x + tf.fullstick_margin)
             tgt[fullstick, 0] = float(vfs)
             tgt[fullstick, 1:] = 0.0
             ids = env_ids[fullstick]

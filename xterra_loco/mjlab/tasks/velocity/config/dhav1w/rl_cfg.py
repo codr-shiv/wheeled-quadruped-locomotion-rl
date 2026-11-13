@@ -307,3 +307,14 @@ def dhav1w_skate10p_ppo_runner_cfg(pc=None) -> RslRlOnPolicyRunnerCfg:
                             "friction_weight": pc.friction_weight}
     cfg.algorithm = _PpoSymmetryPredictorCfg(**alg)
     return cfg
+
+
+def dhav1w_skate10p_scratch_ppo_runner_cfg() -> RslRlOnPolicyRunnerCfg:
+    """Fresh start: Skate10P's runner with no warm-up (the trained predictor is
+    plugged in with XTERRA_PREDICTOR_INIT) and more exploration."""
+    from .twofold_curriculum_cfg import FRESH_START
+
+    cfg = dhav1w_skate10p_ppo_runner_cfg()
+    cfg.algorithm.entropy_coef = FRESH_START.entropy_coef
+    cfg.algorithm.predictor_cfg = {**cfg.algorithm.predictor_cfg, "warmup_iters": 0}
+    return cfg

@@ -762,3 +762,31 @@ def dhav1w_highspeed_twofold_skate10p_env_cfg(play: bool = False, ft=None, pc=No
     cfg = dhav1w_highspeed_twofold_skate10_env_cfg(play=play, ft=ft)
     apply_predictor10(cfg, pc)
     return cfg
+
+
+# --------------------------------------------------------------------------- #
+# Fresh start (branch privileged_predictor): Skate10P from scratch             #
+# --------------------------------------------------------------------------- #
+def dhav1w_highspeed_twofold_skate10p_scratch_env_cfg(play: bool = False, fs=None) -> ManagerBasedRlEnvCfg:
+    """``xTerra-Mjlab-Velocity-HighSpeed-Dhav1w-TwoFold-Skate10P-Scratch`` (FreshStartCfg)."""
+    from .twofold_curriculum_cfg import FINETUNE10, FRESH_START, PREDICTOR10
+
+    fs = copy.deepcopy(fs or FRESH_START)
+    ft = copy.deepcopy(FINETUNE10)
+    ft.w_com_forward_progress = fs.w_com_forward_progress
+    cfg = dhav1w_highspeed_twofold_skate10_env_cfg(play=play, ft=ft)
+    apply_predictor10(cfg, copy.deepcopy(PREDICTOR10))
+    if getattr(cfg.commands["twist"], "twofold", None) is not None:  # not in play mode
+        cfg.commands["twist"].twofold.fullstick_margin = fs.fullstick_margin
+    R = cfg.rewards
+    if "heading_hold" in R:
+        R["heading_hold"].weight = fs.w_heading_hold
+    if "straight_line_bias" in R:
+        R["straight_line_bias"].weight = fs.w_straight_bias
+    if "joint_pos_penalty" in R:
+        R["joint_pos_penalty"].params = {**R["joint_pos_penalty"].params, "stand_still_scale": fs.stand_still_scale}
+    ev = cfg.events.get("base_inertia")
+    if ev is not None:
+        ev.params["alpha_range"] = (payload_alpha(fs.payload_min_kg), ev.params["alpha_range"][1])
+        ev.params["zero_frac"] = fs.payload_zero_frac
+    return cfg

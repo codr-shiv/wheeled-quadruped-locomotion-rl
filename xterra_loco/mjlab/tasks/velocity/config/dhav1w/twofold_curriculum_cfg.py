@@ -119,6 +119,9 @@ class TwoFoldCurriculumCfg:
     # whatever the current cap is, unleashed, excluded from every gate.
     fullstick_frac: float = 0.0
     fullstick_vx: float | None = None
+    # If set, the full-stick target is min(x_limit, cap_x + fullstick_margin)
+    # instead of a fixed value (from-scratch runs: beyond reach, but not absurdly).
+    fullstick_margin: float | None = None
     yaw_delay_s: tuple[float, float] = (1.0, 3.0)
     # Speed-dependent yaw cap: |w| <= max(floor, a_lat / |vx|). Quasi-static
     # rollover with the +14 cm payload: g * 0.198 m half-track / ~0.55 m COM
@@ -627,5 +630,39 @@ class Predictor10Cfg:
 TWOFOLD_CURRICULUM = TwoFoldCurriculumCfg()
 COMMON_FIXES = CommonFixesCfg()
 SKATE = SkateCfg()
+@dataclass
+class FreshStartCfg:
+    """privileged_predictor branch: Skate10P trained FROM SCRATCH (guide section 19.8).
+
+    Same environment, rewards and 50-frame predictor architecture as Skate10P
+    (the run-14 skate reward set + Finetune10Cfg), with the changes below for a
+    policy that starts from nothing. The predictor is plugged in already trained
+    (``XTERRA_PREDICTOR_INIT`` = the Skate10P warm-up checkpoint) and keeps
+    training online.
+    """
+
+    # Full-stick lane relative to the cap: cap + 3 m/s (<= 10), so it is always
+    # "beyond reach" without being a 10 m/s step on day one.
+    fullstick_margin: float = 3.0
+    # Exploration: run 14 ended at 0.0012 on a converged policy; a fresh policy
+    # needs more (run 5's 0.0025). Initial std 1.0, cap 2.0 as run 14.
+    entropy_coef: float = 0.0025
+    # Whole-body progress as a main speed pull (kachua used +4 as its largest
+    # positive term; ours shares the job with low_speed_linear 4.0 and
+    # speed_beyond_rolling 2.0).
+    w_com_forward_progress: float = 2.0
+    # Drift and stance defaults the team adopted after runs 1-20
+    # (memory: training defaults): heading hold -5, straight-line bias 4,
+    # standing-pose penalty x15 when commanded to stand.
+    w_heading_hold: float = -5.0
+    w_straight_bias: float = 4.0
+    stand_still_scale: float = 15.0
+    # Payload: 0-12 kg, a quarter of robots unloaded (kachua SprintV3; run 20's
+    # 6-12 kg mix cost speed, the PS needs >= 10 kg).
+    payload_min_kg: float = 0.0
+    payload_zero_frac: float = 0.25
+
+
 FINETUNE10 = Finetune10Cfg()
+FRESH_START = FreshStartCfg()
 PREDICTOR10 = Predictor10Cfg()

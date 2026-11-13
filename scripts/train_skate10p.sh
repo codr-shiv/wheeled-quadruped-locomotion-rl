@@ -3,6 +3,7 @@
 #
 #   MODE=warmup   scripts/train_skate10p.sh   # policy FROZEN, only the predictor learns (default 200 its)
 #   MODE=finetune LOAD_RUN=<warm-up run folder> scripts/train_skate10p.sh   # continue: everything trains
+#   MODE=fresh    scripts/train_skate10p.sh   # FROM SCRATCH (task ...-Skate10P-Scratch), trained predictor plugged in
 #
 # warmup  : resumes run 14's model_10100.pt (weights, iteration, curriculum; Adam
 #           carried over by name), all ITERS iterations frozen except the predictor.
@@ -48,14 +49,22 @@ case "$MODE" in
     LOAD=(--resume true --load_run "$LOAD_RUN" --checkpoint "$CK")
     PROBE=1
     ;;
-  *) echo "MODE must be warmup or finetune" >&2; exit 2 ;;
+  fresh)
+    ITERS="${ITERS:-12000}"; RUN_NAME="${RUN_NAME:-skate10p_scratch}"
+    TASK=xTerra-Mjlab-Velocity-HighSpeed-Dhav1w-TwoFold-Skate10P-Scratch
+    export XTERRA_PREDICTOR_INIT="${PREDICTOR_INIT:-$REPO/models/privileged_predictor/warmup_predictor.pt}"
+    [[ -f "$XTERRA_PREDICTOR_INIT" ]] || { echo "[skate10p] no predictor checkpoint $XTERRA_PREDICTOR_INIT" >&2; exit 1; }
+    LOAD=()
+    PROBE=1
+    ;;
+  *) echo "MODE must be warmup, finetune or fresh" >&2; exit 2 ;;
 esac
 
 STDOUT="$REPO/logs/him_rsl_rl/$EXPERIMENT/${RUN_NAME}.stdout.log"
 ARGS=(scripts/mjlab/train.py --task "$TASK" --num_envs "$NUM_ENVS" --device cuda:0 --max_iterations "$ITERS"
       --experiment_name "$EXPERIMENT" --run_name "$RUN_NAME" --logger tensorboard --headless
-      --actor_arch lstm "${LOAD[@]}")
-echo "[skate10p] mode $MODE  iterations +$ITERS  run $RUN_NAME  ${LOAD[*]}"
+      --actor_arch lstm ${LOAD[@]+"${LOAD[@]}"})
+echo "[skate10p] mode $MODE  task $TASK  iterations +$ITERS  run $RUN_NAME  ${LOAD[*]:-}"
 if [[ -n "${FOREGROUND:-}" ]]; then
   exec "$PY" "${ARGS[@]}"
 fi
