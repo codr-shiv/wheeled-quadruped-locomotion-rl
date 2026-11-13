@@ -1772,3 +1772,27 @@ The from-scratch alternative lives on its own branch (section 19.8 there). It us
 ### 19.7 Export
 
 `python scripts/export_predictor.py <checkpoint>` writes `submission/final.pt` (3000 in, 16 out) with the command clamp (the speed cap the run reached, at most 10 m/s), the 3 m/s² rise limit and the heading slots, plus `deploy.yaml` with a `stateful_wrapper` block. Then `export_final.py --check` and `scripts/eval_hs_dhav1w.sh submission/final.pt` as in section 15. CLAUDE.md still describes a 360-input actor; update it when a Skate10P policy is submitted.
+
+### 19.8 Fresh start on this branch (`privileged_predictor`)
+
+Task `xTerra-Mjlab-Velocity-HighSpeed-Dhav1w-TwoFold-Skate10P-Scratch`, values in `FreshStartCfg` (`twofold_curriculum_cfg.py`). The policy starts from nothing; everything else is Skate10P (sections 19.2–19.3): the run-14 skate reward set, knee rules, turning stages to 4 rad/s, lean, learned heading hold, whole-body COM terms, load sharing, mirror augmentation, the 50-frame predictor.
+
+**How the predictor is plugged in.** Step one ran on `upcomming_leaderboard`: the predictor warmed up for 200 iterations behind run 14's frozen 10,100, learning from live robots with full randomisation. Its checkpoint is `models/privileged_predictor/warmup_predictor.pt`. `MODE=fresh scripts/train_skate10p.sh` sets `XTERRA_PREDICTOR_INIT` to it: the fresh actor gets a predictor that already reads velocity, payload, contact and friction, and it keeps training online as the new policy's gait develops. The seed it was warmed behind is `models/privileged_predictor/seed_run14_model_10100.pt`.
+
+**Reward and curriculum choices for a fresh policy** (each from the guide's lessons or our discussions):
+
+| Choice | Value | Why |
+|---|---|---|
+| Rewards | run 14's skate set (Appendix A) + Skate10 terms (19.2) | The best measured policy came out of this set; the Skate10 terms fix what it lacked (knees, turning, drift, load sharing) |
+| `com_forward_progress` | +2.0 (Skate10: +1.0) | A strong, linear pull for real whole-body progress at every speed; the kachua SprintV3 used it as its largest term |
+| `heading_hold` / `straight_line_bias` | −5 / +4 (Skate10: −2.5 / +1.5) | The team's drift defaults after runs 1–20; with the heading error in the wheel slots the actor can act on them from the start |
+| Standing pose | `stand_still_scale` 15 (was 3) | The dash starts from the calibrated stance with 10 kg on top (README §5) |
+| Payload | 0–12 kg, 25 % unloaded | Run 20's 6–12 kg mix cost speed; the PS needs ≥ 10 kg |
+| Full-stick lane | cap + 3 m/s (≤ 10) | Always beyond reach, but not a 10 m/s step on day one |
+| Exploration | entropy 0.0025, std 1.0 → cap 2.0 | A fresh policy needs more than run 14's final 0.0012 |
+| Curriculum | robust first (speed lock at 2 m/s until ρ ≥ 0.8 or 60 decisions), terrain ≤ row 5 until unlock, one ramp at a time, 75 % leash, 20 % instant launches, skate lane 10 % | Lessons 1, 9, 10 of section 9 |
+| Mirror | on from the first iteration | The policy is symmetric from the start instead of being corrected later |
+
+**Not carried over** (they live on other branches): grass drag and soft ground, the stop lane and stick jitter of runs 20–21.
+
+**Run:** `MODE=fresh scripts/train_skate10p.sh` (12,000 iterations by default; about 17–20 h at 5–6 s per iteration). The MuJoCo checker and the dashboard start with it. Compare it with the Skate10P fine-tune on the same checks (section 19.6): falls and knee contacts 0, speed at a 10 m/s command, turn ratios, mirror loss. Fine-tuning stays the main line unless this run beats it.
