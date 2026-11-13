@@ -266,3 +266,44 @@ def dhav1w_skate10_ppo_runner_cfg() -> RslRlOnPolicyRunnerCfg:
     cfg.algorithm = _PpoSymmetryEstimatorCfg(**alg)
     cfg.experiment_name = "mjlab/dhav1w/highspeed"
     return cfg
+
+
+@_dataclass(kw_only=True)
+class _PpoSymmetryPredictorCfg(RslRlPpoAlgorithmCfg):
+    symmetry_cfg: dict | None = None
+    predictor_cfg: dict | None = None
+
+
+@_dataclass(kw_only=True)
+class _PredictorActorCfg(RslRlModelCfg):
+    frames: int = 50
+    lstm_frames: int = 6
+    predictor_channels: int = 64
+    predictor_hidden: tuple[int, ...] = (256, 128)
+    predictor_features: int = 0
+
+
+def dhav1w_skate10p_ppo_runner_cfg(pc=None) -> RslRlOnPolicyRunnerCfg:
+    """Skate10P: run 14's LSTM over the newest 6 frames + a 50-frame CNN predictor
+    (``rl/predictor.py``), ``PredictorPPO`` (supervised predictor, optional
+    frozen-policy warm-up), widening critic, left/right mirror augmentation."""
+    import copy
+
+    from .twofold_curriculum_cfg import PREDICTOR10
+
+    pc = pc or PREDICTOR10
+    cfg = copy.deepcopy(dhav1w_skate10_ppo_runner_cfg())
+    base = {k: v for k, v in _dc.asdict(cfg.actor).items() if k not in ("estimator_hidden_dims", "est_dim")}
+    cfg.actor = _PredictorActorCfg(**base, frames=pc.history_frames, lstm_frames=pc.lstm_frames,
+                                   predictor_channels=pc.predictor_channels,
+                                   predictor_hidden=tuple(pc.predictor_hidden),
+                                   predictor_features=pc.predictor_features)
+    cfg.actor.class_name = "xterra_loco.mjlab.rl.predictor:PredictorWindowRNNModel"
+    alg = _dc.asdict(cfg.algorithm)
+    alg.pop("estimator_cfg", None)
+    alg["class_name"] = "xterra_loco.mjlab.rl.predictor:PredictorPPO"
+    alg["predictor_cfg"] = {"target_group": "est_target", "learning_rate": pc.predictor_lr, "num_epochs": 2,
+                            "num_mini_batches": 4, "warmup_iters": pc.warmup_iters,
+                            "friction_weight": pc.friction_weight}
+    cfg.algorithm = _PpoSymmetryPredictorCfg(**alg)
+    return cfg

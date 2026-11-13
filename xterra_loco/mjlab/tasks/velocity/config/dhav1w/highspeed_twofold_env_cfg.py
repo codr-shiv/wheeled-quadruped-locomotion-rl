@@ -726,3 +726,39 @@ def dhav1w_highspeed_twofold_skate10_env_cfg(play: bool = False, ft=None) -> Man
     cfg = dhav1w_highspeed_twofold_skate_env_cfg(play=play, tf=tf, sk=sk)
     apply_finetune10(cfg, ft, play=play)
     return cfg
+
+
+# --------------------------------------------------------------------------- #
+# Skate10P: Skate10 + 50-frame CNN predictor (Predictor10Cfg)                  #
+# --------------------------------------------------------------------------- #
+def apply_predictor10(cfg: ManagerBasedRlEnvCfg, pc) -> None:
+    """Actor history -> pc.history_frames; predictor targets (velocity, payload,
+    wheel contact, wheel friction); privileged friction appended to the critic."""
+    from mjlab.envs import mdp as _mdp
+    from mjlab.managers.observation_manager import ObservationTermCfg
+
+    from xterra_loco.mjlab.tasks.velocity.mdp import finetune10 as f10
+    from xterra_loco.mjlab.tasks.velocity.mdp.nan_guard import _make_safe
+
+    cfg.observations["actor"].history_length = int(pc.history_frames)
+    est = cfg.observations["est_target"].terms
+    est["foot_contact"] = ObservationTermCfg(
+        func=_make_safe(_mdp.foot_contact if hasattr(_mdp, "foot_contact") else mjlab_mdp.foot_contact,
+                        "est_target", "foot_contact"),
+        params={"sensor_name": "wheels_ground_contact"}, clip=(-100.0, 100.0))
+    fr = ObservationTermCfg(func=_make_safe(f10.est_wheel_friction, "est_target", "friction"),
+                            params={"asset_cfg": SceneEntityCfg("robot", geom_names=(".*_wheel_collision",))},
+                            clip=(-100.0, 100.0))
+    est["friction"] = fr
+    if pc.critic_friction:
+        cfg.observations["critic"].terms["friction"] = copy.deepcopy(fr)
+
+
+def dhav1w_highspeed_twofold_skate10p_env_cfg(play: bool = False, ft=None, pc=None) -> ManagerBasedRlEnvCfg:
+    """``xTerra-Mjlab-Velocity-HighSpeed-Dhav1w-TwoFold-Skate10P``: Skate10 + Predictor10Cfg."""
+    from .twofold_curriculum_cfg import PREDICTOR10
+
+    pc = copy.deepcopy(pc or PREDICTOR10)
+    cfg = dhav1w_highspeed_twofold_skate10_env_cfg(play=play, ft=ft)
+    apply_predictor10(cfg, pc)
+    return cfg

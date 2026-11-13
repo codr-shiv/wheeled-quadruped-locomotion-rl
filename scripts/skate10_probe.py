@@ -24,6 +24,9 @@ TensorBoard tags (``<run>/_probe``), step = iteration:
   Probe/yaw_ratio_*               achieved / commanded turn rate
   Probe/turn_tilt_max_deg         worst tilt while turning
   Probe/drift_side_payload_m10    lateral drift per 10 m, 10 kg 7 cm to the side
+  Probe/est_*                     (Skate10P) predictor vs MuJoCo truth: body velocity error (m/s),
+                                  payload mass error (kg, 10 kg runs), sideways COM error (cm,
+                                  side-payload runs)
 """
 
 from __future__ import annotations
@@ -91,7 +94,10 @@ def rollout(wt: str, policy: str, vx: float, wz: float, kg: float, y_off: float,
             r = m.body_parentid[r]
         if r == base:
             robot.add(b)
-    st = {"tilt": 0.0, "fell": None, "kmin": 9.0, "knee_hits": 0, "n": 0, "log": []}
+    st = {"tilt": 0.0, "fell": None, "kmin": 9.0, "knee_hits": 0, "n": 0, "log": [], "est": []}
+    pol = getattr(ctx, "torch_policy", None)
+    has_pred = pol is not None and hasattr(pol, "last_pred")
+    pb = mujoco.mj_name2id(m, mujoco.mjtObj.mjOBJ_BODY, "eval_payload") if kg > 0 else -1
 
     class Fell(Exception):
         pass
@@ -113,6 +119,16 @@ def rollout(wt: str, policy: str, vx: float, wz: float, kg: float, y_off: float,
                 n = mujoco.mj_id2name(mm, mujoco.mjtObj.mjOBJ_GEOM, g) or ""
                 if "thigh" in n or "calf_collision1" in n or "calf_collision2" in n:
                     st["knee_hits"] += 1
+        if has_pred and st["n"] % 20 == 0 and dd.time > 2.0:
+            e = pol.last_pred[0].detach().cpu().numpy()
+            v_b = R.T @ dd.qvel[0:3]
+            mb, ib = mm.body_mass[base], mm.body_ipos[base]
+            com = ib.copy()
+            if pb >= 0:  # composite trunk + payload COM in the base frame (the training target)
+                pp = R.T @ (dd.xipos[pb] - dd.xpos[base])
+                com = (mb * ib + kg * pp) / (mb + kg)
+            st["est"].append((float(np.linalg.norm(e[0:3] - v_b)), abs(float(e[3]) * 20.0 - kg),
+                              abs(float(e[6]) * 0.20 - float(com[1])) * 100.0))
         if st["n"] % 10 == 0:
             p = dd.xpos[base]
             st["log"].append((float(dd.time), float(p[0]), float(p[1]), math.atan2(R[1, 0], R[0, 0])))
@@ -130,6 +146,11 @@ def rollout(wt: str, policy: str, vx: float, wz: float, kg: float, y_off: float,
         s2s.mujoco.mj_step = orig
     out = {"fell": st["fell"], "tilt_max": round(st["tilt"], 1), "knee_min": round(st["kmin"], 3),
            "knee_hits": st["knee_hits"]}
+    if st["est"]:
+        E = np.asarray(st["est"])
+        out["est_vel_err"] = round(float(E[:, 0].mean()), 3)
+        out["est_mass_err_kg"] = round(float(E[:, 1].mean()), 2)
+        out["est_comy_err_cm"] = round(float(E[:, 2].mean()), 2)
     L = np.asarray(st["log"])
     if len(L) > 40:
         w = L[:, 0] >= max(3.0, L[-1, 0] - 6.0)
@@ -157,6 +178,8 @@ def battery(wt: str, policy: str, workers: int) -> dict:
 
 
 def scalars(res: dict) -> dict:
+    import numpy as np
+
     s = {}
     for k in ("speed_10cmd_0kg", "speed_10cmd_10kg", "speed_10cmd_10kg_rough", "speed_7cmd_0kg"):
         s[f"Probe/{k}"] = res[k].get("v", 0.0) if res[k]["fell"] is None else 0.0
@@ -168,6 +191,12 @@ def scalars(res: dict) -> dict:
         if n.startswith("yaw_"):
             s[f"Probe/yaw_ratio_{n[4:]}"] = res[n].get("wz", 0.0) / wz
     s["Probe/turn_tilt_max_deg"] = max(r["tilt_max"] for n, r in res.items() if n.startswith("yaw_"))
+    if any("est_vel_err" in r for r in res.values()):
+        s["Probe/est_vel_err_mps"] = float(np.mean([r["est_vel_err"] for r in res.values() if "est_vel_err" in r]))
+        s["Probe/est_mass_err_kg"] = float(np.mean([r["est_mass_err_kg"] for n, r in res.items()
+                                                    if "est_mass_err_kg" in r and "10kg" in n]))
+        side = [r["est_comy_err_cm"] for n, r in res.items() if "est_comy_err_cm" in r and "side" in n]
+        s["Probe/est_comy_err_cm_side_payload"] = float(np.mean(side)) if side else float("nan")
     return s
 
 
@@ -182,7 +211,11 @@ def make_worktree(path: Path) -> Path:
 
 
 def export(ckpt: Path, out: Path) -> Path:
-    r = subprocess.run([sys.executable, str(REPO / "scripts/export_skate10.py"), str(ckpt), "--out", str(out)],
+    import torch
+
+    sd = torch.load(ckpt, map_location="cpu", weights_only=False)["actor_state_dict"]
+    tool = "export_predictor.py" if any(k.startswith("predictor.") for k in sd) else "export_skate10.py"
+    r = subprocess.run([sys.executable, str(REPO / "scripts" / tool), str(ckpt), "--out", str(out)],
                        cwd=REPO, capture_output=True, text=True, env={**os.environ, "CUDA_VISIBLE_DEVICES": ""})
     if r.returncode != 0:
         raise RuntimeError(r.stdout + r.stderr)

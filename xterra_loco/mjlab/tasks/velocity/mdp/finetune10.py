@@ -376,6 +376,21 @@ def est_body_vel(env, asset_cfg: SceneEntityCfg = _ROBOT) -> torch.Tensor:
     return env.scene[asset_cfg.name].data.root_link_lin_vel_b
 
 
+def est_wheel_friction(env, asset_cfg: SceneEntityCfg = SceneEntityCfg("robot", geom_names=(".*_wheel_collision",))
+                       ) -> torch.Tensor:
+    """Mean sliding friction of the four wheel geoms, (B, 1) (predictor target / critic).
+
+    The wheel geoms carry contact priority 1 in dhav1w.xml, so their own friction
+    is the contact friction; ``foot_friction`` randomises it per robot.
+    """
+    a = env.scene[asset_cfg.name]
+    ids = a.indexing.geom_ids[asset_cfg.geom_ids]
+    fr = env.sim.model.geom_friction
+    if fr.ndim == 2:  # not randomised: shared across envs
+        return fr[ids, 0].mean().expand(env.num_envs, 1)
+    return fr[:, ids, 0].mean(dim=1, keepdim=True)
+
+
 # --------------------------------------------------------------------------- #
 # Monitoring (curriculum term: logged as Curriculum/skate10/*)                  #
 # --------------------------------------------------------------------------- #

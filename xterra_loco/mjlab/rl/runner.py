@@ -95,6 +95,16 @@ class XTerraOnPolicyRunner(MjlabOnPolicyRunner):
         if warm:
             self.warm_start(warm)
 
+        # ``XTERRA_PREDICTOR_INIT=<ckpt>``: plug a trained 50-frame predictor
+        # (rl/predictor.py, e.g. from the frozen-policy warm-up) into this
+        # actor, whatever else is loaded. Used by the from-scratch run.
+        pinit = os.environ.get("XTERRA_PREDICTOR_INIT")
+        if pinit:
+            actor = self.alg.get_policy()
+            if not hasattr(actor, "load_predictor_from"):
+                raise SystemExit("[ERROR] XTERRA_PREDICTOR_INIT needs a PredictorWindowRNNModel actor")
+            actor.load_predictor_from(pinit)
+
     # ----------------------------------------------------------- warm start
     def warm_start(self, path: str) -> None:
         """Transfer actor + critic weights from another run, then train fresh.
@@ -402,6 +412,14 @@ class XTerraOnPolicyRunner(MjlabOnPolicyRunner):
         infos = super().load(path, load_cfg, strict, map_location)
         if remap:
             self._remap_optimizer(path)
+        elif load_cfg is None or load_cfg.get("optimizer", True):
+            # A resume continues at the learning rate the run had adapted to
+            # (rsl_rl does not save it and would restart the adaptive schedule
+            # at the cfg's 1e-3).
+            groups = getattr(self.alg.optimizer, "param_groups", None)
+            if groups:
+                self.alg.learning_rate = float(groups[0]["lr"])
+                print(f"[INFO] resume: learning rate {self.alg.learning_rate:g} (from the checkpoint)")
         # Only a true resume restores the curriculum; a policy-only warm start
         # (``iteration`` off) must start the ramp from the cfg floor.
         if load_cfg is not None and not load_cfg.get("iteration", True):

@@ -602,7 +602,30 @@ class Finetune10Cfg:
     critic_payload: bool = True
 
 
+@dataclass
+class Predictor10Cfg:
+    """Skate10P: Skate10 + the 50-frame CNN predictor (``rl/predictor.py``, guide section 19).
+
+    The actor input becomes ``history_frames`` x 60 (deploy.yaml history_size);
+    the LSTM keeps reading the newest 6 frames; the predictor reads all of them
+    and feeds velocity, payload/COM, wheel contact and friction (+ confidence)
+    to the actor head. Start from run 14's 10,100 (or a Skate10 checkpoint):
+    the new head inputs start at zero weight, so the policy is unchanged.
+    """
+
+    history_frames: int = 50  # 1 s at 50 Hz, ~3 strides
+    lstm_frames: int = 6
+    predictor_channels: int = 64
+    predictor_hidden: tuple[int, ...] = (256, 128)
+    predictor_features: int = 0  # HistoryFeatures mode: 0 none, 1 basic (44)
+    warmup_iters: int = 200  # policy + critic frozen, predictor learns
+    predictor_lr: float = 1e-3
+    friction_weight: float = 0.25
+    critic_friction: bool = True  # privileged wheel friction for the critic
+
+
 TWOFOLD_CURRICULUM = TwoFoldCurriculumCfg()
 COMMON_FIXES = CommonFixesCfg()
 SKATE = SkateCfg()
 FINETUNE10 = Finetune10Cfg()
+PREDICTOR10 = Predictor10Cfg()

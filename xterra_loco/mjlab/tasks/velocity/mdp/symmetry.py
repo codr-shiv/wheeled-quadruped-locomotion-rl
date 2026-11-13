@@ -77,6 +77,9 @@ def _term_frame(env, name: str, frame_dim: int) -> tuple[list[int], list[float]]
         "base_lin_vel": [1.0, -1.0, 1.0],
         "pose_commands": [1.0, 1.0, -1.0],      # (height, pitch, roll)
     }
+    if name == "friction":
+        assert frame_dim == 1, (name, frame_dim)
+        return [0], [1.0]
     if name == "payload":
         # payload_system_privileged: [mass, system mass, com x, com y, com z,
         # principal moments x3]; a reflection flips the COM's y only.

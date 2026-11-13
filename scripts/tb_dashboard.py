@@ -110,7 +110,17 @@ SKATE10_LAYOUT = {
         "Calves front / rear (should fall)": [
             "Multiline", [r"Curriculum/skate10/sat_calf_front$", r"Curriculum/skate10/sat_calf_rear$"]],
     },
-    "5. Training health": {
+    "5. Predictor (Skate10P): accuracy in training and in xTerra's MuJoCo": {
+        "Velocity error (m/s): training batch / MuJoCo": [
+            "Multiline", [r"Loss/predictor_vel_err_mps$", r"Probe/est_vel_err_mps$"]],
+        "Payload: mass error (kg) and centre-of-mass error (cm), training; side-payload COM error in MuJoCo (cm)": [
+            "Multiline", [r"Loss/predictor_mass_err_kg$", r"Loss/predictor_com_err_cm$",
+                          r"Probe/est_comy_err_cm_side_payload$", r"Probe/est_mass_err_kg$"]],
+        "Wheel contact accuracy / friction error (training)": [
+            "Multiline", [r"Loss/predictor_contact_acc$", r"Loss/predictor_friction_err$"]],
+        "Warm-up active (1 = policy frozen)": ["Multiline", [r"Loss/warmup$"]],
+    },
+    "6. Training health": {
         "Mean reward": ["Multiline", [r"Train/mean_reward$"]],
         "Action noise (flat or falling)": ["Multiline", [r"Policy/mean_std$"]],
         "Mirror loss (falls as the policy becomes left/right symmetric)": ["Multiline", [r"Loss/symmetry$"]],
