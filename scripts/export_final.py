@@ -59,6 +59,33 @@ def _activation(run_dir: Path) -> str:
     return "elu"
 
 
+def build_drift_hold(net: nn.Module, in_dim: int, pairs: list[str], cap_x: float | None = None) -> nn.Module:
+    """DriftHold around ``net`` with the training's heading-observation settings, ``pairs`` override.
+
+    ``vx_lead=L`` sets ``vx_max`` to the checkpoint's own forward cap ``cap_x`` (saved in the
+    checkpoint's ``xt_curriculum``) plus ``L``; an explicit ``vx_max`` given after it wins.
+    """
+    from xterra_loco.mjlab.rl.heading_hold import DriftHold
+    from xterra_loco.mjlab.tasks.velocity.config.dhav1w.gait_cfg import GAIT
+
+    dc = GAIT.drift
+    kw: dict = dict(obs=dc.heading_obs, scale=dc.heading_obs_scale, max_rad=dc.heading_obs_max_rad,
+                    wz_deadband=dc.hh_deadband, min_speed=dc.hh_min_speed, frames=in_dim // 60)
+    if dc.heading_hold:  # the same loop the policy trained with (twofold_commands._heading_hold)
+        kw.update(kp=dc.hh_kp, ki=dc.hh_ki, kd=getattr(dc, "hh_kd", 0.0), limit=dc.hh_limit, lat_accel=0.0)
+    for p in list(getattr(dc, "deploy_hold_extra", ())) + list(pairs):
+        k, v = p.split("=", 1)
+        if k == "vx_lead":
+            if cap_x is None:
+                print("[WARN] vx_lead given but the checkpoint has no forward cap; vx_max left as is")
+            else:
+                kw["vx_max"] = cap_x + float(v)
+            continue
+        kw[k] = v.lower() in ("1", "true", "yes") if k == "obs" else float(v)
+    print(f"[INFO] drift hold settings: {kw}")
+    return DriftHold(net, **kw).eval()
+
+
 def build_stock_actor(ckpt: dict, activation: str) -> tuple[nn.Module, list[int]]:
     """Rebuild the stock rsl-rl MLP actor from its state_dict."""
     sd = ckpt["actor_state_dict"]
@@ -92,7 +119,16 @@ def check(path: Path) -> int:
         print("       Run this script on your checkpoint to convert it.")
         return 1
     ts.eval()
-    for dim in (360, 270, 60):
+    dims = [360, 270, 60]
+    dep = path.parent / "deploy.yaml"  # README 8: the history length is ours; the width is in deploy.yaml
+    if dep.exists():
+        try:
+            import yaml
+            d = yaml.safe_load(dep.read_text()) or {}
+            dims.insert(0, int(d.get("history_size", 6)) * int(d.get("num_one_step_obs", 60)))
+        except Exception as e:  # noqa: BLE001
+            print(f"[WARN] could not read {dep}: {e}")
+    for dim in dims:
         try:
             with torch.inference_mode():
                 out = ts(torch.zeros(1, dim))
@@ -130,6 +166,10 @@ def main() -> int:
                     help="wrap the actor in HeadingObs (xterra_loco/mjlab/rl/heading_hold.py): writes the "
                          "IMU heading error the gait_v2 actor trained with into the four wheel-angle "
                          "slots of the unchanged 360-d observation")
+    ap.add_argument("--drift-hold", nargs="*", metavar="KEY=VALUE", default=None,
+                    help="wrap the actor in DriftHold (xterra_loco/mjlab/rl/heading_hold.py): heading "
+                         "observation plus optional PID on the yaw command, line following and gyro-bias "
+                         "calibration, e.g. --drift-hold ki=0.5 los_lookahead=10 bias_tau=0.5")
     ap.add_argument("--keep-deploy-range", action="store_true",
                     help="copy deploy.yaml's twist_command unchanged")
     a = ap.parse_args()
@@ -163,7 +203,7 @@ def main() -> int:
 
         dc = GAIT.drift  # the same gains the policy trained with (heading hold in the loop)
         net = HeadingHold(net, kp=dc.hh_kp, ki=dc.hh_ki, limit=dc.hh_limit,
-                          wz_deadband=dc.hh_deadband, min_speed=dc.hh_min_speed).eval()
+                          wz_deadband=dc.hh_deadband, min_speed=dc.hh_min_speed, frames=dims[0] // 60).eval()
         print("[INFO] heading hold on (stateful: resets on a back-filled history or reset())")
 
     if a.heading_obs:
@@ -174,14 +214,22 @@ def main() -> int:
 
         dc = GAIT.drift  # the same scale, clamp and engage rule as the training observation
         net = HeadingObs(net, scale=dc.heading_obs_scale, max_rad=dc.heading_obs_max_rad,
-                         wz_deadband=dc.hh_deadband, min_speed=dc.hh_min_speed).eval()
+                         wz_deadband=dc.hh_deadband, min_speed=dc.hh_min_speed, frames=dims[0] // 60).eval()
         print("[INFO] heading observation on (stateful: resets on a back-filled history or reset())")
 
+    if a.drift_hold is not None:
+        if a.heading_hold or a.heading_obs:
+            raise SystemExit("[ERROR] --drift-hold replaces --heading-obs / --heading-hold")
+        cap = ((ckpt.get("xt_curriculum") or {}).get("_xt_speed_twofold") or {}).get("cap_x")
+        net = build_drift_hold(net, dims[0], a.drift_hold, None if cap is None else float(cap))
+        print(f"[INFO] drift hold on ({' '.join(a.drift_hold) or 'defaults'}; stateful)")
+
+    stateful = a.heading_hold or a.heading_obs or a.drift_hold is not None
     ts = torch.jit.script(net)
     obs = torch.randn(4, dims[0])
     with torch.inference_mode():
         err = (ts(obs) - net(obs)).abs().max().item()
-    if a.heading_hold or a.heading_obs:
+    if stateful:
         ts.reset()
         net.reset()
     if err > 1e-6:
@@ -212,7 +260,7 @@ def main() -> int:
             print(f"[WARN] no {name} found next to the checkpoint -- "
                   "we need it to replay your policy")
     deploy = a.out.parent / "deploy.yaml"
-    if (a.lin_vel_x_max is not None or a.heading_hold or a.heading_obs) and deploy.exists():
+    if (a.lin_vel_x_max is not None or stateful) and deploy.exists():
         import yaml
         d = yaml.safe_load(deploy.read_text())
         if a.lin_vel_x_max is not None:
@@ -239,6 +287,16 @@ def main() -> int:
                           "the stock MLP (xterra_loco/mjlab/rl/heading_hold.py: HeadingObs)",
                 "reset": "automatic on a back-filled observation history (episode start), "
                          "or call reset() on the TorchScript module",
+            }
+        if a.drift_hold is not None:
+            d["policy_state"] = {
+                "stateful": True,
+                "kind": "drift_hold",
+                "detail": "local drift controller from IMU and wheel encoders (xterra_loco/mjlab/rl/heading_hold.py: "
+                          "DriftHold): heading error in the wheel-angle slots, PID on the yaw-rate command, "
+                          "line following, gyro-bias calibration while standing; settings: " + (" ".join(a.drift_hold) or "defaults"),
+                "reset": "automatic on a back-filled observation history (episode start; the gyro bias is kept), "
+                         "or call reset() on the TorchScript module (clears the bias too)",
             }
         deploy.write_text(yaml.safe_dump(d, sort_keys=False))
     print("\nCommit submission/ and push. Verify with:\n"

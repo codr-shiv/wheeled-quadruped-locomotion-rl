@@ -90,6 +90,14 @@ Updates every 200 iterations; any stop, change and restart is recorded here with
 | 12 Nov 16:55 | 2200 | **Stopped and resumed `gait_v2b` from `model_2200.pt`** (same run, same command). Knee overspeed back to 90 % of no-load and weight -2 (stage 2 had 80 % and -3). Checkpoints now store each robot's terrain level and a resume restores it; this resume, from a checkpoint without them, used `XT_RESUME_TERRAIN_LEVELS=7,19` (mean 13, as before the stop) | Top speed fell 5.04 -> 4.27 (1600) -> 4.08 (2000) m/s and stayed down for five checks. It followed the knee's time at its speed limit (35 % at 1200, 2-21 % after), while the thigh stayed at 25-33 % of its speed: the tighter knee charge removed speed without moving the stroke to the thigh. Everything else from stage 2 is kept: at 2000 the battery had 0 falls and 0 self-collision runs (10 and 11 at 1200) and turning self-collision was 3 of 56 runs (30). The first resume had also reset terrain to level 0, which gave a false peak of 5.20 m/s at iteration 1300 on easy ground |
 | 12 Nov 20:29 | 3200 | **Stopped `gait_v2b` at iteration 4210 and launched stage 3 as run `gait_v2c`** from `model_3200.pt` with the forward cap reset 5.5 -> 4.75 and rho 1.0 -> 0.8125 (`scripts/set_curriculum.py`), `STAGES="C:11200"`: 8000 more iterations, with the section 5 gate changes | Top speed flat at 4.75-4.92 m/s from 2800 to 4000 (5.04 at 1200). From 3800 the 7 m/s command without payload started to collapse (3.98, 2.52, 3.18 m/s in three checks in a row) with the cap at 5.75 and the top band 14-15 % short. Iteration 4000 was otherwise clean (battery 150/150, drift 15/15); 3200 was chosen because it predates the collapse and is the checkpoint the reset was tested on. Resume lines confirmed: cap 4.75, rho 0.8125, terrain levels restored (mean 13.2) |
 | 12 Nov 21:38 | 3400 | **Stopped `gait_v2c` at iteration ~3830 and launched stage 4 as run `gait_v2d`** from `gait_v2c` `model_3400.pt` with the forward cap reset 5.5 -> 5.0 and rho 0.99 -> 0.875, `STAGES="D:11400"` (8000 more iterations). New: the forward cap may not lead the MuJoCo top speed of the checks by more than 0.25 m/s (section 6) | The stage-3 cap reset did not hold: the cap climbed 4.75 -> 5.75 and rho 0.81 -> 1.0 within 400 iterations on 10-14 % gate errors, the same state as `gait_v2b`. At iterations 3500 and 3600 the 7 m/s command fell back to rolling (3.03 and 3.06 m/s) and top speed was 4.39 and 4.59 m/s (4.77 at 3200). Iteration 3400 was chosen: last check before the fall-back, along-line speed 5.07 / 5.01 m/s (0 / 10 kg), drift 15/15 at the official step; it has no full check (battery, turn) of its own. Resume lines confirmed: cap 5.0, rho 0.875, terrain levels restored (mean 13.3) |
+| 13 Nov 01:31 | 3400 | **Stage 5 launched as run `gait_v2e`** (`XT_ACTOR_HISTORY_LEN=15 RUN=gait_v2e STAGES="E:11400"`): actor history 6 -> 15 frames (input 900), from `gait_v2c` `model_3400.pt` with the cap at 5.0; `w_world_heading_drift` and `w_world_pos_drift` 0, `w_world_vel_drift` -2 kept (user's choice); deployed form `--drift-hold` with gyro calibration (section 7) | User: drift is the local controller's job, more history may help the policy read contact and slip. The first launch (01:24) collapsed from the first update (falls 5-8 per iteration against 0.2-0.4, reward negative) and was stopped at 3431: `expand_history.py` had padded Adam's second moment with zeros, so the 540 new inputs per neuron took steps hundreds of times normal. Fixed (mean of the old columns) and relaunched; the first 40 iterations match stage 4's start (reward 134 at 3428 vs 132, falls 0.3-0.8 vs 0.2-0.5). An earlier attempt at 01:20 failed on GPU memory while another session's run held the GPU |
+| 13 Nov 02:10 | ~3620 | `health_check.py` accepted only a 360-wide actor, so every stage-5 check reported health FAIL; it now takes the width from the checkpoint's `deploy.yaml` (3500 passes). No restart | While it failed, the second iteration-3400 check measured nonsense (a 1 m/s command at 2.4 m/s, top 3.13) and wrote a cap ceiling of 3.5, so the training cap fell 5.0 -> 3.5 and rho 0.875 -> 0.53 around iteration 3550. Direct runs show 3400 and 3500 track 1, 2 and 4 m/s like the seed (0.94-1.05, 1.92-2.05, 3.73-3.83 m/s). The 3500 check (top 4.52) set the ceiling back to 4.75; the cap is climbing again (3.75 at 3611). Cost: about 200 iterations below the intended cap and randomisation level. As in stage 4, the 7 m/s command falls back to rolling (about 3.0 m/s) from the first iterations |
+| 13 Nov 02:20 | 3800 | **Stage 5 paused after `model_3800.pt`** at the user's request so their queued runs (`gait_v2r2`, `gait_v2s`) could use the GPU; auto-resume queued (`analysis/checks/gait_v2e/queue_resume.sh`) | User request |
+| 13 Nov 02:45 | 3800 | **Stage 5 judged degraded; auto-resume cancelled.** Restart prepared as stage 6 (section 8) | Official-step drift 15/15 (seed) -> 13/15 (3600) -> 11/15 (3800): 4 m/s heading -3.8 to -6.3 deg, 7 m/s side payload 11-14 deg and 19-26 m. Battery self-collision runs 0 -> 17 at 3600 (all at the 7 m/s command), turn self-collision runs 3-5 -> 10. From 3700 the 7 m/s command falls back to rolling at about 3.0 m/s; top 4.74 -> 4.28. Training-side drift metrics were not worse than stage 3, so the damage is at commands above the trained cap. Stage 5 had two changes (15 frames, heading/position penalties off) plus the accidental cap dip; the penalties are the change tied to drift |
+| 13 Nov 06:08 | 4000 | **Stage 6 launched as run `gait_v2f`** (`XT_ACTOR_HISTORY_LEN=15 RUN=gait_v2f STAGES="F:12000"`, 8000 more iterations) from `gait_v2b` `model_4000.pt` expanded to 15 frames, cap 5.75 -> 5.0, rho 1.0 -> 0.875; `w_world_heading_drift` -2.5 and `w_world_pos_drift` -1.5 back (section 8) | The user's queued GPU runs had finished and the user reported the GPU free (only the remote-desktop processes on it, 1 GB). Resume lines confirmed: actor input 900, cap 5.0, rho 0.875, terrain levels restored (mean 13.0, max 19). First 60 iterations match a healthy start: reward 121-141, falls 0.005-0.04 per iteration, top-band falls 0.03, no traceback. 7.5 s per iteration (about 17 h for the stage) |
+| 13 Nov 07:50 | ~4840 | **No restart.** Deployed form changed: forward command saturated at the checkpoint's own cap + 1.0 m/s (`vx_lead=1.0`) and rises ramped at 4 m/s^2 (`ax_max=4.0`), both inside the exported `DriftHold`; `deploy_hold_extra` now carries them, so the checks from 4800/5200 on measure this form. New `scripts/selfcol_probe.py` names self-collision pairs and the deepest knee fold | The 4400 report flagged two dips (section 8.4): the 7 m/s command falling back to rolling (0 kg along-line 2.3-3.8 m/s at 4200-4700) and battery self-collision 0 -> 6 runs. Both are what the policy does with a standing step to a command 2 m/s above anything it trained on, not lost skill: with the deployed form 4300 runs 5.14 / 4.95-4.99 m/s along the line (seed 5.06 / 4.97-4.99), passes the battery 138/138 with no self-collision, and covers 100 m in 20.4 s (21.5 s before). Training-range numbers held: top speed 4.73-5.01, official drift 14-15/15, turn self-collision 3 -> 0 runs |
+| 13 Nov 08:20 | 4300 | **Stopped `gait_v2f` at ~5010 and launched stage 7 as run `gait_v2g`** (`XT_ACTOR_HISTORY_LEN=15 RUN=gait_v2g STAGES="G:12300"`) from `gait_v2f` `model_4300.pt` with the yaw cap 0.5 -> 1.0 rad/s and the sideways cap 0.5 -> 0.75 m/s (`set_curriculum.py --cap-y --cap-yaw`, new); spot turns (forward command < 0.3 m/s) no longer count in the yaw gate (`yaw_gate_min_vx`). Forward cap 5.25, rho 0.9375, cap ceiling file copied | Turning (section 9). 4800 in the deployed form: battery 138/138 clean, but moving turns at 2 rad/s reached 0.36-0.46 of the command (seed 0.56-0.68). The yaw and sideways caps were 0.5 in every gait_v2 run, so 1-2 rad/s and 1 m/s were never trained, and the gate could not open. 4300 is the best measured checkpoint (deployed form: battery 138/138, along-line 5.14 / 4.95-4.99 m/s, official drift 15/15). Resume lines: actor 900, caps 5.25 / 0.75 / 1.0, rho 0.9375, terrain mean 13.0; first 50 iterations reward 106-114, falls 0.01-0.03 |
+| 13 Nov 08:58 | 4300 | **Stopped `gait_v2g` at ~4600; stage 7 reverted.** Relaunched as `gait_v2h` (`XT_ACTOR_HISTORY_LEN=15 RUN=gait_v2h STAGES="H:12300"`) from an unchanged copy of `gait_v2f` `model_4300.pt` (caps 5.25 / 0.5 / 0.5, rho 0.9375); `yaw_gate_min_vx` back to 0. This is stage 6 again from its best checkpoint, with the deployed form of 8.4 | Major self-collision regression after 100 iterations (section 9.3): turning self-collision 5 -> 15 of 56 runs, front thigh on the trunk pad with the hip swung in to 0.63 rad; top speed 5.05 -> 4.75, along-line 5.14 / 4.94 -> 4.75 / 4.69; 2 falls on 10 cm stairs. 4300 has no contact in the same runs. Relaunch lines: caps restored, terrain mean 13.0, reward 122-128 over the first 40 iterations |
 
 ## 4. Stage 2: diagnosis at iteration 1200 and what changed
 
@@ -232,3 +240,212 @@ The 14 % gate, the three passes and the 25 % retreat stay. rho follows the cap, 
 - **Not proven:** that a cap held near the robot raises top speed. The best speed so far (5.04 m/s at iteration 1200) was measured with the cap at 4.5, which is the only evidence for it. Judged at 3800 and 4200 against 4.8 m/s.
 - Cost: rho stays below 1.0 (weaker payload shift, pushes and friction range in training) until the robot passes 5.25 m/s. The battery and drift checks show whether robustness suffers.
 - First version rounded down: the first check (top speed 4.74) wrote a ceiling of 4.75 and the cap stepped 5.0 -> 4.75 at iteration ~3470, leaving no lead over the robot. Changed to nearest-step rounding at ~3500 without a restart (the file was rewritten to 5.0 by hand; the checks write it from then on).
+
+## 7. Stage 5 (prepared 13 Nov): local drift controller, drift rewards off, longer history
+
+**The idea (user, 12 Nov):** drift is a control problem, not a reward problem. The policy learns one job, going fast and following its command; a small controller around it decides what "straight" means. The reward route cost speed (heading rewards 0.08-0.14 m/s in the one-change tests) and did not fix drift at speed with payload; the deploy-side heading hold on the 5.9 m/s policy cut 10 kg drift from 56 deg to 2.7 deg with no speed loss (CONTEXT.md section 6).
+
+**Correction to the rules (13 Nov):** README section 8 says the history length is ours to tune; only the 60-d frame, its term order and the 16-d action are fixed. `CLAUDE.md`, `CONTEXT.md` and `RETRAINING_PLAYBOOK.md` had wrongly called the 360-d input fixed. More frames give the policy more to infer contact and slip from, at the cost of input width.
+
+### 7.1 What was built
+
+| Piece | Where | What it does |
+|---|---|---|
+| `DriftHold` | `xterra_loco/mjlab/rl/heading_hold.py` | One wrapper around the unchanged actor, from IMU and wheel encoders only: (1) gyro-bias calibration while the robot stands before the dash (`bias_tau`); (2) heading estimate (exact Euler rate, integrated while a move is commanded with no turn); (3) line following: the sideways offset is integrated from wheel speed and heading, and the heading target is the line-of-sight angle back to the line, clamped to `los_max` (2 deg); (4) the heading error goes into the wheel-angle slots (as the gait_v2 actor trained) and through a PID on the yaw-rate command, with the correction capped by `limit` and by `lat_accel / v`. With everything off it is bit-identical to `HeadingObs` (unit test). |
+| `GyroBias` | same file | Test aid: adds a constant yaw-gyro offset to the observation, the way a real gyro's zero-rate offset arrives. Never exported for submission. |
+| `export_final.py --drift-hold KEY=VALUE ...` | `scripts/export_final.py` | Exports with `DriftHold`; gains default to the training loop's (`hh_kp`, `hh_ki`, `hh_limit`) when `heading_hold` is on in the config, then `deploy_hold_extra` from the config, then the command line. `--check` now reads the input width from `deploy.yaml` (any history length). |
+| `scripts/bias_probe.py` | new | Stand 3 s, then run 100 m, with +-0.5 deg/s of gyro offset: heading and sideways at 100 m. |
+| `scripts/expand_history.py` | new | Lengthens a checkpoint's actor history: the new older frames get zero weights in the first layer (and zero Adam moments), so the output is exactly the old one at the first step. Term-major layout respected. Unit-tested. |
+| `health_check.py` | changed | The deployed export (`hh/`) is now `--drift-hold`, so the checks measure what would be submitted. |
+| `train_gait.sh` | changed | Records `XT_ACTOR_HISTORY_LEN` in `train.status`. |
+| `DriftCfg` | `gait_cfg.py` | New `hh_kd` and `deploy_hold_extra`. |
+
+**Tested:** 7 new unit tests (equality with `HeadingObs`, PID sign and lateral cap, line following, bias learned standing and removed moving, bias adding up without calibration, scripting, history expansion). A 10-frame actor built by `expand_history.py` from `gait_v2d` `model_3500.pt` resumed for 3 iterations with 64 robots (`XT_ACTOR_HISTORY_LEN=10`): obs group 600 wide, `deploy.yaml` `history_size: 10`, export and `--check` pass, no errors.
+
+### 7.2 Deploy-side test on `gait_v2c` `model_3400.pt` (the checkpoint with the best along-line speed, 5.07 / 5.01 m/s)
+
+Six exports of the same weights, full drift grid (30 runs: 2, 4, 7 m/s x 5 payload cases x steps 0.0005 and 0.01 s), then speed and gyro-bias runs on the better ones:
+
+| Variant | Settings |
+|---|---|
+| A | heading error in the wheel slots only (what the checks measured so far) |
+| B | A + I term on the yaw command (ki 0.5) |
+| C | A + PI (kp 1, ki 0.5) |
+| D | B + line following (lookahead 10 m, target clamp 2 deg) |
+| E | D + D term (kd 0.2 on the measured heading rate) |
+| F | PI on the command only (kp 2, ki 0.5), slots left zero: the pre-gait_v2 heading hold |
+
+**Official step (0.0005 s), 15 runs each** (2/4/7 m/s x 5 payload cases). The 0.01 s stress rows were stopped half-way (CPU overloaded, 22 workers each spinning about 30 PyTorch threads; later runs use `OMP_NUM_THREADS=1`).
+
+| Variant | Pass | Worst / mean heading (deg) | Worst / mean sideways (m) | Speed at 7 m/s cmd | Side payload at 7 m/s, sideways L / R (m) |
+|---|---|---|---|---|---|
+| A slots only | 15/15 | 2.1 / 0.90 | 2.6 / 0.90 | 5.04 | +0.1 / -1.1 |
+| B + I | 15/15 | 2.3 / 0.65 | 2.9 / 0.97 | 5.05 | -2.9 / +2.6 |
+| C + PI | 15/15 | 2.6 / 0.89 | 2.8 / 1.22 | 5.05 | -2.8 / +2.8 |
+| D + I + line following | 15/15 | 2.3 / 0.56 | 3.7 / 0.99 | 5.04 | -3.3 / +3.7 |
+| E + D term | 15/15 | 1.9 / 0.67 | 3.9 / 0.99 | 5.03 | -3.9 / +3.8 |
+| F PI only, slots zero | 15/15 | 1.9 / 0.64 | 4.0 / 1.00 | 5.05 | -3.5 / +4.0 |
+
+- **No speed cost from any controller** (5.03-5.05 m/s at the 7 m/s command in every variant).
+- **Every heading controller made the side-payload offset worse** at 7 m/s (0.1-1.1 m -> 2.6-4.0 m). With the load 7 cm to one side the robot crabs: it moves at a small angle to where it points. Forcing the heading to zero exposes that angle in full. The plain policy (A) ends a few tenths of a degree off heading and almost on the line, i.e. it angles into the crab. It learned that from the world-frame drift rewards, which see the true sideways motion; no IMU controller can see it. Line following does not fix it either, because its offset estimate (wheel speed x sin heading) contains no sideslip. One run per case: suggestive, not proof.
+- **D term:** no oscillation in any variant (the largest mid-run heading, 9-11 deg, is the same with and without it, so it is not controller-made). Not needed.
+
+**Gyro offset (`bias_probe.py`, stand 3 s, then 100 m, +-0.5 deg/s, official step):**
+
+| Variant | Pass | Worst heading | Worst sideways |
+|---|---|---|---|
+| A, no calibration | 0/8 | 20.9 deg | 19.7 m |
+| calibration, gyro only | 4/8 | 23.0 deg | 21.6 m (side payload fails: the robot turns 0.5 deg/s while "standing" and that is learned as offset) |
+| calibration gated on all joints still | 0/12 | 19.3 deg | 17.6 m (never engages: standing wheels roll at 1.3-1.8 rad/s) |
+| **calibration, legs still, wheel-measured turn subtracted (A_cal3)** | **12/12** | **3.7 deg** | **4.5 m** |
+| same + I term (B_cal3) | 12/12 | 2.5 deg | 4.1 m |
+
+The left-right wheel-speed difference measured the standing turn to 85-90 % (-0.0086 vs -0.0100 rad/s), which is what makes the calibration work with a side payload.
+
+**Side finding: the policy does not stand still.** At a zero command its wheels roll at 1.3-1.8 rad/s (0.1-0.15 m/s; backwards with 10 kg) and with the load 7 cm left it turns -0.5 deg/s. README: the dash starts from standing.
+
+**History expansion through the evaluator:** the 10-frame copy of a checkpoint drives the same as the 6-frame original (5 quick drift runs: same speed to 0.01 m/s, heading and sideways within a few tenths), once its `deploy.yaml` says `history_size: 10`. `expand_history.py` now updates the pinned `deploy.yaml` itself. The smoke-trained copy (2 iterations with 64 robots) fell at 7 m/s: 64 robots make a useless gradient step; not a sign of the expansion.
+
+**Deploy default from here:** slots + calibration (`deploy_hold_extra = ("bias_tau=0.5",)`), no I, no line following, no D.
+
+### 7.3 Stage 5 training plan (`gait_v2e`)
+
+- Seed `logs/him_rsl_rl/mjlab/dhav1w/gait/2026-11-13_00-45-00_gait_v2e/model_3400.pt`: `gait_v2c` `model_3400.pt` with the cap at 5.0 (the `gait_v2d` seed), widened to **15 frames** (`gait_v2d` 3500 only reached 3.0 m/s at the 7 m/s command, so it was not used) (0.3 s, at least one full stride at 4-5 m/s; 6 frames was 0.12 s, about one stance). Input 900. Output identical at the first step.
+- Heading: unchanged (the policy steers from the error in its slots; no PI in the training loop, since the deploy test found no gain from it).
+- Drift rewards: **open decision.** The deploy test says the world-frame drift rewards are what teach the policy to angle into a side-payload crab, which no IMU controller can see. Removing all three may cost sideways accuracy with payload; removing only the heading and position terms (the controller's job) and keeping `w_world_vel_drift` (sideways world velocity) keeps that.
+- Launch (not started): `XT_ACTOR_HISTORY_LEN=15 RUN=gait_v2e STAGES="E:11400" PY=$PY NUM_ENVS=4096 scripts/train_gait.sh`. A resume must repeat `XT_ACTOR_HISTORY_LEN=15`.
+
+### 7.4 The heading hold on `main` (checked 13 Nov)
+
+`origin/main` commits `1afd61b` / `4e9d023` (13 Nov) put a heading hold inside the submitted `final.pt` (`scripts/export_heading_hold.py`, `HeadingHoldActor`, around the 10,100 actor; `docs/heading_hold_explained.md`). It is a P loop on the yaw-rate command: yaw integrated from the raw body-z gyro, `wz = clip(2.0 x wrap(target - yaw), +-0.5)` while the incoming yaw command is within +-0.02 rad/s. The same idea as our `DriftHold` command mode (variant F) and the older `HeadingHold`; for the 10,100 policy, which has no heading input, it is the right tool.
+
+Tested on our `gait_v2c` `model_3400.pt` (main's wrapper around the bare actor), official step:
+
+| | Drift pass | Worst / mean heading | Worst / mean sideways | Speed at 7 m/s | Side payload at 7 m/s L / R | Gyro offset +-0.5 deg/s |
+|---|---|---|---|---|---|---|
+| Ours, heading error in the slots (A) | 15/15 | 2.1 / 0.90 deg | 2.6 / 0.90 m | 5.04 | +0.1 / -1.1 m | 0/8 |
+| Ours + calibration (deploy default) | | | | | | **12/12** |
+| main's wrapper | 15/15 | 4.3 / 1.47 deg | 3.2 / 1.27 m | 5.05 | +0.9 / -2.8 m | 0/12 |
+
+- It does nothing for the stage-5 actor: it bypasses any input that is not 360 wide (stage 5 is 900).
+- Wrapping our export inside it would break ours: its command corrections reach 0.5 rad/s, and our heading estimate resets whenever the shown yaw command exceeds 0.1 rad/s.
+- Raw body-z gyro vs our Euler-rate heading: no real difference (20 s runs: estimate errors 1.4-5.8 deg vs 0.8-6.3 deg). Both are limited by reading the gyro at 50 Hz while the body bounces faster.
+- Neither removes drift completely: with no compass, heading cannot be observed, and no heading loop sees a side-payload crab.
+
+## 8. Stage 6 (prepared 13 Nov 03:30): restart from the best checkpoint, drift penalties back
+
+### 8.1 Choosing the restart checkpoint
+
+Five candidates, all exported the same way (`--drift-hold bias_tau=0.5 vx_max=5.0`) and run through the same tests (`analysis/drift_hold/candidates.sh`): drift grid (30 runs), battery (147 runs, three physics steps), turning (84 runs), gyro offset (12 runs).
+
+| Candidate | Official drift | Worst heading / sideways | Battery falls / self-coll. | Turn falls / self-coll. runs | Yaw reached 0.5 / 1 / 2 rad/s | Sideways reached | Gyro offset |
+|---|---|---|---|---|---|---|---|
+| `gait_v2b` 3200 | 15/15 | 1.8 deg / 3.2 m | 1 / 1 | 1 / 6 | 61 / 65 / 43 % | 66 % | 8/12 |
+| `gait_v2b` 3400 | 15/15 | 2.5 deg / 3.6 m | 3 / 2 | 4 / 6 | 64 / 53 / 52 % | 73 % | 9/12 |
+| **`gait_v2b` 4000** | **15/15** | **1.5 deg / 1.9 m** | **0 / 0** | **0 / 5** | **72 / 63 / 52 %** | **81 %** | 11/12 |
+| `gait_v2c` 3400 | 15/15 | 1.8 deg / 3.9 m | 0 / 0 | 0 / 3 | 63 / 65 / 52 % | 58 % | 12/12 |
+| `gait_v2e` 3600 | 14/15 | 5.9 deg / 4.0 m | 0 / 0 | 1 / 18 | 67 / 65 / 47 % | 69 % | 11/12 |
+
+With the forward command saturated at 5.0 every candidate runs 4.3-4.5 m/s along the line at a 7 m/s command. `gait_v2b` 4000 is best on drift, turning, sideways and the battery; `gait_v2c` 3400 is close and better on gyro offset and turning self-collision.
+
+### 8.2 Forward-command saturation (`DriftHold vx_max`)
+
+Above the trained cap the policy can fall back to rolling at about 3 m/s and drift (stage 5 from 3700; `gait_v2b` from 3800). Saturating the forward command inside the export fixes the fall-back: `gait_v2e` 3800 at a 7 m/s command goes from 2.9-3.2 m/s and 3/5 drift fails to 4.0-4.4 m/s and 5/5 passes. But it costs speed where there was no fall-back: `gait_v2c` 3400 runs 5.04 m/s at an unsaturated 7 m/s command and 4.33-4.44 m/s saturated at 5.0 (these policies run about 0.6 m/s below their command). So `vx_max` is set per exported checkpoint from a sweep, not fixed. The checks during training keep measuring the unsaturated policy (comparable with earlier stages).
+
+Sweep at a 7 m/s command, official step, five drift cases (`analysis/drift_hold/vx_<ckpt>_<vx_max>/q.csv`; all 40 runs pass 5 deg / 5 m):
+
+| `vx_max` | `gait_v2b` 4000 along-line speed | worst heading (final / max) | `gait_v2c` 3400 along-line speed | worst heading (final / max) |
+|---|---|---|---|---|
+| 5.5 | 4.59-4.75 m/s | 2.9 / 3.3 deg | 4.57-4.70 m/s | 2.1 / 4.3 deg |
+| 6.0 | 4.82-4.94 m/s | 2.0 / 2.7 deg | 4.74-4.85 m/s | 2.8 / 5.9 deg |
+| 6.5 | 4.93-5.09 m/s | 1.4 / 4.2 deg | 4.89-4.97 m/s | 2.9 / 7.6 deg |
+| none | 4.79-5.01 m/s | 2.2 / 5.7 deg | 5.03-5.07 m/s | 2.1 / 9.8 deg |
+
+Neither checkpoint falls back to rolling at 7 m/s, so saturation buys them nothing in speed; `gait_v2b` 4000 at 6.5 is as fast as unsaturated and has the smallest heading swings. Each stage-6 checkpoint picked for submission gets the same sweep before export. The sweep also confirms `gait_v2b` 4000 as the seed: it holds the line better than `gait_v2c` 3400 at every cap (worst max heading 4.2 vs 7.6-9.8 deg).
+
+### 8.3 Stage 6 launch (13 Nov 06:08)
+
+Run `gait_v2f`, `STAGES="F:12000"`, from `logs/him_rsl_rl/mjlab/dhav1w/gait/2026-11-13_03-30-00_gait_v2f/model_4000.pt` (`gait_v2b` 4000, 15 frames, Adam padded with the fixed rule). The cap ceiling file `analysis/checks/gait_v2f/cap_ceiling` does not exist until the first checks, so the cap starts at the 5.0 default. Stop rule as before: a major drop in top speed, along-line speed, drift, self-collision, turning or sideways tracking against the 4000 seed stops the run, and it restarts from the best checkpoint after the cause is fixed and recorded here.
+
+### 8.4 Iterations 4200-4400: the 7 m/s dips are a deploy problem, fixed at deploy (13 Nov 07:50)
+
+What the checks showed (unsaturated export, as in every earlier stage):
+
+| | 4000 seed | 4200 | 4300 | 4400 |
+|---|---|---|---|---|
+| Top speed (best command) | 4.87 | 4.96 | 5.01 | 4.79 |
+| Along-line 0 kg / 10 kg at a 7 m/s command | 5.06 / 4.98 | 3.11 / 4.70 | 2.31 / 4.90 | 3.83 / 4.64 |
+| Official drift | 15/15 | 15/15 | 15/15 | 15/15 |
+| Battery self-collision runs | 0 | - | - | 6 |
+| Turn self-collision runs / yaw 0.5-1-2 / sideways | 3 / 72-62-54 % / 82 % | - | - | 0 / 70-76-58 % / 79 % |
+
+Causes, measured in MuJoCo:
+
+1. **Rolling at 7 m/s.** Training commands at most min(1.2 cap, cap + 0.5) = 5.75-6.3 m/s; the official 7 m/s is out of its range, and what the policy does there changes from checkpoint to checkpoint (stages 3, 4, 5 and now 6 all showed it). Saturating the command at cap + 1.0 (6.25 here) gives 4.94-5.14 m/s on 4300 and 4.67-4.92 on 4400, all 5/5 drift.
+2. **Self-collision.** Every hit is the front lower calf on its own hip cylinder (`FR_calf_collision3 | FR_hip_collision`, mirrored FL), 0.1-1.5 mm deep, 0.2-0.3 s after a standing start to 5-7 m/s with the 10 kg payload forward (x +7 cm). The front knee folds to -2.86 rad, past its -2.80 stop, with the hip at +0.3 rad. In the robot model alone the pair never touches inside the joint limits (closest 12 mm), so only an over-stop fold reaches it. The seed folds to -2.84 and just misses. It is the launch: a step from 0 to 7 m/s. Training ramps 85 % of its command changes at 1-4 m/s^2 (75 % also leashed to 1 m/s ahead of the robot); 15 % jump.
+3. **Fix (deploy):** `DriftHold` ramps rises in forward command at `ax_max` from the measured wheel speed; falls pass at once. With 4 m/s^2 (3 tested too) the deepest front-knee fold is -1.85 to -1.97 rad at every payload corner and both time steps, 0 contacts; 4300's 100 m time drops 21.5 -> 20.4 s (the deep crouch was wasted), its battery passes 138/138 (0 self-collision, 2 rough-terrain ground touches as the seed), along-line 5.14 / 4.95-4.99 m/s. 4400 with the same form: 137/138 (one calf touch on 10 cm stairs at 1.5 m/s at the 0.005 s step, a different case), dash 4.70 m/s.
+
+Decision: no stop. Nothing within the trained range degraded, and the deployed form removes both dips. Not changed in training: the 15 % unramped steps stay (the policy still has to survive a sudden stick move). `analysis/drift_hold/f4{300,400}_{vx*,ax*}/` hold the runs. The same leaderboard question as `main`'s heading hold applies: the ramp and the saturation live inside `final.pt` and see only the command term.
+
+## 9. Stage 7 (launched 13 Nov 08:20 as `gait_v2g`): train the turning range
+
+### 9.1 What the turning test showed
+
+Share of the commanded yaw rate reached (`turn_probe.py`, 0 kg and 10 kg, official step; `*n` = runs with self-collision):
+
+| Command | 4000 seed | 4300 | 4400 | 4800 |
+|---|---|---|---|---|
+| spot turn 0.5 / 1 / 2 rad/s | 0.09 / 0.29 / 0.26 | 0.68 / 0.82 / 0.17 | 0.05 / 0.70 / 0.52 | 0.40 / 0.54 / 0.23 |
+| 1 m/s and 2 rad/s | 0.68 | 0.71 *1 | 0.72 | 0.36 *2 |
+| 2 m/s and 2 rad/s | 0.66 | 0.69 *2 | 0.62 | 0.46 |
+| 3 m/s and 2 rad/s | 0.56 *3 | 0.65 *2 | 0.46 | 0.41 *1 |
+| sideways 0.5 / 1 m/s | 0.92 / 0.73 | 0.77 / 0.61 | 0.87 / 0.70 | 0.87 / 0.66 |
+
+(4300 and 4800 in the deployed form, the others as exported by the checks; the forward ramp only changes how fast a forward command rises.)
+
+- **Moving turns at 0.5 rad/s are fine** (4800: 0.47 of 0.5 at 1 m/s, error 0.04, yaw-rate wobble 0.05 rad/s std).
+- **Above 0.5 rad/s the policy is untrained.** `twofold/cap_yaw` and `cap_y` were 0.5 in every gait_v2 run (all logs). The command ranges are the caps, so no lane ever asked for more; what happens at 1-2 rad/s and 1 m/s changes from checkpoint to checkpoint like the 7 m/s forward command did.
+- **Why the caps never grew:** the yaw gate passes at a mean error of max(0.30 x target, 0.15) rad/s. Spot turns (30 % of the yaw lane) reach 5-80 % of the command, so the band error stayed at 0.26. The sideways gate (0.16 against about 0.14) was held back mostly by the lateral pushes.
+
+### 9.2 Changes
+
+- `set_curriculum.py --cap-y 0.75 --cap-yaw 1.0` on `gait_v2f` `model_4300.pt` (clamped to the limits; weights, optimizer, iteration, terrain untouched).
+- `CurriculumCfg.yaw_gate_min_vx = 0.3`: the yaw gate counts only turns with at least 0.3 m/s forward command. Spot turns are still trained (`turn_in_place_frac` 0.3 unchanged); they just no longer decide the cap. The gate can now raise the yaw cap by 0.1 every two passing decisions up to 2.0.
+- Sideways gate unchanged; the cap starts at 0.75 (the official sweep has 0.5 and 1.0).
+- At speed the yaw cap stays limited by `yaw_lat_accel` (3 m/s^2 / v: 0.6 rad/s at 5 m/s), so forward-speed training is barely affected.
+
+Watch: forward top speed and along-line speed against 4300 (5.01 top; 5.14 / 4.99 deployed), turn self-collision (stage 2's problem was the thigh on the trunk pad while turning), and the yaw and sideways ratios at 1-2 rad/s.
+
+### 9.3 Result: reverted after 100 iterations (13 Nov 08:58)
+
+`gait_v2g` 4400 (100 iterations after the change), checks against its own 4300 baseline:
+
+- Turning: yaw reached at 1 rad/s rose (0.85), sideways at 0.5-1 m/s rose (0.93), but **self-collision in 15 of 56 turning runs** (5 at 4300), many for most of the 8 s run, plus 3 rough-terrain battery runs (2 falls on 10 cm stairs at 1.5 m/s).
+- `selfcol_probe` on the same commands: `FL_thigh_collision1/2 | trunk_front_left_collision` (mirrored FR), up to 79 mm deep with the 10 kg payload, front hip at -0.63 / +0.63 rad, thigh +0.7 to +1.0. 4300: no contact at all in these runs.
+- Forward: top speed 5.05 -> 4.75, along-line 0 kg 5.14 -> 4.75.
+
+This is the stage-2 failure (thigh on the trunk pad near 0.58 rad of hip abduction). The training penalty for self-collision is 6x weaker than it looks for this pair: in training the collision geoms are set `contype=1, conaffinity=0` (`dhav1w_constants.FULL_COLLISION`), so robot geoms do not collide with each other, and the thigh-trunk contact never happens or registers there. Stage 2 covered it with a proxy, `hip_range` (-5 per rad of hip past 0.45 rad), which holds while turns stay at 0.5 rad/s and not when the policy is asked for 1 rad/s.
+
+**Open question for the user (not acted on):** training the official turning range (1-2 rad/s, 1 m/s sideways) safely needs either (a) robot-robot contacts on in training (the evaluator has them), which changes the training collision setup in `dhav1w_constants.py` (a physics-side setting, so the user's call under rule 1), or (b) a stronger kinematic proxy (e.g. `hip_range` -20, soft 0.40) tested in a short run first. Until then the yaw and sideways caps stay at 0.5 and turning above 0.5 rad/s is whatever the policy does untrained (4300: 0.65-0.71 of 2 rad/s while moving, spot turns 0.17-0.82).
+
+### 9.4 Turning made safe at deploy: yaw command clamped at 0.75 rad/s (13 Nov 10:40)
+
+`gait_v2h` 4500-4800 (stage 6 settings): top speed 5.00 / 5.04 / 4.87 / 5.02, along-line at 4800 5.10 / 4.90 / worst 4.85 m/s, official drift 15/15 at every check, battery 150/150 with no self-collision. But the 4800 turning test had **2 falls** (10 kg, spot turn at +-2 rad/s: the robot rolled over) and self-collision in 5 runs; across stage-6 checkpoints turning self-collision ranges 0-10 of 56 runs, almost all at 1-2 rad/s, which training never commands (section 9.1).
+
+`DriftHold` got `wz_max` (yaw command clamped to +-wz_max inside the export). Turning test, 56 runs each:
+
+| | falls | self-collision runs | yaw reached 0.5 / 1 / 2 rad/s |
+|---|---|---|---|
+| `gait_v2h` 4800, no clamp | 2 | 5 | 0.81 / 0.71 / 0.41 |
+| same, `wz_max` 1.5 | 0 | 7 | 0.81 / 0.71 / 0.47 |
+| same, `wz_max` 1.0 | 0 | 2 | 0.81 / 0.71 / 0.36 |
+| same, `wz_max` 0.75 | **0** | **0** | 0.81 / 0.59 / 0.29 |
+| `gait_v2f` 4300, 0.75 | 0 | 0 | 0.90 / 0.63 / 0.32 |
+| `gait_v2f` 4800, 0.75 | 0 | 0 | 0.77 / 0.57 / 0.29 |
+| `gait_v2h` 4400, 0.75 | 0 | 0 | 0.72 / 0.60 / 0.30 |
+
+`wz_max=0.75` is now in `deploy_hold_extra`, so the checks measure it from the next checkpoint on (their yaw ratios at 1-2 rad/s will read lower than before; that is the clamp, not a regression). The trade: a 1-2 rad/s turn command is followed at about 0.6 rad/s instead of 0.7-1.4 rad/s with falls and self-collision. The battery's yaw test (+-0.5 rad/s at the top speed) and the drift tests are not affected. Raising this needs the turning range trained (open question in 9.3).
+
+### 9.5 Stopped (13 Nov, after iteration 8300)
+
+`gait_v2h` ran to `model_8300.pt`; the machine rebooted at about 16:39 and the user then stopped the run: the approach is not raising top speed. From 4300 to 5600 top speed stayed at 4.83-5.10 m/s (along-line 0 kg 4.88-5.15, 10 kg 4.67-4.90), with official drift 14-15/15 and, from 4800 on, battery 150/150 and turning 0 falls / 0 self-collision in the deployed form. The training cap never left 5.25 m/s. Best measured checkpoints: `gait_v2h` 5500 (top 5.10, along-line 5.15 / 4.90) and 4800 / 5200 / 5600 (full checks clean). Nothing restarts by itself.

@@ -22,6 +22,7 @@ import sys
 
 import numpy as np
 import torch
+import yaml
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PY = sys.executable
@@ -81,8 +82,11 @@ if bad:
 if any(k.startswith("rnn.") for k in sd):
     fail("checkpoint has rnn.* weights: this task uses the stock MLP actor")
 w = [v for k, v in sd.items() if k.endswith("weight") and v.dim() == 2]
-if not w or w[0].shape[1] != 360 or w[-1].shape[0] != 16:
-    fail(f"actor is not 360 -> 16: {[tuple(x.shape) for x in w]}")
+# README 8: the 60-d frame and the 16-d action are fixed, the history length is ours (deploy.yaml).
+_dep = os.path.join(run_dir, "params", f"deploy_model_{it}.yaml")
+_hist = int((yaml.safe_load(open(_dep)) or {}).get("history_size", 6)) if os.path.exists(_dep) else 6
+if not w or w[0].shape[1] != 60 * _hist or w[-1].shape[0] != 16:
+    fail(f"actor is not {60 * _hist} -> 16 ({_hist} frames per deploy.yaml): {[tuple(x.shape) for x in w]}")
 std = sd.get("distribution.std_param")
 if std is not None:
     legs, wheels = std[[i for i in range(16) if i % 4 != 3]].mean().item(), std[[3, 7, 11, 15]].mean().item()
@@ -92,9 +96,9 @@ if std is not None:
 if not os.path.exists(os.path.join(run_dir, "params", f"deploy_model_{it}.yaml")):
     fail("no pinned deploy yaml for this checkpoint")
 
-# hh/: the deployed form. gait_v2 policies read the heading error from the wheel slots
-# (--heading-obs); older ones get the PI heading hold on the command.
-for kind, extra in (("net", []), ("hh", ["--heading-obs" if GAIT.drift.heading_obs else "--heading-hold"])):
+# hh/: the deployed form. gait_v2 policies get DriftHold (heading error in the wheel slots, plus the
+# PI hold and the deploy-only extras the config names); older ones get the PI heading hold alone.
+for kind, extra in (("net", []), ("hh", ["--drift-hold"] if GAIT.drift.heading_obs else ["--heading-hold"])):
     out = os.path.join(out_dir, kind, "final.pt")
     os.makedirs(os.path.dirname(out), exist_ok=True)
     r = subprocess.run([PY, "scripts/export_final.py", ck, "--out", out, "--keep-deploy-range", *extra],
@@ -115,14 +119,14 @@ import sim2sim_mujoco_dhav1w as drv
 cfg = yaml.safe_load(open({os.path.join(run_dir, 'params', f'deploy_model_{it}.yaml')!r}))
 k1, p1, n1, h1 = drv._build_torch_policy({ck!r}, deploy_cfg=cfg)
 k2, p2, n2, h2 = drv._build_torch_policy({net!r}, deploy_cfg=cfg)
-x = torch.randn(8, 360)
+x = torch.randn(8, 60 * h1)
 with torch.no_grad():
     d = (p1.act_inference(x) - p2(x)).abs().max().item()
 print('EVALDIFF', d, n1, h1)
 """
     r = subprocess.run([PY, "-c", code], cwd=REPO, capture_output=True, text=True, env=ENV)
     m = re.search(r"EVALDIFF (\S+) (\d+) (\d+)", r.stdout)
-    if not m or float(m.group(1)) > 1e-5 or m.group(2) != "60" or m.group(3) != "6":
+    if not m or float(m.group(1)) > 1e-5 or m.group(2) != "60" or m.group(3) != str(_hist):
         fail("evaluator load mismatch: " + (r.stdout + r.stderr)[-400:])
     else:
         print(f"export net + hh, --check and evaluator load OK, model_{it}")

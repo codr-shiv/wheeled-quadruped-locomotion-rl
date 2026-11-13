@@ -12,6 +12,7 @@
 # rerunning the same command continues where it stopped.
 #
 # Environment: RUN (required), STAGES (required), NUM_ENVS (4096), SEED (1), PY (python on PATH),
+#   XT_ACTOR_HISTORY_LEN (actor frames, default 6; a resume must use the checkpoint's own length),
 # CHECKS=0 to train without the watcher, MAX_RETRIES (3) per stage.
 set -uo pipefail
 REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -74,7 +75,7 @@ for spec in $STAGES; do
     fi
     LOG="$LOGROOT/$RUN.stdout.log"
     [ -f "$LOG" ] && mv "$LOG" "$LOG.$(date +%Y%m%d_%H%M%S)"
-    echo "START $stage $target from $from $(date +%F_%T)" >> "$STATUS"
+    echo "START $stage $target from $from $(date +%F_%T) history ${XT_ACTOR_HISTORY_LEN:-6}" >> "$STATUS"
     echo "[gait] stage $stage: $from -> $target  (log $LOG)"
     "$PY" "${ARGS[@]}" > "$LOG" 2>&1
     echo "EXIT $stage code $? $(date +%F_%T)" >> "$STATUS"

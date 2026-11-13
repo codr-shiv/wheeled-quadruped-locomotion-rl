@@ -82,6 +82,11 @@ class CurriculumCfg:
     y_up_abs: float = 0.10
     yaw_up_rel: float = 0.30
     yaw_up_abs: float = 0.15
+    # Stage 7 (13 Nov) set this to 0.3 (spot turns out of the yaw gate) and raised the yaw / sideways
+    # caps to 1.0 / 0.75. Within 100 iterations the front thighs hit the trunk pads in 15 of 56
+    # turning runs (hip swung in to 0.63 rad; training physics does not register that contact) and
+    # top speed fell 5.05 -> 4.75. Reverted: 0.0 keeps every yaw command in the gate, as before.
+    yaw_gate_min_vx: float = 0.0
 
     # ---- Fold 2: command generator ----------------------------------------------------
     accel_x_range: tuple[float, float] = (1.0, 4.0)  # m/s^2 per segment (S-Cheetah)
@@ -373,7 +378,23 @@ class DriftCfg:
     heading_obs_max_rad: float = 0.6
     hh_kp: float = 2.0
     hh_ki: float = 0.5
+    hh_kd: float = 0.0  # on the measured heading rate; deploy wrapper only (the training loop has no D)
     hh_limit: float = 0.3  # rad/s
+    # Deploy-only parts of the local drift controller (rl/heading_hold.py: DriftHold), as KEY=VALUE
+    # pairs the export and the checks apply on top of the training settings: line following
+    # (``los_lookahead``, ``los_max``) and gyro-bias calibration while standing (``bias_tau``).
+    # Neither exists in training: the first shifts the heading target by at most los_max (2 deg,
+    # inside the trained heading-offset practice), the second only matters on a real gyro.
+    # 13 Nov MuJoCo test (GAIT_V2_LOG.md 7.2): with a +-0.5 deg/s gyro offset, 0/8 runs passed
+    # without calibration and 12/12 with it; I-term and line following added nothing at the
+    # official step and made side-payload offsets at 7 m/s worse, so they stay off.
+    # 13 Nov stage 6 (GAIT_V2_LOG.md 8.4): forward command saturated 1 m/s above the checkpoint's
+    # trained cap (far above it the policy rolls at 3 m/s) and rises ramped at 4 m/s^2 (a standing
+    # step to 7 m/s folded the front knees onto their stop: calf on hip, 6-7 battery runs).
+    # Yaw command clamped at 0.75 rad/s (trained range 0.5): uncapped, 2 rad/s spot turns flipped
+    # gait_v2h 4800 with a payload and 1-2 rad/s turns put the front thigh on the trunk pad
+    # (0-10 of 56 turning runs per checkpoint); at 0.75 four checkpoints had 0 falls, 0 contacts.
+    deploy_hold_extra: tuple[str, ...] = ("bias_tau=0.5", "vx_lead=1.0", "ax_max=4.0", "wz_max=0.75")
     hh_deadband: float = 0.1  # rad/s of driver yaw; above stick_noise so jitter keeps it on
     hh_min_speed: float = 0.3  # m/s commanded
     # Tight straight-line yaw term (PB 6.5 item 3): exp(-(wz_f - cmd_wz_f)^2 / sigma^2)
@@ -393,6 +414,9 @@ class DriftCfg:
     vel_drift_dead: float = 0.03  # m/s
     vel_drift_knee: float = 0.25
     vel_drift_max: float = 1.5
+    # Stage 5 (13 Nov) set the heading and position penalties to 0; by iteration 3800 official-step
+    # drift fell from 15/15 to 11/15 (4 m/s heading -3.8 to -6.3 deg, 7 m/s side payload 11-14 deg),
+    # so stage 6 restores both (GAIT_V2_LOG.md 8). The sideways-velocity term was never removed.
     w_world_heading_drift: float = -2.5  # heading off the line being held
     # Stage 2: knee 0.08 -> 0.02, max 0.8 -> 0.5. With the 4.6 deg knee a steady 3 deg error cost
     # 0.005 per second, so it was never removed and added up over a 50 s run at 2 m/s.

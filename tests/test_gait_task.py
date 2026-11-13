@@ -87,7 +87,7 @@ class ConfigTest(unittest.TestCase):
                      "world_pos_drift", "stance_contact_when_still", "ground_reaction_force_stalled",
                      "wheel_action_saturation"):
             self.assertIn(name, R)
-            self.assertLess(R[name].weight, 0.0)
+            self.assertLess(R[name].weight, 0.0)  # stage 6: drift penalties back (stage 5 drifted without them)
         self.assertEqual(R["wheel_action_saturation"].params["threshold"], 9.0)  # 45 rad/s / scale 5
         # Stage 2
         for name in ("load_lr_balance", "hip_range"):

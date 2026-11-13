@@ -19,13 +19,17 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 
-def reset_state(st: dict, cap_x: float, tf) -> dict:
-    """Return the two-fold state with a new forward cap; pure, so it is unit-tested."""
+def reset_state(st: dict, cap_x: float, tf, cap_y: float | None = None, cap_yaw: float | None = None) -> dict:
+    """Return the two-fold state with a new forward cap (and optionally sideways and yaw caps)."""
     from xterra_loco.mjlab.tasks.velocity.mdp.twofold_curriculum import rho_ceiling
 
     out = dict(st)
     out["cap_x"] = float(cap_x)
     out["rho"] = min(float(st.get("rho", 0.0)), rho_ceiling(tf, float(cap_x)))
+    if cap_y is not None:
+        out["cap_y"] = min(max(float(cap_y), tf.y_start), tf.y_limit)
+    if cap_yaw is not None:
+        out["cap_yaw"] = min(max(float(cap_yaw), tf.yaw_start), tf.yaw_limit)
     for k in ("streak_x", "streak_y", "streak_yaw"):
         out[k] = 0
     out["sums"] = {k: 0.0 for k in st.get("sums", {})}
@@ -38,6 +42,8 @@ def main() -> int:
     ap.add_argument("src")
     ap.add_argument("dst")
     ap.add_argument("--cap-x", type=float, required=True)
+    ap.add_argument("--cap-y", type=float, default=None, help="sideways cap [m/s] (default: unchanged)")
+    ap.add_argument("--cap-yaw", type=float, default=None, help="yaw cap [rad/s] (default: unchanged)")
     a = ap.parse_args()
     import torch
     from xterra_loco.mjlab.tasks.velocity.config.dhav1w.gait_cfg import GAIT
@@ -46,10 +52,11 @@ def main() -> int:
     st = ckpt["xt_curriculum"]["_xt_speed_twofold"]
     if not GAIT.curriculum.x_start <= a.cap_x <= GAIT.curriculum.x_limit:
         raise SystemExit(f"cap {a.cap_x} outside [{GAIT.curriculum.x_start}, {GAIT.curriculum.x_limit}]")
-    new = reset_state(st, a.cap_x, GAIT.curriculum)
+    new = reset_state(st, a.cap_x, GAIT.curriculum, a.cap_y, a.cap_yaw)
     ckpt["xt_curriculum"]["_xt_speed_twofold"] = new
     Path(a.dst).parent.mkdir(parents=True, exist_ok=True)
     torch.save(ckpt, a.dst)
+    print(f"cap_y {st['cap_y']:.2f} -> {new['cap_y']:.2f}, cap_yaw {st['cap_yaw']:.2f} -> {new['cap_yaw']:.2f}")
     print(f"cap_x {st['cap_x']:.2f} -> {new['cap_x']:.2f}, rho {st['rho']:.3f} -> {new['rho']:.3f}, gate statistics cleared -> {a.dst}")
     return 0
 

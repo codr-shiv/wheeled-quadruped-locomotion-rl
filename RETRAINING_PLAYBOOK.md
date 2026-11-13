@@ -22,8 +22,8 @@ Branches:
 ## 0. The rules that never change
 
 1. **Never edit the robot model** (`dhav1w.xml`, URDF, meshes) or any physical value: masses, inertias, motor limits and torque curves, PD gains (Kp 40, Kd 1 on legs), action scales (hip 0.125, thigh/calf 0.25, wheel 5.0 rad/s), joint limits, wheel speed limits. To fix a training problem, change rewards, curriculum, randomisation or network. Never the robot.
-2. **The actor takes 360 numbers and gives 16, in a fixed order.**
-   - Input: 6 frames × 60, term-major, oldest first: command 3, gyro 3, gravity 3, joint position 16 (wheels zeroed), joint velocity 16, last action 16, pose command 3.
+2. **The actor gives 16 numbers in a fixed order; it takes 60 per frame × the history length.** The 60-d frame and the term order are fixed; the history length is ours to tune (README section 8), 6 frames = 360 so far.
+   - Input: H frames × 60, term-major, oldest first: command 3, gyro 3, gravity 3, joint position 16 (wheels zeroed), joint velocity 16, last action 16, pose command 3.
    - Output: interleaved per leg FL, FR, RL, RR, each hip, thigh, calf, wheel.
    - A wrong order raises no error: the policy just behaves like noise.
 3. **Submission:** `submission/` holds `final.pt` (TorchScript), `final_weights.pt`, `deploy.yaml`, `agent.yaml` and `MODEL_CARD.md`, all from the same run. The network code that built the weights must be committed in the same commit.

@@ -518,6 +518,32 @@ class Stage3CapTest(unittest.TestCase):
         self.assertEqual(reset_state({**st, "rho": 0.5}, 4.75, GAIT.curriculum)["rho"], 0.5)  # never raised
 
 
+class Stage7TurnCapTest(unittest.TestCase):
+    """Stage 7: sideways and yaw caps can be set on a checkpoint; spot turns stay out of the yaw gate."""
+
+    def test_reset_sets_and_clamps_y_and_yaw_caps(self):
+        import sys
+        from pathlib import Path
+
+        sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
+        from set_curriculum import reset_state
+        from xterra_loco.mjlab.tasks.velocity.config.dhav1w.gait_cfg import GAIT
+
+        tf = GAIT.curriculum
+        st = {"cap_x": 5.25, "cap_y": 0.5, "cap_yaw": 0.5, "rho": 0.9375, "streak_x": 0, "streak_y": 0,
+              "streak_yaw": 0, "sums": {}, "eps_hi": 0.0, "falls_hi": 0.0}
+        new = reset_state(st, 5.25, tf, cap_y=0.75, cap_yaw=1.0)
+        self.assertEqual((new["cap_x"], new["cap_y"], new["cap_yaw"], new["rho"]), (5.25, 0.75, 1.0, 0.9375))
+        self.assertEqual(reset_state(st, 5.25, tf)["cap_yaw"], 0.5)  # unchanged by default
+        hi = reset_state(st, 5.25, tf, cap_y=9.0, cap_yaw=9.0)
+        self.assertEqual((hi["cap_y"], hi["cap_yaw"]), (tf.y_limit, tf.yaw_limit))
+
+    def test_spot_turn_threshold(self):
+        from xterra_loco.mjlab.tasks.velocity.config.dhav1w.gait_cfg import GAIT
+
+        self.assertEqual(GAIT.curriculum.yaw_gate_min_vx, 0.0)  # stage 7 reverted
+
+
 class Stage4CeilingTest(unittest.TestCase):
     """Stage 4: the forward cap may lead the speed measured in MuJoCo by one step at most."""
 

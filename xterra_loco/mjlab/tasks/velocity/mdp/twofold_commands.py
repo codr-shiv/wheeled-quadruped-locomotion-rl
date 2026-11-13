@@ -420,6 +420,9 @@ class TwoFoldVelocityCommand(XTerraVelocityCommand):
         tw = self.cmd[:, 2].abs()
         yaw_settled = (self.yaw_delay <= 0.0) & ((self.cmd[:, 2] - self._capped_yaw_target()).abs() < 1e-3)
         yaw_band = settled & moving & yaw_settled & (tw > max(0.75 * cap_yaw, 0.3))
+        # Stage 7: spot turns stay out of the gate (they are still trained). The gait_v2 policy turns
+        # on the spot at 5-80 % of the command, so with them in the band the yaw cap never left 0.5.
+        yaw_band = yaw_band & (self.cmd[:, 0].abs() >= float(getattr(tf, "yaw_gate_min_vx", 0.0)))
         acc("yaw_err", yaw_band, (self.cmd[:, 2] - w).abs())
         acc("yaw_tgt", yaw_band, tw)
         acc("yaw_cnt", yaw_band, torch.ones_like(tx))

@@ -7,7 +7,11 @@ Start with `CONTEXT.md`: it is the hand-over from earlier work (rules, user pref
 ## Non-negotiable rules
 
 1. Never change the URDF/MJCF files or any physical constraint: masses, inertias, actuator limits and torque curves, PD gains, action scales, joint limits, wheel speed limits.
-2. The actor takes 360-d (6 × 60-d frames, term-major, oldest first) and outputs 16-d (per leg FL, FR, RL, RR: hip, thigh, calf, wheel). Never change the dimensions or their order. A wrong order raises no error; the policy just behaves like noise.
+2. Actor contract (README section 8, `scripts/sim2sim_mujoco_dhav1w.py`):
+   - **Output is fixed:** 16-d, per leg FL, FR, RL, RR: hip, thigh, calf, wheel.
+   - **Per-frame terms are fixed:** the evaluator accepts only the 60-d frame (command 3, gyro 3 ×0.25, gravity 3, joint position 16 with wheels zeroed, joint velocity 16 ×0.05, last action 16, pose command 3) and raises an error on any other term list. A new input (an estimate, an extra sensor channel) can only be computed inside the TorchScript `final.pt` from these terms, or carried in existing slots.
+   - **History length is ours to tune** (README: "Change the history length if you want; do not change the ordering"). Input width = 60 × `history_size` (currently 6, so 360). The evaluator reads the width from `deploy.yaml`; a different length is an architecture change and needs a new run, its own export and the code committed with the weights.
+   - **Layout is fixed:** term-major, each term's frames contiguous, oldest first. A wrong order raises no error; the policy just behaves like noise.
 3. The policy is blind: the actor sees only what the real robot measures (joint encoders, IMU). Privileged terms go to the critic only.
 4. Submissions follow `README.md` section 1 exactly: `submission/` holds `final.pt` (TorchScript), `final_weights.pt`, `deploy.yaml`, `agent.yaml`, `MODEL_CARD.md`, all from one run, and the architecture code is committed in the same commit as its weights.
 5. Git (`AGENTS.md`): commit only when asked; never push unless the user explicitly asks; identity `team-8914`; technical branch names; private repository only; no personal names or identifiers anywhere.
@@ -31,7 +35,7 @@ PYTHONPATH=. $PY -m unittest tests.test_heading_hold.<TestClass>.<test_method>  
 ```
 
 - Run 23 task: `xTerra-Mjlab-Velocity-HighSpeed-Dhav1w-TwoFold-Gait`, every value in `config/dhav1w/gait_cfg.py`. Train it with `RUN=<name> STAGES="A:1000 B:5000" PY=$PY scripts/train_gait.sh` (resumable; rerun the same command after a crash; status in `analysis/checks/<run>/train.status`; checks run alongside and report to `analysis/checks/<run>/report.md`). Logs go to `logs/him_rsl_rl/mjlab/dhav1w/gait/`. Training runs on this PC.
-- gait_v2 (see `GAIT_V2_LOG.md`): the actor reads an IMU heading error from the four wheel-angle slots of its joint-position term (still 360-d). Only the wrapped export fills them: `$PY scripts/export_final.py <ckpt> --heading-obs --lin-vel-x-max <m/s>`; the checks measure that export (`analysis/checks/<run>/<N>/hh/`).
+- gait_v2 (see `GAIT_V2_LOG.md`): the actor reads an IMU heading error from the four wheel-angle slots of its joint-position term (frame width unchanged). Only the wrapped export fills them: `$PY scripts/export_final.py <ckpt> --heading-obs --lin-vel-x-max <m/s>`; the checks measure that export (`analysis/checks/<run>/<N>/hh/`).
 - Resume a run with `--resume` (keeps optimizer, iteration and curriculum); `--warm_start <ckpt>` copies weights only. The last checkpoint of a run is N−1, so use `MAX_ITER=N+1` to get `model_N.pt`.
 - Runs land in `logs/him_rsl_rl/<experiment>/<run>/` with `params/deploy.yaml`; `logs/` and `analysis/` are git-ignored and shared by all branches in this folder.
 - GPU is one 16 GB RTX A4000: `NUM_ENVS=4096`.

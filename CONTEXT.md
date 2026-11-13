@@ -44,8 +44,8 @@ The user's end goal is **speed**, with robustness that does not cost speed.
 ## 3. Hard rules (never break)
 
 1. **Never change** the robot model (MJCF/URDF/meshes) or any physical value: masses, inertias, motor limits and torque curves, PD gains, action scales, joint limits, wheel limits.
-2. **Actor is 360 in, 16 out, fixed order.**
-   - Input: 6 frames × 60, term-major, oldest first: command 3, gyro 3 (scaled 0.25), gravity 3, joint position 16 (wheels zeroed), joint velocity 16 (scaled 0.05), last action 16, pose command 3.
+2. **Actor: 16 out in fixed order; input 60 × history frames, term-major.** The 60-d frame terms and their order are fixed (the evaluator rejects any other term list); the number of frames is ours to tune (README section 8), currently 6 = 360.
+   - Input: H frames × 60, term-major, oldest first: command 3, gyro 3 (scaled 0.25), gravity 3, joint position 16 (wheels zeroed), joint velocity 16 (scaled 0.05), last action 16, pose command 3.
    - Output: per leg FL, FR, RL, RR: hip, thigh, calf, wheel.
    - A wrong order raises no error; the policy just acts like noise.
 3. **Submission** = `submission/final.pt` (TorchScript), `final_weights.pt`, `deploy.yaml`, `agent.yaml`, `MODEL_CARD.md`, all from one run. Commit architecture code in the same commit as its weights.
