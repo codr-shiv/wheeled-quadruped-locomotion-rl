@@ -53,6 +53,15 @@ import _ps_dr as pdr  # noqa: E402
 
 G = 9.81
 SPEED_BINS = [0.0, 0.5, 1.0, 1.5, 2.0, 2.5, 3.0, 3.5, 4.0, 4.5, 5.0, 5.5, 6.0, 6.5, 7.0]
+LIMB_NAMES = ["FL", "FR", "RL", "RR"]
+MOTOR_NAMES = ["hip", "thigh", "calf", "wheel"]
+# Rated peak torque limits [N.m] in policy joint order: FL(40,40,80,14), FR(40,40,80,14), RL(40,40,80,14), RR(40,40,80,14)
+TAU_LIMITS = np.array([
+    40.0, 40.0, 80.0, 14.0,
+    40.0, 40.0, 80.0, 14.0,
+    40.0, 40.0, 80.0, 14.0,
+    40.0, 40.0, 80.0, 14.0,
+], dtype=np.float32)
 
 
 # --------------------------------------------------------------------------- #
@@ -176,6 +185,7 @@ def run_single_iteration(
     ss_wheel_w: list[float] = []
     ss_leg_tau: list[float] = []
     ss_stance_err: list[float] = []
+    ss_motor_tau: list[np.ndarray] = []
 
     ss_start_pos: np.ndarray | None = None
     ss_start_yaw: float | None = None
@@ -338,6 +348,7 @@ def run_single_iteration(
             ss_wheel_w.append(float(np.mean(np.abs(_dq[drv.WHEEL_COLUMN_IDX]))))
             ss_leg_tau.append(float(np.mean(np.abs(data.qfrc_actuator[dof_idx[leg_cols]]))))
             ss_stance_err.append(float(np.sqrt(np.mean((_q[leg_cols] - bundle.default_joint_pos[leg_cols]) ** 2))))
+            ss_motor_tau.append((np.abs(tau_app.astype(np.float32)) / TAU_LIMITS) * 100.0)
 
     fell = bool(fell_tilt or fell_trunk)
     vx_arr = np.asarray(ss_vx, dtype=np.float64)
@@ -397,6 +408,21 @@ def run_single_iteration(
     any_self_col = bool(self_col_steps > 0)
     passed = (not fell) and (not any_self_col)
 
+    if ss_motor_tau:
+        tau_mat = np.asarray(ss_motor_tau, dtype=np.float32)
+        motor_mean_pct = np.mean(tau_mat, axis=0)
+        motor_peak_pct = np.max(tau_mat, axis=0)
+    else:
+        motor_mean_pct = np.zeros(16, dtype=np.float32)
+        motor_peak_pct = np.zeros(16, dtype=np.float32)
+
+    motor_fields = {}
+    for l_idx, l_name in enumerate(LIMB_NAMES):
+        for m_idx, m_name in enumerate(MOTOR_NAMES):
+            k = l_idx * 4 + m_idx
+            motor_fields[f"{l_name}_{m_name}_mean_pct"] = float(motor_mean_pct[k])
+            motor_fields[f"{l_name}_{m_name}_peak_pct"] = float(motor_peak_pct[k])
+
     return {
         "iter_id": case["iter_id"],
         "terrain": case["terrain"],
@@ -434,6 +460,7 @@ def run_single_iteration(
         "stance_err_rms": float(np.mean(ss_stance_err)) if ss_stance_err else float("nan"),
         "robot_mass_kg": robot_mass,
         "extreme_corner_load": is_extreme_corner,
+        **motor_fields,
         **asdict(dr),
     }
 
@@ -555,6 +582,10 @@ def summarize_by_key(rows: list[dict], group_key: str, order: list) -> list[dict
             "abs_path_drift_deg": _nanmean([r["abs_path_drift_deg"] for r in straight]),
             "abs_path_drift_deg_corner": _nanmean([r["abs_path_drift_deg"] for r in corner]),
             "cot_mean": _nanmean([r["cot"] for r in sub]),
+            **{
+                f"{l}_{m}_mean_pct": _nanmean([r[f"{l}_{m}_mean_pct"] for r in sub if f"{l}_{m}_mean_pct" in r])
+                for l in LIMB_NAMES for m in MOTOR_NAMES
+            },
         })
     return out
 
@@ -619,6 +650,116 @@ def make_summary_plot(rows: list[dict], by_speed: list[dict], out_path: Path, ti
     fig.suptitle(title, fontsize=12, fontweight="bold")
     fig.tight_layout()
     fig.savefig(out_path, dpi=140)
+    plt.close(fig)
+
+
+def make_motor_utilization_plot(rows: list[dict], by_speed: list[dict], out_path: Path, title: str) -> None:
+    """Generate a 4-subplot figure (one per limb: FL, FR, RL, RR) showing % motor torque utilization vs speed."""
+    import matplotlib.pyplot as plt
+
+    fig, axs = plt.subplots(2, 2, figsize=(14.0, 10.5))
+
+    limb_info = [
+        ("FL", "Front-Left Limb (FL)", axs[0, 0]),
+        ("FR", "Front-Right Limb (FR)", axs[0, 1]),
+        ("RL", "Rear-Left Limb (RL)", axs[1, 0]),
+        ("RR", "Rear-Right Limb (RR)", axs[1, 1]),
+    ]
+    motor_specs = [
+        ("hip", "Hip (Abduct 40 N·m)", "#1f77b4", "o-"),
+        ("thigh", "Thigh (Pitch 40 N·m)", "#2ca02c", "s-"),
+        ("calf", "Calf (Knee 80 N·m)", "#ff7f0e", "^-"),
+        ("wheel", "Wheel (Drive 14 N·m)", "#d62728", "D-"),
+    ]
+
+    speeds = [b["cmd_vx"] for b in by_speed]
+
+    for limb_key, limb_title, ax in limb_info:
+        for m_key, m_label, color, style in motor_specs:
+            means = []
+            peaks = []
+            for b in by_speed:
+                sub = [r for r in rows if r["cmd_vx"] == b["cmd_vx"]]
+                m_vals = [r[f"{limb_key}_{m_key}_mean_pct"] for r in sub if f"{limb_key}_{m_key}_mean_pct" in r]
+                p_vals = [r[f"{limb_key}_{m_key}_peak_pct"] for r in sub if f"{limb_key}_{m_key}_peak_pct" in r]
+                means.append(_nanmean(m_vals))
+                peaks.append(_nanmean(p_vals))
+
+            all_m = [r[f"{limb_key}_{m_key}_mean_pct"] for r in rows if f"{limb_key}_{m_key}_mean_pct" in r]
+            all_p = [r[f"{limb_key}_{m_key}_peak_pct"] for r in rows if f"{limb_key}_{m_key}_peak_pct" in r]
+            avg_val = np.nanmean(all_m) if all_m else 0.0
+            pk_val = np.nanmax(all_p) if all_p else 0.0
+            leg_label = f"{m_label} (avg {avg_val:.1f}%, pk {pk_val:.1f}%)"
+
+            ax.plot(speeds, means, style, color=color, label=leg_label, linewidth=2.2, markersize=5)
+            ax.plot(speeds, peaks, "--", color=color, alpha=0.35, linewidth=1.2)
+            ax.fill_between(speeds, means, peaks, color=color, alpha=0.08)
+
+        ax.axhline(100.0, color="darkred", linestyle=":", linewidth=1.5, alpha=0.75, label="100% Rated Limit")
+        ax.set_title(limb_title, fontsize=12, fontweight="bold", pad=8)
+        ax.set_xlabel("Commanded Speed vx [m/s]", fontsize=10)
+        ax.set_ylabel("Motor Effort Utilized (% of Rated Limit)", fontsize=10)
+        ax.set_xlim(-0.2, 7.2)
+        ax.set_ylim(0, 115)
+        ax.grid(True, linestyle="--", alpha=0.5)
+        ax.legend(fontsize=8, loc="upper left", framealpha=0.92)
+
+    fig.suptitle(title, fontsize=13, fontweight="bold", y=0.99)
+    fig.tight_layout(rect=[0, 0.02, 1, 0.97])
+    fig.savefig(out_path, dpi=160)
+    plt.close(fig)
+
+
+def make_motor_utilization_bars(rows: list[dict], out_path: Path, title: str) -> None:
+    """Generate a 4-subplot grouped bar chart (one per limb: FL, FR, RL, RR) showing Mean & Peak % utilization."""
+    import matplotlib.pyplot as plt
+
+    fig, axs = plt.subplots(2, 2, figsize=(13.0, 9.5))
+
+    limb_info = [
+        ("FL", "Front-Left Limb (FL)", axs[0, 0]),
+        ("FR", "Front-Right Limb (FR)", axs[0, 1]),
+        ("RL", "Rear-Left Limb (RL)", axs[1, 0]),
+        ("RR", "Rear-Right Limb (RR)", axs[1, 1]),
+    ]
+    motor_names = ["hip", "thigh", "calf", "wheel"]
+    labels = ["Hip (40 N·m)", "Thigh (40 N·m)", "Calf (80 N·m)", "Wheel (14 N·m)"]
+    x = np.arange(len(motor_names))
+    width = 0.35
+
+    for limb_key, limb_title, ax in limb_info:
+        means = []
+        peaks = []
+        for m_key in motor_names:
+            m_vals = [r[f"{limb_key}_{m_key}_mean_pct"] for r in rows if f"{limb_key}_{m_key}_mean_pct" in r]
+            p_vals = [r[f"{limb_key}_{m_key}_peak_pct"] for r in rows if f"{limb_key}_{m_key}_peak_pct" in r]
+            means.append(_nanmean(m_vals))
+            peaks.append(_nanmean(p_vals))
+
+        b1 = ax.bar(x - width / 2, means, width, label="Mean Utilization %", color="#1f77b4", alpha=0.85, edgecolor="black", linewidth=0.8)
+        b2 = ax.bar(x + width / 2, peaks, width, label="Peak Utilization %", color="#ff7f0e", alpha=0.85, edgecolor="black", linewidth=0.8)
+
+        for bar in b1:
+            h = bar.get_height()
+            ax.annotate(f"{h:.1f}%", xy=(bar.get_x() + bar.get_width() / 2, h),
+                        xytext=(0, 3), textcoords="offset points", ha="center", va="bottom", fontsize=8, fontweight="bold")
+        for bar in b2:
+            h = bar.get_height()
+            ax.annotate(f"{h:.1f}%", xy=(bar.get_x() + bar.get_width() / 2, h),
+                        xytext=(0, 3), textcoords="offset points", ha="center", va="bottom", fontsize=8)
+
+        ax.axhline(100.0, color="darkred", linestyle=":", linewidth=1.5, alpha=0.7, label="100% Limit")
+        ax.set_title(limb_title, fontsize=12, fontweight="bold", pad=8)
+        ax.set_ylabel("Torque Utilized (% of Rated Limit)", fontsize=10)
+        ax.set_xticks(x)
+        ax.set_xticklabels(labels, fontsize=9)
+        ax.set_ylim(0, 115)
+        ax.grid(True, axis="y", linestyle="--", alpha=0.5)
+        ax.legend(fontsize=8, loc="upper right")
+
+    fig.suptitle(title, fontsize=13, fontweight="bold", y=0.99)
+    fig.tight_layout(rect=[0, 0.02, 1, 0.97])
+    fig.savefig(out_path, dpi=160)
     plt.close(fig)
 
 
@@ -767,6 +908,18 @@ def main() -> None:
         "zero_cmd_stance_err_rms": _nanmean([r["stance_err_rms"] for r in zero_runs]),
         "elapsed_s": time.perf_counter() - t0,
     }
+    motor_summary = {}
+    for l_key in LIMB_NAMES:
+        motor_summary[l_key] = {}
+        for m_key in MOTOR_NAMES:
+            col_m = f"{l_key}_{m_key}_mean_pct"
+            col_p = f"{l_key}_{m_key}_peak_pct"
+            motor_summary[l_key][m_key] = {
+                "mean_pct": _nanmean([r[col_m] for r in rows if col_m in r]),
+                "peak_pct": max((r[col_p] for r in rows if col_p in r), default=0.0),
+            }
+    scorecard["motor_utilization_summary"] = motor_summary
+
     (out_dir / "report.json").write_text(json.dumps(scorecard, indent=2))
 
     make_summary_plot(
@@ -774,6 +927,17 @@ def main() -> None:
         by_speed,
         out_dir / "ps_extreme_200.png",
         f"DHAV-1W 200-Iter Extreme PS DR Eval — {bundle.policy_path.name}",
+    )
+    make_motor_utilization_plot(
+        rows,
+        by_speed,
+        out_dir / "motor_utilization_per_limb.png",
+        f"DHAV-1W Motor Utilization (% of Rated Limit) vs Speed — {bundle.policy_path.name}",
+    )
+    make_motor_utilization_bars(
+        rows,
+        out_dir / "motor_utilization_bars.png",
+        f"DHAV-1W 200-Iter Overall Motor Torque Utilization per Limb — {bundle.policy_path.name}",
     )
 
     print("\n" + "=" * 78)
@@ -809,11 +973,30 @@ def main() -> None:
             f"{bt['vx_mean']:7.2f} | {bt['max_tilt_deg_mean']:8.1f} | {bt['cot_mean']:5.3f}"
         )
     print("=" * 78)
+    print("\n" + "=" * 84)
+    print("  MOTOR TORQUE UTILIZATION (% OF RATED LIMIT) ACROSS 200 ITERATIONS")
+    print("=" * 84)
+    print("  Limb | Motor Joint     | Rated Tau | 200-Run Mean % | 200-Run Peak % | At 7.0 m/s Mean %")
+    print("  -----|-----------------|-----------|----------------|----------------|------------------")
+    sub7 = [r for r in rows if r["cmd_vx"] == 7.0]
+    for l_key, l_name in [("FL", "Front-Left"), ("FR", "Front-Right"), ("RL", "Rear-Left"), ("RR", "Rear-Right")]:
+        for m_key, m_name, t_lim in [("hip", "Hip (Abduction)", 40), ("thigh", "Thigh (Pitch)", 40), ("calf", "Calf (Knee)", 80), ("wheel", "Wheel (Drive)", 14)]:
+            col_m = f"{l_key}_{m_key}_mean_pct"
+            col_p = f"{l_key}_{m_key}_peak_pct"
+            mean_v = _nanmean([r[col_m] for r in rows if col_m in r])
+            peak_v = max([r[col_p] for r in rows if col_p in r], default=0.0)
+            at7_v = _nanmean([r[col_m] for r in sub7 if col_m in r])
+            print(f"   {l_key}  | {m_name:15s} | {t_lim:4d} N·m  | {mean_v:13.1f}% | {peak_v:13.1f}% | {at7_v:15.1f}%")
+        if l_key != "RR":
+            print("  -----|-----------------|-----------|----------------|----------------|------------------")
+    print("=" * 84)
     print(f"  Saved: {out_dir / 'runs.csv'}")
     print(f"         {out_dir / 'summary_by_speed.csv'}")
     print(f"         {out_dir / 'summary_by_terrain.csv'}")
     print(f"         {out_dir / 'report.json'}")
     print(f"         {out_dir / 'ps_extreme_200.png'}")
+    print(f"         {out_dir / 'motor_utilization_per_limb.png'}")
+    print(f"         {out_dir / 'motor_utilization_bars.png'}")
 
 
 if __name__ == "__main__":

@@ -106,31 +106,37 @@ class _TerminalKeyReader:
             if ch == "\x1b":
                 # Consume ANSI escape sequence if arrow key
                 seq = ch
-                for _ in range(2):
-                    if select.select([sys.stdin], [], [], 0.002)[0]:
+                for _ in range(3):
+                    if select.select([sys.stdin], [], [], 0.015)[0]:
                         seq += os.read(self._fd, 1).decode("latin-1", errors="ignore")
-                if seq == "\x1b[A":
+                if seq in ("\x1b[A", "\x1bOA"):
                     keys.append("UP")
-                elif seq == "\x1b[B":
+                elif seq in ("\x1b[B", "\x1bOB"):
                     keys.append("DOWN")
-                elif seq == "\x1b[C":
+                elif seq in ("\x1b[C", "\x1bOC"):
                     keys.append("RIGHT")
-                elif seq == "\x1b[D":
+                elif seq in ("\x1b[D", "\x1bOD"):
                     keys.append("LEFT")
+            elif ch in ("\x7f", "\x08"):
+                keys.append("BACKSPACE")
+            elif ch == " ":
+                keys.append("SPACE")
             elif ch:
                 keys.append(ch.upper())
         return keys
 
 
 def _map_glfw_keycode(keycode: int) -> str | None:
-    if keycode == 265:
+    if keycode in (265, 328):  # GLFW_KEY_UP, GLFW_KEY_KP_8
         return "UP"
-    if keycode == 264:
+    if keycode in (264, 322):  # GLFW_KEY_DOWN, GLFW_KEY_KP_2
         return "DOWN"
-    if keycode == 262:
-        return "RIGHT"
-    if keycode == 263:
+    if keycode in (263, 324):  # GLFW_KEY_LEFT, GLFW_KEY_KP_4
         return "LEFT"
+    if keycode in (262, 326):  # GLFW_KEY_RIGHT, GLFW_KEY_KP_6
+        return "RIGHT"
+    if keycode in (32, 259, 325):  # SPACE, BACKSPACE, GLFW_KEY_KP_5
+        return "SPACE"
     if 32 <= keycode <= 126:
         return chr(keycode).upper()
     return None
@@ -364,6 +370,12 @@ def main() -> None:
                          "re-anchors; C re-anchors the hold with the drift reference.")
     ap.add_argument("--heading-gain", type=float, default=2.0,
                     help="HeadingHold stiffness [1/s] when --heading-hold is enabled (default: 2.0).")
+    ap.add_argument("--speed-step", type=float, default=0.5,
+                    help="Speed step increment [m/s] for UP/DOWN arrow keys (default: 0.5 m/s).")
+    ap.add_argument("--yaw-step", type=float, default=0.25,
+                    help="Yaw rate step increment [rad/s] for LEFT/RIGHT arrow keys (default: 0.25 rad/s).")
+    ap.add_argument("--endless-obstacles", action=argparse.BooleanOptionalAction, default=True,
+                    help="Continuously stream/recycle obstacles ahead of the robot so they continue forever (default: True).")
     ap.add_argument("--end-on-fall", action=argparse.BooleanOptionalAction, default=True,
                     help="End the simulation automatically when the body falls (default: True; --no-end-on-fall to stay open).")
     ap.add_argument("--no-hud", action="store_true", help="Hide MuJoCo HUD overlay text.")
@@ -398,6 +410,27 @@ def main() -> None:
     bjid = mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_JOINT, "floating_base")
     trunk_gid = mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_GEOM, "trunk_collision")
     self_probe = SelfContactProbe(model)
+
+    # Collect obstacle geoms for endless streaming
+    recycle_geom_ids = [
+        i for i in range(model.ngeom)
+        if model.geom(i).name and any(
+            model.geom(i).name.startswith(pfx)
+            for pfx in ("tr_obs_", "tr_step_", "tr_bump_", "g_obs_")
+        )
+    ]
+    initial_obs_pos: dict[int, np.ndarray] = {
+        gid: np.array(model.geom_pos[gid], copy=True) for gid in recycle_geom_ids
+    }
+    if recycle_geom_ids:
+        max_obs_x = float(max(model.geom_pos[gid][0] for gid in recycle_geom_ids))
+        min_obs_x = float(min(model.geom_pos[gid][0] for gid in recycle_geom_ids))
+    else:
+        max_obs_x = 0.0
+        min_obs_x = 0.0
+    endless_active = bool(args.endless_obstacles) and bool(recycle_geom_ids)
+    if endless_active:
+        print(f"[TERRAIN] Endless Obstacles ON: {len(recycle_geom_ids)} geoms actively streaming ahead of robot")
 
     # Initial DR sample + explicit user payload override
     dr_params = pdr.sample_dr_params(rng, mode=args.dr)
@@ -490,30 +523,27 @@ def main() -> None:
     print(f"  Motor scale : kp={dr_params.kp_scale:.2f}x  kd={dr_params.kd_scale:.2f}x  eff={dr_params.effort_scale:.2f}x  delay={dr_params.physics_delay_steps} substeps")
     print("-" * 72)
     print("  CONTROLS (works in MuJoCo window OR terminal):")
-    print("    W/S or Up/Down : vx ±0.5 m/s (-2..7)  | A/D or Left/Right : vy ±0.25")
-    print("    Q/E            : yaw wz ±0.25 rad/s  | X / Z             : ZERO STOP")
-    print("    T              : cycle vx 0..7 m/s   | R                 : reset robot")
-    print("    P / O          : 250 N x 0.1s shove (+Y / -Y)")
-    print("    L              : cycle payload & extreme corners (±7, ±7, +14 cm)")
-    print("    K              : re-randomize ALL DR | V                 : toggle auto-DR")
-    print("    C              : zero drift anchor   | U / J / N         : crouch height +/-/reset")
+    print("    Arrows UP / DOWN : speed ±0.5 m/s (-2..7 m/s)  | W / S       : forward / reverse")
+    print("    Arrows LEFT / RT : steer yaw ±0.25 rad/s       | Q / E       : yaw turn left / right")
+    print("    Space / X / Z    : ZERO STOP (instant brake)   | A / D       : strafe left / right")
+    print("    0 .. 7 keys      : set speed directly (0..7)   | C           : zero yaw & re-anchor hold")
+    print("    T                : cycle speed 0..7 m/s        | R           : reset robot to standing")
+    print("    P / O            : 250 N x 0.1s shove (+Y/-Y)  | L           : cycle payload corners")
+    print("    K                : re-sample all DR            | V           : toggle auto-DR")
+    print("    U / J / N        : crouch height +/-/reset")
     print("=" * 72 + "\n")
 
     from mujoco import viewer as _mj_viewer
     viewer = _mj_viewer.launch_passive(
         model, data, key_callback=_viewer_key_cb, show_right_ui=False
     )
-    # Lock tracking camera onto robot
-    cam_id = mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_CAMERA, "tracking")
-    if cam_id >= 0:
-        viewer.cam.type = mujoco.mjtCamera.mjCAMERA_FIXED
-        viewer.cam.fixedcamid = cam_id
-    else:
-        viewer.cam.type = mujoco.mjtCamera.mjCAMERA_TRACKING
-        viewer.cam.trackbodyid = base_id
-        viewer.cam.distance = 2.6
-        viewer.cam.elevation = -20.0
-        viewer.cam.azimuth = 120.0
+    # Smooth third-person chase camera (prevents near-plane clipping through robot body)
+    model.vis.map.znear = 0.002
+    viewer.cam.type = mujoco.mjtCamera.mjCAMERA_TRACKING
+    viewer.cam.trackbodyid = base_id
+    viewer.cam.distance = 3.2
+    viewer.cam.elevation = -18.0
+    viewer.cam.azimuth = 135.0
 
     step = 0
     ps = 0
@@ -541,9 +571,16 @@ def main() -> None:
         nonlocal max_tilt_deg, self_cols, ps, step, last_print_t
         nonlocal wall_start, sim_anchor, last_sim_time, next_auto_dr_t
         nonlocal drift_anchor_xy, drift_anchor_yaw, prev_was_turning, prev_was_stopped
+        nonlocal max_obs_x, min_obs_x
         if reset_sim:
             with viewer.lock():
                 reset_robot()
+                if initial_obs_pos:
+                    for gid, orig_pos in initial_obs_pos.items():
+                        model.geom_pos[gid] = orig_pos.copy()
+            if initial_obs_pos:
+                max_obs_x = float(max(orig_pos[0] for orig_pos in initial_obs_pos.values()))
+                min_obs_x = float(min(orig_pos[0] for orig_pos in initial_obs_pos.values()))
         stages_active = False
         stage_idx = 0
         stage_end_t = 0.0
@@ -592,30 +629,34 @@ def main() -> None:
         nonlocal auto_dr, max_tilt_deg, self_cols, show_hud
         nonlocal drift_anchor_xy, drift_anchor_yaw, prev_was_turning, prev_was_stopped
         nonlocal stages_active
-        if k in ("W", "UP", "S", "DOWN", "A", "LEFT", "D", "RIGHT", "Q", "E", "X", "Z", "T", "0", "6", "7"):
+        driving_keys = (
+            "UP", "DOWN", "LEFT", "RIGHT", "W", "S", "A", "D", "Q", "E",
+            "X", "Z", "SPACE", "BACKSPACE", "T", "0", "1", "2", "3", "4", "5", "6", "7",
+        )
+        if k in driving_keys:
             if stages_active:
                 stages_active = False
-                print("\n[STAGES] Manual keyboard override -> auto stages stopped.")
-        if k in ("W", "UP"):
-            cmd_vel[0] = float(np.clip(cmd_vel[0] + 0.5, -2.0, 7.0))
-        elif k in ("S", "DOWN"):
-            cmd_vel[0] = float(np.clip(cmd_vel[0] - 0.5, -2.0, 7.0))
-        elif k in ("A", "LEFT"):
+                print(f"\n[KEYBOARD] Manual override '{k}' -> auto stages cancelled.")
+        if k in ("UP", "W"):
+            cmd_vel[0] = float(np.clip(cmd_vel[0] + args.speed_step, -2.0, 7.0))
+        elif k in ("DOWN", "S"):
+            cmd_vel[0] = float(np.clip(cmd_vel[0] - args.speed_step, -2.0, 7.0))
+        elif k in ("LEFT", "Q"):
+            cmd_vel[2] = float(np.clip(cmd_vel[2] + args.yaw_step, -2.0, 2.0))
+        elif k in ("RIGHT", "E"):
+            cmd_vel[2] = float(np.clip(cmd_vel[2] - args.yaw_step, -2.0, 2.0))
+        elif k == "A":
             cmd_vel[1] = float(np.clip(cmd_vel[1] + 0.25, -1.5, 1.5))
-        elif k in ("D", "RIGHT"):
+        elif k == "D":
             cmd_vel[1] = float(np.clip(cmd_vel[1] - 0.25, -1.5, 1.5))
-        elif k == "Q":
-            cmd_vel[2] = float(np.clip(cmd_vel[2] + 0.25, -2.0, 2.0))
-        elif k == "E":
-            cmd_vel[2] = float(np.clip(cmd_vel[2] - 0.25, -2.0, 2.0))
-        elif k in ("X", "Z"):
+        elif k in ("X", "Z", "SPACE", "BACKSPACE", " "):
             cmd_vel[:] = 0.0
         elif k == "T":
             preset_idx = (preset_idx + 1) % len(SPEED_PRESETS)
             cmd_vel[0] = float(SPEED_PRESETS[preset_idx])
             cmd_vel[1] = 0.0
             cmd_vel[2] = 0.0
-        elif k in ("0", "6", "7"):
+        elif k in ("0", "1", "2", "3", "4", "5", "6", "7"):
             cmd_vel[0] = float(int(k))
             cmd_vel[1] = 0.0
             cmd_vel[2] = 0.0
@@ -657,10 +698,11 @@ def main() -> None:
         elif k == "H":
             show_hud = not show_hud
         elif k == "C":
+            cmd_vel[2] = 0.0
             drift_anchor_xy, drift_anchor_yaw = _capture_drift_anchor()
             if heading_hold is not None:
                 heading_hold.reset()
-            print(f"\n[DRIFT] Re-anchored straight drift reference at yaw={math.degrees(drift_anchor_yaw):+.1f} deg")
+            print(f"\n[DRIFT] Zeroed commanded yaw rate & re-anchored straight heading hold at yaw={math.degrees(drift_anchor_yaw):+.1f} deg")
         elif k == "R":
             _full_reset(reset_sim=True)
             print("\n[RESET] Robot reset to standing pose with ZERO command (vx=0, vy=0, wz=0).")
@@ -862,6 +904,27 @@ def main() -> None:
                     prev_was_turning = now_turning
                     prev_was_stopped = now_stopped
 
+                    # Endless terrain obstacle recycling ahead of robot
+                    if endless_active:
+                        rx = float(data.xpos[base_id][0])
+                        ry = float(data.xpos[base_id][1])
+                        fwd_sign = -1.0 if float(cmd_vel[0]) < -0.2 else 1.0
+                        yaw_dir = float(rpy[2]) + (math.pi if fwd_sign < 0.0 else 0.0)
+                        cos_y, sin_y = math.cos(yaw_dir), math.sin(yaw_dir)
+                        with viewer.lock():
+                            for gid in recycle_geom_ids:
+                                gx = float(model.geom_pos[gid][0])
+                                gy = float(model.geom_pos[gid][1])
+                                dx = gx - rx
+                                dy = gy - ry
+                                s = dx * cos_y + dy * sin_y
+                                l = -dx * sin_y + dy * cos_y
+                                if s < -8.0 or (abs(l) > 12.0 and s < 25.0):
+                                    new_s = float(rng.uniform(42.0, 62.0))
+                                    new_l = float(rng.uniform(-4.2, 4.2))
+                                    model.geom_pos[gid][0] = rx + new_s * cos_y - new_l * sin_y
+                                    model.geom_pos[gid][1] = ry + new_s * sin_y + new_l * cos_y
+
                     lin_v = drv.root_link_lin_vel_b(data, base_id, rot)
                     ang_v = (rot.T @ data.cvel[base_id][:3]).astype(np.float32)
 
@@ -918,7 +981,7 @@ def main() -> None:
                             "FRICTION mu\n"
                             "GAINS kp / kd / lag\n"
                             "SHOVE / YAW MODE\n"
-                            "AUTO-DR / STATUS"
+                            "TERRAIN / AUTO-DR"
                         )
                         right_col = (
                             f"{cmd_vel[0]:+.2f}, {cmd_vel[1]:+.2f}, {cmd_vel[2]:+.2f}  [{stage_str}]\n"
@@ -930,11 +993,11 @@ def main() -> None:
                             f"{dr_params.wheel_mu_slide:.2f} (spin {dr_params.wheel_mu_spin:.3f})\n"
                             f"{dr_params.kp_scale:.2f}x / {dr_params.kd_scale:.2f}x / {dr_params.physics_delay_steps}sub\n"
                             f"{push_str} | {hold_str}\n"
-                            f"{'ON' if auto_dr else 'OFF'} | {status_str}"
+                            f"{'ENDLESS OBS' if endless_active else args.terrain.upper()} (DR:{'ON' if auto_dr else 'OFF'}) | {status_str}"
                         )
                         help_col = (
-                            "W/S: vx +-0.5 | A/D: vy | Q/E: yaw | T: 0..7m/s | X: stop | C: zero drift\n"
-                            "P/O: 250N push | L: payload corner | K: new DR | V: auto | R: reset"
+                            "Arrows: UP/DOWN speed +-0.5, LEFT/RIGHT steer +-0.25 | Space/X: STOP | 0..7: speed\n"
+                            "W/S/A/D: drive | C: zero yaw & lock heading | P/O: 250N shove | L: load | R: reset"
                         )
                         viewer.set_texts([
                             (mujoco.mjtFontScale.mjFONTSCALE_150, mujoco.mjtGridPos.mjGRID_TOPLEFT, left_col, right_col),

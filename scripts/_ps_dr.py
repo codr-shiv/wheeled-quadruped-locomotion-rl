@@ -447,16 +447,16 @@ def build_ps_gauntlet_scene(seed: int = 7, robot: str = "dhav1w") -> str:
 def build_ps_obstacles_track(
     max_height: float = 0.10,
     x_start: float = 2.5,
-    x_end: float = 72.0,
+    x_end: float = 95.0,
     y_half: float = 4.5,
     seed: int = 101,
     robot: str = "dhav1w",
 ) -> str:
-    """70 m visible discrete-obstacle track (boxes 2..max_height m, per PS <=10 cm)."""
+    """Visible discrete-obstacle track (boxes 2..max_height m, per PS <=10 cm)."""
     rng = np.random.default_rng(seed)
     geoms: list[str] = []
     idx = 0
-    for x_band in np.arange(x_start, x_end, 1.3):
+    for x_band in np.arange(x_start, x_end, 1.25):
         n_obs = int(rng.integers(2, 5))
         for _ in range(n_obs):
             cx = float(x_band + rng.uniform(-0.45, 0.45))
