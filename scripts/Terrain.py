@@ -99,7 +99,7 @@ def build_gamma_scene(
         mat = str(rng.choice(["stone_sand", "stone_light", "bump_turf"]))
         geoms.append(
             f'    <geom name="tr_obs_{idx}" type="box" material="{mat}" '
-            f'size="{hx:.3f} {hy:.3f} {h/2:.4f}" pos="{px:.3f} {py:.3f} {h/2:.4f}" contype="1" conaffinity="1" solref="0.005 1"/>'
+            f'size="{hx:.3f} {hy:.3f} {h/2:.4f}" pos="{px:.3f} {py:.3f} {h/2:.4f}" contype="1" conaffinity="1" solref="0.002 1" solimp="0.95 0.99 0.001 0.5 2"/>'
         )
         idx += 1
 
@@ -121,7 +121,7 @@ def build_gamma_scene(
         geoms.append(
             f'    <geom name="tr_obs_{idx}" type="cylinder" material="{mat}" '
             f'size="{r_sb:.3f} {w_sb:.3f}" pos="{sb_x:.3f} {y_center:.3f} {h_sb - r_sb:.4f}" '
-            f'quat="{q0:.5f} {q1:.5f} {q2:.5f} {q3:.5f}" contype="1" conaffinity="1" solref="0.005 1"/>'
+            f'quat="{q0:.5f} {q1:.5f} {q2:.5f} {q3:.5f}" contype="1" conaffinity="1" solref="0.002 1" solimp="0.95 0.99 0.001 0.5 2"/>'
         )
         idx += 1
 
@@ -144,7 +144,7 @@ def build_gamma_scene(
                 mat = str(rng.choice(["stone_sand", "stone_light", "bump_turf"]))
                 geoms.append(
                     f'    <geom name="tr_obs_{idx}" type="box" material="{mat}" '
-                    f'size="{hx:.3f} {hy:.3f} {h/2:.4f}" pos="{cx:.3f} {cy:.3f} {h/2:.4f}" contype="1" conaffinity="1" solref="0.005 1"/>'
+                    f'size="{hx:.3f} {hy:.3f} {h/2:.4f}" pos="{cx:.3f} {cy:.3f} {h/2:.4f}" contype="1" conaffinity="1" solref="0.002 1" solimp="0.95 0.99 0.001 0.5 2"/>'
                 )
             elif choice < 0.34:
                 # Smooth turf mound / grass mogul (gentle rounded hillock)
@@ -152,7 +152,7 @@ def build_gamma_scene(
                 h = float(rng.uniform(0.030, min(0.075, max_h)))
                 geoms.append(
                     f'    <geom name="tr_obs_{idx}" type="sphere" material="bump_turf" '
-                    f'size="{r:.3f}" pos="{cx:.3f} {cy:.3f} {h - r:.4f}" contype="1" conaffinity="1" solref="0.005 1"/>'
+                    f'size="{r:.3f}" pos="{cx:.3f} {cy:.3f} {h - r:.4f}" contype="1" conaffinity="1" solref="0.002 1" solimp="0.95 0.99 0.001 0.5 2"/>'
                 )
             elif choice < 0.50:
                 # River stone / rounded granite boulder (sphere)
@@ -161,7 +161,7 @@ def build_gamma_scene(
                 mat = str(rng.choice(["stone_dark", "stone_light", "stone_sand"]))
                 geoms.append(
                     f'    <geom name="tr_obs_{idx}" type="sphere" material="{mat}" '
-                    f'size="{r:.3f}" pos="{cx:.3f} {cy:.3f} {h - r:.4f}" contype="1" conaffinity="1" solref="0.005 1"/>'
+                    f'size="{r:.3f}" pos="{cx:.3f} {cy:.3f} {h - r:.4f}" contype="1" conaffinity="1" solref="0.002 1" solimp="0.95 0.99 0.001 0.5 2"/>'
                 )
             elif choice < 0.66:
                 # Oblong granite rock (ellipsoid)
@@ -172,7 +172,7 @@ def build_gamma_scene(
                 mat = str(rng.choice(["stone_dark", "stone_light", "stone_sand"]))
                 geoms.append(
                     f'    <geom name="tr_obs_{idx}" type="ellipsoid" material="{mat}" '
-                    f'size="{rx:.3f} {ry:.3f} {rz:.3f}" pos="{cx:.3f} {cy:.3f} {h - rz:.4f}" contype="1" conaffinity="1" solref="0.005 1"/>'
+                    f'size="{rx:.3f} {ry:.3f} {rz:.3f}" pos="{cx:.3f} {cy:.3f} {h - rz:.4f}" contype="1" conaffinity="1" solref="0.002 1" solimp="0.95 0.99 0.001 0.5 2"/>'
                 )
             elif choice < 0.82:
                 # Fallen timber log (horizontal cylinder)
@@ -185,7 +185,7 @@ def build_gamma_scene(
                 geoms.append(
                     f'    <geom name="tr_obs_{idx}" type="cylinder" material="wood_log" '
                     f'size="{r_log:.3f} {len_log/2:.3f}" pos="{cx:.3f} {cy:.3f} {r_log:.4f}" '
-                    f'quat="{q0:.5f} {q1:.5f} {q2:.5f} {q3:.5f}" contype="1" conaffinity="1" solref="0.005 1"/>'
+                    f'quat="{q0:.5f} {q1:.5f} {q2:.5f} {q3:.5f}" contype="1" conaffinity="1" solref="0.002 1" solimp="0.95 0.99 0.001 0.5 2"/>'
                 )
             else:
                 # Low natural stone slab / flat stepping curb
@@ -195,7 +195,7 @@ def build_gamma_scene(
                 mat = str(rng.choice(["stone_light", "stone_sand", "stone_dark"]))
                 geoms.append(
                     f'    <geom name="tr_obs_{idx}" type="box" material="{mat}" '
-                    f'size="{hx:.3f} {hy:.3f} {h/2:.4f}" pos="{cx:.3f} {cy:.3f} {h/2:.4f}" contype="1" conaffinity="1" solref="0.005 1"/>'
+                    f'size="{hx:.3f} {hy:.3f} {h/2:.4f}" pos="{cx:.3f} {cy:.3f} {h/2:.4f}" contype="1" conaffinity="1" solref="0.002 1" solimp="0.95 0.99 0.001 0.5 2"/>'
                 )
             idx += 1
 
@@ -207,8 +207,8 @@ def build_gamma_scene(
     hdr = scenebuild._scene_header(f"{robot}_terrain_gamma", robot)
     hdr = hdr.replace("  </asset>", pdr._EXTRA_MATERIALS + hfield_asset + "  </asset>")
     floor_geoms = (
-        '    <geom name="bedrock" type="plane" size="0 0 0.05" material="grass" pos="0 0 0" contype="1" conaffinity="1"/>\n'
-        '    <geom name="floor" type="hfield" hfield="rough_grass" material="grass" pos="152.5 0 0" contype="1" conaffinity="1" solref="0.005 1"/>\n'
+        '    <geom name="bedrock" type="plane" size="0 0 0.05" material="grass" pos="0 0 0" contype="1" conaffinity="1" solref="0.002 1" solimp="0.95 0.99 0.001 0.5 2"/>\n'
+        '    <geom name="floor" type="hfield" hfield="rough_grass" material="grass" pos="152.5 0 0" contype="1" conaffinity="1" solref="0.002 1" solimp="0.95 0.99 0.001 0.5 2"/>\n'
     )
     xml_str = (
         hdr
@@ -382,6 +382,7 @@ def _map_glfw_keycode(keycode: int) -> str | None:
         265: "UP", 264: "DOWN", 263: "LEFT", 262: "RIGHT",
         32: "SPACE", 256: "ESC", 257: "ENTER", 259: "BACKSPACE",
         87: "W", 83: "S", 65: "A", 68: "D", 81: "Q", 69: "E",
+        74: "J", 76: "L",
         88: "X", 90: "Z", 67: "C", 82: "R", 84: "T", 72: "H",
         80: "P", 79: "O", 71: "G", 75: "K", 86: "V", 77: "M",
         48: "0", 49: "1", 50: "2", 51: "3", 52: "4", 53: "5", 54: "6", 55: "7", 56: "8", 57: "9",
@@ -586,6 +587,19 @@ def main() -> None:
     actuator, kp_arr, kd_arr = pdr.build_scaled_actuator(bundle, dr_params)
     encoder_bias = pdr.sample_encoder_bias(rng, dr_params.encoder_bias_max_rad)
 
+    # Newton's 3rd Law solid contact enforcement: prevent wheels entering objects
+    wheel_gids = set(handles.get("wheel_gids", []))
+    for gid in wheel_gids:
+        if gid >= 0:
+            model.geom_solref[gid] = [0.002, 1.0]
+            model.geom_solimp[gid] = [0.95, 0.99, 0.001, 0.5, 2.0]
+
+    for i in range(model.ngeom):
+        name = model.geom(i).name
+        if name in ("floor", "bedrock") or (name and name.startswith("tr_obs_")):
+            model.geom_solref[i] = [0.002, 1.0]
+            model.geom_solimp[i] = [0.95, 0.99, 0.001, 0.5, 2.0]
+
     mu_dict = dr_params.wheel_mu_per_leg or {"FL": 0.8, "FR": 0.8, "RL": 0.8, "RR": 0.8}
     print(f"  Payload     : {dr_params.payload_kg:.1f} kg @ ({dr_params.payload_dx*100:+.1f}, {dr_params.payload_dy*100:+.1f}, {dr_params.payload_dz*100:+.1f}) cm (total={robot_mass:.2f} kg)")
     print(f"  Frictions   : FL={mu_dict['FL']:.2f} | FR={mu_dict['FR']:.2f} | RL={mu_dict['RL']:.2f} | RR={mu_dict['RR']:.2f} (varying across 4 wheels)")
@@ -596,6 +610,7 @@ def main() -> None:
     print("    UP / DOWN Arrows   : Adjust vx speed [-10.0 .. +10.0 m/s] (±0.5 m/s step)")
     print("    LEFT / RIGHT Arrows: Adjust vy lateral speed [-10.0 .. +10.0 m/s] (±0.5 m/s step)")
     print("    Q / E              : Steer heading direction (yaw target ±15° and lock hold)")
+    print("    J / L              : Adjust continuous yaw rate wz [-1.5 .. +1.5 rad/s] (±0.2 rad/s)")
     print("    W / S              : Adjust vx forward / reverse [-10.0 .. +10.0 m/s]")
     print("    A / D              : Adjust vy strafe left / right [-10.0 .. +10.0 m/s]")
     print("    SPACE / X / Z      : Immediate brake / stop (vx=0, vy=0, wz=0)")
@@ -765,6 +780,12 @@ def main() -> None:
             heading_hold.target = drv._wrap_to_pi(heading_hold.target - math.radians(15.0))
             drift_anchor_yaw = heading_hold.target
             print(f"[STEER] Steered heading RIGHT 15° -> target = {math.degrees(heading_hold.target):+.1f}°")
+        elif k == "J":
+            cmd_vel[2] = float(np.clip(cmd_vel[2] + 0.2, -1.5, 1.5))
+            print(f"[CMD] wz (yaw rate left): {cmd_vel[2]:+.2f} rad/s")
+        elif k == "L":
+            cmd_vel[2] = float(np.clip(cmd_vel[2] - 0.2, -1.5, 1.5))
+            print(f"[CMD] wz (yaw rate right): {cmd_vel[2]:+.2f} rad/s")
         elif k == "M":
             arrow_mode = "steer" if arrow_mode == "speed" else "speed"
             print(f"[MODE] Arrow keys mode switched to: {arrow_mode.upper()} ({'vx & vy speed commands up to 10 m/s' if arrow_mode == 'speed' else 'vx speed & yaw steer'})")
