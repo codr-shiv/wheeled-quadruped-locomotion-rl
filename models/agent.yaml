@@ -1,0 +1,93 @@
+seed: 42
+num_steps_per_env: 24
+max_iterations: 2400
+obs_groups:
+  actor: !!python/tuple
+  - actor
+  critic: !!python/tuple
+  - critic
+save_interval: 100
+experiment_name: mjlab/overnight
+run_name: skate10p_ft2
+logger: tensorboard
+wandb_project: mjlab
+wandb_tags: !!python/tuple []
+resume: true
+load_run: 2026-11-14_03-00-25_skate10p_ft
+load_checkpoint: model_10800.pt
+clip_actions: 100.0
+upload_model: true
+class_name: OnPolicyRunner
+actor:
+  hidden_dims: !!python/tuple
+  - 512
+  - 256
+  - 128
+  activation: elu
+  obs_normalization: false
+  cnn_cfg: null
+  distribution_cfg:
+    class_name: GaussianDistribution
+    init_std: 1.0
+    std_type: scalar
+    std_range: !!python/tuple
+    - 1.0e-06
+    - 2.0
+  rnn_type: lstm
+  rnn_hidden_dim: 128
+  rnn_num_layers: 1
+  class_name: xterra_loco.mjlab.rl.predictor:PredictorWindowRNNModel
+  frames: 50
+  lstm_frames: 6
+  predictor_channels: 64
+  predictor_hidden: !!python/tuple
+  - 256
+  - 128
+  predictor_features: 0
+critic:
+  hidden_dims: !!python/tuple
+  - 512
+  - 256
+  - 128
+  activation: elu
+  obs_normalization: false
+  cnn_cfg: null
+  distribution_cfg: null
+  rnn_type: null
+  rnn_hidden_dim: 256
+  rnn_num_layers: 1
+  class_name: xterra_loco.mjlab.rl.estimator:WideningMLPModel
+  zero_input_cols: !!python/tuple
+  - 12
+  - 16
+  - 20
+  - 24
+algorithm:
+  num_learning_epochs: 5
+  num_mini_batches: 8
+  learning_rate: 0.001
+  schedule: adaptive
+  gamma: 0.99
+  lam: 0.95
+  entropy_coef: 0.0012
+  desired_kl: 0.01
+  max_grad_norm: 1.0
+  value_loss_coef: 1.0
+  use_clipped_value_loss: true
+  clip_param: 0.2
+  normalize_advantage_per_mini_batch: false
+  optimizer: adam
+  share_cnn_encoders: false
+  class_name: xterra_loco.mjlab.rl.predictor:PredictorPPO
+  symmetry_cfg:
+    data_augmentation_func: xterra_loco.mjlab.tasks.velocity.mdp.symmetry:lr_mirror_augment
+    use_data_augmentation: true
+    use_mirror_loss: false
+    mirror_loss_coeff: 0.0
+  predictor_cfg:
+    target_group: est_target
+    learning_rate: 0.001
+    num_epochs: 2
+    num_mini_batches: 4
+    warmup_iters: 200
+    friction_weight: 0.25
