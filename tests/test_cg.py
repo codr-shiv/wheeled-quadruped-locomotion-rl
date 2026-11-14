@@ -1,0 +1,171 @@
+"""CPU tests for the CG task (CG_IMPLEMENTATION_PLAN.md): physics wrapper, P2 model, caches, mirror, band.
+
+    OMP_NUM_THREADS=1 PYTHONPATH=. python -m unittest tests.test_cg -v
+"""
+
+from __future__ import annotations
+
+import copy
+import importlib.util
+import json
+import os
+import unittest
+from dataclasses import asdict
+from pathlib import Path
+
+import torch
+from tensordict import TensorDict
+
+from xterra_loco.mjlab.rl import cg_physics as cp
+
+REPO = Path(__file__).resolve().parents[1]
+CKPT = REPO / "models/final_weights.pt"
+
+
+def _model(frames: int = 50):
+    from xterra_loco.mjlab.rl.cg_model import CgPredictorWindowRNNModel
+    from xterra_loco.mjlab.tasks.velocity.config.dhav1w.rl_cfg import dhav1w_cg_ppo_runner_cfg
+
+    a = asdict(dhav1w_cg_ppo_runner_cfg().actor)
+    for k in ("class_name", "cnn_cfg"):
+        a.pop(k, None)
+    obs = TensorDict({"actor": torch.zeros(2, 60 * frames)}, batch_size=[2])
+    return CgPredictorWindowRNNModel(obs, {"actor": ["actor"]}, "actor", 16, **a)
+
+
+def _seq(B=3, T=50, seed=0):
+    g = torch.Generator().manual_seed(seed)
+    s = torch.randn(B, T, 60, generator=g) * 0.3
+    s[..., 6:9] = torch.nn.functional.normalize(torch.tensor([0.05, -0.03, -1.0]), dim=0)
+    return s
+
+
+class FkTest(unittest.TestCase):
+    def test_hubs_and_cg0_match_mujoco(self):
+        import mujoco
+
+        m = mujoco.MjModel.from_xml_path(str(REPO / "xterra_loco/mjlab/assets/dhav1w/xmls/dhav1w.xml"))
+        d = mujoco.MjData(m)
+        pw = cp.PhysicsWrapper()
+        g = torch.Generator().manual_seed(1)
+        for _ in range(50):
+            q = torch.tensor(cp.DEFAULT_Q) + torch.randn(16, generator=g) * 0.3
+            q[[3, 7, 11, 15]] = 0.0
+            q[[0, 4, 8, 12]] = q[[0, 4, 8, 12]].clamp(-0.41, 0.41)
+            d.qpos[:] = 0
+            d.qpos[2] = 1.0
+            d.qpos[3] = 1.0
+            for i, leg in enumerate(cp.LEGS):
+                for j, jn in enumerate(("hip", "thigh", "calf", "wheel")):
+                    d.qpos[m.jnt_qposadr[m.joint(f"{leg}_{jn}_joint").id]] = float(q[4 * i + j])
+            mujoco.mj_kinematics(m, d)
+            mujoco.mj_comPos(m, d)
+            fr = torch.zeros(1, 60)
+            fr[0, 6:9] = torch.tensor([0.0, 0.0, -1.0])
+            fr[0, 9:25] = q - torch.tensor(cp.DEFAULT_Q)
+            feats, *_ = pw.frame_features(fr)
+            hubs = feats[0, 20:32].reshape(4, 3) * 0.5
+            for i, leg in enumerate(cp.LEGS):
+                ref = torch.tensor(d.xpos[m.body(f"{leg}_wheel").id] - d.xpos[m.body("base").id], dtype=torch.float32)
+                self.assertLess(float((hubs[i] - ref).norm()), 1e-3)
+            cg_ref = torch.tensor(d.subtree_com[m.body("base").id] - d.xpos[m.body("base").id], dtype=torch.float32)
+            self.assertLess(float((feats[0, 32:35] * 0.3 - cg_ref).norm()), 1e-3)
+
+
+class PhysicsTest(unittest.TestCase):
+    def test_torchscript_matches(self):
+        pw = cp.PhysicsWrapper()
+        js = torch.jit.script(pw)
+        s = _seq()
+        for a, b in zip(pw(s), js(s)):
+            self.assertTrue(torch.allclose(a, b, atol=1e-5))
+
+    def test_dc_motor_clip_is_mjlab(self):
+        from mjlab.actuator.dc_actuator import dc_motor_clip as ref
+
+        e = torch.randn(100, 16) * 60
+        v = torch.randn(100, 16) * 20
+        pw = cp.PhysicsWrapper()
+        self.assertTrue(torch.allclose(cp.dc_motor_clip(e, pw.sat, pw.vlim, pw.flim, v),
+                                       ref(e, pw.sat, pw.vlim, pw.flim, v)))
+
+    def test_incremental_equals_full(self):
+        m = _model()
+        s0 = _seq(B=4, T=51, seed=3)
+        a = s0[:, :50].contiguous()
+        b = s0[:, 1:].contiguous()
+        b[2] = _seq(B=1, seed=9)[0]  # env 2 "reset": history does not continue
+        m._rc = None
+        m._physics_incremental(a)
+        inc = m._physics_incremental(b)
+        full = m.physics(b)
+        for x, y in zip(inc, full):
+            self.assertTrue(torch.allclose(x, y, atol=1e-5))
+
+
+class ModelTest(unittest.TestCase):
+    @unittest.skipUnless(CKPT.exists(), "models/final_weights.pt not present")
+    def test_11400_unchanged_and_caches(self):
+        from xterra_loco.mjlab.rl.predictor import PredictorWindowRNNModel
+        from xterra_loco.mjlab.tasks.velocity.config.dhav1w.rl_cfg import dhav1w_skate10p_ppo_runner_cfg
+
+        sd = torch.load(CKPT, map_location="cpu", weights_only=False)["actor_state_dict"]
+        new = _model().eval()
+        new.load_state_dict(sd)
+        a = asdict(dhav1w_skate10p_ppo_runner_cfg().actor)
+        for k in ("class_name", "cnn_cfg"):
+            a.pop(k, None)
+        old = PredictorWindowRNNModel(TensorDict({"actor": torch.zeros(2, 3000)}, batch_size=[2]),
+                                      {"actor": ["actor"]}, "actor", 16, **a).eval()
+        old.load_state_dict(sd)
+        x = torch.cat([s.reshape(5, -1) for s in torch.split(_seq(B=5, seed=4), [3, 3, 3, 16, 16, 16, 3], dim=-1)], 1)
+        o = TensorDict({"actor": x}, batch_size=[5])
+        with torch.no_grad():
+            self.assertTrue(torch.allclose(new(o), old(o), atol=1e-5))
+            # PPO head cache path == live path
+            seq = new._seq(o)
+            cgp = cp.pack_physics(*new.physics(seq))
+            hc = new.head_cache(TensorDict({"actor": x, "cgp": cgp}, batch_size=[5]))
+            live = new.get_latent(o)
+            cached = new.get_latent(TensorDict({"actor": x, "cgh": hc}, batch_size=[5]))
+            self.assertTrue(torch.allclose(live, cached, atol=1e-4))
+            # export
+            jit = torch.jit.script(new.as_jit())
+            self.assertTrue(torch.allclose(jit(x), new(o), atol=1e-5))
+
+
+class MirrorTest(unittest.TestCase):
+    def test_new_terms_are_involutions(self):
+        from xterra_loco.mjlab.tasks.velocity.mdp import symmetry as sym
+
+        for name, dim in (("cg_label", 24), ("cg_privileged", 23)):
+            p, s = sym._term_frame(None, name, dim)
+            p, s = torch.tensor(p), torch.tensor(s)
+            x = torch.randn(7, dim)
+            self.assertTrue(torch.allclose((x[:, p] * s)[:, p] * s, x), name)
+
+
+class BandTest(unittest.TestCase):
+    def test_table_and_interp(self):
+        t = json.load(open(REPO / "xterra_loco/mjlab/tasks/velocity/config/dhav1w/cg_band_11400.json"))
+        b = cp.CgBand(t["v"], t["h_safe"], t["h_limit"], t["h_lo"])
+        lo, hs, hl = b(torch.tensor([t["v"][0], t["v"][3], 100.0, 0.0]))
+        self.assertAlmostEqual(float(hs[1]), t["h_safe"][3], places=5)
+        self.assertAlmostEqual(float(hs[2]), t["h_safe"][-1], places=5)  # held flat beyond the table
+        self.assertTrue(bool((hl >= hs).all()) and bool((hs > lo).all()))
+
+    def test_watch_update_rule(self):
+        spec = importlib.util.spec_from_file_location("bw", REPO / "scripts/cg_band_watch.py")
+        bw = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(bw)
+        old = {"v": [1.0, 2.0, 3.0], "h_safe": [0.50, 0.48, 0.47], "h_limit": [0.55, 0.53, 0.52], "h_lo": 0.24}
+        meas = {"v": [1.0, 2.0, 3.0], "measured_safe": [0.60, None, 0.40], "h_limit": [0.65, 0.53, 0.45]}
+        new, reg = bw.update_rule(old, meas, [])
+        self.assertAlmostEqual(new["h_safe"][1], 0.48)                 # no fit: unchanged
+        self.assertLessEqual(new["h_safe"][0] - 0.50, 0.015 + 1e-9)    # step limited
+        self.assertTrue(all(a >= b for a, b in zip(new["h_safe"], new["h_safe"][1:])))  # non-increasing
+        self.assertTrue(all(l_ >= s + 0.0099 for l_, s in zip(new["h_limit"], new["h_safe"])))
+
+
+if __name__ == "__main__":
+    unittest.main()

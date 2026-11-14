@@ -299,7 +299,14 @@ class XTerraOnPolicyRunner(MjlabOnPolicyRunner):
         if not osd:
             print("[WARN] no optimizer state in checkpoint; Adam starts fresh")
             return
-        old_names = list(ck["actor_state_dict"].keys()) + [f"critic::{k}" for k in ck["critic_state_dict"].keys()]
+        # Parameter names only: a state dict also holds buffers (e.g. the predictor's running
+        # statistics), which have no Adam state. Every parameter of the checkpoint still exists
+        # in the new model (networks only gain inputs / modules), so the new model's parameter
+        # names identify them; state-dict order filtered to parameters = parameters() order.
+        act_p = {n for n, _ in self.alg._raw_actor.named_parameters()}
+        cri_p = {n for n, _ in self.alg._raw_critic.named_parameters()}
+        old_names = [k for k in ck["actor_state_dict"].keys() if k in act_p] + \
+                    [f"critic::{k}" for k in ck["critic_state_dict"].keys() if k in cri_p]
         old_ids = osd["param_groups"][0]["params"]
         if len(old_ids) != len(old_names):
             print(f"[WARN] optimizer has {len(old_ids)} params, checkpoint {len(old_names)} tensors; Adam starts fresh")

@@ -79,6 +79,19 @@ register_mjlab_task(
     runner_cls=Dhav1wVelocityRunner,
 )
 
+# CG task (CG_IMPLEMENTATION_PLAN.md): Skate10P + physics wrapper + CG predictor P2,
+# CG band rewards, hip clip, staged training (CgPPO). Continues from models/final_weights.pt.
+from .highspeed_twofold_env_cfg import dhav1w_highspeed_twofold_cg_env_cfg  # noqa: E402
+from .rl_cfg import dhav1w_cg_ppo_runner_cfg  # noqa: E402
+
+register_mjlab_task(
+    task_id="xTerra-Mjlab-Velocity-HighSpeed-Dhav1w-TwoFold-CG",
+    env_cfg=dhav1w_highspeed_twofold_cg_env_cfg(),
+    play_env_cfg=dhav1w_highspeed_twofold_cg_env_cfg(play=True),
+    rl_cfg=dhav1w_cg_ppo_runner_cfg(),
+    runner_cls=Dhav1wVelocityRunner,
+)
+
 from .atros_rl_cfg import dhav1w_atros_runner_cfg, dhav1w_atros_e2_runner_cfg
 from .e2_env_cfg import dhav1w_e2_env_cfg
 

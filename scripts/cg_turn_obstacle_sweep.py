@@ -335,6 +335,68 @@ def plot(out: Path, bin_w: float = 0.5) -> None:
     plt.close(fig)
 
 
+def band_from_runs(turn_csv: Path, obst_csv: Path, a_cap: float = 3.0, v_edges=None) -> dict:
+    """The CG band (plan 5.1): per 0.5 m/s bin, logistic fit of P(fall | CG height) for turning
+    (instant turn commands, lateral accel <= a_cap, falls after the turn command) and for bar
+    crossings; h_safe = min of the 10 % heights, h_limit = min of the 50 % heights; bins with no
+    usable fit (no falls) take the low-speed cap; then non-increasing in v, h_limit >= h_safe + 1 cm.
+    Returns {"v", "h_safe", "h_limit", "n_turn", "n_obst", "measured_safe"} (measured_safe: None
+    where the bin had no fit)."""
+    import numpy as np
+
+    def load(path):
+        rows = list(csv.DictReader(open(path)))
+        num = lambda k: np.array([float(r[k]) if r.get(k, "") != "" else np.nan for r in rows])  # noqa: E731
+        return rows, num
+
+    rt, nt = load(turn_csv)
+    ro, no = load(obst_csv)
+    tv, th, ty, ta = nt("v"), nt("h"), nt("fell"), nt("a_cmd")
+    tk = (np.array([r["phase"] for r in rt]) != "before_turn") & (np.array([r["yaw_cmd"] for r in rt]) == "step") \
+        & (ta <= a_cap)
+    ov, oh, oy = no("v"), no("h"), no("fell")
+    edges = np.array(v_edges) if v_edges is not None else np.arange(0.5, 7.01, 0.5)
+    mids, s10, s50, nT, nO = [], [], [], [], []
+    for lo, hi in zip(edges[:-1], edges[1:]):
+        vals10, vals50 = [], []
+        st = tk & (tv >= lo) & (tv < hi)
+        so = (ov >= lo) & (ov < hi)
+        for v_, h_, y_, m_ in ((tv, th, ty, st), (ov, oh, oy, so)):
+            p50, p10 = H._h_at_prob(h_[m_], y_[m_].astype(float))
+            if p10 is not None:
+                vals10.append(p10)
+            if p50 is not None:
+                vals50.append(p50)
+        mids.append((lo + hi) / 2)
+        s10.append(min(vals10) if vals10 else None)
+        s50.append(min(vals50) if vals50 else None)
+        nT.append(int(st.sum()))
+        nO.append(int(so.sum()))
+
+    def iso(y, cap):
+        y = [cap if v is None else v for v in y]
+        vals = [[v, 1] for v in y]
+        i = 0
+        while i < len(vals) - 1:
+            if vals[i][0] < vals[i + 1][0]:
+                a_, b_ = vals[i], vals[i + 1]
+                w = a_[1] + b_[1]
+                vals[i] = [(a_[0] * a_[1] + b_[0] * b_[1]) / w, w]
+                del vals[i + 1]
+                i = max(i - 1, 0)
+            else:
+                i += 1
+        out = []
+        for v, w in vals:
+            out += [v] * w
+        return out
+
+    hs = iso(s10, 0.52)
+    hl = [max(x, y + 0.01) for x, y in zip(iso(s50, 0.56), hs)]
+    return {"v": [round(x, 3) for x in mids], "h_safe": [round(x, 4) for x in hs], "h_limit": [round(x, 4) for x in hl],
+            "n_turn": nT, "n_obst": nO, "measured_safe": s10}
+
+
 # ----------------------------------------------------------------------------- TensorBoard
 TB_TAGS = (("CG/height_m", "H"), ("Speed/forward_mps", "VX"), ("Speed/command_mps", "CMDX"),
            ("Yaw/rate_radps", "WZ"), ("Yaw/command_radps", "CMDW"), ("Tilt/pitch_deg", "PIT"),
@@ -428,10 +490,16 @@ def main() -> int:
     r.add_argument("--z-hi", type=float, default=0.60)
     r.add_argument("--bar-h", type=float, default=0.10)
     r.add_argument("--out", default=None)
+    r.add_argument("--ckpt", default=None, help="checkpoint (default models/final_weights.pt)")
+    r.add_argument("--task", default=None, help="task id of that checkpoint (default the Skate10P task)")
     p = sub.add_parser("plot")
     p.add_argument("dir", type=Path)
     a = ap.parse_args()
     if a.cmd == "run":
+        if a.ckpt:
+            H.CKPT = Path(a.ckpt).resolve()
+        if a.task:
+            H.TASK = a.task
         return cmd_run(a)
     plot(a.dir)
     return 0

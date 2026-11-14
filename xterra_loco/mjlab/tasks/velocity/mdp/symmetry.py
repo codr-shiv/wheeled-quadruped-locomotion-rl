@@ -85,6 +85,22 @@ def _term_frame(env, name: str, frame_dim: int) -> tuple[list[int], list[float]]
         # principal moments x3]; a reflection flips the COM's y only.
         assert frame_dim == 8, (name, frame_dim)
         return list(range(8)), [1.0, 1.0, 1.0, -1.0, 1.0, 1.0, 1.0, 1.0]
+    if name == "cg_label":
+        # cg_terms.cg_label: v_b 3 | (F_n, F_head, F_side) x 4 | contact 4 | mass | cg x, y | h | mu
+        assert frame_dim == 24, (name, frame_dim)
+        fp, fs = _per_foot(3, [0, 1, 2], [1.0, 1.0, -1.0])
+        cp, cs = _per_foot(1)
+        perm = [0, 1, 2] + [3 + i for i in fp] + [15 + i for i in cp] + [19, 20, 21, 22, 23]
+        sign = [1.0, -1.0, 1.0] + fs + cs + [1.0, 1.0, -1.0, 1.0, 1.0]
+        return perm, sign
+    if name == "cg_privileged":
+        # cg_terms.cg_privileged: cg_b 3 | h | band 3 | r_lat, r_lon | LTR | F_n x4 | (F_head, F_side) x4 | a_c
+        assert frame_dim == 23, (name, frame_dim)
+        np_, ns = _per_foot(1)
+        tp, ts = _per_foot(2, [0, 1], [1.0, -1.0])
+        perm = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9] + [10 + i for i in np_] + [14 + i for i in tp] + [22]
+        sign = [1.0, -1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, -1.0] + ns + ts + [-1.0]
+        return perm, sign
     if name in vec:
         assert frame_dim == 3, (name, frame_dim)
         return [0, 1, 2], vec[name]
@@ -169,6 +185,9 @@ def lr_mirror_augment(env, obs=None, actions=None):
     if obs is not None:
         mirrored = obs.clone()
         for g in obs.keys():
+            if g in ("cgp", "cgp_m", "cgh", "cgh_m"):  # CgPPO caches: the mirrored sample's copy is precomputed
+                mirrored[g] = obs[{"cgp": "cgp_m", "cgp_m": "cgp", "cgh": "cgh_m", "cgh_m": "cgh"}[g]]
+                continue
             mirrored[g] = mirror_obs_group(env, g, obs[g])
         obs_aug = torch.cat([obs, mirrored], dim=0)
     act_aug = None

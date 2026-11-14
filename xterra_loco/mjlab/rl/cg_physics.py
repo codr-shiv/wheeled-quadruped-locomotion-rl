@@ -184,13 +184,14 @@ class PhysicsWrapper(nn.Module):
         # A5 contact force from leg statics
         qd4 = qd.reshape(N, 4, 4)
         passive = self.damping.reshape(4, 4) * qd4 + self.frictionloss.reshape(4, 4) * torch.tanh(qd4 / 0.05)
+        # tau_g[j] = e_j . ((sum_{k>=j} m_k com_k - (sum_{k>=j} m_k) o_j) x m g)   (suffix sums over links)
         gvec = (9.81 * gdir).reshape(N, 1, 1, 3)
-        fk = self.mass.reshape(1, 4, 4, 1) * gvec  # (N, 4, 4 links, 3)
-        # tau_g[j] = sum_{k>=j} e_j . ((com_k - o_j) x f_k)
-        r = com.unsqueeze(2) - origins.unsqueeze(3)  # (N, 4, j, k, 3)
-        mom = torch.cross(r, fk.unsqueeze(2).expand_as(r), dim=-1)
-        mask = torch.triu(torch.ones(4, 4, device=fr.device, dtype=fr.dtype)).reshape(1, 1, 4, 4, 1)
-        tg = ((mom * mask).sum(3) * axes).sum(-1)  # (N, 4, 4)
+        mk = self.mass.reshape(1, 4, 4, 1)
+        mc = mk * com  # (N, 4, 4 links, 3)
+        smc = torch.flip(torch.cumsum(torch.flip(mc, [2]), 2), [2])
+        sm = torch.flip(torch.cumsum(torch.flip(mk, [2]), 2), [2])
+        lever = smc - sm * origins
+        tg = (torch.cross(lever, gvec.expand_as(lever), dim=-1) * axes).sum(-1)  # (N, 4, 4)
         b = tau.reshape(N, 4, 4) - passive + tg
         A = J.transpose(-1, -2) @ J + 1e-3 * torch.eye(3, device=fr.device, dtype=fr.dtype)
         F = -torch.linalg.solve(A, J.transpose(-1, -2) @ b.unsqueeze(-1)).squeeze(-1)  # (N, 4, 3) on the wheel
@@ -230,28 +231,38 @@ class PhysicsWrapper(nn.Module):
         return feats, c, Fhs, up
 
     # ---------------------------------------------------------------- window
-    def forward(self, seq: torch.Tensor) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor, torch.Tensor, torch.Tensor]:
-        """seq (B, T, 60) -> (feats (B, T, 57), window (B, 7), c_new (B,4,3), F_new (B,4,3), up_new (B,3))."""
+    def frame_stage(self, seq: torch.Tensor) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor, torch.Tensor]:
+        """Per-frame stage on (B, T, 60) -> feats (B,T,57), c (B,T,4,3), F (B,T,4,3), up (B,T,3); chunked."""
         B, T, D = seq.shape
-        feats, c, Fhs, up = self.frame_features(seq.reshape(B * T, D))
-        feats = feats.reshape(B, T, 57)
-        c = c.reshape(B, T, 4, 3)
-        Fhs = Fhs.reshape(B, T, 4, 3)
-        up = up.reshape(B, T, 3)
+        flat = seq.reshape(B * T, D)
+        n = flat.shape[0]
+        chunk = 131072
+        if n <= chunk:
+            feats, c, Fhs, up = self.frame_features(flat)
+        else:
+            fl, cl, Fl, ul = [], [], [], []
+            for i in range(0, n, chunk):
+                f_, c_, F_, u_ = self.frame_features(flat[i:i + chunk])
+                fl.append(f_)
+                cl.append(c_)
+                Fl.append(F_)
+                ul.append(u_)
+            feats, c, Fhs, up = torch.cat(fl, 0), torch.cat(cl, 0), torch.cat(Fl, 0), torch.cat(ul, 0)
+        return feats.reshape(B, T, 57), c.reshape(B, T, 4, 3), Fhs.reshape(B, T, 4, 3), up.reshape(B, T, 3)
+
+    def window_stage(self, feats: torch.Tensor, c: torch.Tensor, Fhs: torch.Tensor, up: torch.Tensor) -> torch.Tensor:
+        """Window stage: (B,T,...) per-frame results -> (B, 7) window features."""
+        T = feats.shape[1]
         fn = Fhs[..., 0].clamp(min=0.0)
-        fsum = fn.sum(-1)  # (B, T)
-        # A7 mass (window mean)
-        m_hat = fsum.mean(1) / 9.81
-        # A8 CoP projected on the plane normal to g, window mean
-        cop = (fn.unsqueeze(-1) * c).sum(2) / fsum.clamp(min=1.0).unsqueeze(-1)
+        fsum = fn.sum(-1)
+        m_hat = fsum.mean(1) / 9.81  # A7
+        cop = (fn.unsqueeze(-1) * c).sum(2) / fsum.clamp(min=1.0).unsqueeze(-1)  # A8
         cop = cop - (cop * up).sum(-1, keepdim=True) * up
         cop_w = cop.mean(1)
-        # a_x, a_y: slope of the odometry velocity over the last 5 frames
         v = feats[..., 53:56] * 10.0
         k = min(5, T - 1)
         acc = (v[:, -1, :2] - v[:, -1 - k, :2]) / (k * 0.02)
-        # A10 CG height by moment balance (pooled over the window), validity flag
-        x = c[..., 0] - cop_w[:, None, None, 0]
+        x = c[..., 0] - cop_w[:, None, None, 0]  # A10
         y = c[..., 1] - cop_w[:, None, None, 1]
         fx = Fhs[..., 1].sum(-1)
         fy = Fhs[..., 2].sum(-1)
@@ -259,11 +270,29 @@ class PhysicsWrapper(nn.Module):
         my = (y * fn).sum(-1)
         num = -(mx * fx + my * fy).sum(1)
         den = (fx * fx + fy * fy).sum(1)
-        valid = (den.sqrt() / T > 0.15 * self.m0 * 9.81).to(seq.dtype)
+        valid = (den.sqrt() / T > 0.15 * self.m0 * 9.81).to(feats.dtype)
         h_mb = torch.where(den > 1e-3, num / den.clamp(min=1e-3), torch.zeros_like(num)).clamp(0.0, 1.0)
-        window = torch.stack([m_hat / 40.0, cop_w[:, 0] / 0.3, cop_w[:, 1] / 0.3,
-                              acc[:, 0] / 10.0, acc[:, 1] / 10.0, h_mb, valid], dim=-1)
-        return feats, window, c[:, -1], Fhs[:, -1], up[:, -1]
+        return torch.stack([m_hat / 40.0, cop_w[:, 0] / 0.3, cop_w[:, 1] / 0.3,
+                            acc[:, 0] / 10.0, acc[:, 1] / 10.0, h_mb, valid], dim=-1)
+
+    def forward(self, seq: torch.Tensor) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor, torch.Tensor, torch.Tensor]:
+        """seq (B, T, 60) -> (feats (B, T, 57), window (B, 7), c_new (B,4,3), F_new (B,4,3), up_new (B,3))."""
+        feats, c, Fhs, up = self.frame_stage(seq)
+        return feats, self.window_stage(feats, c, Fhs, up), c[:, -1], Fhs[:, -1], up[:, -1]
+
+
+# Packed physics per sample (cached during PPO / P2 updates): feats 50*57 | window 7 | c 12 | F 12 | up 3
+def pack_physics(feats, window, c, F, up) -> torch.Tensor:
+    B = feats.shape[0]
+    return torch.cat([feats.reshape(B, -1), window, c.reshape(B, 12), F.reshape(B, 12), up], 1)
+
+
+def unpack_physics(x: torch.Tensor, frames: int = 50):
+    B = x.shape[0]
+    n = frames * 57
+    x = x.float()
+    return (x[:, :n].reshape(B, frames, 57), x[:, n:n + 7], x[:, n + 7:n + 19].reshape(B, 4, 3),
+            x[:, n + 19:n + 31].reshape(B, 4, 3), x[:, n + 31:n + 34])
 
 
 # --------------------------------------------------------------------------- Layer C + band
