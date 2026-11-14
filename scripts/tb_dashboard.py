@@ -3,6 +3,7 @@
 
     python scripts/tb_dashboard.py <logdir>             # skate runs
     python scripts/tb_dashboard.py <logdir> --skate10   # Skate10 fine-tune
+    python scripts/tb_dashboard.py <logdir> --cg        # CG fine-tune (train_model.sh)
     tensorboard --logdir <logdir>        # then open the CUSTOM SCALARS tab
 
 Section 5 needs scripts/motor_probe.py results (written per checkpoint by the
@@ -129,12 +130,79 @@ SKATE10_LAYOUT = {
 }
 
 
+# CG fine-tune (CG_IMPLEMENTATION_PLAN.md, train_model.sh): only the curves the plan says to watch.
+# "Curriculum/cg/*" are TRUE simulator values from the cg monitor; "Loss/cg_*" are P2's accuracy per
+# speed band (0-1, 1-3, 3-5, 5+ m/s) and the stage machine of rl/cg_model.py.
+CG_LAYOUT = {
+    "1. Stage and speed": {
+        "Stage (0 P2 warm-up, 1 critic warm-up, 2 fine-tune) / P2 gates ok / gate streak": [
+            "Multiline", [r"Loss/cg_phase$", r"Loss/cg_gates_ok$", r"Loss/cg_streak$"]],
+        "Speed cap the curriculum has unlocked (m/s)": ["Multiline", [r"Curriculum/twofold/cap_x$"]],
+        "Curriculum held (1 = frozen during the warm-ups)": ["Multiline", [r"Curriculum/twofold/held$"]],
+        "Full-stick lane: speed of robots commanded 10 m/s from rest (m/s)": [
+            "Multiline", [r"Curriculum/skate10/fullstick_vx$"]],
+    },
+    "2. CG band (want inside > 0.9)": {
+        "Fraction of moving steps with the CG inside the band": ["Multiline", [r"Curriculum/cg/band_inside_frac$"]],
+        "CG height at |cmd| > 4 m/s vs the band's safe height at 2 and 6 m/s (m)": [
+            "Multiline", [r"Curriculum/cg/h_mean_fast$", r"Curriculum/cg/h_safe_2ms$", r"Curriculum/cg/h_safe_6ms$"]],
+        "Margin below the safe height, 5th percentile (m; negative = above it)": [
+            "Multiline", [r"Curriculum/cg/margin_to_safe_p05$"]],
+        "Band table version (rises when the band watcher updates it)": ["Multiline", [r"Curriculum/cg/band_version$"]],
+    },
+    "3. Tipping and grip (true values, p95)": {
+        "Lateral / longitudinal tip ratio (1 = tipping; lateral want < 0.7)": [
+            "Multiline", [r"Curriculum/cg/r_lat_p95$", r"Curriculum/cg/r_lon_p95$"]],
+        "Load-transfer ratio / friction use": [
+            "Multiline", [r"Curriculum/cg/ltr_p95$", r"Curriculum/cg/friction_use_p95$"]],
+    },
+    "4. Safety (want 0)": {
+        "Episodes ended by a fall / a knee contact / the trunk touching": [
+            "Multiline", [r"Episode_Termination/fell_over$", r"Episode_Termination/knee_contact$",
+                          r"Episode_Termination/base_contact$"]],
+        "Lowest knee height, front / rear (m; radius 0.08)": [
+            "Multiline", [r"Curriculum/skate10/knee_min_front_m$", r"Curriculum/skate10/knee_min_rear_m$"]],
+        "Hip |angle| p99 (rad; clip 0.419)": ["Multiline", [r"Curriculum/cg/hip_abs_p99_rad$"]],
+        "Self-collision barrier / contact count": [
+            "Multiline", [r"Episode_Reward/self_collision_barrier$", r"Episode_Reward/self_collision$"]],
+    },
+    "5. P2 predictor accuracy by speed band (0-1, 1-3, 3-5, 5+ m/s)": {
+        "Velocity error (m/s; gate 0.15)": ["Multiline", [r"Loss/cg_vel_err_"]],
+        "CG xy error (cm; gate 1.5)": ["Multiline", [r"Loss/cg_xy_err_cm_"]],
+        "CG height error (cm; gate 1.5)": ["Multiline", [r"Loss/cg_h_err_cm_"]],
+        "Payload mass error (kg; gate 1.0)": ["Multiline", [r"Loss/cg_mass_err_"]],
+        "Wheel contact accuracy (gate 0.95)": ["Multiline", [r"Loss/cg_contact_acc_"]],
+        "Normal-force error (fraction of M g / 4; gate 0.15)": ["Multiline", [r"Loss/cg_fn_err_"]],
+        "Friction coefficient error (gate 0.15)": ["Multiline", [r"Loss/cg_mu_err_"]],
+    },
+    "6. Reward budget (new terms 10-20 % of the total)": {
+        "New CG terms": [
+            "Multiline", [r"Episode_Reward/cg_band_inside$", r"Episode_Reward/cg_band_violation$",
+                          r"Episode_Reward/tip_margin_lateral$", r"Episode_Reward/tip_margin_longitudinal$",
+                          r"Episode_Reward/load_transfer$", r"Episode_Reward/friction_use$"]],
+        "Main tracking terms": [
+            "Multiline", [r"Episode_Reward/track_lin_vel_x$", r"Episode_Reward/track_lin_vel_y$",
+                          r"Episode_Reward/track_ang_vel_z$", r"Episode_Reward/track_ang_vel_z_lin$"]],
+        "Bank into turns (flat_orientation with the lean target)": ["Multiline", [r"Episode_Reward/flat_orientation$"]],
+    },
+    "7. Training health": {
+        "Mean reward": ["Multiline", [r"Train/mean_reward$"]],
+        "Episode length": ["Multiline", [r"Train/mean_episode_length$"]],
+        "Action noise (flat or falling)": ["Multiline", [r"Policy/mean_std$", r"Policy/std_max$"]],
+        "Learning rate / P2 loss / P1 loss": [
+            "Multiline", [r"Loss/learning_rate$", r"Loss/cg_p2_loss$", r"Loss/predictor$"]],
+    },
+}
+
+LAYOUTS = {"default": LAYOUT, "skate10": SKATE10_LAYOUT, "cg": CG_LAYOUT}
+
+
 def main() -> int:
     args = [a for a in sys.argv[1:] if not a.startswith("--")]
     if len(args) != 1:
         print(__doc__)
         return 2
-    layout = SKATE10_LAYOUT if "--skate10" in sys.argv else LAYOUT
+    layout = CG_LAYOUT if "--cg" in sys.argv else SKATE10_LAYOUT if "--skate10" in sys.argv else LAYOUT
     out = Path(args[0]) / "_dashboard"
     out.mkdir(parents=True, exist_ok=True)
     w = SummaryWriter(str(out))

@@ -16,7 +16,7 @@
 #            re-measured every BAND_EVERY iterations and updated (scripts/cg_band_watch.py)
 #
 # Environment: PY=<python> (default: the conda env "dhav", else python3), DEVICE=cuda:0,
-# TB=0 to skip TensorBoard, BAND=0 to skip the live band updates, FORCE=1 to start even if another
+# TB=0 to skip TensorBoard (TB_ALL=1 for every curve instead of the important ones), BAND=0 to skip the live band updates, FORCE=1 to start even if another
 # python job is on the GPU (default: refuse).
 set -euo pipefail
 REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -120,9 +120,19 @@ if [[ "${BAND:-1}" != "0" ]]; then
   echo "[train_model] CG-band watcher pid $! (every $BAND_EVERY iterations), log $RUN_DIR/cg_band_watch.log"
 fi
 if [[ "${TB:-1}" != "0" ]] && "$PY" -c "import tensorboard" 2>/dev/null; then
-  nohup setsid "$PY" -m tensorboard.main --logdir "$RUN_DIR" --bind_all --port "${TB_PORT:-6006}" \
+  # Only the important curves (scripts/tb_dashboard.py CG_LAYOUT), mirrored into <run>/_important every
+  # 60 s; the CUSTOM SCALARS tab has the grouped dashboard. TB_ALL=1 shows every curve of the run instead.
+  TB_DIR="$RUN_DIR/_important"
+  if [[ "${TB_ALL:-0}" == "1" ]]; then
+    TB_DIR="$RUN_DIR"
+  else
+    nohup setsid "$PY" scripts/tb_important.py "$RUN_DIR" --layout cg --every 60 \
+      >"$RUN_DIR/tb_important.log" 2>&1 &
+    echo "[train_model] important-curve mirror pid $!, log $RUN_DIR/tb_important.log"
+  fi
+  nohup setsid "$PY" -m tensorboard.main --logdir "$TB_DIR" --bind_all --port "${TB_PORT:-6006}" \
     >"$RUN_DIR/tensorboard.log" 2>&1 &
-  echo "[train_model] TensorBoard on port ${TB_PORT:-6006} (ssh -N -L 16006:127.0.0.1:${TB_PORT:-6006} <user>@<this pc>)"
+  echo "[train_model] TensorBoard on port ${TB_PORT:-6006}, $TB_DIR (ssh -N -L 16006:127.0.0.1:${TB_PORT:-6006} <user>@<this pc>)"
 fi
 cat <<EOF
 [train_model] watch:  tail -f $LOG
