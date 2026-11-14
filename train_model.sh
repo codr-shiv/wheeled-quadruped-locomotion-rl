@@ -122,17 +122,27 @@ fi
 if [[ "${TB:-1}" != "0" ]] && "$PY" -c "import tensorboard" 2>/dev/null; then
   # Only the important curves (scripts/tb_dashboard.py CG_LAYOUT), mirrored into <run>/_important every
   # 60 s; the CUSTOM SCALARS tab has the grouped dashboard. TB_ALL=1 shows every curve of the run instead.
-  TB_DIR="$RUN_DIR/_important"
+  # A resume writes a NEW run folder, so TensorBoard serves every CG run's mirror side by side
+  # (--logdir_spec name:dir,...): the curves continue across resumes on the iteration axis.
   if [[ "${TB_ALL:-0}" == "1" ]]; then
-    TB_DIR="$RUN_DIR"
+    TB_ARGS=(--logdir "$RUN_DIR")
   else
     nohup setsid "$PY" scripts/tb_important.py "$RUN_DIR" --layout cg --every 60 \
       >"$RUN_DIR/tb_important.log" 2>&1 &
     echo "[train_model] important-curve mirror pid $!, log $RUN_DIR/tb_important.log"
+    mkdir -p "$RUN_DIR/_important"
+    SPEC=""
+    for d in $(ls -d "$ROOT"/*_cg | sort); do
+      [[ -d "$d/_important" ]] && SPEC="${SPEC:+$SPEC,}$(basename "$d"):$d/_important"
+    done
+    TB_ARGS=(--logdir_spec "$SPEC")
   fi
-  nohup setsid "$PY" -m tensorboard.main --logdir "$TB_DIR" --bind_all --port "${TB_PORT:-6006}" \
+  # Free the port from an earlier TensorBoard of this script (never touches other servers).
+  pkill -f "tensorboard.main .*--port ${TB_PORT:-6006}" 2>/dev/null || true
+  sleep 1
+  nohup setsid "$PY" -m tensorboard.main "${TB_ARGS[@]}" --bind_all --port "${TB_PORT:-6006}" \
     >"$RUN_DIR/tensorboard.log" 2>&1 &
-  echo "[train_model] TensorBoard on port ${TB_PORT:-6006}, $TB_DIR (ssh -N -L 16006:127.0.0.1:${TB_PORT:-6006} <user>@<this pc>)"
+  echo "[train_model] TensorBoard on port ${TB_PORT:-6006}: ${TB_ARGS[*]} (ssh -N -L 16006:127.0.0.1:${TB_PORT:-6006} <user>@<this pc>)"
 fi
 cat <<EOF
 [train_model] watch:  tail -f $LOG
