@@ -8,9 +8,9 @@
 
 **Idea in one paragraph (from the professor meeting):**
 - Stability at speed is about the whole robot's **centre of gravity (CG)**: where it sits over the wheels, how high it is, and how hard the turn pulls on it. "Whole robot" means body, legs in their current pose, and payload together.
-- Give the policy everything about the CG that can be **computed exactly** from the sensors (a fixed physics module).
-- **Learn** the rest with a predictor that looks at 1 s of history.
-- Reward the policy for keeping the CG height inside a speed- and turn-dependent band, banking into turns, and keeping a tipping margin.
+- **Physics first:** compute everything about the CG and the contacts that physics allows directly from the sensors: torques, wheel forces, mass, CG left/right and front/back, velocity by leg odometry. This is a fixed physics wrapper inside the network (section 2.2).
+- **Learn** only what physics can't see (CG height, friction) and small corrections, with a predictor that looks at 1 s of history.
+- Reward the policy for keeping the CG height under a **measured speed-vs-CG curve** (section 5: 120k GPU sims of 11,400), banking into turns, and keeping a tipping margin.
 - Clip hip abduction to half its range.
 - Stop penalising legs for being close; only stop them actually touching.
 
@@ -109,6 +109,11 @@ From the last fine-tune (checkpoint 12,200):
 
 This plan targets that weakness.
 
+**Measured CG limits** (section 5; 92k turning sims + 566k obstacle crossings, braking excluded):
+- Every turning fall is a roll-over, and the limit is set mainly by how hard the turn is.
+- With the deploy turn cap (≤ 3 m/s² lateral acceleration), the safe CG ceiling is about **0.48 m at every speed from 1 to 6.5 m/s**.
+- 10 cm bars fell 1.6 % of the time, almost independent of CG.
+
 ---
 
 ## 2. What the policy can know, and from where
@@ -123,76 +128,220 @@ This plan targets that weakness.
 
 A magnetometer gives compass heading, **not CG**. Even with a 9-axis IMU on the robot, the CG still has to be computed or learned as below.
 
-### 2.2 Layer A: fixed physics module (computed exactly, no learning, inside `final.pt`)
+### 2.2 Principle: formulas in a wrapper where physics allows; a network only where it does not
 
-All from the 60-d frames, so it is identical in training and at deploy. Computed **per frame for all 50 frames**: the predictor reads the whole sequence, and the head reads the newest frame. First undo the obs scaling: gyro ÷0.25, joint_vel ÷0.05, and joint_pos is already relative to default.
+Decided 2026-11-14:
+- Everything physics can compute from the actor's own input is computed by **exact formulas in a fixed "physics wrapper"**: no learned weights, inside the model in training and in `final.pt`.
+- A neural network (predictor P2) is used **only** for:
+  - quantities physics cannot observe (**CG height**, **friction coefficient**);
+  - a **learned correction (residual)** on formula values that the measurement below shows to be unreliable in some regime (high speed).
+- P2 is **trained first, alone, until it is robust** (Phase 1, policy frozen). It then keeps training **with its own supervised loss and optimizer** while the actor trains (Phase 3). Its outputs are detached from the policy gradient.
 
-| Feature | Dims | Formula | Norm |
-|---|---|---|---|
-| Leg torque estimate τ̂ | 12 | `Kp·(s_j·a_j − jp_rel_j) − Kd·dq_j`, then clipped by the DC-motor line at that dq. Kp 40, Kd 1, s = 0.125/0.25/0.25. | ÷ effort (40/40/80) |
-| Wheel torque estimate τ̂_w | 4 | `0.5·(5.0·a_w − dq_w)`, clipped by the motor line (14 N·m, 45 rad/s) | ÷14 |
-| Wheel rim speed | 4 | `dq_w · 0.086` (m/s) | ÷10 |
-| Wheel-hub positions in the base frame | 12 | Forward kinematics of hip→thigh→calf→wheel (section 1 offsets) from leg joint_pos + default | ÷0.5 |
-| Robot-only CG cg0(q) in the base frame | 3 | Σ m_i·p_i / Σ m_i over the 17 bodies using FK and each body's `body_ipos`. Payload excluded: that's the predictor's job. | ÷0.3 |
-| Roll, pitch | 2 | From projected gravity g_b: roll = atan2(−g_y, −g_z), pitch = atan2(g_x, −g_z) (check signs against MuJoCo in the unit test) | rad |
+**The wrapper must run in training as well as at deploy.** A policy trained on one set of inputs and deployed on another acts on inputs it never saw.
 
-That is **37 per frame**.
+Every formula below was **implemented and measured against MuJoCo truth** on 2026-11-14:
+- script `scripts/check_physics_wrapper.py`, class `PhysicsWrapper`, a working prototype to lift into `rl/cg_physics.py`;
+- 87,040 env-steps of the 11,400 policy, flat ground, training command generator and payload randomisation;
+- with and without the training observation noise.
 
-Notes:
-- **Timing.** `last_action` in frame t is the action that was applied during (t−1, t]. The estimate is the torque at the end of that interval. That's good enough; the predictor learns the residual.
-- **Wheel slots.** joint_pos wheel slots are **not wheel angles** (they hold the heading error). The physics module must ignore them. Wheel angle is not needed.
-- **Encoder bias.** Joint encoders have per-episode bias domain randomisation (DR) in training. The estimates inherit it, which is correct, because hardware has bias too.
-- **Hardware caveat.** The torque estimate assumes the real motor PD matches the given Kp/Kd. That's true by contract, but flag it in the model card.
+### 2.3 The exact formulas (Layer A, physics wrapper)
 
-### 2.3 Layer B: learned predictor P2 (new, 50 frames)
+**Notation.**
+- Per frame, decoded from the actor obs (term-major, oldest first, 50 frames; terms command 3, gyro 3, gravity 3, joint_pos 16, joint_vel 16, action 16, pose 3).
+- ω = gyro ÷ 0.25 (rad/s, base frame).
+- ĝ = projected gravity (unit vector pointing down, base frame).
+- q_j = q0_j + joint_pos_j for the 12 leg joints. The wheel slots of joint_pos hold the heading error and are ignored; wheel angle is never needed.
+- q̇_j = joint_vel_j ÷ 0.05 for all 16 joints.
+- a_j = raw action.
+- Joint order everywhere: FL hip, thigh, calf, wheel, FR …, RL …, RR ….
+- All constants come from the MJCF and `deploy.yaml`, read once at build time and stored as buffers.
 
-**Input:** 50 frames × (60 raw + 37 physics) = 97 channels, using the existing running-statistics normalisation.
+**A1. Joint torque** (exact copy of the simulator's actuator):
+```
+legs  : τ_cmd = Kp (q0 + s·a − q) − Kd q̇          Kp 40, Kd 1, s = 0.125 hip, 0.25 thigh/calf
+wheels: τ_cmd = Kd_w (5.0·a − q̇)                    Kd_w 0.5   (velocity-controlled)
+DC-motor clip (mjlab dc_motor_clip):
+  v* = v_lim (1 + τ_lim / τ_sat);   v̄ = clamp(q̇, −v*, v*)
+  τ_hi = min(τ_sat (1 − v̄ / v_lim),  τ_lim);   τ_lo = max(τ_sat (−1 − v̄ / v_lim), −τ_lim)
+  τ = clamp(τ_cmd, τ_lo, τ_hi)
+  τ_sat = τ_lim = 40 hip/thigh, 80 calf, 14 wheel;  v_lim = 19.0315 hip/thigh, 9.51575 calf, 45 wheel
+```
+Measured vs MuJoCo `qfrc_actuator`:
+- leg median 0.03 N·m (p90 0.8), wheel 0.01 (p90 0.12);
+- with obs noise: 0.39 (p90 1.9) and 0.13.
+
+**A2. Leg forward kinematics** (all body frames have identity orientation in the MJCF; joint axes hip x, thigh/calf/wheel y):
+```
+R1 = Rx(q_hip);  R2 = R1·Ry(q_thigh);  R3 = R2·Ry(q_calf)
+o_hip = P_hip;  o_thigh = o_hip + R1 P_thigh;  o_calf = o_thigh + R2 P_calf;  o_wheel = o_calf + R3 P_wheel
+axes: e_hip = x̂,  e_thigh = R1 ŷ,  e_calf = R2 ŷ,  n = e_wheel = R3 ŷ  (axle)
+link COMs: com_k = o_k + R_k · ipos_k   (wheel ipos lies on the axle, so wheel spin does not move it)
+P_hip = (±0.2235, ±0.0535, 0), P_thigh = (0, ±0.0982, 0), P_calf = (0, 0, −0.25), P_wheel = (0, ±0.046, −0.2209)
+```
+**A3. Contact point** (flat ground, normal = −ĝ):
+```
+d = normalize(ĝ − (ĝ·n) n);   c = o_wheel + r·d,   r = 0.086
+```
+**A4. Contact-point Jacobian** (columns per joint, base frame):
+```
+J_j = e_j × (c − o_j),   j ∈ {hip, thigh, calf, wheel}   (the wheel column uses the axle n and o_wheel)
+```
+**A5. Wheel contact force from leg statics** (the wheel joint makes it 4 equations for 3 unknowns):
+```
+passive_j = damping_j q̇_j + frictionloss_j tanh(q̇_j / 0.05)        damping 0.1 legs / 0.0339 wheel, frictionloss 0.2
+τg_j      = Σ_{k ≥ j} e_j · ((com_k − o_j) × m_k g ĝ)               own-weight torque of the links below joint j
+b_j       = τ_j − passive_j + τg_j
+J F = −b  (J: 4×3, rows J_jᵀ)   →   F = −(JᵀJ + λI)⁻¹ Jᵀ b,  λ = 1e-3   (damped least squares)
+F_n = −F·ĝ (normal, up);  F_t = F − F_n·(−ĝ) (horizontal), resolved along the heading and sideways
+```
+F is the ground force **on** the wheel, base frame. MuJoCo's `wheels_ground_contact` net force (world frame) is the **negative** of this: the sign was verified, and Σ F_n = m·g within 0.1 %.
+
+Measured error:
+
+| Speed | F_n median | F_n p90 | F_t median | Contact flag agreement |
+|---|---|---|---|---|
+| < 1 m/s | 3.2 N (5 % of m·g/4) | 7.8 N | 3.0 N | 95 % |
+| 1–3 m/s | 4.0 N | 16 N | 5.0 N | 89 % |
+| 3–5 m/s | 4.5 N | 18 N | 7.4 N | 85 % |
+| **5–8 m/s** | **26 N (42 %)** | **157 N** | 23 N | **58 %** |
+
+With obs noise: 4.7 / 5.2 / 5.6 / 26.6 N.
+
+Above 5 m/s the statics assumption fails: fast leg strokes (leg inertia) and wheels that skate. **Needs a learned residual at speed** (2.4).
+
+Possible improvement to try in Phase 0, keeping it only if it measures better: add the leg's inertial torque M_leg(q) q̈ + Coriolis, with q̈ from the 2-frame difference of q̇.
+
+**A6. Contact flag:** c_i = sigmoid((F_n,i − 15 N) / 5 N). Number of contacts = Σ c_i.
+
+**A7. Mass** (window): m̂ = mean over the 50 frames of Σ_i F_n,i / g.
+- Per step: median error 1.3 kg (1.7 noisy), p90 4.6 kg, **bias −1.0 kg**.
+- Add +1.0 kg, or let the residual learn it. The window mean removes most of the per-step scatter; Phase 0 measures the windowed error.
+
+**A8. CG horizontal position = centre of pressure** (window):
+```
+p_cop = Σ F_n,i c_i / Σ F_n,i, projected on the plane ⟂ ĝ, then averaged over the window
+```
+Per step vs true CG: median 1.7 cm (3.8 noisy), p90 8–9 cm. Valid when accelerations average out.
+
+**A9. Body velocity by leg odometry:** the ground point of a gripping wheel does not move.
+```
+v_i = −ω × c_i − Σ_j J_j q̇_j        (wheel spin included through J_wheel)
+v   = Σ w_i v_i / Σ w_i,   w_i = clamp((F_n,i − 15) / 20, 0, 1)
+spread = std_i(v_i)  (slip indicator)
+```
+Measured |v error|:
+
+| Speed | Median | p90 |
+|---|---|---|
+| < 1 m/s | 0.01 m/s | 0.10 |
+| 1–3 m/s | 0.03 | 0.29 |
+| 3–5 m/s | 0.06 | 1.05 |
+| **5–8 m/s** | **2.5** | — |
+
+With obs noise: 0.12 / 0.14 / 0.21 / 2.5 m/s.
+
+Above the wheel rolling ceiling (3.44 m/s) the wheels slide and skate, so "the ground point does not move" is false. **Velocity above about 3.5 m/s must come from the learned residual.**
+
+**A10. CG height by moment balance** (exact for a rigid body without rotational acceleration):
+```
+Σ_i (c_i − CG) × F_i = 0  →  h = −Σ_i (x_i − x_cg) F_z,i / Σ_i F_x,i   (braking/accelerating)
+                              h = −Σ_i (y_i − y_cg) F_z,i / Σ_i F_y,i   (turning)
+```
+Only defined when |Σ F_t| > 0.15 m·g. **Measured median error 12–16 cm (p90 about 35 cm)**: unusable on its own because of body pitch/roll acceleration and the force errors.
+- Feed it to P2 as an input, with a validity flag.
+- **CG height is the NN's job.**
+
+**A11. Exact once v and m are known:**
+- centripetal acceleration a_c = v_x·ω_z;
+- centrifugal force F_c = m·a_c;
+- path curvature κ = ω_z / max(|v|, 0.3);
+- acceleration a_x, a_y = slope of v over the last 5 frames.
+
+### 2.4 Decision per quantity (from the measurements)
+
+| Quantity | Source | Why |
+|---|---|---|
+| Joint torques (16) | **Wrapper only** | Exact (0.03 N·m) |
+| Leg kinematics, contact points, Jacobians, robot-only CG cg0(q) | **Wrapper only** | Exact geometry |
+| Roll, pitch, yaw rate | **Wrapper only** | IMU |
+| Centrifugal force, curvature, tip ratios (given v, m, CG) | **Wrapper only** | Exact formulas |
+| Wheel contact forces F_n, F_t (12) | **Wrapper + NN residual** | 5–7 % error below 5 m/s, 42 % above |
+| Contact flags (4) | **Wrapper + NN residual** (logit correction) | 58 % agreement above 5 m/s |
+| Mass | **Wrapper (window) + NN residual** | −1 kg bias, scatter |
+| CG horizontal (x, y) | **Wrapper (CoP window) + NN residual** | 2–4 cm |
+| Body velocity (3) | **Wrapper (odometry) + NN residual** | Good below 3 m/s, wrong when skating |
+| **CG height** | **NN** (gets A10 as an input) | Not observable from statics; A10 is 12–16 cm off |
+| **Friction coefficient μ** | **NN** | Only visible during slip |
+
+### 2.5 Layer A features given to the network (computed for all 50 frames)
+
+**Per frame, 57 values:**
+
+| Feature | Dims | Norm |
+|---|---|---|
+| τ (A1) | 16 | ÷ τ_lim |
+| Wheel rim speed q̇_w·r | 4 | ÷ 10 |
+| Wheel-hub positions o_wheel | 12 | ÷ 0.5 |
+| cg0(q) | 3 | ÷ 0.3 |
+| Roll, pitch | 2 | |
+| F_n (4) + F_t heading/sideways (8) | 12 | ÷ (m0·g/4) |
+| Contact flags | 4 | |
+| Odometry velocity | 3 | ÷ 10 |
+| Odometry spread | 1 | |
+
+**Window, 7 values:**
+
+| Feature | Dims | Norm |
+|---|---|---|
+| m̂ | 1 | ÷ 40 |
+| CoP x, y | 2 | ÷ 0.3 |
+| a_x, a_y | 2 | ÷ 10 |
+| A10 height | 1 | |
+| A10 validity | 1 | |
+
+The head receives the newest frame's 57 plus the 7 window values. P2 receives all 50 frames × (60 raw + 57).
+
+### 2.6 Layer B: predictor P2 (the only learned estimator; trained first)
+
+**Input:** 50 × 117 channels, with running-statistics normalisation.
 
 **Outputs (physical units):**
 
-| Output | Dims | Label in sim (true) | Loss |
+| Output | Dims | Label (true, from sim) | Loss |
 |---|---|---|---|
-| Body linear velocity (base frame) | 3 | `est_body_vel` (exists) | normalised MSE |
-| Body horizontal acceleration a_x, a_y (yaw frame) | 2 | finite difference of root linear velocity over one control step, EMA α = 0.3 | normalised MSE |
-| **CG residual** ΔCG = CG_true − cg0(q_true) (base frame) | 3 | `data.subtree_com[:, root_body]` rotated into the base frame minus the **same** FK cg0 code on true joint positions | Gaussian NLL (with log-var) |
-| Payload mass Δm (kg above nominal) | 1 | `body_mass[base] − default_mass[base]` (signed; see `payload_system_privileged`) | Gaussian NLL |
-| Wheel contact probability | 4 | `foot_contact` (exists) | BCE |
-| Wheel normal force F_n | 4 | `wheels_ground_contact` net force (global frame) · ẑ_world. Sign check: standing Σ F_n ≈ M_sys·g. Normalise by M_sys·g/4. | MSE, masked when the wheel is in the air |
-| Wheel friction force F_t, longitudinal and lateral | 8 | Same force, horizontal part, rotated into the base **yaw** frame | MSE, masked when in the air |
-| Friction coefficient μ | 1 | `est_wheel_friction` (exists) | Gaussian NLL, weight 0.25 |
+| Velocity residual Δv | 3 | `root_link_lin_vel_b` − odometry (A9) | normalised MSE (Gaussian NLL on v_x) |
+| Contact-force residual ΔF_n, ΔF_t | 12 | −(`wheels_ground_contact` force, rotated to base frame) − A5 | normalised MSE, masked when the wheel is in the air |
+| Contact logit residual | 4 | `foot_contact` | BCE on (A6 logit + residual) |
+| Mass residual Δm | 1 | Σ robot `body_mass` − m̂ (A7) | Gaussian NLL |
+| CG horizontal residual Δcg_xy | 2 | `subtree_com` (base frame, projected ⟂ ĝ) − CoP window (A8) | Gaussian NLL |
+| **CG height h** | 1 | `subtree_com` z above the mean contact point (flat ground: world z) | Gaussian NLL |
+| **Friction μ** | 1 | `est_wheel_friction` | Gaussian NLL, weight 0.25 |
 
-- Total: **26 outputs + 5 log-variances** (ΔCG ×3, Δm, μ) = **31 head inputs**.
-- Predict the CG as a **residual on top of cg0(q)**. The leg part of the CG is exact geometry, so the network only has to learn the payload effect, which is slow-varying and easy.
+- Total: 24 outputs + 6 log-variances (v_x, Δm, Δcg_xy ×2, h, μ) = **30 head inputs**.
+- Final values used downstream = wrapper value + residual. The policy also sees the raw wrapper values (2.5), so it can learn when to trust which.
 
-### 2.4 Layer C: derived quantities (fixed formulas on A + B, inside `final.pt`)
+### 2.7 Layer C: derived quantities (formulas on A + B)
 
 | Quantity | Dims | Formula |
 |---|---|---|
-| Ground-frame velocity | 3 | rotate predicted v_body by roll/pitch (yaw-aligned horizontal frame) |
-| Speed v | 1 | ‖v_ground,xy‖ |
-| Centripetal accel a_c | 1 | v_x,ground · ω_z (gyro, unscaled) |
-| Centrifugal force F_c | 1 | (M0 + Δm̂) · a_c, ÷ (M_sys·g) |
-| Path curvature κ | 1 | ω_z / max(\|v\|, 0.3) (use curvature, not the radius: no division blow-up going straight) |
-| Whole CG in base frame | 3 | cg0(q) + ΔĈG |
-| Contact points in base frame | 12 (internal) | hub_i − 0.086·ĝ (wheel bottom along gravity) |
-| CG height h_cg above the contact plane | 1 | −(CG − mean(contact points of wheels with p > 0.5; all four if none)) · ĝ, where ĝ = projected gravity (unit, points down) |
-| CG horizontal position, gravity-aligned | 2 | relative to the support-polygon centre |
-| Outer-edge distances d_left, d_right | 2 | gravity-aligned lateral distance from the CG to the left and right wheel-contact lines. Banking automatically shows up here: leaning in moves the CG inward. |
-| Lateral tip ratio r_lat | 1 | a_c · h_cg / (g · d_outer), with d_outer = the edge on the outside of the turn. 0 = safe, 1 = tipping. |
-| Longitudinal tip ratio r_lon | 1 | \|a_x\| · h_cg / (g · d_front or d_rear) |
-| Contact count | 1 | Σ p_i |
-| Load-transfer ratio LTR | 1 | (ΣF_n,left − ΣF_n,right) / ΣF_n |
-| Friction use per wheel | 4 | ‖F_t,i‖ / (μ̂ · F_n,i + 1 N), clipped at 2 |
+| Velocity (body, corrected) | 3 | A9 + Δv |
+| Ground-frame velocity | 3 | rotate by roll/pitch |
+| Speed v | 1 | |
+| Mass | 1 | m̂ + Δm |
+| Whole CG (base frame) | 3 | horizontal: CoP window + Δcg_xy; height h along −ĝ above the contact plane |
+| Centripetal a_c, centrifugal F_c | 2 | a_c = v_x ω_z; F_c = mass·a_c ÷ (m·g) |
+| Curvature κ | 1 | |
+| Outer-edge distances d_left, d_right | 2 | gravity-aligned lateral distance from the CG to the left and right wheel-contact lines |
+| Tip ratios r_lat, r_lon | 2 | a_c·h / (g·d_outer); \|a_x\|·h / (g·d_front or d_rear) |
+| Contact count | 1 | from the corrected flags |
+| LTR | 1 | (ΣF_n,left − ΣF_n,right) / ΣF_n, from the corrected forces |
+| Friction use per wheel | 4 | ‖F_t,i‖ / (μ̂ F_n,i + 1 N), clipped at 2 |
+| **CG band at the current speed** h_safe(v), h_limit(v) | 2 | Section 5 |
+| Margin to the band | 1 | (h_safe − h) ÷ 0.05 |
 
-That is **20** values. These cover everything the professor listed:
-- CG coordinates;
-- ground-frame velocity;
-- number of contacts;
-- friction per wheel;
-- centrifugal force;
-- radius of curvature (as κ).
+That is **28** values.
 
-### 2.5 Old predictor P1 stays
+### 2.8 Old predictor P1 stays
 
 11,400's head already reads P1's 20 values (velocity, trunk payload descriptor, contact, μ, plus 4 log-variances). **Keep P1 exactly as it is, still training on its own loss.** The 11,400 policy then sees the same inputs at step 0. P2 is a second, separate module.
 
@@ -201,22 +350,22 @@ That is **20** values. These cover everything the professor listed:
 ## 3. Network after the change
 
 ```
-obs (B, 50*60) ─┬─ newest 6 frames ── LSTM(128) ──────────────────────────────┐
-                ├─ newest frame (60) ──────────────────────────────────────────┤
-                ├─ 50 frames ── P1 (existing CNN) ── 20 (detached) ────────────┤
-                ├─ 50 frames ── Layer A (fixed) ─ newest 37 ───────────────────┤── head MLP (512,256,128) ── 16
-                │                       └─ 50×37 ─┐                            │
-                └─ 50 frames ─────────────────────┴─ P2 (CNN) ── 31 (detached) ┤
-                                          Layer C (fixed, on A+B) ── 20 ───────┘
-head input = 128 + 60 + 20 + 37 + 31 + 20 = 296  (11,400 has 208)
+obs (B, 50*60) ─┬─ newest 6 frames ── LSTM(128) ────────────────────────────────────────┐
+                ├─ newest frame (60) ────────────────────────────────────────────────────┤
+                ├─ 50 frames ── P1 (existing CNN, unchanged) ── 20 (detached) ───────────┤
+                ├─ 50 frames ── Layer A physics wrapper ─ newest 57 + window 7 ─────────┤── head MLP (512,256,128) ── 16
+                │                        └─ 50×57 ─┐                                     │
+                └─ 50 frames ──────────────────────┴─ P2 (CNN, residuals + h + μ) ─ 30 ───┤  (detached)
+                                     Layer C (formulas on A + B) ── 28 ──────────────────┘
+head input = 128 + 60 + 20 + 64 + 30 + 28 = 330  (11,400 has 208)
 ```
 
-- **Zero-initialised widening.** Columns 208…295 of `mlp.0.weight` start at **zero**, so the policy is identical at step 0. Extend `PredictorWindowRNNModel.load_state_dict` (`xterra_loco/mjlab/rl/predictor.py`), which already does this for the 20 P1 columns.
-- **All new head inputs are detached.** PPO learns how to use them; only the supervised loss shapes P2, so a CG stays a CG and can be checked against MuJoCo.
+- **Zero-initialised widening.** Columns 208…329 of `mlp.0.weight` start at **zero**, so the policy is identical at step 0. Extend `PredictorWindowRNNModel.load_state_dict` (`xterra_loco/mjlab/rl/predictor.py`), which already does this for the 20 P1 columns.
+- **All new head inputs are detached.** PPO learns how to use them; only P2's own supervised loss shapes P2.
 - **P2 size:**
-  - Conv1d stack over time: 97 → 96 → 96 → 64 channels, kernel 5, ELU, strides 1/2/2.
-  - Then flatten and MLP (256, 128) → 26 means + 5 log-variances (log-variance clamp −6…4).
-  - Start from the `TemporalPredictor` code; pass `frame_dim=97`.
+  - Conv1d 117 → 96 → 96 → 64 channels, kernel 5, ELU, strides 1/2/2.
+  - Then MLP (256, 128) → 24 means + 6 log-variances (clamp −6…4).
+  - Start from the `TemporalPredictor` code; pass `frame_dim=117`.
 - **Hip clip.** Clip hip actions to ±0.419/0.125 = **±3.35** (raw action units):
   - in the training env's action path (hip position action terms);
   - in the deploy wrapper output.
@@ -235,57 +384,170 @@ Keep the existing critic inputs (414 + payload 8 + friction 1, as in Skate10P). 
 |---|---|
 | CG in base frame | 3 |
 | h_cg | 1 |
-| Band (h_lo, h_hi) for the current state (section 5) | 2 |
+| Band (h_lo, h_safe, h_limit) at the true speed (section 5.4) | 3 |
 | r_lat, r_lon | 2 |
 | LTR | 1 |
 | F_n | 4 |
 | F_t | 8 |
 | a_c | 1 |
 
-That is **22** more. Use `WideningMLPModel` (`rl/estimator.py`, `zero_input_cols`) so the loaded critic starts unchanged.
+That is **23** more. Use `WideningMLPModel` (`rl/estimator.py`, `zero_input_cols`) so the loaded critic starts unchanged.
 
 ---
 
-## 5. The CG band (the professor's "two curves")
+## 5. The CG band: one curve of CG height vs speed (measured)
 
-The band is the professor's upper and lower curve on CG height, for turns and for straight-line running.
+**Decisions (2026-11-14):**
+- The band is a function of **forward speed v only**. A band in v and yaw rate over-constrained the robot.
+- It is built from **turning** (turn-rate steps and direction changes at speed) and **10 cm obstacles**. Falls while braking are accepted and **not** used.
+- Turn severity is collapsed by taking the worst turn the deployed robot can be given: the deploy wrapper caps the turn rate at 3.0/|v|, i.e. **lateral acceleration v·ω ≤ 3 m/s²**.
+- Harder turns are left to the tip-ratio terms (N3/N5), which include ω.
 
-**Interface:** new file `xterra_loco/mjlab/tasks/velocity/mdp/cg_band.py`.
+### 5.1 How it was measured (to reproduce or cross-check)
 
-```python
-def cg_band(v_head: Tensor, wz: Tensor, cfg) -> tuple[Tensor, Tensor]:
-    """CG height band (h_lo, h_hi) in metres above the wheel-contact plane.
-    v_head = forward speed along the heading (m/s), wz = yaw rate (rad/s); both TRUE values.
-    Symmetric in wz (mirror) -> use |wz|."""
-```
+Policy 11,400 (`models/final_weights.pt`), run raw (no deploy clamps), in the training simulator (mjlab / MuJoCo-Warp) on the GPU. One env = one simulation. Fall = 70° of pitch or roll.
 
-**Source 1, `cfg.band_source = "table"` (the user's curves; preferred):**
-- The user is deriving the upper and lower curves as functions of v and ω_z.
-- Store them as `config/dhav1w/cg_band.npz`:
-  - `v` grid (0…10 m/s), `wz` grid (0…4 rad/s, absolute);
-  - `h_lo[v, wz]`, `h_hi[v, wz]`.
-- Bilinear interpolation, clamped at the grid edges.
-- Unit test: interpolation at grid nodes returns the stored values.
+**Payload.** Every sim gets a random point mass of 0–15 kg at a random height (−0.25…+0.60 m) on the trunk. It is written into the trunk's inertial fields in memory (pseudo-inertia sum, exact; `set_const` recomputed). The training payload event is disabled for these runs. This spreads the whole-robot CG over 0.21–0.60 m.
 
-**Source 2, `"analytic"` (fallback until the table exists):**
-```
-a_lat  = |v_head * wz|
-h_hi_t = (track/2 - |y_cg| - 0.03) * g / (k_s * a_lat + 1e-3)      # lateral tipping with safety factor k_s = 1.5
-h_hi_l = (0.27 - 0.03) * g / (k_s * |a_x| + 1e-3)                  # straight line: braking / accelerating
-h_hi   = clamp(min(h_hi_t, h_hi_l), 0.25, 0.50)
-h_lo   = 0.25                                                       # knee clearance + 10 cm obstacles (crouch ~0.9)
-```
+**CG height h** = MuJoCo `subtree_com` of the base (trunk + legs in their current pose + payload), world z, on flat ground.
 
-Example values (0 kg, y_cg = 0, a_x = 0):
+**Turning**, `scripts/cg_turn_obstacle_sweep.py run --mode turn`: **92,160 sims**.
+- Stand 0.5 s, then the forward command v_cmd (0.5–8 m/s) ramped at 3 m/s² and held.
+- At 4.5 s, a turn +ω for 2 s; at 6.5 s, the opposite turn −ω for 2 s; at 8.5 s, straight. End at 10 s. No stop.
+- ω = a / v_cmd (≤ 3 rad/s), with a uniform 0.5–8 m/s² lateral-acceleration demand.
+- Half the sims get instant turn commands (xTerra's evaluator), half ramped at 3 rad/s².
+- Per sim: **v and h = means over the 1 s of straight cruise just before the turn command**; outcome = fell during or after the turn.
 
-| Situation | h_hi |
+**Obstacles**, `--mode obstacle`: **92,160 sims → 566,386 bar crossings**.
+- Bars 10 cm high × 10 cm deep, 30 m wide, at x = 4, 8, 13, 19, 26, 34, 43, 53, 64, 76, 89 m.
+- Forward command ramped at 3 m/s² to v_cmd and held for 15 s.
+- Each bar reached is one record: **v and h = means over the 0.3 s before the robot reaches the bar** (base 0.45 m before it); outcome = fell within 2 s.
+- Crossings where the robot had drifted past the end of the bar are dropped.
+
+**Turning it into a curve.** Pool:
+- the turning runs with **instant** turn commands, demand a ≤ 3 m/s², excluding falls before the turn command;
+- all bar crossings.
+
+Then, per 0.5 m/s speed bin and separately for turning and for obstacles:
+1. Fit P(fall | h) = 1 / (1 + e^−(α + β·h)) by maximum likelihood (Newton, L2 1e-3).
+2. h at 10 % = (ln(0.1/0.9) − α) / β; h at 50 % = −α / β.
+3. A bin gives no value when it has fewer than 30 runs, fewer than 5 falls or 5 survivors, β ≤ 0, or the solution lies outside the CG range seen.
+
+Combine:
+- `h_safe(v)` = min(turning h₁₀, obstacle h₁₀); `h_limit(v)` = min of the h₅₀ values.
+- A bin with no value = no falls seen up to the highest CG tested, so it takes the low-speed cap (0.52 / 0.56 m).
+- Then force non-increasing in v (pool-adjacent-violators), and `h_limit ≥ h_safe + 0.01`.
+
+Script and outputs:
+- `analysis/cg_band_final/cg_band_table.json`
+- figure `analysis/cg_band_final/fig_cg_vs_v_final.png`
+- raw data `analysis/cg_turn/2026-11-14_20-25-18/` and `analysis/cg_obstacle/2026-11-14_20-47-01/` (`runs.csv`, `curve_*.csv`, TensorBoard `tb/`).
+
+### 5.2 What it showed (11,400)
+
+**Turning.**
+- Every turning fall was a **roll-over**: 7,725 falls, 0 pitch.
+- 99 % happened in the first turn, not at the direction switch.
+- The fall limit depends on how hard the turn is (v·ω) far more than on v. 10 %-fall CG heights:
+
+| Lateral accel | 10 %-fall CG |
 |---|---|
-| Standing | 0.50 |
-| 6 m/s at 0.5 rad/s | 0.365 |
-| 9 m/s at 0.45 rad/s | 0.27 |
+| < 2 m/s² | about 0.50–0.52 m |
+| 2–3 m/s² | 0.45–0.49 m |
+| 4–6 m/s² | 0.41–0.43 m |
+| 6–8 m/s² | 0.39–0.43 m |
 
-- The table should replace this as soon as it exists.
-- Log which source is in use as `CG/band_source` (0 analytic, 1 table).
+- The policy reaches only 50–70 % of the demanded lateral acceleration.
+
+**Obstacles.**
+- 1.6 % of crossings fell, mostly pitching. The fall rate barely depends on CG height: falls occurred from CGs of 0.25–0.60 m.
+- The 10 %-fall CG is 0.47–0.54 m.
+- The obstacle limit is mainly a skill limit, not a CG limit.
+
+**Braking** (separate study `scripts/cg_headon_sweep.py`, kept for reference, **not used**): 95 % of head-on falls happen at a stop, more likely at high CG and high speed. See 5.6.
+
+### 5.3 The final curve (CG height above ground, metres)
+
+| v (m/s) | 0.75 | 1.25 | 1.75 | 2.25 | 2.75 | 3.25 | 3.75 | 4.25 | 4.75 | 5.25 | 5.75 | 6.25 | 6.75 | > 6.75 |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| **h_safe** (10 % fall) | 0.512 | 0.486 | 0.486 | 0.486 | 0.486 | 0.479 | 0.479 | 0.479 | 0.479 | 0.479 | 0.479 | 0.479 | 0.479 | hold, re-measure (5.5) |
+| **h_limit** (50 % fall) | 0.579 | 0.554 | 0.540 | 0.524 | 0.524 | 0.521 | 0.521 | 0.521 | 0.521 | 0.521 | 0.521 | 0.521 | 0.521 | hold |
+| **h_lo** | 0.24 at all speeds | | | | | | | | | | | | | |
+
+- h_lo comes from knee clearance (8 cm) and 10 cm obstacles. No fall ever came from a low CG: CGs down to 0.21 m survived.
+- **4-parameter fit** (rms 0.6 cm): `h_safe(v) = max(0.475, 0.494 − 0.0032·max(0, v − 0.50))`.
+- **Reading it:**
+  - With the deploy turn cap, the safe CG ceiling is about **0.48 m at any speed from 1 to 6.5 m/s**, slightly higher (0.51 m) when crawling.
+  - The robot alone sits at 0.35 m. A 10 kg payload 14 cm above the trunk puts it at about 0.43 m, inside the band.
+  - The band bites for heavier or higher payloads, or when the policy stands tall at speed.
+- The curve is a property of **11,400's** turning and obstacle skill. Section 5.5 re-measures it during training and moves it.
+
+### 5.4 Band used in training
+
+**Interface:** new file `xterra_loco/mjlab/tasks/velocity/mdp/cg_band.py`. Table from `cg_band_table.json` at the start, then `<run>/cg_band/current.json` (5.5).
+```python
+def cg_band(v: Tensor) -> tuple[Tensor, Tensor, Tensor]:
+    """(h_lo, h_safe, h_limit) in metres above the wheel-contact plane at forward speed v (|v| used).
+    Linear interpolation in the table (speed grid 0.75 ... 6.75 m/s), held flat outside it."""
+```
+
+| Use | Inputs |
+|---|---|
+| **Rewards N1/N2 and critic** | **true** simulator values. v = `robot.data.root_link_lin_vel_b[:, 0]`. h = `sim.data.subtree_com[:, root_body]` z minus the ground height under the CG. Flat ground: world z. Rough terrain: the mean contact-point height of the wheels in contact. |
+| **Actor** (Layer C) | the same function at the **estimated** speed (odometry + P2 residual) and estimated CG height (P2) |
+
+**Rewards** (section 6.1):
+- N1: constant bonus while h_lo < h < h_safe(v);
+- N2: penalty 0 at h_safe(v), 1 at h_limit(v), growing quadratically beyond.
+
+**The turn cap is part of the definition.** If the deploy wrapper's turn clamp is ever raised above 3 m/s² lateral acceleration, re-measure with the new cap before using the band.
+
+### 5.5 Live band updates during training (the table follows the policy)
+
+The curve is a property of the **current policy**: its gait, posture and turning skill. As training improves the robot, the safe CG height at each speed moves, usually up. The table is therefore re-measured on new checkpoints **while training runs** and updated gradually.
+
+**Mechanism:**
+1. **Watcher process** `scripts/cg_band_watch.py <run_dir> --every 500` (new; same pattern as `skate10_probe.py watch`). Whenever a new `model_N.pt` appears at a multiple of 500 iterations:
+   - Run `cg_turn_obstacle_sweep.py run --mode turn --batches 3` and `--mode obstacle --batches 3` on that checkpoint.
+     - Add `--ckpt <model_N.pt> --task <task>` flags to both sweep scripts. Today they read `models/final_weights.pt` and the Skate10P task from module constants.
+     - 2,304 envs each, alongside training on the same GPU: about 10 min, training slows about 20 % meanwhile.
+   - Compute the new per-bin h_safe / h_limit as in 5.1:
+     - logistic fit per 0.5 m/s bin;
+     - turning restricted to lateral acceleration ≤ the deploy turn cap (3 m/s²);
+     - minimum of the turning and obstacle curves.
+2. **Safe update rule** (so the reward never jumps):
+   - `table_new = 0.5 · table_old + 0.5 · measured`, per speed point;
+   - change limited to **±1.5 cm per update**;
+   - speed points without enough data (fewer than 30 runs, 5 falls or 5 survivors) keep the old value;
+   - then force non-increasing in speed, `h_safe ≤ h_limit − 0.01`, and `h_safe ≥ h_lo + 0.03`.
+3. **Write** `<run_dir>/cg_band/table_<iter>.json` (speed grid, h_lo, h_safe, h_limit, iteration, version) and update `<run_dir>/cg_band/current.json` atomically (write a temp file, then rename).
+4. **Training reads it:**
+   - The reward terms (N1/N2) and the critic's band inputs check `current.json`'s version every 100 iterations, from the runner's iteration hook, and reload on change.
+   - The actor's Layer C band is a **buffer** (`cg_band_v`, `cg_band_h_safe`, `cg_band_h_limit`); the runner copies the new table into it at the same moment.
+   - Changes are at most 1.5 cm, so the policy sees a gradual shift.
+5. **Export** embeds the table that was current at the exported checkpoint (`final.pt` buffers + `deploy.yaml` key `cg_band`), so deploy matches training.
+6. **Logging** (TensorBoard `_important`):
+   - `Band/h_safe_2ms`, `Band/h_safe_4ms`, `Band/h_safe_6ms`, `Band/h_limit_6ms`, `Band/version`, `Band/max_change_cm`;
+   - the sweep's `Curve/v_vs_cg` image at each update.
+
+   Keep every `table_<iter>.json`, so the band's history is visible and any checkpoint can be re-exported with its own table.
+7. **Guards:**
+   - If an update would **lower** h_safe by more than 3 cm in total over the last 2 updates, the policy got worse at that speed. Do not apply the change; flag it in the run log (`Band/regression = 1`) and check the probe battery.
+   - Measure only checkpoints with 0 falls in the probe battery, so a bad intermediate checkpoint doesn't drag the band down.
+   - When the policy's top speed passes the last measured bin (7 m/s), the new bins get values from the sweep. The table extends itself up to 10 m/s as speed grows. Until then, values beyond the last measured point are held flat.
+
+### 5.6 Appendix: braking study (not used for the band)
+
+`scripts/cg_headon_sweep.py`, 92,160 + 27,648 sims, results in `analysis/cg_headon/` and `analysis/cg_headon_ax6/`.
+
+| Profile | Fall behaviour |
+|---|---|
+| Instant stop | 10 %-fall CG 0.49 m at 2 m/s, falling to 0.27 m at 6.5 m/s |
+| 6 m/s² stop (the current deploy wrapper's `ax_down`) | falls above about 0.44 m at 4–6.5 m/s |
+| 3 m/s² stop | about 0 falls |
+| Instant start | falls only with the CG above about 0.44–0.51 m (the 3 m/s² start ramp prevents it) |
+
+Optional deploy-side fix if stopping matters: wrapper `ax_down` 6 → 3 m/s².
 
 ---
 
@@ -302,8 +564,8 @@ Each term gets an on/off flag.
 
 | # | Term | Formula (true values) | Weight | Why |
 |---|---|---|---|---|
-| N1 | `cg_band_inside` (**constant**) | `sigmoid((h_cg − h_lo)/0.01) · sigmoid((h_hi − h_cg)/0.01)`, only when \|cmd\| > 0.3 | **+0.5** × ramp | Professor point 6 (constant variant): a steady bonus for being in the golden range |
-| N2 | `cg_band_violation` (**proportional**) | `−(clamp((h_lo − h_cg)/0.05, 0, 2)² + clamp((h_cg − h_hi)/0.05, 0, 2)²)` | **1.0** × ramp (term is negative) | Professor point 6 (proportional variant): pushes back harder the further out |
+| N1 | `cg_band_inside` (**constant**) | `sigmoid((h_cg − h_lo)/0.01) · sigmoid((h_safe(v) − h_cg)/0.01)`, only when \|cmd\| > 0.3. v = true forward speed, curves from section 5.4. | **+0.5** × ramp | Professor point 6 (constant variant): a steady bonus for being under the measured safe curve |
+| N2 | `cg_band_violation` (**proportional**) | `−(clamp((h_lo − h_cg)/0.05, 0, 2)² + clamp((h_cg − h_safe(v))/(h_limit(v) − h_safe(v) + 0.01), 0, 3)²)`: 0 at the safe curve, 1 at the 50 %-fall curve | **1.0** × ramp (term is negative) | Professor point 6 (proportional variant): pushes back harder the closer the CG gets to where falls were measured |
 | N3 | `tip_margin_lateral` | `−(clamp((r_lat − 0.5)/0.5, 0, 2))²` | **3.0** × ramp | Physics safety: never trade the tipping margin for yaw. 0 below r = 0.5. |
 | N4 | `tip_margin_longitudinal` | same with r_lon, threshold 0.5 | **1.5** × ramp | Straight-line upper curve (hard accel/brake pitch-over) |
 | N5 | `load_transfer` | `−clamp((|LTR| − 0.6)/0.4, 0, 1)`, LTR from true F_n, only when ≥ 3 wheels in contact or turning | **1.0** × ramp | The measured counterpart of N3 (includes dynamics) |
@@ -318,7 +580,7 @@ Each term gets an on/off flag.
 3. Keep the winner. Change one thing at a time.
 
 **"Knees follow the CG" (professor point 5)** is emergent:
-- The policy sees CG, F_c, κ, the tip ratio and the band in its inputs.
+- The policy sees CG, F_c, κ, the tip ratio, and the band at its own estimated speed plus its margin to it (Layer C).
 - It is rewarded on N1–N5.
 - Its only way to move the CG is the thigh and calf, which are left free (section 6.2).
 
@@ -334,6 +596,7 @@ No separate knee reward is needed.
 | `base_height` | −15, tracks the pose command (nominal 0.44049) | Multiply by `1 − 0.7·ramp01(|cmd_vx|; 1.0, 3.0)`: full weight below 1 m/s, 0.3× above 3 m/s | Above 3 m/s the CG band (N1/N2) decides height, not a fixed 0.44 m |
 | `actuator_saturation` | off (0.0) | keep off | It lowered effort without redistributing it, and top speed fell 5.95 → 5.46 |
 | `heading_hold` (`heading_hold_all`) | −2.5 | keep | |
+| **Commands: new stop lane** (`mdp/twofold_commands.py`, **optional**: braking falls were declared acceptable on 2026-11-14) | Braking is always a plain ramp at the env's own rate, so an instant stop from speed is never trained | **Add `stop_lane_frac = 0.05`.** For moving envs above 3 m/s, the target drops to 0, with the braking split equally between instant, 6 m/s² and 3 m/s². Exclude these envs from the speed gate, like the full-stick lane. Log `Curriculum/twofold/stop_falls`. | Section 5: stops cause 95 % of head-on falls, and 11,400 has never practised one |
 | Everything else | — | keep exactly (6.3) | These produced 11,400 |
 
 ### 6.3 Every existing term that stays (as in the 11,400 run, task `…-TwoFold-Skate10P`)
@@ -472,7 +735,25 @@ Lateral and yaw tracking dominated the budget while the speed terms were small.
 5. **Hip usage of 11,400** (decides the clip ramp, section 3):
    - Run the checker battery on `models/final.pt`.
    - Histogram |hip angle|; report the p99 and the fraction above 0.419 rad.
-6. **50-iteration smoke run** (GPU, only when free):
+6. **Physics-wrapper accuracy** (GPU, about 5 min).
+   - New script `scripts/check_physics_wrapper.py`: roll out 11,400 in the training env (copy the env setup of `scripts/cg_headon_sweep.py`, with random payload, speed, turn and friction). Compare every Layer A quantity with MuJoCo truth, binned by speed. Print a table.
+   - Gates (they decide what the policy may rely on, section 2.2):
+
+     | Quantity | Gate |
+     |---|---|
+     | Leg torque | < 1.5 N·m median |
+     | Normal force F_n | < 20 % of M·g/4 median while in contact |
+     | Contact flag | > 95 % agreement |
+     | Window mass | < 1.5 kg |
+     | Window CoP vs true CG xy | < 2 cm |
+     | Odometry velocity | < 0.2 m/s while ≥ 2 wheels grip |
+
+   - A quantity that fails stays an input but gets a learned residual (section 2.4). Write the table into the run log.
+7. **(Optional) braking limit of the deploy wrapper:** add `--ax-down` to `export_predictor.py` / `export_cg.py` and default it to **3 m/s²** (section 5.4). Confirm with the sweep:
+   ```bash
+   scripts/cg_headon_sweep.py run --ax-down 3
+   ```
+8. **50-iteration smoke run** (GPU, only when free):
    - Check there are no NaNs.
    - Check every new TensorBoard tag appears.
    - Check iteration time ≤ 1.3 × the old 7.2 s.
@@ -489,19 +770,26 @@ MODE=warmup ITERS=600 scripts/train_cg.sh
 - Data comes from 11,400's own behaviour plus the full DR (payload −1…+12 kg, COM band, friction 0.04–1.5, pushes), which is exactly the distribution the predictor will see.
 - P2: Adam lr 1e-3, 2 epochs × 4 minibatches per iteration, mirrored batch.
   - Target statistics: running average for the first updates, then EMA; output-scale floor 0.05. Without these the loss exploded to 240 last time.
-- **Stop when all gates hold for 50 consecutive iterations** (minimum 300, maximum 1,000 iterations):
+- **Robustness during the warm-up:**
+  - training observation noise **on**;
+  - full domain randomisation: payload, COM band, friction 0.04–1.5, pushes, encoder bias;
+  - the training terrain mix;
+  - the full-stick lane and the stop lane, so P2 also sees instant commands, turns and high speed.
 
-| Gate | Threshold |
+  P2 must learn exactly the conditions the policy will meet. Log every error **per speed band** (< 1, 1–3, 3–5, 5–8 m/s), because the formulas fail mostly above 5 m/s (section 2.3).
+- **Stop when all gates hold in every speed band for 50 consecutive iterations** (minimum 300, maximum 1,500 iterations):
+
+| Corrected quantity (wrapper + P2) | Gate (median, every speed band) |
 |---|---|
-| Velocity error | < 0.15 m/s |
-| ΔCG xy error | < 1.5 cm |
-| ΔCG z error | < 2 cm |
-| h_cg error | < 1.5 cm |
-| Δm error | < 1.0 kg |
-| Contact accuracy | > 95 % |
-| F_n error | < 15 % of M·g/4 |
-| μ error | < 0.15 |
+| Velocity | < 0.15 m/s below 5 m/s; < 0.30 m/s at 5–8 m/s |
+| CG height h | < 2 cm |
+| CG horizontal | < 1.5 cm |
+| Mass | < 1.0 kg |
+| Contact flag agreement | > 95 % |
+| F_n | < 10 % of m·g/4 |
+| μ | < 0.15 |
 
+- **Hold-out check before Phase 2:** run the same errors once on a fresh env set that P2 did not train on (different seed, rough terrain on), and once in the xTerra MuJoCo driver (`skate10_probe.py check`, which reports P2 vs truth). If either is more than 1.5× the training error, P2 is overfitting: lower its lr to 3e-4 and add 300 iterations.
 - Then run `skate10_probe.py check` on the last checkpoint. It must report P2's CG and velocity error vs MuJoCo truth (in the xTerra driver) close to the training numbers. If MuJoCo is much worse, fix that before going on.
 
 ### Phase 2: critic warm-up (policy frozen; new rewards on at full weight)
@@ -520,9 +808,10 @@ MODE=finetune ITERS=3000 LOAD_RUN=<phase-2 run> scripts/train_cg.sh
 ```
 - Plain resume: optimizer, learning rate (about 7.6e-5, settled) and the predictor optimizer all come along.
 - New-term ramp: 0 → 1 over 500 iterations; lean_k 0.6 → 0.9 over 1,000; hip clip ramp per Phase 0.
-- P1 and P2 keep training every iteration on their supervised losses.
+- **P1 and P2 keep training every iteration on their own supervised losses with their own Adam optimizers**, separate from PPO (`PredictorPPO._update_predictor` pattern). Their outputs stay detached from the policy gradient, so PPO can never bend an estimate to suit the reward. The wrapper (Layer A/C) has no weights and never changes.
 - Mirror augmentation on (rsl_rl Symmetry, `mdp/symmetry.py`; rules for the new quantities in 7.1).
 - MuJoCo checker every 200 iterations (`skate10_probe.py watch`).
+- **The CG band updates itself during training** (section 5.5): start `scripts/cg_band_watch.py <run_dir> --every 500` next to the probe watcher. `train_cg.sh` starts it in finetune mode.
 - Yaw curriculum:
   - Keep `yaw_up_rel` at **0.40**. 0.35 never passed; 0.50 let the cap run away to 4 rad/s while the turning error grew to 1.28.
   - **Extra gate:** the yaw cap may only grow if the true r_lat p95 of the top-band envs is < 0.7.
@@ -536,6 +825,7 @@ MODE=finetune ITERS=3000 LOAD_RUN=<phase-2 run> scripts/train_cg.sh
 | Any fall or knee contact in the battery for 2 checks in a row | Same |
 | `turn_tilt_max_deg` not below 30° by +1,500 iterations | Raise N3 to 4.5 and lean_k to 1.0 (one at a time) |
 | P2 errors grow by > 50 % vs end of Phase 1 | Lower P2's lr to 3e-4 |
+| Stop-lane fall rate (`Curriculum/twofold/stop_falls`) > 20 % after +1,000 iterations | Lower the instant share of the stop lane from 1/3 to 1/6 (6.2) |
 
 ### Phase 4: export and check
 
@@ -587,6 +877,8 @@ Mirror only these into `<run>/_important` (`scripts/tb_important.py`; add the ne
 - `Probe/r_lat_max_turns`
 - `Probe/hip_abs_max_rad`
 - `Probe/leg_min_dist_m`
+- `Probe/stop_falls_6ms` and `Probe/stop_falls_6ms_10kg_high`: run at 6 m/s, then a stop command (instant and 6 m/s²), with 0 kg and with 10 kg at +14 cm. Want 0.
+- `CG/margin_to_safe_p05` (training): 5th percentile of h_safe(v) − h_cg over moving envs. Want > 0.
 
 ---
 
@@ -594,7 +886,11 @@ Mirror only these into `<run>/_important` (`scripts/tb_important.py`; add the ne
 
 | File | What |
 |---|---|
-| `xterra_loco/mjlab/rl/cg_physics.py` (new) | Layer A (`PhysicsFeatures`: FK, cg0, torque, rim speed, tilt) and Layer C (`DerivedFeatures`). TorchScript-able; constants as buffers taken from the MJCF at build time. |
+| `xterra_loco/mjlab/rl/cg_physics.py` (new) | Physics wrapper. Layer A (`PhysicsFeatures`): FK, contact-point Jacobians, cg0, leg/wheel torque (PD + motor curve + joint damping/friction), leg-gravity torques, wheel contact forces by damped least squares, contact flags, window mass and CoP, leg odometry, acceleration. Layer C (`DerivedFeatures`, incl. the section-5.3 band table). TorchScript-able; constants as buffers taken from the MJCF at build time. Used **inside the model** in training and in `final.pt`. |
+| `scripts/check_physics_wrapper.py` (**exists**, 2026-11-14) | Prototype `PhysicsWrapper` (A1–A10 in torch, from the actor obs only) and its accuracy table vs MuJoCo truth. Lift the class into `rl/cg_physics.py`, and re-run this script after any formula change: `python scripts/check_physics_wrapper.py [--noise]`. |
+| `scripts/cg_headon_sweep.py` (**exists**, written 2026-11-14) | Speed-vs-CG fall curves on the GPU (section 5). Edit `CKPT` / `TASK` for a new policy. |
+| `scripts/cg_turn_obstacle_sweep.py` (**exists**, 2026-11-14) | Speed-vs-CG fall curves for **turning** (turn-rate steps and direction changes at speed) and **10 cm obstacles** (section 5). `run --mode turn|obstacle`, live TensorBoard in `<out>/tb`. |
+| `scripts/cg_band_watch.py` (new) | Section 5.5: re-measures the CG band on checkpoints every 500 iterations during training, applies the safe update rule, writes `<run>/cg_band/current.json`; add `--ckpt` / `--task` to both sweep scripts |
 | `xterra_loco/mjlab/rl/predictor.py` | `CgPredictorWindowRNNModel` (P1 + A + P2 + C, head widening 208 → 296), `cg_predictor_loss`, `CgPredictorPPO` (P2 optimizer, warm-up, `XTERRA_CRITIC_ONLY`, P2 metrics) |
 | `xterra_loco/mjlab/tasks/velocity/mdp/cg_labels.py` (new) | Label obs terms (`est_target2` group): accel, CG residual, Δm, F_n, F_t. Critic extras. |
 | `xterra_loco/mjlab/tasks/velocity/mdp/cg_band.py` (new) | Section 5 |
@@ -664,6 +960,7 @@ Mechanisms that already exist and should be reused, not rewritten:
   - [ ] turn tilt < 30°;
   - [ ] yaw ratio ≥ 0.8 at 6 m/s including the side payload;
   - [ ] hip |angle| ≤ 0.419 rad;
-  - [ ] `CG/band_inside_frac` > 0.9.
+  - [ ] `CG/band_inside_frac` > 0.9;
+  - [ ] turn + obstacle sweeps (section 5) with the new policy: h_safe(v) at least as high as 11,400's (0.48 m) at every measured speed; turning falls at ≤ 3 m/s² below 3 %; bar falls below 1.6 %; and the measured speed range extended past 7 m/s.
 - [ ] `final.pt` + `deploy.yaml` + `final_weights.pt` + `agent.yaml` + `MODEL_CARD.md` exported from the same run, checked in the xTerra driver.
 - [ ] Every step committed on `cg_predictor` (team-8914), nothing pushed without asking.
