@@ -819,7 +819,8 @@ def apply_cg(cfg: ManagerBasedRlEnvCfg, cc, play: bool = False) -> None:
     if "twofold" in cfg.curriculum:
         cfg.curriculum["twofold"].func = cgt.twofold_curriculum_staged
     if not play:
-        cfg.curriculum["cg"] = CurriculumTermCfg(func=cgt.cg_monitor, params={"command_name": "twist"})
+        cfg.curriculum["cg"] = CurriculumTermCfg(func=cgt.cg_monitor, params={
+            "command_name": "twist", "yaw_gate_rlat": cc.yaw_gate_rlat_p95})
 
 
 def dhav1w_highspeed_twofold_cg_env_cfg(play: bool = False, cc=None) -> ManagerBasedRlEnvCfg:

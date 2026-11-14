@@ -195,6 +195,21 @@ def _apply(env, term, st: dict, tf, friction_phased: bool) -> None:
             pass
 
 
+def apply_state(env, command_name: str, friction_phased: bool = True) -> dict | None:
+    """Push the current curriculum state into the commands and DR WITHOUT deciding anything.
+
+    For stages that hold the curriculum (CG warm-ups): the command ranges, payload COM band,
+    push force and friction must still be the ones the state says, or the frozen stages train on
+    the env's start-up values (+-1 m/s, +-0.5 rad/s, rho 0) instead (15 Nov). Returns the state.
+    """
+    st = getattr(env, _STATE_ATTR, None)
+    if st is None:
+        return None
+    term = env.command_manager.get_term(command_name)
+    _apply(env, term, st, term.cfg.twofold, friction_phased)
+    return st
+
+
 def _skate_vx(env, term) -> float:
     """Mean forward speed of the skate-practice envs right now (nan if none)."""
     m = getattr(term, "is_skate_env", None)
@@ -267,10 +282,13 @@ def twofold_command_curriculum(
             tf.passes_to_expand, s["y_err"], s["y_tgt"], s["y_cnt"],
             tf.min_band_steps // 4, tf.y_up_rel, tf.y_up_abs,
         )
+        # ``env._xt_cg_yaw_ok`` (CG task, mdp/cg_terms.cg_monitor): the turning cap may only
+        # grow while the fleet's true lateral tip ratio is under control. Absent elsewhere.
         st["cap_yaw"], st["streak_yaw"], _ = decide_axis(
             st["cap_yaw"], tf.yaw_start, tf.yaw_limit, tf.yaw_step, st["streak_yaw"],
             tf.passes_to_expand, s["yaw_err"], s["yaw_tgt"], s["yaw_cnt"],
             tf.min_band_steps // 4, tf.yaw_up_rel, tf.yaw_up_abs,
+            extra_ok=bool(getattr(env, "_xt_cg_yaw_ok", True)),
         )
 
         # Fold 3: robustness only moves on decisions with real evidence.

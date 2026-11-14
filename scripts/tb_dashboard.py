@@ -139,6 +139,8 @@ CG_LAYOUT = {
             "Multiline", [r"Loss/cg_phase$", r"Loss/cg_gates_ok$", r"Loss/cg_streak$"]],
         "Speed cap the curriculum has unlocked (m/s)": ["Multiline", [r"Curriculum/twofold/cap_x$"]],
         "Curriculum held (1 = frozen during the warm-ups)": ["Multiline", [r"Curriculum/twofold/held$"]],
+        "Turn-rate cap (rad/s) / yaw gate open (1 = r_lat p95 below 0.7, cap may grow)": [
+            "Multiline", [r"Curriculum/twofold/cap_yaw$", r"Curriculum/cg/yaw_gate_ok$"]],
         "Full-stick lane: speed of robots commanded 10 m/s from rest (m/s)": [
             "Multiline", [r"Curriculum/skate10/fullstick_vx$"]],
     },
@@ -152,7 +154,8 @@ CG_LAYOUT = {
     },
     "3. Tipping and grip (true values, p95)": {
         "Lateral / longitudinal tip ratio (1 = tipping; lateral want < 0.7)": [
-            "Multiline", [r"Curriculum/cg/r_lat_p95$", r"Curriculum/cg/r_lon_p95$"]],
+            "Multiline", [r"Curriculum/cg/r_lat_p95$", r"Curriculum/cg/r_lat_p95_smoothed$",
+                          r"Curriculum/cg/r_lon_p95$"]],
         "Load-transfer ratio / friction use": [
             "Multiline", [r"Curriculum/cg/ltr_p95$", r"Curriculum/cg/friction_use_p95$"]],
     },

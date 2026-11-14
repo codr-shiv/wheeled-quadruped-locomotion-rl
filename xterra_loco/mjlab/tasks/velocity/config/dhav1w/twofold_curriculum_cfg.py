@@ -696,6 +696,7 @@ class CgCfg:
     hip_clip_rad: float = 0.419       # N9: +-theta/2 of the 0.8378 rad hip limit (action clip)
     # ---- curriculum ----
     yaw_up_rel: float = 0.40
+    yaw_gate_rlat_p95: float = 0.7  # turning cap only grows while the true r_lat p95 is below this
     x_limit: float = 10.0
 
 

@@ -287,16 +287,20 @@ def base_height_speed_gated(env, command_name: str, relax: float = 0.7, lo: floa
 
 # --------------------------------------------------------------------------- curriculum hooks
 def twofold_curriculum_staged(env, env_ids, **params):
-    """The speed curriculum only moves in the fine-tune phase (frozen phases must not move caps)."""
-    from .twofold_curriculum import twofold_command_curriculum
+    """The speed curriculum only moves in the fine-tune phase (frozen phases must not move caps).
+
+    While held, the restored caps and robustness level are still APPLIED to the commands and the
+    randomisation every call, so the warm-ups see the same world as the fine-tune."""
+    from .twofold_curriculum import apply_state, twofold_command_curriculum
 
     if cg_phase(env)[0] < 2:
-        st = getattr(env, "_xt_speed_twofold", {}) or {}
+        st = apply_state(env, params.get("command_name", "twist"), params.get("friction_phased", True)) or {}
         return {"cap_x": torch.tensor(float(st.get("cap_x", 0.0))), "held": torch.tensor(1.0)}
     return twofold_command_curriculum(env, env_ids, **params)
 
 
-def cg_monitor(env, env_ids, command_name: str = "twist") -> dict[str, torch.Tensor]:
+def cg_monitor(env, env_ids, command_name: str = "twist", yaw_gate_rlat: float = 0.7,
+               yaw_gate_alpha: float = 0.02) -> dict[str, torch.Tensor]:
     """Logged as Curriculum/cg/* : CG, band, tip and leg metrics of the moving envs (true state)."""
     s = cg_state(env)
     mv = _moving(env, command_name)
@@ -321,4 +325,14 @@ def cg_monitor(env, env_ids, command_name: str = "twist") -> dict[str, torch.Ten
         "friction_use_p95": torch.quantile(sel(s["fuse"].max(-1).values, mv).float().clamp(max=5.0), 0.95),
         "hip_abs_p99_rad": torch.quantile(hip.flatten().float(), 0.99),
     }
+    # Yaw-cap gate (plan section 7, Phase 3): the turning cap may only grow while the fleet's
+    # true lateral tip ratio p95 (moving envs) is below yaw_gate_rlat. Smoothed over ~50 control
+    # steps so one bad snapshot does not flip it; read by twofold_curriculum's yaw decision.
+    p95 = float(out["r_lat_p95"])
+    ema = getattr(env, "_xt_cg_rlat_ema", None)
+    ema = p95 if ema is None else ema + yaw_gate_alpha * (p95 - ema)
+    env._xt_cg_rlat_ema = ema
+    env._xt_cg_yaw_ok = ema < yaw_gate_rlat
+    out["r_lat_p95_smoothed"] = torch.tensor(ema)
+    out["yaw_gate_ok"] = torch.tensor(float(env._xt_cg_yaw_ok))
     return out

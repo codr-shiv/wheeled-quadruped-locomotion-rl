@@ -196,5 +196,52 @@ class LabelGateTest(unittest.TestCase):
         self.assertAlmostEqual(efn, 0.1, places=5)  # median of [0.10, 0.10]
 
 
+class HeldCurriculumTest(unittest.TestCase):
+    """Warm-up stages hold the caps but must still apply them (15 Nov: they ran at +-1 m/s, rho 0)."""
+
+    def _env(self, phase):
+        from types import SimpleNamespace
+
+        from xterra_loco.mjlab.tasks.velocity.config.dhav1w.twofold_curriculum_cfg import TwoFoldCurriculumCfg
+
+        ranges = SimpleNamespace(lin_vel_x=(-1.0, 1.0), lin_vel_y=(-0.5, 0.5), ang_vel_z=(-0.5, 0.5))
+        term = SimpleNamespace(cfg=SimpleNamespace(ranges=ranges, twofold=TwoFoldCurriculumCfg()))
+        params = {"base_inertia": {"t1_range": (-0.025, 0.025), "t2_range": (-0.025, 0.025), "t3_range": (-0.03, 0.1)}}
+
+        def get_term_cfg(name):
+            if name not in params:
+                raise ValueError(name)
+            return SimpleNamespace(params=params[name])
+
+        env = SimpleNamespace(
+            command_manager=SimpleNamespace(get_term=lambda n: term),
+            event_manager=SimpleNamespace(get_term_cfg=get_term_cfg),
+            _xt_speed_cg={"phase": phase, "ft_iters": 0},
+            _xt_speed_twofold={"cap_x": 7.4, "cap_y": 1.0, "cap_yaw": 2.5, "rho": 1.0},
+        )
+        return env, ranges, params
+
+    def test_held_stage_applies_caps_and_rho(self):
+        from xterra_loco.mjlab.tasks.velocity.mdp.cg_terms import twofold_curriculum_staged
+
+        env, r, p = self._env(phase=0)
+        out = twofold_curriculum_staged(env, torch.arange(4), command_name="twist", friction_phased=True)
+        self.assertEqual(float(out["held"]), 1.0)
+        self.assertAlmostEqual(r.lin_vel_x[1], 7.4)
+        self.assertEqual(r.lin_vel_y, (-1.0, 1.0))
+        self.assertEqual(r.ang_vel_z, (-2.5, 2.5))
+        tf = env.command_manager.get_term("twist").cfg.twofold
+        self.assertAlmostEqual(p["base_inertia"]["t1_range"][1], tf.com_xy_range[1])  # rho 1 COM band
+        self.assertEqual(env._xt_speed_twofold["cap_x"], 7.4)  # nothing decided
+
+    def test_yaw_gate_blocks_expansion(self):
+        from xterra_loco.mjlab.tasks.velocity.mdp.twofold_curriculum import decide_axis
+
+        args = (2.5, 0.5, 4.0, 0.1, 5, 1, 1.0, 10.0, 100.0, 10.0, 0.4, 0.05)
+        self.assertEqual(decide_axis(*args, extra_ok=True)[2], "expand")
+        cap, streak, status = decide_axis(*args, extra_ok=False)
+        self.assertEqual((cap, streak, status), (2.5, 0, "hold"))
+
+
 if __name__ == "__main__":
     unittest.main()
