@@ -167,7 +167,8 @@ class DeployWrapperTest(unittest.TestCase):
             o[:, 35] = 0.25 * 0.4  # gyro reads 0.4 rad/s
             o[:, 18] = 0.01 * i  # history frames differ: not a reset
             y = w(o)
-            yaw, ref, e = f10.heading_error_update(yaw, ref, torch.tensor([0.4]), torch.tensor([1.0]), 0.02, 0.5)
+            # the 1 rad/s command is clamped to the trained turning cap (0.5 rad/s standing)
+            yaw, ref, e = f10.heading_error_update(yaw, ref, torch.tensor([0.4]), torch.tensor([0.5]), 0.02, 0.5)
             self.assertAlmostEqual(float(y[0, 0]), float(2.0 * e), places=5)
         self.assertLessEqual(float(w.vx), 10.0)
         self.assertAlmostEqual(float(w.vx), 0.06 * 31, places=4)  # 3 m/s^2 ramp, 31 steps

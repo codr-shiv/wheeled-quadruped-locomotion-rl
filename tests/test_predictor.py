@@ -132,5 +132,30 @@ class ExportTest(unittest.TestCase):
         self.assertLess(float(shaped[0, 9 * F + 16 * (F - 1) + 7]), 0.0)  # FR newest
 
 
+class TurnClampTest(unittest.TestCase):
+    def test_wz_clamped_like_training(self):
+        spec = importlib.util.spec_from_file_location("exp_p2", "scripts/export_predictor.py")
+        m = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(m)
+        actor = m.build_actor(pred_model().eval().state_dict(), F)
+        w = m.DeployWrapper(actor, F, vx_max=10.0, wz_cap=0.5, wz_lat_accel=3.0, wz_floor=0.3)
+        o = torch.zeros(1, 60 * F)
+        o[:, 3 * F - 1] = 2.0  # +2 rad/s spot-turn command (xTerra's yaw sweep)
+        w._shape(o)  # backfilled first frame
+        o[:, 3 * F] = 0.1  # frames differ: not a reset
+        out = w._shape(o)
+        self.assertAlmostEqual(float(out[0, 3 * F - 1]), 0.5, places=5)  # standing: the cap
+        self.assertTrue(bool((out[0, 2:3 * F:3].abs() <= 0.5 + 1e-6).all()))  # every history slot
+        # at speed the rollover limit binds: 3.0 / 7.2 = 0.417 < 0.5
+        w2 = m.DeployWrapper(actor, F, vx_max=10.0, ax_up=1000.0, wz_cap=0.5)
+        o2 = torch.zeros(1, 60 * F)
+        o2[:, 3 * F - 3] = 7.2
+        o2[:, 3 * F - 1] = -2.0
+        w2._shape(o2)
+        o2[:, 3 * F] = 0.1
+        out2 = w2._shape(o2)
+        self.assertAlmostEqual(float(out2[0, 3 * F - 1]), -3.0 / 7.2, places=4)
+
+
 if __name__ == "__main__":
     unittest.main()
