@@ -667,8 +667,13 @@ class CgCfg:
     gate_h_cm: float = 2.0
     gate_cg_xy_cm: float = 1.5
     gate_mass_kg: float = 1.0
+    # Contact agreement is scored on steps whose substeps agree (no chatter inside the 20 ms step);
+    # labels are the substep-averaged contact fraction and force (mdp/cg_terms.py, 15 Nov). The
+    # single-substep labels used before capped agreement at 74-94 % (MuJoCo, 2-10 m/s).
     gate_contact_acc: float = 0.95
-    gate_fn_frac: float = 0.10
+    # Normal-force error as a fraction of the wheel's own load (floored at m g / 4). Was 0.10 of
+    # m g / 4 absolute, about 2 % of a loaded wheel at speed (4-7 x m g / 4).
+    gate_fn_frac: float = 0.15
     gate_mu: float = 0.15
     # ---- rewards (section 6.1) ----
     w_band_inside: float = 0.5        # N1 constant

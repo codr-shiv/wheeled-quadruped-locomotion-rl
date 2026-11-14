@@ -167,5 +167,34 @@ class BandTest(unittest.TestCase):
         self.assertTrue(all(l_ >= s + 0.0099 for l_, s in zip(new["h_limit"], new["h_safe"])))
 
 
+class LabelGateTest(unittest.TestCase):
+    """Substep-averaged contact/force labels and the gate scores that read them (15 Nov fix)."""
+
+    def test_substep_average(self):
+        from xterra_loco.mjlab.tasks.velocity.mdp.cg_terms import substep_contact
+
+        fh = torch.zeros(1, 4, 4, 3)
+        fh[0, 0, :, 2] = -100.0  # FL loaded every substep (sensor reports the reaction: -z)
+        fh[0, 1, :2, 2] = -80.0  # FR loaded in 2 of 4 substeps (chatter)
+        fh[0, 2, 0, 2] = -0.5  # RL: below the 1 N threshold
+        F, frac = substep_contact(fh)
+        self.assertEqual(frac[0].tolist(), [1.0, 0.5, 0.0, 0.0])
+        self.assertAlmostEqual(float(F[0, 0, 2]), 100.0)  # force ON the wheel, upward
+        self.assertAlmostEqual(float(F[0, 1, 2]), 40.0)  # averaged over the step
+
+    def test_scores_skip_chatter_and_scale_by_load(self):
+        from xterra_loco.mjlab.rl.cg_model import contact_force_scores
+
+        frac = torch.tensor([[1.0, 0.0, 0.5, 1.0]])
+        cont = torch.tensor([[True, False, False, True]])  # the chattering wheel is "wrong" but not scored
+        fscale = 56.0
+        fn_true = torch.tensor([[250.0, 0.0, 30.0, 20.0]])
+        fn_est = torch.tensor([[275.0, 0.0, 30.0, 25.6]])  # 10 % of 250; 5.6 N on 20 N -> / floor 56
+        acc, chatter, efn = contact_force_scores(cont, frac, fn_est, fn_true, fscale)
+        self.assertAlmostEqual(acc, 1.0)
+        self.assertAlmostEqual(chatter, 0.25)
+        self.assertAlmostEqual(efn, 0.1, places=5)  # median of [0.10, 0.10]
+
+
 if __name__ == "__main__":
     unittest.main()

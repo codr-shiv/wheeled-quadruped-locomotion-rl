@@ -171,8 +171,10 @@ CG_LAYOUT = {
         "CG xy error (cm; gate 1.5)": ["Multiline", [r"Loss/cg_xy_err_cm_"]],
         "CG height error (cm; gate 1.5)": ["Multiline", [r"Loss/cg_h_err_cm_"]],
         "Payload mass error (kg; gate 1.0)": ["Multiline", [r"Loss/cg_mass_err_"]],
-        "Wheel contact accuracy (gate 0.95)": ["Multiline", [r"Loss/cg_contact_acc_"]],
-        "Normal-force error (fraction of M g / 4; gate 0.15)": ["Multiline", [r"Loss/cg_fn_err_"]],
+        "Wheel contact accuracy on unambiguous steps (gate 0.95)": ["Multiline", [r"Loss/cg_contact_acc_"]],
+        "Share of wheel-steps whose contact chatters inside 20 ms (not scored)": [
+            "Multiline", [r"Loss/cg_contact_chatter_"]],
+        "Normal-force error (fraction of the wheel's load; gate 0.15)": ["Multiline", [r"Loss/cg_fn_err_"]],
         "Friction coefficient error (gate 0.15)": ["Multiline", [r"Loss/cg_mu_err_"]],
     },
     "6. Reward budget (new terms 10-20 % of the total)": {

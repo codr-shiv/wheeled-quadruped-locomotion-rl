@@ -37,6 +37,26 @@ CONTACT_SL = slice(15, 19)
 SPEED_BANDS = ((0.0, 1.0), (1.0, 3.0), (3.0, 5.0), (5.0, 20.0))
 
 
+def contact_force_scores(cont: torch.Tensor, frac: torch.Tensor, fn_est: torch.Tensor, fn_true: torch.Tensor,
+                         fscale: float) -> tuple[float, float, float]:
+    """P2 contact / normal-force gate scores for one speed band, all (N, 4).
+
+    ``frac`` is the label: the fraction of the step's physics substeps with the wheel loaded.
+    Contact agreement (``cont`` = predicted in contact) is scored only where that is unambiguous
+    (all or none of the substeps): a wheel that chatters inside the 20 ms step has no 50 Hz answer.
+    Normal-force error is relative to the wheel's own load, floored at m g / 4 (``fscale``): at
+    speed a loaded wheel carries 4-7 x m g / 4 in short impacts. Returns (agreement, chatter
+    share, median relative force error over wheels in contact).
+    """
+    tc = frac > 0.5
+    decisive = (frac < 0.01) | (frac > 0.99)
+    acc = float((cont == tc)[decisive].float().mean()) if bool(decisive.any()) else 1.0
+    chatter = 1.0 - float(decisive.float().mean())
+    rel = (fn_est - fn_true).abs() / fn_true.clamp(min=fscale)
+    efn = float(rel[tc].median()) if bool(tc.any()) else 0.0
+    return acc, chatter, efn
+
+
 class CgP2(nn.Module):
     """1-D CNN over (time x (60 raw + 57 physics)) -> 24 normalised means + 6 log-variances."""
 
@@ -512,7 +532,6 @@ class CgPPO(PredictorPPO):
         h = ph[:, 22]
         mu = ph[:, 23]
         speed = lab[:, 0].abs()
-        tc = lab[:, 15:19] > 0.5
         G = self.ccfg["gates"]
         out, ok = {}, True
         for lo, hi in SPEED_BANDS:
@@ -524,14 +543,12 @@ class CgPPO(PredictorPPO):
             eh = float((h[m] - lab[m, 22]).abs().median()) * 100.0
             ecg = float((cg[m] - lab[m, 20:22]).norm(dim=1).median()) * 100.0
             em = float((mass[m] - lab[m, 19]).abs().median())
-            acc = float((cont[m] == tc[m]).float().mean())
-            fn_true = lab[m, 3:15].reshape(-1, 4, 3)[..., 0]
-            fn_est = Fc[m].reshape(-1, 4, 3)[..., 0]
-            efn = float(((fn_est - fn_true).abs()[tc[m]]).median() / fscale) if bool(tc[m].any()) else 0.0
+            acc, chatter, efn = contact_force_scores(cont[m], lab[m, 15:19], Fc[m].reshape(-1, 4, 3)[..., 0],
+                                                     lab[m, 3:15].reshape(-1, 4, 3)[..., 0], fscale)
             emu = float((mu[m] - lab[m, 23]).abs().median())
             out.update({f"cg_vel_err_{tag}": ev, f"cg_h_err_cm_{tag}": eh, f"cg_xy_err_cm_{tag}": ecg,
                         f"cg_mass_err_{tag}": em, f"cg_contact_acc_{tag}": acc, f"cg_fn_err_{tag}": efn,
-                        f"cg_mu_err_{tag}": emu})
+                        f"cg_mu_err_{tag}": emu, f"cg_contact_chatter_{tag}": chatter})
             vg = G.get("vel_fast_mps", 0.30) if lo >= 5.0 else G.get("vel_mps", 0.15)
             ok = ok and ev < vg and eh < G.get("h_cm", 2.0) and ecg < G.get("cg_xy_cm", 1.5) \
                 and em < G.get("mass_kg", 1.0) and acc > G.get("contact_acc", 0.95) \

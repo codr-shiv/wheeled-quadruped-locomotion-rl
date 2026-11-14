@@ -68,6 +68,16 @@ def band(env):
 
 
 # --------------------------------------------------------------------------- true state
+def substep_contact(force_history: torch.Tensor, loaded_n: float = 1.0) -> tuple[torch.Tensor, torch.Tensor]:
+    """Per-wheel contact over one control step from the sensor's substep history.
+
+    ``force_history`` (B, 4, H, 3): the sensor's reported force (the reaction, world frame) for the
+    last H physics substeps. Returns ``(mean force ON the wheel (B, 4, 3), fraction of substeps with
+    more than ``loaded_n`` newtons (B, 4))``.
+    """
+    return -force_history.mean(2), (force_history.norm(dim=-1) > loaded_n).float().mean(2)
+
+
 def cg_state(env, sensor_name: str = "wheels_ground_contact") -> dict[str, torch.Tensor]:
     """True CG / contact quantities, computed once per env step."""
     key = int(env.common_step_counter)
@@ -106,6 +116,20 @@ def cg_state(env, sensor_name: str = "wheels_ground_contact") -> dict[str, torch
     hy = torch.cross(up_b, hx, dim=-1)
     f_head = (F_b * hx.unsqueeze(1)).sum(-1)
     f_side = (F_b * hy.unsqueeze(1)).sum(-1)
+    # P2 labels: averaged over the control step's physics substeps (force_history holds exactly
+    # the last `decimation` substeps). The last-substep value chatters inside a 20 ms step (wheel
+    # contact flickers in 13-67 % of steps at 2-10 m/s, MuJoCo, 15 Nov), which no 50 Hz predictor
+    # can follow. Contact becomes a soft label: the fraction of substeps with > 1 N on the wheel.
+    fh = sensor.data.force_history
+    if fh is not None:
+        Fl_w, contact_frac = substep_contact(fh.reshape(B, 4, -1, 3))
+        Fl_b = quat_apply_inverse(quat.unsqueeze(1).expand(B, 4, 4).reshape(-1, 4),
+                                  Fl_w.reshape(-1, 3)).reshape(B, 4, 3)
+    else:
+        Fl_b, contact_frac = F_b, found.float()
+    fn_l = (Fl_b * u4).sum(-1)
+    fhead_l = (Fl_b * hx.unsqueeze(1)).sum(-1)
+    fside_l = (Fl_b * hy.unsqueeze(1)).sum(-1)
     # ground height under the robot: mean contact-point height of the wheels in contact
     nf = found.float()
     zc = c_w[..., 2]
@@ -150,7 +174,8 @@ def cg_state(env, sensor_name: str = "wheels_ground_contact") -> dict[str, torch
     lo, hs, hl = band(env)(v_b[:, 0])
     st = dict(cg_b=cg_b, cg_proj=cg_proj, h=h, found=found, fn=fn, f_head=f_head, f_side=f_side, mass=mass, mu=mu,
               v_b=v_b, wz=wz, a_x=a_x, a_c=a_c, r_lat=r_lat, r_lon=r_lon, ltr=ltr, fuse=fuse,
-              h_lo=lo, h_safe=hs, h_limit=hl, n_contact=nf.sum(1))
+              h_lo=lo, h_safe=hs, h_limit=hl, n_contact=nf.sum(1),
+              fn_l=fn_l, fhead_l=fhead_l, fside_l=fside_l, contact_frac=contact_frac)
     env._xt_cg_state = (key, st)
     return st
 
@@ -158,10 +183,13 @@ def cg_state(env, sensor_name: str = "wheels_ground_contact") -> dict[str, torch
 # --------------------------------------------------------------------------- observations
 def cg_label(env, sensor_name: str = "wheels_ground_contact") -> torch.Tensor:
     """P2 labels (24, true): v_b 3 | per wheel (F_n, F_head, F_side) 12 | contact 4 | mass 1 |
-    CG horizontal (base x, y) 2 | CG height 1 | mu 1. Same order as the P2 outputs."""
+    CG horizontal (base x, y) 2 | CG height 1 | mu 1. Same order as the P2 outputs.
+
+    Wheel forces are the mean over the control step's physics substeps and contact is the
+    fraction of those substeps with the wheel loaded (soft label), see ``cg_state``."""
     s = cg_state(env, sensor_name)
-    F = torch.stack([s["fn"], s["f_head"], s["f_side"]], -1).reshape(-1, 12)
-    return torch.cat([s["v_b"], F, s["found"].float(), s["mass"].unsqueeze(-1), s["cg_proj"][:, :2],
+    F = torch.stack([s["fn_l"], s["fhead_l"], s["fside_l"]], -1).reshape(-1, 12)
+    return torch.cat([s["v_b"], F, s["contact_frac"], s["mass"].unsqueeze(-1), s["cg_proj"][:, :2],
                       s["h"].unsqueeze(-1), s["mu"].unsqueeze(-1)], dim=-1)
 
 
