@@ -565,7 +565,10 @@ class Finetune10Cfg:
     # (yaw_lat_accel / |vx|) binds: ~0.6 rad/s at 5 m/s, ~0.3 at 10 m/s.
     yaw_limit: float = 4.0
     yaw_step: float = 0.1
-    yaw_up_rel: float = 0.35  # TwoFold 0.30 never passed (51 % error at cap 0.5); kachua used 0.40
+    # TwoFold 0.30 never passed (51 % error at cap 0.5); 0.35 still never passed in
+    # 2,500 iterations of Skate10P (error 0.20-0.25 rad/s at a ~0.45 target), so
+    # the turning stages never started. 14 Nov rerun: 0.50.
+    yaw_up_rel: float = 0.50
 
     # ---- knee: never on the ground ------------------------------------------------
     knee_termination: bool = True  # thigh / knee / upper shin on the ground = fall
@@ -594,7 +597,10 @@ class Finetune10Cfg:
     self_collision_min_m: float = 0.20
 
     # ---- load sharing: charge torque at the edge of the torque-speed curve ----------
-    w_actuator_saturation: float = -0.3  # per joint fully on the curve (12 leg joints)
+    # 14 Nov: OFF. In the Skate10P fine-tune (10,300-12,600) it lowered front-thigh
+    # effort (40 -> 30 % on the curve) without moving work to the rear thighs
+    # (~6 % throughout), and top speed fell 5.95 -> 5.46 m/s after 10,800.
+    w_actuator_saturation: float = 0.0  # per joint fully on the curve (12 leg joints); 0 = term not added
     saturation_start: float = 0.9
 
     # ---- estimator (velocity + payload) and privileged payload in the critic -------

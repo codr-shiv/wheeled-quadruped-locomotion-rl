@@ -80,9 +80,13 @@ class Skate10Deploy(nn.Module):
     """Command shaping + heading-error slots around the actor. See the module docstring."""
 
     def __init__(self, actor: nn.Module, vx_max: float, vx_min: float = -2.0, ax_up: float = 3.0,
-                 ax_down: float = 6.0, k_slot: float = 2.0, e_max: float = 0.5, dt: float = 0.02) -> None:
+                 ax_down: float = 6.0, k_slot: float = 2.0, e_max: float = 0.5, dt: float = 0.02,
+                 wz_cap: float = 0.5, wz_lat_accel: float = 3.0, wz_floor: float = 0.3) -> None:
         super().__init__()
         self.actor = actor
+        # Yaw-rate clamp as training's command generator: |wz| <= min(cap, max(floor, a_lat/|vx|)).
+        self.wz_cap, self.wz_lat, self.wz_floor = float(wz_cap), float(wz_lat_accel), float(min(wz_floor, wz_cap))
+        self.register_buffer("wz_ring", torch.zeros(1, 6))
         self.vx_max = float(vx_max)
         self.vx_min = float(vx_min)
         self.up = float(ax_up) * dt
@@ -112,6 +116,7 @@ class Skate10Deploy(nn.Module):
             z = torch.zeros(B, dtype=obs.dtype, device=obs.device)
             self.vx, self.yaw, self.ref = z.clone(), z.clone(), z.clone()
             self.vx_ring = torch.zeros(B, 6, dtype=obs.dtype, device=obs.device)
+            self.wz_ring = torch.zeros(B, 6, dtype=obs.dtype, device=obs.device)
             self.e_ring = torch.zeros(B, 6, dtype=obs.dtype, device=obs.device)
             same = torch.ones(B, dtype=torch.bool, device=obs.device)
         # 1. forward command: clamp + slew limit
@@ -124,8 +129,12 @@ class Skate10Deploy(nn.Module):
         sh = torch.cat([self.vx_ring[:, 1:], vx.unsqueeze(1)], dim=1)
         self.vx_ring = torch.where(same.unsqueeze(1), vx.unsqueeze(1).expand(B, 6), sh)
         # 2. heading error (same update as mdp/finetune10.heading_error_update)
+        lim = torch.clamp(self.wz_lat / vx.abs().clamp(min=1e-3), min=self.wz_floor, max=self.wz_cap)
+        wz = torch.maximum(torch.minimum(obs[:, 17], lim), -lim)
+        shw = torch.cat([self.wz_ring[:, 1:], wz.unsqueeze(1)], dim=1)
+        self.wz_ring = torch.where(same.unsqueeze(1), wz.unsqueeze(1).expand(B, 6), shw)
         yaw = torch.where(same, torch.zeros_like(self.yaw), self.yaw + (obs[:, 35] / 0.25) * self.dt)
-        ref = torch.where(same, torch.zeros_like(self.ref), self.ref + obs[:, 17] * self.dt)
+        ref = torch.where(same, torch.zeros_like(self.ref), self.ref + wz * self.dt)
         e = torch.remainder(ref - yaw + math.pi, 2.0 * math.pi) - math.pi
         e = torch.clamp(e, -self.e_max, self.e_max)
         e = torch.where(same, torch.zeros_like(e), e)
@@ -135,6 +144,7 @@ class Skate10Deploy(nn.Module):
         self.e_ring = torch.where(same.unsqueeze(1), e.unsqueeze(1).expand(B, 6), she)
         out = obs.clone()
         out[:, 0:18:3] = self.vx_ring
+        out[:, 2:18:3] = self.wz_ring
         out[:, self.slot_idx] = self.slot_sign * self.k * self.e_ring[:, self.slot_frame]
         return self.actor(out)
 
@@ -144,6 +154,7 @@ class Skate10Deploy(nn.Module):
         self.yaw = torch.zeros_like(self.yaw)
         self.ref = torch.zeros_like(self.ref)
         self.vx_ring = torch.zeros_like(self.vx_ring)
+        self.wz_ring = torch.zeros_like(self.wz_ring)
         self.e_ring = torch.zeros_like(self.e_ring)
 
 
@@ -168,7 +179,11 @@ def main() -> int:
     vx_max = min(a.vx_max if a.vx_max is not None else cap, 10.0)
     from xterra_loco.mjlab.tasks.velocity.config.dhav1w.twofold_curriculum_cfg import FINETUNE10 as ft
 
-    wrapped = Skate10Deploy(actor, vx_max=vx_max, ax_up=a.ax, k_slot=ft.k_slot, e_max=ft.heading_e_max).eval()
+    from xterra_loco.mjlab.tasks.velocity.config.dhav1w.twofold_curriculum_cfg import TWOFOLD_CURRICULUM as tf
+
+    wz_cap = float(st.get("cap_yaw", 0.5))
+    wrapped = Skate10Deploy(actor, vx_max=vx_max, ax_up=a.ax, k_slot=ft.k_slot, e_max=ft.heading_e_max,
+                            wz_cap=wz_cap, wz_lat_accel=tf.yaw_lat_accel, wz_floor=tf.yaw_cap_floor).eval()
     a.out.mkdir(parents=True, exist_ok=True)
     final = a.out / "final.pt"
     torch.jit.script(wrapped).save(str(final))
@@ -186,6 +201,7 @@ def main() -> int:
         f"  vx_clip: [-2.0, {vx_max:.3f}]\n"
         f"  vx_rise_mps2: {a.ax}\n"
         "  vx_fall_mps2: 6.0\n"
+        f"  wz_clip: min({wz_cap:.3f}, max({tf.yaw_cap_floor}, {tf.yaw_lat_accel} / |vx|))\n"
         f"  heading_slot_gain: {ft.k_slot}\n"
         f"  heading_e_max_rad: {ft.heading_e_max}\n"
         "  note: final.pt clamps and slew-limits the forward command (obs 0:18:3), and writes the\n"

@@ -661,9 +661,10 @@ def apply_finetune10(cfg: ManagerBasedRlEnvCfg, ft, play: bool = False) -> None:
         func=f10.self_collision_proximity, weight=ft.w_self_collision_proximity,
         params={"min_m": ft.self_collision_min_m})
 
-    R["actuator_saturation"] = RewardTermCfg(
-        func=f10.actuator_saturation, weight=ft.w_actuator_saturation,
-        params={"start": ft.saturation_start})
+    if ft.w_actuator_saturation != 0.0:
+        R["actuator_saturation"] = RewardTermCfg(
+            func=f10.actuator_saturation, weight=ft.w_actuator_saturation,
+            params={"start": ft.saturation_start})
 
     # ---- learned heading hold: heading error in the wheel slots ----
     hs = {"command_name": "twist", "gyro_bias": ft.gyro_bias, "e_max": ft.heading_e_max}

@@ -153,7 +153,10 @@ def rollout(wt: str, policy: str, vx: float, wz: float, kg: float, y_off: float,
         out["est_comy_err_cm"] = round(float(E[:, 2].mean()), 2)
     L = np.asarray(st["log"])
     if len(L) > 40:
-        w = L[:, 0] >= max(3.0, L[-1, 0] - 6.0)
+        # Steady window: from 3 s (or the last 6 s), but never empty, so a run
+        # that falls at 2-3 s is reported as a fall instead of crashing the
+        # whole check (12,200 and 12,400 on 14 Nov).
+        w = L[:, 0] >= min(max(3.0, L[-1, 0] - 6.0), L[-1, 0] - 1.0)
         t, x, y, yaw = L[w, 0], L[w, 1], L[w, 2], np.unwrap(L[w, 3])
         dt = t[-1] - t[0]
         out["v"] = round(float(np.hypot(x[-1] - x[0], y[-1] - y[0]) / dt), 3)
