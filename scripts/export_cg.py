@@ -56,6 +56,8 @@ def main() -> int:
     ap.add_argument("--ax", type=float, default=3.0, help="max forward command rise, m/s^2")
     ap.add_argument("--ax-down", type=float, default=6.0, help="max forward command fall, m/s^2 (plan 5.6: 3 is safer)")
     ap.add_argument("--wz-max", type=float, default=None, help="turn-rate clamp; default = reached cap_yaw")
+    ap.add_argument("--wz-lat-accel", type=float, default=None,
+                    help="turn limit at speed, |wz| <= a / |vx| (m/s^2); default = the run's yaw_lat_accel (env.yaml)")
     a = ap.parse_args()
 
     spec = importlib.util.spec_from_file_location("exp_p", REPO / "scripts/export_predictor.py")
@@ -74,9 +76,18 @@ def main() -> int:
     st = (ckpt.get("xt_curriculum") or {}).get("_xt_speed_twofold") or {}
     vx_max = min(a.vx_max if a.vx_max is not None else float(st.get("cap_x", 10.0)), 10.0)
     wz_cap = a.wz_max if a.wz_max is not None else float(st.get("cap_yaw", 0.5))
+    # The turn limit the run TRAINED with (CgCfg.yaw_lat_accel -> env.yaml), not the module default.
+    env_yaml = run / "params" / "env.yaml"
+    run_lat, run_floor = tf.yaw_lat_accel, tf.yaw_cap_floor
+    if env_yaml.exists():
+        mm = re.search(r"\n\s*yaw_lat_accel:\s*([0-9.]+)", env_yaml.read_text())
+        mf = re.search(r"\n\s*yaw_cap_floor:\s*([0-9.]+)", env_yaml.read_text())
+        run_lat = float(mm.group(1)) if mm else run_lat
+        run_floor = float(mf.group(1)) if mf else run_floor
+    wz_lat = a.wz_lat_accel if a.wz_lat_accel is not None else run_lat
     wrapped = ep.DeployWrapper(actor, frames, vx_max=vx_max, ax_up=a.ax, ax_down=a.ax_down, k_slot=ft.k_slot,
-                               e_max=ft.heading_e_max, wz_cap=wz_cap, wz_lat_accel=tf.yaw_lat_accel,
-                               wz_floor=tf.yaw_cap_floor).eval()
+                               e_max=ft.heading_e_max, wz_cap=wz_cap, wz_lat_accel=wz_lat,
+                               wz_floor=run_floor).eval()
     a.out.mkdir(parents=True, exist_ok=True)
     final = a.out / "final.pt"
     torch.jit.script(wrapped).save(str(final))
@@ -88,7 +99,7 @@ def main() -> int:
         "vx_clip": [-2.0, round(vx_max, 3)],
         "vx_rise_mps2": a.ax,
         "vx_fall_mps2": a.ax_down,
-        "wz_clip": f"min({wz_cap:.3f}, max({tf.yaw_cap_floor}, {tf.yaw_lat_accel} / |vx|))",
+        "wz_clip": f"min({wz_cap:.3f}, max({run_floor}, {wz_lat} / |vx|))",
         "heading_slot_gain": ft.k_slot,
         "heading_e_max_rad": ft.heading_e_max,
         "cg_band_v": [round(float(x), 3) for x in band.v],

@@ -106,6 +106,17 @@ def restore(ckpt: Path, band: Path) -> dict:
 
 
 # Flat-ground cases of the MuJoCo probe battery (the rough scene is not generated on every machine).
+def run_lat_accel(run_dir: Path, default: float = 3.0) -> float:
+    """The turn limit (lateral acceleration, m/s^2) the run trains and deploys with: the band is
+    measured only on turns within it (plan 5.4: the turn cap is part of the band's definition)."""
+    p = run_dir / "params" / "env.yaml"
+    if p.exists():
+        m = re.search(r"\n\s*yaw_lat_accel:\s*([0-9.]+)", p.read_text())
+        if m:
+            return float(m.group(1))
+    return default
+
+
 def probe_falls(ckpt: Path, out: Path, workers: int, py: str) -> int:
     """Export ``ckpt`` like a submission and count falls / knee contacts in xTerra's MuJoCo (CPU)."""
     import concurrent.futures as cf
@@ -237,7 +248,8 @@ def main() -> int:
                 o_csv = run_sweep("obstacle", ck, sw / "obstacle", a.task, a.envs, a.obst_batches, a.python)
                 import numpy as np
 
-                meas = _sweep_mod().band_from_runs(t_csv, o_csv, v_edges=np.arange(0.5, 10.01, 0.5))
+                meas = _sweep_mod().band_from_runs(t_csv, o_csv, a_cap=run_lat_accel(a.run_dir),
+                                                   v_edges=np.arange(0.5, 10.01, 0.5))
                 old = json.loads(a.band.read_text())
                 new, reg = update_rule(old, meas, hist)
                 new.update(iteration=it, measured=meas)

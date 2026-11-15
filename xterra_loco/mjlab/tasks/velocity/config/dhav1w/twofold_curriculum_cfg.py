@@ -711,6 +711,12 @@ class CgCfg:
     # ~1.7 for the speed terms, and turning already met its targets (yaw ratio 0.81 / 1.02 at 6 m/s
     # with the side payload, tilt 28.7 deg), so the budget moves toward speed. 1.0 = unchanged.
     lat_yaw_tracking_scale: float = 0.5
+    # Turn-rate limit at speed: |wz| <= max(floor, yaw_lat_accel / |vx|), i.e. a lateral-acceleration cap.
+    # ONE value for the training command generator, the CG band measurement (a_cap) and the deploy
+    # wrapper (export_cg reads the run's own env.yaml). 3.0 = plan section 5 (band measured at it).
+    # 15 Nov sweep (16,000-17,000, instant turns > 3 m/s): falls 1.6 / 5.5 / 6.3 % at 2-3 / 3-4 / 4-5
+    # m/s^2 demand, but 0.0 / 0.0 / 0.6 % with the CG below 0.40 m; achieved ~0.5 of the demand.
+    yaw_lat_accel: float = 3.0
 
 
 CG = CgCfg()

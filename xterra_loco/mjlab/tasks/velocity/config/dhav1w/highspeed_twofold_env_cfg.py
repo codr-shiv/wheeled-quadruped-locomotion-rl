@@ -839,4 +839,7 @@ def dhav1w_highspeed_twofold_cg_env_cfg(play: bool = False, cc=None) -> ManagerB
     for k in ("track_lin_vel_y", "track_lin_vel_y_lin", "track_ang_vel_z", "track_ang_vel_z_lin"):
         if k in cfg.rewards:
             cfg.rewards[k].weight *= cc.lat_yaw_tracking_scale
+    tw = cfg.commands["twist"]
+    if getattr(tw, "twofold", None) is not None:
+        tw.twofold = dataclasses.replace(tw.twofold, yaw_lat_accel=cc.yaw_lat_accel)
     return cfg
