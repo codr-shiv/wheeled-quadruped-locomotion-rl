@@ -842,4 +842,12 @@ def dhav1w_highspeed_twofold_cg_env_cfg(play: bool = False, cc=None) -> ManagerB
     tw = cfg.commands["twist"]
     if getattr(tw, "twofold", None) is not None:
         tw.twofold = dataclasses.replace(tw.twofold, yaw_lat_accel=cc.yaw_lat_accel)
+    gen = getattr(cfg.scene.terrain, "terrain_generator", None) if cfg.scene.terrain is not None else None
+    if cc.obstacle_train and gen is not None and "obstacles" in gen.sub_terrains:
+        subs = dict(gen.sub_terrains)
+        subs["obstacles"] = dataclasses.replace(subs["obstacles"], obstacle_height_range=tuple(cc.obstacle_height_m),
+                                                proportion=cc.obstacle_proportion)
+        if "random_rough" in subs:
+            subs["random_rough"] = dataclasses.replace(subs["random_rough"], proportion=cc.rough_proportion)
+        gen.sub_terrains = subs
     return cfg

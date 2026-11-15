@@ -717,6 +717,15 @@ class CgCfg:
     # 15 Nov sweep (16,000-17,000, instant turns > 3 m/s): falls 1.6 / 5.5 / 6.3 % at 2-3 / 3-4 / 4-5
     # m/s^2 demand, but 0.0 / 0.0 / 0.6 % with the CG below 0.40 m; achieved ~0.5 of the demand.
     yaw_lat_accel: float = 3.0
+    # Full-height obstacles (15 Nov): mjlab draws obstacle height 0.02 + level x 0.08 m (and half of
+    # them at half height or as holes), so with the fleet near terrain level 13/19 a typical training
+    # obstacle was ~7.4 cm and a full 10 cm one appeared only on the top level. The PS obstacles are
+    # ~10 cm, taller than the 8.6 cm wheel radius. When on: heights 0.08 + level x 0.03 m (~10 cm at
+    # level 13, 11 cm at the top) and the obstacle share 15 -> 25 % (random_rough 30 -> 20 %).
+    obstacle_train: bool = False
+    obstacle_height_m: tuple[float, float] = (0.08, 0.11)
+    obstacle_proportion: float = 0.25
+    rough_proportion: float = 0.20
 
 
 CG = CgCfg()
