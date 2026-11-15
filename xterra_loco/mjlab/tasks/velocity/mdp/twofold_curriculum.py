@@ -331,6 +331,7 @@ def terrain_levels_tracking(
     min_expected_m: float = 2.0,
     spawn_tol_m: float = 0.71,
     max_row_until_unlock: int | None = None,
+    max_row: int | None = None,
 ) -> dict[str, torch.Tensor]:
     """Promote if the robot covered ~80% of the commanded displacement without
     falling; demote on a fall or on > 50% error. ``spawn_tol_m``: reset_base
@@ -359,6 +360,10 @@ def terrain_levels_tracking(
             st = getattr(env, _STATE_ATTR, None) or {}
             if not st.get("speed_unlocked", False):
                 move_up &= terrain.terrain_levels[env_ids] < max_row_until_unlock
+        if max_row is not None:
+            # Hard ceiling on terrain difficulty (CgCfg.terrain_max_row): above it the policy traded
+            # flat-ground top speed for rough-terrain caution (scratch run 4,200 -> 5,000).
+            move_up &= terrain.terrain_levels[env_ids] < max_row
         move_down = (fell | (judged & (rel > demote_rel_err))) & ~move_up
         terrain.update_env_origins(env_ids, move_up, move_down)
     levels = terrain.terrain_levels.float()

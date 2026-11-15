@@ -53,6 +53,8 @@ def main() -> int:
     ap.add_argument("checkpoint", type=Path)
     ap.add_argument("--out", type=Path, default=REPO / "submission")
     ap.add_argument("--vx-max", type=float, default=None, help="forward clamp; default = reached cap_x (<= 10)")
+    ap.add_argument("--vx-min", type=float, default=-2.0, help="backward clamp, m/s (trained range -2)")
+    ap.add_argument("--vy-max", type=float, default=None, help="lateral clamp |vy|, m/s; default = reached cap_y")
     ap.add_argument("--ax", type=float, default=3.0, help="max forward command rise, m/s^2")
     ap.add_argument("--ax-down", type=float, default=6.0, help="max forward command fall, m/s^2 (plan 5.6: 3 is safer)")
     ap.add_argument("--wz-max", type=float, default=None, help="turn-rate clamp; default = reached cap_yaw")
@@ -74,7 +76,8 @@ def main() -> int:
     st = (ckpt.get("xt_curriculum") or {}).get("_xt_speed_twofold") or {}
     vx_max = min(a.vx_max if a.vx_max is not None else float(st.get("cap_x", 10.0)), 10.0)
     wz_cap = a.wz_max if a.wz_max is not None else float(st.get("cap_yaw", 0.5))
-    wrapped = ep.DeployWrapper(actor, frames, vx_max=vx_max, ax_up=a.ax, ax_down=a.ax_down, k_slot=ft.k_slot,
+    vy_max = a.vy_max if a.vy_max is not None else float(st.get("cap_y", 0.5))
+    wrapped = ep.DeployWrapper(actor, frames, vx_max=vx_max, vx_min=a.vx_min, vy_max=vy_max, ax_up=a.ax, ax_down=a.ax_down, k_slot=ft.k_slot,
                                e_max=ft.heading_e_max, wz_cap=wz_cap, wz_lat_accel=tf.yaw_lat_accel,
                                wz_floor=tf.yaw_cap_floor).eval()
     a.out.mkdir(parents=True, exist_ok=True)
@@ -85,7 +88,8 @@ def main() -> int:
     text = re.sub(r"\nstateful_wrapper:.*", "", dep.read_text(), flags=re.S)
     wrapper = {"stateful_wrapper": {
         "kind": "cg_command_shaper_and_heading_slots",
-        "vx_clip": [-2.0, round(vx_max, 3)],
+        "vx_clip": [round(a.vx_min, 3), round(vx_max, 3)],
+        "vy_clip": [round(-vy_max, 3), round(vy_max, 3)],
         "vx_rise_mps2": a.ax,
         "vx_fall_mps2": a.ax_down,
         "wz_clip": f"min({wz_cap:.3f}, max({tf.yaw_cap_floor}, {tf.yaw_lat_accel} / |vx|))",
@@ -111,7 +115,7 @@ def main() -> int:
     x[:, 6 * frames:9 * frames] = 0.0
     y = f(x)
     sha = hashlib.sha256(final.read_bytes()).hexdigest()[:16]
-    print(f"[OK] {final}  obs {60 * frames} -> action {tuple(y.shape)}  vx clamp {vx_max:.2f}  wz clamp {wz_cap:.2f}  "
+    print(f"[OK] {final}  obs {60 * frames} -> action {tuple(y.shape)}  vx clamp [{a.vx_min:.2f}, {vx_max:.2f}]  vy clamp {vy_max:.2f}  wz clamp {wz_cap:.2f}  "
           f"sha256 {sha}")
     return 0
 

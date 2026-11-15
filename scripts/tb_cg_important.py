@@ -205,7 +205,9 @@ def merged_scalars(chain: list[Path]) -> dict[str, list[tuple[int, float]]]:
         data.append({t: [(e.step, e.value) for e in ea.Scalars(t)] for t in ea.Tags().get("scalars", [])})
     out: dict[str, list[tuple[int, float]]] = {}
     for i, sc in enumerate(data):
-        nxt = min((v[0][0] for v in data[i + 1].values() if v), default=None) if i + 1 < len(data) else None
+        # first ITERATION of the next folder (Train/*/time tags are stepped by wall-clock seconds; skip them)
+        nxt = (min((v[0][0] for t, v in data[i + 1].items() if v and not t.endswith("/time")), default=None)
+               if i + 1 < len(data) else None)
         for t, pts in sc.items():
             out.setdefault(t, []).extend(p for p in pts if nxt is None or p[0] < nxt)
     return out

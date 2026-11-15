@@ -138,6 +138,7 @@ def cg_state(env, sensor_name: str = "wheels_ground_contact") -> dict[str, torch
     ids = a.indexing.body_ids
     mass = bm[:, ids].sum(1) if bm.dim() == 2 else bm[ids].sum().expand(B)
     mu = f10.est_wheel_friction(env).reshape(B)
+    mu_w = wheel_friction(env)  # (B, 4) per wheel, FL FR RL RR (per-wheel friction DR)
     # velocity, yaw rate, accelerations (yaw frame finite difference, EMA)
     v_b = a.data.root_link_lin_vel_b
     wz = a.data.root_link_ang_vel_b[:, 2]
@@ -171,12 +172,17 @@ def cg_state(env, sensor_name: str = "wheels_ground_contact") -> dict[str, torch
     fnp = fn.clamp(min=0.0)
     ltr = ((fnp[:, 0] + fnp[:, 2]) - (fnp[:, 1] + fnp[:, 3])) / fnp.sum(1).clamp(min=1.0)
     ft = torch.stack([f_head, f_side], -1).norm(dim=-1)
-    fuse = ft / (mu.unsqueeze(-1) * fnp + 1.0)
+    fuse = ft / (mu_w * fnp + 1.0)
     lo, hs, hl = band(env)(v_b[:, 0])
+    # 3,200 speed fix: above FAST_RAMP the floor eases to FAST_H_LO so a low leg stroke is allowed at speed
+    fast = ((v_b[:, 0] - FAST_RAMP[0]) / (FAST_RAMP[1] - FAST_RAMP[0])).clamp(0.0, 1.0)
+    fast = torch.nan_to_num(fast, nan=0.0)
+    if FAST_H_LO is not None:
+        lo = lo + (torch.minimum(lo, torch.full_like(lo, FAST_H_LO)) - lo) * fast
     st = dict(cg_b=cg_b, cg_proj=cg_proj, h=h, found=found, fn=fn, f_head=f_head, f_side=f_side, mass=mass, mu=mu,
               fn_l=fn_l, fhead_l=fhead_l, fside_l=fside_l, contact_frac=contact_frac,
               v_b=v_b, wz=wz, a_x=a_x, a_c=a_c, r_lat=r_lat, r_lon=r_lon, ltr=ltr, fuse=fuse,
-              h_lo=lo, h_safe=hs, h_limit=hl, n_contact=nf.sum(1))
+              h_lo=lo, h_safe=hs, h_limit=hl, n_contact=nf.sum(1), fast=fast)
     env._xt_cg_state = (key, st)
     return st
 
@@ -202,6 +208,55 @@ def cg_privileged(env, sensor_name: str = "wheels_ground_contact") -> torch.Tens
                       s["ltr"].unsqueeze(-1), s["fn"] / 60.0, Ft / 60.0, s["a_c"].unsqueeze(-1) / 10.0], dim=-1)
 
 
+def wheel_friction(env) -> torch.Tensor:
+    """Sliding friction of each wheel geom, (B, 4) in FL FR RL RR order."""
+    from mjlab.managers.scene_entity_config import SceneEntityCfg as _S
+
+    ids = getattr(env, "_xt_wheel_geom_ids", None)
+    if ids is None:
+        a = env.scene["robot"]
+        cfg = _S("robot", geom_names=("FL_wheel_collision", "FR_wheel_collision", "RL_wheel_collision",
+                                       "RR_wheel_collision"), preserve_order=True)
+        cfg.resolve(env.scene)
+        ids = a.indexing.geom_ids[cfg.geom_ids]
+        env._xt_wheel_geom_ids = ids
+    fr = env.sim.model.geom_friction
+    if fr.ndim == 2:
+        return fr[ids, 0].unsqueeze(0).expand(env.num_envs, 4)
+    return fr[:, ids, 0]
+
+
+def _req_friction(func):
+    from mjlab.managers.event_manager import requires_model_fields
+
+    return requires_model_fields("geom_friction")(func)
+
+
+@_req_friction
+def wheel_friction_mixed(env, env_ids, ranges, asset_cfg, per_wheel_frac: float = 0.5,
+                         operation: str = "abs", shared_random: bool = True) -> None:
+    """Wheel friction DR: every reset env gets one shared value for its four wheels (as before), then a
+    random ``per_wheel_frac`` of them is re-drawn PER WHEEL from the same range (uneven grip: the
+    xTerra terrain test runs e.g. FL 0.35 / FR 0.95 / RL 0.60 / RR 0.25). ``ranges`` is widened by
+    the robustness curriculum exactly as for the stock event."""
+    from mjlab.envs.mdp.dr.geom import geom_friction
+
+    if env_ids is None:
+        env_ids = torch.arange(env.num_envs, device=env.device)
+    geom_friction(env, env_ids, ranges=ranges, asset_cfg=asset_cfg, operation=operation, shared_random=True)
+    if per_wheel_frac > 0.0 and env_ids.numel() > 0:
+        pick = env_ids[torch.rand(env_ids.numel(), device=env.device) < per_wheel_frac]
+        if pick.numel() > 0:
+            geom_friction(env, pick, ranges=ranges, asset_cfg=asset_cfg, operation=operation, shared_random=False)
+
+
+# Speed-gated band floor (set by apply_cg from CgCfg): h_lo eases to FAST_H_LO and the crouch
+# multiplier to FAST_LOW_SCALE as measured forward speed goes FAST_RAMP[0] -> FAST_RAMP[1] m/s.
+FAST_H_LO: float | None = None
+FAST_LOW_SCALE: float = 4.0
+FAST_RAMP: tuple[float, float] = (3.6, 4.4)
+
+
 # --------------------------------------------------------------------------- rewards (true state)
 def _moving(env, command_name: str = "twist") -> torch.Tensor:
     cmd = env.command_manager.get_command(command_name)
@@ -220,7 +275,8 @@ def cg_band_violation(env, low_scale: float = 4.0) -> torch.Tensor:
     below h_lo the cost is ``low_scale`` x ((h_lo - h) / 0.05)^2: crouching too deep puts the knees near
     the ground (scratch run: CG 0.26 m at speed, knees within 5 cm of the ground 2 % of the time)."""
     s = cg_state(env)
-    below = low_scale * ((s["h_lo"] - s["h"]) / 0.05).clamp(0.0, 2.0) ** 2
+    ls = low_scale + (FAST_LOW_SCALE - low_scale) * s["fast"]
+    below = ls * ((s["h_lo"] - s["h"]) / 0.05).clamp(0.0, 2.0) ** 2
     above = ((s["h"] - s["h_safe"]) / (s["h_limit"] - s["h_safe"] + 0.01)).clamp(0.0, 3.0) ** 2
     return (below + above) * new_terms_on(env)
 

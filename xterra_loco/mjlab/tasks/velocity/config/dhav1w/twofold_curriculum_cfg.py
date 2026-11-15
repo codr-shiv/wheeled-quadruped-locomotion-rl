@@ -713,6 +713,30 @@ class CgCfg:
     w_band_violation: float = -1.0    # N2 proportional
     band_low_scale: float = 4.0       # below h_lo costs 4x more (no deep crouch: knees near the ground)
     band_h_lo_m: float = 0.28         # lower curve (was 0.24): moderate crouch, knee joint ~0.19 m up
+    # ---- speed fix at 3,200 (speed flat at ~3.2 m/s for 1,500 its; peak 3.94 shows strokes exist) ----
+    # Above fast_ramp_mps (measured forward speed) the floor eases to fast_h_lo_m and the crouch
+    # multiplier to fast_low_scale, so the low leg stroke past the 3.44 m/s wheel limit is allowed.
+    # Below 3.6 m/s (turning, obstacles) nothing changes. Knee clearance (0.12 m) stays.
+    fast_h_lo_m: float | None = 0.24
+    fast_low_scale: float = 1.0
+    fast_ramp_mps: tuple[float, float] = (3.6, 4.4)
+    # Stroke rewards (all gated to commands above ~3-3.6 m/s already): x2 / x2 / x1.6
+    w_diagonal_stroke: float | None = 0.4    # was 0.2
+    w_stance_leg_push: float | None = 0.6    # was 0.3
+    w_stride_air_time: float | None = 0.4    # was 0.25
+    # Forward gate: top-band error 0.158 of target at cap 4.4 (bar 0.14) -> the cap stalled
+    x_up_rel: float | None = 0.17
+    # ---- terrain ceiling (fix at 5,000) ----
+    # Terrain level rose 0.8 -> 13 between 3,500 and 4,500 (rows 0-19). MuJoCo top speed peaked at 4,200
+    # (terrain ~10: 4.84 m/s, 4.74 with 10 kg) and fell to 4.36 / 3.33 at 5,000 (terrain ~13). Hold every
+    # terrain column at row < terrain_max_row (row 10: rough noise ~5.5 cm, obstacles ~6 cm, slope ~11 deg)
+    # until speed has moved on; raise it later. None = no ceiling.
+    terrain_max_row: int | None = 10
+    # ---- per-wheel friction (added at 4,500) ----
+    # Training gave all four wheels ONE friction; the xTerra terrain test uses uneven grip
+    # (FL 0.35 / FR 0.95 / RL 0.60 / RR 0.25). This share of resets re-draws friction per wheel
+    # from the same curriculum range (0.15-1.25 at rho 1). 0 = off (stock shared value).
+    per_wheel_friction_frac: float = 0.5
     w_tip_lateral: float = -3.0       # N3
     w_tip_longitudinal: float = -1.5  # N4
     w_load_transfer: float = -1.0     # N5

@@ -820,6 +820,23 @@ def apply_cg(cfg: ManagerBasedRlEnvCfg, cc, play: bool = False) -> None:
                                         params={"command_name": "twist"})
     R["cg_band_violation"] = RewardTermCfg(func=cgt.cg_band_violation, weight=cc.w_band_violation,
                                            params={"low_scale": cc.band_low_scale})
+    cgt.FAST_H_LO = cc.fast_h_lo_m
+    cgt.FAST_LOW_SCALE = cc.fast_low_scale if cc.fast_h_lo_m is not None else cc.band_low_scale
+    cgt.FAST_RAMP = tuple(cc.fast_ramp_mps)
+    for name, w in (("diagonal_stroke", cc.w_diagonal_stroke), ("stance_leg_push", cc.w_stance_leg_push),
+                    ("stride_air_time", cc.w_stride_air_time)):
+        if w is not None and name in R:
+            R[name].weight = w
+    ff = cfg.events.get("foot_friction") if hasattr(cfg.events, "get") else None
+    if ff is not None and cc.per_wheel_friction_frac > 0.0:
+        ff.func = cgt.wheel_friction_mixed
+        ff.params = {**ff.params, "per_wheel_frac": cc.per_wheel_friction_frac}
+    tl = cfg.curriculum.get("terrain_levels") if hasattr(cfg.curriculum, "get") else None
+    if tl is not None and cc.terrain_max_row is not None:
+        tl.params = {**(tl.params or {}), "max_row": cc.terrain_max_row}
+    tw = getattr(cfg.commands.get("twist"), "twofold", None)
+    if tw is not None and cc.x_up_rel is not None:
+        tw.x_up_rel = cc.x_up_rel
     R["tip_margin_lateral"] = RewardTermCfg(func=cgt.tip_margin_lateral, weight=cc.w_tip_lateral)
     R["tip_margin_longitudinal"] = RewardTermCfg(func=cgt.tip_margin_longitudinal, weight=cc.w_tip_longitudinal)
     R["load_transfer"] = RewardTermCfg(func=cgt.load_transfer, weight=cc.w_load_transfer)

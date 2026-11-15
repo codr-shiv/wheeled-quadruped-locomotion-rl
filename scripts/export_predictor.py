@@ -83,8 +83,10 @@ class DeployWrapper(nn.Module):
 
     def __init__(self, actor: nn.Module, frames: int, vx_max: float, vx_min: float = -2.0, ax_up: float = 3.0,
                  ax_down: float = 6.0, k_slot: float = 2.0, e_max: float = 0.5, dt: float = 0.02,
-                 wz_cap: float = 0.5, wz_lat_accel: float = 3.0, wz_floor: float = 0.3) -> None:
+                 wz_cap: float = 0.5, wz_lat_accel: float = 3.0, wz_floor: float = 0.3,
+                 vy_max: float = 100.0) -> None:
         super().__init__()
+        self.vy_max = float(vy_max)  # lateral command clamp (100 = off)
         F = int(frames)
         self.actor = actor
         self.F = F
@@ -101,6 +103,7 @@ class DeployWrapper(nn.Module):
         self.register_buffer("e_ring", torch.zeros(1, F))
         self.register_buffer("last_pred", torch.zeros(1, HEAD_DIM))
         self.register_buffer("vx_idx", torch.arange(0, 3 * F, 3, dtype=torch.long))
+        self.register_buffer("vy_idx", torch.arange(1, 3 * F, 3, dtype=torch.long))
         idx = [9 * F + 16 * f + w for f in range(F) for w in WHEEL]
         self.register_buffer("slot_idx", torch.tensor(idx, dtype=torch.long))
         self.register_buffer("slot_frame", torch.tensor([f for f in range(F) for _ in WHEEL], dtype=torch.long))
@@ -144,6 +147,7 @@ class DeployWrapper(nn.Module):
         self.e_ring = torch.where(same.unsqueeze(1), e.unsqueeze(1).expand(B, F), she)
         out = obs.clone()
         out[:, self.vx_idx] = self.vx_ring
+        out[:, self.vy_idx] = torch.clamp(obs[:, self.vy_idx], -self.vy_max, self.vy_max)
         out[:, self.wz_idx] = self.wz_ring
         out[:, self.slot_idx] = self.slot_sign * self.k * self.e_ring[:, self.slot_frame]
         return out

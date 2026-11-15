@@ -127,12 +127,12 @@ def main() -> int:
         s = check(a.ckpt)
         print(json.dumps({k: v for k, v in s.items() if k != "runs"}))
         return 0
-    done: set[int] = set()
+    done: set = set()
     while True:
         cks = sorted(a.run.glob(f"*_{a.suffix}/model_*.pt"), key=lambda q: int(re.search(r"model_(\d+)", q.name).group(1)))
         for p in cks:
             n = int(re.search(r"model_(\d+)", p.name).group(1))
-            if n % a.every or n in done or any(a.run.glob(f"*_{a.suffix}/_goal/{n}.json")):
+            if n % a.every or (p, n) in done or (p.parent / "_goal" / f"{n}.json").exists():
                 continue
             time.sleep(20)
             try:
@@ -140,7 +140,7 @@ def main() -> int:
                 print(f"[goal] {json.dumps({k: v for k, v in s.items() if k != 'runs'})}", flush=True)
             except Exception as e:  # noqa: BLE001
                 print(f"[goal] {n}: failed: {e}", flush=True)
-            done.add(n)
+            done.add((p, n))
         time.sleep(120)
 
 

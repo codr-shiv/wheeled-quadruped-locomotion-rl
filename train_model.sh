@@ -128,7 +128,8 @@ fi
 if [[ -n "${RESUME:-}" ]]; then
   LAST_RUN="$(ls -dt "$ROOT"/*_"$RUN_NAME" 2>/dev/null | head -1 || true)"
   [[ -n "$LAST_RUN" ]] || { echo "[train_model] RESUME=1 but no CG run in $ROOT" >&2; exit 1; }
-  CK="$(ls "$LAST_RUN" | grep -E "^model_[0-9]+\.pt$" | sort -V | tail -1)"
+  [[ -n "${LOAD_RUN:-}" ]] && LAST_RUN="$ROOT/$LOAD_RUN"   # resume a chosen run / checkpoint (best point)
+  CK="${LOAD_CKPT:-$(ls "$LAST_RUN" | grep -E "^model_[0-9]+\.pt$" | sort -V | tail -1)}"
   LOAD=(--resume true --load_run "$(basename "$LAST_RUN")" --checkpoint "$CK")
   N_DONE="${CK//[^0-9]/}"
   if [[ -z "${ITERS:-}" ]]; then
