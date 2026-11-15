@@ -29,7 +29,7 @@
 #            re-measured every BAND_EVERY iterations and updated (scripts/cg_band_watch.py)
 #
 # Environment: PY=<python> (default: the conda env "dhav", else python3), DEVICE=cuda:0,
-# TB=0 to skip TensorBoard, BAND=0 to skip the live band updates, FORCE=1 to start even if another
+# TB=0 to skip TensorBoard, BAND=0 to skip the live band updates, GOAL=0 to skip the MuJoCo goal checks, FORCE=1 to start even if another
 # python job is on the GPU (default: refuse).
 set -euo pipefail
 REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -191,6 +191,15 @@ if [[ "${TB:-1}" != "0" ]] && "$PY" -c "import tensorboard" 2>/dev/null; then
   nohup setsid "$PY" -m tensorboard.main --logdir_spec "$SPEC" --bind_all --port "$PORT" --reload_interval 30 \
     >"$RUN_DIR/tensorboard.log" 2>&1 &
   echo "[train_model] TensorBoard on port $PORT (important curves; TB_ALL=1 for all) - ssh -N -L 16006:127.0.0.1:$PORT <user>@<this pc>"
+fi
+if [[ "${GOAL:-1}" != "0" && "$MODE" == "scratch" ]]; then
+  # MuJoCo goal checks (flat top speed with / without payload, turning, falls, 250 N push) every
+  # GOAL_EVERY iterations, on the CPU; results show as 0_Goal_MuJoCo/* on the important-curves page.
+  if ! ps -eo args | awk '$2 == "scripts/cg_goal_probe.py"' | grep -q .; then
+    nohup setsid "$PY" scripts/cg_goal_probe.py watch "$ROOT" --suffix "$RUN_NAME" --every "${GOAL_EVERY:-800}" \
+      >"$ROOT/goal_watch.log" 2>&1 &
+    echo "[train_model] MuJoCo goal checks every ${GOAL_EVERY:-800} iterations (CPU), log $ROOT/goal_watch.log"
+  fi
 fi
 cat <<EOF
 [train_model] watch:  tail -f $LOG
