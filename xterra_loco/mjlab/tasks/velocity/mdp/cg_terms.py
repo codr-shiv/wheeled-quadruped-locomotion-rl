@@ -78,6 +78,26 @@ def substep_contact(force_history: torch.Tensor, loaded_n: float = 1.0) -> tuple
     return -force_history.mean(2), (force_history.norm(dim=-1) > loaded_n).float().mean(2)
 
 
+def accel_filter_step(ema: torch.Tensor, prev_v: torch.Tensor, v: torch.Tensor, dt: float,
+                      just_reset: torch.Tensor, alpha: float = 0.3) -> tuple[torch.Tensor, torch.Tensor]:
+    """One step of the horizontal-acceleration EMA (finite difference of the base velocity).
+
+    Returns ``(ema, v to store as prev)``. The filter starts again from 0 for envs that just reset,
+    and a non-finite velocity or filter value is replaced by 0: a filter state is never allowed to
+    stay NaN (15 Nov: one NaN step at 15,825 left two envs in a reset loop for the rest of the run,
+    because the EMA carried the NaN across every reset).
+    """
+    v_ok = torch.isfinite(v).all(dim=-1, keepdim=True)
+    v_safe = torch.where(v_ok, v, torch.zeros_like(v))
+    prev_safe = torch.nan_to_num(prev_v, nan=0.0, posinf=0.0, neginf=0.0)
+    acc_raw = (v_safe - prev_safe) / dt
+    rst = just_reset.unsqueeze(-1) | ~v_ok
+    acc_raw = torch.where(rst, torch.zeros_like(acc_raw), acc_raw)
+    ema = (1.0 - alpha) * torch.nan_to_num(ema, nan=0.0, posinf=0.0, neginf=0.0) + alpha * acc_raw
+    ema = torch.where(just_reset.unsqueeze(-1), torch.zeros_like(ema), ema)
+    return ema, v_safe.clone()
+
+
 def cg_state(env, sensor_name: str = "wheels_ground_contact") -> dict[str, torch.Tensor]:
     """True CG / contact quantities, computed once per env step."""
     key = int(env.common_step_counter)
@@ -149,11 +169,8 @@ def cg_state(env, sensor_name: str = "wheels_ground_contact") -> dict[str, torch
     if prev is None or prev.shape[0] != B:
         prev = v_b[:, :2].clone()
         env._xt_cg_acc = torch.zeros(B, 2, device=env.device)
-    acc_raw = (v_b[:, :2] - prev) / env.step_dt
-    just_reset = env.episode_length_buf <= 1
-    acc_raw = torch.where(just_reset.unsqueeze(-1), torch.zeros_like(acc_raw), acc_raw)
-    env._xt_cg_acc = 0.7 * env._xt_cg_acc + 0.3 * acc_raw
-    env._xt_cg_prev_v = v_b[:, :2].clone()
+    env._xt_cg_acc, env._xt_cg_prev_v = accel_filter_step(
+        env._xt_cg_acc, prev, v_b[:, :2], env.step_dt, env.episode_length_buf <= 1)
     a_x = env._xt_cg_acc[:, 0]
     a_c = v_b[:, 0] * wz
     # support geometry (base frame, small-tilt)
@@ -299,6 +316,18 @@ def twofold_curriculum_staged(env, env_ids, **params):
     return twofold_command_curriculum(env, env_ids, **params)
 
 
+def rlat_gate_ema(ema: float | None, p95: float, alpha: float) -> float:
+    """Smoothed r_lat p95 for the yaw gate; a non-finite sample is skipped (a single NaN step
+    once closed the gate for the rest of a run, 15 Nov). Starts at the first finite sample."""
+    import math
+
+    if not math.isfinite(p95):
+        return ema if ema is not None and math.isfinite(ema) else float("inf")
+    if ema is None or not math.isfinite(ema):
+        return p95
+    return ema + alpha * (p95 - ema)
+
+
 def cg_monitor(env, env_ids, command_name: str = "twist", yaw_gate_rlat: float = 0.7,
                yaw_gate_alpha: float = 0.02) -> dict[str, torch.Tensor]:
     """Logged as Curriculum/cg/* : CG, band, tip and leg metrics of the moving envs (true state)."""
@@ -328,9 +357,7 @@ def cg_monitor(env, env_ids, command_name: str = "twist", yaw_gate_rlat: float =
     # Yaw-cap gate (plan section 7, Phase 3): the turning cap may only grow while the fleet's
     # true lateral tip ratio p95 (moving envs) is below yaw_gate_rlat. Smoothed over ~50 control
     # steps so one bad snapshot does not flip it; read by twofold_curriculum's yaw decision.
-    p95 = float(out["r_lat_p95"])
-    ema = getattr(env, "_xt_cg_rlat_ema", None)
-    ema = p95 if ema is None else ema + yaw_gate_alpha * (p95 - ema)
+    ema = rlat_gate_ema(getattr(env, "_xt_cg_rlat_ema", None), float(out["r_lat_p95"]), yaw_gate_alpha)
     env._xt_cg_rlat_ema = ema
     env._xt_cg_yaw_ok = ema < yaw_gate_rlat
     out["r_lat_p95_smoothed"] = torch.tensor(ema)

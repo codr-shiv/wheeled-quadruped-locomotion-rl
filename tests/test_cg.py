@@ -243,5 +243,35 @@ class HeldCurriculumTest(unittest.TestCase):
         self.assertEqual((cap, streak, status), (2.5, 0, "hold"))
 
 
+class NonFiniteStateTest(unittest.TestCase):
+    """A single non-finite step must not leave a filter state NaN (15 Nov: env reset loop from 15,825)."""
+
+    def test_accel_filter_recovers(self):
+        from xterra_loco.mjlab.tasks.velocity.mdp.cg_terms import accel_filter_step
+
+        dt = 0.02
+        ema, prev = torch.zeros(2, 2), torch.zeros(2, 2)
+        v = torch.tensor([[1.0, 0.0], [float("nan"), 0.0]])  # env 1 blows up for one step
+        ema, prev = accel_filter_step(ema, prev, v, dt, torch.tensor([False, False]))
+        self.assertTrue(bool(torch.isfinite(ema).all()) and bool(torch.isfinite(prev).all()))
+        self.assertAlmostEqual(float(ema[0, 0]), 0.3 * 1.0 / dt, places=4)
+        # a NaN carried in from an older version of the state is cleared too, and a reset zeroes it
+        ema = torch.tensor([[float("nan"), 0.0], [5.0, 5.0]])
+        ema, prev = accel_filter_step(ema, prev, torch.zeros(2, 2), dt, torch.tensor([False, True]))
+        self.assertTrue(bool(torch.isfinite(ema).all()))
+        self.assertEqual(ema[1].tolist(), [0.0, 0.0])
+
+    def test_gate_ema_skips_nan(self):
+        from xterra_loco.mjlab.tasks.velocity.mdp.cg_terms import rlat_gate_ema
+
+        e = rlat_gate_ema(None, 0.6, 0.1)
+        self.assertAlmostEqual(e, 0.6)
+        e = rlat_gate_ema(e, float("nan"), 0.1)
+        self.assertAlmostEqual(e, 0.6)  # skipped, not poisoned
+        self.assertAlmostEqual(rlat_gate_ema(e, 0.8, 0.5), 0.7)
+        self.assertAlmostEqual(rlat_gate_ema(float("nan"), 0.5, 0.1), 0.5)  # a poisoned state restarts
+        self.assertEqual(rlat_gate_ema(None, float("nan"), 0.1), float("inf"))  # closed until a real sample
+
+
 if __name__ == "__main__":
     unittest.main()
