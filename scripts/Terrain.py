@@ -34,6 +34,7 @@ from collections import deque
 import math
 import os
 import queue
+import re
 import select
 import sys
 import termios
@@ -73,6 +74,41 @@ OBSTACLE_H_MAX = 0.10
 def obstacle_h_max(gamma: float, h0: float = 0.040) -> float:
     """Height ceiling for obstacles at this gamma: h0 at gamma 0 -> OBSTACLE_H_MAX at gamma 1."""
     return float(h0 + (OBSTACLE_H_MAX - h0) * gamma)
+
+
+_POS_RE = re.compile(r'\spos="([^"]+)"')
+
+
+def _as_mocap_body(geom_xml: str) -> str:
+    """Wrap one obstacle geom in its own mocap body (body at the geom's position, geom at the origin).
+
+    Obstacles are streamed ahead of the robot at runtime. A geom attached to the world body cannot be
+    moved by writing ``model.geom_pos``: MuJoCo builds the world body's collision BVH once at compile
+    time from the original positions, so a moved world geom is still drawn at its new place but no
+    longer collides (the wheels drive straight through it). A mocap body is the supported way to move
+    static scenery: ``data.mocap_pos`` updates its pose every step and its geom keeps colliding.
+    """
+    m = _POS_RE.search(geom_xml)
+    if m is None:
+        return geom_xml
+    name = re.search(r'name="([^"]+)"', geom_xml).group(1)
+    inner = _POS_RE.sub(' pos="0 0 0"', geom_xml, count=1).strip()
+    return f'    <body name="{name}_b" mocap="true" pos="{m.group(1)}">{inner}</body>'
+
+
+def _footprint_radius(model: mujoco.MjModel, gid: int, z_center: float) -> float:
+    """Approximate horizontal radius of an obstacle above the ground (for non-overlapping placement)."""
+    t, s = int(model.geom_type[gid]), model.geom_size[gid]
+    if t == mujoco.mjtGeom.mjGEOM_BOX:
+        return float(math.hypot(s[0], s[1]))
+    if t == mujoco.mjtGeom.mjGEOM_SPHERE:  # mostly buried: only the cap above z = 0 matters
+        return float(math.sqrt(max(s[0] ** 2 - z_center ** 2, 0.0))) if z_center < 0 else float(s[0])
+    if t == mujoco.mjtGeom.mjGEOM_ELLIPSOID:
+        return float(max(s[0], s[1]))
+    if t == mujoco.mjtGeom.mjGEOM_CYLINDER:  # lying on its side (logs, curbs, speed bumps), maybe half-buried
+        chord = math.sqrt(max(s[0] ** 2 - z_center ** 2, 0.0)) if z_center < 0 else float(s[0])
+        return float(math.hypot(chord, s[1]))
+    return float(model.geom_rbound[gid])
 
 
 def build_gamma_scene(
@@ -240,7 +276,7 @@ def build_gamma_scene(
         + "  <worldbody>\n"
         + scenebuild._SCENE_LIGHT
         + floor_geoms
-        + "\n".join(geoms)
+        + "\n".join(_as_mocap_body(g) for g in geoms)
         + "\n  </worldbody>\n"
         + "</mujoco>\n"
     )
@@ -601,19 +637,16 @@ def main() -> None:
     self_probe = SelfContactProbe(model)
 
     # Obstacle geoms for endless forward streaming
+    # Each streamed obstacle is a mocap body holding one geom (see _as_mocap_body): moving it through
+    # data.mocap_pos keeps it solid. recycle_geom_ids keeps its name for the count printed below.
     recycle_geom_ids = [
         i for i in range(model.ngeom)
         if model.geom(i).name and any(model.geom(i).name.startswith(pfx) for pfx in ("tr_obs_", "tr_bump_", "g_obs_"))
+        and int(model.body_mocapid[model.geom_bodyid[i]]) >= 0
     ]
-    geom_z0 = {gid: float(model.geom_pos[gid][2]) for gid in recycle_geom_ids}
-    # The obstacles are world-body geoms that the streaming below MOVES by editing model.geom_pos.
-    # MuJoCo's collision midphase culls candidate geoms with a per-body bounding-volume tree that is
-    # built once, at compile time, from the original geom positions; it is never refreshed. A moved
-    # obstacle then lies outside its stale box and is skipped, so after the first recycles the
-    # wheels drove straight through obstacles. Without the midphase every world geom is checked
-    # against the robot with its current position (still cheap: a few hundred geoms).
-    if recycle_geom_ids:
-        model.opt.disableflags |= int(mujoco.mjtDisableBit.mjDSBL_MIDPHASE)
+    obs_mocap = {gid: int(model.body_mocapid[model.geom_bodyid[gid]]) for gid in recycle_geom_ids}
+    geom_z0 = {gid: float(model.body_pos[model.geom_bodyid[gid]][2]) for gid in recycle_geom_ids}
+    obs_radius = {gid: _footprint_radius(model, gid, geom_z0[gid]) for gid in recycle_geom_ids}
 
     # 2. Derive & apply initial Gamma DR (per-wheel friction, payload, actuator scaling)
     dr_params = get_gamma_dr_params(gamma, rng)
@@ -1025,22 +1058,37 @@ def main() -> None:
                         yaw_dir = float(rpy[2])
                         cos_y, sin_y = math.cos(yaw_dir), math.sin(yaw_dir)
                         recycles = []
+                        mp = data.mocap_pos
+                        behind = []
                         for gid in recycle_geom_ids:
-                            gx = float(model.geom_pos[gid][0])
-                            gy = float(model.geom_pos[gid][1])
-                            dx = gx - rx
-                            dy = gy - ry
-                            s = dx * cos_y + dy * sin_y
-                            if s < -4.0:
-                                new_s = float(rng.uniform(45.0, 75.0))
-                                new_l = float(rng.uniform(-2.6, 2.6))
-                                recycles.append((gid, rx + new_s * cos_y - new_l * sin_y, ry + new_s * sin_y + new_l * cos_y))
+                            gx, gy = float(mp[obs_mocap[gid]][0]), float(mp[obs_mocap[gid]][1])
+                            if (gx - rx) * cos_y + (gy - ry) * sin_y < -4.0:
+                                behind.append(gid)
+                        if behind:
+                            # obstacles that stay where they are (the placement must not overlap them)
+                            moving = set(behind)
+                            fixed = [(float(mp[obs_mocap[g]][0]), float(mp[obs_mocap[g]][1]), obs_radius[g])
+                                     for g in recycle_geom_ids if g not in moving]
+                            for gid in behind:
+                                r_new = obs_radius[gid]
+                                for _ in range(12):  # rejection sampling; keep the last try if all overlap
+                                    new_s = float(rng.uniform(45.0, 75.0))
+                                    new_l = float(rng.uniform(-2.6, 2.6))
+                                    ngx = rx + new_s * cos_y - new_l * sin_y
+                                    ngy = ry + new_s * sin_y + new_l * cos_y
+                                    if all(math.hypot(ngx - fx, ngy - fy) > r_new + fr + 0.10
+                                           for fx, fy, fr in fixed
+                                           if abs(ngx - fx) < r_new + fr + 0.10 and abs(ngy - fy) < r_new + fr + 0.10):
+                                        break
+                                fixed.append((ngx, ngy, r_new))
+                                recycles.append((gid, ngx, ngy))
                         if recycles:
                             with viewer.lock():
                                 for gid, ngx, ngy in recycles:
-                                    model.geom_pos[gid][0] = ngx
-                                    model.geom_pos[gid][1] = ngy
-                                    model.geom_pos[gid][2] = geom_z0[gid]
+                                    k = obs_mocap[gid]
+                                    data.mocap_pos[k][0] = ngx
+                                    data.mocap_pos[k][1] = ngy
+                                    data.mocap_pos[k][2] = geom_z0[gid]
 
                     # Track self-collisions and tilt at policy tick
                     sc_n, _, _ = self_probe.read(model, data)
