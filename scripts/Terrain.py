@@ -596,6 +596,14 @@ def main() -> None:
         if model.geom(i).name and any(model.geom(i).name.startswith(pfx) for pfx in ("tr_obs_", "tr_bump_", "g_obs_"))
     ]
     geom_z0 = {gid: float(model.geom_pos[gid][2]) for gid in recycle_geom_ids}
+    # The obstacles are world-body geoms that the streaming below MOVES by editing model.geom_pos.
+    # MuJoCo's collision midphase culls candidate geoms with a per-body bounding-volume tree that is
+    # built once, at compile time, from the original geom positions; it is never refreshed. A moved
+    # obstacle then lies outside its stale box and is skipped, so after the first recycles the
+    # wheels drove straight through obstacles. Without the midphase every world geom is checked
+    # against the robot with its current position (still cheap: a few hundred geoms).
+    if recycle_geom_ids:
+        model.opt.disableflags |= int(mujoco.mjtDisableBit.mjDSBL_MIDPHASE)
 
     # 2. Derive & apply initial Gamma DR (per-wheel friction, payload, actuator scaling)
     dr_params = get_gamma_dr_params(gamma, rng)
