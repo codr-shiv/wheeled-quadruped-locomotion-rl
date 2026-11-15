@@ -1,0 +1,180 @@
+#!/usr/bin/env python3
+"""Mirror only the important curves of a CG run into ``<run>/_important``, grouped by topic.
+
+    python scripts/tb_cg_important.py <run_dir> [--every 120]
+    tensorboard --logdir <run_dir>/_important --bind_all
+
+The training log carries ~200 curves. This copies the important ones, renamed so that
+TensorBoard's SCALARS tab shows one section per topic (each curve its own graph):
+
+    1_Speed  2_Falls  3_Yaw  4_Robustness  5_CG_stability  6_CG_predictor  7_Rewards  8_Training
+
+and writes a CUSTOM SCALARS layout with the related curves overlaid. The run's own event files
+are only read, never changed. New points are appended every ``--every`` seconds.
+"""
+
+from __future__ import annotations
+
+import argparse
+import re
+import time
+from pathlib import Path
+
+from tensorboard.backend.event_processing.event_accumulator import EventAccumulator
+from torch.utils.tensorboard import SummaryWriter
+
+# (section, display name, source tag regex). Bands in the predictor tags: 0_1 1_3 3_5 5_up (m/s).
+CURVES = [
+    ("1_Speed", "speed_cap_unlocked_mps", r"^Curriculum/twofold/cap_x$"),
+    ("1_Speed", "top_band_target_speed_mps", r"^Curriculum/twofold/hi_tgt$"),
+    ("1_Speed", "top_band_tracking_error_mps", r"^Curriculum/twofold/hi_err$"),
+    ("1_Speed", "slow_band_tracking_error_mps", r"^Curriculum/twofold/lo_err$"),
+    ("1_Speed", "skate_lane_speed_mps", r"^Curriculum/twofold/skate_vx$"),
+    ("1_Speed", "fullstick_lane_speed_mps", r"^Curriculum/skate10/fullstick_vx$"),
+    ("1_Speed", "standing_drift_speed_mps", r"^Curriculum/twofold/stand_speed$"),
+    ("2_Falls", "fell_over_per_reset", r"^Episode_Termination/fell_over$"),
+    ("2_Falls", "knee_contact_per_reset", r"^Episode_Termination/knee_contact$"),
+    ("2_Falls", "trunk_contact_per_reset", r"^Episode_Termination/base_contact$"),
+    ("2_Falls", "solver_escape_per_reset", r"^Episode_Termination/bad_root_state$"),
+    ("2_Falls", "top_speed_fall_fraction", r"^Curriculum/twofold/hi_falls$"),
+    ("2_Falls", "knee_height_front_m", r"^Curriculum/skate10/knee_min_front_m$"),
+    ("2_Falls", "knee_height_rear_m", r"^Curriculum/skate10/knee_min_rear_m$"),
+    ("2_Falls", "episode_length", r"^Train/mean_episode_length$"),
+    ("3_Yaw", "turn_rate_cap_unlocked_radps", r"^Curriculum/twofold/cap_yaw$"),
+    ("3_Yaw", "turn_tracking_error_radps", r"^Curriculum/twofold/yaw_err$"),
+    ("3_Yaw", "heading_error_actor_sees_rad", r"^Curriculum/skate10/heading_err_abs$"),
+    ("3_Yaw", "lateral_tip_ratio_p95", r"^Curriculum/cg/r_lat_p95$"),
+    ("4_Robustness", "rho_robustness_level", r"^Curriculum/twofold/rho$"),
+    ("4_Robustness", "speed_unlocked", r"^Curriculum/twofold/speed_unlocked$"),
+    ("4_Robustness", "sideways_cap_mps", r"^Curriculum/twofold/cap_y$"),
+    ("4_Robustness", "sideways_tracking_error_mps", r"^Curriculum/twofold/y_err$"),
+    ("5_CG_stability", "cg_inside_safe_band_frac", r"^Curriculum/cg/band_inside_frac$"),
+    ("5_CG_stability", "cg_margin_to_safe_curve_p05_m", r"^Curriculum/cg/margin_to_safe_p05$"),
+    ("5_CG_stability", "cg_height_at_speed_m", r"^Curriculum/cg/h_mean_fast$"),
+    ("5_CG_stability", "lateral_tip_ratio_p95", r"^Curriculum/cg/r_lat_p95$"),
+    ("5_CG_stability", "longitudinal_tip_ratio_p95", r"^Curriculum/cg/r_lon_p95$"),
+    ("5_CG_stability", "load_transfer_ratio_p95", r"^Curriculum/cg/ltr_p95$"),
+    ("5_CG_stability", "friction_use_p95", r"^Curriculum/cg/friction_use_p95$"),
+    ("5_CG_stability", "hip_abs_angle_p99_rad", r"^Curriculum/cg/hip_abs_p99_rad$"),
+    ("5_CG_stability", "band_h_safe_at_6mps_m", r"^Curriculum/cg/h_safe_6ms$"),
+    ("6_CG_predictor", "velocity_err_mps_{b}", r"^Loss/cg_vel_err_(?P<b>\w+)$"),
+    ("6_CG_predictor", "cg_height_err_cm_{b}", r"^Loss/cg_h_err_cm_(?P<b>\w+)$"),
+    ("6_CG_predictor", "cg_horizontal_err_cm_{b}", r"^Loss/cg_xy_err_cm_(?P<b>\w+)$"),
+    ("6_CG_predictor", "mass_err_kg_{b}", r"^Loss/cg_mass_err_(?P<b>\w+)$"),
+    ("6_CG_predictor", "contact_accuracy_{b}", r"^Loss/cg_contact_acc_(?P<b>\w+)$"),
+    ("6_CG_predictor", "wheel_force_err_frac_{b}", r"^Loss/cg_fn_err_(?P<b>\w+)$"),
+    ("6_CG_predictor", "friction_err_{b}", r"^Loss/cg_mu_err_(?P<b>\w+)$"),
+    ("6_CG_predictor", "gates_all_ok", r"^Loss/cg_gates_ok$"),
+    ("6_CG_predictor", "p2_loss", r"^Loss/cg_p2_loss$"),
+    ("7_Rewards", "{n}", r"^Episode_Reward/(?P<n>track_lin_vel_x|track_ang_vel_z|track_lin_vel_y|directional_progress|"
+                         r"speed_beyond_rolling|low_speed_linear|com_forward_progress|heading_hold|fall|"
+                         r"cg_band_inside|cg_band_violation|tip_margin_lateral|tip_margin_longitudinal|"
+                         r"load_transfer|friction_use|self_collision_barrier|self_collision|knee_clearance|"
+                         r"flat_orientation|cost_of_transport)$"),
+    ("8_Training", "mean_reward", r"^Train/mean_reward$"),
+    ("8_Training", "action_noise_std", r"^Policy/mean_std$"),
+    ("8_Training", "value_loss", r"^Loss/value$"),
+    ("8_Training", "surrogate_loss", r"^Loss/surrogate$"),
+    ("8_Training", "learning_rate", r"^Loss/learning_rate$"),
+    ("8_Training", "mirror_loss", r"^Loss/symmetry$"),
+    ("8_Training", "steps_per_s", r"^Perf/total_fps$"),
+    ("8_Training", "collection_time_s", r"^Perf/collection_time$"),
+    ("8_Training", "learning_time_s", r"^Perf/learning_time$"),
+]
+RX = [(sec, name, re.compile(rx)) for sec, name, rx in CURVES]
+
+LAYOUT = {
+    "Speed": {
+        "MAX SPEED REACHED (m/s): running max and this iteration": [
+            "Multiline", [r"1_Speed/max_speed_reached", r"1_Speed/top_speed_this_iteration"]],
+        "speed cap vs target vs lanes (m/s)": ["Multiline", [r"1_Speed/(speed_cap|top_band_target|skate_lane|fullstick)"]],
+        "tracking errors (m/s)": ["Multiline", [r"1_Speed/.*error"]],
+    },
+    "Falls": {
+        "terminations per reset": ["Multiline", [r"2_Falls/.*per_reset"]],
+        "knee height (m)": ["Multiline", [r"2_Falls/knee_height"]],
+    },
+    "Yaw": {"turn cap and error": ["Multiline", [r"3_Yaw/turn"]]},
+    "CG stability": {
+        "tip ratios (1 = tipping)": ["Multiline", [r"5_CG_stability/.*tip_ratio", r"5_CG_stability/load_transfer"]],
+        "CG band": ["Multiline", [r"5_CG_stability/cg_"]],
+    },
+    "CG predictor (per speed band)": {
+        "velocity error (m/s)": ["Multiline", [r"6_CG_predictor/velocity_err"]],
+        "CG height error (cm)": ["Multiline", [r"6_CG_predictor/cg_height_err"]],
+        "mass error (kg)": ["Multiline", [r"6_CG_predictor/mass_err"]],
+        "contact accuracy": ["Multiline", [r"6_CG_predictor/contact_accuracy"]],
+    },
+    "Training": {"reward": ["Multiline", [r"8_Training/mean_reward"]], "noise": ["Multiline", [r"8_Training/action_noise"]]},
+}
+
+
+def rename(tag: str) -> str | None:
+    for sec, name, rx in RX:
+        m = rx.match(tag)
+        if m:
+            return f"{sec}/{name.format(**m.groupdict())}"
+    return None
+
+
+def run_chain(run: Path) -> list[Path]:
+    """This run folder plus the earlier folders of the same run (each resume makes a new folder
+    named <stamp>_<run_name>), oldest first."""
+    suffix = run.name.split("_", 2)[-1] if run.name.count("_") >= 2 else run.name
+    sibs = sorted(p for p in run.parent.iterdir() if p.is_dir() and p.name.endswith("_" + suffix) and p.name <= run.name)
+    return sibs or [run]
+
+
+def merged_scalars(chain: list[Path]) -> dict[str, list[tuple[int, float]]]:
+    """Scalars of the whole chain on one iteration axis: a folder's points count only below the first
+    iteration of the next folder (a resume restarts from a checkpoint; later points of the older folder
+    were discarded by that restart)."""
+    data: list[dict[str, list[tuple[int, float]]]] = []
+    for d in chain:
+        ea = EventAccumulator(str(d), size_guidance={"scalars": 0})
+        ea.Reload()
+        data.append({t: [(e.step, e.value) for e in ea.Scalars(t)] for t in ea.Tags().get("scalars", [])})
+    out: dict[str, list[tuple[int, float]]] = {}
+    for i, sc in enumerate(data):
+        nxt = min((v[0][0] for v in data[i + 1].values() if v), default=None) if i + 1 < len(data) else None
+        for t, pts in sc.items():
+            out.setdefault(t, []).extend(p for p in pts if nxt is None or p[0] < nxt)
+    return out
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("run", type=Path)
+    ap.add_argument("--every", type=float, default=120.0)
+    a = ap.parse_args()
+    w = SummaryWriter(str(a.run / "_important"))
+    w.add_custom_scalars(LAYOUT)
+    last: dict[str, int] = {}
+    best = {"v": float("-inf")}
+    while True:
+        sc = merged_scalars(run_chain(a.run))
+        for tag, pts in sc.items():
+            new = rename(tag)
+            if new is None:
+                continue
+            for step, val in sorted(pts):
+                if step > last.get(new, -1):
+                    w.add_scalar(new, val, step)
+                    last[new] = step
+        # top speed actually reached: best of the full-stick and skate lanes, and its running maximum
+        lanes = {}
+        for tag in ("Curriculum/skate10/fullstick_vx", "Curriculum/twofold/skate_vx"):
+            for step, val in sc.get(tag, []):
+                lanes[step] = max(lanes.get(step, float("-inf")), val)
+        for step in sorted(lanes):
+            if step > last.get("1_Speed/max_speed_reached_mps", -1):
+                best["v"] = max(best["v"], lanes[step])
+                w.add_scalar("1_Speed/top_speed_this_iteration_mps", lanes[step], step)
+                w.add_scalar("1_Speed/max_speed_reached_mps", best["v"], step)
+                last["1_Speed/max_speed_reached_mps"] = step
+        w.flush()
+        time.sleep(a.every)
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

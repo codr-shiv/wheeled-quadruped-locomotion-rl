@@ -577,7 +577,7 @@ class Finetune10Cfg:
     knee_termination: bool = True  # thigh / knee / upper shin on the ground = fall
     knee_contact_force_n: float = 1.0
     w_knee_clearance: float = -3.0
-    knee_radius_m: float = 0.08  # inflation radius above the local ground
+    knee_radius_m: float = 0.12  # inflation radius above the local ground (0.08 -> 0.12: scratch run crouched to 5 cm)
     knee_offset_m: float = 0.03  # knee geometry below the calf_link origin
 
     # ---- turning at speed ----------------------------------------------------------
@@ -672,3 +672,67 @@ class FreshStartCfg:
 FINETUNE10 = Finetune10Cfg()
 FRESH_START = FreshStartCfg()
 PREDICTOR10 = Predictor10Cfg()
+
+
+@dataclass
+class CgCfg:
+    """CG task (``...-TwoFold-CG``): CG_IMPLEMENTATION_PLAN.md. Continues from 11,400
+    (``models/final_weights.pt``). Terms: ``mdp/cg_terms.py``; physics wrapper and
+    predictor P2: ``rl/cg_physics.py``, ``rl/cg_model.py``.
+
+    Stages inside ONE run (``CgPPO``): 0 = P2 warm-up (policy, critic frozen; until the
+    gates hold ``p2_streak`` iterations, between ``p2_min_iters`` and ``p2_max_iters``),
+    1 = critic warm-up (``critic_iters``; policy frozen, new rewards on), 2 = fine-tune
+    (everything trains; speed and turn curricula move; P1/P2 keep their own supervised
+    losses and optimizers)."""
+
+    # ---- stages ----
+    p2_min_iters: int = 300
+    p2_max_iters: int = 1500
+    p2_streak: int = 50
+    critic_iters: int = 150
+    # ---- predictor P2 ----
+    p2_channels: tuple[int, ...] = (96, 96, 64)
+    p2_hidden: tuple[int, ...] = (256, 128)
+    p2_lr: float = 1e-3
+    p2_epochs: int = 2
+    p2_mini_batches: int = 8
+    p2_mu_weight: float = 0.25
+    # P2 gates (corrected value = wrapper + P2, every speed band; velocity looser at 5-8 m/s)
+    gate_vel_mps: float = 0.15
+    gate_vel_fast_mps: float = 0.30
+    gate_h_cm: float = 2.0
+    gate_cg_xy_cm: float = 1.5
+    gate_mass_kg: float = 1.0
+    gate_contact_acc: float = 0.95
+    gate_fn_frac: float = 0.15        # median |F_n error| / max(wheel load, m g / 4), loaded wheel-steps
+    # gate_contact_acc is scored on unambiguous wheel-steps only (all or none of the 4 substeps loaded)
+    gate_mu: float = 0.15
+    # ---- rewards (section 6.1) ----
+    w_band_inside: float = 0.5        # N1 constant
+    w_band_violation: float = -1.0    # N2 proportional
+    band_low_scale: float = 4.0       # below h_lo costs 4x more (no deep crouch: knees near the ground)
+    band_h_lo_m: float = 0.28         # lower curve (was 0.24): moderate crouch, knee joint ~0.19 m up
+    w_tip_lateral: float = -3.0       # N3
+    w_tip_longitudinal: float = -1.5  # N4
+    w_load_transfer: float = -1.0     # N5
+    w_friction_use: float = -0.5      # N6
+    w_self_collision_barrier: float = -2.0  # N7 (replaces self_collision_proximity)
+    d_same_side_m: float = 0.19
+    d_cross_m: float = 0.10
+    lean_k0: float = 0.6              # N8 lean target ramp
+    lean_k1: float = 0.9
+    lean_ramp_iters: int = 1000
+    lean_max_rad: float = 0.30
+    base_height_relax: float = 0.7    # base_height x (1 - 0.7) above 3 m/s command
+    stance_near_m: float = 0.22
+    stance_band_m: float = 0.05
+    hips_only_posture: bool = True    # joint_pos_penalty on hips only; thigh / calf free
+    hip_clip_rad: float = 0.419       # N9: +-theta/2 of the 0.8378 rad hip limit (action clip)
+    w_hip_excess: float = -2.0        # N9b: actual hip angle beyond the clip (scratch run: p99 rose to 0.73 rad)
+    # ---- curriculum ----
+    yaw_up_rel: float = 0.40
+    x_limit: float = 10.0
+
+
+CG = CgCfg()

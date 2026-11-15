@@ -317,4 +317,60 @@ def dhav1w_skate10p_scratch_ppo_runner_cfg() -> RslRlOnPolicyRunnerCfg:
     cfg = dhav1w_skate10p_ppo_runner_cfg()
     cfg.algorithm.entropy_coef = FRESH_START.entropy_coef
     cfg.algorithm.predictor_cfg = {**cfg.algorithm.predictor_cfg, "warmup_iters": 0}
+
+@_dataclass(kw_only=True)
+class _PpoSymmetryCgCfg(RslRlPpoAlgorithmCfg):
+    symmetry_cfg: dict | None = None
+    predictor_cfg: dict | None = None
+    cg_cfg: dict | None = None
+
+
+@_dataclass(kw_only=True)
+class _CgActorCfg(_PredictorActorCfg):
+    p2_channels: tuple[int, ...] = (96, 96, 64)
+    p2_hidden: tuple[int, ...] = (256, 128)
+    hip_clip: float = 0.419
+
+
+def dhav1w_cg_ppo_runner_cfg(cc=None) -> RslRlOnPolicyRunnerCfg:
+    """CG task (CG_IMPLEMENTATION_PLAN.md): Skate10P actor + physics wrapper + P2 (``rl/cg_model.py``),
+    ``CgPPO`` (staged: P2 warm-up, critic warm-up, fine-tune), widening critic (no donor columns
+    zeroed: 11,400 already trained on the heading slots), mirror augmentation."""
+    import copy
+
+    from .twofold_curriculum_cfg import CG
+
+    cc = cc or CG
+    cfg = copy.deepcopy(dhav1w_skate10p_ppo_runner_cfg())
+    cfg.actor = _CgActorCfg(**_dc.asdict(cfg.actor), p2_channels=tuple(cc.p2_channels),
+                            p2_hidden=tuple(cc.p2_hidden), hip_clip=cc.hip_clip_rad)
+    cfg.actor.class_name = "xterra_loco.mjlab.rl.cg_model:CgPredictorWindowRNNModel"
+    cfg.critic.zero_input_cols = ()
+    alg = _dc.asdict(cfg.algorithm)
+    alg["class_name"] = "xterra_loco.mjlab.rl.cg_model:CgPPO"
+    alg["predictor_cfg"] = {**(alg.get("predictor_cfg") or {}), "warmup_iters": 0}
+    alg["cg_cfg"] = {
+        "target_group": "cg_target", "learning_rate": cc.p2_lr, "num_epochs": cc.p2_epochs,
+        "num_mini_batches": cc.p2_mini_batches, "mu_weight": cc.p2_mu_weight,
+        "p2_min_iters": cc.p2_min_iters, "p2_max_iters": cc.p2_max_iters, "p2_streak": cc.p2_streak,
+        "critic_iters": cc.critic_iters,
+        "gates": {"vel_mps": cc.gate_vel_mps, "vel_fast_mps": cc.gate_vel_fast_mps, "h_cm": cc.gate_h_cm,
+                  "cg_xy_cm": cc.gate_cg_xy_cm, "mass_kg": cc.gate_mass_kg, "contact_acc": cc.gate_contact_acc,
+                  "fn_frac": cc.gate_fn_frac, "mu": cc.gate_mu},
+    }
+    cfg.algorithm = _PpoSymmetryCgCfg(**alg)
+    cfg.experiment_name = "cg"
+    return cfg
+
+
+def dhav1w_cg_scratch_ppo_runner_cfg() -> RslRlOnPolicyRunnerCfg:
+    """CG from scratch: the CG runner with FreshStartCfg exploration, starting directly in the
+    joint-training stage (a frozen-policy warm-up means nothing for an untrained policy; P1 and P2
+    train alongside the actor from iteration 0 with their own supervised losses and optimizers)."""
+    from .twofold_curriculum_cfg import FRESH_START
+
+    cfg = dhav1w_cg_ppo_runner_cfg()
+    cfg.algorithm.entropy_coef = FRESH_START.entropy_coef
+    cfg.algorithm.cg_cfg = {**cfg.algorithm.cg_cfg, "start_phase": 2}
+    cfg.experiment_name = "mjlab/cg"
     return cfg

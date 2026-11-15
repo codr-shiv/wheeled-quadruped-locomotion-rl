@@ -790,4 +790,105 @@ def dhav1w_highspeed_twofold_skate10p_scratch_env_cfg(play: bool = False, fs=Non
     if ev is not None:
         ev.params["alpha_range"] = (payload_alpha(fs.payload_min_kg), ev.params["alpha_range"][1])
         ev.params["zero_frac"] = fs.payload_zero_frac
+
+# CG task: Skate10P + physics wrapper / P2 labels, CG rewards, hip clip (CgCfg) #
+# --------------------------------------------------------------------------- #
+def apply_cg(cfg: ManagerBasedRlEnvCfg, cc, play: bool = False) -> None:
+    """CG_IMPLEMENTATION_PLAN.md sections 3-6 on top of Skate10P."""
+    from mjlab.managers.observation_manager import ObservationGroupCfg, ObservationTermCfg
+
+    from xterra_loco.mjlab.tasks.velocity.mdp import cg_terms as cgt
+    from xterra_loco.mjlab.tasks.velocity.mdp.nan_guard import _make_safe
+
+    # ---- N9 hip clip (action-side target clip; emitted to deploy.yaml per-joint clip) ----
+    for name, act in cfg.actions.items():
+        if name.startswith("Pos_"):
+            act.clip = {".*_hip_joint": (-cc.hip_clip_rad, cc.hip_clip_rad)}
+
+    # ---- observations: critic extras (appended LAST) + P2 labels ----
+    cfg.observations["critic"].terms["cg_privileged"] = ObservationTermCfg(
+        func=_make_safe(cgt.cg_privileged, "critic", "cg_privileged"), clip=(-100.0, 100.0))
+    cfg.observations["cg_target"] = ObservationGroupCfg(
+        terms={"cg_label": ObservationTermCfg(func=_make_safe(cgt.cg_label, "cg_target", "cg_label"),
+                                              clip=(-1000.0, 1000.0))},
+        concatenate_terms=True, enable_corruption=False)
+
+    # ---- rewards ----
+    R = cfg.rewards
+    R.pop("self_collision_proximity", None)
+    R["cg_band_inside"] = RewardTermCfg(func=cgt.cg_band_inside, weight=cc.w_band_inside,
+                                        params={"command_name": "twist"})
+    R["cg_band_violation"] = RewardTermCfg(func=cgt.cg_band_violation, weight=cc.w_band_violation,
+                                           params={"low_scale": cc.band_low_scale})
+    R["tip_margin_lateral"] = RewardTermCfg(func=cgt.tip_margin_lateral, weight=cc.w_tip_lateral)
+    R["tip_margin_longitudinal"] = RewardTermCfg(func=cgt.tip_margin_longitudinal, weight=cc.w_tip_longitudinal)
+    R["load_transfer"] = RewardTermCfg(func=cgt.load_transfer, weight=cc.w_load_transfer)
+    R["friction_use"] = RewardTermCfg(func=cgt.friction_use, weight=cc.w_friction_use)
+    R["self_collision_barrier"] = RewardTermCfg(
+        func=cgt.self_collision_barrier, weight=cc.w_self_collision_barrier,
+        params={"d_same": cc.d_same_side_m, "d_cross": cc.d_cross_m})
+    if cc.w_hip_excess != 0.0:
+        R["hip_excess"] = RewardTermCfg(func=cgt.hip_excess, weight=cc.w_hip_excess, params={"limit": cc.hip_clip_rad})
+    if "flat_orientation" in R:
+        r = R["flat_orientation"]
+        r.func = cgt.orientation_lean_ramped
+        r.params = {"command_name": r.params.get("command_name", "base_pose"), "lean_k0": cc.lean_k0,
+                    "lean_k1": cc.lean_k1, "ramp_iters": cc.lean_ramp_iters, "lean_max": cc.lean_max_rad}
+    if "base_height" in R:
+        r = R["base_height"]
+        r.func = cgt.base_height_speed_gated
+        r.params = {**r.params, "relax": cc.base_height_relax}
+    if cc.hips_only_posture and "joint_pos_penalty" in R:
+        R["joint_pos_penalty"].params["asset_cfg"] = SceneEntityCfg("robot", joint_names=(".*_hip_joint",))
+    if "stance_width" in R:
+        R["stance_width"].params.update({"near_m": cc.stance_near_m, "band_m": cc.stance_band_m})
+
+    # ---- curricula: speed caps only move in the fine-tune stage; CG monitor ----
+    if "twofold" in cfg.curriculum:
+        cfg.curriculum["twofold"].func = cgt.twofold_curriculum_staged
+    if not play:
+        cfg.curriculum["cg"] = CurriculumTermCfg(func=cgt.cg_monitor, params={"command_name": "twist"})
+
+
+def dhav1w_highspeed_twofold_cg_env_cfg(play: bool = False, cc=None) -> ManagerBasedRlEnvCfg:
+    """``xTerra-Mjlab-Velocity-HighSpeed-Dhav1w-TwoFold-CG``: Skate10P + CgCfg."""
+    from .twofold_curriculum_cfg import CG, FINETUNE10
+
+    cc = copy.deepcopy(cc or CG)
+    ft = copy.deepcopy(FINETUNE10)
+    ft.yaw_up_rel = cc.yaw_up_rel
+    ft.x_limit = cc.x_limit
+    cfg = dhav1w_highspeed_twofold_skate10p_env_cfg(play=play, ft=ft)
+    apply_cg(cfg, cc, play=play)
+    return cfg
+
+
+def dhav1w_highspeed_twofold_cg_scratch_env_cfg(play: bool = False, cc=None, fs=None) -> ManagerBasedRlEnvCfg:
+    """``xTerra-Mjlab-Velocity-HighSpeed-Dhav1w-TwoFold-CG-Scratch``: the CG task trained FROM SCRATCH
+    (iteration 0): FreshStartCfg (exploration, progress / heading / posture weights, payload mix,
+    full-stick lane at cap + 3 m/s) + CgCfg (physics wrapper, P2 labels, CG rewards, hip clip)."""
+    from .twofold_curriculum_cfg import CG, FINETUNE10, FRESH_START, PREDICTOR10
+
+    cc = copy.deepcopy(cc or CG)
+    fs = copy.deepcopy(fs or FRESH_START)
+    ft = copy.deepcopy(FINETUNE10)
+    ft.w_com_forward_progress = fs.w_com_forward_progress
+    ft.yaw_up_rel = cc.yaw_up_rel
+    ft.x_limit = cc.x_limit
+    cfg = dhav1w_highspeed_twofold_skate10_env_cfg(play=play, ft=ft)
+    apply_predictor10(cfg, copy.deepcopy(PREDICTOR10))
+    if getattr(cfg.commands["twist"], "twofold", None) is not None:  # not in play mode
+        cfg.commands["twist"].twofold.fullstick_margin = fs.fullstick_margin
+    R = cfg.rewards
+    if "heading_hold" in R:
+        R["heading_hold"].weight = fs.w_heading_hold
+    if "straight_line_bias" in R:
+        R["straight_line_bias"].weight = fs.w_straight_bias
+    if "joint_pos_penalty" in R:
+        R["joint_pos_penalty"].params = {**R["joint_pos_penalty"].params, "stand_still_scale": fs.stand_still_scale}
+    ev = cfg.events.get("base_inertia")
+    if ev is not None:
+        ev.params["alpha_range"] = (payload_alpha(fs.payload_min_kg), ev.params["alpha_range"][1])
+        ev.params["zero_frac"] = fs.payload_zero_frac
+    apply_cg(cfg, cc, play=play)
     return cfg
