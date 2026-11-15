@@ -1,191 +1,183 @@
-# Model card — DHAV-Hy high-speed locomotion (SprintV3-D2, iteration 7999)
+# Model card — DHAV-Hy high-speed locomotion
 
-A single velocity-tracking policy for the DHAV-Hy wheeled quadruped: forward
-(−1 to 7.75 m/s trained), sideways (±1 m/s) and turning (±1.5 rad/s) commands,
-plus a base-pose command, on one network. It rolls at low speed and switches to
-leg strokes past the 3.44 m/s wheel ceiling (trot at 4–5 m/s, a faster mixed
-gait above). Trained from scratch under the problem-statement randomisation:
-0–12 kg payload with the whole-robot COM moved up to ±7 cm (x, y) and +14 cm
-(z), pushes up to ~250 N × 0.1 s, friction 0.2–1.25, 2–10 cm obstacles, gyro
-bias. Full write-up: `IMPLEMENTATION_PLAN.md` (repo root).
+A velocity-tracking skating policy for the DHAV-Hy wheeled quadruped: forward,
+backward, sideways and turning commands on one network, trained under the
+problem-statement randomisation. Iteration 10,100 of the run `skate_v14_contact`.
 
 ## Overview
 
-- **Task:** `xTerra-Mjlab-Velocity-SprintV3-D2-Dhav1w`
-  (`xterra_loco/mjlab/tasks/velocity/config/dhav1w/sprint_v3_env_cfg.py`, `decimation=2`)
-- **Robot:** DHAV-Hy, 16 DoF — 12 leg joints (FL/FR/RL/RR × hip/thigh/calf)
-  + 4 driven wheels. Robot model, masses, inertias, actuator limits and
-  torque–speed curves, PD gains, action scales and joint limits are xTerra's,
-  unchanged. Training enables robot-robot collisions (geom `conaffinity` 1) to
-  match the evaluator's `dhav1w.xml`.
-- **Algorithm:** `rsl_rl` PPO (rsl-rl-lib 5.4.0) via `XTerraOnPolicyRunner`
-  with `EstimatorPPO` (`xterra_loco/mjlab/rl/estimator.py`) and left-right
-  mirror data augmentation (`tasks/velocity/mdp/symmetry.py`).
-- **Architecture:** a velocity estimator MLP `[256, 128]` (360 → 3, body
-  linear velocity, trained by regression on the simulator's true velocity),
-  and an actor MLP `[512, 256, 128]` on the 360 observations plus the 3
-  estimates (363 → 16). ELU. Critic MLP `[512, 256, 128]` on 414 privileged
-  observations. `final.pt` contains estimator and actor: **360 in → 16 out**.
-- **Control:** **100 Hz** (`policy_dt` 0.01, decimation 2, as in the README's
-  "We use 2"). The problem statement specifies 50 Hz for hardware; see Known
-  limitations. Leg joints take position targets, wheels velocity targets.
-  Action scales: hip 0.125, thigh/calf 0.25, wheel 5.0.
+- **Task:** `xTerra-Mjlab-Velocity-HighSpeed-Dhav1w-TwoFold-Skate`
+- **Robot:** DHAV-Hy wheeled quadruped, 16 DoF — 12 leg joints
+  (FL/FR/RL/RR × hip/thigh/calf) + 4 driven wheels
+- **Algorithm:** `rsl_rl` PPO via `XTerraOnPolicyRunner`. Actor: LSTM (128) over
+  the 6-frame window, then an MLP head 512-256-128, ELU. The LSTM is reset every
+  step. Critic: MLP. `final.pt` wraps the actor in a declared-state heading
+  hold (see Interfaces); `final_weights.pt` is the bare actor.
+- **Control:** 50 Hz. Leg joints take position targets, wheels take velocity
+  targets. Action scales: hip 0.125, thigh/calf 0.25, wheel 5.0.
+- **Physical model:** URDF/MJCF, masses, actuator limits, torque curves, PD gains,
+  action scales and joint limits are as supplied; none was changed.
 
 ## Interfaces
 
 **Actor observation — 360 dims.** A 6-frame history, **term-major**: each term
-holds its own 6 frames contiguously, oldest first; at a reset every frame
-holds the first live frame. Per frame, 60 dims:
+holds its own 6 frames contiguously, oldest first. Per frame, 60 dims:
 
-| term | dims | scale | training noise |
-|---|---|---|---|
-| velocity command (vx, vy, wz) | 3 | 1 | — |
-| base angular velocity (IMU gyro) | 3 | 0.25 | ±0.2 rad/s + per-episode bias ±0.01 rad/s |
-| projected gravity | 3 | 1 | ±0.05 |
-| joint positions (rel. to default, wheels zeroed) | 16 | 1 | ±0.01 + encoder bias ±0.015 rad |
-| joint velocities | 16 | 0.05 | ±0.5 rad/s |
-| last action | 16 | 1 | — |
-| base-pose command (height, pitch, roll) | 3 | 1 | — |
+| term | dims |
+|---|---|
+| velocity command | 3 |
+| base angular velocity | 3 |
+| projected gravity | 3 |
+| joint positions (rel. to default, wheels zeroed) | 16 |
+| joint velocities | 16 |
+| last action | 16 |
+| base-pose command (height, pitch, roll) | 3 |
 
 **Action — 16 dims**, interleaved per leg in order FL, FR, RL, RR; within each
-leg hip, thigh, calf, wheel. The first three are position targets (offset from
-`default_joint_pos` × action scale), the fourth a wheel velocity target.
+leg hip, thigh, calf, wheel. The first three are position targets, the fourth
+is a wheel velocity target.
 
-**`final.pt` is stateless and deterministic** (the action mean). It contains no
-heading-hold wrapper. A gyro-integrating heading-hold wrapper is available from
-`scripts/export_final.py <ckpt> --heading-hold 0.5 0.5`; it declares its state
-in `deploy.yaml` and is not part of this submission until xTerra confirms a
-stateful `final.pt` is acceptable.
+**Critic observation — 414 dims**, privileged: not available at deploy time.
 
-**Commands trained against** (`deploy.yaml: twist_command`, set to the final
-curriculum state; the run's own `params/deploy.yaml` was written at iteration
-0 with the starting caps): forward −1.0 to 7.75 m/s, lateral ±1.0 m/s (scaled
-down with forward speed: full up to 3 m/s, × 0.3 at ≥ 6 m/s), yaw ±1.5 rad/s.
+**Heading-hold wrapper (inside `final.pt`).** The actor has no heading
+observation, so a constant yaw-rate command lets heading error integrate
+(drift). `final.pt` therefore wraps the actor with the same loop mjlab's
+`heading_command` used in training: while the incoming yaw-rate command is
+inside a ±0.02 rad/s deadband, the command wz slots the actor sees are
+rewritten with `clip(2.0 · wrap(yaw_target − yaw), ±0.5 rad/s)`, with yaw
+integrated from the observation's own gyro term at the 0.02 s step. A
+non-zero incoming yaw command passes through bit-exactly (verified) and
+re-anchors the target, so commanded turns behave identically to the bare
+actor. State resets on the backfilled first observation of each episode. The
+state is declared in `deploy.yaml` under `stateful_wrapper`. Source:
+`scripts/export_heading_hold.py`. Paired validation against the bare actor
+(flat 25-command battery, terrain battery, 120 problem-statement-randomised
+runs): speeds and falls unchanged (0 falls both), straight-run lateral drift
+halved (1.39 → 0.72 m per 10 m; corner payload 1.75 → 0.69), 20 s straight
+run lateral offset 1.69 → 0.15 m, forward-run yaw error reduced.
 
-The authoritative machine-readable contract is `deploy.yaml`.
+Trained command range (`deploy.yaml`): forward -2 to 7.2 m/s, sideways ±1 m/s,
+turning ±0.5 rad/s. The authoritative machine-readable contract is `deploy.yaml`.
 
 ## Training
 
-- **Command:** `scripts/tmux_train_v3.sh` (task above), 4096 environments,
-  8000 iterations: iterations 0–1011 in run `v3d2_scratch_20261113_000220`,
-  resumed from `model_1000` (curriculum state restored) to 7999 in run
-  `v3d2_resume_20261113_023831`. About 11.5 h wall clock, 4.9–5.3 s/iteration.
-- **PPO:** seed 42 · num_steps_per_env 48 · LR 1e-3 adaptive-KL (desired_kl
-  0.01) · epochs 5 · minibatches 8 · γ 0.995 · λ 0.975 · entropy 0.0025 · clip
-  0.2 · action std capped at 2.0 · estimator Adam lr 1e-3.
-- **Episodes:** 20 s with 10 s command segments; terrain 35 % flat, 45 % random
-  rough (≤ 10 cm), 20 % discrete obstacles (2–10 cm); 150 m border.
-- **Commands:** ramped like a radio stick; 20 % instant launches at the target,
-  15 % instant jumps, 40 % dead-straight zero-yaw commands, 10 % pure turn or
-  pure lateral, 10 % 3.6–4.5 m/s stroke practice, 8 % stop.
-- **Curriculum (final state):** forward cap 1.0 → 7.75 m/s and yaw cap 0.5 →
-  1.5 rad/s (S-Cheetah two-fold, gated on ≥ 80 % / 60 % tracking and fall
-  rate < 0.08); robustness level ρ 0 → 1 (payload COM band and push widen to
-  the PS range), one ramp at a time; terrain levels.
-- **Randomisation at ρ = 1:** payload 0–12 kg on the 8.08 kg trunk (25 % of
-  robots unloaded), trunk-COM offset ±12.8 cm x/y and −3 to +25.5 cm z
-  (= whole-robot ±7 / +14 cm with 10 kg), velocity pushes ±1.0 m/s every
-  1–3 s, friction 0.2–1.25, encoder bias, gyro bias, actuator delay.
-- **Falls:** tilt beyond 70° terminates (the PS fall rule).
-- **Rewards:** 43 terms; the full table with weights is in
-  `IMPLEMENTATION_PLAN.md` §9.
-- **Stack:** mjlab 1.5.3, MuJoCo 3.10.0, MuJoCo-Warp 3.10.0.3, Warp 1.19.0,
-  rsl-rl-lib 5.4.0, PyTorch 2.13.0, NumPy 2.4.6, Python 3.12.13
-- **Hardware:** 1× NVIDIA GeForce RTX 5050 Laptop GPU (8 GB)
+- **Command:** `scripts/train_hs_dhav1w.sh`, LSTM actor, 4096 environments
+- **History:** one continuous line of resumed runs to iteration 10,100. Rewards
+  were changed between resumes; the code of the last stage is commit `dd146c9`.
+  `IMPLEMENTATION_GUIDE.md` documents every stage.
+- **Seed:** 42 · **num_steps_per_env:** 24 · **LR:** 1e-3 adaptive-KL
+  (`desired_kl` 0.01) · **epochs:** 5 · **minibatches:** 8 · **γ** 0.99 ·
+  **λ** 0.95 · **entropy** 0.0012 · **clip** 0.2
+- **Randomisation at full level (rho = 1):** payload −1 to +12 kg, COM ±7 cm xy
+  and up to +14 cm z, horizontal pushes up to 300 N for 0.1 s, friction range,
+  mixed terrain with obstacles.
+- **Stack:** mjlab 1.5.3, MuJoCo 3.10.0, MuJoCo-Warp 3.10.0.3, Warp 1.15.0,
+  rsl-rl-lib 5.4.0, PyTorch 2.13.0, NumPy 2.4.6, Python 3.12.16
+- **Hardware:** 1× NVIDIA RTX A4000
 
 ## Artifacts
 
 | File | Purpose | SHA256 |
 |---|---|---|
-| `final.pt` | TorchScript estimator + actor, iteration 7999, stateless | `20b1594e949f67a7f085d9008e1178d1e1321c585d2ef0550dc57a9a504c3a3a` |
-| `final_weights.pt` | raw training checkpoint, iteration 7999 (incl. curriculum state) | `67796dba1f155fa5861f049b4c8cac36619e94338e292ba9b7f8eec9903e1be7` |
-| `deploy.yaml` | action/observation/gain contract (100 Hz; trained command envelope) | `76be4761d449cdceccc909c996e0c29845fd314cd8be948723036421c7a9a627` |
-| `agent.yaml` | runner config, incl. activation and estimator | `8eacf1679a378a679b9f4dc4dc621606f3d44a287fd04b88ffeaedf198a2097d` |
+| `final.pt` | TorchScript actor + heading-hold wrapper, iteration 10,100 | `e3c1e2130bffc61786663feb093075ff451357b7fd972a2be63bc9bd879f15ed` |
+| `final_weights.pt` | raw training checkpoint, iteration 10,100 | `3f6e3fa194e0ad7b6e687ff4ea760a27a4113ed9494147448decc43a64f741fc` |
+| `deploy.yaml` | action/observation/gain contract (incl. `stateful_wrapper`) | `e99adf9d22bd15eda63f1e0d51a16616726afa46c2eb22624025a8b310224150` |
+| `agent.yaml` | runner config, incl. the activation function | `2079d2dd35b87bcce366c440eb39b18fa754cda26931fbb8775c9b817b19b5d0` |
 
 ## Evaluation
 
-xTerra's evaluator (`scripts/eval_hs_dhav1w.sh`, files identical to the
-starter commit `b9a62dc`), CPU MuJoCo, no payload. Every command is applied
-from standing at step 0; 8 s per run, 2.5 s transient discarded.
+xTerra's evaluator (`scripts/eval_policy_dhav1w.py`) with the settings of `scripts/eval_hs_dhav1w.sh`, `TERRAIN=1`, CPU MuJoCo. Flat: 8 s per command, 2.5 s transient discarded.
 
-**README pass (flat): 41 runs, 0 falls.** `vx_err_rms` 0.081 m/s,
-`yaw_err_rms` 0.102 rad/s, alive fraction 1.00.
-**Terrain pass (`TERRAIN=1`): 51 runs, 0 falls** (flat, uneven, stairs).
-**Forward sweep to 7 m/s** (documented `--vx` override): 45 runs, 0 falls.
+**Flat: 41 runs, 0 falls. Terrain: 51 runs, 2 falls, both on stairs.**
 
 **Forward, flat (m/s)**
 
-| Command | Reached | | Command | Reached |
-|---|---|---|---|---|
-| −2.0 | −2.24 | | 2.0 | 1.84 |
-| −1.0 | −1.13 | | 2.5 | 2.23 |
-| −0.5 | −0.58 | | 3.0 | 2.61 |
-| 0.0 | −0.03 | | 4.0 | 3.86 |
-| 0.5 | 0.57 | | 5.0 | 4.76 |
-| 1.0 | 1.07 | | 6.0 | 5.61 |
-| 1.5 | 1.47 | | 7.0 | **5.77** |
+| Command | Reached | Fell |
+|---|---|---|
+| -2.0 | -1.96 | no |
+| -1.0 | -0.93 | no |
+| -0.5 | -0.46 | no |
+| +0.0 | -0.00 | no |
+| +0.5 | +0.44 | no |
+| +1.0 | +0.88 | no |
+| +1.5 | +1.48 | no |
+| +2.0 | +1.93 | no |
+| +2.5 | +2.36 | no |
+| +3.0 | +2.85 | no |
 
-**Sideways, flat (m/s):** −1.5 → −1.43, −1.0 → −1.12, −0.5 → −0.61,
-0.5 → 0.63, 1.0 → 1.14, 1.5 → 1.45.
+**Forward above the official range** (same evaluator, flat, 8 s; not part of the script's default battery; 8 runs, 0 falls)
 
-**Turning, flat (rad/s):** ±0.5 → ±0.31, ±1.0 → ±0.68/0.71, ±1.5 → ±1.03/1.06,
-±2.0 → ±1.45.
+| Command | Reached |
+|---|---|
+| 3.5 | 3.45 |
+| 4.0 | 3.90 |
+| 4.5 | 4.29 |
+| 5.0 | 4.69 |
+| 5.5 | 5.15 |
+| 6.0 | 5.60 |
+| 6.5 | 5.77 |
+| 7.0 | 5.78 |
 
-**Terrain, up to 2 m/s:** flat and uneven track forward commands within
-~8 % (2.0 → 1.84 / 1.85 m/s); stairs are not climbed (≤ 0.15 m/s) but no run
-fell.
+**Sideways, flat (m/s)**
 
-**Training simulator (mjlab, 128 robots, 8 s per speed, launched from
-standing):**
+| Command | Reached |
+|---|---|
+| -1.5 | -1.16 |
+| -1.0 | -0.96 |
+| -0.5 | -0.51 |
+| +0.0 | -0.00 |
+| +0.5 | +0.45 |
+| +1.0 | +0.94 |
+| +1.5 | +1.51 |
 
-| Condition | Speed at 7 m/s cmd | Falls (70°) | Drift, m per 10 m |
-|---|---|---|---|
-| flat, no payload | 7.20 | 0 % at every speed | 0.17–0.25 at 4–7 m/s |
-| flat, 10 kg | 6.73 | 0 % | 0.30–0.43 at 5–7 m/s |
-| flat, 10 kg, COM 7 cm left, heading loop on | 5.81 | 0 % | 0.70–1.15 at 6–7 m/s |
-| rough (≤ 10 cm), no payload | 6.01 | 0–5.5 % above 3.5 m/s | 0.43–0.66 at 4–7 m/s |
-| rough, 10 kg | 5.37 | 3–12 % above 3.5 m/s | 0.48–0.72 at 4–7 m/s |
+**Turning, flat (rad/s)**
+
+| Command | Reached |
+|---|---|
+| -2.0 | -0.84 |
+| -1.5 | -1.02 |
+| -1.0 | -0.78 |
+| -0.5 | -0.31 |
+| +0.0 | +0.00 |
+| +0.5 | +0.25 |
+| +1.0 | +0.76 |
+| +1.5 | +0.95 |
+| +2.0 | +1.26 |
+
+**Terrain, up to 2 m/s**
+
+| Terrain | Forward (command → reached, m/s) | Falls |
+|---|---|---|
+| flat | -1.5 → -1.45, -0.5 → -0.46, 0 → -0.00, 0.5 → 0.44, 1 → 0.90, 1.5 → 1.48, 2 → 1.93 | 0 of 17 |
+| stairs | -1.5 → -0.01, -0.5 → -0.01, 0 → -0.00, 0.5 → 0.09, 1 → 0.06, 1.5 → 0.06, 2 → 0.19 | 2 of 17 |
+| uneven | -1.5 → -1.43, -0.5 → -0.45, 0 → -0.00, 0.5 → 0.45, 1 → 0.88, 1.5 → 1.37, 2 → 1.88 | 0 of 17 |
+
+Falls on stairs: forward at 2 m/s, and sideways at +1 m/s.
+
+**Randomised stability at a 5.5 m/s command** (`scripts/sim2sim_mujoco_dhav1w.py`, 12 s, one world each): nominal; 12 kg payload, COM (+7, −7, +14) cm, friction 0.5, 250 N sideways push; 10 kg, COM (−7, +7, +5) cm, friction 1.0, 250 N sideways push; 12 kg, COM (−7, +7, +14) cm, friction 0.5, 250 N sideways push. No falls. Sideways displacement over the 12 s: 11.4 m, 18.6 m, 17.0 m and 18.2 m respectively.
 
 ## Known limitations
 
-- **Top speed in xTerra's simulator is about 5.8 m/s** at a 7 m/s command
-  (7.2 m/s in the training simulator). The cause of the gap is not isolated.
-- **100 Hz.** The problem statement says the policy runs at 50 Hz; the README
-  says xTerra uses decimation 2. To be confirmed for hardware.
-- **Straight-line drift** without a heading loop: 0.17–0.25 m per 10 m on flat,
-  0.43–0.66 on rough (no payload, mjlab), more with an offset payload. The
-  actor has no heading observation; the optional wrapper above reduces this to
-  0.03–0.19 m per 10 m.
-- **Falls on rough ground above 3.5 m/s** in mjlab: 0–5.5 % without payload,
-  3–12 % with 10 kg, up to 17 % with the 7 cm offset. Obstacles taller than
-  10 cm (beyond the PS) can wedge the robot.
-- **Pose commands are not tracked:** the errors equal the commanded height,
-  pitch and roll offsets.
-- **Zero-command stance differs from `default_joint_pos`:** base 0.453 m
-  against 0.44049 m nominal; front calves 0.15 rad straighter, rear thighs
-  0.17 rad more upright (MuJoCo, 8 s, no payload). It also creeps 0.21 m
-  backwards in 8 s at a zero command.
-- **Turning reaches about 62–72 % of the command** (0.5 → 0.31 rad/s,
-  2.0 → 1.45 rad/s), more than earlier policies but short of exact.
-- **Stairs are not climbed.**
-- **Hardware limits at top speed not yet checked** for this policy (joint
-  speed vs no-load, joint stops, self-contacts).
-- **Not hardware-validated.** Simulation only.
+- **Top speed about 5.78 m/s**, against a 7 m/s command. Rolling alone stops at 3.44 m/s; the remainder comes from leg strokes.
+- **Stairs are not climbed, and the policy can fall on them.** 2 of the stair runs fell (forward 2 m/s, sideways +1 m/s); a 2 m/s command reaches 0.19 m/s.
+- **Turning is partial:** about 40–80 % of the command up to ±2 rad/s (the trained range is ±0.5 rad/s).
+- **Forward accuracy:** 0.5 and 1 m/s commands run 12 % short; 2 to 4 m/s commands within about 6 %; 4.5 to 6 m/s commands 5–7 % short.
+- **Sideways drift on straight runs** (the actor has no heading observation)
+  is corrected by the heading-hold wrapper inside `final.pt` — see Interfaces.
+  The bare actor (`final_weights.pt`) still drifts: 11–19 m sideways over 12 s
+  at 5.5 m/s with payload in the tests above. If the bare weights are
+  deployed, close the same loop in the command source: each control step set
+  the yaw-rate command to `clip(2.0 · wrap(yaw_target − imu_yaw), ±0.5 rad/s)`.
+- **The calf joints exceed their no-load speed** at top speed (about 108 %), and the wheels are at their torque-speed limit there. Expect these to be the first hardware limits met.
+- **Not hardware-validated.** Simulation only. Randomised results are a small sample.
 
 ## Reproducing
 
 ```bash
-scripts/eval_hs_dhav1w.sh submission/final.pt
 TERRAIN=1 scripts/eval_hs_dhav1w.sh submission/final.pt
-scripts/eval_hs_dhav1w.sh submission/final.pt --vx -2.0 -1.0 -0.5 0.0 0.5 1.0 1.5 2.0 2.5 3.0 4.0 5.0 6.0 7.0
 ```
-
-Training from scratch: `scripts/tmux_train_v3.sh`; resume with
-`RESUME_RUN=<run> RESUME_CKPT=model_<N>.pt MAX_ITER=<remaining> scripts/tmux_train_v3.sh`.
-Export: `python scripts/export_final.py <ckpt>` then
-`python scripts/export_final.py --check submission/final.pt`.
 
 ## Provenance
 
-Config and code: this repository (branch `kachua`). Robot description
-(MJCF/STL/URDF) and evaluator: xTerra Robotics.
+Config and code: this repository. Robot description (MJCF/STL/URDF):
+xTerra Robotics.
