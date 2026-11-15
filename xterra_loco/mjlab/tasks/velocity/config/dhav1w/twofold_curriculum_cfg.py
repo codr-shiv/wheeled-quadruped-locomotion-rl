@@ -706,6 +706,11 @@ class CgCfg:
     # track_lin_vel_x 0.56; the CG penalties only ~0.05 each. Speed was a small part of the pay.
     w_speed_beyond_rolling: float = 4.0  # SkateCfg 2.0: linear pay for each m/s above rolling, up to the command
     fullstick_frac: float = 0.15  # Finetune10Cfg 0.05: instant 10 m/s from standing (the scored test), not gated
+    # Sideways / turn tracking weights x this (track_lin_vel_y 1.5, track_lin_vel_y_lin 1.2,
+    # track_ang_vel_z 1.5, track_ang_vel_z_lin 3.0). 15 Nov at 17,400: they paid ~5.4 per episode vs
+    # ~1.7 for the speed terms, and turning already met its targets (yaw ratio 0.81 / 1.02 at 6 m/s
+    # with the side payload, tilt 28.7 deg), so the budget moves toward speed. 1.0 = unchanged.
+    lat_yaw_tracking_scale: float = 0.5
 
 
 CG = CgCfg()

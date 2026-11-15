@@ -836,4 +836,7 @@ def dhav1w_highspeed_twofold_cg_env_cfg(play: bool = False, cc=None) -> ManagerB
     apply_cg(cfg, cc, play=play)
     if "speed_beyond_rolling" in cfg.rewards:
         cfg.rewards["speed_beyond_rolling"].weight = cc.w_speed_beyond_rolling
+    for k in ("track_lin_vel_y", "track_lin_vel_y_lin", "track_ang_vel_z", "track_ang_vel_z_lin"):
+        if k in cfg.rewards:
+            cfg.rewards[k].weight *= cc.lat_yaw_tracking_scale
     return cfg
