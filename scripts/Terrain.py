@@ -65,6 +65,16 @@ from _contacts import SelfContactProbe
 # --------------------------------------------------------------------------- #
 # 1. Dynamic Gamma Scene Builder (Flat Plane at gamma=0 -> Rough + Obstacles at 1)
 # --------------------------------------------------------------------------- #
+# Tallest obstacle at gamma = 1 (metres): the problem statement's ~10 cm obstacles. Every obstacle
+# type (plateaus, speed bumps, mounds, stones, rocks, logs, slabs) scales its height up to this.
+OBSTACLE_H_MAX = 0.10
+
+
+def obstacle_h_max(gamma: float, h0: float = 0.040) -> float:
+    """Height ceiling for obstacles at this gamma: h0 at gamma 0 -> OBSTACLE_H_MAX at gamma 1."""
+    return float(h0 + (OBSTACLE_H_MAX - h0) * gamma)
+
+
 def build_gamma_scene(
     gamma: float,
     seed: int = 101,
@@ -94,7 +104,7 @@ def build_gamma_scene(
     for px in np.arange(x_start + 4.0, x_end, plat_spacing):
         hx = float(rng.uniform(0.7, 1.4))
         hy = float(rng.uniform(0.9, 1.6))
-        h = float(rng.uniform(0.025, 0.040 + 0.015 * gamma))
+        h = float(rng.uniform(0.025, obstacle_h_max(gamma)))
         py = float(rng.uniform(-0.9, 0.9))
         mat = str(rng.choice(["stone_sand", "stone_light", "bump_turf"]))
         # Flat tableland top
@@ -122,7 +132,7 @@ def build_gamma_scene(
     sb_spacing = float(5.5 - 2.0 * gamma)
     for sb_x in np.arange(x_start + 2.0, x_end, sb_spacing):
         r_sb = float(rng.uniform(0.30, 0.46))
-        h_sb = float(rng.uniform(0.030, 0.040 + 0.025 * gamma))
+        h_sb = float(rng.uniform(0.030, obstacle_h_max(gamma)))
         w_sb = float(rng.uniform(2.2, 3.2))
         y_center = float(rng.uniform(-0.35, 0.35))
         mat = "speedbump_yellow" if rng.random() < 0.65 else "speedbump_white"
@@ -142,7 +152,7 @@ def build_gamma_scene(
 
     # 3. Dense Multi-scale obstacles (plateaus, moguls, boulders, logs, curbs, stones)
     band_step = float(1.4 - 0.5 * gamma)
-    max_h = float(0.040 + 0.040 * gamma)
+    max_h = obstacle_h_max(gamma)
 
     for x_band in np.arange(x_start, x_end, band_step):
         n_items = int(rng.integers(2, 4 + int(round(2.0 * gamma))))
@@ -155,7 +165,7 @@ def build_gamma_scene(
                 # Mini Plateau / Stepped Mesa (flat-topped box)
                 hx = float(rng.uniform(0.40, 0.85))
                 hy = float(rng.uniform(0.50, 1.10))
-                h = float(rng.uniform(0.030, min(0.075, max_h)))
+                h = float(rng.uniform(0.030, max_h))
                 mat = str(rng.choice(["stone_sand", "stone_light", "bump_turf"]))
                 geoms.append(
                     f'    <geom name="tr_obs_{idx}" type="box" material="{mat}" '
@@ -164,7 +174,7 @@ def build_gamma_scene(
             elif choice < 0.34:
                 # Smooth turf mound / grass mogul (gentle rounded hillock)
                 r = float(rng.uniform(0.45, 1.05))
-                h = float(rng.uniform(0.030, min(0.075, max_h)))
+                h = float(rng.uniform(0.030, max_h))
                 geoms.append(
                     f'    <geom name="tr_obs_{idx}" type="sphere" material="bump_turf" '
                     f'size="{r:.3f}" pos="{cx:.3f} {cy:.3f} {h - r:.4f}" contype="1" conaffinity="1" solref="0.002 1" solimp="0.95 0.99 0.001 0.5 2"/>'
@@ -172,7 +182,7 @@ def build_gamma_scene(
             elif choice < 0.50:
                 # River stone / rounded granite boulder (sphere)
                 r = float(rng.uniform(0.09, 0.22))
-                h = float(rng.uniform(0.025, min(0.075, max_h)))
+                h = float(rng.uniform(0.025, max_h))
                 mat = str(rng.choice(["stone_dark", "stone_light", "stone_sand"]))
                 geoms.append(
                     f'    <geom name="tr_obs_{idx}" type="sphere" material="{mat}" '
@@ -183,7 +193,7 @@ def build_gamma_scene(
                 rx = float(rng.uniform(0.12, 0.28))
                 ry = float(rng.uniform(0.10, 0.24))
                 rz = float(rng.uniform(0.06, 0.14))
-                h = float(rng.uniform(0.025, min(0.075, max_h)))
+                h = float(rng.uniform(0.025, max_h))
                 mat = str(rng.choice(["stone_dark", "stone_light", "stone_sand"]))
                 geoms.append(
                     f'    <geom name="tr_obs_{idx}" type="ellipsoid" material="{mat}" '
@@ -191,7 +201,7 @@ def build_gamma_scene(
                 )
             elif choice < 0.82:
                 # Fallen timber log (horizontal cylinder)
-                r_log = float(rng.uniform(0.035, 0.058))
+                r_log = float(rng.uniform(0.035, max(0.035, max_h / 2)))  # diameter up to max_h
                 len_log = float(rng.uniform(1.0, 2.0))
                 ang = float(rng.uniform(-35.0, 35.0))
                 ang_rad = math.radians(ang)
@@ -206,7 +216,7 @@ def build_gamma_scene(
                 # Low natural stone slab / flat stepping curb
                 hx = float(rng.uniform(0.20, 0.45))
                 hy = float(rng.uniform(0.25, 0.55))
-                h = float(rng.uniform(0.025, min(0.060, max_h)))
+                h = float(rng.uniform(0.025, max_h))
                 mat = str(rng.choice(["stone_light", "stone_sand", "stone_dark"]))
                 geoms.append(
                     f'    <geom name="tr_obs_{idx}" type="box" material="{mat}" '
