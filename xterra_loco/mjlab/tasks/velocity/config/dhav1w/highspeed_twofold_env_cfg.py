@@ -831,6 +831,9 @@ def dhav1w_highspeed_twofold_cg_env_cfg(play: bool = False, cc=None) -> ManagerB
     ft = copy.deepcopy(FINETUNE10)
     ft.yaw_up_rel = cc.yaw_up_rel
     ft.x_limit = cc.x_limit
+    ft.fullstick_frac = cc.fullstick_frac
     cfg = dhav1w_highspeed_twofold_skate10p_env_cfg(play=play, ft=ft)
     apply_cg(cfg, cc, play=play)
+    if "speed_beyond_rolling" in cfg.rewards:
+        cfg.rewards["speed_beyond_rolling"].weight = cc.w_speed_beyond_rolling
     return cfg

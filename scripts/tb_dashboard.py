@@ -134,6 +134,15 @@ SKATE10_LAYOUT = {
 # "Curriculum/cg/*" are TRUE simulator values from the cg monitor; "Loss/cg_*" are P2's accuracy per
 # speed band (0-1, 1-3, 3-5, 5+ m/s) and the stage machine of rl/cg_model.py.
 CG_LAYOUT = {
+    "0. xTerra benchmark (MuJoCo driver, exported final.pt, every 1000 iterations)": {
+        "Top speed, flat, no payload, 10 m/s command (m/s): measured / best so far | IDEAL: UP, goal 6.8": [
+            "Multiline", [r"Bench/flat_0kg$", r"Bench/flat_0kg_best$"]],
+        "Top speed with 10 kg (m/s) | IDEAL: UP, at least 5.0": ["Multiline", [r"Bench/load_10kg$"]],
+        "Battery falls / knee-contact runs | IDEAL: 0": ["Multiline", [r"Bench/falls$", r"Bench/knee_hits$"]],
+        "Worst tilt in any turn (deg) | IDEAL: DOWN, below 30-35": ["Multiline", [r"Bench/tilt_max$"]],
+        "Yaw ratio at 6 m/s: plain / 10 kg off-side right turn | IDEAL: UP, toward 0.8-1.0": [
+            "Multiline", [r"Bench/yaw_6ms$", r"Bench/yaw_6ms_side$"]],
+    },
     "1. Stage and speed": {
         "Stage (0 P2 warm-up, 1 critic warm-up, 2 fine-tune) / P2 gates ok / gate streak | IDEAL: stage reaches 2 and stays": [
             "Multiline", [r"Loss/cg_phase$", r"Loss/cg_gates_ok$", r"Loss/cg_streak$"]],

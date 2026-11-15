@@ -701,6 +701,11 @@ class CgCfg:
     yaw_up_rel: float = 0.40
     yaw_gate_rlat_p95: float = 0.7  # turning cap only grows while the true r_lat p95 is below this
     x_limit: float = 10.0
+    # ---- speed emphasis (15 Nov, goal: >= 6.8 m/s flat, no payload, in xTerra's MuJoCo) ----
+    # Reward budget at 16,000: lateral / yaw tracking ~2-5 per episode each, speed_beyond_rolling 0.59,
+    # track_lin_vel_x 0.56; the CG penalties only ~0.05 each. Speed was a small part of the pay.
+    w_speed_beyond_rolling: float = 4.0  # SkateCfg 2.0: linear pay for each m/s above rolling, up to the command
+    fullstick_frac: float = 0.15  # Finetune10Cfg 0.05: instant 10 m/s from standing (the scored test), not gated
 
 
 CG = CgCfg()
