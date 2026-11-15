@@ -1,9 +1,18 @@
 #!/usr/bin/env bash
 # Train the CG policy (CG_IMPLEMENTATION_PLAN.md).
 #
-#   Branch privileged_predictor default: MODE=scratch = the CG task FROM SCRATCH (iteration 0, 20,000
-#   iterations, task ...-TwoFold-CG-Scratch: FreshStartCfg + CgCfg, all networks and the CG predictor
-#   train together from the start). MODE=finetune = continue 11,400 (models/final_weights.pt), staged.
+#   Branch privileged_predictor default: MODE=scratch = the CG task trained from scratch (task
+#   ...-TwoFold-CG-Scratch: FreshStartCfg + CgCfg), 20,000 iterations in total.
+#
+#   ON A NEW PC, JUST RUN:   ./train_model.sh
+#     It continues the run from the checkpoint committed in models/cg_scratch/ (weights, all optimizers,
+#     curriculum and training stage; currently iteration 2,600) up to iteration TARGET (default 20,000).
+#     Later runs of ./train_model.sh on that PC continue its own newest local checkpoint instead.
+#   FRESH=1 ./train_model.sh             # really start again from iteration 0
+#   MODE=finetune ./train_model.sh       # the other recipe: continue 11,400 (models/final_weights.pt), staged
+#
+#   To hand the run to another PC: copy the newest model_N.pt (+ its run params/) into models/cg_scratch/,
+#   commit, push; on the other PC pull and ./train_model.sh.
 #
 #   ./train_model.sh                     # 10,000 iterations, 4096 envs, background, TensorBoard on :6006
 #   ITERS=10000 NUM_ENVS=4096 ./train_model.sh
@@ -51,7 +60,7 @@ if [[ "$MODE" == "scratch" ]]; then
   ROOT="$REPO/logs/him_rsl_rl/mjlab/cg/highspeed"
   RUN_NAME=cg_scratch
   BAND="${BAND:-0}"   # 16 GB GPU: the live band sweeps would not fit next to training
-  ITERS="${ITERS:-20000}"
+  TARGET="${TARGET:-20000}"
 else
   TASK=xTerra-Mjlab-Velocity-HighSpeed-Dhav1w-TwoFold-CG
   EXPERIMENT=mjlab/cg
@@ -89,20 +98,47 @@ if [[ "$MODE" != "scratch" && ! -f "$ROOT/$SEED_RUN/$SEED_CKPT" ]]; then
 fi
 mkdir -p "$ROOT/cg_band"
 BAND_FILE="$ROOT/cg_band/current.json"
-[[ -f "$BAND_FILE" ]] || cp xterra_loco/mjlab/tasks/velocity/config/dhav1w/cg_band_11400.json "$BAND_FILE"
+if [[ ! -f "$BAND_FILE" ]]; then
+  if [[ "$MODE" == "scratch" && -f models/cg_scratch/cg_band_current.json && -z "${FRESH:-}" ]]; then
+    cp models/cg_scratch/cg_band_current.json "$BAND_FILE"   # the band the committed checkpoint trained with
+  else
+    cp xterra_loco/mjlab/tasks/velocity/config/dhav1w/cg_band_11400.json "$BAND_FILE"
+  fi
+fi
 export XTERRA_CG_BAND="$BAND_FILE"
 export PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True
 unset XTERRA_PREDICTOR_WARMUP XTERRA_PREDICTOR_INIT XTERRA_CG_PHASE || true
 
 # ---------------------------------------------------------------- resume or start
+# scratch mode, default: continue (newest local run, else the checkpoint committed in models/cg_scratch/)
+if [[ "$MODE" == "scratch" && -z "${FRESH:-}" && -z "${SMOKE:-}" ]]; then
+  HAVE_LOCAL="$(ls "$ROOT"/*_"$RUN_NAME"/model_*.pt 2>/dev/null | head -1 || true)"
+  MODEL_CK="$(ls models/cg_scratch 2>/dev/null | grep -E "^model_[0-9]+\.pt$" | sort -V | tail -1 || true)"
+  if [[ -z "$HAVE_LOCAL" && -n "$MODEL_CK" ]]; then
+    SEED_SCRATCH="$ROOT/2026-11-15_13-50-00_$RUN_NAME"
+    mkdir -p "$SEED_SCRATCH/params"
+    cp "models/cg_scratch/$MODEL_CK" "$SEED_SCRATCH/"
+    cp models/cg_scratch/params/*.yaml "$SEED_SCRATCH/params/"
+    echo "[train_model] seed run created from models/cg_scratch/$MODEL_CK"
+  fi
+  if [[ -n "$HAVE_LOCAL" || -n "$MODEL_CK" ]]; then
+    RESUME=1
+  fi
+fi
 if [[ -n "${RESUME:-}" ]]; then
   LAST_RUN="$(ls -dt "$ROOT"/*_"$RUN_NAME" 2>/dev/null | head -1 || true)"
   [[ -n "$LAST_RUN" ]] || { echo "[train_model] RESUME=1 but no CG run in $ROOT" >&2; exit 1; }
   CK="$(ls "$LAST_RUN" | grep -E "^model_[0-9]+\.pt$" | sort -V | tail -1)"
   LOAD=(--resume true --load_run "$(basename "$LAST_RUN")" --checkpoint "$CK")
+  N_DONE="${CK//[^0-9]/}"
+  if [[ -z "${ITERS:-}" ]]; then
+    ITERS=$(( ${TARGET:-20000} - N_DONE ))
+    (( ITERS > 0 )) || { echo "[train_model] already at iteration $N_DONE >= TARGET ${TARGET:-20000}" >&2; exit 0; }
+  fi
   unset XTERRA_RESUME_FRESH_OPTIMIZER || true
   echo "[train_model] resuming $(basename "$LAST_RUN") from $CK (stage restored from the checkpoint)"
 elif [[ "$MODE" == "scratch" ]]; then
+  ITERS="${ITERS:-${TARGET:-20000}}"
   LOAD=()
   unset XTERRA_RESUME_FRESH_OPTIMIZER || true
   echo "[train_model] from scratch: iteration 0"

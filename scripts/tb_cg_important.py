@@ -16,6 +16,7 @@ are only read, never changed. New points are appended every ``--every`` seconds.
 from __future__ import annotations
 
 import argparse
+import json
 import re
 import time
 from pathlib import Path
@@ -172,6 +173,20 @@ def main() -> int:
                 w.add_scalar("1_Speed/top_speed_this_iteration_mps", lanes[step], step)
                 w.add_scalar("1_Speed/max_speed_reached_mps", best["v"], step)
                 last["1_Speed/max_speed_reached_mps"] = step
+        # MuJoCo goal checks (scripts/cg_goal_probe.py): <folder>/_goal/<N>.json across the chain
+        for d in run_chain(a.run):
+            for f in sorted((d / "_goal").glob("*.json")) if (d / "_goal").is_dir() else []:
+                try:
+                    g = json.loads(f.read_text())
+                except ValueError:
+                    continue
+                n = int(g["iteration"])
+                for k in ("top_speed_flat_0kg", "top_speed_flat_0kg_peak", "top_speed_flat_10kg",
+                          "yaw_ratio_spot_2rad", "yaw_ratio_5ms_05rad", "falls", "push_survived", "goal_speed_met"):
+                    tag = f"0_Goal_MuJoCo/{k}"
+                    if g.get(k) is not None and n > last.get(tag, -1):
+                        w.add_scalar(tag, float(g[k]), n)
+                        last[tag] = n
         w.flush()
         time.sleep(a.every)
 
