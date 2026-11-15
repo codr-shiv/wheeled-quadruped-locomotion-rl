@@ -5,6 +5,7 @@
 #   ITERS=10000 NUM_ENVS=4096 ./train_model.sh
 #   FOREGROUND=1 ./train_model.sh        # attached (Ctrl-C stops it)
 #   RESUME=1 ./train_model.sh            # continue the newest CG run from its last checkpoint
+#   RESUME=1 LOAD_RUN=<run folder> LOAD_CKPT=model_N.pt ./train_model.sh   # from a chosen checkpoint
 #   SMOKE=1 ./train_model.sh             # 2-minute check: tiny stages, 256 envs, 12 iterations
 #
 # One process runs the whole staged curriculum (rl/cg_model.py: CgPPO):
@@ -82,9 +83,13 @@ unset XTERRA_PREDICTOR_WARMUP XTERRA_PREDICTOR_INIT XTERRA_CG_PHASE || true
 
 # ---------------------------------------------------------------- resume or start
 if [[ -n "${RESUME:-}" ]]; then
-  LAST_RUN="$(ls -dt "$ROOT"/*_cg 2>/dev/null | head -1 || true)"
-  [[ -n "$LAST_RUN" ]] || { echo "[train_model] RESUME=1 but no CG run in $ROOT" >&2; exit 1; }
-  CK="$(ls "$LAST_RUN"/model_*.pt | sort -t_ -k2 -n | tail -1 | xargs basename)"
+  # LOAD_RUN / LOAD_CKPT pick a specific run folder / checkpoint (e.g. a rollback to an earlier
+  # checkpoint); default: the newest CG run's last checkpoint.
+  LAST_RUN="${LOAD_RUN:+$ROOT/$LOAD_RUN}"
+  LAST_RUN="${LAST_RUN:-$(ls -dt "$ROOT"/*_cg 2>/dev/null | head -1 || true)}"
+  [[ -n "$LAST_RUN" && -d "$LAST_RUN" ]] || { echo "[train_model] RESUME=1 but no CG run ${LOAD_RUN:-in $ROOT}" >&2; exit 1; }
+  CK="${LOAD_CKPT:-$(ls "$LAST_RUN"/model_*.pt | sort -t_ -k2 -n | tail -1 | xargs basename)}"
+  [[ -f "$LAST_RUN/$CK" ]] || { echo "[train_model] no checkpoint $LAST_RUN/$CK" >&2; exit 1; }
   LOAD=(--resume true --load_run "$(basename "$LAST_RUN")" --checkpoint "$CK")
   unset XTERRA_RESUME_FRESH_OPTIMIZER || true
   echo "[train_model] resuming $(basename "$LAST_RUN") from $CK (stage restored from the checkpoint)"

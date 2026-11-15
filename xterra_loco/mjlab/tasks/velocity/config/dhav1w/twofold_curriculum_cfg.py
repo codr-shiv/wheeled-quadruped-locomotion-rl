@@ -677,10 +677,13 @@ class CgCfg:
     gate_mu: float = 0.15
     # ---- rewards (section 6.1) ----
     w_band_inside: float = 0.5        # N1 constant
-    w_band_violation: float = -1.0    # N2 proportional
-    w_tip_lateral: float = -3.0       # N3
+    # N2, N3, N5 halved on 15 Nov (plan section 7 rollback rule): from 13,050 to 20,500 the 10 kg
+    # top speed fell 5.41 -> 4.56 m/s (MuJoCo, 10 m/s command) while turning stopped improving after
+    # ~18,000. Restarted from 16,000 (5.06 m/s, turning already improved). Was -1.0 / -3.0 / -1.0.
+    w_band_violation: float = -0.5    # N2 proportional
+    w_tip_lateral: float = -1.5       # N3
     w_tip_longitudinal: float = -1.5  # N4
-    w_load_transfer: float = -1.0     # N5
+    w_load_transfer: float = -0.5     # N5
     w_friction_use: float = -0.5      # N6
     w_self_collision_barrier: float = -2.0  # N7 (replaces self_collision_proximity)
     d_same_side_m: float = 0.19
