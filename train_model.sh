@@ -48,7 +48,7 @@ ROOT="$REPO/logs/him_rsl_rl/mjlab/cg/highspeed"
 DEVICE="${DEVICE:-cuda:0}"
 ITERS="${ITERS:-10000}"
 NUM_ENVS="${NUM_ENVS:-4096}"
-BAND_EVERY="${BAND_EVERY:-1000}"
+BAND_EVERY="${BAND_EVERY:-500}"  # plan section 5.5
 SEED_RUN="2026-11-15_00-00-00_cg_seed"
 SEED_CKPT="model_11400.pt"
 mkdir -p "$ROOT"
@@ -76,7 +76,6 @@ if [[ ! -f "$ROOT/$SEED_RUN/$SEED_CKPT" ]]; then
 fi
 mkdir -p "$ROOT/cg_band"
 BAND_FILE="$ROOT/cg_band/current.json"
-[[ -f "$BAND_FILE" ]] || cp xterra_loco/mjlab/tasks/velocity/config/dhav1w/cg_band_11400.json "$BAND_FILE"
 export XTERRA_CG_BAND="$BAND_FILE"
 export PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True
 unset XTERRA_PREDICTOR_WARMUP XTERRA_PREDICTOR_INIT XTERRA_CG_PHASE || true
@@ -97,6 +96,11 @@ else
   LOAD=(--resume true --load_run "$SEED_RUN" --checkpoint "$SEED_CKPT")
   export XTERRA_RESUME_FRESH_OPTIMIZER=1   # carry Adam moments over by parameter name (never a fresh Adam)
 fi
+# The CG band follows the checkpoint being loaded: the table it trained with (seed: the measured
+# 11,400 table). A rollback to an earlier checkpoint must not keep a band measured on a later,
+# abandoned policy (plan 5.5; 15 Nov).
+if [[ -z "${RESUME:-}" ]]; then BAND_SRC="$ROOT/$SEED_RUN/$SEED_CKPT"; else BAND_SRC="$LAST_RUN/$CK"; fi
+"$PY" scripts/cg_band_watch.py restore "$BAND_SRC" --band "$BAND_FILE"
 
 ARGS=(scripts/mjlab/train.py --task "$TASK" --num_envs "$NUM_ENVS" --device "$DEVICE" --max_iterations "$ITERS"
       --experiment_name "$EXPERIMENT" --run_name cg --logger tensorboard --headless --actor_arch lstm "${LOAD[@]}")

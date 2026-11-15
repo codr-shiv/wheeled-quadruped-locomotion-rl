@@ -49,7 +49,7 @@ def main() -> int:
     w.add_custom_scalars(layout)
     last: dict[str, int] = {}
     while True:
-        for src in (a.run, a.run / "_probe"):
+        for src in (a.run, a.run / "_probe", a.run / "cg_band" / "tb"):
             if not src.is_dir():
                 continue
             ea = EventAccumulator(str(src), size_guidance={"scalars": 0})

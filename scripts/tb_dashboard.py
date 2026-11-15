@@ -162,6 +162,10 @@ CG_LAYOUT = {
             "Multiline", [r"Curriculum/cg/margin_to_safe_p05$"]],
         "Band table version | INFO: steps up each time the band watcher updates the table": [
             "Multiline", [r"Curriculum/cg/band_version$"]],
+        "Live band (re-measured every 500 its): safe CG height at 2 / 4 / 6 m/s (m) | IDEAL: UP or steady (rising = the gait got safer)": [
+            "Multiline", [r"Band/h_safe_2ms$", r"Band/h_safe_4ms$", r"Band/h_safe_6ms$"]],
+        "Band update: largest change (cm) / regression flag / probe falls (checkpoint skipped if > 0) | IDEAL: small, 0, 0": [
+            "Multiline", [r"Band/max_change_cm$", r"Band/regression$", r"Band/probe_falls$"]],
     },
     "3. Tipping and grip (true values, p95)": {
         "Tip ratio: lateral raw / lateral smoothed / longitudinal (1 = tipping) | IDEAL: DOWN, lateral below 0.7": [

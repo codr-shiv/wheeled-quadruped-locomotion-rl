@@ -243,6 +243,51 @@ class HeldCurriculumTest(unittest.TestCase):
         self.assertEqual((cap, streak, status), (2.5, 0, "hold"))
 
 
+class LiveBandTest(unittest.TestCase):
+    """Plan 5.5 as built on 15 Nov: table growth, restore-on-launch, guard history."""
+
+    def _bw(self):
+        spec = importlib.util.spec_from_file_location("bw2", REPO / "scripts/cg_band_watch.py")
+        bw = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(bw)
+        return bw
+
+    def test_table_grows_past_last_speed(self):
+        bw = self._bw()
+        old = {"v": [1.0, 2.0], "h_safe": [0.50, 0.48], "h_limit": [0.55, 0.53], "h_lo": 0.24}
+        meas = {"v": [1.0, 2.0, 7.25, 7.75], "measured_safe": [0.50, 0.48, 0.45, None],
+                "h_limit": [0.55, 0.53, 0.50, 0.52]}
+        new, _ = bw.update_rule(old, meas, [])
+        self.assertEqual(new["v"], [1.0, 2.0, 7.25])  # a bin without a fit is not appended
+        self.assertAlmostEqual(new["h_safe"][-1], 0.45)
+        self.assertTrue(new["h_limit"][-1] >= new["h_safe"][-1] + 0.0099)
+        # an older, shorter table in the guard history must not crash the next update
+        new2, _ = bw.update_rule(new, meas, [old, new])
+        self.assertEqual(len(new2["v"]), 3)
+
+    def test_restore_uses_the_checkpoint_band_or_seed(self):
+        import tempfile
+
+        bw = self._bw()
+        with tempfile.TemporaryDirectory() as d:
+            d = Path(d)
+            band = d / "current.json"
+            band.write_text(json.dumps({"v": [1.0], "h_safe": [0.3], "h_limit": [0.4], "version": 9}))
+            ck = d / "model_16000.pt"
+            torch.save({"actor_state_dict": {"derived.band.v": torch.tensor([0.75, 1.25]),
+                                             "derived.band.h_safe": torch.tensor([0.487, 0.456]),
+                                             "derived.band.h_limit": torch.tensor([0.556, 0.547]),
+                                             "derived.band.h_lo": torch.tensor(0.24)}}, ck)
+            t = bw.restore(ck, band)
+            self.assertEqual(t["h_safe"], [0.487, 0.456])
+            self.assertEqual((t["version"], t["iteration"]), (10, 16000))
+            seed = d / "model_11400.pt"
+            torch.save({"actor_state_dict": {"mlp.0.weight": torch.zeros(1)}}, seed)
+            t = bw.restore(seed, band)
+            self.assertAlmostEqual(t["h_safe"][0], 0.5121)  # plan 5.3 table
+            self.assertEqual(json.loads(band.read_text())["h_safe"], t["h_safe"])
+
+
 class NonFiniteStateTest(unittest.TestCase):
     """A single non-finite step must not leave a filter state NaN (15 Nov: env reset loop from 15,825)."""
 
