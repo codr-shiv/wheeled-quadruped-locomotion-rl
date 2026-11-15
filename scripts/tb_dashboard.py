@@ -135,66 +135,70 @@ SKATE10_LAYOUT = {
 # speed band (0-1, 1-3, 3-5, 5+ m/s) and the stage machine of rl/cg_model.py.
 CG_LAYOUT = {
     "1. Stage and speed": {
-        "Stage (0 P2 warm-up, 1 critic warm-up, 2 fine-tune) / P2 gates ok / gate streak": [
+        "Stage (0 P2 warm-up, 1 critic warm-up, 2 fine-tune) / P2 gates ok / gate streak | IDEAL: stage reaches 2 and stays": [
             "Multiline", [r"Loss/cg_phase$", r"Loss/cg_gates_ok$", r"Loss/cg_streak$"]],
-        "Speed cap the curriculum has unlocked (m/s)": ["Multiline", [r"Curriculum/twofold/cap_x$"]],
-        "Curriculum held (1 = frozen during the warm-ups)": ["Multiline", [r"Curriculum/twofold/held$"]],
-        "Turn-rate cap (rad/s) / yaw gate open (1 = r_lat p95 below 0.7, cap may grow)": [
+        "Speed cap the curriculum has unlocked (m/s) | IDEAL: UP, toward 10": ["Multiline", [r"Curriculum/twofold/cap_x$"]],
+        "Curriculum held (1 = frozen) | IDEAL: 1 only in the warm-ups, then 0": ["Multiline", [r"Curriculum/twofold/held$"]],
+        "Turn-rate cap (rad/s, limit 4) / yaw gate open (1 = cap may grow) | IDEAL: cap UP while the gate stays 1": [
             "Multiline", [r"Curriculum/twofold/cap_yaw$", r"Curriculum/cg/yaw_gate_ok$"]],
-        "Full-stick lane: speed of robots commanded 10 m/s from rest (m/s)": [
+        "Full-stick lane: speed of robots told 10 m/s from standing (m/s) | IDEAL: UP": [
             "Multiline", [r"Curriculum/skate10/fullstick_vx$"]],
     },
-    "2. CG band (want inside > 0.9)": {
-        "Fraction of moving steps with the CG inside the band": ["Multiline", [r"Curriculum/cg/band_inside_frac$"]],
-        "CG height at |cmd| > 4 m/s vs the band's safe height at 2 and 6 m/s (m)": [
+    "2. CG band": {
+        "Fraction of moving steps with the CG inside the band | IDEAL: UP, above 0.9": [
+            "Multiline", [r"Curriculum/cg/band_inside_frac$"]],
+        "CG height at |cmd| > 4 m/s vs the band's safe height at 2 and 6 m/s (m) | IDEAL: CG line BELOW the safe lines": [
             "Multiline", [r"Curriculum/cg/h_mean_fast$", r"Curriculum/cg/h_safe_2ms$", r"Curriculum/cg/h_safe_6ms$"]],
-        "Margin below the safe height, 5th percentile (m; negative = above it)": [
+        "Margin below the safe height, 5th percentile (m) | IDEAL: ABOVE 0 (negative = CG too high)": [
             "Multiline", [r"Curriculum/cg/margin_to_safe_p05$"]],
-        "Band table version (rises when the band watcher updates it)": ["Multiline", [r"Curriculum/cg/band_version$"]],
+        "Band table version | INFO: steps up each time the band watcher updates the table": [
+            "Multiline", [r"Curriculum/cg/band_version$"]],
     },
     "3. Tipping and grip (true values, p95)": {
-        "Lateral / longitudinal tip ratio (1 = tipping; lateral want < 0.7)": [
+        "Tip ratio: lateral raw / lateral smoothed / longitudinal (1 = tipping) | IDEAL: DOWN, lateral below 0.7": [
             "Multiline", [r"Curriculum/cg/r_lat_p95$", r"Curriculum/cg/r_lat_p95_smoothed$",
                           r"Curriculum/cg/r_lon_p95$"]],
-        "Load-transfer ratio / friction use": [
+        "Load-transfer ratio / friction use (1 = sliding) | IDEAL: DOWN, both below 0.8": [
             "Multiline", [r"Curriculum/cg/ltr_p95$", r"Curriculum/cg/friction_use_p95$"]],
     },
-    "4. Safety (want 0)": {
-        "Episodes ended by a fall / a knee contact / the trunk touching": [
+    "4. Safety": {
+        "Episodes ended by a fall / a knee contact / the trunk touching (per iteration) | IDEAL: DOWN, toward 0": [
             "Multiline", [r"Episode_Termination/fell_over$", r"Episode_Termination/knee_contact$",
                           r"Episode_Termination/base_contact$"]],
-        "Lowest knee height, front / rear (m; radius 0.08)": [
+        "Lowest knee height, front / rear (m) | IDEAL: UP, above 0.08": [
             "Multiline", [r"Curriculum/skate10/knee_min_front_m$", r"Curriculum/skate10/knee_min_rear_m$"]],
-        "Hip |angle| p99 (rad; clip 0.419)": ["Multiline", [r"Curriculum/cg/hip_abs_p99_rad$"]],
-        "Self-collision barrier / contact count": [
+        "Hip |angle| p99 (rad) | IDEAL: DOWN, at or below 0.419": ["Multiline", [r"Curriculum/cg/hip_abs_p99_rad$"]],
+        "Self-collision barrier / contact count (penalties, negative) | IDEAL: toward 0": [
             "Multiline", [r"Episode_Reward/self_collision_barrier$", r"Episode_Reward/self_collision$"]],
     },
     "5. P2 predictor accuracy by speed band (0-1, 1-3, 3-5, 5+ m/s)": {
-        "Velocity error (m/s; gate 0.15)": ["Multiline", [r"Loss/cg_vel_err_"]],
-        "CG xy error (cm; gate 1.5)": ["Multiline", [r"Loss/cg_xy_err_cm_"]],
-        "CG height error (cm; gate 1.5)": ["Multiline", [r"Loss/cg_h_err_cm_"]],
-        "Payload mass error (kg; gate 1.0)": ["Multiline", [r"Loss/cg_mass_err_"]],
-        "Wheel contact accuracy on unambiguous steps (gate 0.95)": ["Multiline", [r"Loss/cg_contact_acc_"]],
-        "Share of wheel-steps whose contact chatters inside 20 ms (not scored)": [
+        "Velocity error (m/s) | IDEAL: DOWN, below 0.15 (0.30 at 5+)": ["Multiline", [r"Loss/cg_vel_err_"]],
+        "CG xy error (cm) | IDEAL: DOWN, below 1.5": ["Multiline", [r"Loss/cg_xy_err_cm_"]],
+        "CG height error (cm) | IDEAL: DOWN, below 2": ["Multiline", [r"Loss/cg_h_err_cm_"]],
+        "Payload mass error (kg) | IDEAL: DOWN, below 1.0": ["Multiline", [r"Loss/cg_mass_err_"]],
+        "Wheel contact accuracy on unambiguous steps | IDEAL: UP, above 0.95": ["Multiline", [r"Loss/cg_contact_acc_"]],
+        "Share of wheel-steps whose contact chatters inside 20 ms | INFO: not scored; lower = cleaner contact": [
             "Multiline", [r"Loss/cg_contact_chatter_"]],
-        "Normal-force error (fraction of the wheel's load; gate 0.15)": ["Multiline", [r"Loss/cg_fn_err_"]],
-        "Friction coefficient error (gate 0.15)": ["Multiline", [r"Loss/cg_mu_err_"]],
+        "Normal-force error (fraction of the wheel's load) | IDEAL: DOWN, below 0.15": ["Multiline", [r"Loss/cg_fn_err_"]],
+        "Friction coefficient error | IDEAL: DOWN, below 0.15": ["Multiline", [r"Loss/cg_mu_err_"]],
     },
-    "6. Reward budget (new terms 10-20 % of the total)": {
-        "New CG terms": [
+    "6. Reward budget (new terms should be 10-20 % of the total)": {
+        "New CG terms (band bonus positive, penalties negative) | IDEAL: bonus UP, penalties toward 0": [
             "Multiline", [r"Episode_Reward/cg_band_inside$", r"Episode_Reward/cg_band_violation$",
                           r"Episode_Reward/tip_margin_lateral$", r"Episode_Reward/tip_margin_longitudinal$",
                           r"Episode_Reward/load_transfer$", r"Episode_Reward/friction_use$"]],
-        "Main tracking terms": [
+        "Main tracking terms | IDEAL: UP": [
             "Multiline", [r"Episode_Reward/track_lin_vel_x$", r"Episode_Reward/track_lin_vel_y$",
                           r"Episode_Reward/track_ang_vel_z$", r"Episode_Reward/track_ang_vel_z_lin$"]],
-        "Bank into turns (flat_orientation with the lean target)": ["Multiline", [r"Episode_Reward/flat_orientation$"]],
+        "Bank into turns (flat_orientation penalty, negative) | IDEAL: toward 0": [
+            "Multiline", [r"Episode_Reward/flat_orientation$"]],
     },
     "7. Training health": {
-        "Mean reward": ["Multiline", [r"Train/mean_reward$"]],
-        "Episode length": ["Multiline", [r"Train/mean_episode_length$"]],
-        "Action noise (flat or falling)": ["Multiline", [r"Policy/mean_std$", r"Policy/std_max$"]],
-        "Learning rate / P2 loss / P1 loss": [
+        "Mean reward | IDEAL: UP": ["Multiline", [r"Train/mean_reward$"]],
+        "Episode length (700 = the full 14 s) | IDEAL: UP, toward 700": ["Multiline", [r"Train/mean_episode_length$"]],
+        "Action noise: mean / max std | IDEAL: FLAT or slowly DOWN (a jump up = instability)": [
+            "Multiline", [r"Policy/mean_std$", r"Policy/std_max$"]],
+        "Learning rate / P2 loss / P1 loss | IDEAL: losses DOWN; learning rate FLAT (adaptive)": [
             "Multiline", [r"Loss/learning_rate$", r"Loss/cg_p2_loss$", r"Loss/predictor$"]],
     },
 }

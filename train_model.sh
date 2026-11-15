@@ -16,7 +16,8 @@
 #            re-measured every BAND_EVERY iterations and updated (scripts/cg_band_watch.py)
 #
 # Environment: PY=<python> (default: the conda env "dhav", else python3), DEVICE=cuda:0,
-# TB=0 to skip TensorBoard (TB_ALL=1 for every curve instead of the important ones), BAND=0 to skip the live band updates, FORCE=1 to start even if another
+# TB=0 to skip TensorBoard (TB_ALL=1 for every curve instead of the important ones; TB_HISTORY=1 to
+# also show earlier CG runs), BAND=0 to skip the live band updates, FORCE=1 to start even if another
 # python job is on the GPU (default: refuse).
 set -euo pipefail
 REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -122,8 +123,8 @@ fi
 if [[ "${TB:-1}" != "0" ]] && "$PY" -c "import tensorboard" 2>/dev/null; then
   # Only the important curves (scripts/tb_dashboard.py CG_LAYOUT), mirrored into <run>/_important every
   # 60 s; the CUSTOM SCALARS tab has the grouped dashboard. TB_ALL=1 shows every curve of the run instead.
-  # A resume writes a NEW run folder, so TensorBoard serves every CG run's mirror side by side
-  # (--logdir_spec name:dir,...): the curves continue across resumes on the iteration axis.
+  # Only the CURRENT run folder (a resume starts a new one; older folders stay on disk but are not
+  # shown). TB_HISTORY=1 also shows every earlier CG run's mirror, continuing on the iteration axis.
   if [[ "${TB_ALL:-0}" == "1" ]]; then
     TB_ARGS=(--logdir "$RUN_DIR")
   else
@@ -131,11 +132,15 @@ if [[ "${TB:-1}" != "0" ]] && "$PY" -c "import tensorboard" 2>/dev/null; then
       >"$RUN_DIR/tb_important.log" 2>&1 &
     echo "[train_model] important-curve mirror pid $!, log $RUN_DIR/tb_important.log"
     mkdir -p "$RUN_DIR/_important"
-    SPEC=""
-    for d in $(ls -d "$ROOT"/*_cg | sort); do
-      [[ -d "$d/_important" ]] && SPEC="${SPEC:+$SPEC,}$(basename "$d"):$d/_important"
-    done
-    TB_ARGS=(--logdir_spec "$SPEC")
+    if [[ "${TB_HISTORY:-0}" == "1" ]]; then
+      SPEC=""
+      for d in $(ls -d "$ROOT"/*_cg | sort); do
+        [[ -d "$d/_important" ]] && SPEC="${SPEC:+$SPEC,}$(basename "$d"):$d/_important"
+      done
+      TB_ARGS=(--logdir_spec "$SPEC")
+    else
+      TB_ARGS=(--logdir "$RUN_DIR/_important")
+    fi
   fi
   # Free the port from an earlier TensorBoard of this script (never touches other servers).
   pkill -f "tensorboard.main .*--port ${TB_PORT:-6006}" 2>/dev/null || true
