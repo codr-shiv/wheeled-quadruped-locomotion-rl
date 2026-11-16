@@ -350,15 +350,60 @@ def base_height_speed_gated(env, command_name: str, relax: float = 0.7, lo: floa
     return r * (1.0 - relax * g * new_terms_on(env))
 
 
+def lin_vel_z_speed_relaxed(env, command_name: str = "twist", max_vel: float | None = 1.0, relax: float = 0.6,
+                            ramp: tuple[float, float] = (4.0, 5.5), **params) -> torch.Tensor:
+    """lin_vel_z_l2, eased at high forward commands (x(1 - relax) above ramp[1]): a longer flight
+    stride moves the body up and down more; below ramp[0] the full penalty stays."""
+    from .go2_parity_rewards import lin_vel_z_l2
+
+    c = env.command_manager.get_command(command_name)[:, 0]
+    g = ((c - ramp[0]) / max(ramp[1] - ramp[0], 1e-6)).clamp(0.0, 1.0)
+    return lin_vel_z_l2(env, max_vel=max_vel, **params) * (1.0 - relax * g)
+
+
 # --------------------------------------------------------------------------- curriculum hooks
+_CAP_CEIL = {"path": None, "mtime": None, "val": None}
+
+
+def cap_ceiling() -> float | None:
+    """Forward-cap ceiling from the file named by XT_CAP_CEILING_FILE (written by the MuJoCo goal
+    watcher: best recent flat top speed + margin). None when unset / missing / unreadable.
+    Re-read only when the file's mtime changes."""
+    p = os.environ.get("XT_CAP_CEILING_FILE")
+    if not p:
+        return None
+    try:
+        m = os.path.getmtime(p)
+    except OSError:
+        return None
+    if _CAP_CEIL["path"] != p or _CAP_CEIL["mtime"] != m:
+        try:
+            with open(p) as fh:
+                v = float(fh.read().split()[0])
+            v = v if math.isfinite(v) and v > 0.0 else None
+        except (OSError, ValueError, IndexError):
+            v = None
+        _CAP_CEIL.update(path=p, mtime=m, val=v)
+    return _CAP_CEIL["val"]
+
+
 def twofold_curriculum_staged(env, env_ids, **params):
-    """The speed curriculum only moves in the fine-tune phase (frozen phases must not move caps)."""
+    """The speed curriculum only moves in the fine-tune phase (frozen phases must not move caps).
+    The forward cap is held at or below ``cap_ceiling()``: a cap far above what the robot reaches
+    flattens the forward reward (leash), so the cap follows the MuJoCo goal checks."""
     from .twofold_curriculum import twofold_command_curriculum
 
     if cg_phase(env)[0] < 2:
         st = getattr(env, "_xt_speed_twofold", {}) or {}
         return {"cap_x": torch.tensor(float(st.get("cap_x", 0.0))), "held": torch.tensor(1.0)}
-    return twofold_command_curriculum(env, env_ids, **params)
+    out = twofold_command_curriculum(env, env_ids, **params)
+    ceil = cap_ceiling()
+    st = getattr(env, "_xt_speed_twofold", None)
+    if ceil is not None and st and float(st.get("cap_x", 0.0)) > ceil:
+        st["cap_x"] = float(ceil)
+    if isinstance(out, dict):
+        out["cap_ceiling"] = torch.tensor(float(ceil) if ceil is not None else 0.0)
+    return out
 
 
 def cg_monitor(env, env_ids, command_name: str = "twist") -> dict[str, torch.Tensor]:

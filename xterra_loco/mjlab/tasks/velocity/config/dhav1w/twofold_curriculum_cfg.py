@@ -749,6 +749,19 @@ class CgCfg:
     # 5 % of envs got the full-stick step. Practise strokes above the current limit instead.
     lane_skate_vx_range: tuple[float, float] | None = (4.5, 6.5)
     lane_fullstick_frac: float | None = 0.10
+    # ---- stride length (fix at 11,000; resumed from the best point, 4,400) ----
+    # No checkpoint beat 4,400 (5.07 m/s) in 6,600 iterations. Over all 70 goal rollouts speed tracks
+    # the rear-thigh stroke amplitude (r 0.77); calves already run at 100-105 % of no-load speed and
+    # thighs at 20-40 %, and the faster checkpoints stride at a LOWER cadence (4.5 vs 5.4 Hz).
+    # (1) Pay for flight time per stride (legged_gym feet air time): longer flight = longer stroke.
+    # (2) Ease the vertical-bounce penalty at high commands (a flight stride moves the body up/down).
+    # (3) Hold the forward cap at the MuJoCo goal speed + margin (XT_CAP_CEILING_FILE, written by
+    #     scripts/cg_goal_probe.py watch): cap 6.0 sat ~1 m/s above the robot, where the leash
+    #     flattens the forward reward.
+    w_stride_air_time_fast: float | None = 1.0       # replaces w_stride_air_time (0.4) when set
+    lin_vel_z_fast_relax: float | None = 0.6         # lin_vel_z x 0.4 above 5.5 m/s command (ramp 4.0-5.5)
+    lin_vel_z_fast_ramp: tuple[float, float] = (4.0, 5.5)
+    cap_ceiling_margin: float = 0.5                  # ceiling = best of last 3 goal checks + margin
     w_tip_lateral: float = -3.0       # N3
     w_tip_longitudinal: float = -1.5  # N4
     w_load_transfer: float = -1.0     # N5

@@ -113,6 +113,76 @@ def to_tb(run: Path, s: dict) -> None:
     w.close()
 
 
+def cap_ceiling_from(goal_dir: Path, margin: float, last: int = 3) -> float | None:
+    """Best flat 0 kg top speed over the newest ``last`` goal checks in ``goal_dir`` + margin,
+    rounded to the nearest 0.25 m/s. None when there is no check yet."""
+    items = []
+    for f in goal_dir.glob("*.json"):
+        if not f.stem.isdigit():
+            continue
+        try:
+            items.append((int(f.stem), float(json.loads(f.read_text())["top_speed_flat_0kg"])))
+        except (OSError, ValueError, KeyError):
+            continue
+    if not items:
+        return None
+    best = max(v for _, v in sorted(items)[-last:])
+    return round((best + margin) * 4.0) / 4.0
+
+
+def goal_score(s: dict) -> float | None:
+    """Best-model score: mean of the flat 0 kg and 10 kg top speeds, only for checks with no fall,
+    the 250 N push survived and both turning ratios >= 0.9 (None = not eligible)."""
+    try:
+        if s.get("falls", 1) != 0 or not s.get("push_survived", 0):
+            return None
+        if min(float(s["yaw_ratio_spot_2rad"]), float(s["yaw_ratio_5ms_05rad"])) < 0.9:
+            return None
+        return 0.5 * (float(s["top_speed_flat_0kg"]) + float(s["top_speed_flat_10kg"]))
+    except (KeyError, TypeError, ValueError):
+        return None
+
+
+def update_best(best_dir: Path, ckpt: Path, s: dict) -> bool:
+    """Copy the checkpoint, its export and its goal json to ``best_dir`` when it beats the saved best."""
+    import shutil
+
+    score = goal_score(s)
+    if score is None:
+        return False
+    info = best_dir / "best.json"
+    try:
+        old = json.loads(info.read_text()).get("score")
+    except (OSError, ValueError):
+        old = None
+    if old is not None and score <= float(old):
+        return False
+    n = int(re.search(r"model_(\d+)", ckpt.name).group(1))
+    export = ckpt.parent / "_goal" / str(n) / "export"
+    tmp = best_dir.with_name(best_dir.name + ".tmp")
+    shutil.rmtree(tmp, ignore_errors=True)
+    tmp.mkdir(parents=True)
+    for f in export.glob("*"):
+        if f.is_file():
+            shutil.copy2(f, tmp / f.name)
+    shutil.copy2(ckpt, tmp / ckpt.name)
+    pinned = ckpt.parent / "params" / f"deploy_model_{n}.yaml"
+    if pinned.exists():
+        shutil.copy2(pinned, tmp / pinned.name)
+    (tmp / "best.json").write_text(json.dumps(
+        {"score": score, "iteration": n, "checkpoint": str(ckpt), "run_folder": ckpt.parent.name,
+         **{k: v for k, v in s.items() if k != "runs"}}, indent=1))
+    shutil.rmtree(best_dir, ignore_errors=True)
+    tmp.replace(best_dir)
+    return True
+
+
+def write_ceiling(path: Path, value: float) -> None:
+    tmp = path.with_suffix(path.suffix + ".tmp")
+    tmp.write_text(f"{value:.2f}\n")
+    tmp.replace(path)  # atomic: training never reads a half-written file
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = ap.add_subparsers(dest="cmd", required=True)
@@ -122,6 +192,15 @@ def main() -> int:
     w.add_argument("run", type=Path, help="folder holding the run folders (each resume makes one)")
     w.add_argument("--suffix", default="cg_scratch")
     w.add_argument("--every", type=int, default=800)
+    w.add_argument("--ceiling-file", type=Path, default=None,
+                   help="after each check write the forward-cap ceiling here (read by training via "
+                        "XT_CAP_CEILING_FILE): best flat 0 kg top speed of the run folder's last 3 checks "
+                        "+ --ceiling-margin, rounded to 0.25 m/s")
+    w.add_argument("--ceiling-margin", type=float, default=0.5)
+    w.add_argument("--best-dir", type=Path, default=None,
+                   help="keep the best checkpoint so far here (export + raw checkpoint + best.json); "
+                        "best = highest mean of flat 0 kg / 10 kg top speed with no fall, push survived, "
+                        "turning ratios >= 0.9")
     a = ap.parse_args()
     if a.cmd == "check":
         s = check(a.ckpt)
@@ -138,9 +217,16 @@ def main() -> int:
             try:
                 s = check(p)
                 print(f"[goal] {json.dumps({k: v for k, v in s.items() if k != 'runs'})}", flush=True)
+                if a.best_dir is not None and update_best(a.best_dir, p, s):
+                    print(f"[goal] NEW BEST {n} (score {goal_score(s):.3f}) saved to {a.best_dir}", flush=True)
             except Exception as e:  # noqa: BLE001
                 print(f"[goal] {n}: failed: {e}", flush=True)
             done.add((p, n))
+            if a.ceiling_file is not None:
+                c = cap_ceiling_from(p.parent / "_goal", a.ceiling_margin)
+                if c is not None:
+                    write_ceiling(a.ceiling_file, c)
+                    print(f"[goal] cap ceiling -> {c:.2f} m/s ({a.ceiling_file})", flush=True)
         time.sleep(120)
 
 

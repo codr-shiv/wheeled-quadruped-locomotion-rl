@@ -1,0 +1,14 @@
+{
+ "score": 4.9559999999999995,
+ "iteration": 4400,
+ "checkpoint": "logs/him_rsl_rl/mjlab/cg/highspeed/2026-11-16_00-44-42_cg_scratch/model_4400.pt",
+ "run_folder": "2026-11-16_00-44-42_cg_scratch",
+ "top_speed_flat_0kg": 5.068,
+ "top_speed_flat_0kg_peak": 5.295,
+ "top_speed_flat_10kg": 4.844,
+ "yaw_ratio_spot_2rad": 1.0,
+ "yaw_ratio_5ms_05rad": 1.002,
+ "falls": 0,
+ "push_survived": 1,
+ "goal_speed_met": 0
+}

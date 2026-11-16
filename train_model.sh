@@ -107,6 +107,16 @@ if [[ ! -f "$BAND_FILE" ]]; then
 fi
 export XTERRA_CG_BAND="$BAND_FILE"
 export PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True
+# Forward-cap ceiling (scratch mode): the goal watcher writes best recent MuJoCo top speed + 0.5 m/s
+# here and the speed curriculum never lets cap_x exceed it. CAP_CEILING=0 turns it off.
+if [[ "$MODE" == "scratch" && "${CAP_CEILING:-1}" != "0" ]]; then
+  export XT_CAP_CEILING_FILE="$ROOT/cap_ceiling.txt"
+  CEIL_ARGS=(--ceiling-file "$XT_CAP_CEILING_FILE")
+  [[ -f "$XT_CAP_CEILING_FILE" ]] && echo "[train_model] forward-cap ceiling $(cat "$XT_CAP_CEILING_FILE") m/s ($XT_CAP_CEILING_FILE)"
+else
+  unset XT_CAP_CEILING_FILE || true
+  CEIL_ARGS=()
+fi
 unset XTERRA_PREDICTOR_WARMUP XTERRA_PREDICTOR_INIT XTERRA_CG_PHASE || true
 
 # ---------------------------------------------------------------- resume or start
@@ -197,8 +207,8 @@ if [[ "${GOAL:-1}" != "0" && "$MODE" == "scratch" ]]; then
   # MuJoCo goal checks (flat top speed with / without payload, turning, falls, 250 N push) every
   # GOAL_EVERY iterations, on the CPU; results show as 0_Goal_MuJoCo/* on the important-curves page.
   if ! ps -eo args | awk '$2 == "scripts/cg_goal_probe.py"' | grep -q .; then
-    nohup setsid "$PY" scripts/cg_goal_probe.py watch "$ROOT" --suffix "$RUN_NAME" --every "${GOAL_EVERY:-200}" \
-      >"$ROOT/goal_watch.log" 2>&1 &
+    nohup setsid "$PY" scripts/cg_goal_probe.py watch "$ROOT" --suffix "$RUN_NAME" --every "${GOAL_EVERY:-200}" "${CEIL_ARGS[@]}" --best-dir "$ROOT/best_goal" \
+      >>"$ROOT/goal_watch.log" 2>&1 &
     echo "[train_model] MuJoCo goal checks every ${GOAL_EVERY:-200} iterations (CPU), log $ROOT/goal_watch.log"
   fi
 fi

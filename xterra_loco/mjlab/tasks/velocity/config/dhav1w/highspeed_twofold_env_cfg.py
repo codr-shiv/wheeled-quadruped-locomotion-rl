@@ -823,10 +823,17 @@ def apply_cg(cfg: ManagerBasedRlEnvCfg, cc, play: bool = False) -> None:
     cgt.FAST_H_LO = cc.fast_h_lo_m
     cgt.FAST_LOW_SCALE = cc.fast_low_scale if cc.fast_h_lo_m is not None else cc.band_low_scale
     cgt.FAST_RAMP = tuple(cc.fast_ramp_mps)
+    w_air = cc.w_stride_air_time_fast if getattr(cc, "w_stride_air_time_fast", None) is not None \
+        else cc.w_stride_air_time
     for name, w in (("diagonal_stroke", cc.w_diagonal_stroke), ("stance_leg_push", cc.w_stance_leg_push),
-                    ("stride_air_time", cc.w_stride_air_time)):
+                    ("stride_air_time", w_air)):
         if w is not None and name in R:
             R[name].weight = w
+    if getattr(cc, "lin_vel_z_fast_relax", None) is not None and "lin_vel_z" in R:
+        r = R["lin_vel_z"]
+        r.func = cgt.lin_vel_z_speed_relaxed
+        r.params = {**(r.params or {}), "command_name": "twist", "relax": cc.lin_vel_z_fast_relax,
+                    "ramp": tuple(cc.lin_vel_z_fast_ramp)}
     ff = cfg.events.get("foot_friction") if hasattr(cfg.events, "get") else None
     if ff is not None and cc.per_wheel_friction_frac > 0.0:
         ff.func = cgt.wheel_friction_mixed
