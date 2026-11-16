@@ -113,9 +113,10 @@ def to_tb(run: Path, s: dict) -> None:
     w.close()
 
 
-def cap_ceiling_from(goal_dir: Path, margin: float, last: int = 3) -> float | None:
+def cap_ceiling_from(goal_dir: Path, margin: float, last: int = 3, floor_speed: float | None = None) -> float | None:
     """Best flat 0 kg top speed over the newest ``last`` goal checks in ``goal_dir`` + margin,
-    rounded to the nearest 0.25 m/s. None when there is no check yet."""
+    rounded to the nearest 0.25 m/s. ``floor_speed`` (the saved best model's top speed) keeps one noisy
+    check from pulling the cap below what the robot has already shown. None when there is no check yet."""
     items = []
     for f in goal_dir.glob("*.json"):
         if not f.stem.isdigit():
@@ -127,7 +128,19 @@ def cap_ceiling_from(goal_dir: Path, margin: float, last: int = 3) -> float | No
     if not items:
         return None
     best = max(v for _, v in sorted(items)[-last:])
+    if floor_speed is not None:
+        best = max(best, floor_speed)
     return round((best + margin) * 4.0) / 4.0
+
+
+def best_top_speed(best_dir: Path | None) -> float | None:
+    """Flat 0 kg top speed of the saved best model (``best_dir/best.json``), if any."""
+    if best_dir is None:
+        return None
+    try:
+        return float(json.loads((best_dir / "best.json").read_text())["top_speed_flat_0kg"])
+    except (OSError, ValueError, KeyError):
+        return None
 
 
 def goal_score(s: dict) -> float | None:
@@ -223,7 +236,7 @@ def main() -> int:
                 print(f"[goal] {n}: failed: {e}", flush=True)
             done.add((p, n))
             if a.ceiling_file is not None:
-                c = cap_ceiling_from(p.parent / "_goal", a.ceiling_margin)
+                c = cap_ceiling_from(p.parent / "_goal", a.ceiling_margin, floor_speed=best_top_speed(a.best_dir))
                 if c is not None:
                     write_ceiling(a.ceiling_file, c)
                     print(f"[goal] cap ceiling -> {c:.2f} m/s ({a.ceiling_file})", flush=True)

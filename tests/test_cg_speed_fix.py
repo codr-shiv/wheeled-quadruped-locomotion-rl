@@ -84,6 +84,15 @@ class GoalWatcherCeilingTest(unittest.TestCase):
         (d / "4400").mkdir()  # sub-folders and non-numeric files are ignored
         self.assertAlmostEqual(gp.cap_ceiling_from(d, 0.5), 5.5)  # max(4.84, 5.07, 3.93) + 0.5 = 5.57
         self.assertIsNone(gp.cap_ceiling_from(Path(tempfile.mkdtemp()), 0.5))
+        # a noisy folder (best 4.71) cannot pull the cap below the saved best (5.07) + margin
+        d2 = Path(tempfile.mkdtemp())
+        (d2 / "11000.json").write_text(json.dumps({"top_speed_flat_0kg": 4.71}))
+        self.assertAlmostEqual(gp.cap_ceiling_from(d2, 0.5), 5.25)
+        self.assertAlmostEqual(gp.cap_ceiling_from(d2, 0.5, floor_speed=5.07), 5.5)
+        bd = Path(tempfile.mkdtemp())
+        self.assertIsNone(gp.best_top_speed(bd))
+        (bd / "best.json").write_text(json.dumps({"top_speed_flat_0kg": 5.07}))
+        self.assertAlmostEqual(gp.best_top_speed(bd), 5.07)
         out = d / "c.txt"
         gp.write_ceiling(out, 5.5)
         self.assertEqual(out.read_text().strip(), "5.50")
