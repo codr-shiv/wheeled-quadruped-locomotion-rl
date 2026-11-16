@@ -161,6 +161,9 @@ class ConfigWiringTest(unittest.TestCase):
         tg = cfg.scene.terrain.terrain_generator
         self.assertEqual(tuple(tg.sub_terrains["obstacles"].obstacle_height_range), (0.04, 0.14))
         self.assertEqual(cfg.commands["twist"].twofold.yaw_lat_accel, 4.0)
+        # the speed gate must see every terrain row the terrain curriculum can reach
+        tl = cfg.curriculum["terrain_levels"].params["max_row"]
+        self.assertGreaterEqual(cfg.commands["twist"].twofold.gate_max_terrain_row, tl)
 
     def test_deploy_turn_clamp_unchanged(self):
         from xterra_loco.mjlab.tasks.velocity.config.dhav1w.twofold_curriculum_cfg import TWOFOLD_CURRICULUM

@@ -772,6 +772,13 @@ class CgCfg:
     # 4 m/s^2 (lean + tip-margin terms guard the rollover); the deploy clamp stays at 3 until MuJoCo
     # checks with payload show the faster turns are safe.
     yaw_lat_accel_train: float | None = 4.0
+    # ---- speed gate sees the whole fleet (fix at 12,200; resumed from 11,600) ----
+    # The forward gate only counts envs on terrain rows <= gate_max_terrain_row (9), but the terrain
+    # ceiling is row 10 (terrain_max_row). Once terrain reached it (mean 9.8, flat 9.9) the gate saw only
+    # the demoted, struggling envs: top-band error 1.2-1.35 vs a 5.0 target, so cap_x froze at 5.45 from
+    # 11,200 on although the robot ran 6.2 m/s (goal check at 7.0). With commands held at <= 5.45 the
+    # top speed slid 6.20 -> 5.55 -> 5.53 -> 5.46. Count every row up to the ceiling.
+    gate_max_terrain_row: int | None = 10
     w_tip_lateral: float = -3.0       # N3
     w_tip_longitudinal: float = -1.5  # N4
     w_load_transfer: float = -1.0     # N5

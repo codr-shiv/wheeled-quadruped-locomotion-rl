@@ -1952,6 +1952,22 @@ At 11,800 and 12,000 the goal check dropped to 4.01 and 3.40 m/s and looked like
 
 `scripts/cg_goal_probe.py` now exports every checkpoint exactly like the submission (vx −3…7.0, vy ±0.5, wz min(2, 3/|vx|), rise/fall 3 m/s², heading hold). The 7.0 clamp sits just above the 6.8 m/s goal. Re-scored on that basis: 11,000 5.35 / 4.87, 11,200 5.79 / 5.10, 11,400 5.77 / 5.07, **11,600 6.20 / 5.06** (new best, the fastest of the project), 11,800 5.55 / 4.99, 12,000 5.53 / 4.92. Scores from before this change are not comparable; `best_goal/best.json` was reset to the new basis, and the cap ceiling is now 6.75 m/s. On the 10 kg corner-payload curbs at 6 m/s, 11,600 still fell in 2 of 5 seeds, so it is not the submission yet.
 
+### 20.8b The speed gate was blind once terrain hit its ceiling (fix at 12,200, restart from 11,600 on 2026-11-17 01:20)
+
+**Symptom:** on the 7.0 m/s goal check, top speed slid 6.20 (11,600) → 5.55 → 5.53 → 5.46 (12,200) over three checks. The 10 kg speed held at 4.9–5.0, and there were no falls.
+
+**Cause:** the forward speed cap was frozen at **5.45 m/s** from 11,200 on, although the ceiling was 6.75 and the robot reached 6.2. The gate that lets the cap grow only counts envs on terrain rows ≤ `gate_max_terrain_row` (9), but the terrain ceiling is row 10. Once terrain reached it (mean 9.8, flat column 9.9), the envs doing well were all on row 10 and excluded. The gate then saw only the demoted, struggling envs: top-band error 1.18–1.35 against a 5.0 m/s target, too high to expand. With most training commands held at ≤ 5.45 m/s, the top speed drifted down to that value.
+
+| Iteration | cap_x | Top-band error | Terrain mean | Goal check 0 kg |
+|---|---|---|---|---|
+| 11,000–11,200 | 5.36 → 5.45 | 0.94 | 2.0 → 6.0 | 5.35 → 5.79 |
+| 11,600 | 5.45 | 1.35 | 9.4 | 6.20 |
+| 12,200 | 5.45 | 1.18 | 9.8 | 5.46 |
+
+**Fix:** `CgCfg.gate_max_terrain_row = 10`, so the gate counts every row the terrain curriculum can reach (obstacles and drops stay excluded). `tests/test_cg_speed_fix.py` checks gate row ≥ terrain ceiling. Restarted from 11,600 as `2026-11-17_01-20-23_cg_scratch`. Watch `Curriculum/twofold/cap_x`: it should rise toward the 6.75 ceiling once terrain climbs back.
+
+**General lesson:** any gate that filters by terrain row must include every row the terrain curriculum can reach. Otherwise, the better the policy gets, the more biased the gate becomes.
+
 ### 20.9 Rules this run taught us
 
 - Before trusting a live tester, compare it with the plain `sim2sim` driver with no randomisation. If they disagree, switch randomisation components off one at a time.
@@ -1960,6 +1976,7 @@ At 11,800 and 12,000 the goal check dropped to 4.01 and 3.40 m/s and looked like
 - Restart from the best checkpoint, not the latest, when a change does not help.
 - Check that a test loaded the model you meant: the first log lines print its path and history length.
 - A test that never leaves the obstacle field cannot show recovery after obstacles. Check how the test streams its obstacles before calling it a policy bug.
+- When you cap the terrain rows, move every row filter (speed gate, logs) with it.
 - Score checkpoints at the commands you ship. A command far above the trained cap tests out-of-distribution behaviour, not speed.
 - Test obstacles **with** the 10 kg corner payload. Without payload every checkpoint crossed the 10 cm curbs; with it the fastest one fell.
 - A terrain ceiling also caps obstacle height. Check what a row limit does to every sub-terrain, not only to the one you are worried about.
