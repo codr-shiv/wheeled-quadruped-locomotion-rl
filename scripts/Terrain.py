@@ -595,7 +595,7 @@ def main() -> None:
     args = ap.parse_args()
 
     gamma = float(np.clip(args.gamma, 0.0, 1.0))
-    model_path = args.model_pos or "submission/final.pt"
+    model_path = args.model_pos or args.model or "submission/final.pt"
 
     if not Path(model_path).is_file():
         candidates = [
