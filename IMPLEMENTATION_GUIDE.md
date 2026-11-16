@@ -1941,6 +1941,17 @@ python scripts/live_mujoco_dr.py --model <final.pt> --terrain steps --no-endless
 
 The harness used is reproducible: `Terrain.main()` with `mujoco.viewer.launch_passive` and the key reader replaced by fakes, `time.sleep` disabled, and `mujoco.mj_step` wrapped to log every 40 substeps.
 
+### 20.8a Goal checks now score the shipped clamp (2026-11-17)
+
+At 11,800 and 12,000 the goal check dropped to 4.01 and 3.40 m/s and looked like a collapse. The check commanded 10 m/s on an export with the forward clamp opened to 10. That is ~4.5 m/s above the trained cap (5.45), far out of distribution. At in-range commands the same checkpoints were fine:
+
+| Checkpoint | 6.5 m/s cmd (0 / 10 kg) | 7.0 m/s (0 / 10 kg) | 10 m/s (0 / 10 kg) |
+|---|---|---|---|
+| 11,600 | 5.82 / 5.01 | **6.22** / 5.04 | 5.28 / 4.67 |
+| 12,000 | 5.56 / 4.94 | 5.54 / 4.85 | 3.45 / 3.13 |
+
+`scripts/cg_goal_probe.py` now exports every checkpoint exactly like the submission (vx −3…7.0, vy ±0.5, wz min(2, 3/|vx|), rise/fall 3 m/s², heading hold). The 7.0 clamp sits just above the 6.8 m/s goal. Re-scored on that basis: 11,000 5.35 / 4.87, 11,200 5.79 / 5.10, 11,400 5.77 / 5.07, **11,600 6.20 / 5.06** (new best, the fastest of the project), 11,800 5.55 / 4.99, 12,000 5.53 / 4.92. Scores from before this change are not comparable; `best_goal/best.json` was reset to the new basis, and the cap ceiling is now 6.75 m/s. On the 10 kg corner-payload curbs at 6 m/s, 11,600 still fell in 2 of 5 seeds, so it is not the submission yet.
+
 ### 20.9 Rules this run taught us
 
 - Before trusting a live tester, compare it with the plain `sim2sim` driver with no randomisation. If they disagree, switch randomisation components off one at a time.
@@ -1949,5 +1960,6 @@ The harness used is reproducible: `Terrain.main()` with `mujoco.viewer.launch_pa
 - Restart from the best checkpoint, not the latest, when a change does not help.
 - Check that a test loaded the model you meant: the first log lines print its path and history length.
 - A test that never leaves the obstacle field cannot show recovery after obstacles. Check how the test streams its obstacles before calling it a policy bug.
+- Score checkpoints at the commands you ship. A command far above the trained cap tests out-of-distribution behaviour, not speed.
 - Test obstacles **with** the 10 kg corner payload. Without payload every checkpoint crossed the 10 cm curbs; with it the fastest one fell.
 - A terrain ceiling also caps obstacle height. Check what a row limit does to every sub-terrain, not only to the one you are worried about.

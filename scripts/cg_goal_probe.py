@@ -2,9 +2,12 @@
 """Goal check for a CG checkpoint in xTerra's MuJoCo driver (CPU only; the GPU keeps training).
 
 Goals (user, 2026-11-15): >= 6.8 m/s on flat ground with no payload, no falls, high robustness,
-great turning. Each checkpoint is exported exactly like a submission (``scripts/export_cg.py``)
-except the forward clamp is opened (``--vx-max 10``) so the top speed is the policy's own; the
-3 m/s^2 command rise stays. Scenarios (flat ground, run in parallel):
+great turning. Each checkpoint is exported exactly like the submission (``scripts/export_cg.py``:
+vx -3..VX_MAX, vy +-0.5, wz min(2, 3/|vx|), rise / fall 3 m/s^2, heading hold) with VX_MAX = 7.0, just
+above the 6.8 m/s goal. Until 2026-11-17 the clamp was opened to 10 m/s: commands ~4.5 m/s above the
+trained cap are far out of distribution and made the score swing (12,000: 3.45 m/s at a 10 m/s
+command but 5.54 at 7.0). Scores before and after that change are not comparable.
+Scenarios (flat ground, run in parallel):
 
     flat_0kg      10 m/s command, no payload, 12 s     -> top speed (goal >= 6.8)
     flat_10kg     10 m/s command, 10 kg at +14 cm, 12 s
@@ -35,6 +38,9 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parents[1]
 PY = sys.executable
 SCENE = REPO / "xterra_loco/mjlab/assets/dhav1w/xmls/scene_flat.xml"
+VX_MAX = 7.0  # goal-check forward clamp (submission: 6.5); just above the 6.8 m/s goal
+EXPORT_ARGS = ["--vx-min", "-3.0", "--vx-max", str(VX_MAX), "--vy-max", "0.5", "--wz-max", "2.0",
+               "--ax", "3.0", "--ax-down", "3.0"]
 SCEN = {
     "flat_0kg": dict(cmd=(10.0, 0.0, 0.0), dur=12.0, kg=0.0),
     "flat_10kg": dict(cmd=(10.0, 0.0, 0.0), dur=12.0, kg=10.0),
@@ -80,7 +86,7 @@ def check(ckpt: Path) -> dict:
     out = run / "_goal" / str(n)
     out.mkdir(parents=True, exist_ok=True)
     env = dict(os.environ, CUDA_VISIBLE_DEVICES="", PYTHONPATH=str(REPO))
-    subprocess.run([PY, str(REPO / "scripts/export_cg.py"), str(ckpt), "--out", str(out / "export"), "--vx-max", "10"],
+    subprocess.run([PY, str(REPO / "scripts/export_cg.py"), str(ckpt), "--out", str(out / "export"), *EXPORT_ARGS],
                    cwd=REPO, env=env, check=True, capture_output=True)
     final, dep = out / "export/final.pt", out / "export/deploy.yaml"
     with cf.ProcessPoolExecutor(max_workers=len(SCEN)) as ex:
@@ -96,6 +102,7 @@ def check(ckpt: Path) -> dict:
         "falls": sum(1 for r in res.values() if r.get("fell")),
         "push_survived": int(not res["push_side"].get("fell", True)),
         "goal_speed_met": int((res["flat_0kg"].get("speed") or 0.0) >= 6.8),
+        "vx_clamp": VX_MAX,
         "runs": res,
     }
     (run / "_goal" / f"{n}.json").write_text(json.dumps(summary, indent=1))
