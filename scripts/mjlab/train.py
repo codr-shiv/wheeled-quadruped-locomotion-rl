@@ -429,7 +429,10 @@ def _parity_main(argv: list[str]) -> None:
 
     # ---- agent overrides ----
     if args.actor_arch != "mlp":
-        agent_cfg.actor.class_name = "xterra_loco.mjlab.rl.window_rnn:WindowRNNModel"
+        # A task whose runner cfg already names a window-RNN subclass (Skate10's
+        # EstimatorWindowRNNModel) keeps it; only the RNN settings apply.
+        if not any(k in str(agent_cfg.actor.class_name) for k in ("Estimator", "Predictor")):
+            agent_cfg.actor.class_name = "xterra_loco.mjlab.rl.window_rnn:WindowRNNModel"
         agent_cfg.actor.rnn_type = args.actor_arch
         agent_cfg.actor.rnn_hidden_dim = args.rnn_hidden_dim
         agent_cfg.actor.rnn_num_layers = 1

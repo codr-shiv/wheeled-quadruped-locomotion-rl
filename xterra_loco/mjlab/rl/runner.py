@@ -95,6 +95,16 @@ class XTerraOnPolicyRunner(MjlabOnPolicyRunner):
         if warm:
             self.warm_start(warm)
 
+        # ``XTERRA_PREDICTOR_INIT=<ckpt>``: plug a trained 50-frame predictor
+        # (rl/predictor.py, e.g. from the frozen-policy warm-up) into this
+        # actor, whatever else is loaded. Used by the from-scratch run.
+        pinit = os.environ.get("XTERRA_PREDICTOR_INIT")
+        if pinit:
+            actor = self.alg.get_policy()
+            if not hasattr(actor, "load_predictor_from"):
+                raise SystemExit("[ERROR] XTERRA_PREDICTOR_INIT needs a PredictorWindowRNNModel actor")
+            actor.load_predictor_from(pinit)
+
     # ----------------------------------------------------------- warm start
     def warm_start(self, path: str) -> None:
         """Transfer actor + critic weights from another run, then train fresh.
@@ -273,6 +283,72 @@ class XTerraOnPolicyRunner(MjlabOnPolicyRunner):
             print(f"[WARN] deploy.yaml not refreshed: {e}")
 
     # ----------------------------------------------------------- checkpoint
+    def _remap_optimizer(self, path: str) -> None:
+        """Carry the checkpoint's Adam statistics over BY PARAMETER NAME.
+
+        Used when the networks gained inputs since the checkpoint (Skate10 from
+        10,100). A brand-new Adam's first step moves every weight by ~lr
+        (m/sqrt(v) = sign(g)), which wrecked the converged 10,100 policy in one
+        update (MuJoCo: 5.9 -> 0.7 m/s). Here unchanged parameters keep their
+        moments and step count; a widened weight keeps them on its old columns
+        and gets m = 0, v = per-row mean of the old v on the new ones; brand-new
+        parameters (the estimator) start with no state (Adam initialises it).
+        """
+        ck = torch.load(path, map_location="cpu", weights_only=False)
+        osd = ck.get("optimizer_state_dict")
+        if not osd:
+            print("[WARN] no optimizer state in checkpoint; Adam starts fresh")
+            return
+        # Parameter names only: a state dict also holds buffers (e.g. the predictor's running
+        # statistics), which have no Adam state. Every parameter of the checkpoint still exists
+        # in the new model (networks only gain inputs / modules), so the new model's parameter
+        # names identify them; state-dict order filtered to parameters = parameters() order.
+        act_p = {n for n, _ in self.alg._raw_actor.named_parameters()}
+        cri_p = {n for n, _ in self.alg._raw_critic.named_parameters()}
+        old_names = [k for k in ck["actor_state_dict"].keys() if k in act_p] + \
+                    [f"critic::{k}" for k in ck["critic_state_dict"].keys() if k in cri_p]
+        old_ids = osd["param_groups"][0]["params"]
+        if len(old_ids) != len(old_names):
+            print(f"[WARN] optimizer has {len(old_ids)} params, checkpoint {len(old_names)} tensors; Adam starts fresh")
+            return
+        old_state = {n: osd["state"].get(i) for n, i in zip(old_names, old_ids)}
+        alg = self.alg
+        new_named = [(n, p) for n, p in alg._raw_actor.named_parameters()] + \
+                    [(f"critic::{n}", p) for n, p in alg._raw_critic.named_parameters()]
+        opt = alg.optimizer
+        new_params = [p for g in opt.param_groups for p in g["params"]]
+        if len(new_params) != len(new_named) or any(a is not b for a, b in zip(new_params, (p for _, p in new_named))):
+            print("[WARN] optimizer parameter order differs from actor+critic; Adam starts fresh")
+            return
+        kept, widened, fresh = 0, 0, 0
+        for name, p in new_named:
+            s = old_state.get(name)
+            if s is None or "exp_avg" not in s:
+                fresh += 1
+                continue
+            ea, eas = s["exp_avg"].to(p.device), s["exp_avg_sq"].to(p.device)
+            if ea.shape == p.shape:
+                kept += 1
+            elif ea.dim() == 2 and ea.shape[0] == p.shape[0] and ea.shape[1] < p.shape[1]:
+                n_old = ea.shape[1]
+                ea = torch.cat([ea, ea.new_zeros(p.shape[0], p.shape[1] - n_old)], dim=1)
+                fill = eas.mean(dim=1, keepdim=True).expand(-1, p.shape[1] - n_old)
+                eas = torch.cat([eas, fill], dim=1)
+                widened += 1
+            else:
+                fresh += 1
+                continue
+            opt.state[p] = {"step": s["step"].clone() if torch.is_tensor(s["step"]) else torch.tensor(float(s["step"])),
+                            "exp_avg": ea.clone(), "exp_avg_sq": eas.clone()}
+        # The adaptive learning rate the checkpoint had settled at (10,100:
+        # 7.6e-5), not the cfg's 1e-3, as a plain resume would have.
+        lr = float(osd["param_groups"][0].get("lr", alg.learning_rate))
+        alg.learning_rate = lr
+        for g in opt.param_groups:
+            g["lr"] = lr
+        print(f"[INFO] resume: Adam state carried over by name (kept {kept}, widened {widened}, "
+              f"fresh {fresh}); learning rate {alg.learning_rate:g}")
+
     def save(self, path: str, infos=None) -> None:
         super().save(path, infos)
         self._refresh_deploy_descriptor(path)
@@ -333,7 +409,24 @@ class XTerraOnPolicyRunner(MjlabOnPolicyRunner):
         strict: bool = True,
         map_location: str | None = None,
     ) -> dict:
+        # ``XTERRA_RESUME_FRESH_OPTIMIZER=1``: a resume (weights, iteration,
+        # curriculum) whose networks gained inputs since the checkpoint (Skate10
+        # from 10,100): the Adam state no longer matches the parameter shapes,
+        # so it starts fresh while everything else continues.
+        remap = load_cfg is None and bool(os.environ.get("XTERRA_RESUME_FRESH_OPTIMIZER"))
+        if remap:
+            load_cfg = {"actor": True, "critic": True, "optimizer": False, "iteration": True, "rnd": True}
         infos = super().load(path, load_cfg, strict, map_location)
+        if remap:
+            self._remap_optimizer(path)
+        elif load_cfg is None or load_cfg.get("optimizer", True):
+            # A resume continues at the learning rate the run had adapted to
+            # (rsl_rl does not save it and would restart the adaptive schedule
+            # at the cfg's 1e-3).
+            groups = getattr(self.alg.optimizer, "param_groups", None)
+            if groups:
+                self.alg.learning_rate = float(groups[0]["lr"])
+                print(f"[INFO] resume: learning rate {self.alg.learning_rate:g} (from the checkpoint)")
         # Only a true resume restores the curriculum; a policy-only warm start
         # (``iteration`` off) must start the ramp from the cfg floor.
         if load_cfg is not None and not load_cfg.get("iteration", True):

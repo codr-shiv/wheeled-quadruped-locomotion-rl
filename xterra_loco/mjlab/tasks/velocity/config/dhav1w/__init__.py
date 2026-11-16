@@ -53,6 +53,69 @@ register_mjlab_task(
     runner_cls=Dhav1wVelocityRunner,
 )
 
+# Skate10: fine-tune of run 14's 10,100 -- 10 m/s, knee clearance, turning stages
+# to 4 rad/s, learned heading hold, estimator, left/right mirror (Finetune10Cfg).
+from .highspeed_twofold_env_cfg import dhav1w_highspeed_twofold_skate10_env_cfg  # noqa: E402
+from .rl_cfg import dhav1w_skate10_ppo_runner_cfg  # noqa: E402
+
+register_mjlab_task(
+    task_id="xTerra-Mjlab-Velocity-HighSpeed-Dhav1w-TwoFold-Skate10",
+    env_cfg=dhav1w_highspeed_twofold_skate10_env_cfg(),
+    play_env_cfg=dhav1w_highspeed_twofold_skate10_env_cfg(play=True),
+    rl_cfg=dhav1w_skate10_ppo_runner_cfg(),
+    runner_cls=Dhav1wVelocityRunner,
+)
+
+# Skate10P: Skate10 + 50-frame CNN predictor (velocity, payload/COM, contact,
+# friction) feeding the actor head; LSTM keeps the newest 6 frames.
+from .highspeed_twofold_env_cfg import dhav1w_highspeed_twofold_skate10p_env_cfg  # noqa: E402
+from .rl_cfg import dhav1w_skate10p_ppo_runner_cfg  # noqa: E402
+
+register_mjlab_task(
+    task_id="xTerra-Mjlab-Velocity-HighSpeed-Dhav1w-TwoFold-Skate10P",
+    env_cfg=dhav1w_highspeed_twofold_skate10p_env_cfg(),
+    play_env_cfg=dhav1w_highspeed_twofold_skate10p_env_cfg(play=True),
+    rl_cfg=dhav1w_skate10p_ppo_runner_cfg(),
+    runner_cls=Dhav1wVelocityRunner,
+)
+
+# Fresh start (branch privileged_predictor): Skate10P from scratch.
+from .highspeed_twofold_env_cfg import dhav1w_highspeed_twofold_skate10p_scratch_env_cfg  # noqa: E402
+from .rl_cfg import dhav1w_skate10p_scratch_ppo_runner_cfg  # noqa: E402
+
+register_mjlab_task(
+    task_id="xTerra-Mjlab-Velocity-HighSpeed-Dhav1w-TwoFold-Skate10P-Scratch",
+    env_cfg=dhav1w_highspeed_twofold_skate10p_scratch_env_cfg(),
+    play_env_cfg=dhav1w_highspeed_twofold_skate10p_scratch_env_cfg(play=True),
+    rl_cfg=dhav1w_skate10p_scratch_ppo_runner_cfg(),
+    runner_cls=Dhav1wVelocityRunner,
+)
+
+# CG task (CG_IMPLEMENTATION_PLAN.md): Skate10P + physics wrapper + CG predictor P2,
+# CG band rewards, hip clip, staged training (CgPPO). Continues from models/final_weights.pt.
+from .highspeed_twofold_env_cfg import dhav1w_highspeed_twofold_cg_env_cfg  # noqa: E402
+from .rl_cfg import dhav1w_cg_ppo_runner_cfg  # noqa: E402
+
+register_mjlab_task(
+    task_id="xTerra-Mjlab-Velocity-HighSpeed-Dhav1w-TwoFold-CG",
+    env_cfg=dhav1w_highspeed_twofold_cg_env_cfg(),
+    play_env_cfg=dhav1w_highspeed_twofold_cg_env_cfg(play=True),
+    rl_cfg=dhav1w_cg_ppo_runner_cfg(),
+    runner_cls=Dhav1wVelocityRunner,
+)
+
+# CG task FROM SCRATCH (branch privileged_predictor): FreshStartCfg + CgCfg, iteration 0.
+from .highspeed_twofold_env_cfg import dhav1w_highspeed_twofold_cg_scratch_env_cfg  # noqa: E402
+from .rl_cfg import dhav1w_cg_scratch_ppo_runner_cfg  # noqa: E402
+
+register_mjlab_task(
+    task_id="xTerra-Mjlab-Velocity-HighSpeed-Dhav1w-TwoFold-CG-Scratch",
+    env_cfg=dhav1w_highspeed_twofold_cg_scratch_env_cfg(),
+    play_env_cfg=dhav1w_highspeed_twofold_cg_scratch_env_cfg(play=True),
+    rl_cfg=dhav1w_cg_scratch_ppo_runner_cfg(),
+    runner_cls=Dhav1wVelocityRunner,
+)
+
 from .atros_rl_cfg import dhav1w_atros_runner_cfg, dhav1w_atros_e2_runner_cfg
 from .e2_env_cfg import dhav1w_e2_env_cfg
 

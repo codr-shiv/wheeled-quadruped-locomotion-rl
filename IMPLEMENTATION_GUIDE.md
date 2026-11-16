@@ -30,6 +30,7 @@ It is written for someone who has never seen this codebase; it assumes you know 
 16. Glossary
 17. File structure: every important file, explained
 18. Saving and sharing your work: commit and push
+19. The Skate10 fine-tune and the 50-frame predictor (November 14)
 
 **Appendices:** A. Every reward term with its exact weight · B. Curriculum and training parameters
 
@@ -1683,3 +1684,251 @@ Current values for the TwoFold-Skate task (run 22), read from the built configur
 | Entropy coefficient | 0.0012 |
 | Exploration noise cap | 2.0 |
 | Network | LSTM 128 over 6 × 60 frames → MLP 512–256–128 → 16, ELU |
+
+
+---
+
+## 19. The Skate10 fine-tune and the 50-frame predictor (November 14)
+
+This section records what was decided and built on 13–14 November, after the leaderboard showed the submission falling. It is written so the work can be continued without the conversation it came from.
+
+### 19.1 Why: what the measurements showed
+
+All numbers come from xTerra's MuJoCo driver (`scripts/sim2sim_mujoco_dhav1w.py`) with commands applied from the first step, as their evaluator does.
+
+| Finding | Measured on run 14's 10,100 |
+|---|---|
+| Leaderboard fall | An instant 10 m/s command tips the robot past 70° in 1.2 s. 10,100 was trained only up to 7.2 m/s, and nothing limited the command. |
+| Knees on the ground | 8–9.2 m/s commands with 10 kg put both **front** knees on the ground (knee height 1.3 cm; rear knees stay above 15 cm). On rough ground the front shins still touch even with a command limit. |
+| Turning at speed | A 0.5 rad/s command gives 0.25 rad/s standing, 0.45 at 2 m/s, 0.29 at 4 m/s, 0.21 at 6 m/s. Turning at 4–6 m/s tilts the body 20–27°, and 41–45° with 10 kg placed 7 cm to the side. The turning cap never left 0.5 rad/s in training (51 % error against a 30 % gate). |
+| Load sharing at 7 m/s | Calves at 102–113 % of their no-load speed (no torque left); front thighs on the torque-speed curve 60 % of the time; **rear thighs only 0–8 %** (unused headroom); hips about 3 % of the power. |
+
+A command limiter inside `final.pt` (clamp to the trained maximum, rise at most 3 m/s²) removed the instant-launch fall without retraining: 5.85 m/s at a 10 m/s command, no fall, no knee contact on flat ground.
+
+### 19.2 Skate10: the fine-tune task
+
+Task `xTerra-Mjlab-Velocity-HighSpeed-Dhav1w-TwoFold-Skate10`, values in `Finetune10Cfg` (`twofold_curriculum_cfg.py`), terms in `mdp/finetune10.py`. It resumes run 14's 10,100.
+
+| Change | What it does |
+|---|---|
+| Speed to 10 m/s | Forward limit 10 m/s; `bad_root_state` raised to 14 m/s; terrain border 150 m. |
+| Full-stick lane | 5 % of episodes start with an instant 10 m/s command from standing, not counted in the curriculum gates: "the command is beyond me, go as fast as I safely can". |
+| Knees never on the ground | A thigh or upper-calf touching the ground ends the episode as a fall. On top, `knee_clearance` charges a knee closer than 8 cm to the ground under it (a ray-cast per knee): the "inflation radius". |
+| Turning in stages | Turning cap 0.5 → 4.0 rad/s in 0.1 steps, gate 35 % error. The speed-dependent limit (3 m/s² sideways) keeps 2–4 rad/s for slow and spot turns; at 5 m/s about 0.6 rad/s is the physical limit. |
+| Lean into turns | The attitude target leans inward by atan(0.6 v ω / g), at most 0.25 rad (IEEE 11385280, eq. 4). In this code positive roll lifts the left side, so a left turn targets negative roll; a unit test pins the sign. |
+| Heading at every speed | `heading_hold` now charges heading error for any motion command (it was gated on 2–3 m/s forward). |
+| Learned heading hold | The four wheel slots of `joint_pos` (always zero in the contract) carry the heading error: +2e on the left wheels, −2e on the right. e is the integrated gyro yaw rate against the integrated commanded yaw rate, limited to ±0.5 rad. The actor learns what to do with it; `final.pt` computes the same value from its own inputs. |
+| Whole-body COM terms | `com_forward_progress` (+1.0) and `com_off_direction` (−0.5) from the kachua branch, on the true robot-plus-payload centre of mass. |
+| Self-collision proximity | kachua's lower-leg segment distance term (−2.0 inside 0.20 m), a gradient before contact. |
+| Load sharing | `actuator_saturation` (−0.3): torque at the edge of the torque-speed curve is charged on all 12 leg joints, so work moves to the rear thighs (KAIST Hound, arXiv 2312.17507). |
+| Mirror | Left/right data augmentation (`mdp/symmetry.py`, from kachua): every PPO mini-batch is doubled with its mirror image. 10,100 is strongly one-sided (mirror loss about 3.6). |
+
+Lesson from the first smoke test: resuming with a fresh Adam optimizer moved every weight by about the full learning rate in one update and took the policy from 5.9 to 0.7 m/s. The runner now carries Adam's moments over **by parameter name** and resumes at the learning rate the checkpoint had settled at (7.6e-5 for 10,100). Do not resume without it.
+
+The Skate10 run was stopped at iteration 10,459 on 14 November in favour of Skate10P (below). Its MuJoCo check at 10,400: 5.75 m/s at a 10 m/s command (5.25 with 10 kg), 0 falls, turning at 6 m/s up from about 0.4 to about 0.5 of the command, side-payload drift down from 36–52 to 14 m per 10 m.
+
+### 19.3 Skate10P: a 50-frame predictor in front of the actor
+
+Task `...-TwoFold-Skate10P`, values in `Predictor10Cfg`, code in `rl/predictor.py`.
+
+```
+final.pt input: 50 frames × 60 = 3000 numbers (deploy.yaml history_size 50)
+ ├─ newest 6 frames ──► LSTM(128) (run 14's weights) ───────────┐
+ ├─ newest frame ────────────────────────────────────────────────┤──► MLP head ──► 16 actions
+ └─ all 50 frames ───► 1-D CNN predictor ──► 20 predictions ─────┘
+      velocity 3, payload 8 (added mass, total mass, centre of mass x/y/z, 3 inertia values),
+      wheel contact probability 4, wheel friction 1, confidence (log-variance) for COM x/y/z and friction 4
+```
+
+* **Why 50 frames.** 6 frames is 0.12 s, under half a stride (about 3.2 strides per second). An off-centre payload shows only as a consistent lean and load pattern over whole strides; 50 frames is 1 s, about 3 strides.
+* **Why a 1-D CNN.** It slides the same small filters along time (5, 5 and 3 frames wide, stride 2), so a touchdown or a lean is recognised wherever it falls in the window; about 60 k weights, well under a millisecond on a Raspberry Pi. Engineered features can be added after the convolutions (`HistoryFeatures`, mode 1 = integrated gyro, mean tilt, mean joint speed and 5-frame differences; mode 0 = none, the default). Raw derivatives are deliberately left out: they multiply sensor noise about 50 times.
+* **The actor reads the predictions, detached.** PPO only learns how to use them; a supervised loss alone shapes them, so a centre of mass stays a centre of mass. The actor is trained on the PREDICTED values, never the true ones, so it learns how far to trust each (friction only right after a slip, for example).
+* **The loss.** Each output is divided by its running scale (velocity would otherwise dominate the payload); contact uses cross-entropy; COM and friction use a Gaussian likelihood with their predicted confidence; friction has a quarter weight, because it is only observable while a wheel slips.
+* **Legal.** Only the history length changes (README §8 allows it); everything is computed inside `final.pt` from the inputs xTerra provides. xTerra's evaluator builds the history from `deploy.yaml`. Confirm with xTerra that the real-robot controller does the same for 50 frames.
+* **No harm at load.** Loading 10,100 copies the LSTM and the head; the 20 prediction inputs start at zero weight. A unit test checks the actions are identical and that the older 44 frames have no effect yet.
+
+### 19.4 Warm-up first, then everything together
+
+1. **Warm-up** (`MODE=warmup scripts/train_skate10p.sh`): resumes 10,100; for 200 iterations the policy and critic are frozen and only the predictor learns, from live robots with full randomisation, falls included (the predictor matters most in the hard moments). It starts the 14 November warm-up run, `logs/him_rsl_rl/mjlab/overnight/highspeed/2026-11-14_02-28-07_skate10p_warmup`.
+2. **Check** the predictor in xTerra's MuJoCo: `python scripts/skate10_probe.py check <warm-up run>/model_N.pt`. It exports the checkpoint (`scripts/export_predictor.py`) and reports `est_vel_err`, `est_mass_err_kg`, `est_comy_err_cm` against the payload actually placed. Small in training but large in MuJoCo means the predictor learned simulator-specific cues.
+3. **Fine-tune** (`MODE=finetune LOAD_RUN=<warm-up run folder> scripts/train_skate10p.sh`): a plain resume (optimizer, adapted learning rate and the predictor's optimizer included), warm-up off; the MuJoCo checker runs every 200 iterations and keeps the best no-fall, no-knee-contact checkpoint in `<run>/best_probe/`.
+
+### 19.5 Fresh start (branch `privileged_predictor`)
+
+The from-scratch alternative lives on its own branch (section 19.8 there). It uses the same predictor architecture, plugs in the warmed-up predictor (`XTERRA_PREDICTOR_INIT`), and learns symmetric from the first step. Fine-tuning stays the main line: it starts at 5.9 m/s with 0 falls, while from-scratch runs have plateaued near 5.0 m/s before. The fresh start wins only if the mirror cannot fix 10,100's one-sidedness without losing speed, or for a single reproducible command for the technical report.
+
+### 19.6 What to watch (TensorBoard, CUSTOM SCALARS: `python scripts/tb_dashboard.py <run> --skate10`)
+
+| Curve | Want |
+|---|---|
+| Probe/falls, Probe/knee_contact_runs | 0 |
+| Probe/speed_10cmd_0kg / _10kg | at or above 5.8 / 5.3 m/s |
+| Curriculum/twofold/cap_yaw | rising past 0.5 rad/s |
+| Probe/yaw_ratio_* | rising; left and right similar |
+| Curriculum/skate10/sat_thigh_rear vs sat_thigh_front | rear rising, front falling |
+| Loss/predictor_vel_err_mps, Loss/predictor_com_err_cm, Probe/est_* | falling, and MuJoCo close to training |
+| Loss/symmetry | falling as the policy becomes symmetric |
+
+### 19.7 Export
+
+`python scripts/export_predictor.py <checkpoint>` writes `submission/final.pt` (3000 in, 16 out) with the command clamp (the speed cap the run reached, at most 10 m/s), the 3 m/s² rise limit and the heading slots, plus `deploy.yaml` with a `stateful_wrapper` block. Then `export_final.py --check` and `scripts/eval_hs_dhav1w.sh submission/final.pt` as in section 15. CLAUDE.md still describes a 360-input actor; update it when a Skate10P policy is submitted.
+
+### 19.8 Fresh start on this branch (`privileged_predictor`)
+
+Task `xTerra-Mjlab-Velocity-HighSpeed-Dhav1w-TwoFold-Skate10P-Scratch`, values in `FreshStartCfg` (`twofold_curriculum_cfg.py`). The policy starts from nothing; everything else is Skate10P (sections 19.2–19.3): the run-14 skate reward set, knee rules, turning stages to 4 rad/s, lean, learned heading hold, whole-body COM terms, load sharing, mirror augmentation, the 50-frame predictor.
+
+**How the predictor is plugged in.** Step one ran on `upcomming_leaderboard`: the predictor warmed up for 200 iterations behind run 14's frozen 10,100, learning from live robots with full randomisation. Its checkpoint is `models/privileged_predictor/warmup_predictor.pt`. `MODE=fresh scripts/train_skate10p.sh` sets `XTERRA_PREDICTOR_INIT` to it: the fresh actor gets a predictor that already reads velocity, payload, contact and friction, and it keeps training online as the new policy's gait develops. The seed it was warmed behind is `models/privileged_predictor/seed_run14_model_10100.pt`.
+
+**Reward and curriculum choices for a fresh policy** (each from the guide's lessons or our discussions):
+
+| Choice | Value | Why |
+|---|---|---|
+| Rewards | run 14's skate set (Appendix A) + Skate10 terms (19.2) | The best measured policy came out of this set; the Skate10 terms fix what it lacked (knees, turning, drift, load sharing) |
+| `com_forward_progress` | +2.0 (Skate10: +1.0) | A strong, linear pull for real whole-body progress at every speed; the kachua SprintV3 used it as its largest term |
+| `heading_hold` / `straight_line_bias` | −5 / +4 (Skate10: −2.5 / +1.5) | The team's drift defaults after runs 1–20; with the heading error in the wheel slots the actor can act on them from the start |
+| Standing pose | `stand_still_scale` 15 (was 3) | The dash starts from the calibrated stance with 10 kg on top (README §5) |
+| Payload | 0–12 kg, 25 % unloaded | Run 20's 6–12 kg mix cost speed; the PS needs ≥ 10 kg |
+| Full-stick lane | cap + 3 m/s (≤ 10) | Always beyond reach, but not a 10 m/s step on day one |
+| Exploration | entropy 0.0025, std 1.0 → cap 2.0 | A fresh policy needs more than run 14's final 0.0012 |
+| Curriculum | robust first (speed lock at 2 m/s until ρ ≥ 0.8 or 60 decisions), terrain ≤ row 5 until unlock, one ramp at a time, 75 % leash, 20 % instant launches, skate lane 10 % | Lessons 1, 9, 10 of section 9 |
+| Mirror | on from the first iteration | The policy is symmetric from the start instead of being corrected later |
+
+**Not carried over** (they live on other branches): grass drag and soft ground, the stop lane and stick jitter of runs 20–21.
+
+**Run:** `MODE=fresh scripts/train_skate10p.sh` (12,000 iterations by default; about 17–20 h at 5–6 s per iteration). The MuJoCo checker and the dashboard start with it. Compare it with the Skate10P fine-tune on the same checks (section 19.6): falls and knee contacts 0, speed at a 10 m/s command, turn ratios, mirror loss. Fine-tuning stays the main line unless this run beats it.
+
+## 20. The CG run from scratch on `privileged_predictor` (November 15–16): what we did, what went wrong, what we fixed
+
+This section records the whole CG ("centre of gravity") run on the `privileged_predictor` branch, including every mistake and correction, so the next person does not repeat them.
+
+### 20.1 What the run is
+
+- **Task:** `xTerra-Mjlab-Velocity-HighSpeed-Dhav1w-TwoFold-CG-Scratch`, trained from iteration 0 to a target of 20,000. Launch with `./train_model.sh` in the worktree (`RESUME=1` continues; `LOAD_RUN=` / `LOAD_CKPT=` restart from a chosen checkpoint).
+- **Actor:** a fixed physics wrapper (joint torques from the PD law, leg kinematics, wheel contact forces, centre of pressure, leg odometry), a 1-D CNN predictor over 50 frames (CG height, friction, residual velocity, wheel contact), derived tip-over and CG-band features, then an LSTM over the newest 6 frames. Inputs and outputs keep the 60-d frame and the 16-d action.
+- **Professor's guidance it follows:** CG-centred predictor outputs, CG height kept inside a speed-dependent band, banking into turns, hip abduction clipped to ±0.419 rad, legs allowed close together.
+- **User's goals:** at least 6.8 m/s on flat ground with no payload, no falls, high robustness, good turning.
+- **Monitoring:** `scripts/cg_goal_probe.py watch` runs a MuJoCo goal check every 200 iterations on the CPU: flat top speed at 0 kg and 10 kg, a 2 rad/s spot turn, a 0.5 rad/s turn at 5 m/s, falls, and a 250 N push. Results go to `<run>/_goal/<N>.json` and to TensorBoard as `0_Goal_MuJoCo/*`.
+
+### 20.2 Timeline of fixes
+
+| Iteration | Problem seen | Change |
+|---|---|---|
+| ~2,000 | Predictor labels noisy; hip abduction drifted to 0.73 rad | Labels averaged over physics substeps; penalty on the actual hip angle beyond 0.419 rad (−2); NaN-safe acceleration and tip ratios |
+| ~2,600 | Robot crouched too low; knees near the ground | CG band floor 0.24 → 0.28 m, crouch penalty ×4, knee-clearance radius 0.08 → 0.12 m |
+| 3,500 | Speed stuck at ~3.2 m/s (the wheels' rolling limit) | Above 3.6–4.4 m/s the band floor eases back to 0.24 m and the crouch penalty to ×1; stroke rewards raised (diagonal 0.4, stance push 0.6, air time 0.4); forward gate 0.17. Speed went 3.18 → 4.84 m/s |
+| 5,000 | Top speed fell 4.84 → 4.36 m/s as terrain climbed from level 0.8 to 13 | Terrain held below row 10 (`terrain_max_row`); restarted from 4,200 |
+| 4,800 | Goal checks swung 5.07 → 3.93 → 4.35 m/s | 40 % flat terrain (was 25 %), PPO KL target 0.005, goal checks every 200 iterations; restarted from 4,400 |
+| 6,000 | Plateau at 4.7–4.95 m/s | Skate-practice lane raised to 4.5–6.5 m/s (it had been below the robot's own top speed), full-stick lane 5 % → 10 %. **Did not help** |
+| 11,200 | No checkpoint had beaten 4,400 in 6,600 iterations | Stride-length fix (20.4); restarted from 4,400 |
+| 4,400 → 11,000 | With 10 kg, 4,400 fell on 10 cm curbs and box fields; training obstacles capped at ~6 cm; turns at speed limited to 3 m/s² | Obstacles 4–14 cm, training turn limit 4 m/s²; restarted from 11,000 (20.7) |
+
+Other lessons from this run:
+- Every resume resets terrain to level 0, which gives a false early speed peak. Judge a resume only once terrain has climbed back.
+- Power cuts can leave the newest `params/deploy_model_N.yaml` empty. Check it before exporting.
+- On this workstation the GPU throttles from heat (92–97 °C), so iterations take 11–13 s. That is heat, not code.
+
+### 20.3 Diagnosing the ~5 m/s plateau
+
+All 70 flat-ground goal rollouts (iterations 0–11,000) were analysed:
+- Above ~3.2 m/s every checkpoint drives its **calves at 94–105 % of their no-load speed**, with the front calf on its hard stop. Thighs stay at 20–40 % with 0 % saturation, and the wheels sit on their torque-speed limit 90 % of the time. The feet lift only 4–8 cm: a short, fast calf shuffle, not a stride.
+- **Speed tracks the rear-thigh stroke amplitude** (correlation 0.77). The fastest checkpoints (4,200 and 4,400) have the biggest rear-thigh swing and the slowest cadence (4.5 Hz). Later checkpoints moved work to the front thighs, stepped faster (5.4 Hz) and got slower.
+- In the training log, forward-speed rewards summed to about +1.5, against +7 for turning, sideways and low-speed tracking. Stroke rewards were nearly zero, while penalties that grow with longer strides summed to about −1.8.
+- The speed cap sat at 6.0 m/s while the robot reached 5. With the command that far above measured speed, the leash flattens the forward-speed reward.
+
+This is the same calf-driven pattern that stalled earlier runs near 5 m/s. A calf-overspeed penalty on its own had already been tried and cut speed, and this run already has one (−2 above 90 %), which the policy exceeds anyway.
+
+### 20.4 The stride-length fix (restart from 4,400 at 2026-11-16 21:02, commit `a3ffe63`)
+
+1. **Air-time reward** (`stride_air_time`, legged_gym feet air time) raised from 0.4 to 1.0. Longer flight per stride means a longer stroke.
+2. **Vertical-bounce penalty** (`lin_vel_z`) eased ×0.4 above a 5.5 m/s command (ramp from 4.0). A flight stride moves the body up and down.
+3. **Speed cap tied to measured speed.** The goal watcher writes `cap_ceiling.txt`: best flat top speed of the run folder's last 3 checks + 0.5 m/s, rounded to 0.25. Training reads it through `XT_CAP_CEILING_FILE`, and the curriculum never lets `cap_x` exceed it. It started at 5.50.
+4. **Best model saved automatically.** After every goal check, a checkpoint with no falls, the push survived and both turning ratios ≥ 0.9 that has the highest mean of its 0 kg and 10 kg top speeds is copied (export + raw checkpoint + `best.json`) to `logs/him_rsl_rl/mjlab/cg/highspeed/best_goal/`. The current best (4,400) is committed in `models/cg_best/`.
+5. Tests: `tests/test_cg_speed_fix.py` (9 tests).
+
+### 20.5 The test-tool noise bug (found 2026-11-16)
+
+**Symptom:** in `scripts/live_mujoco_dr.py` and in ultimate_test's `Terrain.py`, the CG models stalled near 0 m/s at a 7 m/s command or kept switching gait erratically, while the plain `sim2sim` viewer gave 5.08 m/s.
+
+**Search:** switching off one randomisation component at a time showed that sensor noise alone caused it. Payload, friction, motor gains, encoder bias, delay and mass did not.
+
+**Cause:** `scripts/_ps_dr.py::apply_obs_noise_and_bias` read the `deploy.yaml` noise values as if they applied after scaling. mjlab's `ObservationManager` adds the noise to the **raw** value first (func → noise → clip → scale). So the trained noise is gyro ±0.2 rad/s and joint velocity ±0.5 rad/s, but the tool added ±0.8 and ±10 rad/s: 4× and 20× too much. `Terrain.py` at gamma 1.0 applies half of that, which is still 2× and 10×.
+
+**Fix:** `_ps_dr.py` now uses ±0.2 rad/s and ±0.5 rad/s, on both branches (`000e3c6` on `privileged_predictor`, `ccda4c6` on `ultimate_test`).
+
+| Policy (flat, 7 m/s command, PS randomisation) | Old noise | Old noise ×0.5 | Old noise ×0.25 | Fixed noise |
+|---|---|---|---|---|
+| CG 4,400 | −0.10 m/s | 0.11 m/s | 5.10 m/s | **5.21 m/s** (5.26 extreme, 4.90 with 10 kg) |
+| CG 4,200 | −0.13 m/s | −0.07 m/s | 3.12 m/s | — |
+| Run-14 10,100 (6-frame MLP) | 4.89 m/s | 5.54 m/s | — | 5.81 m/s with no noise |
+
+The CG models are fine under their real training noise. They do collapse outright beyond about 5× it, while the older MLP only slows down; the likely reason is that their physics wrapper and predictor use joint velocity directly.
+
+**Problems that turned out to be this bug, not the model:**
+- "Stops galloping when obstacles arrive and never restarts until a yaw command." Dense 10 cm obstacle field from 20 m to 40 m with a 10 kg corner payload: under the old noise, 4,400 and 11,000 never galloped at all (1.7–3.0 m/s). With the fixed noise they hold 4.4–4.9 m/s through the field and after it. A yaw command was simply a big enough disturbance to kick the robot into a stride.
+- "The latest model turns less than 4,200." With correct sensing, 11,000 tracks 0.75 rad/s at 4 m/s, against 0.63 for 4,200. At speed every export caps the turn rate at 3/|vx| rad/s, so no model turns faster than about 0.6 rad/s at 5 m/s.
+
+**Second tool trap:** `Terrain.py` ignores `--model`. It reads the model only as a positional argument, otherwise it silently loads that branch's `submission/final.pt`:
+```bash
+cd /home/robotics/xterra_ultimate_test && python scripts/Terrain.py <path/to/final.pt> --gamma 1.0
+```
+
+### 20.6 The submission: iteration 4,400 with safe clamps (2026-11-16)
+
+`submission/` holds iteration 4,400 (`2026-11-15_22-42-58_cg_scratch/model_4400.pt`), the fastest checkpoint by the goal checks (5.07 m/s at 0 kg, 4.68–4.84 at 10 kg). Export:
+
+```bash
+python scripts/export_cg.py <run>/model_4400.pt --out submission --vx-min -3 --vx-max 6.5 --vy-max 0.5 --wz-max 2.0 --ax 3.0 --ax-down 3.0
+```
+
+| `final.pt` wrapper | Setting | Why |
+|---|---|---|
+| Forward clamp | −3.0 … +6.5 m/s | Requested range. Reverse was trained to −2; −3 was tested with 10 kg (−3.02 m/s, no fall) |
+| Forward rise / fall | 3 / 3 m/s² | 95 % of falls in the head-on sweep came from stopping; 3 m/s² stops gave about 0 falls. A stop from 6.5 m/s takes 2.2 s |
+| Lateral clamp | ±0.5 m/s | The trained range |
+| Turn-rate clamp | `min(2.0, max(0.3, 3.0 / |vx|))` | 2 rad/s spot turn tested; 3 m/s² lateral is below the 4.0 m/s² static tipping limit with 10 kg at the corner |
+| Heading hold | heading error into the wheel slots, gain 2.0, ±0.5 rad | As trained |
+
+MuJoCo results are in `submission/MODEL_CARD.md`. All pass, including hard stops with a 10 kg corner payload at fall limits of 3, 4 and 6 m/s². One weakness was found:
+
+| 10 kg at the (+7, ±7, +14) cm corner; full-width 10 cm curbs and a dense box field; commands 3 and 6 m/s | Falls | Top speed 0 / 10 kg |
+|---|---|---|
+| 4,400 | 3 of 6 valid runs | 5.07 / 4.84 |
+| 9,600 | 1 of 8 | 4.90 / 4.75 |
+| 11,000 | 0 of 8 | 4.97 / 4.44 |
+
+4,400 is the fastest but the least robust over obstacles with payload. The later checkpoints trained longer on rough terrain.
+
+**Update (2026-11-16 21:50): the submission is now iteration 11,000** (`2026-11-16_05-31-08_cg_scratch/model_11000.pt`), with the same clamps and the same export command (`model_11000.pt`). It is about as fast with no payload (4.97 vs 5.07 m/s goal check) and did not fall in any of 12 obstacle runs with a 10 kg corner payload. Its MuJoCo safety matrix (hard stops, −3 m/s reverse, turns at speed, 4 rad/s spot command, lateral, curbs and box field at 3 and 6 m/s) is in `submission/MODEL_CARD.md`. Lateral tracking is also better: 0.40 m/s of the 0.5 m/s clamp with 10 kg, against 0.09 for 4,400. `models/cg_best/` still holds 4,400, the best by the flat-speed score.
+
+To make `main` exactly this branch while keeping both histories (as was done for this submission):
+
+```bash
+git checkout main && git pull origin main
+git merge --no-ff --no-commit privileged_predictor
+git read-tree -u --reset privileged_predictor
+git commit -m "Merge privileged_predictor into main (branch content wins)"
+git diff --stat privileged_predictor main     # must print nothing
+git push origin main
+```
+
+### 20.7 Obstacles and turning fix (restart from 11,000 at 2026-11-16 21:18)
+
+- **Why obstacles:** obstacle height scales with the terrain row (2–10 cm over rows 0–19). The row-10 ceiling added at 5,000 therefore capped training obstacles at about 6 cm, while the problem statement scores about 10 cm. `CgCfg.obstacle_height_range` = 4–14 cm raises only the obstacle column: about 9–10 cm at row 10, while rough ground and slopes stay as they were.
+- **Why turning:** the command generator caps turns at `yaw_lat_accel / |vx|` (3 m/s²: 0.46 rad/s at 6.5 m/s). `CgCfg.yaw_lat_accel_train` = 4 m/s² in training only. The lean and tip-margin terms guard against rollover. The deploy clamp stays at 3 m/s² until MuJoCo checks with payload show the faster turns are safe.
+- **Why 11,000:** it was the most robust checkpoint (0 of 8 falls above) and as fast as 4,400 with no payload. The stride fix of 20.4 stays on.
+- Launch: `RESUME=1 LOAD_RUN=2026-11-16_05-31-08_cg_scratch LOAD_CKPT=model_11000.pt ./train_model.sh` (run folder `2026-11-16_21-18-51_cg_scratch`, to 20,000).
+- The best-model score (20.4) still uses flat speed only. Check obstacle robustness by hand before submitting a new best:
+
+```bash
+python scripts/live_mujoco_dr.py --model <final.pt> --terrain steps --no-endless-obstacles --payload-kg 10 --payload-offset 0.07 0.07 0.14 --no-auto-dr --dr ps --cmd-stages 3:25
+```
+
+### 20.8 Rules this run taught us
+
+- Before trusting a live tester, compare it with the plain `sim2sim` driver with no randomisation. If they disagree, switch randomisation components off one at a time.
+- Read noise and scale order from the training library, not from the field names in `deploy.yaml`.
+- Choose the best model by MuJoCo goal checks, not by the runner's `best/` folder. That folder picked 9,200, which scored only 3.23 m/s.
+- Restart from the best checkpoint, not the latest, when a change does not help.
+- Check that a test loaded the model you meant: the first log lines print its path and history length.
+- Test obstacles **with** the 10 kg corner payload. Without payload every checkpoint crossed the 10 cm curbs; with it the fastest one fell.
+- A terrain ceiling also caps obstacle height. Check what a row limit does to every sub-terrain, not only to the one you are worried about.

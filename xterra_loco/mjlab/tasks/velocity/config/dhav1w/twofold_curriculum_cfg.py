@@ -114,6 +114,14 @@ class TwoFoldCurriculumCfg:
     # Turn lane (0 here; the skate task sets it): pure lateral or pure yaw
     # targets for this share of moving envs, counted in the y / yaw gates.
     turn_frac: float = 0.0
+    # Full-stick lane (0 here; Skate10 sets it): at episode start, this share of
+    # moving envs gets an instant straight step to fullstick_vx (None = x_limit)
+    # whatever the current cap is, unleashed, excluded from every gate.
+    fullstick_frac: float = 0.0
+    fullstick_vx: float | None = None
+    # If set, the full-stick target is min(x_limit, cap_x + fullstick_margin)
+    # instead of a fixed value (from-scratch runs: beyond reach, but not absurdly).
+    fullstick_margin: float | None = None
     yaw_delay_s: tuple[float, float] = (1.0, 3.0)
     # Speed-dependent yaw cap: |w| <= max(floor, a_lat / |vx|). Quasi-static
     # rollover with the +14 cm payload: g * 0.198 m half-track / ~0.55 m COM
@@ -535,6 +543,255 @@ class SkateCfg:
     ang_vel_xy_ramp: tuple[float, float] = (2.0, 5.0)  # m/s forward command
 
 
+@dataclass
+class Finetune10Cfg:
+    """Skate10: the fine-tune from run 14's iteration 10,100 (task ``...-TwoFold-Skate10``).
+
+    Resumed from 10,100 (weights, iteration and curriculum state; the actor and
+    critic gain zero-initialised inputs, so the policy is unchanged at the first
+    step). Terms live in ``mdp/finetune10.py``; the estimator and the mirror in
+    ``rl/estimator.py`` and ``mdp/symmetry.py``. Measured reasons (2026-11-13,
+    xTerra's MuJoCo driver, 10,100 + heading hold): an instant 10 m/s command
+    tips it over in 1.2 s and 8-9.2 m/s with 10 kg puts the front knees on the
+    ground; turning reaches 0.21 rad/s at 6 m/s for a 0.5 command, with 25-45
+    deg of roll; the yaw cap never left 0.5 rad/s.
+    """
+
+    # ---- speed: train to 10 m/s, deploy clamp = cap reached (<= 10) -----------
+    x_limit: float = 10.0
+    terrain_border_m: float = 150.0  # 10 m/s x 14 s = 140 m
+    max_lin_vel: float = 14.0  # bad_root_state (solver escape) above 10 m/s
+    fullstick_frac: float = 0.05  # instant step to x_limit from rest, not gated
+
+    # ---- turning, in stages: cap 0.5 -> 4.0 rad/s in 0.1 steps ------------------
+    # Spot and slow turns can reach 2-4 rad/s; at speed the rollover limit
+    # (yaw_lat_accel / |vx|) binds: ~0.6 rad/s at 5 m/s, ~0.3 at 10 m/s.
+    yaw_limit: float = 4.0
+    yaw_step: float = 0.1
+    # TwoFold 0.30 never passed (51 % error at cap 0.5); 0.35 still never passed in
+    # 2,500 iterations of Skate10P (error 0.20-0.25 rad/s at a ~0.45 target), so
+    # the turning stages never started. 14 Nov rerun: 0.50.
+    yaw_up_rel: float = 0.50
+
+    # ---- knee: never on the ground ------------------------------------------------
+    knee_termination: bool = True  # thigh / knee / upper shin on the ground = fall
+    knee_contact_force_n: float = 1.0
+    w_knee_clearance: float = -3.0
+    knee_radius_m: float = 0.12  # inflation radius above the local ground (0.08 -> 0.12: scratch run crouched to 5 cm)
+    knee_offset_m: float = 0.03  # knee geometry below the calf_link origin
+
+    # ---- turning at speed ----------------------------------------------------------
+    lean: bool = True
+    lean_k: float = 0.6  # fraction of the full coordinated lean atan(v w / g)
+    lean_max_rad: float = 0.25
+    heading_all_speeds: bool = True
+    heading_gate: tuple[float, float] = (0.1, 0.5)  # command magnitude ramp
+
+    # ---- learned heading hold: heading error in the wheel slots -------------------
+    heading_slots: bool = True
+    k_slot: float = 2.0  # slot value = k_slot * e  (e clipped to +-e_max rad)
+    heading_e_max: float = 0.5
+    gyro_bias: float = 0.01  # rad/s per axis, per episode (actor gyro + integrator)
+
+    # ---- kachua terms ---------------------------------------------------------------
+    w_com_forward_progress: float = 1.0
+    w_com_off_direction: float = -0.5
+    w_self_collision_proximity: float = -2.0
+    self_collision_min_m: float = 0.20
+
+    # ---- load sharing: charge torque at the edge of the torque-speed curve ----------
+    # 14 Nov: OFF. In the Skate10P fine-tune (10,300-12,600) it lowered front-thigh
+    # effort (40 -> 30 % on the curve) without moving work to the rear thighs
+    # (~6 % throughout), and top speed fell 5.95 -> 5.46 m/s after 10,800.
+    w_actuator_saturation: float = 0.0  # per joint fully on the curve (12 leg joints); 0 = term not added
+    saturation_start: float = 0.9
+
+    # ---- estimator (velocity + payload) and privileged payload in the critic -------
+    estimator: bool = True
+    critic_payload: bool = True
+
+
+@dataclass
+class Predictor10Cfg:
+    """Skate10P: Skate10 + the 50-frame CNN predictor (``rl/predictor.py``, guide section 19).
+
+    The actor input becomes ``history_frames`` x 60 (deploy.yaml history_size);
+    the LSTM keeps reading the newest 6 frames; the predictor reads all of them
+    and feeds velocity, payload/COM, wheel contact and friction (+ confidence)
+    to the actor head. Start from run 14's 10,100 (or a Skate10 checkpoint):
+    the new head inputs start at zero weight, so the policy is unchanged.
+    """
+
+    history_frames: int = 50  # 1 s at 50 Hz, ~3 strides
+    lstm_frames: int = 6
+    predictor_channels: int = 64
+    predictor_hidden: tuple[int, ...] = (256, 128)
+    predictor_features: int = 0  # HistoryFeatures mode: 0 none, 1 basic (44)
+    warmup_iters: int = 200  # policy + critic frozen, predictor learns
+    predictor_lr: float = 1e-3
+    friction_weight: float = 0.25
+    critic_friction: bool = True  # privileged wheel friction for the critic
+
+
 TWOFOLD_CURRICULUM = TwoFoldCurriculumCfg()
 COMMON_FIXES = CommonFixesCfg()
 SKATE = SkateCfg()
+@dataclass
+class FreshStartCfg:
+    """privileged_predictor branch: Skate10P trained FROM SCRATCH (guide section 19.8).
+
+    Same environment, rewards and 50-frame predictor architecture as Skate10P
+    (the run-14 skate reward set + Finetune10Cfg), with the changes below for a
+    policy that starts from nothing. The predictor is plugged in already trained
+    (``XTERRA_PREDICTOR_INIT`` = the Skate10P warm-up checkpoint) and keeps
+    training online.
+    """
+
+    # Full-stick lane relative to the cap: cap + 3 m/s (<= 10), so it is always
+    # "beyond reach" without being a 10 m/s step on day one.
+    fullstick_margin: float = 3.0
+    # Exploration: run 14 ended at 0.0012 on a converged policy; a fresh policy
+    # needs more (run 5's 0.0025). Initial std 1.0, cap 2.0 as run 14.
+    entropy_coef: float = 0.0025
+    # Whole-body progress as a main speed pull (kachua used +4 as its largest
+    # positive term; ours shares the job with low_speed_linear 4.0 and
+    # speed_beyond_rolling 2.0).
+    w_com_forward_progress: float = 2.0
+    # Drift and stance defaults the team adopted after runs 1-20
+    # (memory: training defaults): heading hold -5, straight-line bias 4,
+    # standing-pose penalty x15 when commanded to stand.
+    w_heading_hold: float = -5.0
+    w_straight_bias: float = 4.0
+    stand_still_scale: float = 15.0
+    # Payload: 0-12 kg, a quarter of robots unloaded (kachua SprintV3; run 20's
+    # 6-12 kg mix cost speed, the PS needs >= 10 kg).
+    payload_min_kg: float = 0.0
+    payload_zero_frac: float = 0.25
+
+
+FINETUNE10 = Finetune10Cfg()
+FRESH_START = FreshStartCfg()
+PREDICTOR10 = Predictor10Cfg()
+
+
+@dataclass
+class CgCfg:
+    """CG task (``...-TwoFold-CG``): CG_IMPLEMENTATION_PLAN.md. Continues from 11,400
+    (``models/final_weights.pt``). Terms: ``mdp/cg_terms.py``; physics wrapper and
+    predictor P2: ``rl/cg_physics.py``, ``rl/cg_model.py``.
+
+    Stages inside ONE run (``CgPPO``): 0 = P2 warm-up (policy, critic frozen; until the
+    gates hold ``p2_streak`` iterations, between ``p2_min_iters`` and ``p2_max_iters``),
+    1 = critic warm-up (``critic_iters``; policy frozen, new rewards on), 2 = fine-tune
+    (everything trains; speed and turn curricula move; P1/P2 keep their own supervised
+    losses and optimizers)."""
+
+    # ---- stages ----
+    p2_min_iters: int = 300
+    p2_max_iters: int = 1500
+    p2_streak: int = 50
+    critic_iters: int = 150
+    # ---- predictor P2 ----
+    p2_channels: tuple[int, ...] = (96, 96, 64)
+    p2_hidden: tuple[int, ...] = (256, 128)
+    p2_lr: float = 1e-3
+    p2_epochs: int = 2
+    p2_mini_batches: int = 8
+    p2_mu_weight: float = 0.25
+    # P2 gates (corrected value = wrapper + P2, every speed band; velocity looser at 5-8 m/s)
+    gate_vel_mps: float = 0.15
+    gate_vel_fast_mps: float = 0.30
+    gate_h_cm: float = 2.0
+    gate_cg_xy_cm: float = 1.5
+    gate_mass_kg: float = 1.0
+    gate_contact_acc: float = 0.95
+    gate_fn_frac: float = 0.15        # median |F_n error| / max(wheel load, m g / 4), loaded wheel-steps
+    # gate_contact_acc is scored on unambiguous wheel-steps only (all or none of the 4 substeps loaded)
+    gate_mu: float = 0.15
+    # ---- rewards (section 6.1) ----
+    w_band_inside: float = 0.5        # N1 constant
+    w_band_violation: float = -1.0    # N2 proportional
+    band_low_scale: float = 4.0       # below h_lo costs 4x more (no deep crouch: knees near the ground)
+    band_h_lo_m: float = 0.28         # lower curve (was 0.24): moderate crouch, knee joint ~0.19 m up
+    # ---- speed fix at 3,200 (speed flat at ~3.2 m/s for 1,500 its; peak 3.94 shows strokes exist) ----
+    # Above fast_ramp_mps (measured forward speed) the floor eases to fast_h_lo_m and the crouch
+    # multiplier to fast_low_scale, so the low leg stroke past the 3.44 m/s wheel limit is allowed.
+    # Below 3.6 m/s (turning, obstacles) nothing changes. Knee clearance (0.12 m) stays.
+    fast_h_lo_m: float | None = 0.24
+    fast_low_scale: float = 1.0
+    fast_ramp_mps: tuple[float, float] = (3.6, 4.4)
+    # Stroke rewards (all gated to commands above ~3-3.6 m/s already): x2 / x2 / x1.6
+    w_diagonal_stroke: float | None = 0.4    # was 0.2
+    w_stance_leg_push: float | None = 0.6    # was 0.3
+    w_stride_air_time: float | None = 0.4    # was 0.25
+    # Forward gate: top-band error 0.158 of target at cap 4.4 (bar 0.14) -> the cap stalled
+    x_up_rel: float | None = 0.17
+    # ---- terrain ceiling (fix at 5,000) ----
+    # Terrain level rose 0.8 -> 13 between 3,500 and 4,500 (rows 0-19). MuJoCo top speed peaked at 4,200
+    # (terrain ~10: 4.84 m/s, 4.74 with 10 kg) and fell to 4.36 / 3.33 at 5,000 (terrain ~13). Hold every
+    # terrain column at row < terrain_max_row (row 10: rough noise ~5.5 cm, obstacles ~6 cm, slope ~11 deg)
+    # until speed has moved on; raise it later. None = no ceiling.
+    terrain_max_row: int | None = 10
+    # ---- per-wheel friction (added at 4,500) ----
+    # Training gave all four wheels ONE friction; the xTerra terrain test uses uneven grip
+    # (FL 0.35 / FR 0.95 / RL 0.60 / RR 0.25). This share of resets re-draws friction per wheel
+    # from the same curriculum range (0.15-1.25 at rho 1). 0 = off (stock shared value).
+    per_wheel_friction_frac: float = 0.5
+    # ---- speed stability (fix at 4,800) ----
+    # Goal checks swung 5.07 (4,400) -> 3.93 (4,600) -> 4.35 m/s (4,800) while terrain climbed back:
+    # only the flat column (25 %) practises top speed on flat ground. Raise it; the other
+    # sub-terrains are scaled down evenly. Halve PPO's KL target for steadier updates.
+    flat_terrain_share: float | None = 0.40
+    desired_kl: float | None = 0.005
+    # ---- speed lanes (fix at 6,000) ----
+    # Flat top speed plateaued at 4.7-4.95 m/s (5,000-5,800) with terrain at its ceiling. The skate
+    # practice lane still drew 3.6-4.5 m/s targets, now below the policy's own top speed, and only
+    # 5 % of envs got the full-stick step. Practise strokes above the current limit instead.
+    lane_skate_vx_range: tuple[float, float] | None = (4.5, 6.5)
+    lane_fullstick_frac: float | None = 0.10
+    # ---- stride length (fix at 11,000; resumed from the best point, 4,400) ----
+    # No checkpoint beat 4,400 (5.07 m/s) in 6,600 iterations. Over all 70 goal rollouts speed tracks
+    # the rear-thigh stroke amplitude (r 0.77); calves already run at 100-105 % of no-load speed and
+    # thighs at 20-40 %, and the faster checkpoints stride at a LOWER cadence (4.5 vs 5.4 Hz).
+    # (1) Pay for flight time per stride (legged_gym feet air time): longer flight = longer stroke.
+    # (2) Ease the vertical-bounce penalty at high commands (a flight stride moves the body up/down).
+    # (3) Hold the forward cap at the MuJoCo goal speed + margin (XT_CAP_CEILING_FILE, written by
+    #     scripts/cg_goal_probe.py watch): cap 6.0 sat ~1 m/s above the robot, where the leash
+    #     flattens the forward reward.
+    w_stride_air_time_fast: float | None = 1.0       # replaces w_stride_air_time (0.4) when set
+    lin_vel_z_fast_relax: float | None = 0.6         # lin_vel_z x 0.4 above 5.5 m/s command (ramp 4.0-5.5)
+    lin_vel_z_fast_ramp: tuple[float, float] = (4.0, 5.5)
+    cap_ceiling_margin: float = 0.5                  # ceiling = best of last 3 goal checks + margin
+    # ---- obstacles and turning (fix at 11,000, resumed from 11,000) ----
+    # With 10 kg at the (+7, +-7, +14) cm corner, 4,400 fell on 10 cm curbs / a dense box field in 3 of 6
+    # MuJoCo runs, 9,600 in 1 of 8, 11,000 in 0 of 8. Obstacle height scales with the terrain row
+    # (2-10 cm over rows 0-19), so the row-10 ceiling (fix at 5,000) capped training at ~6 cm while the
+    # problem statement scores ~10 cm. Raise only the obstacle column: 4-14 cm -> ~9-10 cm at row 10.
+    obstacle_height_range: tuple[float, float] | None = (0.04, 0.14)
+    # Turn commands are capped at yaw_lat_accel / |vx| (3 m/s^2: 0.46 rad/s at 6.5 m/s). Train at
+    # 4 m/s^2 (lean + tip-margin terms guard the rollover); the deploy clamp stays at 3 until MuJoCo
+    # checks with payload show the faster turns are safe.
+    yaw_lat_accel_train: float | None = 4.0
+    w_tip_lateral: float = -3.0       # N3
+    w_tip_longitudinal: float = -1.5  # N4
+    w_load_transfer: float = -1.0     # N5
+    w_friction_use: float = -0.5      # N6
+    w_self_collision_barrier: float = -2.0  # N7 (replaces self_collision_proximity)
+    d_same_side_m: float = 0.19
+    d_cross_m: float = 0.10
+    lean_k0: float = 0.6              # N8 lean target ramp
+    lean_k1: float = 0.9
+    lean_ramp_iters: int = 1000
+    lean_max_rad: float = 0.30
+    base_height_relax: float = 0.7    # base_height x (1 - 0.7) above 3 m/s command
+    stance_near_m: float = 0.22
+    stance_band_m: float = 0.05
+    hips_only_posture: bool = True    # joint_pos_penalty on hips only; thigh / calf free
+    hip_clip_rad: float = 0.419       # N9: +-theta/2 of the 0.8378 rad hip limit (action clip)
+    w_hip_excess: float = -2.0        # N9b: actual hip angle beyond the clip (scratch run: p99 rose to 0.73 rad)
+    # ---- curriculum ----
+    yaw_up_rel: float = 0.40
+    x_limit: float = 10.0
+
+
+CG = CgCfg()

@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Write a TensorBoard "Custom Scalars" dashboard with only the curves that matter.
 
-    python scripts/tb_dashboard.py <logdir>
+    python scripts/tb_dashboard.py <logdir>             # skate runs
+    python scripts/tb_dashboard.py <logdir> --skate10   # Skate10 fine-tune
     tensorboard --logdir <logdir>        # then open the CUSTOM SCALARS tab
 
 Section 5 needs scripts/motor_probe.py results (written per checkpoint by the
@@ -71,14 +72,73 @@ LAYOUT = {
 }
 
 
+# Skate10 (fine-tune of 10,100): only the curves to watch. "Probe/*" come from
+# scripts/skate10_probe.py watch (xTerra's MuJoCo, the exported final.pt, every
+# 200 iterations); everything else is the training log.
+SKATE10_LAYOUT = {
+    "1. Speed (MuJoCo, exported final.pt, instant command from rest)": {
+        "Forward speed at a 10 m/s command (m/s): 0 kg, 10 kg, 10 kg rough": [
+            "Multiline", [r"Probe/speed_10cmd_0kg$", r"Probe/speed_10cmd_10kg$", r"Probe/speed_10cmd_10kg_rough$"]],
+        "Speed cap the curriculum has unlocked (m/s, limit 10)": ["Multiline", [r"Curriculum/twofold/cap_x$"]],
+        "Full-stick lane: actual speed of robots commanded 10 m/s from rest (training)": [
+            "Multiline", [r"Curriculum/skate10/fullstick_vx$"]],
+    },
+    "2. Falls and knees (want 0)": {
+        "MuJoCo checks: runs that fell (70 deg) / runs with a knee on the ground": [
+            "Multiline", [r"Probe/falls$", r"Probe/knee_contact_runs$"]],
+        "Training: episodes ended by a fall / by a knee contact (per reset)": [
+            "Multiline", [r"Episode_Termination/fell_over$", r"Episode_Termination/knee_contact$"]],
+        "Knee height above ground (m): fleet mean of the lowest front / rear knee; MuJoCo minimum": [
+            "Multiline", [r"Curriculum/skate10/knee_min_front_m$", r"Curriculum/skate10/knee_min_rear_m$",
+                          r"Probe/knee_min_m$"]],
+        "Top-speed fall fraction in training": ["Multiline", [r"Curriculum/twofold/hi_falls$"]],
+    },
+    "3. Turning": {
+        "Turn-rate cap reached (rad/s, stages of 0.1 up to 4)": ["Multiline", [r"Curriculum/twofold/cap_yaw$"]],
+        "Achieved / commanded turn rate (MuJoCo): 2 rad/s standing, 1 rad/s at 3 m/s, 0.5 rad/s at 6 m/s": [
+            "Multiline", [r"Probe/yaw_ratio_0ms_2rad$", r"Probe/yaw_ratio_0ms_m2rad$", r"Probe/yaw_ratio_3ms_1rad$",
+                          r"Probe/yaw_ratio_6ms_05rad$", r"Probe/yaw_ratio_6ms_m05rad$"]],
+        "Same at 6 m/s with 10 kg 7 cm to the side (left / right turn)": [
+            "Multiline", [r"Probe/yaw_ratio_6ms_05rad_side$", r"Probe/yaw_ratio_6ms_m05rad_side$"]],
+        "Worst tilt while turning (deg, fall at 70)": ["Multiline", [r"Probe/turn_tilt_max_deg$"]],
+        "Heading error the actor sees (rad) / sideways drift with a side payload (m per 10 m)": [
+            "Multiline", [r"Curriculum/skate10/heading_err_abs$", r"Probe/drift_side_payload_m10$"]],
+    },
+    "4. Load sharing at speed (share of time on the torque-speed curve, robots > 4.5 m/s)": {
+        "Thighs front / rear (rear should take more)": [
+            "Multiline", [r"Curriculum/skate10/sat_thigh_front$", r"Curriculum/skate10/sat_thigh_rear$"]],
+        "Calves front / rear (should fall)": [
+            "Multiline", [r"Curriculum/skate10/sat_calf_front$", r"Curriculum/skate10/sat_calf_rear$"]],
+    },
+    "5. Predictor (Skate10P): accuracy in training and in xTerra's MuJoCo": {
+        "Velocity error (m/s): training batch / MuJoCo": [
+            "Multiline", [r"Loss/predictor_vel_err_mps$", r"Probe/est_vel_err_mps$"]],
+        "Payload: mass error (kg) and centre-of-mass error (cm), training; side-payload COM error in MuJoCo (cm)": [
+            "Multiline", [r"Loss/predictor_mass_err_kg$", r"Loss/predictor_com_err_cm$",
+                          r"Probe/est_comy_err_cm_side_payload$", r"Probe/est_mass_err_kg$"]],
+        "Wheel contact accuracy / friction error (training)": [
+            "Multiline", [r"Loss/predictor_contact_acc$", r"Loss/predictor_friction_err$"]],
+        "Warm-up active (1 = policy frozen)": ["Multiline", [r"Loss/warmup$"]],
+    },
+    "6. Training health": {
+        "Mean reward": ["Multiline", [r"Train/mean_reward$"]],
+        "Action noise (flat or falling)": ["Multiline", [r"Policy/mean_std$"]],
+        "Mirror loss (falls as the policy becomes left/right symmetric)": ["Multiline", [r"Loss/symmetry$"]],
+        "Estimator loss (velocity + payload, falls as it learns)": ["Multiline", [r"Loss/estimator$"]],
+    },
+}
+
+
 def main() -> int:
-    if len(sys.argv) != 2:
+    args = [a for a in sys.argv[1:] if not a.startswith("--")]
+    if len(args) != 1:
         print(__doc__)
         return 2
-    out = Path(sys.argv[1]) / "_dashboard"
+    layout = SKATE10_LAYOUT if "--skate10" in sys.argv else LAYOUT
+    out = Path(args[0]) / "_dashboard"
     out.mkdir(parents=True, exist_ok=True)
     w = SummaryWriter(str(out))
-    w.add_custom_scalars(LAYOUT)
+    w.add_custom_scalars(layout)
     w.close()
     print(f"[OK] dashboard layout written to {out}; open TensorBoard's CUSTOM SCALARS tab")
     return 0

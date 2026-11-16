@@ -205,3 +205,176 @@ def dhav1w_baseline_e2_runner_cfg() -> RslRlOnPolicyRunnerCfg:
     cfg.max_iterations = 6000
     return cfg
 
+
+
+# --- Skate10: fine-tune of 10,100 with estimator + left/right mirror ----------
+import dataclasses as _dc  # noqa: E402
+from dataclasses import dataclass as _dataclass  # noqa: E402
+
+
+@_dataclass(kw_only=True)
+class _PpoSymmetryEstimatorCfg(RslRlPpoAlgorithmCfg):
+    """mjlab's PPO cfg has neither field; ``asdict`` carries both to the algorithm
+    and rsl_rl injects the env into ``symmetry_cfg`` (kachua's pattern)."""
+
+    symmetry_cfg: dict | None = None
+    estimator_cfg: dict | None = None
+
+
+@_dataclass(kw_only=True)
+class _EstimatorActorCfg(RslRlModelCfg):
+    estimator_hidden_dims: tuple[int, ...] = (256, 128)
+    est_dim: int = 11
+
+
+@_dataclass(kw_only=True)
+class _WideningCriticCfg(RslRlModelCfg):
+    zero_input_cols: tuple[int, ...] = ()
+
+
+def dhav1w_skate10_ppo_runner_cfg() -> RslRlOnPolicyRunnerCfg:
+    """Skate10 (fine-tune of run 14's 10,100).
+
+    * actor: ``EstimatorWindowRNNModel`` = run 14's LSTM(128) over the 6 frames
+      + MLP head 512-256-128, with a velocity+payload estimator (11-d,
+      detached, own Adam via ``EstimatorPPO``) as an extra head input;
+    * critic: ``WideningMLPModel`` (the payload descriptor appended to its
+      input; zero columns on loading 10,100);
+    * left/right mirror data augmentation (``mdp.symmetry.lr_mirror_augment``,
+      Mittal et al. 2024; mirror loss logged, not optimised), which doubles
+      each mini-batch. Entropy / std cap as run 14.
+    """
+    import copy
+
+    cfg = copy.deepcopy(dhav1w_skate_ppo_runner_cfg())
+    cfg.actor = _EstimatorActorCfg(**_dc.asdict(cfg.actor), estimator_hidden_dims=(256, 128), est_dim=11)
+    cfg.actor.class_name = "xterra_loco.mjlab.rl.estimator:EstimatorWindowRNNModel"
+    cfg.actor.rnn_type = "lstm"
+    cfg.actor.rnn_hidden_dim = 128
+    cfg.actor.rnn_num_layers = 1
+    cfg.critic = _WideningCriticCfg(**_dc.asdict(cfg.critic), zero_input_cols=(12, 16, 20, 24))
+    cfg.critic.class_name = "xterra_loco.mjlab.rl.estimator:WideningMLPModel"
+    alg = _dc.asdict(cfg.algorithm)
+    alg["class_name"] = "xterra_loco.mjlab.rl.estimator:EstimatorPPO"
+    alg["estimator_cfg"] = {"target_group": "est_target", "learning_rate": 1.0e-3, "num_epochs": 1, "num_mini_batches": 4}
+    alg["symmetry_cfg"] = {
+        "data_augmentation_func": "xterra_loco.mjlab.tasks.velocity.mdp.symmetry:lr_mirror_augment",
+        "use_data_augmentation": True,
+        "use_mirror_loss": False,
+        "mirror_loss_coeff": 0.0,
+    }
+    cfg.algorithm = _PpoSymmetryEstimatorCfg(**alg)
+    cfg.experiment_name = "mjlab/dhav1w/highspeed"
+    return cfg
+
+
+@_dataclass(kw_only=True)
+class _PpoSymmetryPredictorCfg(RslRlPpoAlgorithmCfg):
+    symmetry_cfg: dict | None = None
+    predictor_cfg: dict | None = None
+
+
+@_dataclass(kw_only=True)
+class _PredictorActorCfg(RslRlModelCfg):
+    frames: int = 50
+    lstm_frames: int = 6
+    predictor_channels: int = 64
+    predictor_hidden: tuple[int, ...] = (256, 128)
+    predictor_features: int = 0
+
+
+def dhav1w_skate10p_ppo_runner_cfg(pc=None) -> RslRlOnPolicyRunnerCfg:
+    """Skate10P: run 14's LSTM over the newest 6 frames + a 50-frame CNN predictor
+    (``rl/predictor.py``), ``PredictorPPO`` (supervised predictor, optional
+    frozen-policy warm-up), widening critic, left/right mirror augmentation."""
+    import copy
+
+    from .twofold_curriculum_cfg import PREDICTOR10
+
+    pc = pc or PREDICTOR10
+    cfg = copy.deepcopy(dhav1w_skate10_ppo_runner_cfg())
+    base = {k: v for k, v in _dc.asdict(cfg.actor).items() if k not in ("estimator_hidden_dims", "est_dim")}
+    cfg.actor = _PredictorActorCfg(**base, frames=pc.history_frames, lstm_frames=pc.lstm_frames,
+                                   predictor_channels=pc.predictor_channels,
+                                   predictor_hidden=tuple(pc.predictor_hidden),
+                                   predictor_features=pc.predictor_features)
+    cfg.actor.class_name = "xterra_loco.mjlab.rl.predictor:PredictorWindowRNNModel"
+    alg = _dc.asdict(cfg.algorithm)
+    alg.pop("estimator_cfg", None)
+    alg["class_name"] = "xterra_loco.mjlab.rl.predictor:PredictorPPO"
+    alg["predictor_cfg"] = {"target_group": "est_target", "learning_rate": pc.predictor_lr, "num_epochs": 2,
+                            "num_mini_batches": 4, "warmup_iters": pc.warmup_iters,
+                            "friction_weight": pc.friction_weight}
+    cfg.algorithm = _PpoSymmetryPredictorCfg(**alg)
+    return cfg
+
+
+def dhav1w_skate10p_scratch_ppo_runner_cfg() -> RslRlOnPolicyRunnerCfg:
+    """Fresh start: Skate10P's runner with no warm-up (the trained predictor is
+    plugged in with XTERRA_PREDICTOR_INIT) and more exploration."""
+    from .twofold_curriculum_cfg import FRESH_START
+
+    cfg = dhav1w_skate10p_ppo_runner_cfg()
+    cfg.algorithm.entropy_coef = FRESH_START.entropy_coef
+    cfg.algorithm.predictor_cfg = {**cfg.algorithm.predictor_cfg, "warmup_iters": 0}
+
+@_dataclass(kw_only=True)
+class _PpoSymmetryCgCfg(RslRlPpoAlgorithmCfg):
+    symmetry_cfg: dict | None = None
+    predictor_cfg: dict | None = None
+    cg_cfg: dict | None = None
+
+
+@_dataclass(kw_only=True)
+class _CgActorCfg(_PredictorActorCfg):
+    p2_channels: tuple[int, ...] = (96, 96, 64)
+    p2_hidden: tuple[int, ...] = (256, 128)
+    hip_clip: float = 0.419
+
+
+def dhav1w_cg_ppo_runner_cfg(cc=None) -> RslRlOnPolicyRunnerCfg:
+    """CG task (CG_IMPLEMENTATION_PLAN.md): Skate10P actor + physics wrapper + P2 (``rl/cg_model.py``),
+    ``CgPPO`` (staged: P2 warm-up, critic warm-up, fine-tune), widening critic (no donor columns
+    zeroed: 11,400 already trained on the heading slots), mirror augmentation."""
+    import copy
+
+    from .twofold_curriculum_cfg import CG
+
+    cc = cc or CG
+    cfg = copy.deepcopy(dhav1w_skate10p_ppo_runner_cfg())
+    cfg.actor = _CgActorCfg(**_dc.asdict(cfg.actor), p2_channels=tuple(cc.p2_channels),
+                            p2_hidden=tuple(cc.p2_hidden), hip_clip=cc.hip_clip_rad)
+    cfg.actor.class_name = "xterra_loco.mjlab.rl.cg_model:CgPredictorWindowRNNModel"
+    cfg.critic.zero_input_cols = ()
+    alg = _dc.asdict(cfg.algorithm)
+    alg["class_name"] = "xterra_loco.mjlab.rl.cg_model:CgPPO"
+    alg["predictor_cfg"] = {**(alg.get("predictor_cfg") or {}), "warmup_iters": 0}
+    alg["cg_cfg"] = {
+        "target_group": "cg_target", "learning_rate": cc.p2_lr, "num_epochs": cc.p2_epochs,
+        "num_mini_batches": cc.p2_mini_batches, "mu_weight": cc.p2_mu_weight,
+        "p2_min_iters": cc.p2_min_iters, "p2_max_iters": cc.p2_max_iters, "p2_streak": cc.p2_streak,
+        "critic_iters": cc.critic_iters,
+        "gates": {"vel_mps": cc.gate_vel_mps, "vel_fast_mps": cc.gate_vel_fast_mps, "h_cm": cc.gate_h_cm,
+                  "cg_xy_cm": cc.gate_cg_xy_cm, "mass_kg": cc.gate_mass_kg, "contact_acc": cc.gate_contact_acc,
+                  "fn_frac": cc.gate_fn_frac, "mu": cc.gate_mu},
+    }
+    cfg.algorithm = _PpoSymmetryCgCfg(**alg)
+    cfg.experiment_name = "cg"
+    return cfg
+
+
+def dhav1w_cg_scratch_ppo_runner_cfg() -> RslRlOnPolicyRunnerCfg:
+    """CG from scratch: the CG runner with FreshStartCfg exploration, starting directly in the
+    joint-training stage (a frozen-policy warm-up means nothing for an untrained policy; P1 and P2
+    train alongside the actor from iteration 0 with their own supervised losses and optimizers)."""
+    from .twofold_curriculum_cfg import FRESH_START
+
+    cfg = dhav1w_cg_ppo_runner_cfg()
+    cfg.algorithm.entropy_coef = FRESH_START.entropy_coef
+    cfg.algorithm.cg_cfg = {**cfg.algorithm.cg_cfg, "start_phase": 2}
+    from .twofold_curriculum_cfg import CG
+
+    if CG.desired_kl is not None:
+        cfg.algorithm.desired_kl = CG.desired_kl
+    cfg.experiment_name = "mjlab/cg"
+    return cfg
