@@ -844,6 +844,8 @@ def apply_cg(cfg: ManagerBasedRlEnvCfg, cc, play: bool = False) -> None:
         scale = (1.0 - cc.flat_terrain_share) / rest
         for k, v in tg.sub_terrains.items():
             v.proportion = cc.flat_terrain_share if k == "flat" else v.proportion * scale
+    if tg is not None and getattr(cc, "obstacle_height_range", None) is not None and "obstacles" in tg.sub_terrains:
+        tg.sub_terrains["obstacles"].obstacle_height_range = tuple(cc.obstacle_height_range)
     tl = cfg.curriculum.get("terrain_levels") if hasattr(cfg.curriculum, "get") else None
     if tl is not None and cc.terrain_max_row is not None:
         tl.params = {**(tl.params or {}), "max_row": cc.terrain_max_row}
@@ -854,6 +856,8 @@ def apply_cg(cfg: ManagerBasedRlEnvCfg, cc, play: bool = False) -> None:
         tw.fullstick_frac = cc.lane_fullstick_frac
     if tw is not None and cc.x_up_rel is not None:
         tw.x_up_rel = cc.x_up_rel
+    if tw is not None and getattr(cc, "yaw_lat_accel_train", None) is not None:
+        tw.yaw_lat_accel = cc.yaw_lat_accel_train
     R["tip_margin_lateral"] = RewardTermCfg(func=cgt.tip_margin_lateral, weight=cc.w_tip_lateral)
     R["tip_margin_longitudinal"] = RewardTermCfg(func=cgt.tip_margin_longitudinal, weight=cc.w_tip_longitudinal)
     R["load_transfer"] = RewardTermCfg(func=cgt.load_transfer, weight=cc.w_load_transfer)

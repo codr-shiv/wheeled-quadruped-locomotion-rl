@@ -1,6 +1,6 @@
 seed: 42
 num_steps_per_env: 24
-max_iterations: 16500
+max_iterations: 15800
 obs_groups:
   actor: !!python/tuple
   - actor
@@ -13,8 +13,8 @@ logger: tensorboard
 wandb_project: mjlab
 wandb_tags: !!python/tuple []
 resume: true
-load_run: 2026-11-15_16-04-40_cg_scratch
-load_checkpoint: model_3500.pt
+load_run: 2026-11-15_17-50-11_cg_scratch
+load_checkpoint: model_4200.pt
 clip_actions: 100.0
 upload_model: true
 class_name: OnPolicyRunner

@@ -1820,6 +1820,7 @@ This section records the whole CG ("centre of gravity") run on the `privileged_p
 | 4,800 | Goal checks swung 5.07 → 3.93 → 4.35 m/s | 40 % flat terrain (was 25 %), PPO KL target 0.005, goal checks every 200 iterations; restarted from 4,400 |
 | 6,000 | Plateau at 4.7–4.95 m/s | Skate-practice lane raised to 4.5–6.5 m/s (it had been below the robot's own top speed), full-stick lane 5 % → 10 %. **Did not help** |
 | 11,200 | No checkpoint had beaten 4,400 in 6,600 iterations | Stride-length fix (20.4); restarted from 4,400 |
+| 4,400 → 11,000 | With 10 kg, 4,400 fell on 10 cm curbs and box fields; training obstacles capped at ~6 cm; turns at speed limited to 3 m/s² | Obstacles 4–14 cm, training turn limit 4 m/s²; restarted from 11,000 (20.7) |
 
 Other lessons from this run:
 - Every resume resets terrain to level 0, which gives a false early speed peak. Judge a resume only once terrain has climbed back.
@@ -1871,10 +1872,50 @@ The CG models are fine under their real training noise. They do collapse outrigh
 cd /home/robotics/xterra_ultimate_test && python scripts/Terrain.py <path/to/final.pt> --gamma 1.0
 ```
 
-### 20.6 Rules this run taught us
+### 20.6 The submission: iteration 4,400 with safe clamps (2026-11-16)
+
+`submission/` holds iteration 4,400 (`2026-11-15_22-42-58_cg_scratch/model_4400.pt`), the fastest checkpoint by the goal checks (5.07 m/s at 0 kg, 4.68–4.84 at 10 kg). Export:
+
+```bash
+python scripts/export_cg.py <run>/model_4400.pt --out submission --vx-min -3 --vx-max 6.5 --vy-max 0.5 --wz-max 2.0 --ax 3.0 --ax-down 3.0
+```
+
+| `final.pt` wrapper | Setting | Why |
+|---|---|---|
+| Forward clamp | −3.0 … +6.5 m/s | Requested range. Reverse was trained to −2; −3 was tested with 10 kg (−3.02 m/s, no fall) |
+| Forward rise / fall | 3 / 3 m/s² | 95 % of falls in the head-on sweep came from stopping; 3 m/s² stops gave about 0 falls. A stop from 6.5 m/s takes 2.2 s |
+| Lateral clamp | ±0.5 m/s | The trained range |
+| Turn-rate clamp | `min(2.0, max(0.3, 3.0 / |vx|))` | 2 rad/s spot turn tested; 3 m/s² lateral is below the 4.0 m/s² static tipping limit with 10 kg at the corner |
+| Heading hold | heading error into the wheel slots, gain 2.0, ±0.5 rad | As trained |
+
+MuJoCo results are in `submission/MODEL_CARD.md`. All pass, including hard stops with a 10 kg corner payload at fall limits of 3, 4 and 6 m/s². One weakness was found:
+
+| 10 kg at the (+7, ±7, +14) cm corner; full-width 10 cm curbs and a dense box field; commands 3 and 6 m/s | Falls | Top speed 0 / 10 kg |
+|---|---|---|
+| 4,400 | 3 of 6 valid runs | 5.07 / 4.84 |
+| 9,600 | 1 of 8 | 4.90 / 4.75 |
+| 11,000 | 0 of 8 | 4.97 / 4.44 |
+
+4,400 is the fastest but the least robust over obstacles with payload. The later checkpoints trained longer on rough terrain.
+
+### 20.7 Obstacles and turning fix (restart from 11,000 at 2026-11-16 21:18)
+
+- **Why obstacles:** obstacle height scales with the terrain row (2–10 cm over rows 0–19). The row-10 ceiling added at 5,000 therefore capped training obstacles at about 6 cm, while the problem statement scores about 10 cm. `CgCfg.obstacle_height_range` = 4–14 cm raises only the obstacle column: about 9–10 cm at row 10, while rough ground and slopes stay as they were.
+- **Why turning:** the command generator caps turns at `yaw_lat_accel / |vx|` (3 m/s²: 0.46 rad/s at 6.5 m/s). `CgCfg.yaw_lat_accel_train` = 4 m/s² in training only. The lean and tip-margin terms guard against rollover. The deploy clamp stays at 3 m/s² until MuJoCo checks with payload show the faster turns are safe.
+- **Why 11,000:** it was the most robust checkpoint (0 of 8 falls above) and as fast as 4,400 with no payload. The stride fix of 20.4 stays on.
+- Launch: `RESUME=1 LOAD_RUN=2026-11-16_05-31-08_cg_scratch LOAD_CKPT=model_11000.pt ./train_model.sh` (run folder `2026-11-16_21-18-51_cg_scratch`, to 20,000).
+- The best-model score (20.4) still uses flat speed only. Check obstacle robustness by hand before submitting a new best:
+
+```bash
+python scripts/live_mujoco_dr.py --model <final.pt> --terrain steps --no-endless-obstacles --payload-kg 10 --payload-offset 0.07 0.07 0.14 --no-auto-dr --dr ps --cmd-stages 3:25
+```
+
+### 20.8 Rules this run taught us
 
 - Before trusting a live tester, compare it with the plain `sim2sim` driver with no randomisation. If they disagree, switch randomisation components off one at a time.
 - Read noise and scale order from the training library, not from the field names in `deploy.yaml`.
 - Choose the best model by MuJoCo goal checks, not by the runner's `best/` folder. That folder picked 9,200, which scored only 3.23 m/s.
 - Restart from the best checkpoint, not the latest, when a change does not help.
 - Check that a test loaded the model you meant: the first log lines print its path and history length.
+- Test obstacles **with** the 10 kg corner payload. Without payload every checkpoint crossed the 10 cm curbs; with it the fastest one fell.
+- A terrain ceiling also caps obstacle height. Check what a row limit does to every sub-terrain, not only to the one you are worried about.

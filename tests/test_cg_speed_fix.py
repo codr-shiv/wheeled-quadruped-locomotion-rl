@@ -149,6 +149,14 @@ class ConfigWiringTest(unittest.TestCase):
         self.assertEqual(R["lin_vel_z"].params["relax"], 0.6)
         self.assertEqual(R["lin_vel_z"].params["max_vel"], 1.0)
         self.assertIs(cfg.curriculum["twofold"].func, cgt.twofold_curriculum_staged)
+        tg = cfg.scene.terrain.terrain_generator
+        self.assertEqual(tuple(tg.sub_terrains["obstacles"].obstacle_height_range), (0.04, 0.14))
+        self.assertEqual(cfg.commands["twist"].twofold.yaw_lat_accel, 4.0)
+
+    def test_deploy_turn_clamp_unchanged(self):
+        from xterra_loco.mjlab.tasks.velocity.config.dhav1w.twofold_curriculum_cfg import TWOFOLD_CURRICULUM
+
+        self.assertEqual(TWOFOLD_CURRICULUM.yaw_lat_accel, 3.0)  # export_cg.py reads this for wz_clip
 
 
 if __name__ == "__main__":

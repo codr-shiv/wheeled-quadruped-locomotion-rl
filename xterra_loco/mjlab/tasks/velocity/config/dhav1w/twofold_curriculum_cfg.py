@@ -762,6 +762,16 @@ class CgCfg:
     lin_vel_z_fast_relax: float | None = 0.6         # lin_vel_z x 0.4 above 5.5 m/s command (ramp 4.0-5.5)
     lin_vel_z_fast_ramp: tuple[float, float] = (4.0, 5.5)
     cap_ceiling_margin: float = 0.5                  # ceiling = best of last 3 goal checks + margin
+    # ---- obstacles and turning (fix at 11,000, resumed from 11,000) ----
+    # With 10 kg at the (+7, +-7, +14) cm corner, 4,400 fell on 10 cm curbs / a dense box field in 3 of 6
+    # MuJoCo runs, 9,600 in 1 of 8, 11,000 in 0 of 8. Obstacle height scales with the terrain row
+    # (2-10 cm over rows 0-19), so the row-10 ceiling (fix at 5,000) capped training at ~6 cm while the
+    # problem statement scores ~10 cm. Raise only the obstacle column: 4-14 cm -> ~9-10 cm at row 10.
+    obstacle_height_range: tuple[float, float] | None = (0.04, 0.14)
+    # Turn commands are capped at yaw_lat_accel / |vx| (3 m/s^2: 0.46 rad/s at 6.5 m/s). Train at
+    # 4 m/s^2 (lean + tip-margin terms guard the rollover); the deploy clamp stays at 3 until MuJoCo
+    # checks with payload show the faster turns are safe.
+    yaw_lat_accel_train: float | None = 4.0
     w_tip_lateral: float = -3.0       # N3
     w_tip_longitudinal: float = -1.5  # N4
     w_load_transfer: float = -1.0     # N5
