@@ -1976,6 +1976,16 @@ After 20.8b the cap rose once (5.45 → 5.65) and froze again once terrain passe
 
 **Fix:** `TwoFoldCurriculumCfg.gate_track_terrains` (new, default `None` = unchanged), set by `CgCfg.gate_track_terrains = ("flat",)`. The tracking errors that decide expansion now come from the flat column only. The fall rate still counts flat, rough and slopes, and the MuJoCo ceiling (best goal speed + 0.5 m/s) still bounds the cap. Code: `_gate_track_mask` in `mdp/twofold_curriculum.py`; test `GateTrackMaskTest`. Restarted from 11,600 (`2026-11-17_01-20-23` copy, the best by score) as `2026-11-17_03-27-08_cg_scratch`.
 
+### 20.8d Gate threshold 17 % → 20 % (3rd fix at 12,200, restart from 11,600 on 2026-11-17 05:21)
+
+With flat-only tracking (20.8c) the cap rose 5.65 → 5.85, then stalled again once terrain passed level 9. Goal checks: 11,800 5.53 / 5.01, 12,000 5.63 / 5.10, 12,200 5.43 / 5.08. Even on flat ground the training robots carry up to 12 kg, wheel μ down to 0.15 and pushes, so the top-band error settled at 17.5–18 % against the 17 % threshold. `CgCfg.x_up_rel` = 0.20. An older run (10b) showed 0.20 can let the cap race ahead of the robot; here the MuJoCo ceiling (best goal speed + 0.5 m/s, now 6.75) bounds it.
+
+**Check noise:** three copies of 11,600 (the original and two re-saves one update after a resume) scored 6.20, 6.17 and 5.71 m/s at 0 kg, and 5.06–5.12 at 10 kg. Judge the no-payload number over several checks. The 10 kg number is the steadier one.
+
+**Obstacles:** on 10 cm curbs with 10 kg at the corner, 11,600 and 12,200 both fell in 2 of 5 runs at 6 m/s (seeds 31 and 34) and in no run at 3 m/s. Neither is ready to replace the 11,000 submission.
+
+Run folder `2026-11-17_05-21-17_cg_scratch`.
+
 ### 20.9 Rules this run taught us
 
 - Before trusting a live tester, compare it with the plain `sim2sim` driver with no randomisation. If they disagree, switch randomisation components off one at a time.

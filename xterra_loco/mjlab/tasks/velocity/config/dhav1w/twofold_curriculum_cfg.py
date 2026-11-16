@@ -728,7 +728,11 @@ class CgCfg:
     w_stance_leg_push: float | None = 0.6    # was 0.3
     w_stride_air_time: float | None = 0.4    # was 0.25
     # Forward gate: top-band error 0.158 of target at cap 4.4 (bar 0.14) -> the cap stalled
-    x_up_rel: float | None = 0.17
+    # Fix at 12,200 (3rd): with flat-only tracking the cap rose 5.65 -> 5.85 and stalled again with the
+    # flat-column error at 17.5-18 % under full randomisation (12 kg, mu 0.15, pushes), terrain 9+.
+    # 0.20 lets it move; run 10b showed 0.20 can race ahead, but the MuJoCo ceiling (cap_ceiling.txt:
+    # best goal speed + 0.5 m/s) now bounds it.
+    x_up_rel: float | None = 0.20
     # ---- terrain ceiling (fix at 5,000) ----
     # Terrain level rose 0.8 -> 13 between 3,500 and 4,500 (rows 0-19). MuJoCo top speed peaked at 4,200
     # (terrain ~10: 4.84 m/s, 4.74 with 10 kg) and fell to 4.36 / 3.33 at 5,000 (terrain ~13). Hold every
