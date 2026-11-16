@@ -1898,6 +1898,19 @@ MuJoCo results are in `submission/MODEL_CARD.md`. All pass, including hard stops
 
 4,400 is the fastest but the least robust over obstacles with payload. The later checkpoints trained longer on rough terrain.
 
+**Update (2026-11-16 21:50): the submission is now iteration 11,000** (`2026-11-16_05-31-08_cg_scratch/model_11000.pt`), with the same clamps and the same export command (`model_11000.pt`). It is about as fast with no payload (4.97 vs 5.07 m/s goal check) and did not fall in any of 12 obstacle runs with a 10 kg corner payload. Its MuJoCo safety matrix (hard stops, −3 m/s reverse, turns at speed, 4 rad/s spot command, lateral, curbs and box field at 3 and 6 m/s) is in `submission/MODEL_CARD.md`. Lateral tracking is also better: 0.40 m/s of the 0.5 m/s clamp with 10 kg, against 0.09 for 4,400. `models/cg_best/` still holds 4,400, the best by the flat-speed score.
+
+To make `main` exactly this branch while keeping both histories (as was done for this submission):
+
+```bash
+git checkout main && git pull origin main
+git merge --no-ff --no-commit privileged_predictor
+git read-tree -u --reset privileged_predictor
+git commit -m "Merge privileged_predictor into main (branch content wins)"
+git diff --stat privileged_predictor main     # must print nothing
+git push origin main
+```
+
 ### 20.7 Obstacles and turning fix (restart from 11,000 at 2026-11-16 21:18)
 
 - **Why obstacles:** obstacle height scales with the terrain row (2–10 cm over rows 0–19). The row-10 ceiling added at 5,000 therefore capped training obstacles at about 6 cm, while the problem statement scores about 10 cm. `CgCfg.obstacle_height_range` = 4–14 cm raises only the obstacle column: about 9–10 cm at row 10, while rough ground and slopes stay as they were.

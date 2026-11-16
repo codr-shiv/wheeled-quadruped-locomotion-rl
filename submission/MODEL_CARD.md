@@ -1,10 +1,12 @@
-# Model card: DHAV-Hy high-speed locomotion (CG policy, iteration 4,400)
+# Model card: DHAV-Hy high-speed locomotion (CG policy, iteration 11,000)
 
 A velocity-tracking policy for the DHAV-Hy wheeled quadruped. It drives on the wheels and adds leg
 strokes above the wheels' rolling limit (about 3.44 m/s). It handles forward, backward, sideways and
-turning commands. Iteration 4,400 of the from-scratch run `cg_scratch`
-(`2026-11-15_22-42-58_cg_scratch/model_4400.pt`), trained under the problem-statement randomisation.
-It has the highest flat top speed of every checkpoint tested (MuJoCo goal checks up to 11,200).
+turning commands. Iteration 11,000 of the from-scratch run `cg_scratch`
+(`2026-11-16_05-31-08_cg_scratch/model_11000.pt`), trained under the problem-statement randomisation.
+Chosen for robustness: with a 10 kg corner payload on 10 cm curbs and dense box fields it never fell
+(0 of 12 runs), while the fastest checkpoint, 4,400, fell in 3 of 6. Its flat top speed is within
+0.1 m/s of 4,400's.
 
 ## Overview
 
@@ -59,48 +61,52 @@ command shaper and heading hold:
 | Turn-rate clamp | `min(2.0, max(0.3, 3.0 / |vx|))` rad/s: 2.0 rad/s standing, 0.46 rad/s at 6.5 m/s (3 m/s² lateral) |
 | Heading hold | integrated gyro vs integrated yaw command; the error (±0.5 rad) is written into the wheel slots of `joint_pos`, gain 2.0 |
 
-The speed curriculum reached a 5.4 m/s cap and −2 m/s reverse. For commands up to the 6.5 m/s clamp
-it holds its own top speed (about 5.1 m/s) and does not fall; reverse at the −3 m/s clamp was tested
+The speed curriculum reached a 6.0 m/s cap and −2 m/s reverse. For commands up to the 6.5 m/s clamp
+it holds its own top speed (about 5.0 m/s) and does not fall; reverse at the −3 m/s clamp was tested
 (below). `deploy.yaml` must sit next to `final.pt`. Its
 `twist_command` block lists the training range; `stateful_wrapper` lists the clamps above.
 **`final_weights.pt`** is the raw checkpoint (actor, critic, P2).
 
 ## Results (MuJoCo, the `final.pt` in this folder, sensor noise as in training)
 
+Live tester (`scripts/live_mujoco_dr.py`) with PS randomisation (motor gains, friction, delay, encoder
+bias, sensor noise); 10 kg payloads at +14 cm, "corner" = (±7, ±7, +14) cm.
+
 | Scenario | Fell | Result |
 |---|---|---|
-| Flat, 7 m/s command, no payload, 30 s | no | 5.08 m/s mean, 152 m, 1.4 m sideways drift |
-| Flat, 7 m/s command, PS randomisation (gains, friction, delay, noise) | no | 5.21 m/s |
-| Same, extreme randomisation | no | 5.26 m/s |
-| Same, 10 kg payload | no | 4.90 m/s |
-| Hard stop from a 10 m/s command (clamped 6.5), 10 kg at (+7, +7, +14) cm, 3 seeds | no | 0 falls (also 0 at 4 and 6 m/s² fall limits) |
-| Backward, −5 m/s command, 10 kg | no | −3.02 m/s (clamped to −3) |
-| 10 m/s with 2 rad/s turn, 10 kg | no | 0.49 rad/s at 4.3 m/s (turn clamp 3 / |vx|) |
-| Spin on the spot, 4 rad/s command, 10 kg | no | 2.00 rad/s (clamped to 2) |
-| Lateral 1 m/s command, 10 kg | no | clamped to 0.5; reaches only about 0.09 m/s |
-| Dense 10 cm box field (20–40 m), 7 m/s, no payload | no | 4.4 m/s in the field, 5.2 m/s after it |
-| Same field, 10 kg at (+7, +7, +14) cm | no | 4.1–4.9 m/s |
+| Flat, 10 m/s command (clamped 6.5), no payload, 106 s | no | 4.69 m/s mean, 491 m |
+| Flat, 10 m/s command, 10 kg centred | no | 5.41 m/s mean (other randomisation draw) |
+| Hard stop from a 10 m/s command, 10 kg corner, 3 seeds | no | 0 falls |
+| Full-width 10 cm curbs, 10 kg corner, 3 m/s | no | 2.24 m/s |
+| Full-width 10 cm curbs, 10 kg corner, 6 m/s | no | 4.11 m/s |
+| Dense box field up to 10 cm, 10 kg corner, 3 m/s | no | 2.39 m/s |
+| Dense box field up to 10 cm, 10 kg corner, 6 m/s | no | 5.20 m/s |
+| Backward, −5 m/s command, 10 kg (sim2sim) | no | −3.01 m/s (clamped to −3) |
+| 10 m/s with 2 rad/s turn, 10 kg (sim2sim) | no | 0.47 rad/s at 4.7 m/s (turn clamp 3 / |vx|) |
+| Spin on the spot, 4 rad/s command, 10 kg (sim2sim) | no | 2.00 rad/s (clamped to 2) |
+| Lateral 1 m/s command, 10 kg (sim2sim) | no | clamped to 0.5; reaches 0.40 m/s |
 
-**Goal checks** (MuJoCo, 10 m/s command, flat): 0 kg 5.07 m/s, 10 kg 4.68–4.84 m/s, 0 falls, turning
-ratio 1.00 (spot 2 rad/s and 0.5 rad/s at 5 m/s), 250 N push survived.
+Earlier obstacle comparison (10 kg corner, 10 cm curbs and box field, 3 and 6 m/s, 8 runs each):
+11,000 0 falls, 9,600 1, 4,400 3 of 6 valid runs.
+
+**Goal checks** (MuJoCo, 10 m/s command, flat, plain driver): 0 kg 4.97 m/s (peak 5.13), 10 kg
+4.44 m/s, 0 falls, turning ratio 1.00 (spot 2 rad/s) and 1.00 (0.5 rad/s at 5 m/s), 250 N push
+survived.
 
 ## Limitations
 
-- **Top speed is about 5.1 m/s** despite the 6.5 m/s clamp; the goal is 6.8 m/s.
-- **Obstacles with a heavy payload:** with 10 kg (up to the +7, ±7, +14 cm corner) on full-width 10 cm
-  curbs or a dense box field, it fell in 3 of 6 valid runs (at 3 and 6 m/s commands). Later checkpoints of
-  the same run (9,600: 1 of 8; 11,000: 0 of 8) are more robust here and only slightly slower (4.90 /
-  4.97 m/s at 0 kg, 4.75 / 4.44 at 10 kg).
-- **Lateral tracking is weak:** it reaches only about 0.1–0.4 m/s of a lateral command.
+- **Top speed is about 5.0 m/s** despite the 6.5 m/s clamp; the goal is 6.8 m/s. Training continues.
+- **Slightly slower with 10 kg** in the plain goal check (4.44 m/s) than iteration 4,400 (4.84).
 - **Turn rate at speed** is limited by the clamp to 3 m/s² lateral acceleration (0.46 rad/s at 6.5 m/s).
+- **A stop from full speed takes about 2.2 s** (3 m/s² command fall rate, chosen for safety).
 
 ## Provenance
 
-- **Run folder:** `logs/him_rsl_rl/mjlab/cg/highspeed/2026-11-15_22-42-58_cg_scratch/` on branch
-  `privileged_predictor`. `deploy.yaml` comes from `params/deploy_model_4400.yaml`.
+- **Run folder:** `logs/him_rsl_rl/mjlab/cg/highspeed/2026-11-16_05-31-08_cg_scratch/` on branch
+  `privileged_predictor`. `deploy.yaml` comes from `params/deploy_model_11000.yaml`.
 - **Export:**
 
   ```
-  python scripts/export_cg.py <run>/model_4400.pt --out submission --vx-min -3 --vx-max 6.5 --vy-max 0.5 \
+  python scripts/export_cg.py <run>/model_11000.pt --out submission --vx-min -3 --vx-max 6.5 --vy-max 0.5 \
       --wz-max 2.0 --ax 3.0 --ax-down 3.0
   ```
