@@ -164,6 +164,30 @@ class ConfigWiringTest(unittest.TestCase):
         # the speed gate must see every terrain row the terrain curriculum can reach
         tl = cfg.curriculum["terrain_levels"].params["max_row"]
         self.assertGreaterEqual(cfg.commands["twist"].twofold.gate_max_terrain_row, tl)
+        self.assertEqual(tuple(cfg.commands["twist"].twofold.gate_track_terrains), ("flat",))
+
+
+class GateTrackMaskTest(unittest.TestCase):
+    def _env(self, terrain_types, levels):
+        sub = {"flat": 0, "random_rough": 1, "obstacles": 2}
+        gen = types.SimpleNamespace(sub_terrains=sub)
+        terrain = types.SimpleNamespace(cfg=types.SimpleNamespace(terrain_generator=gen),
+                                        terrain_levels=torch.tensor(levels),
+                                        terrain_types=torch.tensor(terrain_types))
+        return types.SimpleNamespace(scene=types.SimpleNamespace(terrain=terrain), device="cpu")
+
+    def test_tracking_flat_only_falls_broad(self):
+        from xterra_loco.mjlab.tasks.velocity.mdp import twofold_curriculum as tc
+
+        env = self._env([0, 1, 2, 0], [10, 10, 10, 11])
+        tf = types.SimpleNamespace(gate_max_terrain_row=10, gate_exclude_terrains=("obstacles",),
+                                   gate_track_terrains=("flat",))
+        ids = torch.arange(4)
+        base = tc._gate_terrain_mask(env, ids, tf)
+        self.assertEqual(base.tolist(), [True, True, False, False])          # rough counts for falls
+        self.assertEqual(tc._gate_track_mask(env, ids, tf, base).tolist(), [True, False, False, False])
+        tf.gate_track_terrains = None                                         # default: unchanged
+        self.assertEqual(tc._gate_track_mask(env, ids, tf, base).tolist(), base.tolist())
 
     def test_deploy_turn_clamp_unchanged(self):
         from xterra_loco.mjlab.tasks.velocity.config.dhav1w.twofold_curriculum_cfg import TWOFOLD_CURRICULUM

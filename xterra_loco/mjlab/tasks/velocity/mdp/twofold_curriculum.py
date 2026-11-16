@@ -165,6 +165,21 @@ def _gate_terrain_mask(env, env_ids: torch.Tensor, tf) -> torch.Tensor:
     return ok
 
 
+def _gate_track_mask(env, env_ids: torch.Tensor, tf, base: torch.Tensor) -> torch.Tensor:
+    """``base`` narrowed to ``tf.gate_track_terrains`` (if set): envs whose tracking errors count."""
+    keep_names = getattr(tf, "gate_track_terrains", None)
+    terrain = env.scene.terrain
+    gen = None if terrain is None else terrain.cfg.terrain_generator
+    if not keep_names or gen is None or terrain.terrain_types is None:
+        return base
+    names = list(gen.sub_terrains.keys())
+    keep = torch.zeros_like(base)
+    for name in keep_names:
+        if name in names:
+            keep |= terrain.terrain_types[env_ids] == names.index(name)
+    return base & keep
+
+
 def _apply(env, term, st: dict, tf, friction_phased: bool) -> None:
     r = term.cfg.ranges
     cap_x = st["cap_x"]
@@ -222,11 +237,13 @@ def twofold_command_curriculum(
     if env.common_step_counter > 0 and env_ids.numel() > 0:
         mask = _gate_terrain_mask(env, env_ids, tf)
         ids = env_ids[mask]
-        if ids.numel() > 0:
-            g = term.gate
+        tids = env_ids[_gate_track_mask(env, env_ids, tf, mask)]
+        g = term.gate
+        if tids.numel() > 0:
             sums = st["sums"]
             for k in GATE_KEYS:
-                sums[k] += float(g[k][ids].sum())
+                sums[k] += float(g[k][tids].sum())
+        if ids.numel() > 0:
             had_hi = g["hi_cnt"][ids] > 0
             fell = env.termination_manager.terminated[ids]
             st["eps_hi"] += float(had_hi.sum())

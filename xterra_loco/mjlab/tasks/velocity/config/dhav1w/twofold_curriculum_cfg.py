@@ -89,6 +89,9 @@ class TwoFoldCurriculumCfg:
     # Gate evidence only from easier ground (as the grid branch does).
     gate_max_terrain_row: int = 9
     gate_exclude_terrains: tuple[str, ...] = ("drop", "obstacles")
+    # Optional: judge the speed-tracking evidence (hi/lo/y/yaw errors, standing) only on these
+    # sub-terrains, while the fall rate still uses every env the mask above admits. None = same mask.
+    gate_track_terrains: tuple[str, ...] | None = None
 
     # ---- lateral / yaw gates ---------------------------------------------------
     y_up_rel: float = 0.30
@@ -779,6 +782,13 @@ class CgCfg:
     # 11,200 on although the robot ran 6.2 m/s (goal check at 7.0). With commands held at <= 5.45 the
     # top speed slid 6.20 -> 5.55 -> 5.53 -> 5.46. Count every row up to the ceiling.
     gate_max_terrain_row: int | None = 10
+    # ---- speed gate judges tracking on flat ground (fix at 12,200, 2nd; resumed from 11,600) ----
+    # With every row counted, cap_x rose once (5.45 -> 5.65) and froze again once terrain passed ~5:
+    # tracking was averaged over rough ground and slopes under 12 kg payloads, pushes and mu down to
+    # 0.15, so the top-band error stayed ~1.0-1.2 m/s at a 5.2 target (~20 %, threshold 17 %). Flat top
+    # speed again converged to the cap (5.68, 5.44, 5.63). Judge tracking on the flat column only; the
+    # fall rate still counts flat, rough and slopes, and the MuJoCo ceiling (best + 0.5) bounds the cap.
+    gate_track_terrains: tuple[str, ...] | None = ("flat",)
     w_tip_lateral: float = -3.0       # N3
     w_tip_longitudinal: float = -1.5  # N4
     w_load_transfer: float = -1.0     # N5

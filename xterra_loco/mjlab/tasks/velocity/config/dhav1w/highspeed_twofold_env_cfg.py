@@ -860,6 +860,8 @@ def apply_cg(cfg: ManagerBasedRlEnvCfg, cc, play: bool = False) -> None:
         tw.yaw_lat_accel = cc.yaw_lat_accel_train
     if tw is not None and getattr(cc, "gate_max_terrain_row", None) is not None:
         tw.gate_max_terrain_row = cc.gate_max_terrain_row
+    if tw is not None and getattr(cc, "gate_track_terrains", None) is not None:
+        tw.gate_track_terrains = tuple(cc.gate_track_terrains)
     R["tip_margin_lateral"] = RewardTermCfg(func=cgt.tip_margin_lateral, weight=cc.w_tip_lateral)
     R["tip_margin_longitudinal"] = RewardTermCfg(func=cgt.tip_margin_longitudinal, weight=cc.w_tip_longitudinal)
     R["load_transfer"] = RewardTermCfg(func=cgt.load_transfer, weight=cc.w_load_transfer)

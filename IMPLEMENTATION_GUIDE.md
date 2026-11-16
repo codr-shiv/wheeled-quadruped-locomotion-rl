@@ -1968,6 +1968,14 @@ At 11,800 and 12,000 the goal check dropped to 4.01 and 3.40 m/s and looked like
 
 **General lesson:** any gate that filters by terrain row must include every row the terrain curriculum can reach. Otherwise, the better the policy gets, the more biased the gate becomes.
 
+### 20.8c Speed gate judges tracking on flat ground (2nd fix at 12,200, restart from 11,600 on 2026-11-17 03:27)
+
+After 20.8b the cap rose once (5.45 → 5.65) and froze again once terrain passed about level 5. Goal checks: 11,800 5.68 / 5.08, 12,000 5.44 / 5.11, 12,200 5.63 / 5.11. The 10 kg speed improved, but flat top speed sat at the cap again.
+
+**Cause:** the gate now saw every row, but it averaged tracking over rough ground and slopes with up to 12 kg payloads, 250 N pushes and wheel μ down to 0.15. Under those conditions the top-band error stayed at 1.0–1.2 m/s against a 5.2 m/s target, about 20 % against a 17 % threshold, so the cap could not expand. Top speed again converged to the cap.
+
+**Fix:** `TwoFoldCurriculumCfg.gate_track_terrains` (new, default `None` = unchanged), set by `CgCfg.gate_track_terrains = ("flat",)`. The tracking errors that decide expansion now come from the flat column only. The fall rate still counts flat, rough and slopes, and the MuJoCo ceiling (best goal speed + 0.5 m/s) still bounds the cap. Code: `_gate_track_mask` in `mdp/twofold_curriculum.py`; test `GateTrackMaskTest`. Restarted from 11,600 (`2026-11-17_01-20-23` copy, the best by score) as `2026-11-17_03-27-08_cg_scratch`.
+
 ### 20.9 Rules this run taught us
 
 - Before trusting a live tester, compare it with the plain `sim2sim` driver with no randomisation. If they disagree, switch randomisation components off one at a time.
