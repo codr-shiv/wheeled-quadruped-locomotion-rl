@@ -737,6 +737,18 @@ class CgCfg:
     # (FL 0.35 / FR 0.95 / RL 0.60 / RR 0.25). This share of resets re-draws friction per wheel
     # from the same curriculum range (0.15-1.25 at rho 1). 0 = off (stock shared value).
     per_wheel_friction_frac: float = 0.5
+    # ---- speed stability (fix at 4,800) ----
+    # Goal checks swung 5.07 (4,400) -> 3.93 (4,600) -> 4.35 m/s (4,800) while terrain climbed back:
+    # only the flat column (25 %) practises top speed on flat ground. Raise it; the other
+    # sub-terrains are scaled down evenly. Halve PPO's KL target for steadier updates.
+    flat_terrain_share: float | None = 0.40
+    desired_kl: float | None = 0.005
+    # ---- speed lanes (fix at 6,000) ----
+    # Flat top speed plateaued at 4.7-4.95 m/s (5,000-5,800) with terrain at its ceiling. The skate
+    # practice lane still drew 3.6-4.5 m/s targets, now below the policy's own top speed, and only
+    # 5 % of envs got the full-stick step. Practise strokes above the current limit instead.
+    lane_skate_vx_range: tuple[float, float] | None = (4.5, 6.5)
+    lane_fullstick_frac: float | None = 0.10
     w_tip_lateral: float = -3.0       # N3
     w_tip_longitudinal: float = -1.5  # N4
     w_load_transfer: float = -1.0     # N5

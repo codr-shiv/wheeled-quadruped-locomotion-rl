@@ -206,8 +206,12 @@ def merged_scalars(chain: list[Path]) -> dict[str, list[tuple[int, float]]]:
     out: dict[str, list[tuple[int, float]]] = {}
     for i, sc in enumerate(data):
         # first ITERATION of the next folder (Train/*/time tags are stepped by wall-clock seconds; skip them)
-        nxt = (min((v[0][0] for t, v in data[i + 1].items() if v and not t.endswith("/time")), default=None)
-               if i + 1 < len(data) else None)
+        # cut at the earliest start of ANY later folder: a resume from an older checkpoint (rollback to
+        # the best point) discards everything the earlier folders logged from that iteration on
+        starts = [min((v[0][0] for t, v in later.items() if v and not t.endswith("/time")), default=None)
+                  for later in data[i + 1:]]
+        starts = [x for x in starts if x is not None]
+        nxt = min(starts) if starts else None
         for t, pts in sc.items():
             out.setdefault(t, []).extend(p for p in pts if nxt is None or p[0] < nxt)
     return out

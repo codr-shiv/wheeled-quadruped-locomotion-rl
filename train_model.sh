@@ -197,9 +197,9 @@ if [[ "${GOAL:-1}" != "0" && "$MODE" == "scratch" ]]; then
   # MuJoCo goal checks (flat top speed with / without payload, turning, falls, 250 N push) every
   # GOAL_EVERY iterations, on the CPU; results show as 0_Goal_MuJoCo/* on the important-curves page.
   if ! ps -eo args | awk '$2 == "scripts/cg_goal_probe.py"' | grep -q .; then
-    nohup setsid "$PY" scripts/cg_goal_probe.py watch "$ROOT" --suffix "$RUN_NAME" --every "${GOAL_EVERY:-800}" \
+    nohup setsid "$PY" scripts/cg_goal_probe.py watch "$ROOT" --suffix "$RUN_NAME" --every "${GOAL_EVERY:-200}" \
       >"$ROOT/goal_watch.log" 2>&1 &
-    echo "[train_model] MuJoCo goal checks every ${GOAL_EVERY:-800} iterations (CPU), log $ROOT/goal_watch.log"
+    echo "[train_model] MuJoCo goal checks every ${GOAL_EVERY:-200} iterations (CPU), log $ROOT/goal_watch.log"
   fi
 fi
 cat <<EOF

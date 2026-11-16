@@ -831,10 +831,20 @@ def apply_cg(cfg: ManagerBasedRlEnvCfg, cc, play: bool = False) -> None:
     if ff is not None and cc.per_wheel_friction_frac > 0.0:
         ff.func = cgt.wheel_friction_mixed
         ff.params = {**ff.params, "per_wheel_frac": cc.per_wheel_friction_frac}
+    tg = getattr(getattr(cfg.scene, "terrain", None), "terrain_generator", None)
+    if tg is not None and cc.flat_terrain_share is not None and "flat" in tg.sub_terrains:
+        rest = sum(v.proportion for k, v in tg.sub_terrains.items() if k != "flat")
+        scale = (1.0 - cc.flat_terrain_share) / rest
+        for k, v in tg.sub_terrains.items():
+            v.proportion = cc.flat_terrain_share if k == "flat" else v.proportion * scale
     tl = cfg.curriculum.get("terrain_levels") if hasattr(cfg.curriculum, "get") else None
     if tl is not None and cc.terrain_max_row is not None:
         tl.params = {**(tl.params or {}), "max_row": cc.terrain_max_row}
     tw = getattr(cfg.commands.get("twist"), "twofold", None)
+    if tw is not None and cc.lane_skate_vx_range is not None:
+        tw.skate_vx_range = tuple(cc.lane_skate_vx_range)
+    if tw is not None and cc.lane_fullstick_frac is not None:
+        tw.fullstick_frac = cc.lane_fullstick_frac
     if tw is not None and cc.x_up_rel is not None:
         tw.x_up_rel = cc.x_up_rel
     R["tip_margin_lateral"] = RewardTermCfg(func=cgt.tip_margin_lateral, weight=cc.w_tip_lateral)

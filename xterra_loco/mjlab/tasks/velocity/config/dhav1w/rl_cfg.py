@@ -372,5 +372,9 @@ def dhav1w_cg_scratch_ppo_runner_cfg() -> RslRlOnPolicyRunnerCfg:
     cfg = dhav1w_cg_ppo_runner_cfg()
     cfg.algorithm.entropy_coef = FRESH_START.entropy_coef
     cfg.algorithm.cg_cfg = {**cfg.algorithm.cg_cfg, "start_phase": 2}
+    from .twofold_curriculum_cfg import CG
+
+    if CG.desired_kl is not None:
+        cfg.algorithm.desired_kl = CG.desired_kl
     cfg.experiment_name = "mjlab/cg"
     return cfg
