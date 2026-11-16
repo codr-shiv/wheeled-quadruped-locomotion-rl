@@ -1923,12 +1923,31 @@ git push origin main
 python scripts/live_mujoco_dr.py --model <final.pt> --terrain steps --no-endless-obstacles --payload-kg 10 --payload-offset 0.07 0.07 0.14 --no-auto-dr --dr ps --cmd-stages 3:25
 ```
 
-### 20.8 Rules this run taught us
+### 20.8 "It never starts galloping again after obstacles" in `Terrain.py` (investigated 2026-11-16)
+
+**Report:** in ultimate_test's `Terrain.py` at gamma 1.0 with a 10 m/s command, the robot slows to a roll among obstacles and never gallops again unless a yaw command is given.
+
+**Method:** `Terrain.py` was run off-screen with scripted keys and a 50 Hz log (speed, pose, joint speeds, obstacles in a 1.2 m × 3 m corridor ahead): 4 model/clamp variants, then one factor switched off at a time (2 seeds each), then all obstacles removed at 20 s.
+
+| Finding | Evidence |
+|---|---|
+| **The obstacles never end at gamma 1.0.** `Terrain.py` streams them endlessly ahead | The 3 m corridor ahead holds an obstacle 92–98 % of the time |
+| In a continuous field the policy rolls at about 3 m/s, a mix of strides and rolling | Mean 2.7–3.6 m/s; rolling (1.5–3.3 m/s) 27–55 % of the time. No single factor fixes it: noise, wheel friction, payload, pushes, a lower command (4.5 m/s), or a command leashed to measured speed |
+| **When the obstacles end, it gallops again within seconds**, with everything else on (rough ground, 10 kg corner, wheel μ 0.25–0.95, pushes, noise) | 11,000: 3.0–3.8 m/s among obstacles → 3.9–4.9 in the first 5 s after → 4.8–5.1 m/s after 25 s. 4,400: 4.2–4.8 m/s |
+| **Why a yaw command "restarts" it:** `Terrain.py`'s own heading hold. Any yaw key re-anchors the held heading to where the robot points | After an obstacle knocks the robot off course, the hold commands a large turn (heading error up to 180°). With heading error > 30° the speed was 0.9–2.2 m/s. A yaw key clears the error, the turn command drops, and the robot speeds up |
+| **Real problem found: falls in dense fields with the corner payload** | Over 60 s at gamma 1.0, 11,000 fell in 2 of 4 runs and 1 of 4 runs; 4,400 in 1 of 4. Always while among obstacles |
+
+**Conclusion:** the policy's recovery after obstacles works. The test never leaves the obstacle field, and its heading hold slows the robot after a big knock. The action items are the fall rate in dense 10 cm fields with 10 kg at the corner, which the 4–14 cm obstacle training of 20.7 targets, and giving `Terrain.py` clear stretches so it measures recovery at all.
+
+The harness used is reproducible: `Terrain.main()` with `mujoco.viewer.launch_passive` and the key reader replaced by fakes, `time.sleep` disabled, and `mujoco.mj_step` wrapped to log every 40 substeps.
+
+### 20.9 Rules this run taught us
 
 - Before trusting a live tester, compare it with the plain `sim2sim` driver with no randomisation. If they disagree, switch randomisation components off one at a time.
 - Read noise and scale order from the training library, not from the field names in `deploy.yaml`.
 - Choose the best model by MuJoCo goal checks, not by the runner's `best/` folder. That folder picked 9,200, which scored only 3.23 m/s.
 - Restart from the best checkpoint, not the latest, when a change does not help.
 - Check that a test loaded the model you meant: the first log lines print its path and history length.
+- A test that never leaves the obstacle field cannot show recovery after obstacles. Check how the test streams its obstacles before calling it a policy bug.
 - Test obstacles **with** the 10 kg corner payload. Without payload every checkpoint crossed the 10 cm curbs; with it the fastest one fell.
 - A terrain ceiling also caps obstacle height. Check what a row limit does to every sub-terrain, not only to the one you are worried about.
