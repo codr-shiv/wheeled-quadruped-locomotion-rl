@@ -1052,17 +1052,20 @@ def apply_obs_noise_and_bias(
     if noise_scale <= 0.0:
         return ang_vel, proj_grav, jp, jvel
 
-    # In deploy.yaml, noise sits pre-scale:
-    # base_ang_vel scale 0.25, noise ±0.2 (so raw gyro noise ±0.8 rad/s)
+    # deploy.yaml noise is in RAW sensor units: mjlab's ObservationManager adds the noise to the
+    # term's raw value BEFORE clip and scale (func -> noise -> clip -> scale). So:
+    # base_ang_vel noise ±0.2 -> raw gyro noise ±0.2 rad/s (NOT ±0.2 / 0.25 = ±0.8)
     # projected_gravity noise ±0.05
     # joint_pos_rel noise ±0.01 rad
-    # joint_vel_rel scale 0.05, noise ±0.5 (so raw dq noise ±10 rad/s)
-    av = ang_vel + rng.uniform(-0.8 * noise_scale, 0.8 * noise_scale, size=3).astype(np.float32)
+    # joint_vel_rel noise ±0.5 -> raw dq noise ±0.5 rad/s (NOT ±0.5 / 0.05 = ±10)
+    # The old ±0.8 / ±10 values were 4x / 20x the trained noise and stalled policies that run
+    # fine under their real training noise.
+    av = ang_vel + rng.uniform(-0.2 * noise_scale, 0.2 * noise_scale, size=3).astype(np.float32)
     pg = proj_grav + rng.uniform(-0.05 * noise_scale, 0.05 * noise_scale, size=3).astype(np.float32)
     jp = jp + rng.uniform(-0.01 * noise_scale, 0.01 * noise_scale, size=drv.NUM_JOINTS).astype(np.float32)
     for j in drv.WHEEL_COLUMN_IDX:
         jp[j] = 0.0
-    jv = jvel + rng.uniform(-10.0 * noise_scale, 10.0 * noise_scale, size=drv.NUM_JOINTS).astype(np.float32)
+    jv = jvel + rng.uniform(-0.5 * noise_scale, 0.5 * noise_scale, size=drv.NUM_JOINTS).astype(np.float32)
     return av, pg, jp, jv
 
 
