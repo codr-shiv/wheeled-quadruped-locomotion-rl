@@ -5,7 +5,7 @@ build/
 dist/
 .vscode
 # training runs: checkpoints, tensorboard events, params/
-logs/
+#logs/
 
 # evaluation output: runs.csv, summary.csv, figures
 analysis/
