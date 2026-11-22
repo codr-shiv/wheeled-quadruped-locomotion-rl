@@ -1923,12 +1923,78 @@ git push origin main
 python scripts/live_mujoco_dr.py --model <final.pt> --terrain steps --no-endless-obstacles --payload-kg 10 --payload-offset 0.07 0.07 0.14 --no-auto-dr --dr ps --cmd-stages 3:25
 ```
 
-### 20.8 Rules this run taught us
+### 20.8 "It never starts galloping again after obstacles" in `Terrain.py` (investigated 2026-11-16)
+
+**Report:** in ultimate_test's `Terrain.py` at gamma 1.0 with a 10 m/s command, the robot slows to a roll among obstacles and never gallops again unless a yaw command is given.
+
+**Method:** `Terrain.py` was run off-screen with scripted keys and a 50 Hz log (speed, pose, joint speeds, obstacles in a 1.2 m × 3 m corridor ahead): 4 model/clamp variants, then one factor switched off at a time (2 seeds each), then all obstacles removed at 20 s.
+
+| Finding | Evidence |
+|---|---|
+| **The obstacles never end at gamma 1.0.** `Terrain.py` streams them endlessly ahead | The 3 m corridor ahead holds an obstacle 92–98 % of the time |
+| In a continuous field the policy rolls at about 3 m/s, a mix of strides and rolling | Mean 2.7–3.6 m/s; rolling (1.5–3.3 m/s) 27–55 % of the time. No single factor fixes it: noise, wheel friction, payload, pushes, a lower command (4.5 m/s), or a command leashed to measured speed |
+| **When the obstacles end, it gallops again within seconds**, with everything else on (rough ground, 10 kg corner, wheel μ 0.25–0.95, pushes, noise) | 11,000: 3.0–3.8 m/s among obstacles → 3.9–4.9 in the first 5 s after → 4.8–5.1 m/s after 25 s. 4,400: 4.2–4.8 m/s |
+| **Why a yaw command "restarts" it:** `Terrain.py`'s own heading hold. Any yaw key re-anchors the held heading to where the robot points | After an obstacle knocks the robot off course, the hold commands a large turn (heading error up to 180°). With heading error > 30° the speed was 0.9–2.2 m/s. A yaw key clears the error, the turn command drops, and the robot speeds up |
+| **Real problem found: falls in dense fields with the corner payload** | Over 60 s at gamma 1.0, 11,000 fell in 2 of 4 runs and 1 of 4 runs; 4,400 in 1 of 4. Always while among obstacles |
+
+**Conclusion:** the policy's recovery after obstacles works. The test never leaves the obstacle field, and its heading hold slows the robot after a big knock. The action items are the fall rate in dense 10 cm fields with 10 kg at the corner, which the 4–14 cm obstacle training of 20.7 targets, and giving `Terrain.py` clear stretches so it measures recovery at all.
+
+The harness used is reproducible: `Terrain.main()` with `mujoco.viewer.launch_passive` and the key reader replaced by fakes, `time.sleep` disabled, and `mujoco.mj_step` wrapped to log every 40 substeps.
+
+### 20.8a Goal checks now score the shipped clamp (2026-11-17)
+
+At 11,800 and 12,000 the goal check dropped to 4.01 and 3.40 m/s and looked like a collapse. The check commanded 10 m/s on an export with the forward clamp opened to 10. That is ~4.5 m/s above the trained cap (5.45), far out of distribution. At in-range commands the same checkpoints were fine:
+
+| Checkpoint | 6.5 m/s cmd (0 / 10 kg) | 7.0 m/s (0 / 10 kg) | 10 m/s (0 / 10 kg) |
+|---|---|---|---|
+| 11,600 | 5.82 / 5.01 | **6.22** / 5.04 | 5.28 / 4.67 |
+| 12,000 | 5.56 / 4.94 | 5.54 / 4.85 | 3.45 / 3.13 |
+
+`scripts/cg_goal_probe.py` now exports every checkpoint exactly like the submission (vx −3…7.0, vy ±0.5, wz min(2, 3/|vx|), rise/fall 3 m/s², heading hold). The 7.0 clamp sits just above the 6.8 m/s goal. Re-scored on that basis: 11,000 5.35 / 4.87, 11,200 5.79 / 5.10, 11,400 5.77 / 5.07, **11,600 6.20 / 5.06** (new best, the fastest of the project), 11,800 5.55 / 4.99, 12,000 5.53 / 4.92. Scores from before this change are not comparable; `best_goal/best.json` was reset to the new basis, and the cap ceiling is now 6.75 m/s. On the 10 kg corner-payload curbs at 6 m/s, 11,600 still fell in 2 of 5 seeds, so it is not the submission yet.
+
+### 20.8b The speed gate was blind once terrain hit its ceiling (fix at 12,200, restart from 11,600 on 2026-11-17 01:20)
+
+**Symptom:** on the 7.0 m/s goal check, top speed slid 6.20 (11,600) → 5.55 → 5.53 → 5.46 (12,200) over three checks. The 10 kg speed held at 4.9–5.0, and there were no falls.
+
+**Cause:** the forward speed cap was frozen at **5.45 m/s** from 11,200 on, although the ceiling was 6.75 and the robot reached 6.2. The gate that lets the cap grow only counts envs on terrain rows ≤ `gate_max_terrain_row` (9), but the terrain ceiling is row 10. Once terrain reached it (mean 9.8, flat column 9.9), the envs doing well were all on row 10 and excluded. The gate then saw only the demoted, struggling envs: top-band error 1.18–1.35 against a 5.0 m/s target, too high to expand. With most training commands held at ≤ 5.45 m/s, the top speed drifted down to that value.
+
+| Iteration | cap_x | Top-band error | Terrain mean | Goal check 0 kg |
+|---|---|---|---|---|
+| 11,000–11,200 | 5.36 → 5.45 | 0.94 | 2.0 → 6.0 | 5.35 → 5.79 |
+| 11,600 | 5.45 | 1.35 | 9.4 | 6.20 |
+| 12,200 | 5.45 | 1.18 | 9.8 | 5.46 |
+
+**Fix:** `CgCfg.gate_max_terrain_row = 10`, so the gate counts every row the terrain curriculum can reach (obstacles and drops stay excluded). `tests/test_cg_speed_fix.py` checks gate row ≥ terrain ceiling. Restarted from 11,600 as `2026-11-17_01-20-23_cg_scratch`. Watch `Curriculum/twofold/cap_x`: it should rise toward the 6.75 ceiling once terrain climbs back.
+
+**General lesson:** any gate that filters by terrain row must include every row the terrain curriculum can reach. Otherwise, the better the policy gets, the more biased the gate becomes.
+
+### 20.8c Speed gate judges tracking on flat ground (2nd fix at 12,200, restart from 11,600 on 2026-11-17 03:27)
+
+After 20.8b the cap rose once (5.45 → 5.65) and froze again once terrain passed about level 5. Goal checks: 11,800 5.68 / 5.08, 12,000 5.44 / 5.11, 12,200 5.63 / 5.11. The 10 kg speed improved, but flat top speed sat at the cap again.
+
+**Cause:** the gate now saw every row, but it averaged tracking over rough ground and slopes with up to 12 kg payloads, 250 N pushes and wheel μ down to 0.15. Under those conditions the top-band error stayed at 1.0–1.2 m/s against a 5.2 m/s target, about 20 % against a 17 % threshold, so the cap could not expand. Top speed again converged to the cap.
+
+**Fix:** `TwoFoldCurriculumCfg.gate_track_terrains` (new, default `None` = unchanged), set by `CgCfg.gate_track_terrains = ("flat",)`. The tracking errors that decide expansion now come from the flat column only. The fall rate still counts flat, rough and slopes, and the MuJoCo ceiling (best goal speed + 0.5 m/s) still bounds the cap. Code: `_gate_track_mask` in `mdp/twofold_curriculum.py`; test `GateTrackMaskTest`. Restarted from 11,600 (`2026-11-17_01-20-23` copy, the best by score) as `2026-11-17_03-27-08_cg_scratch`.
+
+### 20.8d Gate threshold 17 % → 20 % (3rd fix at 12,200, restart from 11,600 on 2026-11-17 05:21)
+
+With flat-only tracking (20.8c) the cap rose 5.65 → 5.85, then stalled again once terrain passed level 9. Goal checks: 11,800 5.53 / 5.01, 12,000 5.63 / 5.10, 12,200 5.43 / 5.08. Even on flat ground the training robots carry up to 12 kg, wheel μ down to 0.15 and pushes, so the top-band error settled at 17.5–18 % against the 17 % threshold. `CgCfg.x_up_rel` = 0.20. An older run (10b) showed 0.20 can let the cap race ahead of the robot; here the MuJoCo ceiling (best goal speed + 0.5 m/s, now 6.75) bounds it.
+
+**Check noise:** three copies of 11,600 (the original and two re-saves one update after a resume) scored 6.20, 6.17 and 5.71 m/s at 0 kg, and 5.06–5.12 at 10 kg. Judge the no-payload number over several checks. The 10 kg number is the steadier one.
+
+**Obstacles:** on 10 cm curbs with 10 kg at the corner, 11,600 and 12,200 both fell in 2 of 5 runs at 6 m/s (seeds 31 and 34) and in no run at 3 m/s. Neither is ready to replace the 11,000 submission.
+
+Run folder `2026-11-17_05-21-17_cg_scratch`.
+
+### 20.9 Rules this run taught us
 
 - Before trusting a live tester, compare it with the plain `sim2sim` driver with no randomisation. If they disagree, switch randomisation components off one at a time.
 - Read noise and scale order from the training library, not from the field names in `deploy.yaml`.
 - Choose the best model by MuJoCo goal checks, not by the runner's `best/` folder. That folder picked 9,200, which scored only 3.23 m/s.
 - Restart from the best checkpoint, not the latest, when a change does not help.
 - Check that a test loaded the model you meant: the first log lines print its path and history length.
+- A test that never leaves the obstacle field cannot show recovery after obstacles. Check how the test streams its obstacles before calling it a policy bug.
+- When you cap the terrain rows, move every row filter (speed gate, logs) with it.
+- Score checkpoints at the commands you ship. A command far above the trained cap tests out-of-distribution behaviour, not speed.
 - Test obstacles **with** the 10 kg corner payload. Without payload every checkpoint crossed the 10 cm curbs; with it the fastest one fell.
 - A terrain ceiling also caps obstacle height. Check what a row limit does to every sub-terrain, not only to the one you are worried about.

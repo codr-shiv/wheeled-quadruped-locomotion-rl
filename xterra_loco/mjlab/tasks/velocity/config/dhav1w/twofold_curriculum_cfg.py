@@ -89,6 +89,9 @@ class TwoFoldCurriculumCfg:
     # Gate evidence only from easier ground (as the grid branch does).
     gate_max_terrain_row: int = 9
     gate_exclude_terrains: tuple[str, ...] = ("drop", "obstacles")
+    # Optional: judge the speed-tracking evidence (hi/lo/y/yaw errors, standing) only on these
+    # sub-terrains, while the fall rate still uses every env the mask above admits. None = same mask.
+    gate_track_terrains: tuple[str, ...] | None = None
 
     # ---- lateral / yaw gates ---------------------------------------------------
     y_up_rel: float = 0.30
@@ -725,7 +728,11 @@ class CgCfg:
     w_stance_leg_push: float | None = 0.6    # was 0.3
     w_stride_air_time: float | None = 0.4    # was 0.25
     # Forward gate: top-band error 0.158 of target at cap 4.4 (bar 0.14) -> the cap stalled
-    x_up_rel: float | None = 0.17
+    # Fix at 12,200 (3rd): with flat-only tracking the cap rose 5.65 -> 5.85 and stalled again with the
+    # flat-column error at 17.5-18 % under full randomisation (12 kg, mu 0.15, pushes), terrain 9+.
+    # 0.20 lets it move; run 10b showed 0.20 can race ahead, but the MuJoCo ceiling (cap_ceiling.txt:
+    # best goal speed + 0.5 m/s) now bounds it.
+    x_up_rel: float | None = 0.20
     # ---- terrain ceiling (fix at 5,000) ----
     # Terrain level rose 0.8 -> 13 between 3,500 and 4,500 (rows 0-19). MuJoCo top speed peaked at 4,200
     # (terrain ~10: 4.84 m/s, 4.74 with 10 kg) and fell to 4.36 / 3.33 at 5,000 (terrain ~13). Hold every
@@ -772,6 +779,20 @@ class CgCfg:
     # 4 m/s^2 (lean + tip-margin terms guard the rollover); the deploy clamp stays at 3 until MuJoCo
     # checks with payload show the faster turns are safe.
     yaw_lat_accel_train: float | None = 4.0
+    # ---- speed gate sees the whole fleet (fix at 12,200; resumed from 11,600) ----
+    # The forward gate only counts envs on terrain rows <= gate_max_terrain_row (9), but the terrain
+    # ceiling is row 10 (terrain_max_row). Once terrain reached it (mean 9.8, flat 9.9) the gate saw only
+    # the demoted, struggling envs: top-band error 1.2-1.35 vs a 5.0 target, so cap_x froze at 5.45 from
+    # 11,200 on although the robot ran 6.2 m/s (goal check at 7.0). With commands held at <= 5.45 the
+    # top speed slid 6.20 -> 5.55 -> 5.53 -> 5.46. Count every row up to the ceiling.
+    gate_max_terrain_row: int | None = 10
+    # ---- speed gate judges tracking on flat ground (fix at 12,200, 2nd; resumed from 11,600) ----
+    # With every row counted, cap_x rose once (5.45 -> 5.65) and froze again once terrain passed ~5:
+    # tracking was averaged over rough ground and slopes under 12 kg payloads, pushes and mu down to
+    # 0.15, so the top-band error stayed ~1.0-1.2 m/s at a 5.2 target (~20 %, threshold 17 %). Flat top
+    # speed again converged to the cap (5.68, 5.44, 5.63). Judge tracking on the flat column only; the
+    # fall rate still counts flat, rough and slopes, and the MuJoCo ceiling (best + 0.5) bounds the cap.
+    gate_track_terrains: tuple[str, ...] | None = ("flat",)
     w_tip_lateral: float = -3.0       # N3
     w_tip_longitudinal: float = -1.5  # N4
     w_load_transfer: float = -1.0     # N5
