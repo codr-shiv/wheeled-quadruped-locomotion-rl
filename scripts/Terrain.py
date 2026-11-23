@@ -64,6 +64,7 @@ import sim2sim_mujoco_dhav1w as drv
 import _ps_dr as pdr
 import _scene_builder as scenebuild
 from _contacts import SelfContactProbe
+from _cog_overlay import CogOverlay
 
 
 # --------------------------------------------------------------------------- #
@@ -595,6 +596,8 @@ def main() -> None:
     )
     ap.add_argument("--no-hud", action="store_true", help="Hide MuJoCo HUD overlay text.")
     ap.add_argument("--seed", type=int, default=42, help="RNG seed.")
+    ap.add_argument("--cog", action=argparse.BooleanOptionalAction, default=True,
+                    help="Live centre-of-gravity marker + height-vs-time graph (default on).")
     args = ap.parse_args()
 
     gamma = float(np.clip(args.gamma, 0.0, 1.0))
@@ -730,6 +733,8 @@ def main() -> None:
         mapped = _map_glfw_keycode(keycode)
         if mapped is not None:
             key_q.put(mapped)
+
+    cog_overlay = CogOverlay() if args.cog else None
 
     from mujoco import viewer as _mj_viewer
     viewer = _mj_viewer.launch_passive(
@@ -1003,6 +1008,8 @@ def main() -> None:
                         _update_user_arrows(
                             viewer, data.xpos[base_id], rot, cmd_vel, lin_v, target_yaw, active_push_vec
                         )
+                        if cog_overlay is not None:
+                            cog_overlay.draw(viewer, model, data)
 
                     jvel_obs = jv_obs[bundle.legacy_jvel_perm] if bundle.legacy_jvel_perm is not None else jv_obs
 
