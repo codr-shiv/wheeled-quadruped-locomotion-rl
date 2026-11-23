@@ -317,6 +317,8 @@ def dhav1w_skate10p_scratch_ppo_runner_cfg() -> RslRlOnPolicyRunnerCfg:
     cfg = dhav1w_skate10p_ppo_runner_cfg()
     cfg.algorithm.entropy_coef = FRESH_START.entropy_coef
     cfg.algorithm.predictor_cfg = {**cfg.algorithm.predictor_cfg, "warmup_iters": 0}
+    return cfg
+
 
 @_dataclass(kw_only=True)
 class _PpoSymmetryCgCfg(RslRlPpoAlgorithmCfg):
@@ -377,4 +379,12 @@ def dhav1w_cg_scratch_ppo_runner_cfg() -> RslRlOnPolicyRunnerCfg:
     if CG.desired_kl is not None:
         cfg.algorithm.desired_kl = CG.desired_kl
     cfg.experiment_name = "mjlab/cg"
+    return cfg
+
+
+def dhav1w_cg_v2_ppo_runner_cfg() -> RslRlOnPolicyRunnerCfg:
+    """CG v2 (CG_V2_PLAN.md): the CG-Scratch runner unchanged (same actor, CgPPO from the joint-training
+    stage, FreshStartCfg exploration, desired_kl), its own experiment folder."""
+    cfg = dhav1w_cg_scratch_ppo_runner_cfg()
+    cfg.experiment_name = "mjlab/cgv2"  # train.py names the folder after the text before "_" (cg_v2 -> cg/)
     return cfg

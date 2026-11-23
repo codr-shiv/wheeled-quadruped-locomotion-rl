@@ -1,20 +1,20 @@
 seed: 42
 num_steps_per_env: 24
-max_iterations: 15001
+max_iterations: 15100
 obs_groups:
   actor: !!python/tuple
   - actor
   critic: !!python/tuple
   - critic
 save_interval: 100
-experiment_name: mjlab/cg
-run_name: cg_scratch
+experiment_name: mjlab/cgv2
+run_name: cg_v2ft
 logger: tensorboard
 wandb_project: mjlab
 wandb_tags: !!python/tuple []
 resume: true
-load_run: 2026-11-17_16-24-30_cg_scratch
-load_checkpoint: model_19999.pt
+load_run: 2026-11-23_20-30-00_cg_v2ft
+load_checkpoint: model_34900.pt
 clip_actions: 100.0
 upload_model: true
 class_name: OnPolicyRunner

@@ -10,6 +10,7 @@
 #     Later runs of ./train_model.sh on that PC continue its own newest local checkpoint instead.
 #   FRESH=1 ./train_model.sh             # really start again from iteration 0
 #   MODE=finetune ./train_model.sh       # the other recipe: continue 11,400 (models/final_weights.pt), staged
+#   MODE=v2 ./train_model.sh             # CG v2 (CG_V2_PLAN.md) from iteration 0, TARGET 35,000; resumes itself after
 #
 #   To hand the run to another PC: copy the newest model_N.pt (+ its run params/) into models/cg_scratch/,
 #   commit, push; on the other PC pull and ./train_model.sh.
@@ -54,7 +55,20 @@ echo "[train_model] python: $PY"
 
 # ---------------------------------------------------------------- settings
 MODE="${MODE:-scratch}"
-if [[ "$MODE" == "scratch" ]]; then
+if [[ "$MODE" == "v2" ]]; then
+  # CG v2 (CG_V2_PLAN.md): CG-Scratch + leg skin, trunk clearance, curbs, joints by role. Always from
+  # iteration 0 on the first launch (no seed checkpoint); later launches resume its own newest run.
+  TASK=xTerra-Mjlab-Velocity-HighSpeed-Dhav1w-TwoFold-CG-V2
+  # V2_FT=1: fine-tune 34,900 (CG_V2_PLAN.md section 12; seed folder *_cg_v2ft/model_34900.pt): new terms
+  # ramp in from the warm start. Later launches auto-resume the newest *_cg_v2ft run.
+  if [[ "${V2_FT:-}" == "1" ]]; then TASK=xTerra-Mjlab-Velocity-HighSpeed-Dhav1w-TwoFold-CG-V2-FT; RUN_NAME="${RUN_NAME:-cg_v2ft}"; fi
+  EXPERIMENT=mjlab/cgv2   # no underscore: train.py names the folder after the text before "_"
+  ROOT="$REPO/logs/him_rsl_rl/mjlab/cgv2/highspeed"
+  RUN_NAME="${RUN_NAME:-cg_v2r2}"   # round 2 (CG_V2_PLAN.md section 9); the first run was cg_v2
+  BEST_SUFFIX="_$RUN_NAME"           # best_goal_<run>/ and best_noreg_<run>/
+  BAND="${BAND:-0}"
+  TARGET="${TARGET:-35000}"
+elif [[ "$MODE" == "scratch" ]]; then
   TASK=xTerra-Mjlab-Velocity-HighSpeed-Dhav1w-TwoFold-CG-Scratch
   EXPERIMENT=mjlab/cg
   ROOT="$REPO/logs/him_rsl_rl/mjlab/cg/highspeed"
@@ -88,7 +102,7 @@ if [[ -z "${FORCE:-}" ]] && command -v nvidia-smi >/dev/null 2>&1 \
 fi
 
 # ---------------------------------------------------------------- seed run (11,400) and band table
-if [[ "$MODE" != "scratch" && ! -f "$ROOT/$SEED_RUN/$SEED_CKPT" ]]; then
+if [[ "$MODE" == "finetune" && ! -f "$ROOT/$SEED_RUN/$SEED_CKPT" ]]; then
   mkdir -p "$ROOT/$SEED_RUN/params"
   cp models/final_weights.pt "$ROOT/$SEED_RUN/$SEED_CKPT"
   cp models/agent.yaml models/env.yaml "$ROOT/$SEED_RUN/params/"
@@ -98,8 +112,11 @@ if [[ "$MODE" != "scratch" && ! -f "$ROOT/$SEED_RUN/$SEED_CKPT" ]]; then
 fi
 mkdir -p "$ROOT/cg_band"
 BAND_FILE="$ROOT/cg_band/current.json"
+[[ "$MODE" == "v2" ]] && BAND_FILE="$ROOT/cg_band/$RUN_NAME.json"   # one band per v2 run (floor 0.25 m)
 if [[ ! -f "$BAND_FILE" ]]; then
-  if [[ "$MODE" == "scratch" && -f models/cg_scratch/cg_band_current.json && -z "${FRESH:-}" ]]; then
+  if [[ "$MODE" == "v2" ]]; then
+    cp xterra_loco/mjlab/tasks/velocity/config/dhav1w/cg_band_v2.json "$BAND_FILE"
+  elif [[ "$MODE" == "scratch" && -f models/cg_scratch/cg_band_current.json && -z "${FRESH:-}" ]]; then
     cp models/cg_scratch/cg_band_current.json "$BAND_FILE"   # the band the committed checkpoint trained with
   else
     cp xterra_loco/mjlab/tasks/velocity/config/dhav1w/cg_band_11400.json "$BAND_FILE"
@@ -109,9 +126,27 @@ export XTERRA_CG_BAND="$BAND_FILE"
 export PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True
 # Forward-cap ceiling (scratch mode): the goal watcher writes best recent MuJoCo top speed + 0.5 m/s
 # here and the speed curriculum never lets cap_x exceed it. CAP_CEILING=0 turns it off.
-if [[ "$MODE" == "scratch" && "${CAP_CEILING:-1}" != "0" ]]; then
+# v2: OFF by default (user, 2026-11-23: the ceiling stalled cap_x at 3.5 m/s while the gate kept passing);
+# the speed gate (tracking, falls, slow-band and standing checks) alone decides. CAP_CEILING=1 turns it on.
+if [[ ( "$MODE" == "scratch" && "${CAP_CEILING:-1}" != "0" ) || ( "$MODE" == "v2" && "${CAP_CEILING:-0}" == "1" ) ]]; then
   export XT_CAP_CEILING_FILE="$ROOT/cap_ceiling.txt"
   CEIL_ARGS=(--ceiling-file "$XT_CAP_CEILING_FILE")
+  # v2 starts from iteration 0 with the ceiling on; measured speed is ~3.1 m/s (rolling only) until strokes
+  # appear, so best+0.5 pinned cap_x at 3.5 m/s. The floor keeps the ceiling out of the way until the robot
+  # is past it (34,900's run had no ceiling until 4,400, then started it at 5.50). CEIL_FLOOR=0 = no floor.
+  if [[ "$MODE" == "v2" && "${CEIL_FLOOR:-5.5}" != "0" ]]; then
+    CEIL_ARGS+=(--ceiling-floor "${CEIL_FLOOR:-5.5}")
+    "$PY" - "$XT_CAP_CEILING_FILE" "${CEIL_FLOOR:-5.5}" <<'PYEOF'
+import sys
+path, floor = sys.argv[1], float(sys.argv[2])
+try:
+    cur = float(open(path).read().split()[0])
+except (OSError, ValueError, IndexError):
+    cur = 0.0
+if cur < floor:
+    open(path, "w").write(f"{floor:.2f}\n")
+PYEOF
+  fi
   [[ -f "$XT_CAP_CEILING_FILE" ]] && echo "[train_model] forward-cap ceiling $(cat "$XT_CAP_CEILING_FILE") m/s ($XT_CAP_CEILING_FILE)"
 else
   unset XT_CAP_CEILING_FILE || true
@@ -121,6 +156,9 @@ unset XTERRA_PREDICTOR_WARMUP XTERRA_PREDICTOR_INIT XTERRA_CG_PHASE || true
 
 # ---------------------------------------------------------------- resume or start
 # scratch mode, default: continue (newest local run, else the checkpoint committed in models/cg_scratch/)
+if [[ "$MODE" == "v2" && -z "${FRESH:-}" && -z "${SMOKE:-}" ]]; then
+  if ls "$ROOT"/*_"$RUN_NAME"/model_*.pt >/dev/null 2>&1; then RESUME=1; fi
+fi
 if [[ "$MODE" == "scratch" && -z "${FRESH:-}" && -z "${SMOKE:-}" ]]; then
   HAVE_LOCAL="$(ls "$ROOT"/*_"$RUN_NAME"/model_*.pt 2>/dev/null | head -1 || true)"
   MODEL_CK="$(ls models/cg_scratch 2>/dev/null | grep -E "^model_[0-9]+\.pt$" | sort -V | tail -1 || true)"
@@ -148,7 +186,7 @@ if [[ -n "${RESUME:-}" ]]; then
   fi
   unset XTERRA_RESUME_FRESH_OPTIMIZER || true
   echo "[train_model] resuming $(basename "$LAST_RUN") from $CK (stage restored from the checkpoint)"
-elif [[ "$MODE" == "scratch" ]]; then
+elif [[ "$MODE" == "scratch" || "$MODE" == "v2" ]]; then
   ITERS="${ITERS:-${TARGET:-20000}}"
   LOAD=()
   unset XTERRA_RESUME_FRESH_OPTIMIZER || true
@@ -191,7 +229,7 @@ if [[ "${TB:-1}" != "0" ]] && "$PY" -c "import tensorboard" 2>/dev/null; then
   OLD="$(ss -ltnp 2>/dev/null | grep ":$PORT " | grep -o 'pid=[0-9]*' | cut -d= -f2 | head -1 || true)"
   [[ -n "$OLD" ]] && grep -q tensorboard "/proc/$OLD/cmdline" 2>/dev/null && kill "$OLD" 2>/dev/null || true
   pkill -f "tb_cg_important.py $ROOT" 2>/dev/null || true
-  nohup setsid "$PY" scripts/tb_cg_important.py "$RUN_DIR" --every 60 >"$RUN_DIR/tb_important.log" 2>&1 &
+  nohup setsid taskset -c "${ECORES:-16-31}" nice -n 19 "$PY" scripts/tb_cg_important.py "$RUN_DIR" --every 60 >"$RUN_DIR/tb_important.log" 2>&1 &
   if [[ -n "${TB_ALL:-}" ]]; then
     SPEC="$(ls -d "$ROOT"/*_"$RUN_NAME" | while read -r d; do echo "$(basename "$d"):$d"; done | paste -sd,)"
   else  # important curves only, ONE TensorBoard run: the latest folder's mirror holds the whole history
@@ -203,11 +241,16 @@ if [[ "${TB:-1}" != "0" ]] && "$PY" -c "import tensorboard" 2>/dev/null; then
     >"$RUN_DIR/tensorboard.log" 2>&1 &
   echo "[train_model] TensorBoard on port $PORT (important curves; TB_ALL=1 for all) - ssh -N -L 16006:127.0.0.1:$PORT <user>@<this pc>"
 fi
-if [[ "${GOAL:-1}" != "0" && "$MODE" == "scratch" ]]; then
+NOREG_ARGS=()
+if [[ "$MODE" == "v2" ]]; then   # no-regression check against the 34,900 submission (CG_V2_PLAN.md section 9)
+  NOREG_ARGS=(--baseline xterra_loco/mjlab/tasks/velocity/config/dhav1w/cg_goal_baseline_34900.json
+              --noreg-dir "$ROOT/best_noreg${BEST_SUFFIX:-}")
+fi
+if [[ "${GOAL:-1}" != "0" && ( "$MODE" == "scratch" || "$MODE" == "v2" ) ]]; then
   # MuJoCo goal checks (flat top speed with / without payload, turning, falls, 250 N push) every
   # GOAL_EVERY iterations, on the CPU; results show as 0_Goal_MuJoCo/* on the important-curves page.
   if ! ps -eo args | awk '$2 == "scripts/cg_goal_probe.py"' | grep -q .; then
-    nohup setsid "$PY" scripts/cg_goal_probe.py watch "$ROOT" --suffix "$RUN_NAME" --every "${GOAL_EVERY:-200}" "${CEIL_ARGS[@]}" --best-dir "$ROOT/best_goal" \
+    XT_GOAL_WORKERS="${GOAL_WORKERS:-6}" nohup setsid taskset -c "${ECORES:-16-31}" nice -n 19 "$PY" scripts/cg_goal_probe.py watch "$ROOT" --suffix "$RUN_NAME" --every "${GOAL_EVERY:-200}" "${CEIL_ARGS[@]}" --best-dir "$ROOT/best_goal${BEST_SUFFIX:-}" ${NOREG_ARGS[@]+"${NOREG_ARGS[@]}"} \
       >>"$ROOT/goal_watch.log" 2>&1 &
     echo "[train_model] MuJoCo goal checks every ${GOAL_EVERY:-200} iterations (CPU), log $ROOT/goal_watch.log"
   fi

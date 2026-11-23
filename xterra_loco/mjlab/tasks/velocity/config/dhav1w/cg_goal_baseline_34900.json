@@ -1,0 +1,92 @@
+{
+ "iteration": 34900,
+ "top_speed_flat_0kg": 6.053,
+ "top_speed_flat_0kg_peak": 6.227,
+ "top_speed_flat_10kg": 5.007,
+ "yaw_ratio_spot_2rad": 1.0,
+ "yaw_ratio_5ms_05rad": 0.998,
+ "yaw_ratio_spot_05rad": 1.001,
+ "yaw_ratio_spot_1rad": 1.0,
+ "vy_ratio_05": 1.035,
+ "vy_ratio_03_10kg": 0.928,
+ "falls": 0,
+ "push_survived": 1,
+ "goal_speed_met": 0,
+ "vx_clamp": 7.0,
+ "runs": {
+  "flat_0kg": {
+   "fell": false,
+   "roll_max_deg": 0.2,
+   "pitch_max_deg": 11.6,
+   "speed": 6.053,
+   "speed_peak": 6.227
+  },
+  "flat_10kg": {
+   "fell": false,
+   "roll_max_deg": 0.6,
+   "pitch_max_deg": 8.2,
+   "speed": 5.007,
+   "speed_peak": 5.099
+  },
+  "turn_spot": {
+   "fell": false,
+   "roll_max_deg": 8.3,
+   "pitch_max_deg": 6.3,
+   "speed": -0.059,
+   "speed_peak": 0.259,
+   "yaw_ratio": 1.0
+  },
+  "turn_fast": {
+   "fell": false,
+   "roll_max_deg": 10.1,
+   "pitch_max_deg": 7.4,
+   "speed": 4.468,
+   "speed_peak": 4.682,
+   "yaw_ratio": 0.998
+  },
+  "push_side": {
+   "fell": false,
+   "roll_max_deg": 2.1,
+   "pitch_max_deg": 6.4,
+   "speed": 2.402,
+   "speed_peak": 2.459
+  },
+  "turn_spot05": {
+   "fell": false,
+   "roll_max_deg": 7.7,
+   "pitch_max_deg": 5.6,
+   "speed": -0.092,
+   "speed_peak": 0.233,
+   "yaw_ratio": 1.001
+  },
+  "turn_spot10": {
+   "fell": false,
+   "roll_max_deg": 4.4,
+   "pitch_max_deg": 5.4,
+   "speed": -0.082,
+   "speed_peak": 0.23,
+   "yaw_ratio": 1.0
+  },
+  "side_05": {
+   "fell": false,
+   "roll_max_deg": 9.7,
+   "pitch_max_deg": 3.4,
+   "speed": -0.043,
+   "speed_peak": 0.045,
+   "vy_ratio": 1.035
+  },
+  "side_03_10kg": {
+   "fell": false,
+   "roll_max_deg": 12.7,
+   "pitch_max_deg": 4.6,
+   "speed": -0.094,
+   "speed_peak": 0.034,
+   "vy_ratio": 0.928
+  }
+ },
+ "roll_max_turn_fast_deg": 10.1,
+ "roll_max_push_deg": 2.1,
+ "source": "submission/final.pt (iteration 34,900, 2026-11-18_11-15-33_cg_scratch), scripts/cg_goal_probe.py check-final, 2026-11-23; the submission's own wrapper (vx clip -2..7, fall 6 m/s^2) instead of the probe export (fall 3 m/s^2), which only affects braking, not tested here",
+ "self_collision_steps": 0.0,
+ "min_self_clearance_m": 0.0026
+}

@@ -116,6 +116,29 @@ register_mjlab_task(
     runner_cls=Dhav1wVelocityRunner,
 )
 
+# CG v2 FROM SCRATCH (CG_V2_PLAN.md): CG-Scratch + leg skin, trunk clearance, curbs, joints by role.
+from .highspeed_twofold_env_cfg import dhav1w_highspeed_twofold_cg_v2_env_cfg  # noqa: E402
+from .rl_cfg import dhav1w_cg_v2_ppo_runner_cfg  # noqa: E402
+
+register_mjlab_task(
+    task_id="xTerra-Mjlab-Velocity-HighSpeed-Dhav1w-TwoFold-CG-V2",
+    env_cfg=dhav1w_highspeed_twofold_cg_v2_env_cfg(),
+    play_env_cfg=dhav1w_highspeed_twofold_cg_v2_env_cfg(play=True),
+    rl_cfg=dhav1w_cg_v2_ppo_runner_cfg(),
+    runner_cls=Dhav1wVelocityRunner,
+)
+
+# CG v2 FINE-TUNE from 34,900 (CG_V2_PLAN.md section 12): same env, new terms ramp from the warm start.
+from .highspeed_twofold_env_cfg import dhav1w_highspeed_twofold_cg_v2_ft_env_cfg  # noqa: E402
+
+register_mjlab_task(
+    task_id="xTerra-Mjlab-Velocity-HighSpeed-Dhav1w-TwoFold-CG-V2-FT",
+    env_cfg=dhav1w_highspeed_twofold_cg_v2_ft_env_cfg(),
+    play_env_cfg=dhav1w_highspeed_twofold_cg_v2_ft_env_cfg(play=True),
+    rl_cfg=dhav1w_cg_v2_ppo_runner_cfg(),
+    runner_cls=Dhav1wVelocityRunner,
+)
+
 from .atros_rl_cfg import dhav1w_atros_runner_cfg, dhav1w_atros_e2_runner_cfg
 from .e2_env_cfg import dhav1w_e2_env_cfg
 

@@ -41,6 +41,7 @@ CURVES = [
     ("2_Falls", "knee_height_front_m", r"^Curriculum/skate10/knee_min_front_m$"),
     ("2_Falls", "knee_height_rear_m", r"^Curriculum/skate10/knee_min_rear_m$"),
     ("2_Falls", "episode_length", r"^Train/mean_episode_length$"),
+    ("2_Falls", "self_collision_per_reset", r"^Episode_Termination/self_collision$"),
     ("3_Yaw", "turn_rate_cap_unlocked_radps", r"^Curriculum/twofold/cap_yaw$"),
     ("3_Yaw", "turn_tracking_error_radps", r"^Curriculum/twofold/yaw_err$"),
     ("3_Yaw", "heading_error_actor_sees_rad", r"^Curriculum/skate10/heading_err_abs$"),
@@ -58,6 +59,13 @@ CURVES = [
     ("5_CG_stability", "friction_use_p95", r"^Curriculum/cg/friction_use_p95$"),
     ("5_CG_stability", "hip_abs_angle_p99_rad", r"^Curriculum/cg/hip_abs_p99_rad$"),
     ("5_CG_stability", "band_h_safe_at_6mps_m", r"^Curriculum/cg/h_safe_6ms$"),
+    ("5b_CG_v2_safety", "{n}", r"^Curriculum/cg_v2/(?P<n>tyre_gap_same_p01|gap_cross_p01|virtual_collision_rate|"
+                               r"self_contact_rate|wheelbase_p01|trunk_clearance_p01|trunk_clearance_mean|"
+                               r"trunk_clearance_obstacles_p01|trunk_clearance_curbs_p01|ramp)$"),
+    ("5c_CG_v2_joints_gait", "{n}", r"^Curriculum/cg_v2/(?P<n>track_width_mean|track_width_demand_hi|"
+                                    r"track_width_demand_lo|balance_demand_mean|thigh_share_grounded|"
+                                    r"power_share_hip|power_share_thigh|power_share_calf|gait_n[0-4]|"
+                                    r"gait2_diag|gait2_side|gait2_fore_hind|duty)$"),
     ("6_CG_predictor", "velocity_err_mps_{b}", r"^Loss/cg_vel_err_(?P<b>\w+)$"),
     ("6_CG_predictor", "cg_height_err_cm_{b}", r"^Loss/cg_h_err_cm_(?P<b>\w+)$"),
     ("6_CG_predictor", "cg_horizontal_err_cm_{b}", r"^Loss/cg_xy_err_cm_(?P<b>\w+)$"),
@@ -70,7 +78,9 @@ CURVES = [
     ("7_Rewards", "{n}", r"^Episode_Reward/(?P<n>track_lin_vel_x|track_ang_vel_z|track_lin_vel_y|directional_progress|"
                          r"speed_beyond_rolling|low_speed_linear|com_forward_progress|heading_hold|fall|"
                          r"cg_band_inside|cg_band_violation|tip_margin_lateral|tip_margin_longitudinal|"
-                         r"load_transfer|friction_use|self_collision_barrier|self_collision|knee_clearance|"
+                         r"load_transfer|friction_use|self_collision_barrier|self_collision|knee_clearance|self_collision_skin|"
+                         r"virtual_self_collision|wheelbase_floor|trunk_clearance|stance_width_adaptive|coordinated_stroke|"
+                         r"stride_air_time|"
                          r"flat_orientation|cost_of_transport)$"),
     ("8_Training", "mean_reward", r"^Train/mean_reward$"),
     ("8_Training", "action_noise_std", r"^Policy/mean_std$"),
@@ -108,7 +118,9 @@ DIRECTION = {
     "learning_rate": "INFO", "mirror_loss": "DOWN", "steps_per_s": "UP", "collection_time_s": "DOWN",
     "learning_time_s": "DOWN",
     "top_speed_flat_0kg": "UP", "top_speed_flat_0kg_peak": "UP", "top_speed_flat_10kg": "UP",
-    "yaw_ratio_spot_2rad": "TO_1", "yaw_ratio_5ms_05rad": "TO_1", "falls": "TO_0", "push_survived": "TO_1",
+    "yaw_ratio_spot_2rad": "TO_1", "yaw_ratio_5ms_05rad": "TO_1",
+    "yaw_ratio_spot_05rad": "TO_1", "yaw_ratio_spot_1rad": "TO_1", "vy_ratio_05": "TO_1", "vy_ratio_03_10kg": "TO_1",
+    "n_regressions": "TO_0", "falls": "TO_0", "push_survived": "TO_1",
     "goal_speed_met": "TO_1",
 }
 # rewards: positive terms should rise; penalties are negative and should rise toward 0
@@ -144,7 +156,7 @@ LEGEND = """### How to read these curves: each graph title starts with its GOOD 
 | `→ 0` | should reach and stay at 0 | anything above 0 that persists |
 | `→ 1` | should reach and stay at 1 | falling away from 1 |
 | `▲ toward 0` | a penalty (negative): should rise toward 0 | getting more negative |
-| `↔ in band` | CG height: stay between 0.28 m and the safe curve (about 0.48 m) | leaving the band either way |
+| `↔ in band` | CG height: stay between the floor (0.28 m; CG v2: 0.25 m) and the safe curve (about 0.48 m) | leaving the band either way |
 | `· info` | context only | (no good direction) |
 
 **Goals:** `0_Goal_MuJoCo/▲ UP | top_speed_flat_0kg` >= **6.8 m/s**, `→ 0 | falls`, `→ 1 | push_survived`,
@@ -257,7 +269,9 @@ def main() -> int:
                     continue
                 n = int(g["iteration"])
                 for k in ("top_speed_flat_0kg", "top_speed_flat_0kg_peak", "top_speed_flat_10kg",
-                          "yaw_ratio_spot_2rad", "yaw_ratio_5ms_05rad", "falls", "push_survived", "goal_speed_met"):
+                          "yaw_ratio_spot_2rad", "yaw_ratio_5ms_05rad", "yaw_ratio_spot_05rad", "yaw_ratio_spot_1rad",
+                          "vy_ratio_05", "vy_ratio_03_10kg", "falls", "push_survived", "goal_speed_met",
+                          "n_regressions"):
                     tag = tagged("0_Goal_MuJoCo", k)
                     if g.get(k) is not None and n > last.get(tag, -1):
                         w.add_scalar(tag, float(g[k]), n)

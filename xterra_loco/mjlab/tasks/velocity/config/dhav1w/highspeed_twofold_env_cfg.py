@@ -790,7 +790,10 @@ def dhav1w_highspeed_twofold_skate10p_scratch_env_cfg(play: bool = False, fs=Non
     if ev is not None:
         ev.params["alpha_range"] = (payload_alpha(fs.payload_min_kg), ev.params["alpha_range"][1])
         ev.params["zero_frac"] = fs.payload_zero_frac
+    return cfg
 
+
+# --------------------------------------------------------------------------- #
 # CG task: Skate10P + physics wrapper / P2 labels, CG rewards, hip clip (CgCfg) #
 # --------------------------------------------------------------------------- #
 def apply_cg(cfg: ManagerBasedRlEnvCfg, cc, play: bool = False) -> None:
@@ -821,6 +824,8 @@ def apply_cg(cfg: ManagerBasedRlEnvCfg, cc, play: bool = False) -> None:
     R["cg_band_violation"] = RewardTermCfg(func=cgt.cg_band_violation, weight=cc.w_band_violation,
                                            params={"low_scale": cc.band_low_scale})
     cgt.FAST_H_LO = cc.fast_h_lo_m
+    cgt.H_LO_OVERRIDE = None          # CG v2 settings (apply_cg_v2) must not leak into another task
+    cgt.FAST_LOW_SCALE_CONTACT = None
     cgt.FAST_LOW_SCALE = cc.fast_low_scale if cc.fast_h_lo_m is not None else cc.band_low_scale
     cgt.FAST_RAMP = tuple(cc.fast_ramp_mps)
     w_air = cc.w_stride_air_time_fast if getattr(cc, "w_stride_air_time_fast", None) is not None \
@@ -933,4 +938,176 @@ def dhav1w_highspeed_twofold_cg_scratch_env_cfg(play: bool = False, cc=None, fs=
         ev.params["alpha_range"] = (payload_alpha(fs.payload_min_kg), ev.params["alpha_range"][1])
         ev.params["zero_frac"] = fs.payload_zero_frac
     apply_cg(cfg, cc, play=play)
+    return cfg
+
+
+# --------------------------------------------------------------------------- #
+# CG v2: CG-Scratch + the fixes for the 34,900 videos (CgV2Cfg, CG_V2_PLAN.md) #
+# --------------------------------------------------------------------------- #
+_TRUNK_GEOMS = ("trunk_collision", r"trunk_(front|rear)_(left|right)_collision")
+
+
+def apply_cg_v2(cfg: ManagerBasedRlEnvCfg, v2, play: bool = False) -> None:
+    """CG_V2_PLAN.md section 3 on top of the CG-Scratch env. Rewards, terminations, a sensor
+    pattern, the pose-command range, one terrain column and a monitor; no observation, action,
+    MJCF or actuator change."""
+    from xterra_loco.mjlab.terrains import CurbRingsTerrainCfg
+    from xterra_loco.mjlab.tasks.velocity.mdp import cg_v2_terms as v2t
+
+    R = cfg.rewards
+    axles = SceneEntityCfg("robot", site_names=AXLE_SITES, preserve_order=True)
+    contact = "wheels_ground_contact"
+    ramp = {"ramp_iters": v2.ramp_iters}
+    cfg.xt_v2_ramp_from_start = bool(getattr(v2, "ramp_from_start", False))  # read by v2t.new_terms_ramp
+    sensor_names = {s.name for s in cfg.scene.sensors or ()}
+
+    # ---- A: legs and wheels apart ----
+    if v2.skin:
+        R.pop("self_collision_barrier", None)
+        R["self_collision_skin"] = RewardTermCfg(
+            func=v2t.self_collision_skin, weight=v2.w_skin,
+            params={"gap_same": v2.skin_gap_same_m, "gap_cross": v2.skin_gap_cross_m,
+                    "width": v2.skin_width_m, "clip": v2.skin_clip, **ramp})
+    if v2.virtual_collision:
+        R["virtual_self_collision"] = RewardTermCfg(
+            func=v2t.virtual_self_collision, weight=v2.w_virtual_collision,
+            params={"gap_m": v2.virtual_gap_m, **ramp})
+    if v2.w_self_collision is not None and "self_collision" in R:
+        R["self_collision"].weight = v2.w_self_collision
+    if v2.self_contact_terminate:
+        if "self_contact" not in sensor_names:
+            raise RuntimeError("CG-V2: self_contact sensor missing (CommonFixesCfg.self_collision must be on)")
+        tp = {"sensor_name": "self_contact"}
+        if getattr(v2, "self_contact_after_ramp", False):
+            tp["ramp_iters"] = v2.ramp_iters  # armed once the barriers have ramped in (section 14)
+        if getattr(v2, "self_contact_arm_rate", None) is not None:  # section 19: adaptive arming
+            tp.update(arm_rate=v2.self_contact_arm_rate, arm_hold_iters=v2.self_contact_arm_hold_iters,
+                      arm_max_iters=v2.self_contact_arm_max_iters)
+        cfg.terminations["self_collision"] = TerminationTermCfg(func=v2t.self_contact_termination, params=tp)
+    if getattr(v2, "knee_trunk", False):
+        R["knee_trunk_clearance"] = RewardTermCfg(
+            func=v2t.knee_trunk_clearance, weight=v2.w_knee_trunk,
+            params={"margin_m": v2.knee_trunk_margin_m, "width_m": v2.knee_trunk_width_m, **ramp})
+    if v2.wheelbase:
+        R["wheelbase_floor"] = RewardTermCfg(
+            func=v2t.wheelbase_floor, weight=v2.w_wheelbase,
+            params={"asset_cfg": axles, "min_m": v2.wheelbase_min_m, "gate": tuple(v2.wheelbase_gate),
+                    "command_name": "twist", "agility_relax": v2.wheelbase_agility_relax,
+                    "vy_ref": v2.agility_vy_ref, "wz_ref": v2.agility_wz_ref, **ramp})
+
+    # ---- B: trunk off the ground ----
+    if v2.trunk_clearance:
+        if "terrain_scan" not in sensor_names:
+            raise RuntimeError("CG-V2: terrain_scan sensor missing")
+        R["trunk_clearance"] = RewardTermCfg(
+            func=v2t.trunk_clearance_barrier, weight=v2.w_trunk_clearance,
+            params={"sensor_name": "terrain_scan", "safe_m": v2.trunk_safe_m, "hard_m": v2.trunk_hard_m,
+                    "hard_scale": v2.trunk_hard_scale, **ramp})
+    if v2.trunk_contact_all_geoms:
+        new = []
+        for s in cfg.scene.sensors or ():
+            if s.name == "trunk_ground_touch":
+                s = dataclasses.replace(s, primary=dataclasses.replace(s.primary, pattern=_TRUNK_GEOMS))
+            new.append(s)
+        cfg.scene.sensors = tuple(new)
+    pose = cfg.commands.get("base_pose")
+    if pose is not None and v2.pose_height_range is not None:
+        pose.ranges.height = tuple(v2.pose_height_range)
+    tg = getattr(getattr(cfg.scene, "terrain", None), "terrain_generator", None)
+    if v2.curbs and tg is not None and "flat" in tg.sub_terrains and "curbs" not in tg.sub_terrains:
+        tg.sub_terrains["curbs"] = CurbRingsTerrainCfg(
+            proportion=v2.curbs_proportion, height_range=tuple(v2.curbs_height_range))
+        flat = tg.sub_terrains["flat"].proportion  # keep CgCfg.flat_terrain_share
+        rest = sum(v.proportion for k, v in tg.sub_terrains.items() if k != "flat")
+        for k, v in tg.sub_terrains.items():
+            if k != "flat":
+                v.proportion = v.proportion * (1.0 - flat) / rest
+    tw = getattr(cfg.commands.get("twist"), "twofold", None)
+    if tw is not None and v2.curbs and "curbs" not in tuple(tw.gate_exclude_terrains):
+        tw.gate_exclude_terrains = tuple(tw.gate_exclude_terrains) + ("curbs",)
+    if tw is not None and getattr(v2, "agility_lane_frac", 0.0) > 0.0:
+        tw.agility_frac = float(v2.agility_lane_frac)
+
+    # ---- C: joints by role ----
+    if v2.stance_adaptive:
+        R["stance_width_adaptive"] = RewardTermCfg(
+            func=v2t.stance_width_adaptive, weight=v2.w_stance_adaptive,
+            params={"asset_cfg": axles, "w0": v2.stance_w0_m, "w_max": v2.stance_wmax_m,
+                    "deadband": v2.stance_deadband_m, "band": v2.stance_band_m, "command_name": "twist",
+                    "agility_relax": v2.stance_agility_relax, "vy_ref": v2.agility_vy_ref,
+                    "wz_ref": v2.agility_wz_ref, **ramp})
+    if v2.thigh_stroke_share and "coordinated_stroke" in R:
+        r = R["coordinated_stroke"]
+        r.func = v2t.coordinated_stroke_thigh
+        r.params = {**r.params, "share_base": v2.thigh_share_base, "share_gain": v2.thigh_share_gain,
+                    "leg_w": tuple(v2.stroke_leg_w)}
+    if v2.stride_air_fast and "stride_air_time" in R:
+        r = R["stride_air_time"]
+        r.func = v2t.stride_air_time_fast
+        r.params = {**r.params, "max_s_fast": v2.stride_air_max_fast_s,
+                    "fast_ramp": tuple(v2.stride_air_fast_ramp)}
+
+    # ---- D: CG floor = robot height / 2 at every speed ----
+    if v2.cg_floor_m is not None:
+        from xterra_loco.mjlab.tasks.velocity.mdp import cg_terms as cgt
+
+        cgt.H_LO_OVERRIDE = float(v2.cg_floor_m)
+        cgt.FAST_H_LO = float(v2.cg_floor_m)
+        cgt.FAST_LOW_SCALE_CONTACT = v2.cg_floor_fast_scale_contact
+    # ---- E: dynamic CG point over the wheel contacts ----
+    if v2.cg_over_contacts:
+        R["cg_over_contacts"] = RewardTermCfg(
+            func=v2t.cg_over_contacts, weight=v2.w_cg_over_contacts,
+            params={"margin_m": v2.support_margin_m, "band_m": v2.support_band_m,
+                    "line_tol_m": v2.support_line_tol_m, "line_band_m": v2.support_line_band_m,
+                    "line_w": v2.support_line_w, **ramp})
+    # ---- F: rear drive ----
+    if v2.front_thigh_economy:
+        R["front_thigh_economy"] = RewardTermCfg(
+            func=v2t.front_thigh_economy, weight=v2.w_front_thigh_economy,
+            params={"command_name": "twist", "share_max": v2.front_thigh_share_max, "band": v2.front_thigh_band,
+                    "cmd_ramp": tuple(v2.front_thigh_cmd_ramp), "tau_s": v2.front_thigh_tau_s, **ramp})
+
+    # ---- H: rear-thigh drive (section 15) ----
+    if getattr(v2, "rear_thigh_drive", False):
+        R["rear_thigh_drive"] = RewardTermCfg(
+            func=v2t.rear_thigh_drive, weight=v2.w_rear_thigh_drive,
+            params={"sensor_name": contact, "command_name": "twist", "p_ref": v2.rear_thigh_p_ref_w,
+                    "cmd_ramp": tuple(v2.rear_thigh_cmd_ramp), **ramp})
+    if getattr(v2, "stance_push_v_max", None) is not None and "stance_leg_push" in R:
+        R["stance_leg_push"].params = {**R["stance_leg_push"].params, "v_max": float(v2.stance_push_v_max)}
+
+    # ---- I: neighbour-legs rule off above the rolling regime (section 17) ----
+    if getattr(v2, "neighbor_gate", False) and "neighbor_swing" in R:
+        r = R["neighbor_swing"]
+        r.func = v2t.neighbor_swing_gated
+        r.params = {**r.params, "command_name": "twist", "cmd_ramp": tuple(v2.neighbor_gate_cmd_ramp)}
+
+    # ---- G: skid-steer through the deadzone ----
+    if getattr(v2, "skid_steer_shaping", False):
+        R["skid_steer_shaping"] = RewardTermCfg(
+            func=v2t.skid_steer_shaping, weight=v2.w_skid_steer,
+            params={"command_name": "twist", "vx_max": v2.skid_vx_max, "wz_min": v2.skid_wz_min})
+
+    if not play:
+        cfg.curriculum["cg_v2"] = CurriculumTermCfg(
+            func=v2t.cg_v2_monitor, params={"command_name": "twist", "sensor_name": contact, "axle_cfg": axles})
+
+
+def dhav1w_highspeed_twofold_cg_v2_ft_env_cfg(play: bool = False, cc=None, fs=None) -> ManagerBasedRlEnvCfg:
+    """``xTerra-Mjlab-Velocity-HighSpeed-Dhav1w-TwoFold-CG-V2-FT``: the CG-V2 env, warm-started from 34,900
+    (CG_V2_PLAN.md section 12): new terms ramp in from the first iteration of the fine-tune."""
+    from .twofold_curriculum_cfg import CG_V2_FT
+
+    return dhav1w_highspeed_twofold_cg_v2_env_cfg(play=play, cc=cc, fs=fs, v2=CG_V2_FT)
+
+
+def dhav1w_highspeed_twofold_cg_v2_env_cfg(play: bool = False, cc=None, fs=None, v2=None) -> ManagerBasedRlEnvCfg:
+    """``xTerra-Mjlab-Velocity-HighSpeed-Dhav1w-TwoFold-CG-V2``: CG-Scratch (FreshStartCfg + CgCfg)
+    + CgV2Cfg, trained from scratch."""
+    from .twofold_curriculum_cfg import CG_V2
+
+    v2 = copy.deepcopy(v2 or CG_V2)
+    cfg = dhav1w_highspeed_twofold_cg_scratch_env_cfg(play=play, cc=cc, fs=fs)
+    apply_cg_v2(cfg, v2, play=play)
     return cfg

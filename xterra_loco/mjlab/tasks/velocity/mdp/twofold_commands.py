@@ -69,6 +69,7 @@ class TwoFoldVelocityCommand(XTerraVelocityCommand):
         self.is_dash = b()
         self.is_skate_env = b()
         self.is_fullstick_env = b()
+        self.is_agility_env = b()
         self._episode_start = b()
         self.gate = {k: z() for k in GATE_KEYS}
         self._pose_term = None
@@ -179,6 +180,28 @@ class TwoFoldVelocityCommand(XTerraVelocityCommand):
             self.is_probe_env[ids] = False
             self.is_lowspeed_env[ids] = False
             self.is_atcap_env[ids] = False
+        # Agility-practice lane: pure spot turn or pure sidestep beyond the y / yaw caps, never
+        # certified (probe), exempt from the cap clamp in _update_command.
+        agility = torch.zeros(n, dtype=torch.bool, device=dev)
+        if getattr(tf, "agility_frac", 0.0) > 0.0:
+            agility = ~standing & ~dash & ~skate & ~turn & (torch.rand(n, device=dev) < tf.agility_frac)
+        self.is_agility_env[env_ids] = agility
+        if agility.any():
+            k = int(agility.sum())
+            yaw = torch.rand(k, device=dev) < tf.agility_yaw_share
+            sign = torch.where(torch.rand(k, device=dev) < 0.5, -1.0, 1.0)
+            wlo, whi = tf.agility_wz_range
+            ylo, yhi = tf.agility_vy_range
+            u = torch.rand(k, device=dev)
+            t = torch.zeros(k, 3, device=dev)
+            t[:, 1] = torch.where(yaw, torch.zeros_like(u), sign * (ylo + (yhi - ylo) * u))
+            t[:, 2] = torch.where(yaw, sign * (wlo + (whi - wlo) * u), torch.zeros_like(u))
+            tgt[agility] = t
+            ids = env_ids[agility]
+            self.is_probe_env[ids] = True
+            self.probe_axis[ids] = 0
+            self.is_lowspeed_env[ids] = False
+            self.is_atcap_env[ids] = False
         self.target[env_ids] = tgt
         self.is_dash[env_ids] = dash
 
@@ -189,7 +212,7 @@ class TwoFoldVelocityCommand(XTerraVelocityCommand):
         self.is_leashed[env_ids] = ((torch.rand(n, device=dev) < tf.leash_frac) & ~dash) | skate
 
         lo, hi = tf.yaw_delay_s
-        delayed = (torch.rand(n, device=dev) < tf.delayed_yaw_frac) & (tgt[:, 2] != 0.0)
+        delayed = (torch.rand(n, device=dev) < tf.delayed_yaw_frac) & (tgt[:, 2] != 0.0) & ~agility
         self.yaw_delay[env_ids] = torch.where(
             delayed, lo + (hi - lo) * torch.rand(n, device=dev), torch.zeros(n, device=dev)
         )
@@ -240,8 +263,13 @@ class TwoFoldVelocityCommand(XTerraVelocityCommand):
 
         # Speed-dependent caps on the command the policy sees.
         yaw_cap = self._yaw_cap(cmd[:, 0])
+        ag = self.is_agility_env
+        if bool(ag.any()):
+            yaw_cap = torch.where(ag, torch.full_like(yaw_cap, float(tf.agility_wz_range[1])), yaw_cap)
         cmd[:, 2] = torch.maximum(torch.minimum(cmd[:, 2], yaw_cap), -yaw_cap)
         vy_cap = self._caps()[1] * self._vy_scale(cmd[:, 0])
+        if bool(ag.any()):
+            vy_cap = torch.where(ag, torch.full_like(vy_cap, float(tf.agility_vy_range[1])), vy_cap)
         cmd[:, 1] = torch.maximum(torch.minimum(cmd[:, 1], vy_cap), -vy_cap)
 
         self.cmd = cmd

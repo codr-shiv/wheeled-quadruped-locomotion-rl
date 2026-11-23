@@ -14,6 +14,17 @@ Scenarios (flat ground, run in parallel):
     turn_spot     standing, +2 rad/s, 8 s              -> achieved / commanded yaw rate
     turn_fast     5 m/s with +0.5 rad/s, 10 s          -> achieved / commanded yaw rate at speed
     push_side     3 m/s, 10 kg, 250 N x 0.1 s sideways push at 4 s, 8 s
+    turn_spot05   standing, +0.5 rad/s, 8 s            (2026-11-23: v2 lost turning in place)
+    turn_spot10   standing, +1.0 rad/s, 8 s
+    side_05       +0.5 m/s sideways, 8 s               -> achieved / commanded sideways speed
+    side_03_10kg  +0.3 m/s sideways, 10 kg, 8 s
+
+No-regression check (``--baseline``): every metric of a check is compared with the same battery run on
+the 34,900 submission (``check-final submission/final.pt``, saved as
+``xterra_loco/mjlab/tasks/velocity/config/dhav1w/cg_goal_baseline_34900.json``). A metric worse than the
+baseline beyond its tolerance is a regression; ``--noreg-dir`` keeps the best-scoring checkpoint with
+NONE, so whatever else training does, that folder only ever holds a policy measured at least as good
+as 34,900 on every test.
 
     python scripts/cg_goal_probe.py check <run>/model_N.pt
     python scripts/cg_goal_probe.py watch <runs_root> [--suffix cg_scratch] [--every 800]
@@ -47,7 +58,44 @@ SCEN = {
     "turn_spot": dict(cmd=(0.0, 0.0, 2.0), dur=8.0, kg=0.0),
     "turn_fast": dict(cmd=(5.0, 0.0, 0.5), dur=10.0, kg=0.0),
     "push_side": dict(cmd=(3.0, 0.0, 0.0), dur=8.0, kg=10.0, push=True),
+    "turn_spot05": dict(cmd=(0.0, 0.0, 0.5), dur=8.0, kg=0.0),
+    "turn_spot10": dict(cmd=(0.0, 0.0, 1.0), dur=8.0, kg=0.0),
+    "side_05": dict(cmd=(0.0, 0.5, 0.0), dur=8.0, kg=0.0),
+    "side_03_10kg": dict(cmd=(0.0, 0.3, 0.0), dur=8.0, kg=10.0),
 }
+# metric -> (higher is better?, tolerance, kind): kind "rel" = fraction of the baseline, "abs" = absolute
+REGRESSION_METRICS = {
+    "top_speed_flat_0kg": (True, 0.03, "rel"),
+    "top_speed_flat_10kg": (True, 0.03, "rel"),
+    "yaw_ratio_spot_2rad": (True, 0.05, "abs"),
+    "yaw_ratio_5ms_05rad": (True, 0.05, "abs"),
+    "yaw_ratio_spot_05rad": (True, 0.05, "abs"),
+    "yaw_ratio_spot_1rad": (True, 0.05, "abs"),
+    "vy_ratio_05": (True, 0.05, "abs"),
+    "vy_ratio_03_10kg": (True, 0.05, "abs"),
+    "push_survived": (True, 0.0, "abs"),
+    "falls": (False, 0.0, "abs"),
+    "roll_max_turn_fast_deg": (False, 2.0, "abs"),   # tilt in the 5 m/s turn: stability must not drop
+    "roll_max_push_deg": (False, 2.0, "abs"),        # tilt after the 250 N push with 10 kg
+    "self_collision_steps": (False, 0.0, "abs"),     # MuJoCo self-collision (section 13): never above baseline 0
+    "min_self_clearance_m": (True, 0.002, "abs"),    # closest leg/wheel/trunk pair (section 14): must not shrink
+}
+
+
+def regressions(s: dict, base: dict) -> list[str]:
+    """Metrics of check ``s`` worse than the baseline beyond their tolerance (missing values count)."""
+    out = []
+    for k, (up, tol, kind) in REGRESSION_METRICS.items():
+        if base.get(k) is None:
+            continue
+        v, b = s.get(k), float(base[k])
+        if v is None:
+            out.append(k)
+            continue
+        slack = tol * abs(b) if kind == "rel" else tol
+        if (up and float(v) < b - slack) or (not up and float(v) > b + slack):
+            out.append(k)
+    return out
 
 
 def run_one(name: str, final: Path, dep: Path, out: Path) -> dict:
@@ -77,6 +125,14 @@ def run_one(name: str, final: Path, dep: Path, out: Path) -> dict:
            "speed": round(sum(vx[i] for i in last) / len(last), 3), "speed_peak": round(max(vx), 3)}
     if s["cmd"][2]:
         res["yaw_ratio"] = round(sum(wz[i] for i in last) / len(last) / s["cmd"][2], 3)
+    if s["cmd"][1]:
+        vy = [float(x["v_y"]) for x in rows]
+        res["vy_ratio"] = round(sum(vy[i] for i in last) / len(last) / s["cmd"][1], 3)
+    sc = m.get("self_collision") or {}
+    res["self_collision_frac"] = float(sc.get("steps_frac") or 0.0)
+    if sc.get("min_clearance_m") is not None:  # closest robot-robot geom pair in the rollout (section 14)
+        res["self_clearance_m"] = float(sc["min_clearance_m"])
+        res["self_clearance_pair"] = sc.get("min_clearance_pair")
     return res
 
 
@@ -89,24 +145,41 @@ def check(ckpt: Path) -> dict:
     subprocess.run([PY, str(REPO / "scripts/export_cg.py"), str(ckpt), "--out", str(out / "export"), *EXPORT_ARGS],
                    cwd=REPO, env=env, check=True, capture_output=True)
     final, dep = out / "export/final.pt", out / "export/deploy.yaml"
-    with cf.ProcessPoolExecutor(max_workers=len(SCEN)) as ex:
+    summary = run_battery(final, dep, out, n)
+    (run / "_goal" / f"{n}.json").write_text(json.dumps(summary, indent=1))
+    return summary
+
+
+def run_battery(final: Path, dep: Path, out: Path, n: int) -> dict:
+    # XT_GOAL_WORKERS caps the parallel MuJoCo rollouts (the i9-14900K logged machine-check errors
+    # and hard-reset under the 9-way all-core load; train_model.sh also pins this to the E-cores).
+    workers = max(1, min(len(SCEN), int(os.environ.get("XT_GOAL_WORKERS", len(SCEN)))))
+    with cf.ProcessPoolExecutor(max_workers=workers) as ex:
         futs = {k: ex.submit(run_one, k, final, dep, out) for k in SCEN}
         res = {k: f.result() for k, f in futs.items()}
-    summary = {
+    return {
         "iteration": n,
         "top_speed_flat_0kg": res["flat_0kg"].get("speed"),
         "top_speed_flat_0kg_peak": res["flat_0kg"].get("speed_peak"),
         "top_speed_flat_10kg": res["flat_10kg"].get("speed"),
         "yaw_ratio_spot_2rad": res["turn_spot"].get("yaw_ratio"),
         "yaw_ratio_5ms_05rad": res["turn_fast"].get("yaw_ratio"),
+        "yaw_ratio_spot_05rad": res["turn_spot05"].get("yaw_ratio"),
+        "yaw_ratio_spot_1rad": res["turn_spot10"].get("yaw_ratio"),
+        "vy_ratio_05": res["side_05"].get("vy_ratio"),
+        "vy_ratio_03_10kg": res["side_03_10kg"].get("vy_ratio"),
+        "roll_max_turn_fast_deg": res["turn_fast"].get("roll_max_deg"),
+        "roll_max_push_deg": res["push_side"].get("roll_max_deg"),
         "falls": sum(1 for r in res.values() if r.get("fell")),
+        # summed MuJoCo self-collision step fraction over the scenarios (section 13): must stay 0
+        "self_collision_steps": round(sum(float(r.get("self_collision_frac") or 0.0) for r in res.values()), 4),
+        # smallest MuJoCo robot-robot clearance over the scenarios (section 14): must not shrink
+        "min_self_clearance_m": min((r["self_clearance_m"] for r in res.values() if "self_clearance_m" in r), default=None),
         "push_survived": int(not res["push_side"].get("fell", True)),
         "goal_speed_met": int((res["flat_0kg"].get("speed") or 0.0) >= 6.8),
         "vx_clamp": VX_MAX,
         "runs": res,
     }
-    (run / "_goal" / f"{n}.json").write_text(json.dumps(summary, indent=1))
-    return summary
 
 
 def to_tb(run: Path, s: dict) -> None:
@@ -114,7 +187,8 @@ def to_tb(run: Path, s: dict) -> None:
 
     w = SummaryWriter(str(run / "_important"))
     for k in ("top_speed_flat_0kg", "top_speed_flat_0kg_peak", "top_speed_flat_10kg", "yaw_ratio_spot_2rad",
-              "yaw_ratio_5ms_05rad", "falls", "push_survived", "goal_speed_met"):
+              "yaw_ratio_5ms_05rad", "yaw_ratio_spot_05rad", "yaw_ratio_spot_1rad", "vy_ratio_05",
+              "vy_ratio_03_10kg", "falls", "push_survived", "goal_speed_met", "n_regressions"):
         if s.get(k) is not None:
             w.add_scalar(f"0_Goal_MuJoCo/{k}", float(s[k]), s["iteration"])
     w.close()
@@ -158,16 +232,30 @@ def goal_score(s: dict) -> float | None:
             return None
         if min(float(s["yaw_ratio_spot_2rad"]), float(s["yaw_ratio_5ms_05rad"])) < 0.9:
             return None
+        # turning in place at 0.5 / 1 rad/s and sideways (checks from 2026-11-23 on; older checks lack them)
+        for k, lo in (("yaw_ratio_spot_05rad", 0.9), ("yaw_ratio_spot_1rad", 0.9), ("vy_ratio_05", 0.8)):
+            if k in s and (s[k] is None or float(s[k]) < lo):
+                return None
         return 0.5 * (float(s["top_speed_flat_0kg"]) + float(s["top_speed_flat_10kg"]))
     except (KeyError, TypeError, ValueError):
         return None
 
 
-def update_best(best_dir: Path, ckpt: Path, s: dict) -> bool:
+def noreg_score(s: dict) -> float | None:
+    """Score for the no-regression best: mean flat top speed, only for checks with no regression."""
+    if s.get("regressions", ["unchecked"]):
+        return None
+    try:
+        return 0.5 * (float(s["top_speed_flat_0kg"]) + float(s["top_speed_flat_10kg"]))
+    except (KeyError, TypeError, ValueError):
+        return None
+
+
+def update_best(best_dir: Path, ckpt: Path, s: dict, score_fn=None) -> bool:
     """Copy the checkpoint, its export and its goal json to ``best_dir`` when it beats the saved best."""
     import shutil
 
-    score = goal_score(s)
+    score = (score_fn or goal_score)(s)
     if score is None:
         return False
     info = best_dir / "best.json"
@@ -208,6 +296,11 @@ def main() -> int:
     sub = ap.add_subparsers(dest="cmd", required=True)
     c = sub.add_parser("check")
     c.add_argument("ckpt", type=Path)
+    cf_ = sub.add_parser("check-final", help="run the battery on an exported final.pt (e.g. the submission)")
+    cf_.add_argument("final", type=Path)
+    cf_.add_argument("--deploy", type=Path, default=None, help="default: deploy.yaml next to final.pt")
+    cf_.add_argument("--out", type=Path, required=True, help="folder for the rollouts; summary -> <out>/summary.json")
+    cf_.add_argument("--iteration", type=int, default=0)
     w = sub.add_parser("watch")
     w.add_argument("run", type=Path, help="folder holding the run folders (each resume makes one)")
     w.add_argument("--suffix", default="cg_scratch")
@@ -217,6 +310,14 @@ def main() -> int:
                         "XT_CAP_CEILING_FILE): best flat 0 kg top speed of the run folder's last 3 checks "
                         "+ --ceiling-margin, rounded to 0.25 m/s")
     w.add_argument("--ceiling-margin", type=float, default=0.5)
+    w.add_argument("--ceiling-floor", type=float, default=None,
+                   help="never write a ceiling below this (m/s). A fresh run measures ~3.1 m/s (pure rolling) "
+                        "before it can stroke, so without a floor the ceiling pins cap_x near the 3.44 m/s "
+                        "rolling limit and the robot is never asked to go faster (CG v2, 2026-11-23)")
+    w.add_argument("--baseline", type=Path, default=None,
+                   help="goal json of the reference policy (34,900); each check lists its regressions against it")
+    w.add_argument("--noreg-dir", type=Path, default=None,
+                   help="keep the best checkpoint with NO regression against --baseline here")
     w.add_argument("--best-dir", type=Path, default=None,
                    help="keep the best checkpoint so far here (export + raw checkpoint + best.json); "
                         "best = highest mean of flat 0 kg / 10 kg top speed with no fall, push survived, "
@@ -226,6 +327,13 @@ def main() -> int:
         s = check(a.ckpt)
         print(json.dumps({k: v for k, v in s.items() if k != "runs"}))
         return 0
+    if a.cmd == "check-final":
+        a.out.mkdir(parents=True, exist_ok=True)
+        s = run_battery(a.final, a.deploy or a.final.parent / "deploy.yaml", a.out, a.iteration)
+        (a.out / "summary.json").write_text(json.dumps(s, indent=1))
+        print(json.dumps({k: v for k, v in s.items() if k != "runs"}))
+        return 0
+    base = json.loads(a.baseline.read_text()) if a.baseline is not None else None
     done: set = set()
     while True:
         cks = sorted(a.run.glob(f"*_{a.suffix}/model_*.pt"), key=lambda q: int(re.search(r"model_(\d+)", q.name).group(1)))
@@ -236,14 +344,23 @@ def main() -> int:
             time.sleep(20)
             try:
                 s = check(p)
+                if base is not None:
+                    s["regressions"] = regressions(s, base)
+                    s["n_regressions"] = len(s["regressions"])
+                    (p.parent / "_goal" / f"{n}.json").write_text(json.dumps(s, indent=1))
                 print(f"[goal] {json.dumps({k: v for k, v in s.items() if k != 'runs'})}", flush=True)
                 if a.best_dir is not None and update_best(a.best_dir, p, s):
                     print(f"[goal] NEW BEST {n} (score {goal_score(s):.3f}) saved to {a.best_dir}", flush=True)
+                if base is not None and a.noreg_dir is not None and update_best(a.noreg_dir, p, s, noreg_score):
+                    print(f"[goal] NEW NO-REGRESSION BEST {n} (score {noreg_score(s):.3f}) saved to {a.noreg_dir}",
+                          flush=True)
             except Exception as e:  # noqa: BLE001
                 print(f"[goal] {n}: failed: {e}", flush=True)
             done.add((p, n))
             if a.ceiling_file is not None:
                 c = cap_ceiling_from(p.parent / "_goal", a.ceiling_margin, floor_speed=best_top_speed(a.best_dir))
+                if c is not None and a.ceiling_floor is not None:
+                    c = max(c, float(a.ceiling_floor))
                 if c is not None:
                     write_ceiling(a.ceiling_file, c)
                     print(f"[goal] cap ceiling -> {c:.2f} m/s ({a.ceiling_file})", flush=True)

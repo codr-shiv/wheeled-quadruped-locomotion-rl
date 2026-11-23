@@ -117,6 +117,16 @@ class TwoFoldCurriculumCfg:
     # Turn lane (0 here; the skate task sets it): pure lateral or pure yaw
     # targets for this share of moving envs, counted in the y / yaw gates.
     turn_frac: float = 0.0
+    # Agility-practice lane (0 here; CG-V2 sets it): this share of moving envs gets a pure spot
+    # turn (vx = vy = 0, |wz| in agility_wz_range) or a pure sidestep (vx = wz = 0, |vy| in
+    # agility_vy_range) WHATEVER the y / yaw caps are, and is excluded from every gate (probe), like
+    # the skate lane. CG-V2 r2 at 2,100: cap_yaw never left 0.5 (yaw error 58 % vs the 50 % bar) and
+    # the policy did not skid-steer at all, while at 0.5 rad/s standing still already earns most of
+    # the linear yaw kernel. Real spot-turn magnitudes make the reward gap large enough to learn.
+    agility_frac: float = 0.0
+    agility_yaw_share: float = 0.6  # rest are sidesteps
+    agility_wz_range: tuple[float, float] = (0.6, 2.0)  # rad/s
+    agility_vy_range: tuple[float, float] = (0.25, 0.5)  # m/s
     # Full-stick lane (0 here; Skate10 sets it): at episode start, this share of
     # moving envs gets an instant straight step to fullstick_vx (None = x_limit)
     # whatever the current cap is, unleashed, excluded from every gate.
@@ -816,3 +826,151 @@ class CgCfg:
 
 
 CG = CgCfg()
+
+
+@dataclass
+class CgV2Cfg:
+    """CG v2 (``...-TwoFold-CG-V2``, CG_V2_PLAN.md): the CG-Scratch task (CgCfg + FreshStartCfg,
+    unchanged) plus the fixes for the 34,900 videos. Trained FROM SCRATCH. Terms in
+    ``mdp/cg_v2_terms.py``; the curbs terrain in ``terrains/curb_terrain.py``. Nothing physical and
+    no observation changes; the CG terms N1-N9 keep their weights. New penalties ramp in over
+    ``ramp_iters`` fine-tune iterations; the self-collision termination is on from iteration 0."""
+
+    ramp_iters: int = 500
+    # Ramp the new terms from the first iteration of this run (warm start from 34,900, -CG-V2-FT task).
+    ramp_from_start: bool = False
+    # ---- A: legs and wheels apart (video 2) ----
+    skin: bool = True                    # A1-A3: replaces N7 self_collision_barrier (1.8 cm margin)
+    w_skin: float = -6.0
+    skin_gap_same_m: float = 0.05        # same side: tyre gap where the barrier starts
+    skin_gap_cross_m: float = 0.04       # left/right and diagonal: surface gap
+    skin_width_m: float = 0.04
+    skin_clip: float = 3.0
+    virtual_collision: bool = True       # A4 (Q1): near-contact = very high penalty, no termination
+    w_virtual_collision: float = -20.0   # per leg pair per step (x dt); ~a fall after 0.25 s
+    virtual_gap_m: float = 0.015
+    # Section 14 (user: hardware needs real clearance): ON, but armed only after the new terms have ramped in
+    # (self_contact_after_ramp). Unarmed from iteration 0 it was a -250 cliff that cut 34,900's rear-thigh stroke
+    # power 23 % (section 13). The knee_trunk barrier below covers the pair that fired (front calf vs trunk).
+    self_contact_terminate: bool = True  # Q1: a REAL self-collision ends the episode (fall, -250)
+    self_contact_after_ramp: bool = True
+    # Section 19: armed adaptively after the ramp: once the training self-contact fraction (EMA ~50 its) stays
+    # below self_contact_arm_rate for self_contact_arm_hold_iters, or at the latest after self_contact_arm_max_iters.
+    self_contact_arm_rate: float | None = 2e-5
+    self_contact_arm_hold_iters: int = 100
+    self_contact_arm_max_iters: int = 3000
+    # Smooth barrier on the upper-calf / trunk gap (cg_v2_terms.knee_trunk_clearance): the leg skin covers only
+    # leg-leg pairs; 52 of 66 training self-contacts of 34,900 at 6 m/s were front calf vs trunk (MuJoCo eval
+    # clearance of that pair 2.2 cm). Same shape and weight as the skin.
+    knee_trunk: bool = True
+    w_knee_trunk: float = -18.0  # section 19: -6 -> -18 (stronger barrier before the termination arms)
+    knee_trunk_margin_m: float = 0.04
+    knee_trunk_width_m: float = 0.04
+    # ---- round 4 (section 15): rear-thigh drive, leg-sweep credit past the calf limit ----
+    rear_thigh_drive: bool = True
+    w_rear_thigh_drive: float = 5.0
+    rear_thigh_p_ref_w: float = 300.0      # 40 Nm x 7.5 rad/s: reachable by the thigh motor
+    rear_thigh_cmd_ramp: tuple[float, float] = (3.6, 4.4)
+    stance_push_v_max: float | None = 4.0  # was SkateCfg.push_v_max 2.0 = the calf-limited sweep
+    # ---- section 17 (user OK 2026-11-23): neighbour-legs rule faded out above the rolling regime ----
+    # Section 18: OFF again. With it on (4c, 35,400 -> 35,600) flat speed fell 6.22 -> 5.97 m/s and MuJoCo
+    # rear-thigh +power 74.4 -> 46.5 W while front-thigh work doubled: the rule was holding the rear-drive bound.
+    neighbor_gate: bool = False
+    neighbor_gate_cmd_ramp: tuple[float, float] = (3.6, 4.4)
+    w_self_collision: float | None = -5.0  # real contact count (was -1); the termination charges the rest
+    # Round 3 (section 12): OFF. Replayed under the CG-V2 rewards, 34,900's own 3 m/s cruise paid -7.4/step
+    # here (wheelbase < 0.40 m while stroking), and the 3.0-3.6 m/s gate sits exactly where strokes must start:
+    # both v2 runs stalled at cap_x 3.4-3.5. The skin term and the self-contact termination guard collisions.
+    wheelbase: bool = False              # A5: same-side front-rear distance, slow commands only
+    w_wheelbase: float = -2.0
+    wheelbase_min_m: float = 0.40        # default stance ~0.54 m
+    wheelbase_gate: tuple[float, float] = (3.0, 3.6)  # off above 3.6 m/s command (the gallop may close it)
+    # Sideways / turn-in-place fix (2026-11-23, after 7,900 iterations): the wheelbase floor and the
+    # adaptive track width forbade the moves 34,900 uses (spot turn: wheelbase 0.22-0.24 m; sidestep: track
+    # 0.26-0.53 m). v2 at 7,700 reached 1-8 % of spot-turn and 0 % of sideways commands, 34,900 100 %.
+    # Both terms are now scaled by 1 - relax x agility, agility = clamp(|vy|/vy_ref + |wz|/wz_ref, 0, 1),
+    # as the run-6 sidestep relaxations. Straight driving and standing keep the full terms.
+    wheelbase_agility_relax: float = 1.0
+    stance_agility_relax: float = 1.0
+    agility_vy_ref: float = 0.25         # m/s: a 0.25 m/s sideways command relaxes fully
+    agility_wz_ref: float = 0.4          # rad/s: a 0.4 rad/s turn command relaxes fully
+    # ---- B: trunk off the ground (video 3) ----
+    trunk_clearance: bool = True         # B1-B2: lowest trunk point above the highest ground under it
+    w_trunk_clearance: float = -5.0
+    trunk_safe_m: float = 0.10           # 0 above 10 cm
+    trunk_hard_m: float = 0.04           # steep below 4 cm
+    trunk_hard_scale: float = 4.0
+    trunk_contact_all_geoms: bool = True  # B3: the four under-trunk boxes end the episode too
+    pose_height_range: tuple[float, float] | None = (-0.15, 0.05)  # B5 (Q4): crouch -0.30 -> -0.15 m
+    curbs: bool = True                   # B6: full-width curb rings, one terrain column
+    curbs_proportion: float = 0.10       # spawn share before the flat-share renormalisation
+    curbs_height_range: tuple[float, float] = (0.04, 0.14)  # same as the obstacle column (~9 cm at row 10)
+    # ---- C: joints by role (Q2: hip = lateral stance, thigh = stroke and lift, calf = as before) ----
+    # Round 3 (section 12): OFF. Cost 34,900's gait -1.3/step at 3 m/s and -3.8 at 5 m/s (+-3 cm deadband);
+    # the stock stance_width term (which 34,900 trained with) stays.
+    stance_adaptive: bool = False        # C3: hips widen the track only when balance needs it
+    w_stance_adaptive: float = -0.5
+    stance_w0_m: float = 0.395           # default track
+    stance_wmax_m: float = 0.50          # track at full balance demand (stance_width far limit 0.55 stays)
+    stance_deadband_m: float = 0.03
+    stance_band_m: float = 0.05
+    thigh_stroke_share: bool = True      # C1: coordinated_stroke x (0.6 + 0.8 x thigh share)
+    thigh_share_base: float = 0.6
+    thigh_share_gain: float = 0.8
+    stride_air_fast: bool = True         # C2: flight cap 0.30 -> 0.40 s above 4.5-5.0 m/s command
+    stride_air_max_fast_s: float = 0.40
+    stride_air_fast_ramp: tuple[float, float] = (4.5, 5.0)
+    # C4 gait guard (Q3): monitor only (Curriculum/cg_v2/gait_*); no gait_match reward.
+
+    # ---- Round 2 (2026-11-23, user points; CG_V2_PLAN.md section 9) ----
+    # D. CG floor = robot height / 2 = 0.497 / 2 ~ 0.25 m at EVERY speed (was 0.28, eased to 0.24 above
+    #    3.6-4.4 m/s), crouch cost x4 below it; above the fast ramp the x4 needs >= 2 wheels down (in
+    #    flight tucked wheels make h read low; there it stays x1 as before). 34,900 in MuJoCo keeps its CG
+    #    at 0.33-0.44 m (p01), so it pays nothing; v2 at 7,700 sank to 0.245 m with 10 kg.
+    cg_floor_m: float | None = 0.25
+    cg_floor_fast_scale_contact: float | None = 4.0
+    # E. Dynamic CG point over the wheel contacts, by number of wheels down (user's choice):
+    #    >= 3 down: inside the contact polygon with 2 cm margin; 2 down: within 0.30 m of their line
+    #    (loose: 34,900's gallop sits 12-15 cm off it, up to ~0.30 m); flight: no rule.
+    cg_over_contacts: bool = True
+    w_cg_over_contacts: float = -2.0     # as N3/N4 (-3 / -1.5)
+    # Section 16: +0.02 -> -0.04. A centred CG sits on the edge of any 3-wheel triangle (one leg lifted), so +2 cm
+    # inside taxed every single-leg step (sidestep 0.16/step, 3 m/s turn 0.84) while 2 wheels got 30 cm; -4 cm keeps
+    # charging real excursions (pushes / hard turns 4-9 cm outside) and frees normal steps (sidestep -> 0.01/step).
+    support_margin_m: float = -0.04
+    support_band_m: float = 0.05
+    support_line_tol_m: float = 0.30
+    support_line_band_m: float = 0.10
+    support_line_w: float = 0.5
+    # F. Bio-inspired rear drive: hind legs push, forelegs support and vault.
+    #    - coordinated_stroke weights a grounded leg's rearward sweep (front, rear) = (0.7, 1.3) (mean 1,
+    #      so an even four-leg push earns exactly what it did before);
+    #    - front_thigh_economy: cost when the front share of thigh power (0.5 s average) exceeds 0.45 at
+    #      commands above 3.6-4.4 m/s. 34,900: 0.33 at 5.8 m/s, 0.41-0.46 at 4.3-4.5 (no cost); v2 at
+    #      7,700: 0.65 at 4 m/s.
+    stroke_leg_w: tuple[float, float] = (0.7, 1.3)
+    front_thigh_economy: bool = True
+    w_front_thigh_economy: float = -1.0
+    front_thigh_share_max: float = 0.45
+    front_thigh_band: float = 0.15
+    front_thigh_cmd_ramp: tuple[float, float] = (3.6, 4.4)
+    front_thigh_tau_s: float = 0.5
+    # ---- round 2b: agility-practice lane (TwoFoldCurriculumCfg.agility_frac) ----
+    # Replay at 2,100 under the CG-V2 rewards: 34,900's spot turn scores 6.0/step vs 4.2 for
+    # v2r2's standing still, its sidestep 11.5 vs 7.6, so no term blocks the skill; v2r2 never
+    # practised it (yaw cap stuck at 0.5 rad/s). 0.06 of moving envs, gate-excluded.
+    agility_lane_frac: float = 0.06
+    # ---- round 2c: skid-steer shaping (cg_v2_terms.skid_steer_shaping, section 11) ----
+    # Scripted sweep: +-3 rad/s left/right wheel targets give zero yaw (scrub deadzone), so small
+    # exploratory differentials earn nothing from yaw tracking. Pays the opposite-sign wheel action
+    # up to the measured need, only while the commanded spot turn is unmet. Max 1/step vs the ~2.8
+    # yaw-tracking gain of a real turn, so tracking stays dominant.
+    skid_steer_shaping: bool = False  # section 16: identically 0 once turning works (34,900 turns at 1.0); lane stays
+    w_skid_steer: float = 1.0
+    skid_vx_max: float = 0.4
+    skid_wz_min: float = 0.2
+
+
+CG_V2 = CgV2Cfg()
+# Round 3 (section 12): fine-tune 34,900 with the v2 terms ramped in from the warm start.
+CG_V2_FT = CgV2Cfg(ramp_from_start=True)

@@ -1,11 +1,28 @@
-# Model card: DHAV-Hy high-speed locomotion (CG policy, iteration 34,900)
+# Model card: DHAV-Hy high-speed locomotion (CG-V2 fine-tune, iteration 35,400)
 
 A velocity-tracking policy for the DHAV-Hy wheeled quadruped. It drives on the wheels and adds leg
 strokes above the wheels' rolling limit (about 3.44 m/s). It handles forward, backward, sideways and
-turning commands. Iteration 34,900 of the from-scratch run `cg_scratch`
-(`2026-11-18_11-15-33_cg_scratch/model_34900.pt`), trained under the problem-statement
-randomisation. It replaces iteration 11,000: it is 0.6 m/s faster on flat ground and strafes twice
-as well, with no falls and no self-collision in any test below.
+turning commands. Iteration 35,400 of the run `cg_v2ft`
+(`logs/him_rsl_rl/mjlab/cgv2/highspeed/2026-11-23_21-37-42_cg_v2ft/model_35400.pt`). It is a
+500-iteration fine-tune of the previous submission, iteration 34,900, with the CG-V2 terms
+(`CG_V2_PLAN.md`): rear-thigh drive, a knee-trunk clearance barrier, the CG kept over the wheel
+contacts, and an h/2 lower bound on CG height. The architecture and interfaces are unchanged from
+34,900; the sections below them describe 34,900 unless marked 35,400.
+
+**35,400 vs 34,900** (goal battery, MuJoCo, xTerra's sim2sim driver; 10 kg payloads at +14 cm):
+
+| | 34,900 | **35,400** |
+|---|---|---|
+| Flat, top speed, no payload | 6.05 m/s | **6.12–6.22 m/s** |
+| Flat, top speed, 10 kg | 5.01 m/s | **5.12–5.16 m/s** |
+| Roll after a 250 N × 0.1 s side push | 2.1° | **1.6°** |
+| Minimum self-clearance | 2.6 mm | **21–23 mm** |
+| Self-collision steps / falls | 0 / 0 | 0 / 0 |
+| Rear-thigh positive power at top speed | 62 W | 75 W |
+| Strafe 0.5 m/s, no payload / 0.3 m/s, 10 kg | **1.04 / 0.93** (ratio) | 0.92 / 0.80 (ratio) |
+
+Known regression: sideways tracking with 10 kg is worse than 34,900. On `Terrain.py` (rough ground,
+low grip, corner payload) a yaw spin-out was seen at top speed.
 
 ## Overview
 
@@ -65,7 +82,7 @@ The training command range reached was −2 … +6.65 m/s forward, ±0.5 m/s lat
 `deploy.yaml` lists it under `twist_command`, and the clamps above under `stateful_wrapper`.
 Commands outside the clamps are held at the clamp, so the robot does not fall. `deploy.yaml` must
 sit next to `final.pt`. **`final_weights.pt`** is the raw checkpoint (actor, critic, P2),
-byte-identical to `model_34900.pt`.
+byte-identical to the run's `model_35400.pt` export.
 
 ## Results (MuJoCo, xTerra's sim2sim driver, the `final.pt` in this folder)
 
@@ -120,12 +137,13 @@ wrapper; both 0 falls and 0 self-collision):
 
 ## Provenance
 
-- **Run folder:** `logs/him_rsl_rl/mjlab/cg/highspeed/2026-11-18_11-15-33_cg_scratch/` on branch
-  `privileged_predictor`. `deploy.yaml` comes from `params/deploy_model_34900.yaml`, plus the
-  wrapper block.
-- **Export:**
-
-  ```
-  python scripts/export_cg.py <run>/model_34900.pt --out submission --vx-max 7 --vx-min -2 --vy-max 0.5 --wz-max 2
-  ```
-- **Previous submission:** iteration 11,000, commit 225cab1 in this repository.
+- **35,400 run folder:** `logs/him_rsl_rl/mjlab/cgv2/highspeed/2026-11-23_21-37-42_cg_v2ft/`, task
+  `xTerra-Mjlab-Velocity-HighSpeed-Dhav1w-TwoFold-CG-V2-FT`, warm-started from `model_34900.pt`.
+  `final.pt`, `final_weights.pt`, `deploy.yaml` and `agent.yaml` come from that run's goal-checker
+  export `_goal/35400/export/` (same weights as `outputs/exports/cgv2ft_35400/`). Its `deploy.yaml`
+  differs from 34,900's in the v2 pose height range (−0.15 m) and the wrapper's reverse clip and
+  deceleration (vx −3 m/s, 3 m/s²).
+- **34,900 run folder:** `logs/him_rsl_rl/mjlab/cg/highspeed/2026-11-18_11-15-33_cg_scratch/` on
+  branch `privileged_predictor`, exported with
+  `python scripts/export_cg.py <run>/model_34900.pt --out submission --vx-max 7 --vx-min -2 --vy-max 0.5 --wz-max 2`.
+- **Previous submissions:** iteration 34,900 (commit 0da3e77), iteration 11,000 (commit 225cab1).

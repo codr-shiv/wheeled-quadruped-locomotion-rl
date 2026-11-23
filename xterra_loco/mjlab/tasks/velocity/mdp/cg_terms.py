@@ -174,12 +174,16 @@ def cg_state(env, sensor_name: str = "wheels_ground_contact") -> dict[str, torch
     ft = torch.stack([f_head, f_side], -1).norm(dim=-1)
     fuse = ft / (mu_w * fnp + 1.0)
     lo, hs, hl = band(env)(v_b[:, 0])
+    if H_LO_OVERRIDE is not None:  # CG v2: one floor at every speed (robot height / 2)
+        lo = torch.full_like(lo, float(H_LO_OVERRIDE))
     # 3,200 speed fix: above FAST_RAMP the floor eases to FAST_H_LO so a low leg stroke is allowed at speed
     fast = ((v_b[:, 0] - FAST_RAMP[0]) / (FAST_RAMP[1] - FAST_RAMP[0])).clamp(0.0, 1.0)
     fast = torch.nan_to_num(fast, nan=0.0)
     if FAST_H_LO is not None:
         lo = lo + (torch.minimum(lo, torch.full_like(lo, FAST_H_LO)) - lo) * fast
+    a_y = torch.nan_to_num(env._xt_cg_acc[:, 1] + a_c, nan=0.0)  # lateral CG acceleration, yaw frame
     st = dict(cg_b=cg_b, cg_proj=cg_proj, h=h, found=found, fn=fn, f_head=f_head, f_side=f_side, mass=mass, mu=mu,
+              c_b=c_b, a_y=a_y,
               fn_l=fn_l, fhead_l=fhead_l, fside_l=fside_l, contact_frac=contact_frac,
               v_b=v_b, wz=wz, a_x=a_x, a_c=a_c, r_lat=r_lat, r_lon=r_lon, ltr=ltr, fuse=fuse,
               h_lo=lo, h_safe=hs, h_limit=hl, n_contact=nf.sum(1), fast=fast)
@@ -255,6 +259,12 @@ def wheel_friction_mixed(env, env_ids, ranges, asset_cfg, per_wheel_frac: float 
 FAST_H_LO: float | None = None
 FAST_LOW_SCALE: float = 4.0
 FAST_RAMP: tuple[float, float] = (3.6, 4.4)
+# CG v2 (set by apply_cg_v2; None = unchanged for every other task):
+# H_LO_OVERRIDE replaces the band table's h_lo at every speed; FAST_LOW_SCALE_CONTACT is the crouch
+# multiplier above FAST_RAMP while >= 2 wheels touch (the ground estimate under the CG is reliable),
+# FAST_LOW_SCALE stays in flight / single contact, where tucked wheels make h read low.
+H_LO_OVERRIDE: float | None = None
+FAST_LOW_SCALE_CONTACT: float | None = None
 
 
 # --------------------------------------------------------------------------- rewards (true state)
@@ -275,7 +285,11 @@ def cg_band_violation(env, low_scale: float = 4.0) -> torch.Tensor:
     below h_lo the cost is ``low_scale`` x ((h_lo - h) / 0.05)^2: crouching too deep puts the knees near
     the ground (scratch run: CG 0.26 m at speed, knees within 5 cm of the ground 2 % of the time)."""
     s = cg_state(env)
-    ls = low_scale + (FAST_LOW_SCALE - low_scale) * s["fast"]
+    fast_scale = FAST_LOW_SCALE
+    if FAST_LOW_SCALE_CONTACT is not None:
+        fast_scale = torch.where(s["n_contact"] >= 2, torch.full_like(s["h"], float(FAST_LOW_SCALE_CONTACT)),
+                                 torch.full_like(s["h"], float(FAST_LOW_SCALE)))
+    ls = low_scale + (fast_scale - low_scale) * s["fast"]
     below = ls * ((s["h_lo"] - s["h"]) / 0.05).clamp(0.0, 2.0) ** 2
     above = ((s["h"] - s["h_safe"]) / (s["h_limit"] - s["h_safe"] + 0.01)).clamp(0.0, 3.0) ** 2
     return (below + above) * new_terms_on(env)
