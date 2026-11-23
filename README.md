@@ -235,9 +235,10 @@ xterra_loco/mjlab/
 ```
 
 The two files you will spend most of your time in are
-`tasks/velocity/config/dhav1w/phase1_highspeed_env_cfg.py` (env, rewards,
-curriculum, terrain) and `tasks/velocity/mdp/rewards.py` (reward
-implementations).
+`tasks/velocity/config/dhav1w/phase1_highspeed_env_cfg.py` (env, curriculum,
+terrain) and the reward pair: `tasks/velocity/mdp/rewards.py` holds every reward
+function, and `tasks/velocity/config/dhav1w/reward_weights.py` holds every active
+term with its weight and parameters.
 
 ---
 
@@ -403,7 +404,7 @@ the real run is 60%. A great top speed with one fall scores zero on that run.
 
 | I want to... | File |
 |---|---|
-| change rewards / weights | `tasks/velocity/config/dhav1w/phase1_highspeed_env_cfg.py` |
+| change rewards / weights | `tasks/velocity/config/dhav1w/reward_weights.py` |
 | write a new reward term | `tasks/velocity/mdp/rewards.py` |
 | change the command range or curriculum | `..._env_cfg.py` → `speed_levels` |
 | change terrain | `..._env_cfg.py` → terrain config, `mjlab/terrains/` |

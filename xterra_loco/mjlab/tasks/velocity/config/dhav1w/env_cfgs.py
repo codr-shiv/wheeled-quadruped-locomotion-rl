@@ -341,9 +341,9 @@ def dhav1w_rough_env_cfg(play: bool = False) -> ManagerBasedRlEnvCfg:
     # supports position/PD actuators only). Re-add scoped to the two leg
     # actuator groups once mjlab exposes actuator-group scoping.
 
-    # --- Rewards: none here — the phase recipe replaces the reward dict
-    # wholesale. The base default terms reference legged-robot sensors that do
-    # not exist in this scene.
+    # --- Rewards: none here. The base default terms reference legged-robot
+    # sensors that do not exist in this scene; the phase recipe installs the
+    # table from reward_weights.py.
     cfg.rewards = {}
 
     # Termination policy lives in the phase recipe (time_out + trunk

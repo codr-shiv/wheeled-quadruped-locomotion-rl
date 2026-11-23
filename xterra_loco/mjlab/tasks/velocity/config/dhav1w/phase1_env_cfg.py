@@ -49,7 +49,6 @@ from mjlab.envs import ManagerBasedRlEnvCfg
 from mjlab.envs import mdp as envs_mdp
 from mjlab.managers import CurriculumTermCfg, TerminationTermCfg
 from mjlab.managers.observation_manager import ObservationTermCfg
-from mjlab.managers.reward_manager import RewardTermCfg
 from mjlab.managers.scene_entity_config import SceneEntityCfg
 from mjlab.sensor import (
     ContactMatch,
@@ -73,9 +72,7 @@ from xterra_loco.mjlab.tasks.velocity.mdp.curriculums import (
     speed_from_terrain_level,
 )
 from xterra_loco.mjlab.tasks.velocity.mdp import domain_randomization as xdr
-from xterra_loco.mjlab.tasks.velocity.mdp import go2_parity_rewards as gpr
 from xterra_loco.mjlab.tasks.velocity.mdp import observations as xo
-from xterra_loco.mjlab.tasks.velocity.mdp import rewards as xr
 from xterra_loco.mjlab.tasks.velocity.mdp import terminations as xt
 from xterra_loco.mjlab.tasks.velocity.mdp.commands import (
     UniformBasePoseCommandCfg,
@@ -85,22 +82,15 @@ from xterra_loco.mjlab.tasks.velocity.mdp.commands import (
 
 from .env_cfgs import (
     AXLE_SITES,
-    LEG_JOINT_NAMES,
     PAYLOAD_ALPHA_RANGE,
     PAYLOAD_T3_RANGE,
     PAYLOAD_ZERO_FRAC,
-    POS_ACTION_TERMS,
-    VEL_ACTION_TERMS,
-    WHEEL_JOINT_NAMES,
     dhav1w_flat_env_cfg,
 )
+from .reward_weights import build_rewards
 
 _PAYLOAD_RESAMPLE_S = (4.0, 6.0)
 
-_MIRROR_JOINTS = [
-    ["FR_(thigh|calf).*", "RL_(thigh|calf).*"],
-    ["FL_(thigh|calf).*", "RR_(thigh|calf).*"],
-]
 _PHASE1_DROP_M = 2.0
 """Cliff height at difficulty 1.0, in metres.
 
@@ -149,201 +139,6 @@ _PHASE1_TERRAIN_CFG = TerrainGeneratorCfg(
         ),
     },
 )
-
-
-def _phase1_rewards() -> dict[str, RewardTermCfg]:
-    """The wheel-aware reward set, flat variant (26 terms).
-
-    The last two — ``directional_progress`` and ``off_direction`` — are a
-    phase1-local addition; see the block comment above them.
-    """
-    R = RewardTermCfg
-    return {
-        "track_lin_vel_x": R(
-            func=xr.track_lin_vel_x_percmd_exp,
-            weight=1.0,
-            params={"command_name": "twist", "k": 0.4, "std_min": 0.1,
-                    "std_max": 0.25},
-        ),
-        "track_lin_vel_x_lin": R(
-            func=xr.track_lin_vel_x_lin,
-            weight=0.3,
-            params={"command_name": "twist", "scale": 5.0},
-        ),
-        "track_lin_vel_y_lin": R(
-            func=xr.track_lin_vel_y_lin,
-            weight=0.3,
-            params={"command_name": "twist", "scale": 2.5},
-        ),
-        "track_lin_vel_y": R(
-            func=xr.track_lin_vel_y_percmd_exp,
-            weight=1.0,
-            params={"command_name": "twist", "k": 0.4, "std_min": 0.1,
-                    "std_max": 0.25},
-        ),
-
-        "track_avg_lin_vel_xy": R(
-            func=xr.track_avg_lin_vel_xy_percmd_exp,
-            weight=0.5,
-            params={"command_name": "twist", "k": 0.4, "std_min": 0.1,
-                    "std_max": 0.3, "window_s": 1.0},
-        ),
-
-        "track_ang_vel_z": R(
-            func=xr.track_ang_vel_z_percmd_exp,
-            weight=1.0,
-            params={"command_name": "twist", "k": 0.4, "std_min": 0.1,
-                    "std_max": 0.25},
-        ),
-        # --- body stability ---
-        "lin_vel_z": R(func=gpr.lin_vel_z_l2, weight=-2.0, params={}),
-        "ang_vel_xy": R(func=gpr.ang_vel_xy_l2, weight=-0.05, params={}),
-        "flat_orientation": R(
-            func=xr.orientation_command_terrain_relative,
-            weight=-2.5,
-            params={
-                "command_name": "base_pose",
-                "sensor_names": (),
-                "max_slope_deg": 40.0,
-            },
-        ),
-        "base_height": R(
-            func=xr.base_height_command,
-            weight=-5.0,
-            params={
-                "command_name": "base_pose",
-                "height_sensor_name": None,
-            },
-        ),
- 
-        "joint_torques": R(
-            func=gpr.joint_torques_l2,
-            weight=-2.0e-5,
-            params={"asset_cfg": SceneEntityCfg("robot", joint_names=LEG_JOINT_NAMES)},
-        ),
-
-        "action_rate": R(
-            func=xr.action_rate_l2_term,
-            weight=-0.08,
-            params={"action_term_names": POS_ACTION_TERMS},
-        ),
-        "smoothness": R(
-            func=xr.smoothness_term,
-            weight=-0.04,
-            params={"action_term_names": POS_ACTION_TERMS},
-        ),
-        "wheel_action_rate": R(
-            func=xr.action_rate_l2_term,
-            weight=-0.01,
-            params={"action_term_names": VEL_ACTION_TERMS},
-        ),
-        "wheel_action_smoothness": R(
-            func=xr.smoothness_term,
-            weight=-0.005,
-            params={"action_term_names": VEL_ACTION_TERMS},
-        ),
-        "wheel_air_dwell": R(
-            func=xr.wheel_air_dwell,
-            weight=-1.0,
-            params={
-                "sensor_name": "wheels_ground_contact",
-                "grace": 0.01,
-                "ramp": 0.04,
-                "command_name": "twist",
-                "relax_max": 0.5,
-                "vy_ref": 0.7,
-                "wz_ref": 2.0,
-            },
-        ),
-        "wheel_contact_cycles": R(
-            func=xr.wheel_touchdown_rate,
-            weight=-0.005,
-            params={"sensor_name": "wheels_ground_contact"},
-        ),
-
-        "soft_landing": R(
-            func=gpr.soft_landing,
-            weight=-2.0e-3,
-            params={
-                "sensor_name": "wheels_ground_contact",
-                "command_name": "twist",
-                "command_threshold": 0.12,
-            },
-        ),
-
-        "joint_deviation_hip": R(
-            func=gpr.joint_deviation_l1,
-            weight=-0.10,
-            params={"asset_cfg": SceneEntityCfg("robot", joint_names=(".*_hip_joint",))},
-        ),
-
-        "joint_pos_penalty": R(
-            func=xr.joint_pos_penalty,
-            weight=-0.50,
-            params={
-                "command_name": "twist",
-                "asset_cfg": SceneEntityCfg("robot", joint_names=LEG_JOINT_NAMES),
-                "stand_still_scale": 3.0,
-                "velocity_threshold": 0.1,
-                "command_threshold": 0.1,
-            },
-        ),
-
-        "stand_still": R(
-            func=gpr.stand_still,
-            weight=-0.5,
-            params={
-                "command_name": "twist",
-                "command_threshold": 0.1,
-                "velocity_threshold": 0.1,
-                "asset_cfg": SceneEntityCfg("robot", joint_names=LEG_JOINT_NAMES),
-            },
-        ),
-
-        "no_command_motion": R(
-            func=xr.no_command_base_velocity,
-            weight=-5e-3,
-            params={
-                "command_name": "twist",
-                "command_threshold": 0.1,
-                "wheel_asset_cfg": SceneEntityCfg(
-                    "robot", joint_names=WHEEL_JOINT_NAMES
-                ),
-            },
-        ),
-
-        "directional_progress": R(
-            func=gpr.directional_progress,
-            weight=1.0,
-            params={
-                "command_name": "twist",
-                "command_threshold": 0.1,
-                "max_progress_rate": 2.0,
-            },
-        ),
-        "off_direction": R(
-            func=gpr.off_direction_penalty,
-            weight=-0.5,
-            params={
-                "command_name": "twist",
-                "lateral_scale": 0.5,
-                "dead_zone": 0.1,
-                "max_rate": 1.5,
-                "command_threshold": 0.1,
-            },
-        ),
-        "ground_reaction_force_moving": R(
-            func=xr.ground_reaction_force_when_moving,
-            weight=-2e-5,
-            params={
-                "sensor_name": "wheels_ground_contact",
-                "command_name": "twist",
-                "command_threshold": 0.1,
-                "reference_force": 100.0,
-                "max_excess": 150.0,
-            },
-        ),
-    }
 
 
 def dhav1w_phase1_env_cfg(play: bool = False) -> ManagerBasedRlEnvCfg:
@@ -465,8 +260,8 @@ def dhav1w_phase1_env_cfg(play: bool = False) -> ManagerBasedRlEnvCfg:
         ),
     )
 
-    # ---- rewards: the wheel-aware set, wholesale ----
-    cfg.rewards = _phase1_rewards()
+    # ---- rewards: the whole table lives in reward_weights.py ----
+    cfg.rewards = build_rewards()
 
     # ---- terminations: time_out + trunk contact ----
     cfg.terminations.pop("fell_over", None)

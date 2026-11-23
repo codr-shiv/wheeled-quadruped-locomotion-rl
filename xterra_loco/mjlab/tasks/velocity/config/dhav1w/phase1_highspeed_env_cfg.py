@@ -20,7 +20,7 @@ checkpoint's warm start — carries over verbatim:
 4. Divergence guard: ``bad_root_state.max_lin_vel`` 10.0 -> 12.0, so a fully
    tracked command-box corner cannot itself terminate the episode.
 
-Everything else — the 60-d actor obs, the 414-d critic, the 26-term reward set,
+Everything else — the 60-d actor obs, the 414-d critic, the 25-term reward set,
 the payload randomization, the H-Inf adversary, the terrain curriculum — is
 phase1's.
 
@@ -164,32 +164,11 @@ def dhav1w_phase1_highspeed_env_cfg(play: bool = False) -> ManagerBasedRlEnvCfg:
     # pins the first 20% of the fleet at exactly nominal for the whole run, so
     # there is always a stable unloaded population.
 
-    # ---- the tracking kernel has to stay alive at the new ceiling ----
-    # `track_*_percmd_exp` scores exp(-e^2/std^2) with
-    # std = clip(k*|cmd|, std_min, std_max) (`mdp/rewards.py:_percmd_err2`).
-    # phase1's 0.25 m/s cap goes flat at a 3 m/s command — a 1 m/s error pays
-    # exp(-16) ~ 1e-7 with a gradient of the same order, so only the penalties
-    # have slope and standing still wins.
-    #
-    # 0.4 = k(0.4) * x_max(1.0), so std stays proportional to the command
-    # instead of saturating. std_min stays 0.1, so slow and standing commands
-    # are judged exactly as tightly as before. KEEP THIS TIED TO x_max: raise
-    # the ceiling without raising these and the kernel saturates, the tracking
-    # gradient vanishes at the top of the box, and standing still wins.
-    for _term, _std_max in (("track_lin_vel_x", 0.4),
-                            ("track_avg_lin_vel_xy", 0.27)):
-        _r = cfg.rewards.get(_term)
-        if _r is not None:
-            _r.params = {**_r.params, "std_max": _std_max}
-    # `track_lin_vel_y` and `track_ang_vel_z` keep phase1's 0.25: their ceilings
-    # are unchanged here, and a tight lateral kernel suppresses drift.
-
-    # `directional_progress` pays min(progress, max_progress_rate), so phase1's
-    # 2.0 cap leaves the top third of the new box unpaid. Raised to the x
-    # ceiling, 3.0.
-    _prog = cfg.rewards.get("directional_progress")
-    if _prog is not None:
-        _prog.params = {**_prog.params, "max_progress_rate": 3.0}
+    # ---- rewards ----
+    # Inherited from phase1 (``reward_weights.build_rewards``), the single
+    # place reward weights and parameters are set. Its tracking ``std_max``
+    # values and ``directional_progress``'s ``max_progress_rate`` are sized
+    # to the speed ceiling below: raise them together.
 
     # ---- default stance ----
     # Hip abduction is inherited from `dhav1w_constants.INIT_STATE` (0.0 on all
@@ -238,8 +217,8 @@ def dhav1w_phase1_highspeed_env_cfg(play: bool = False) -> ManagerBasedRlEnvCfg:
 
     # ---- speed curriculum ----
     # Forward cap runs 0.5 -> 1.0 m/s with the fleet's mean terrain level.
-    # Raise x_max in stages, and raise the `std_max` values above with it or
-    # the tracking kernel saturates at the top of the box.
+    # Raise x_max in stages, and raise the tracking `std_max` values in
+    # reward_weights.py with it or the tracking kernel saturates at the top.
     cfg.curriculum["speed_levels"].params = {
         "command_name": "twist",
         "x_min": 0.5,
