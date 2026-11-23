@@ -179,6 +179,8 @@ def cg_state(env, sensor_name: str = "wheels_ground_contact") -> dict[str, torch
     fast = torch.nan_to_num(fast, nan=0.0)
     if FAST_H_LO is not None:
         lo = lo + (torch.minimum(lo, torch.full_like(lo, FAST_H_LO)) - lo) * fast
+    if H_LO_MIN is not None:  # gallop_experiment: the floor never drops below its initial value
+        lo = lo.clamp(min=H_LO_MIN)
     st = dict(cg_b=cg_b, cg_proj=cg_proj, h=h, found=found, fn=fn, f_head=f_head, f_side=f_side, mass=mass, mu=mu,
               fn_l=fn_l, fhead_l=fhead_l, fside_l=fside_l, contact_frac=contact_frac,
               v_b=v_b, wz=wz, a_x=a_x, a_c=a_c, r_lat=r_lat, r_lon=r_lon, ltr=ltr, fuse=fuse,
@@ -255,6 +257,8 @@ def wheel_friction_mixed(env, env_ids, ranges, asset_cfg, per_wheel_frac: float 
 FAST_H_LO: float | None = None
 FAST_LOW_SCALE: float = 4.0
 FAST_RAMP: tuple[float, float] = (3.6, 4.4)
+# Hard floor on h_lo at every speed (set by apply_cg from CgCfg.h_lo_min_m; None = off).
+H_LO_MIN: float | None = None
 
 
 # --------------------------------------------------------------------------- rewards (true state)

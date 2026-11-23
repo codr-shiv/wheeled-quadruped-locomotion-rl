@@ -720,7 +720,7 @@ class CgCfg:
     # Above fast_ramp_mps (measured forward speed) the floor eases to fast_h_lo_m and the crouch
     # multiplier to fast_low_scale, so the low leg stroke past the 3.44 m/s wheel limit is allowed.
     # Below 3.6 m/s (turning, obstacles) nothing changes. Knee clearance (0.12 m) stays.
-    fast_h_lo_m: float | None = 0.24
+    fast_h_lo_m: float | None = None  # gallop_experiment: no easing below the initial floor (was 0.24)
     fast_low_scale: float = 1.0
     fast_ramp_mps: tuple[float, float] = (3.6, 4.4)
     # Stroke rewards (all gated to commands above ~3-3.6 m/s already): x2 / x2 / x1.6
@@ -810,6 +810,62 @@ class CgCfg:
     hips_only_posture: bool = True    # joint_pos_penalty on hips only; thigh / calf free
     hip_clip_rad: float = 0.419       # N9: +-theta/2 of the 0.8378 rad hip limit (action clip)
     w_hip_excess: float = -2.0        # N9b: actual hip angle beyond the clip (scratch run: p99 rose to 0.73 rad)
+    # ---- gallop_experiment (2026-11-23; warm start from 34,900; terms in mdp/gallop_terms.py) ----
+    # Penalties below ramp in over gallop_ramp_iters iterations (24 env steps each).
+    gallop_ramp_iters: int = 3000  # was 1500 (fix at 35,200, 4th attempt)
+    # Resumed at 37,000 with the ramp at 0.7: continue from 0.4 so the stronger placement weights
+    # (-0.6 x 0.4 = -0.24 ~ the -0.25 x 0.7 in force) do not jump; full weight 3,000 its later.
+    gallop_ramp_start: float = 0.4
+    gallop_steps_per_iter: int = 24
+    # (1) stable standing / initial stance: 34,900 with 10 kg at zero command sags to front knee 0.197 m
+    # (default 0.241) and base 0.383 m (0.440). Hold the actual thigh / calf angles at default_joint_pos
+    # and the base at its default height while the command is ~0 and in the first 0.4 s of an episode.
+    w_thigh_calf_hold: float = -0.5
+    hold_std_rad: float = 0.08
+    hold_cmd_thr: float = 0.15
+    hold_settle_s: float = 0.4
+    w_base_height_standing: float = -0.5
+    stand_height_m: float = 0.44
+    # (2) CG lower bound clipped at its initial value at every speed (h_lo 0.28; the fast easing to 0.24
+    # is off, fast_h_lo_m None), and a true CG below floor - margin for 3 steps ends the episode (fall).
+    h_lo_min_m: float | None = 0.28
+    cg_floor_termination: bool = True
+    cg_floor_margin_m: float = 0.03
+    cg_floor_steps: int = 3
+    # Fix at 35,600 (speed 6.0 -> 4.4 within 100 its, before the ramp had weight): below-floor crouch
+    # cost at speed stays x fast_low_scale (1, as since 3,200) instead of x4; the floor VALUE stays 0.28.
+    # The termination ignores a push and the 0.3 s after it (a 300 N downward push presses the CG down).
+    # (3) wheel placement: 34,900 at 6 m/s keeps the front wheels 0.20 m behind the front hips
+    # (wheelbase 0.53 -> 0.41 m mean, 0.23 m min). Windows are wheel x - hip x (base frame; default
+    # front +0.006, rear -0.084); same-side wheelbase >= 0.43 m (default 0.537). Impact is handled by a
+    # compliant landing instead: touchdown_impact charges downward wheel speed > 0.3 m/s at touchdown,
+    # soft_landing (peak force at touchdown) x3.
+    w_wheel_fore_aft: float = -0.6    # -1.0 -> -0.25 (35,200) -> -0.6 (37,000)
+    front_dx_window_m: tuple[float, float] = (-0.06, 0.15)
+    rear_dx_window_m: tuple[float, float] = (-0.20, 0.04)
+    w_wheelbase_min: float = -0.6     # -1.0 -> -0.25 (35,200) -> -0.6 (37,000)
+    placement_width_m: float = 0.05   # was 0.03 (softer edge)
+    wheelbase_min_m: float = 0.43
+    # Fix at 35,200 (4th attempt, from the original 34,900): at ramp 0.15 the placement terms (-1 x up to
+    # 8 per step) already outweighed the whole forward-tracking reward (~1.5 per step at speed): front dx
+    # -0.16 -> -0.07 in 100 its but top speed 6.03 -> 4.3 m/s and falls x3. Weights / 4, softer edges,
+    # ramp over 3,000 its.
+    # Fix at 37,000 (5th attempt): speed recovered to 5.0 / 4.9 m/s, stance and CG goals met, 0 falls, but
+    # wheel placement did not move in 2,000 its (front dx -0.19, wheelbase min 0.21): the policy pays the
+    # -0.25 penalty. Raised to -0.6, ramp continued from 0.4.
+    w_touchdown_impact: float = -0.5
+    w_soft_landing: float | None = -0.006
+    # (4) pushes from every direction and place: trunk (random point) or any hip / thigh / calf link,
+    # horizontal or full sphere, short impulses and longer shoves; magnitude still from rho (150-300 N).
+    omni_push: bool = True
+    push_cooldown_s: tuple[float, float] = (2.5, 6.0)
+    push_base_frac: float = 0.6
+    push_leg_scale: float = 0.5
+    push_sphere_frac: float = 0.4
+    push_lateral_frac: float = 0.4
+    push_long_frac: float = 0.2
+    push_long_duration_s: tuple[float, float] = (0.3, 1.0)
+    push_long_scale: float = 0.35
     # ---- curriculum ----
     yaw_up_rel: float = 0.40
     x_limit: float = 10.0

@@ -821,7 +821,8 @@ def apply_cg(cfg: ManagerBasedRlEnvCfg, cc, play: bool = False) -> None:
     R["cg_band_violation"] = RewardTermCfg(func=cgt.cg_band_violation, weight=cc.w_band_violation,
                                            params={"low_scale": cc.band_low_scale})
     cgt.FAST_H_LO = cc.fast_h_lo_m
-    cgt.FAST_LOW_SCALE = cc.fast_low_scale if cc.fast_h_lo_m is not None else cc.band_low_scale
+    cgt.FAST_LOW_SCALE = cc.fast_low_scale if (cc.fast_h_lo_m is not None or getattr(cc, "h_lo_min_m", None)) \
+        else cc.band_low_scale
     cgt.FAST_RAMP = tuple(cc.fast_ramp_mps)
     w_air = cc.w_stride_air_time_fast if getattr(cc, "w_stride_air_time_fast", None) is not None \
         else cc.w_stride_air_time
@@ -885,11 +886,67 @@ def apply_cg(cfg: ManagerBasedRlEnvCfg, cc, play: bool = False) -> None:
     if "stance_width" in R:
         R["stance_width"].params.update({"near_m": cc.stance_near_m, "band_m": cc.stance_band_m})
 
+    apply_gallop(cfg, cc, play=play)
+
     # ---- curricula: speed caps only move in the fine-tune stage; CG monitor ----
     if "twofold" in cfg.curriculum:
         cfg.curriculum["twofold"].func = cgt.twofold_curriculum_staged
     if not play:
         cfg.curriculum["cg"] = CurriculumTermCfg(func=cgt.cg_monitor, params={"command_name": "twist"})
+
+
+def apply_gallop(cfg: ManagerBasedRlEnvCfg, cc, play: bool = False) -> None:
+    """gallop_experiment (CgCfg section "gallop_experiment"; terms in mdp/gallop_terms.py)."""
+    from xterra_loco.mjlab.tasks.velocity.mdp import cg_terms as cgt
+    from xterra_loco.mjlab.tasks.velocity.mdp import gallop_terms as gt
+
+    cgt.H_LO_MIN = getattr(cc, "h_lo_min_m", None)
+    if not hasattr(cc, "gallop_ramp_iters"):
+        return
+    ramp = int(cc.gallop_ramp_iters) * int(cc.gallop_steps_per_iter)
+    gt.RAMP_START = float(getattr(cc, "gallop_ramp_start", 0.0))
+    R = cfg.rewards
+    hold = {"command_name": "twist", "cmd_thr": cc.hold_cmd_thr, "settle_s": cc.hold_settle_s, "ramp_steps": ramp}
+    if cc.w_thigh_calf_hold:
+        R["thigh_calf_hold"] = RewardTermCfg(func=gt.thigh_calf_hold, weight=cc.w_thigh_calf_hold,
+                                             params={**hold, "std": cc.hold_std_rad})
+    if cc.w_base_height_standing:
+        R["base_height_standing"] = RewardTermCfg(func=gt.base_height_standing, weight=cc.w_base_height_standing,
+                                                  params={**hold, "target_m": cc.stand_height_m})
+    if cc.w_wheel_fore_aft:
+        R["wheel_fore_aft_range"] = RewardTermCfg(
+            func=gt.wheel_fore_aft_range, weight=cc.w_wheel_fore_aft,
+            params={"front": tuple(cc.front_dx_window_m), "rear": tuple(cc.rear_dx_window_m), "ramp_steps": ramp,
+                    "width": getattr(cc, "placement_width_m", 0.03)})
+    if cc.w_wheelbase_min:
+        R["wheelbase_min"] = RewardTermCfg(func=gt.wheelbase_min, weight=cc.w_wheelbase_min,
+                                           params={"d_min": cc.wheelbase_min_m, "ramp_steps": ramp,
+                                                   "width": getattr(cc, "placement_width_m", 0.03)})
+    if cc.w_touchdown_impact:
+        R["touchdown_impact"] = RewardTermCfg(func=gt.touchdown_impact, weight=cc.w_touchdown_impact,
+                                              params={"ramp_steps": ramp})
+    if cc.w_soft_landing is not None and "soft_landing" in R:
+        R["soft_landing"].weight = cc.w_soft_landing
+    if cc.cg_floor_termination and cc.h_lo_min_m is not None:
+        cfg.terminations["cg_below_floor"] = TerminationTermCfg(
+            func=gt.cg_below_floor,
+            params={"floor_m": cc.h_lo_min_m, "margin_m": cc.cg_floor_margin_m, "steps": cc.cg_floor_steps})
+    if play:
+        return
+    ev = cfg.events.get("push_impulse") if hasattr(cfg.events, "get") else None
+    if cc.omni_push and ev is not None:
+        ev.func = gt.omni_push_impulse
+        ev.params = {
+            "asset_cfg": SceneEntityCfg("robot", body_names=("base", ".*_hip_link", ".*_thigh_link", ".*_calf_link")),
+            "force_range": ev.params["force_range"],  # the curriculum raises it with rho
+            "duration_s": ev.params["duration_s"],
+            "cooldown_s": tuple(cc.push_cooldown_s),
+            "base_frac": cc.push_base_frac, "leg_scale": cc.push_leg_scale, "sphere_frac": cc.push_sphere_frac,
+            "lateral_frac": cc.push_lateral_frac, "long_frac": cc.push_long_frac,
+            "long_duration_s": tuple(cc.push_long_duration_s), "long_scale": cc.push_long_scale,
+            "ramp_steps": ramp,
+        }
+    cfg.curriculum["gallop"] = CurriculumTermCfg(func=gt.placement_monitor, params={"command_name": "twist"})
 
 
 def dhav1w_highspeed_twofold_cg_env_cfg(play: bool = False, cc=None) -> ManagerBasedRlEnvCfg:

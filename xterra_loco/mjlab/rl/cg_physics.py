@@ -296,6 +296,11 @@ def unpack_physics(x: torch.Tensor, frames: int = 50):
 
 
 # --------------------------------------------------------------------------- Layer C + band
+# The CG lower bound never goes below its initial value (gallop_experiment, user 2026-11-23: "it must
+# clip at the initial lower bound in any case"): a band table that tries to lower h_lo is clipped here.
+H_LO_FLOOR: float = 0.28
+
+
 class CgBand(nn.Module):
     """h_lo, h_safe(v), h_limit(v): linear interpolation in a speed table (buffers, updatable)."""
 
@@ -307,7 +312,7 @@ class CgBand(nn.Module):
         self.register_buffer("v", torch.tensor(v, dtype=torch.float32))
         self.register_buffer("h_safe", torch.tensor(h_safe, dtype=torch.float32))
         self.register_buffer("h_limit", torch.tensor(h_limit, dtype=torch.float32))
-        self.register_buffer("h_lo", torch.tensor(float(h_lo)))
+        self.register_buffer("h_lo", torch.tensor(max(float(h_lo), H_LO_FLOOR)))
 
     def set_table(self, v, h_safe, h_limit, h_lo: float | None = None) -> None:
         with torch.no_grad():
@@ -315,7 +320,7 @@ class CgBand(nn.Module):
             self.h_safe = torch.as_tensor(h_safe, dtype=torch.float32, device=self.v.device)
             self.h_limit = torch.as_tensor(h_limit, dtype=torch.float32, device=self.v.device)
             if h_lo is not None:
-                self.h_lo.fill_(float(h_lo))
+                self.h_lo.fill_(max(float(h_lo), H_LO_FLOOR))
 
     def forward(self, speed: torch.Tensor) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor]:
         s = speed.abs().clamp(min=float(self.v[0]), max=float(self.v[-1]))

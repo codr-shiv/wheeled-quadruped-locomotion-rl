@@ -280,6 +280,9 @@ class CgPPO(PredictorPPO):
         if "cg_state" in loaded_dict and not self._forced:
             self.cg_state.update(loaded_dict["cg_state"])
             print(f"[INFO] CgPPO: resumed in phase {self.cg_state['phase']} ({self.cg_state})")
+        elif "cg_state" in loaded_dict:  # forced phase (critic warm-up after new rewards): keep ft_iters
+            self.cg_state["ft_iters"] = int(loaded_dict["cg_state"].get("ft_iters", 0))
+            print(f"[INFO] CgPPO: forced phase {self.cg_state['phase']}, ft_iters kept ({self.cg_state})")
         self._publish()
         return out
 

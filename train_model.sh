@@ -57,7 +57,9 @@ MODE="${MODE:-scratch}"
 if [[ "$MODE" == "scratch" ]]; then
   TASK=xTerra-Mjlab-Velocity-HighSpeed-Dhav1w-TwoFold-CG-Scratch
   EXPERIMENT=mjlab/cg
-  ROOT="$REPO/logs/him_rsl_rl/mjlab/cg/highspeed"
+  BUCKET="${BUCKET:-highspeed}"   # BUCKET=gallop: a separate run root (logs/him_rsl_rl/mjlab/cg/gallop)
+  ROOT="$REPO/logs/him_rsl_rl/mjlab/cg/$BUCKET"
+  [[ "$BUCKET" != "highspeed" ]] && export XTERRA_LOG_BUCKET="$BUCKET"
   RUN_NAME=cg_scratch
   BAND="${BAND:-0}"   # 16 GB GPU: the live band sweeps would not fit next to training
   TARGET="${TARGET:-20000}"
@@ -118,6 +120,9 @@ else
   CEIL_ARGS=()
 fi
 unset XTERRA_PREDICTOR_WARMUP XTERRA_PREDICTOR_INIT XTERRA_CG_PHASE || true
+# CG_PHASE=critic: start in the critic warm-up (actor frozen) after reward changes; CG_CRITIC_ITERS sets its length
+[[ -n "${CG_PHASE:-}" ]] && export XTERRA_CG_PHASE="$CG_PHASE"
+[[ -n "${CG_CRITIC_ITERS:-}" ]] && export XTERRA_CG_CRITIC_ITERS="$CG_CRITIC_ITERS"
 
 # ---------------------------------------------------------------- resume or start
 # scratch mode, default: continue (newest local run, else the checkpoint committed in models/cg_scratch/)

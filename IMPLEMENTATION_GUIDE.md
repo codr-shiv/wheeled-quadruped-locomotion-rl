@@ -1998,3 +1998,189 @@ Run folder `2026-11-17_05-21-17_cg_scratch`.
 - Score checkpoints at the commands you ship. A command far above the trained cap tests out-of-distribution behaviour, not speed.
 - Test obstacles **with** the 10 kg corner payload. Without payload every checkpoint crossed the 10 cm curbs; with it the fastest one fell.
 - A terrain ceiling also caps obstacle height. Check what a row limit does to every sub-terrain, not only to the one you are worried about.
+
+## 21. Every reward term in the CG task, as trained on `gallop_experiment` (2026-11-23)
+
+This is the complete list of the **66 reward terms and 7 termination rules** in the task
+`xTerra-Mjlab-Velocity-HighSpeed-Dhav1w-TwoFold-CG-Scratch`, exactly as the last `gallop_experiment` run
+(resumed from 37,000) built it. It is meant for picking terms by hand for a fresh start.
+
+### 21.1 How to read it
+
+- **What the robot gets each step:** for every term, `weight × value × step_dt` (step_dt = 0.02 s), summed over the
+  terms. A positive weight is a reward and a negative weight a penalty. In the tables, the "value" column is what
+  the function returns before the weight.
+- **Where a term is built:** the task is assembled in
+  [`highspeed_twofold_env_cfg.py`](xterra_loco/mjlab/tasks/velocity/config/dhav1w/highspeed_twofold_env_cfg.py)
+  by a chain of `apply_*` functions:
+  - Phase1 / TwoFold / Skate base;
+  - `apply_finetune10` (Skate10);
+  - `apply_predictor10`;
+  - `apply_cg`;
+  - `apply_gallop`.
+
+  Most weights live in the dataclasses in
+  [`twofold_curriculum_cfg.py`](xterra_loco/mjlab/tasks/velocity/config/dhav1w/twofold_curriculum_cfg.py):
+  `CommonFixesCfg`, `SkateCfg`, `Finetune10Cfg`, `FreshStartCfg` and `CgCfg`.
+- **Switching a term off:** set its weight to 0, or `cfg.rewards.pop("<name>")` in the `apply_*` function that adds it.
+- **Printing the live list** (name, weight, function, file:line), CPU only:
+
+  ```bash
+  CUDA_VISIBLE_DEVICES= PYTHONPATH=. python -c "
+  import inspect
+  from xterra_loco.mjlab.tasks.velocity.config.dhav1w.highspeed_twofold_env_cfg import dhav1w_highspeed_twofold_cg_scratch_env_cfg as f
+  for k, v in f().rewards.items():
+      print(k, v.weight, v.func.__name__, inspect.getsourcefile(v.func), inspect.getsourcelines(v.func)[1])"
+  ```
+
+- **Gating helpers** that many terms multiply by:
+  - **`speed_gate_scale`** ([common_fix_rewards.py:48](xterra_loco/mjlab/tasks/velocity/mdp/common_fix_rewards.py#L48)):
+    `1 - relax * clamp((|cmd_vx| - gate_lo) / (gate_hi - gate_lo), 0, 1)`. It **relaxes** a penalty at high forward
+    commands, where leg strokes are wanted.
+  - **`agility_scale`** ([skate_rewards.py:326](xterra_loco/mjlab/tasks/velocity/mdp/skate_rewards.py#L326)):
+    `1 - relax * clamp(|cmd_vy|/vy_ref + |cmd_wz|/wz_ref, 0, 1)`. It relaxes leg-motion penalties under sideways and
+    turn commands. The wheels cannot steer, so sideways motion needs steps.
+  - **The gallop ramp** (`_ramp` in [gallop_terms.py](xterra_loco/mjlab/tasks/velocity/mdp/gallop_terms.py)): the
+    gallop penalties are multiplied by a factor that goes 0 → 1 over `CgCfg.gallop_ramp_iters`.
+- **CG quantities:** the CG terms read the true simulator state (CG height including the payload, wheel forces,
+  friction) from `cg_state` in [cg_terms.py](xterra_loco/mjlab/tasks/velocity/mdp/cg_terms.py). Each is computed once
+  per step.
+
+All paths below are under `xterra_loco/mjlab/tasks/velocity/mdp/` unless noted.
+
+### 21.2 Velocity and command tracking (20 terms, the "go where you are told" rewards)
+
+| Term | Weight | Function, file:line | What it calculates | Why it was added |
+|---|---|---|---|---|
+| `track_lin_vel_x` | +1.0 | `track_lin_vel_x_percmd_exp`, [rewards.py:402](xterra_loco/mjlab/tasks/velocity/mdp/rewards.py#L402) | `exp(-(cmd_x - v_x)^2 / std^2)`, `std = clip(0.25 \|cmd_x\|, 0.1, 2.5)` | Main forward tracking. The kernel widens with the command because a fixed 0.25 width gives zero gradient once the speed cap reaches 5 m/s. |
+| `track_lin_vel_x_lin` | +0.3 | `track_lin_vel_x_lin_percmd`, [common_fix_rewards.py:261](xterra_loco/mjlab/tasks/velocity/mdp/common_fix_rewards.py#L261) | `clamp(1 - \|e_x\| / s, 0, 1)`, `s = max(scale_min, \|cmd_x\| + offset)` | Linear slope at any error. The exp kernel is flat far from the target, and slow commands were overshot (1.9 m/s at a 0.5 m/s command). |
+| `track_lin_vel_x_filtered` | +0.5 | `track_lin_vel_x_filtered`, [skate_rewards.py:537](xterra_loco/mjlab/tasks/velocity/mdp/skate_rewards.py#L537) | Forward tracking on a low-pass speed `v_f = 0.9 v_f + 0.1 v` | Stroke gaits oscillate within a stride. Without the filter, every stroke is punished (from roller-skating AMP-PPO). |
+| `track_lin_vel_y_lin` | +1.2 | `track_lin_vel_y_lin`, [rewards.py:733](xterra_loco/mjlab/tasks/velocity/mdp/rewards.py#L733) | `clamp(1 - \|cmd_y - v_y\| / 2.5, 0, 1)` | Sideways tracking with a constant slope. Sized to the narrow lateral range. |
+| `track_lin_vel_y` | +1.5 | `track_lin_vel_y_percmd_exp`, [rewards.py:430](xterra_loco/mjlab/tasks/velocity/mdp/rewards.py#L430) | `exp(-(cmd_y - v_y)^2 / std^2)`, `std = clip(0.4 \|cmd_y\|, 0.3, 0.5)` | Precise sideways tracking. Kept tight so sideways drift at speed is not free. |
+| `track_avg_lin_vel_xy` | +0.5 | `track_avg_lin_vel_xy_percmd_exp_segmented`, [common_fix_rewards.py:207](xterra_loco/mjlab/tasks/velocity/mdp/common_fix_rewards.py#L207) | Same exp kernel on a 1 s average of the xy velocity. The average resets only when a new command is drawn. | Pays the mean speed of a stride gait. The original reset the average every step under ramped commands. |
+| `track_ang_vel_z` | +1.5 | `track_ang_vel_z_percmd_exp`, [rewards.py:351](xterra_loco/mjlab/tasks/velocity/mdp/rewards.py#L351) | `exp(-(cmd_wz - w_z)^2 / std^2)`, `std = clip(0.4 \|cmd_wz\|, 0.3, 0.8)` | Yaw-rate tracking, with its own width in rad/s. Using the m/s width here was a units bug. |
+| `track_ang_vel_z_lin` | +3.0 | `track_ang_vel_z_lin`, [common_fix_rewards.py:243](xterra_loco/mjlab/tasks/velocity/mdp/common_fix_rewards.py#L243) | `clamp(1 - \|cmd_wz - w_z\| / 1.0, 0, 1)` | Constant yaw gradient. With only the narrow exp kernel the robot did not turn at all; this took turning to ±0.98 rad/s at a ±1 command. |
+| `low_speed_precision` | +0.5 | `low_speed_precision`, [skate_rewards.py:612](xterra_loco/mjlab/tasks/velocity/mdp/skate_rewards.py#L612) | `exp(-(\|e_xy\| / 0.15)^2)` for commands up to 3 m/s | The wide kernels let the robot run 14 % slow at 1–3 m/s. A narrow kernel pays for exact slow tracking. |
+| `low_speed_linear` | +4.0 | `low_speed_linear`, [skate_rewards.py:637](xterra_loco/mjlab/tasks/velocity/mdp/skate_rewards.py#L637) | `clamp(1 - \|e_xy\| / width, 0, 1)`, `width = max(1.0, 0.3 \|cmd\|)`, at every speed | Every 0.1 m/s of shortfall costs the same. Run 7 settled about 13 % slow at every command between 1 and 5 m/s. |
+| `speed_beyond_rolling` | +2.0 | `speed_beyond_rolling`, [skate_rewards.py:589](xterra_loco/mjlab/tasks/velocity/mdp/skate_rewards.py#L589) | For commands above 3.2 m/s: `clamp((v_x - 3.2) / (cmd - 3.2), 0, 1)` | Dense credit for each m/s above the wheel rolling speed. There the exp kernel is nearly flat (4.8 → 5.0 m/s earned almost nothing). Nothing is paid past the command. |
+| `directional_progress` | +1.0 | `directional_progress_segmented`, [common_fix_rewards.py:136](xterra_loco/mjlab/tasks/velocity/mdp/common_fix_rewards.py#L136) | World-frame distance gained along the command direction (high-water mark per command segment), at most \|cmd\| per second | Pays real progress, not just instantaneous velocity. Capped so overspeeding at a slow command earns nothing. |
+| `off_direction` | −0.5 | `off_direction_penalty`, [go2_parity_rewards.py:1188](xterra_loco/mjlab/tasks/velocity/mdp/go2_parity_rewards.py#L1188) | World-frame horizontal speed NOT along the command (0.1 m/s dead zone) | `directional_progress` never punishes going backwards. Runs were turning around and walking away for free. |
+| `com_forward_progress` | +2.0 | `com_forward_progress`, [finetune10.py:262](xterra_loco/mjlab/tasks/velocity/mdp/finetune10.py#L262) | Whole robot + payload COM velocity along the command / \|cmd\|, capped at (1 + slack) \|cmd\| | Pays the true COM speed. A trunk that surges with each stroke while the legs lag earns nothing extra. |
+| `com_off_direction` | −0.5 | `com_off_direction`, [finetune10.py:277](xterra_loco/mjlab/tasks/velocity/mdp/finetune10.py#L277) | \|COM velocity perpendicular to the command\| (m/s) | COM counterpart of `off_direction`. |
+| `segment_position_goal` | +2.0 | `segment_position_goal`, [skate_rewards.py:269](xterra_loco/mjlab/tasks/velocity/mdp/skate_rewards.py#L269) | `(1/T_r) / (1 + (\|e\|/1.0)^2)` during the last 2 s of each command segment, where `e` = distance to the goal (the command integrated in the world frame since the segment began) | Position goal (Chamorro 2402.06143). Rewards actually arriving, so lost time must be made up. |
+| `position_progress` | +0.5 | `position_progress`, [skate_rewards.py:284](xterra_loco/mjlab/tasks/velocity/mdp/skate_rewards.py#L284) | `(\|e\|_prev - \|e\|) / dt`, clipped to ±2 | Potential-based shaping toward the same goal on every step. It does not change which policy is optimal. |
+| `position_stall` | −1.0 | `position_stall`, [skate_rewards.py:304](xterra_loco/mjlab/tasks/velocity/mdp/skate_rewards.py#L304) | 1 while motion is commanded, the robot is almost stopped and it is more than 0.5 m behind its goal | Stops the "stand still and collect the alive bonus" solution. |
+| `straight_line_bias` | +4.0 | `straight_line_bias`, [skate_rewards.py:863](xterra_loco/mjlab/tasks/velocity/mdp/skate_rewards.py#L863) | `exp(-(wz_f/σ)^2 - (vy_f/σ)^2)` on straight commands above 2.5–3.5 m/s, with yaw rate and sideways speed low-passed over 0.5 s | Steady yaw bias is what becomes drift (0.1 rad/s turns the robot 69° in 12 s), and an offset payload makes it worse. Run 14. |
+| `heading_hold` | −5.0 | `heading_hold_all`, [finetune10.py:219](xterra_loco/mjlab/tasks/velocity/mdp/finetune10.py#L219) | `min(\|heading - heading_ref\|, 0.5)` rad, ref = segment-start heading + integrated commanded yaw. Gated by command size (0.1–0.5). | Heading error at any speed and in spot turns. It pairs with the deploy wrapper, which feeds the heading error into the wheel slots. |
+
+### 21.3 Body stability and posture (10 terms)
+
+| Term | Weight | Function, file:line | What it calculates | Why it was added |
+|---|---|---|---|---|
+| `alive` | +0.5 | `is_alive`, site-packages `mjlab/envs/mdp/rewards.py:22` | 1 every step not terminated | Small survival bonus. |
+| `fall` | −250 | `is_terminated`, site-packages `mjlab/envs/mdp/rewards.py:27` | 1 on a termination that is not a timeout (every rule in 21.9) | The big cost of falling; it makes every termination rule a hard constraint. |
+| `lin_vel_z` | −2.0 | `lin_vel_z_speed_relaxed`, [cg_terms.py:357](xterra_loco/mjlab/tasks/velocity/mdp/cg_terms.py#L357) | `v_z^2` (clamped at 1 m/s), × (1 − 0.6 ramp) for forward commands 4.0 → 5.5 m/s | Stops bouncing. Eased at high commands (fix at 11,000) because a longer flight stride moves the body up and down. |
+| `ang_vel_xy` | −0.05 | `ang_vel_xy_speed_scaled`, [skate_rewards.py:523](xterra_loco/mjlab/tasks/velocity/mdp/skate_rewards.py#L523) | `w_x^2 + w_y^2`, scaled 1 → 3 as the command goes 2 → 5 m/s | Roll and pitch rates; wobble at speed costs more. |
+| `flat_orientation` | −2.5 | `orientation_lean_ramped`, [cg_terms.py:337](xterra_loco/mjlab/tasks/velocity/mdp/cg_terms.py#L337) (→ `orientation_command_lean`, [finetune10.py:189](xterra_loco/mjlab/tasks/velocity/mdp/finetune10.py#L189)) | `(g_x - sin(pitch_cmd))^2 + (g_y - target(roll))^2`, where the roll target includes an inward lean ≈ `k·v·w_z/g` (k 0.6 → 0.9, at most 0.30 rad) | Keeps the body level, but leaning INTO turns like a bicycle, so fast turns do not roll it over. |
+| `base_height` | −15.0 | `base_height_speed_gated`, [cg_terms.py:346](xterra_loco/mjlab/tasks/velocity/mdp/cg_terms.py#L346) (→ `base_height_command`, [rewards.py:605](xterra_loco/mjlab/tasks/velocity/mdp/rewards.py#L605)) | `(h_base - target)^2` (error clamped at 0.3 m), target = nominal 0.44 m + base-pose command; × (1 − 0.7) above a 1–3 m/s command | Holds ride height. Eased at speed so the CG band sets the height there. |
+| `joint_pos_penalty` | −0.5 | `joint_pos_penalty_agility`, [skate_rewards.py:363](xterra_loco/mjlab/tasks/velocity/mdp/skate_rewards.py#L363) (→ `joint_pos_penalty`, [rewards.py:1364](xterra_loco/mjlab/tasks/velocity/mdp/rewards.py#L1364)) | `‖q − q_default‖` on the **hips only** (`CgCfg.hips_only_posture`); × 15 while standing; relaxed by `speed_gate_scale(2.5–3.4, 0.8)` and `agility_scale(0.7)` | Pulls hips to default. Thigh and calf were freed for strokes, which is why the 10 kg standing stance sagged. `thigh_calf_hold` (21.8) was added for that. |
+| `joint_deviation_hip` | −0.4 | `joint_deviation_speed_gated`, [skate_rewards.py:347](xterra_loco/mjlab/tasks/velocity/mdp/skate_rewards.py#L347) | `Σ\|q_hip − q_hip_default\|` (L1), relaxed by `speed_gate_scale(2.5–3.4, 0.5)` × `agility_scale(0.8)` | Keeps the hips (abduction) near zero; relaxed for sidesteps and turns. |
+| `stand_still` | −0.5 | `stand_still`, [go2_parity_rewards.py:641](xterra_loco/mjlab/tasks/velocity/mdp/go2_parity_rewards.py#L641) | `Σ\|q − q_default\|` when the command is still, the body is still and upright | Default pose at rest (go2 parity). |
+| `no_command_motion` | −0.005 | `no_command_base_velocity`, [rewards.py:68](xterra_loco/mjlab/tasks/velocity/mdp/rewards.py#L68) | At zero command: `‖v_xy‖^2 + w_z^2 + Σ wheel speed^2` (clamped) | Nothing else pins a wheeled robot to a dead stop; the exp kernels still pay a slow creep. |
+
+### 21.4 Smoothness and energy (7 terms)
+
+| Term | Weight | Function, file:line | What it calculates | Why it was added |
+|---|---|---|---|---|
+| `joint_torques` | −2e-5 | `joint_torques_l2`, [go2_parity_rewards.py:157](xterra_loco/mjlab/tasks/velocity/mdp/go2_parity_rewards.py#L157) | `Σ τ^2` | Effort regulariser (go2 parity). |
+| `action_rate` | −0.06 | `action_rate_speed_relaxed`, [skate_rewards.py:844](xterra_loco/mjlab/tasks/velocity/mdp/skate_rewards.py#L844) | `Σ (a_t − a_{t−1})^2` on the 12 leg actions, × (1 − 0.6 ramp) for commands 4.0 → 5.5 m/s | Smooth leg targets. Eased at speed because a fast stroke needs fast targets (run 13). |
+| `smoothness` | −0.03 | `smoothness_speed_relaxed`, [skate_rewards.py:856](xterra_loco/mjlab/tasks/velocity/mdp/skate_rewards.py#L856) | `Σ (a_t − 2a_{t−1} + a_{t−2})^2` (jerk) on the leg actions, same easing | Kills buzzing and jitter (jerk, not rate, catches back-and-forth). |
+| `wheel_action_rate` | −0.0075 | `action_rate_l2_term`, [rewards.py:1270](xterra_loco/mjlab/tasks/velocity/mdp/rewards.py#L1270) | Action rate on the 4 wheel actions only | Much lighter than the legs' (2506.05516): a leg-weight rate penalty fights wheel speed tracking, and none at all lets the wheel std run away. |
+| `wheel_action_smoothness` | −0.00375 | `smoothness_term`, [rewards.py:1294](xterra_loco/mjlab/tasks/velocity/mdp/rewards.py#L1294) | Jerk on the 4 wheel actions | Same reason, for jitter. |
+| `cost_of_transport` | −0.4 | `cost_of_transport_phased`, [skate_rewards.py:417](xterra_loco/mjlab/tasks/velocity/mdp/skate_rewards.py#L417) (→ [common_fix_rewards.py:282](xterra_loco/mjlab/tasks/velocity/mdp/common_fix_rewards.py#L282)) | `Σ\|τ q̇\| / (m g max(\|v_xy\|, 0.5))`, clipped at 3; × a phase factor that dips to 0.3 while the speed cap is 3.0–3.4 m/s (skating being learned), and for skate-lane envs | The judged efficiency metric, per metre rather than per second (a per-second power penalty fights speed). |
+| `ground_reaction_force_moving` | −2e-5 | `grf_when_moving_speed_gated`, [common_fix_rewards.py:86](xterra_loco/mjlab/tasks/velocity/mdp/common_fix_rewards.py#L86) (→ `ground_reaction_force_when_moving`, [rewards.py:1508](xterra_loco/mjlab/tasks/velocity/mdp/rewards.py#L1508)) | While moving: `Σ max(0, \|F_i\| − 100 N)^2` (excess clamped at 150); relaxed 50 % above 2.5–3.4 m/s | Prices wheel OVERLOAD (stomping), not load. Raw `\|F\|^2` was a constant. |
+
+### 21.5 Wheel contact and gait shape (10 terms)
+
+| Term | Weight | Function, file:line | What it calculates | Why it was added |
+|---|---|---|---|---|
+| `wheel_air_dwell` | −1.0 | `wheel_air_dwell_speed_gated`, [common_fix_rewards.py:61](xterra_loco/mjlab/tasks/velocity/mdp/common_fix_rewards.py#L61) (→ `wheel_air_dwell`, [rewards.py:1399](xterra_loco/mjlab/tasks/velocity/mdp/rewards.py#L1399)) | Mean over wheels of `clamp((air_time − 0.01)/0.04, 0, 1)`; relaxed by sideways/yaw commands, by stalls, and 90 % above 2.5–3.4 m/s | A wheeled robot should keep its wheels down (catches a wheel held 1 mm up). Relaxed where steps are needed: at speed, sideways, and to get unstuck. |
+| `wheel_contact_cycles` | −0.005 | `wheel_touchdown_rate_agility`, [skate_rewards.py:383](xterra_loco/mjlab/tasks/velocity/mdp/skate_rewards.py#L383) (→ `wheel_touchdown_rate`, [rewards.py:1476](xterra_loco/mjlab/tasks/velocity/mdp/rewards.py#L1476)) | Touchdowns per second, summed over wheels; relaxed at speed (90 %) and for sideways/yaw (80 %) | Closes the micro-hop loophole in `wheel_air_dwell` (hops shorter than its grace window). |
+| `soft_landing` | −0.006 (was −0.002 before gallop) | `soft_landing`, [go2_parity_rewards.py:733](xterra_loco/mjlab/tasks/velocity/mdp/go2_parity_rewards.py#L733) | At each wheel's first contact: peak contact force over the substeps (clamped at 500 N), while moving | Impact force at touchdown. Tripled on `gallop_experiment` as the alternative to tucking the front wheels under the CG. |
+| `touchdown_slip` | −0.02 | `touchdown_slip`, [skate_rewards.py:455](xterra_loco/mjlab/tasks/velocity/mdp/skate_rewards.py#L455) | At touchdown after ≥ 0.05 s of air: `min(\|v_axle,x − ω r\|, 3) / dt`, ramped in over 2 → 3 m/s commands | A wheel should land already rolling at ground speed; a skidding landing wastes speed and scrubs. |
+| `leg_utility_swing` | +0.5 | `leg_utility_swing`, [skate_rewards.py:149](xterra_loco/mjlab/tasks/velocity/mdp/skate_rewards.py#L149) | Per leg, from a "utility" ellipse around the default axle position (Bjelonic 2010.06322): airborne → `clamp((0.25 − u)/0.25, −1, 1)`; grounded and dragged past reach → `−clamp(−u, 0, 1)` | Lift a leg only when it is near the edge of its reach, then put it back. That gives purposeful steps instead of random hops. |
+| `neighbor_swing` | −0.5 | `neighbor_swing`, [skate_rewards.py:200](xterra_loco/mjlab/tasks/velocity/mdp/skate_rewards.py#L200) | Number of neighbouring leg pairs (front pair, rear pair, same side) airborne together (0–4) | Bjelonic's rule: two neighbouring legs in the air is unstable. |
+| `diagonal_stroke` | +0.4 | `diagonal_stroke`, [skate_rewards.py:179](xterra_loco/mjlab/tasks/velocity/mdp/skate_rewards.py#L179) | 1 when exactly one diagonal pair (FL+RR or FR+RL) is airborne; ramped in over 3.0 → 3.6 m/s commands | Pays the stable trot pair, so the stroke/recover cycle is found sooner. Weight 0.2 → 0.4 at 3,200. |
+| `stance_leg_push` | +0.6 | `stance_leg_push`, [skate_rewards.py:209](xterra_loco/mjlab/tasks/velocity/mdp/skate_rewards.py#L209) | Mean over grounded legs of rearward axle speed vs the body (clipped at 2 m/s, normalised), only on wheels spinning at 34–40 rad/s and commands > 1 m/s | Past 40 rad/s the wheel cannot push harder; only sweeping the leg back adds speed. Weight 0.3 → 0.6 at 3,200. |
+| `coordinated_stroke` | +5.0 | `coordinated_stroke`, [skate_rewards.py:796](xterra_loco/mjlab/tasks/velocity/mdp/skate_rewards.py#L796) | Mean over grounded legs of `clamp(−v_x, 0, 3.5)/3.5 · exp(−(v_z/0.8)^2)`, where v = axle velocity from the joints alone (body rotation removed); gated on command 3.4 → 4.0 and body speed 3.2 → 3.8 m/s | A flat, rearward hub sweep: the actual thrust stroke above rolling speed, with thigh and knee working together. Run 12 rework of `stance_leg_push`. |
+| `stride_air_time` | +1.0 | `stride_air_time`, [skate_rewards.py:496](xterra_loco/mjlab/tasks/velocity/mdp/skate_rewards.py#L496) | At touchdown: `clamp(t_air − 0.1, 0, 0.3) / dt`, summed over wheels; ramped in over 3.0 → 3.6 m/s | Feet air-time (legged_gym). Longer flight means a longer stroke; speed tracked stroke amplitude in the 11,000 plateau analysis. Weight 0.4 → 1.0 at 11,000. |
+
+### 21.6 Safety limits and leg geometry (8 terms)
+
+| Term | Weight | Function, file:line | What it calculates | Why it was added |
+|---|---|---|---|---|
+| `self_collision` | −1.0 | `self_collision_count`, [common_fix_rewards.py:301](xterra_loco/mjlab/tasks/velocity/mdp/common_fix_rewards.py#L301) | Number of leg bodies touching another robot body | Self-collision is counted in scoring. |
+| `self_collision_barrier` | −2.0 | `self_collision_barrier`, [cg_terms.py:314](xterra_loco/mjlab/tasks/velocity/mdp/cg_terms.py#L314) | Over lower-leg segments (knee → wheel centre): `((d_min − d)/0.03)^2` (clamped), `d_min` 0.19 m for same-side pairs and 0.10 m for cross pairs | Prices near-contact before it happens (replaced `self_collision_proximity`). Legs may come close; only almost touching costs. |
+| `stance_width` | −1.0 | `stance_width`, [skate_rewards.py:567](xterra_loco/mjlab/tasks/velocity/mdp/skate_rewards.py#L567) | For the front and rear wheel pairs: `clamp((0.22 − w)/0.05, 0, 1) + clamp((w − 0.55)/0.05, 0, 1)`, w = left − right axle y (default 0.395 m) | Run 3: with the hip penalty relaxed at speed, left and right legs closed in until the robot rolled over. |
+| `knee_clearance` | −3.0 | `knee_clearance`, [finetune10.py:164](xterra_loco/mjlab/tasks/velocity/mdp/finetune10.py#L164) | Over knees: `(clamp(0.12 − c, 0, 0.12)/0.12)^2`, c = knee (+3 cm offset) height above terrain | Knees near the ground at speed. A knee touching also ends the episode (21.9). Radius 0.08 → 0.12 m during the CG run. |
+| `joint_stop_proximity` | −5.0 | `joint_stop_proximity`, [skate_rewards.py:666](xterra_loco/mjlab/tasks/velocity/mdp/skate_rewards.py#L666) | `Σ relu(0.1 − distance to the nearer hard stop)` (rad) | Run 7 calves sat on their straight-leg stop 12–20 % of the time. Limits are unchanged; only the last 0.1 rad costs. |
+| `hip_thigh_overspeed` | −2.0 | `joint_speed_over_no_load`, [skate_rewards.py:685](xterra_loco/mjlab/tasks/velocity/mdp/skate_rewards.py#L685) | `Σ relu(\|q̇\| / 19.03 − 0.9)` on hip and thigh | Asking a DC motor for more than its no-load speed means the ground is dragging the joint (no torque left). |
+| `calf_overspeed` | −2.0 | `joint_speed_over_no_load`, [skate_rewards.py:685](xterra_loco/mjlab/tasks/velocity/mdp/skate_rewards.py#L685) | Same, calves: `/ 9.516` | Calves reached 102–127 % of no-load speed in run 7; the stroke should come from the thigh. |
+| `hip_excess` | −2.0 | `hip_excess`, [cg_terms.py:329](xterra_loco/mjlab/tasks/velocity/mdp/cg_terms.py#L329) | `Σ ((\|q_hip\| − 0.419)/0.1)^2`, clipped at 4 per hip | The action clip limits only the hip TARGET. Under turns and pushes the actual hip swung out to 0.73 rad. |
+
+### 21.7 CG terms (6 terms; CG_IMPLEMENTATION_PLAN.md section 6)
+
+`h` is the true CG height (robot + payload) above the wheel-contact ground. The band `h_lo < h < h_safe(v)` comes
+from `cg_band/current.json`: `h_lo` = 0.28 m, `h_safe` ≈ 0.48–0.51 m depending on speed.
+
+| Term | Weight | Function, file:line | What it calculates | Why it was added |
+|---|---|---|---|---|
+| `cg_band_inside` | +0.5 | `cg_band_inside`, [cg_terms.py:270](xterra_loco/mjlab/tasks/velocity/mdp/cg_terms.py#L270) | 1 while `h_lo < h < h_safe(v)` (smooth 1 cm edges), while moving | Keep the CG in the measured safe band. |
+| `cg_band_violation` | −1.0 | `cg_band_violation`, [cg_terms.py:277](xterra_loco/mjlab/tasks/velocity/mdp/cg_terms.py#L277) | Above the band: `((h − h_safe)/(h_limit − h_safe))^2`. Below `h_lo`: `low_scale · ((h_lo − h)/0.05)^2`, with `low_scale` 4, eased to `fast_low_scale` (1) above 3.6–4.4 m/s. | Too high: easy to tip. Too low: knees near the ground (CG 0.26 m at speed in the scratch run). |
+| `tip_margin_lateral` | −3.0 | `tip_margin_lateral`, [cg_terms.py:288](xterra_loco/mjlab/tasks/velocity/mdp/cg_terms.py#L288) | `((r_lat − 0.5)/0.5)^2`, `r_lat = \|v_x w_z\| · h / (g · d_out)`, d_out = CG-to-outer-wheel distance; 1 = on the edge of rolling over | Rollover margin in turns. |
+| `tip_margin_longitudinal` | −1.5 | `tip_margin_longitudinal`, [cg_terms.py:294](xterra_loco/mjlab/tasks/velocity/mdp/cg_terms.py#L294) | Same with `r_lon = \|a_x\| · h / (g · d_front/rear)` | Pitch-over margin when braking or accelerating hard. |
+| `load_transfer` | −1.0 | `load_transfer`, [cg_terms.py:300](xterra_loco/mjlab/tasks/velocity/mdp/cg_terms.py#L300) | `(\|LTR\| − 0.6)/0.4`, LTR = (left − right normal load) / total, with ≥ 3 wheels down or turning | Warns before a side unloads completely (precursor of tipping). |
+| `friction_use` | −0.5 | `friction_use`, [cg_terms.py:307](xterra_loco/mjlab/tasks/velocity/mdp/cg_terms.py#L307) | Over wheels in contact: `(u − 0.8)/0.2`, `u = \|F_tangential\| / (μ_wheel F_n + 1)`, μ per wheel | Near the friction limit a wheel is about to slip. Per-wheel μ since 4,500 (uneven grip test). |
+
+### 21.8 Terms added on `gallop_experiment` (5 terms; [gallop_terms.py](xterra_loco/mjlab/tasks/velocity/mdp/gallop_terms.py), settings in `CgCfg`'s gallop section)
+
+All five are multiplied by the gallop ramp (0 → 1 over `gallop_ramp_iters`, starting at `gallop_ramp_start`).
+
+| Term | Weight | Function, file:line | What it calculates | Why it was added |
+|---|---|---|---|---|
+| `thigh_calf_hold` | −0.5 | `thigh_calf_hold`, [gallop_terms.py:76](xterra_loco/mjlab/tasks/velocity/mdp/gallop_terms.py#L76) | `Σ min(((q − q_default)/0.08)^2, 4)` over the thigh and calf joints, while the command is < 0.15 or in the first 0.4 s of an episode | Request 1 (stable initial stance): 34,900 with 10 kg at zero command sagged to a front knee height of 0.198 m (default 0.241). |
+| `base_height_standing` | −0.5 | `base_height_standing`, [gallop_terms.py:89](xterra_loco/mjlab/tasks/velocity/mdp/gallop_terms.py#L89) | `min(((0.44 − h_base)/0.03)^2, 4)`, below the target only, same standing gate | Request 1: base sagged to 0.384 m. |
+| `wheel_fore_aft_range` | −0.6 (−1.0 → −0.25 → −0.6 during the run) | `wheel_fore_aft_range`, [gallop_terms.py:133](xterra_loco/mjlab/tasks/velocity/mdp/gallop_terms.py#L133) | Per wheel, distance of (wheel x − hip x, base frame) outside its window — front [−0.06, +0.15] m, rear [−0.20, +0.04] m — as `min((out/0.05)^2, 4)` | Request 3: at 6 m/s the front wheels ran 0.20 m behind the front hips, under the CG. |
+| `wheelbase_min` | −0.6 | `wheelbase_min`, [gallop_terms.py:145](xterra_loco/mjlab/tasks/velocity/mdp/gallop_terms.py#L145) | Per side (FL–RL, FR–RR): `((0.43 − d)/0.05)^2` for front-to-rear wheel distance d < 0.43 m (default 0.537) | Request 3: the wheelbase shrank to 0.23 m. |
+| `touchdown_impact` | −0.5 | `touchdown_impact`, [gallop_terms.py:157](xterra_loco/mjlab/tasks/velocity/mdp/gallop_terms.py#L157) | At each wheel's first contact: `(max(0, downward wheel speed − 0.3), clipped at 3)^2` | Request 3, the alternative impact fix: land softly with the knee giving way instead of tucking the legs back. |
+
+**Lesson from the run:** at full strength the placement penalties (up to 8 per step) outweighed all the
+forward-tracking rewards (about 1.5 per step at speed), and top speed fell from 6 to about 4.3 m/s. Weight these
+against the speed terms when you pick them.
+
+### 21.9 Termination rules (these end the episode, and `fall` charges −250)
+
+| Rule | Function, file | Fires when |
+|---|---|---|
+| `time_out` | mjlab `time_out` | Episode length reached (not a fall, no penalty) |
+| `base_contact` | mjlab `illegal_contact` | Trunk touches the ground (> 1 N) |
+| `knee_contact` | mjlab `illegal_contact` | A knee touches the ground (> 1 N) |
+| `fell_over` | mjlab `bad_orientation` | Tilt > 70° (1.222 rad), the scoring fall |
+| `bad_root_state` | xTerra `terminations.py` | Angular velocity > 20 rad/s or linear > 14 m/s (blown-up sim) |
+| `nonfinite_obs` | [nan_guard.py](xterra_loco/mjlab/tasks/velocity/mdp/nan_guard.py) | A NaN or Inf observation (reset as a timeout so one NaN does not kill the run) |
+| `cg_below_floor` | `cg_below_floor`, [gallop_terms.py](xterra_loco/mjlab/tasks/velocity/mdp/gallop_terms.py) | True CG < 0.28 − 0.03 m for 3 steps in a row, ignoring a push and the 0.3 s after it (request 2: the CG floor holds everywhere) |
+
+### 21.10 Not rewards but they shape what is learned
+
+- **Pushes:** `omni_push_impulse` in [gallop_terms.py](xterra_loco/mjlab/tasks/velocity/mdp/gallop_terms.py).
+  - **Where:** the trunk at a random point, or any hip, thigh or calf link.
+  - **Direction:** horizontal or anywhere on the sphere.
+  - **Duration:** a 0.1 s impulse or a 0.3–1 s shove.
+  - **Strength and frequency:** 150–300 N at full robustness, every 2.5–6 s.
+  - The older trunk-only horizontal push is `horizontal_push_impulse` in
+    [disturbances.py](xterra_loco/mjlab/tasks/velocity/mdp/disturbances.py).
+- **CG lower bound 0.28 m:** clipped in `CgBand` ([`rl/cg_physics.py`](xterra_loco/mjlab/rl/cg_physics.py), `H_LO_FLOOR`)
+  and in `cg_state` (`H_LO_MIN`).
+- **Curriculum:** the speed cap, robustness level rho (payload COM, push force, friction) and terrain rows come from
+  the TwoFold curriculum ([twofold_curriculum.py](xterra_loco/mjlab/tasks/velocity/mdp/twofold_curriculum.py)), with
+  commands from [twofold_commands.py](xterra_loco/mjlab/tasks/velocity/mdp/twofold_commands.py).
