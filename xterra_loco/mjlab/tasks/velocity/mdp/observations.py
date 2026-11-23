@@ -18,36 +18,6 @@ if TYPE_CHECKING:
 
 
 @dataclass
-class IjGridPatternCfg:
-    """Square grid of downward rays in ``ij`` cell order (y fastest).
-
-    mjlab's ``GridPatternCfg`` flattens with ``indexing="xy"`` (x fastest) —
-    TRANSPOSED relative to the ``foot_terrain_height_history`` target and the
-    sim2sim decoder viz, which both use ``indexing="ij"``. The centre cell sits
-    at flat index ``patch_size**2 // 2`` either way.
-    """
-
-    patch_size: int = 3
-    spacing: float = 0.10
-    direction: tuple[float, float, float] = (0.0, 0.0, -1.0)
-
-    def generate_rays(self, mj_model: Any, device: str) -> tuple[torch.Tensor, torch.Tensor]:
-        del mj_model
-        half = (self.patch_size - 1) / 2.0
-        line = (
-            torch.arange(self.patch_size, device=device, dtype=torch.float32) - half
-        ) * self.spacing
-        grid_x, grid_y = torch.meshgrid(line, line, indexing="ij")
-        n = self.patch_size ** 2
-        offsets = torch.zeros((n, 3), device=device, dtype=torch.float32)
-        offsets[:, 0] = grid_x.reshape(-1)
-        offsets[:, 1] = grid_y.reshape(-1)
-        direction = torch.tensor(self.direction, device=device, dtype=torch.float32)
-        direction = direction / direction.norm()
-        return offsets, direction.unsqueeze(0).expand(n, 3).clone()
-
-
-@dataclass
 class ElevatedPatternCfg:
     """Wrap any ray pattern, lifting the ray ORIGINS by ``origin_height`` [m].
 
@@ -127,8 +97,7 @@ def foot_terrain_height_history(
     history_len: int = 4,
     stride: int = 4,
 ) -> torch.Tensor:
-    """Privileged terrain-memory **target** (supervision label for the
-    estimator's terrain head).
+    """Privileged terrain memory for the critic (the last 144 critic dims).
 
     Per step, ``sensor_name`` (a ``TerrainHeightSensor`` with
     ``reduction="none"``, one frame per foot site FL/FR/RL/RR, a patch
@@ -139,10 +108,10 @@ def foot_terrain_height_history(
 
     Sensor requirements:
 
-    * pattern MUST be ``ElevatedPatternCfg(IjGridPatternCfg(...))`` — the
-      elevated origin keeps rays outside terrain rising above the foot (else
-      those cells read the heightfield base prism or a censored backface,
-      metres wrong), and ``ij`` cell order matches the target and decoder viz.
+    * pattern MUST be wrapped in ``ElevatedPatternCfg`` (the task uses
+      ``ElevatedPatternCfg(GridPatternCfg(...))``): the elevated origin keeps
+      rays outside terrain rising above the foot (else those cells read the
+      heightfield base prism or a censored backface, metres wrong).
     * MUST restrict raycasting to the terrain (``include_geom_groups=(0,)``):
       elevated origins put the whole robot under the rays, and the default
       group set includes opaque group-2 visual meshes whose trunk/thigh hits
@@ -211,58 +180,3 @@ def foot_terrain_height_history(
 
     idx = torch.arange(0, history_len * stride, stride, device=env.device)
     return buf[:, idx, :].reshape(num_envs, history_len * desc_dim)
-
-
-def payload_system_privileged(
-    env: ManagerBasedRlEnv,
-    asset_cfg: SceneEntityCfg = SceneEntityCfg("robot", body_names=("base",)),
-    mass_norm: float = 20.0,
-    system_mass_norm: float = 40.0,
-    com_norm: tuple[float, float, float] = (0.30, 0.20, 0.25),
-    inertia_norm: float = 1.0,
-) -> torch.Tensor:
-    """Normalized payload/system descriptor for the CRITIC only (8 values).
-
-    Layout and normalizers::
-
-        [0]    applied payload mass / 20
-        [1]    total system mass / 40
-        [2:5]  system COM in the base body frame / (0.30, 0.20, 0.25)
-        [5:8]  system principal moments / 1.0
-
-    Read straight off the randomized MuJoCo model: the live payload path
-    (``pseudo_inertia_with_zero_frac``) declares ``body_mass`` / ``body_ipos`` /
-    ``body_inertia`` / ``body_iquat`` via ``requires_model_fields``, so the
-    composite base body already carries the perturbed mass, COM and moments.
-
-    "Applied payload mass" is the base body's mass ABOVE its pristine value
-    (``sim.get_default_field``, the pre-randomization compiled model — not the
-    live per-env array). It is SIGNED: a draw that scales the base down makes it
-    negative, and nothing downstream assumes a sign.
-    """
-    asset: Entity = env.scene[asset_cfg.name]
-    row = getattr(env, "_xt_payload_obs_row", None)
-    if row is None:
-        name = asset_cfg.body_names[0] if asset_cfg.body_names else "base"
-        local_idx = list(asset.body_names).index(name)
-        row = int(asset.indexing.body_ids[local_idx])
-        env._xt_payload_obs_row = row
-
-    model = env.sim.model
-    # Pristine (pre-randomization) masses, shape [nbody]; the live arrays are
-    # per-env, shape [num_envs, nbody].
-    default_mass = env.sim.get_default_field("body_mass")
-
-    base_mass = model.body_mass[:, row]                       # [B]
-    payload = (base_mass - default_mass[row])[:, None] / mass_norm
-
-    body_ids = asset.indexing.body_ids
-    system_mass = model.body_mass[:, body_ids].sum(dim=1, keepdim=True)
-    system_mass = system_mass / system_mass_norm
-
-    com = model.body_ipos[:, row, :] / torch.tensor(
-        com_norm, device=env.device, dtype=torch.float32
-    )
-    inertia = model.body_inertia[:, row, :] / inertia_norm
-
-    return torch.cat((payload, system_mass, com, inertia), dim=1)

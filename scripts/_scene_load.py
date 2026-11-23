@@ -28,7 +28,7 @@ def load_model(path: str, payload_kg: float = 0.0,
 
     ``payload_com_z`` is measured in the base body frame, so +0.10 m is 10 cm
     above the base origin -- matching the training-time payload band, whose
-    COM offset t3 runs to +0.10 m (PAYLOAD_T3_RANGE in dhav1w/env_cfgs.py).
+    COM offset t3 runs to +0.10 m (PAYLOAD_T3_RANGE in dhav1w/env_cfg.py).
     """
     if not payload_kg:
         return mujoco.MjModel.from_xml_path(path)

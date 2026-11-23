@@ -14,6 +14,8 @@ Reward code now lives in exactly two files:
 
 Before the cleanup the functions were split over `mdp/rewards.py` (50) and `mdp/go2_parity_rewards.py` (52), the
 weights were in `phase1_env_cfg.py` and three parameters were overridden in `phase1_highspeed_env_cfg.py`.
+The environment itself is now built in one file, `config/dhav1w/env_cfg.py` (it replaced `env_cfgs.py`,
+`phase1_env_cfg.py` and `phase1_highspeed_env_cfg.py`).
 
 - **Kept (33):** every function marked ACTIVE or HELPER below. Those from `go2_parity_rewards.py` (`gpr`) moved
   into `rewards.py` unchanged.

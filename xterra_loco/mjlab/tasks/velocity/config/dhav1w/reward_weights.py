@@ -17,7 +17,7 @@ from mjlab.managers.scene_entity_config import SceneEntityCfg
 
 from xterra_loco.mjlab.tasks.velocity.mdp import rewards as R
 
-from .env_cfgs import (
+from .env_cfg import (
     LEG_JOINT_NAMES,
     POS_ACTION_TERMS,
     VEL_ACTION_TERMS,

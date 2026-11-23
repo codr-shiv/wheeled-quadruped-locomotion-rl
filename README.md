@@ -227,18 +227,21 @@ xterra_loco/mjlab/
   assets/dhav1w/                MJCF, meshes, robot constants
   rl/                           the runner (architecture lives here)
   tasks/velocity/
-    config/dhav1w/              env + PPO configs for the task
+    config/dhav1w/              env_cfg.py (environment), reward_weights.py,
+                                rl_cfg.py (PPO)
     mdp/                        rewards, curricula, observations, terminations,
                                 domain randomization
   terrains/                     terrain generators
   deploy/                       writes deploy.yaml (the policy contract)
 ```
 
-The two files you will spend most of your time in are
-`tasks/velocity/config/dhav1w/phase1_highspeed_env_cfg.py` (env, curriculum,
-terrain) and the reward pair: `tasks/velocity/mdp/rewards.py` holds every reward
-function, and `tasks/velocity/config/dhav1w/reward_weights.py` holds every active
-term with its weight and parameters.
+The files you will spend most of your time in are:
+
+- `tasks/velocity/config/dhav1w/env_cfg.py`: the whole environment (terrain,
+  commands, curriculum, observations, randomization);
+- `tasks/velocity/config/dhav1w/reward_weights.py`: every active reward term with
+  its weight and parameters;
+- `tasks/velocity/mdp/rewards.py`: every reward function.
 
 ---
 
@@ -406,8 +409,8 @@ the real run is 60%. A great top speed with one fall scores zero on that run.
 |---|---|
 | change rewards / weights | `tasks/velocity/config/dhav1w/reward_weights.py` |
 | write a new reward term | `tasks/velocity/mdp/rewards.py` |
-| change the command range or curriculum | `..._env_cfg.py` → `speed_levels` |
-| change terrain | `..._env_cfg.py` → terrain config, `mjlab/terrains/` |
+| change the command range or curriculum | `tasks/velocity/config/dhav1w/env_cfg.py` → commands, `SPEED_X_MAX` |
+| change terrain | `tasks/velocity/config/dhav1w/env_cfg.py` → `TERRAIN_CFG`, `mjlab/terrains/` |
 | change domain randomization | `tasks/velocity/mdp/domain_randomization.py` |
 | change PPO hyperparameters | `tasks/velocity/config/dhav1w/rl_cfg.py` |
 | change the network architecture | `xterra_loco/mjlab/rl/` and `rl_cfg.py` |

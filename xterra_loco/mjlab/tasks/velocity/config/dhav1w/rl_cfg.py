@@ -1,4 +1,4 @@
-"""RL configuration for the xTerra DHAV-1W (wheeled) velocity tasks.
+"""RL configuration for the xTerra DHAV-1W (wheeled) velocity task.
 
 The actor obs group is 6 frames of a 60-dim one-step obs (3 command +
 3 ang_vel + 3 gravity + 16 joint_pos with zeroed wheels + 16 joint_vel +
@@ -10,7 +10,7 @@ MJLab instantiates runners as ``runner_cls(env, cfg, log_dir, device)``, so the
 deploy-contract assertion below — interleaved per-leg action layout and 16-slot
 joint ordering — is forced through a runner subclass. It matters because mjlab
 resolves action-term joints in natural model order and the contract depends on
-the MJCF joint nesting (see env_cfgs.py docstring).
+the MJCF joint nesting (see the env_cfg.py docstring).
 """
 
 from mjlab.rl import (
@@ -93,9 +93,10 @@ _CRITIC_CFG = RslRlModelCfg(
 
 
 def dhav1w_ppo_runner_cfg() -> RslRlOnPolicyRunnerCfg:
-    """Base PPO runner cfg for the dhav1w envs.
+    """PPO runner cfg for the DHAV-1W task.
 
     Pair with :class:`Dhav1wVelocityRunner` (60-dim one-step obs x 6 frames).
+    24 steps per env per update (e.g. 4096 envs x 24 = 98k transitions).
     """
     return RslRlOnPolicyRunnerCfg(
         actor=RslRlModelCfg(
@@ -143,7 +144,7 @@ def dhav1w_ppo_runner_cfg() -> RslRlOnPolicyRunnerCfg:
         algorithm=_PPO_CFG,
         experiment_name="mjlab/dhav1w_minimal_him_velocity",
         save_interval=100,
-        num_steps_per_env=100,
+        num_steps_per_env=24,
         max_iterations=5_000,
         # Raw-action bound at the vecenv wrapper, clamped BEFORE env.step so
         # last_action obs, rate penalties and physics all see the bounded value.
@@ -155,16 +156,3 @@ def dhav1w_ppo_runner_cfg() -> RslRlOnPolicyRunnerCfg:
         # (DHAV1W_WHEEL_VEL_LIMIT), enforced like a <velocity> ctrlrange.
         clip_actions=100.0,
     )
-
-
-def dhav1w_phase1_ppo_runner_cfg() -> RslRlOnPolicyRunnerCfg:
-    """Runner cfg for phase1 (the registered high-speed task).
-
-    The base cfg with ``num_steps_per_env`` 100 -> 24: 8192 envs x 24 steps =
-    196k transitions per update. PPO algorithm constants are left at the base
-    cfg's values; phase1 owns its own cfg so the shared builder is not retuned
-    for its sake.
-    """
-    cfg = dhav1w_ppo_runner_cfg()
-    cfg.num_steps_per_env = 24
-    return cfg
