@@ -180,3 +180,146 @@ def foot_terrain_height_history(
 
     idx = torch.arange(0, history_len * stride, stride, device=env.device)
     return buf[:, idx, :].reshape(num_envs, history_len * desc_dim)
+
+
+# --------------------------------------------------------------------------- #
+# One-shot CG task (ported from gallop_experiment: observations / finetune10 / #
+# cg_terms). Critic and predictor-label terms are privileged; the actor only  #
+# gets the gyro and joint_pos variants below (same 60-d frame contract).      #
+# --------------------------------------------------------------------------- #
+import math  # noqa: E402
+
+WHEEL_SLOTS = (3, 7, 11, 15)
+WHEEL_SLOT_SIGN = (1.0, -1.0, 1.0, -1.0)
+
+
+def payload_system_privileged(
+    env: ManagerBasedRlEnv,
+    asset_cfg: SceneEntityCfg = SceneEntityCfg("robot", body_names=("base",)),
+    mass_norm: float = 20.0,
+    system_mass_norm: float = 40.0,
+    com_norm: tuple[float, float, float] = (0.30, 0.20, 0.25),
+    inertia_norm: float = 1.0,
+) -> torch.Tensor:
+    """Payload / system descriptor (8): [payload mass / 20, system mass / 40, base COM in the base
+    frame / (0.30, 0.20, 0.25), base principal moments]. Payload mass = base mass above its
+    pristine value (signed). Critic input and P1 predictor target."""
+    asset: Entity = env.scene[asset_cfg.name]
+    row = getattr(env, "_xt_payload_obs_row", None)
+    if row is None:
+        name = asset_cfg.body_names[0] if asset_cfg.body_names else "base"
+        row = int(asset.indexing.body_ids[list(asset.body_names).index(name)])
+        env._xt_payload_obs_row = row
+    model = env.sim.model
+    default_mass = env.sim.get_default_field("body_mass")
+    payload = (model.body_mass[:, row] - default_mass[row])[:, None] / mass_norm
+    system_mass = model.body_mass[:, asset.indexing.body_ids].sum(dim=1, keepdim=True) / system_mass_norm
+    com = model.body_ipos[:, row, :] / torch.tensor(com_norm, device=env.device, dtype=torch.float32)
+    inertia = model.body_inertia[:, row, :] / inertia_norm
+    return torch.cat((payload, system_mass, com, inertia), dim=1)
+
+
+def heading_error_update(yaw_est, ref, wz_gyro, wz_cmd, dt: float, e_max: float):
+    """One control step of the heading-error integrator (pure; the deploy wrapper uses the same).
+    ``ref`` is pulled back so |ref - yaw_est| never exceeds e_max (anti-windup)."""
+    yaw_est = yaw_est + wz_gyro * dt
+    ref = ref + wz_cmd * dt
+    e = torch.remainder(ref - yaw_est + math.pi, 2.0 * math.pi) - math.pi
+    e = torch.clamp(e, -e_max, e_max)
+    return yaw_est, yaw_est + e, e
+
+
+def _hslot_state(env: ManagerBasedRlEnv, command_name: str, gyro_bias: float, e_max: float) -> dict:
+    """Per-env gyro bias + heading-error integrator, advanced once per control step."""
+    n, dev = env.num_envs, env.device
+    st = getattr(env, "_xt_hslot", None)
+    if st is None or st["e"].shape[0] != n:
+        st = {"bias": (torch.rand(n, 3, device=dev) * 2 - 1) * gyro_bias, "yaw": torch.zeros(n, device=dev),
+              "ref": torch.zeros(n, device=dev), "e": torch.zeros(n, device=dev), "step": -1}
+        env._xt_hslot = st
+    step = int(env.common_step_counter)
+    if st["step"] != step:
+        wz = env.scene["robot"].data.root_link_ang_vel_b[:, 2] + st["bias"][:, 2]
+        wz_cmd = env.command_manager.get_command(command_name)[:, 2]
+        st["yaw"], st["ref"], st["e"] = heading_error_update(st["yaw"], st["ref"], wz, wz_cmd, env.step_dt, e_max)
+        st["step"] = step
+    reset = env.episode_length_buf == 0
+    if bool(reset.any()):
+        k = int(reset.sum())
+        st["bias"][reset] = (torch.rand(k, 3, device=dev) * 2 - 1) * gyro_bias
+        st["yaw"][reset] = 0.0
+        st["ref"][reset] = 0.0
+        st["e"][reset] = 0.0
+    return st
+
+
+def biased_gyro_shared(env: ManagerBasedRlEnv, sensor_name: str, command_name: str = "twist",
+                       gyro_bias: float = 0.01, e_max: float = 0.5) -> torch.Tensor:
+    """IMU gyro + the per-episode zero-rate bias the heading integrator also sees (actor only)."""
+    st = _hslot_state(env, command_name, gyro_bias, e_max)
+    return env.scene[sensor_name].data + st["bias"]
+
+
+def joint_pos_heading_slots(env: ManagerBasedRlEnv, asset_cfg: SceneEntityCfg, command_name: str = "twist",
+                            biased: bool = False, k_slot: float = 2.0, gyro_bias: float = 0.01,
+                            e_max: float = 0.5) -> torch.Tensor:
+    """``joint_pos_rel_without_wheel`` with the heading error in the four (always-zero) wheel slots:
+    +k e on the left wheels, -k e on the right. ``final.pt`` computes the same from its inputs."""
+    jp = joint_pos_rel_without_wheel(env, asset_cfg, biased=biased).clone()
+    st = _hslot_state(env, command_name, gyro_bias, e_max)
+    sign = torch.tensor(WHEEL_SLOT_SIGN, device=env.device, dtype=jp.dtype)
+    jp[:, list(WHEEL_SLOTS)] = k_slot * st["e"].unsqueeze(1) * sign
+    return jp
+
+
+def est_body_vel(env: ManagerBasedRlEnv, asset_cfg: SceneEntityCfg = SceneEntityCfg("robot")) -> torch.Tensor:
+    """True base linear velocity in the base frame (m/s): P1 target."""
+    return env.scene[asset_cfg.name].data.root_link_lin_vel_b
+
+
+def est_wheel_friction(env: ManagerBasedRlEnv, asset_cfg: SceneEntityCfg = SceneEntityCfg(
+        "robot", geom_names=(".*_wheel_collision",))) -> torch.Tensor:
+    """Mean sliding friction of the four wheel geoms (B, 1): P1 target and critic input."""
+    a = env.scene[asset_cfg.name]
+    ids = a.indexing.geom_ids[asset_cfg.geom_ids]
+    fr = env.sim.model.geom_friction
+    if fr.ndim == 2:
+        return fr[ids, 0].mean().expand(env.num_envs, 1)
+    return fr[:, ids, 0].mean(dim=1, keepdim=True)
+
+
+def cg_label(env: ManagerBasedRlEnv, sensor_name: str = "wheels_ground_contact") -> torch.Tensor:
+    """P2 labels (24, true): v_b 3 | per wheel (F_n, F_head, F_side) 12 | contact 4 | mass 1 |
+    CG horizontal (base x, y) 2 | CG height 1 | mu 1 (same order as the P2 outputs)."""
+    from .cg_state import cg_state
+
+    s = cg_state(env, sensor_name)
+    F = torch.stack([s["fn_l"], s["fhead_l"], s["fside_l"]], -1).reshape(-1, 12)
+    return torch.cat([s["v_b"], F, s["contact_frac"], s["mass"].unsqueeze(-1), s["cg_proj"][:, :2],
+                      s["h"].unsqueeze(-1), s["mu"].unsqueeze(-1)], dim=-1)
+
+
+def cg_privileged(env: ManagerBasedRlEnv, sensor_name: str = "wheels_ground_contact") -> torch.Tensor:
+    """Critic extras (23, true): CG_b 3 | h 1 | band lo/safe/limit 3 | r_lat, r_lon 2 | LTR 1 |
+    F_n 4 | (F_head, F_side) x 4 = 8 | a_c 1."""
+    from .cg_state import cg_state
+
+    s = cg_state(env, sensor_name)
+    Ft = torch.stack([s["f_head"], s["f_side"]], -1).reshape(-1, 8)
+    return torch.cat([s["cg_b"], s["h"].unsqueeze(-1), torch.stack([s["h_lo"], s["h_safe"], s["h_limit"]], -1),
+                      torch.stack([s["r_lat"].clamp(max=3.0), s["r_lon"].clamp(max=3.0)], -1),
+                      s["ltr"].unsqueeze(-1), s["fn"] / 60.0, Ft / 60.0, s["a_c"].unsqueeze(-1) / 10.0], dim=-1)
+
+
+def stability_privileged(env: ManagerBasedRlEnv, sensor_name: str = "wheels_ground_contact") -> torch.Tensor:
+    """Critic extras for the one-shot hard limits (9, true, metres): support margin 1 | h - h_min 1 |
+    knee height above the hip-pitch joint (base z) x 4 (FL FR RL RR) | minimum self-collision gap 1 |
+    minimum wheel-pair distance 1 | curriculum stage / 5 1 | CG-to-trunk-centre horizontal distance d 1."""
+    from .cg_state import cg_state, stage
+
+    s = cg_state(env, sensor_name)
+    st = torch.full_like(s["h"], stage(env) / 5.0)
+    return torch.cat([s["support"].unsqueeze(-1), (s["h"] - s["h_min"]).unsqueeze(-1), s["knee_dz"],
+                      s["self_gap"].min(-1).values.clamp(-0.2, 0.5).unsqueeze(-1),
+                      s["wheel_pair_d"].min(-1).values.unsqueeze(-1), st.unsqueeze(-1),
+                      s["cg_proj"].norm(dim=-1).clamp(max=0.5).unsqueeze(-1)], dim=-1)

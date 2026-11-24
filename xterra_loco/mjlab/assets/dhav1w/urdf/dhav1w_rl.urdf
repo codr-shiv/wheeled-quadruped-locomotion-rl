@@ -3,8 +3,9 @@
      "XTR_Dummy_Wheeled_DHAV_1.3_4 - V1.1" with corrected calf inertia pose
      and corrected left/right thigh inertia symmetry.  See ../NOTES.md.
      Joint limits follow ../dhav1w_constants.py (the source of truth): velocity =
-     motor no-load speed (hip/thigh 19.0315, calf 9.51575, wheel 45.0 rad/s),
-     effort = 40 / 80 / 14 N.m, wheel damping 0.03388889 and friction 0.2. -->
+     zero-torque speed of the measured dyno curve (hip/thigh 24.3, calf 12.15) and the wheel
+     no-load speed 45.0 rad/s; effort = plateau 38.71 / 77.42 N.m and wheel 14 N.m; wheel
+     damping 0.03388889 and friction 0.2. -->
 <robot name="dhav1w">
   <mujoco>
     <compiler meshdir="../meshes/" discardvisual="false"/>
@@ -471,21 +472,21 @@
     <parent link="base"/>
     <child link="FL_hip_link"/>
     <axis xyz="1 0 0"/>
-    <limit lower="-0.8378" upper="0.8378" effort="40" velocity="19.0315"/>
+    <limit lower="-0.8378" upper="0.8378" effort="38.71" velocity="24.3"/>
   </joint>
   <joint name="FL_thigh_joint" type="revolute">
     <origin xyz="0 0.09815 0" rpy="0 0 0"/>
     <parent link="FL_hip_link"/>
     <child link="FL_thigh_link"/>
     <axis xyz="0 1 0"/>
-    <limit lower="-1.7169" upper="2.5758" effort="40" velocity="19.0315"/>
+    <limit lower="-1.7169" upper="2.5758" effort="38.71" velocity="24.3"/>
   </joint>
   <joint name="FL_calf_joint" type="revolute">
     <origin xyz="0 0 -0.25" rpy="0 0 0"/>
     <parent link="FL_thigh_link"/>
     <child link="FL_calf_link"/>
     <axis xyz="0 1 0"/>
-    <limit lower="-2.8" upper="-0.86" effort="80" velocity="9.51575"/>
+    <limit lower="-2.8" upper="-0.86" effort="77.42" velocity="12.15"/>
   </joint>
   <joint name="FL_wheel_joint" type="continuous">
     <origin xyz="0 0.04596966 -0.22088353" rpy="0 0 0"/>
@@ -500,21 +501,21 @@
     <parent link="base"/>
     <child link="FR_hip_link"/>
     <axis xyz="1 0 0"/>
-    <limit lower="-0.8378" upper="0.8378" effort="40" velocity="19.0315"/>
+    <limit lower="-0.8378" upper="0.8378" effort="38.71" velocity="24.3"/>
   </joint>
   <joint name="FR_thigh_joint" type="revolute">
     <origin xyz="0 -0.09815 0" rpy="0 0 0"/>
     <parent link="FR_hip_link"/>
     <child link="FR_thigh_link"/>
     <axis xyz="0 1 0"/>
-    <limit lower="-1.7169" upper="2.5758" effort="40" velocity="19.0315"/>
+    <limit lower="-1.7169" upper="2.5758" effort="38.71" velocity="24.3"/>
   </joint>
   <joint name="FR_calf_joint" type="revolute">
     <origin xyz="0 0 -0.25" rpy="0 0 0"/>
     <parent link="FR_thigh_link"/>
     <child link="FR_calf_link"/>
     <axis xyz="0 1 0"/>
-    <limit lower="-2.8" upper="-0.86" effort="80" velocity="9.51575"/>
+    <limit lower="-2.8" upper="-0.86" effort="77.42" velocity="12.15"/>
   </joint>
   <joint name="FR_wheel_joint" type="continuous">
     <origin xyz="0 -0.04596966 -0.22088353" rpy="0 0 0"/>
@@ -529,21 +530,21 @@
     <parent link="base"/>
     <child link="RL_hip_link"/>
     <axis xyz="1 0 0"/>
-    <limit lower="-0.8378" upper="0.8378" effort="40" velocity="19.0315"/>
+    <limit lower="-0.8378" upper="0.8378" effort="38.71" velocity="24.3"/>
   </joint>
   <joint name="RL_thigh_joint" type="revolute">
     <origin xyz="0 0.09815 0" rpy="0 0 0"/>
     <parent link="RL_hip_link"/>
     <child link="RL_thigh_link"/>
     <axis xyz="0 1 0"/>
-    <limit lower="-1.7169" upper="2.5758" effort="40" velocity="19.0315"/>
+    <limit lower="-1.7169" upper="2.5758" effort="38.71" velocity="24.3"/>
   </joint>
   <joint name="RL_calf_joint" type="revolute">
     <origin xyz="0 0 -0.25" rpy="0 0 0"/>
     <parent link="RL_thigh_link"/>
     <child link="RL_calf_link"/>
     <axis xyz="0 1 0"/>
-    <limit lower="-2.8" upper="-0.86" effort="80" velocity="9.51575"/>
+    <limit lower="-2.8" upper="-0.86" effort="77.42" velocity="12.15"/>
   </joint>
   <joint name="RL_wheel_joint" type="continuous">
     <origin xyz="0 0.04596966 -0.22088353" rpy="0 0 0"/>
@@ -558,21 +559,21 @@
     <parent link="base"/>
     <child link="RR_hip_link"/>
     <axis xyz="1 0 0"/>
-    <limit lower="-0.8378" upper="0.8378" effort="40" velocity="19.0315"/>
+    <limit lower="-0.8378" upper="0.8378" effort="38.71" velocity="24.3"/>
   </joint>
   <joint name="RR_thigh_joint" type="revolute">
     <origin xyz="0 -0.09815 0" rpy="0 0 0"/>
     <parent link="RR_hip_link"/>
     <child link="RR_thigh_link"/>
     <axis xyz="0 1 0"/>
-    <limit lower="-1.7169" upper="2.5758" effort="40" velocity="19.0315"/>
+    <limit lower="-1.7169" upper="2.5758" effort="38.71" velocity="24.3"/>
   </joint>
   <joint name="RR_calf_joint" type="revolute">
     <origin xyz="0 0 -0.25" rpy="0 0 0"/>
     <parent link="RR_thigh_link"/>
     <child link="RR_calf_link"/>
     <axis xyz="0 1 0"/>
-    <limit lower="-2.8" upper="-0.86" effort="80" velocity="9.51575"/>
+    <limit lower="-2.8" upper="-0.86" effort="77.42" velocity="12.15"/>
   </joint>
   <joint name="RR_wheel_joint" type="continuous">
     <origin xyz="0 -0.04596966 -0.22088353" rpy="0 0 0"/>

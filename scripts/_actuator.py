@@ -29,10 +29,10 @@ import numpy as np
 # when the checkpoint's deploy.yaml predates the "actuator" block. Keyed by a
 # substring of the joint name. Values are JOINT-side (sat, v_nl).
 _FALLBACK_DC = {
-    # 40 N.m gear-10 leg actuator (dhav1w_constants.py)
-    "_hip_joint": (40.0, 19.0315),
-    "_thigh_joint": (40.0, 19.0315),
-    "_calf_joint": (80.0, 9.5157),  # 2:1 reduction after the motor
+    # o40 gear-10 leg actuator, xTerra's measured curve (dhav1w_constants.py): plateau, zero speed
+    "_hip_joint": (38.71, 24.3),
+    "_thigh_joint": (38.71, 24.3),
+    "_calf_joint": (77.42, 12.15),  # 2:1 reduction after the motor
     # PLACEHOLDER until the DHAV-1W actuator report lands: 14 N.m stall is
     # measured, the 45 rad/s no-load speed is pinned to the wheel command clip.
     "_wheel_joint": (14.0, 45.0),
@@ -62,6 +62,8 @@ class ActuatorModel:
         self.sat = np.full(n, np.nan)
         self.v_nl = np.full(n, np.nan)
         self.source = ["none"] * n
+        # legs follow xTerra's measured curve (|tau| <= curve(|dq|), driving and braking)
+        self.measured = np.array(["_wheel_joint" not in jn for jn in joint_names])
 
         block = (deploy_cfg or {}).get("actuator") or {}
         d_kind = block.get("kind") or []
@@ -72,11 +74,12 @@ class ActuatorModel:
             if args.actuator_model == "ideal":
                 continue
             # 1. the checkpoint's own descriptor
-            if (i < len(d_kind) and d_kind[i] == "dc_motor"
+            if (i < len(d_kind) and d_kind[i] in ("dc_motor", "measured_curve")
                     and i < len(d_sat) and d_sat[i] is not None
                     and i < len(d_vnl) and d_vnl[i] is not None):
                 self.sat[i], self.v_nl[i] = float(d_sat[i]), float(d_vnl[i])
                 self.source[i] = "deploy.yaml"
+                self.measured[i] = d_kind[i] == "measured_curve"
                 continue
             # 2. fallback table
             for key, (s, v) in _FALLBACK_DC.items():
@@ -107,6 +110,16 @@ class ActuatorModel:
             bot = self.sat[a] * (-1.0 - v_c / self.v_nl[a])
             hi[a] = np.minimum(top, self.effort[a])
             lo[a] = np.maximum(bot, -self.effort[a])
+            m = a & self.measured
+            if m.any():
+                import sys
+                from pathlib import Path
+
+                sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+                from xterra_loco.mjlab.assets.dhav1w.measured_actuator import measured_torque_limit
+
+                lim = np.minimum(measured_torque_limit(dq[m], self.sat[m], self.v_nl[m]), self.effort[m])
+                hi[m], lo[m] = lim, -lim
         return lo, hi
 
     def clip(self, tau_desired, dq):

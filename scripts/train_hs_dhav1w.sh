@@ -6,7 +6,7 @@
 #   NUM_ENVS=1024 MAX_ITER=25000 scripts/train_hs_dhav1w.sh
 #   scripts/train_hs_dhav1w.sh --seed 7         # extra args pass through
 #
-# Task: xTerra-Mjlab-Velocity-HighSpeed-Dhav1w-Phase1. Forward command ramps
+# Task: xTerra-Mjlab-Velocity-HighSpeed-Dhav1w-OneShot. Forward command ramps
 # 0.5 -> 1.0 m/s via the per-env speed curriculum -- a deliberate starting
 # baseline, not the target. Raise it in stages.
 #
@@ -22,7 +22,7 @@ cd "$REPO"
 
 # Override with PY=... if your interpreter is not on PATH.
 PY="${PY:-python}"
-TASK="${TASK:-xTerra-Mjlab-Velocity-HighSpeed-Dhav1w-Phase1}"
+TASK="${TASK:-xTerra-Mjlab-Velocity-HighSpeed-Dhav1w-OneShot}"
 DEVICE="${DEVICE:-cuda:0}"
 # 1536 sits at ~89% of the laptop RTX 3060's 6 GB with terrain + the full
 # sensor set; 2048 OOMs in warp's graph creation. warp and torch contend for

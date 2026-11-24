@@ -7,7 +7,7 @@ Two CLI modes:
 the same command shape drives either backend::
 
     python scripts/mjlab/train.py \
-        --task xTerra-Mjlab-Velocity-HighSpeed-Dhav1w-Phase1 \
+        --task xTerra-Mjlab-Velocity-HighSpeed-Dhav1w-OneShot \
         --sim_dt 0.01 --decimation 2 --device cuda:3 --headless \
         --max_iterations 50000 --num_steps_per_env 24 --num_mini_batches 4 \
         --base_contact_termination true
@@ -58,7 +58,7 @@ def _build_parity_parser() -> argparse.ArgumentParser:
                              "IsaacLab scene default; the raw mjlab cfg default is 1).")
     parser.add_argument("--task", type=str, required=True,
                         help="mjlab task ID (e.g. "
-                             "xTerra-Mjlab-Velocity-HighSpeed-Dhav1w-Phase1).")
+                             "xTerra-Mjlab-Velocity-HighSpeed-Dhav1w-OneShot).")
     parser.add_argument("--agent", type=str, default="him_rsl_rl_cfg",
                         choices={"him_rsl_rl_cfg", "rsl_rl_cfg"},
                         help="Accepted for CLI parity; ignored — the mjlab registry "

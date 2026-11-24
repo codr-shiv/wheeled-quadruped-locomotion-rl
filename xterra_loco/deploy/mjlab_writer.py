@@ -109,7 +109,10 @@ def _per_joint_actuator_params(entity_cfg, joint_names: list[str]) -> dict[str, 
         sat = getattr(matched, "saturation_effort", None)
         v_nl = getattr(matched, "velocity_limit", None)
         if sat is not None and v_nl is not None:
-            out["kind"].append("dc_motor")
+            # measured_curve: xTerra's dyno curve (sat = plateau torque, velocity_limit = zero-torque
+            # speed, same limit when braking); dc_motor: mjlab's linear law
+            is_measured = type(matched).__name__ == "MeasuredDcMotorActuatorCfg"
+            out["kind"].append("measured_curve" if is_measured else "dc_motor")
             out["saturation_effort"].append(float(sat))
             out["velocity_limit"].append(float(v_nl))
         else:

@@ -1151,3 +1151,954 @@ def ground_reaction_force_when_moving(
     assert command is not None
     cmd_norm = torch.norm(command[:, :3], dim=1)
     return (cmd_norm > command_threshold).float() * penalty
+
+
+# =========================================================================== #
+# One-shot CG task (2026-11-23).                                               #
+#                                                                              #
+# Part A: the terms of the 39-term recommended set that were not in the        #
+# starter, ported from gallop_experiment (skate_rewards, common_fix_rewards,   #
+# finetune10, cg_terms, gallop_terms). Formulas unchanged unless noted.        #
+# Part B: new terms for the 11 behaviour requirements.                          #
+# True-state geometry (CG, contact points, leg capsules) lives in cg_state.py. #
+# =========================================================================== #
+from . import cg_state as cgs  # noqa: E402
+
+NEIGHBOR_PAIRS = ((0, 1), (2, 3), (0, 2), (1, 3))  # FL-FR, RL-RR, FL-RL, FR-RR
+# Joint indices (deploy order, interleaved per leg: hip, thigh, calf, wheel). Used instead of a default
+# ``SceneEntityCfg(joint_names=...)`` argument: mjlab resolves only the SceneEntityCfgs passed in a term's
+# params, so a default one silently covers ALL 16 joints (wheels included) -- a bug in v1's
+# thigh_calf_hold (wheel angles grow without bound) found 2026-11-24.
+HIP_IDS = [0, 4, 8, 12]
+LEG_IDS = [j for j in range(16) if j % 4 != 3]
+DIAGONALS = ((0, 3), (1, 2))  # FL+RR, FR+RL
+
+
+# --------------------------------------------------------------------------- shared gates
+def _ramp(x: torch.Tensor, lo: float, hi: float) -> torch.Tensor:
+    return torch.clamp((x - lo) / max(hi - lo, 1e-6), 0.0, 1.0)
+
+
+def speed_gate_scale(env: ManagerBasedRlEnv, command_name: str, gate_lo: float, gate_hi: float,
+                     relax: float) -> torch.Tensor:
+    """``1 - relax * ramp(|cmd_vx|; lo, hi)``: relaxes a penalty at high forward commands."""
+    return 1.0 - relax * _ramp(env.command_manager.get_command(command_name)[:, 0].abs(), gate_lo, gate_hi)
+
+
+def agility_scale(env: ManagerBasedRlEnv, command_name: str, relax: float, vy_ref: float = 0.4,
+                  wz_ref: float = 2.0) -> torch.Tensor:
+    """``1 - relax * min(|cmd_vy|/vy_ref + |cmd_wz|/wz_ref, 1)``: wheels cannot steer, so sideways and
+    turning need steps; leg-motion penalties are relaxed under those commands."""
+    if relax <= 0.0:
+        return torch.ones(env.num_envs, device=env.device)
+    cmd = env.command_manager.get_command(command_name)
+    return 1.0 - relax * torch.clamp(cmd[:, 1].abs() / vy_ref + cmd[:, 2].abs() / wz_ref, max=1.0)
+
+
+def _action_relax(env: ManagerBasedRlEnv, command_name: str, relax: float, ramp: tuple[float, float]) -> torch.Tensor:
+    return 1.0 - relax * _ramp(env.command_manager.get_command(command_name)[:, 0], ramp[0], ramp[1])
+
+
+def _segment_changed(env: ManagerBasedRlEnv, command_name: str, key: str) -> torch.Tensor:
+    """True where the command term resampled since this caller last looked."""
+    counter = env.command_manager.get_term(command_name).command_counter
+    prev = getattr(env, key, None)
+    changed = torch.ones_like(counter, dtype=torch.bool) if prev is None or prev.shape != counter.shape \
+        else counter != prev
+    setattr(env, key, counter.clone())
+    return changed
+
+
+def _heading_ref(env: ManagerBasedRlEnv, command_name: str, asset_cfg: SceneEntityCfg) -> torch.Tensor:
+    """Heading each robot should have: segment-start heading + integrated commanded yaw rate."""
+    asset: Entity = env.scene[asset_cfg.name]
+    cmd = env.command_manager.get_command(command_name)
+    yaw = asset.data.heading_w
+    step = int(getattr(env, "common_step_counter", 0))
+    st = getattr(env, "_xt_heading_ref", None)
+    if st is None or st["ref"].shape[0] != env.num_envs:
+        st = {"ref": yaw.clone(), "step": -1}
+    if st["step"] != step:
+        reset = _segment_changed(env, command_name, "_xt_heading_ref_counter") | (env.episode_length_buf <= 1)
+        st = {"ref": torch.where(reset, yaw, st["ref"] + cmd[:, 2] * env.step_dt), "step": step}
+        env._xt_heading_ref = st
+    return st["ref"]
+
+
+def _airborne(env: ManagerBasedRlEnv, sensor_name: str) -> torch.Tensor:
+    air = env.scene[sensor_name].data.current_air_time
+    assert air is not None
+    return air > 0.0
+
+
+def _axle_pos_b(env: ManagerBasedRlEnv, asset_cfg: SceneEntityCfg) -> torch.Tensor:
+    """Axle positions relative to the base, base frame. [B, 4, 3]"""
+    d = env.scene[asset_cfg.name].data
+    rel_w = d.site_pos_w[:, asset_cfg.site_ids] - d.root_link_pos_w.unsqueeze(1)
+    return cgs.to_base(d.root_link_quat_w, rel_w)
+
+
+def _axle_vel_rel_b(env: ManagerBasedRlEnv, asset_cfg: SceneEntityCfg) -> torch.Tensor:
+    """Axle velocity relative to the base (rigid-body part removed), base frame. [B, 4, 3]"""
+    d = env.scene[asset_cfg.name].data
+    r_w = d.site_pos_w[:, asset_cfg.site_ids] - d.root_link_pos_w.unsqueeze(1)
+    w = d.root_link_ang_vel_w.unsqueeze(1).expand_as(r_w)
+    v_rel_w = d.site_lin_vel_w[:, asset_cfg.site_ids] - d.root_link_lin_vel_w.unsqueeze(1) - torch.cross(w, r_w, dim=-1)
+    return cgs.to_base(d.root_link_quat_w, v_rel_w)
+
+
+def _standing(env: ManagerBasedRlEnv, command_name: str, cmd_thr: float, settle_s: float) -> torch.Tensor:
+    cmd = env.command_manager.get_command(command_name)
+    still = (cmd[:, :2].norm(dim=-1) < cmd_thr) & (cmd[:, 2].abs() < cmd_thr)
+    return still | (env.episode_length_buf.float() * env.step_dt < settle_s)
+
+
+def knee_clearance_m(env: ManagerBasedRlEnv, sensor_name: str, knee_offset: float) -> torch.Tensor:
+    """Knee height above the highest ground cell under it, [B, 4] (FL FR RL RR), minus
+    ``knee_offset`` (the knee geometry below the calf_link origin). Ray misses read as 1 m."""
+    sensor = env.scene[sensor_name]
+    h = sensor.data.heights
+    miss = (sensor.data.distances < 0).view_as(h)
+    return torch.where(miss, torch.ones_like(h), h).min(dim=-1).values - knee_offset
+
+
+def _stage_param(env: ManagerBasedRlEnv, key: str, default: float) -> float:
+    st = getattr(env, "_xt_speed_stage", None)
+    v = st.get(key) if st else None
+    return default if v is None else float(v)
+
+
+# --------------------------------------------------------------------------- A. tracking
+def low_speed_linear(env: ManagerBasedRlEnv, command_name: str, scale: float = 1.0, min_cmd: float = 0.1,
+                     max_cmd: float = 10.0, scale_k: float = 0.3, asset_cfg: SceneEntityCfg = _ROBOT) -> torch.Tensor:
+    """``clamp(1 - |e_xy| / width, 0, 1)`` for command speeds in (min_cmd, max_cmd],
+    ``width = max(scale, scale_k |cmd|)``: every 0.1 m/s of shortfall costs the same (run 7 settled
+    ~13 % slow where the exp kernels are flat)."""
+    asset: Entity = env.scene[asset_cfg.name]
+    cmd = env.command_manager.get_command(command_name)[:, :2]
+    e = torch.norm(cmd - asset.data.root_link_lin_vel_b[:, :2], dim=1)
+    c = torch.norm(cmd, dim=1)
+    on = ((c > min_cmd) & (c <= max_cmd)).float()
+    return torch.clamp(1.0 - e / torch.clamp(scale_k * c, min=scale), 0.0, 1.0) * on
+
+
+def speed_beyond_rolling(env: ManagerBasedRlEnv, command_name: str, v_roll: float = 3.2,
+                         asset_cfg: SceneEntityCfg = _ROBOT) -> torch.Tensor:
+    """Linear credit for each m/s above rolling speed, up to the command (no overspeed incentive):
+    ``clamp((v_x - v_roll) / (cmd - v_roll), 0, 1)`` for commands above v_roll + 0.2."""
+    vx = env.scene[asset_cfg.name].data.root_link_lin_vel_b[:, 0]
+    cmd = env.command_manager.get_command(command_name)[:, 0]
+    r = torch.clamp((vx - v_roll) / (cmd - v_roll).clamp(min=1e-3), 0.0, 1.0)
+    return torch.where(cmd > v_roll + 0.2, r, torch.zeros_like(r))
+
+
+def track_lin_vel_x_filtered(env: ManagerBasedRlEnv, command_name: str, alpha: float = 0.1, k: float = 0.4,
+                             std_min: float = 0.2, asset_cfg: SceneEntityCfg = _ROBOT) -> torch.Tensor:
+    """Forward tracking on a low-pass filtered speed ``v_f = (1 - a) v_f + a v`` (Cheng et al.,
+    arXiv 2607.10815): a stride's surge and dip are not punished. ``exp(-(e/s)^2)``,
+    ``s = max(k |cmd|, std_min)``."""
+    vx = env.scene[asset_cfg.name].data.root_link_lin_vel_b[:, 0]
+    step = int(getattr(env, "common_step_counter", 0))
+    st = getattr(env, "_xt_skate_vf", None)
+    if st is None or st["v"].shape[0] != env.num_envs:
+        st = {"step": -1, "v": vx.clone()}
+    if st["step"] != step:
+        st = {"step": step, "v": torch.where(env.episode_length_buf <= 1, vx, (1.0 - alpha) * st["v"] + alpha * vx)}
+        env._xt_skate_vf = st
+    cmd = env.command_manager.get_command(command_name)[:, 0]
+    return torch.exp(-(((cmd - st["v"]) / torch.clamp(k * cmd.abs(), min=std_min)) ** 2))
+
+
+def track_ang_vel_z_lin(env: ManagerBasedRlEnv, command_name: str, scale: float = 1.0,
+                        asset_cfg: SceneEntityCfg = _ROBOT) -> torch.Tensor:
+    """``clamp(1 - |cmd_wz - w_z| / scale, 0, 1)``: a constant slope at any yaw error."""
+    cmd = env.command_manager.get_command(command_name)[:, 2]
+    err = torch.abs(cmd - env.scene[asset_cfg.name].data.root_link_ang_vel_b[:, 2])
+    return torch.clamp(1.0 - err / scale, 0.0, 1.0)
+
+
+def heading_hold_all(env: ManagerBasedRlEnv, command_name: str, lo: float = 0.1, hi: float = 0.5,
+                     yaw_weight: float = 0.5, clip: float = 0.5, asset_cfg: SceneEntityCfg = _ROBOT) -> torch.Tensor:
+    """``min(|wrap(heading - ref)|, clip) * ramp(max(|vx|, |vy|, yaw_weight |wz|); lo, hi)``; ref =
+    segment-start heading + integrated commanded yaw rate. Drift at any speed costs. Negative weight."""
+    asset: Entity = env.scene[asset_cfg.name]
+    cmd = env.command_manager.get_command(command_name)
+    err = torch.remainder(asset.data.heading_w - _heading_ref(env, command_name, asset_cfg) + math.pi,
+                          2.0 * math.pi) - math.pi
+    m = torch.maximum(torch.maximum(cmd[:, 0].abs(), cmd[:, 1].abs()), yaw_weight * cmd[:, 2].abs())
+    return torch.clamp(err.abs(), max=clip) * _ramp(m, lo, hi)
+
+
+def _com_vel_xy_and_cmd_dir(env: ManagerBasedRlEnv, command_name: str, asset_cfg: SceneEntityCfg):
+    a = env.scene[asset_cfg.name]
+    _, com_vel_w = cgs.whole_body_com_state(a)
+    cmd = env.command_manager.get_command(command_name)
+    yaw = a.data.heading_w
+    c, s = torch.cos(yaw), torch.sin(yaw)
+    cmd_w = torch.stack([c * cmd[:, 0] - s * cmd[:, 1], s * cmd[:, 0] + c * cmd[:, 1]], dim=1)
+    speed = cmd_w.norm(dim=1)
+    d = cmd_w / speed.clamp(min=1e-6).unsqueeze(1)
+    v = com_vel_w[:, :2]
+    return (v * d).sum(dim=1), (v[:, 0] * d[:, 1] - v[:, 1] * d[:, 0]).abs(), speed
+
+
+def com_forward_progress(env: ManagerBasedRlEnv, command_name: str, slack: float = 0.1, min_cmd: float = 0.5,
+                         threshold: float = 0.1, asset_cfg: SceneEntityCfg = _ROBOT) -> torch.Tensor:
+    """Whole-robot (payload included) COM velocity along the command / max(|cmd|, min_cmd), capped
+    at (1 + slack)|cmd|: real progress, which a trunk surging ahead of its legs cannot fake."""
+    v_par, _, speed = _com_vel_xy_and_cmd_dir(env, command_name, asset_cfg)
+    r = torch.minimum(v_par.clamp(min=0.0), (1.0 + slack) * speed) / speed.clamp(min=min_cmd)
+    return torch.where(speed > threshold, r, torch.zeros_like(r))
+
+
+def com_off_direction(env: ManagerBasedRlEnv, command_name: str, threshold: float = 0.1,
+                      asset_cfg: SceneEntityCfg = _ROBOT) -> torch.Tensor:
+    """|whole-body COM velocity perpendicular to the command| (m/s). Negative weight."""
+    _, v_perp, speed = _com_vel_xy_and_cmd_dir(env, command_name, asset_cfg)
+    return torch.where(speed > threshold, v_perp, torch.zeros_like(v_perp))
+
+
+# --------------------------------------------------------------------------- A. upright and posture
+def lin_vel_z_speed_relaxed(env: ManagerBasedRlEnv, command_name: str = "twist", max_vel: float | None = 1.0,
+                            relax: float = 0.6, ramp: tuple[float, float] = (4.0, 5.5),
+                            asset_cfg: SceneEntityCfg = _ROBOT) -> torch.Tensor:
+    """``lin_vel_z_l2`` eased x(1 - relax) above a ramp[1] command: a flight stride moves the body
+    up and down."""
+    g = _ramp(env.command_manager.get_command(command_name)[:, 0], ramp[0], ramp[1])
+    return lin_vel_z_l2(env, asset_cfg=asset_cfg, max_vel=max_vel) * (1.0 - relax * g)
+
+
+def ang_vel_xy_speed_scaled(env: ManagerBasedRlEnv, command_name: str, k: float = 3.0, lo: float = 2.0,
+                            hi: float = 5.0, asset_cfg: SceneEntityCfg = _ROBOT) -> torch.Tensor:
+    """Roll/pitch-rate penalty, x1 below lo and xk above hi m/s command: wobble at speed is what falls."""
+    g = _ramp(env.command_manager.get_command(command_name)[:, 0].abs(), lo, hi)
+    return ang_vel_xy_l2(env, asset_cfg=asset_cfg) * (1.0 + (k - 1.0) * g)
+
+
+def lean_angle(vx: torch.Tensor, wz: torch.Tensor, k: float, max_rad: float) -> torch.Tensor:
+    """Inward lean (rad, positive = left side down) for a lateral acceleration vx * wz."""
+    return torch.clamp(torch.atan(k * vx * wz / cgs.G), -max_rad, max_rad)
+
+
+def orientation_lean(env: ManagerBasedRlEnv, command_name: str = "base_pose", lean_k0: float = 0.6,
+                     lean_k1: float = 0.9, k1_stage: int = 3, lean_max: float = 0.30,
+                     asset_cfg: SceneEntityCfg = _ROBOT) -> torch.Tensor:
+    """Body attitude against the pose command with an inward lean added to the roll target (bank
+    into turns: a level robot in a fast turn is the one that rolls over). Positive roll lifts the
+    left side, so a left turn (v w > 0) targets ``roll = roll_cmd - lean``. Lean gain lean_k0, then
+    lean_k1 from stage ``k1_stage`` (gallop ramped it over the first 1,000 iterations)."""
+    asset: Entity = env.scene[asset_cfg.name]
+    cmd = env.command_manager.get_command(command_name)
+    k = lean_k1 if cgs.stage(env) >= k1_stage else lean_k0
+    vx = asset.data.root_link_lin_vel_b[:, 0]
+    wz = asset.data.root_link_ang_vel_b[:, 2]
+    roll = cmd[:, 2] - lean_angle(vx, wz, k, lean_max)
+    pitch = cmd[:, 1]
+    g = asset.data.projected_gravity_b
+    return torch.square(g[:, 0] - torch.sin(pitch)) + torch.square(g[:, 1] + torch.sin(roll) * torch.cos(pitch))
+
+
+def base_height_speed_gated(env: ManagerBasedRlEnv, command_name: str, relax: float = 0.7, lo: float = 1.0,
+                            hi: float = 3.0, **params) -> torch.Tensor:
+    """``base_height_command`` eased x(1 - relax) above lo..hi m/s command: the CG curves set the
+    height at speed."""
+    r = base_height_command(env, command_name=command_name, **params)
+    return r * (1.0 - relax * _ramp(env.command_manager.get_command("twist")[:, 0].abs(), lo, hi))
+
+
+def joint_deviation_speed_gated(env: ManagerBasedRlEnv, asset_cfg: SceneEntityCfg, command_name: str,
+                                gate_lo: float, gate_hi: float, relax: float, agility_relax: float = 0.0,
+                                vy_ref: float = 0.4, wz_ref: float = 2.0) -> torch.Tensor:
+    """``joint_deviation_l1`` relaxed at high forward commands and under sideways / turn commands."""
+    return (joint_deviation_l1(env, asset_cfg=asset_cfg) * speed_gate_scale(env, command_name, gate_lo, gate_hi, relax)
+            * agility_scale(env, command_name, agility_relax, vy_ref, wz_ref))
+
+
+def thigh_calf_hold(env: ManagerBasedRlEnv, command_name: str = "twist", cmd_thr: float = 0.15,
+                    settle_s: float = 0.4, std: float = 0.08, clip: float = 4.0,
+                    asset_cfg: SceneEntityCfg = _ROBOT) -> torch.Tensor:
+    """Sum over hip + thigh + calf (hips added after the 2026-11-24 review: "keep the hip-side joint
+    at 0") of ``min(((q - q0) / std)^2, clip)`` while standing (or in the first
+    settle_s of the episode): the calibrated stance holds with 10 kg on top. Negative weight."""
+    a = env.scene[asset_cfg.name]
+    dq = a.data.joint_pos[:, LEG_IDS] - a.data.default_joint_pos[:, LEG_IDS]
+    return ((dq / std) ** 2).clamp(max=clip).sum(-1) * _standing(env, command_name, cmd_thr, settle_s).float()
+
+
+# --------------------------------------------------------------------------- A. smoothness and energy
+def action_rate_speed_relaxed(env: ManagerBasedRlEnv, action_term_names, command_name: str, relax: float,
+                              ramp: tuple[float, float]) -> torch.Tensor:
+    """``action_rate_l2_term`` eased above ramp[0] forward command: a fast stroke needs fast targets."""
+    return action_rate_l2_term(env, action_term_names) * _action_relax(env, command_name, relax, ramp)
+
+
+def smoothness_speed_relaxed(env: ManagerBasedRlEnv, action_term_names, command_name: str, relax: float,
+                             ramp: tuple[float, float]) -> torch.Tensor:
+    """``smoothness_term`` eased above ramp[0] forward command."""
+    return smoothness_term(env, action_term_names) * _action_relax(env, command_name, relax, ramp)
+
+
+def cost_of_transport_phased(env: ManagerBasedRlEnv, command_name: str = "twist", v_floor: float = 0.5,
+                             clip: float = 3.0, cmd_ramp: tuple[float, float] = (3.5, 4.5), dip: float = 1.0,
+                             copper_k: float = 0.02, asset_cfg: SceneEntityCfg = _ROBOT) -> torch.Tensor:
+    """CoT = P / (m g max(|v_xy|, v_floor)), clipped. xTerra measures CoT from BATTERY power, so
+    P = sum_j (|tau_j qdot_j| + copper_k tau_j^2): mechanical power plus a copper-loss estimate
+    (a joint holding torque without moving still drains the battery). copper_k (W / (N m)^2) is an
+    assumption until the dyno data gives R / Kt^2. m is the TRUE total mass with this env's payload.
+    Review 2026-11-24 ("cut unnecessary power use at high speed"): full price at every speed by
+    default (dip = 1); a dip < 1 would cheapen CoT above cmd_ramp."""
+    asset: Entity = env.scene[asset_cfg.name]
+    tau = asset.data.qfrc_actuator
+    power = torch.sum(torch.abs(tau * asset.data.joint_vel) + copper_k * tau * tau, dim=1)
+    speed = torch.norm(asset.data.root_link_lin_vel_b[:, :2], dim=1).clamp(min=v_floor)
+    cot = torch.clamp(power / (cgs.cg_state(env)["mass"] * cgs.G * speed), max=clip)
+    t = _ramp(env.command_manager.get_command(command_name)[:, 0].abs(), cmd_ramp[0], cmd_ramp[1])
+    return cot * (1.0 - (1.0 - dip) * t)
+
+
+# --------------------------------------------------------------------------- A. wheels and gait
+def wheel_air_dwell_speed_gated(env: ManagerBasedRlEnv, sensor_name: str, command_name: str, gate_lo: float,
+                                gate_hi: float, relax: float, **kwargs) -> torch.Tensor:
+    """``wheel_air_dwell`` relaxed at high forward commands (strides need air time)."""
+    base = wheel_air_dwell(env, sensor_name=sensor_name, command_name=command_name, **kwargs)
+    return base * speed_gate_scale(env, command_name, gate_lo, gate_hi, relax)
+
+
+def wheel_touchdown_rate_agility(env: ManagerBasedRlEnv, sensor_name: str, command_name: str, gate_lo: float,
+                                 gate_hi: float, relax: float, agility_relax: float = 0.0, vy_ref: float = 0.4,
+                                 wz_ref: float = 2.0) -> torch.Tensor:
+    """``wheel_touchdown_rate`` relaxed at high forward commands and under sideways / turn commands."""
+    return (wheel_touchdown_rate(env, sensor_name) * speed_gate_scale(env, command_name, gate_lo, gate_hi, relax)
+            * agility_scale(env, command_name, agility_relax, vy_ref, wz_ref))
+
+
+def neighbor_swing(env: ManagerBasedRlEnv, sensor_name: str) -> torch.Tensor:
+    """Requirement 11 (anti-gallop / bound / pace): number of NEIGHBOURING pairs (front, rear, left,
+    right) airborne together while at least one wheel is still down (0..4). Diagonal pairs are free
+    (the trot). All four up (flight) is priced by ``support_count`` instead."""
+    air = _airborne(env, sensor_name).float()
+    partial = (air.sum(-1) < 4.0).float()
+    return sum(air[:, i] * air[:, j] for i, j in NEIGHBOR_PAIRS) * partial
+
+
+def coordinated_stroke(env: ManagerBasedRlEnv, sensor_name: str, asset_cfg: SceneEntityCfg, command_name: str,
+                       v_max: float = 3.5, sigma_z: float = 0.8, cmd_ramp: tuple[float, float] = (3.4, 4.0),
+                       body_ramp: tuple[float, float] = (3.2, 3.8), first_stage: int = 3) -> torch.Tensor:
+    """Mean over the 4 legs of a flat rearward hub sweep on grounded wheels past rolling speed:
+    ``clamp(-v_x, 0, v_max)/v_max * exp(-(v_z/sigma_z)^2)`` with v the joint-made axle velocity
+    relative to the body. Above ~40 rad/s the wheel has no torque left; sweeping the hub back lets
+    the body outrun the wheel. On from stage ``first_stage``."""
+    v = _axle_vel_rel_b(env, asset_cfg)
+    push = torch.clamp(-v[..., 0], 0.0, v_max) / v_max
+    flat = torch.exp(-((v[..., 2] / sigma_z) ** 2))
+    per = (push * flat * (~_airborne(env, sensor_name)).float()).mean(dim=1)
+    c = env.command_manager.get_command(command_name)[:, 0]
+    vx = env.scene[asset_cfg.name].data.root_link_lin_vel_b[:, 0]
+    return per * _ramp(c, *cmd_ramp) * _ramp(vx, *body_ramp) * cgs.stage_on(env, first_stage)
+
+
+def stride_air_time(env: ManagerBasedRlEnv, sensor_name: str, command_name: str, threshold_s: float = 0.10,
+                    max_s: float = 0.30, gate_lo: float = 3.0, gate_hi: float = 3.6,
+                    body_ramp: tuple[float, float] = (3.2, 3.6), first_stage: int = 3,
+                    asset_cfg: SceneEntityCfg = _ROBOT) -> torch.Tensor:
+    """Feet air time (Rudin et al. 2022): at each touchdown ``clamp(t_air - threshold, 0, max_s)``,
+    / dt, ramped in on the forward command AND on the measured body speed (review 2026-11-24: no
+    heavy leg use when rolling can do the job, i.e. below the ~3.4 m/s rolling limit)."""
+    sensor: ContactSensor = env.scene[sensor_name]
+    first = sensor.compute_first_contact(env.step_dt).float()
+    pay = torch.clamp(sensor.data.last_air_time - threshold_s, min=0.0, max=max_s)
+    vx = env.scene[asset_cfg.name].data.root_link_lin_vel_b[:, 0]
+    on = _ramp(env.command_manager.get_command(command_name)[:, 0].abs(), gate_lo, gate_hi) * _ramp(vx, *body_ramp)
+    return (first * pay).sum(dim=1) / env.step_dt * on * cgs.stage_on(env, first_stage)
+
+
+def stance_width(env: ManagerBasedRlEnv, asset_cfg: SceneEntityCfg, near_m: float = 0.22, far_m: float = 0.55,
+                 band_m: float = 0.05, command_name: str = "twist", agility_relax: float = 0.0,
+                 vy_ref: float = 0.4, wz_ref: float = 2.0) -> torch.Tensor:
+    """Front and rear wheel-pair width (left minus right axle y, base frame; stance 0.395 m):
+    ``clamp((near - w)/band, 0, 1) + clamp((w - far)/band, 0, 1)`` per pair (run 3 rolled over when
+    the legs closed in)."""
+    p = _axle_pos_b(env, asset_cfg)
+    w = torch.stack((p[:, 0, 1] - p[:, 1, 1], p[:, 2, 1] - p[:, 3, 1]), dim=1)
+    pen = (torch.clamp((near_m - w) / band_m, 0.0, 1.0) + torch.clamp((w - far_m) / band_m, 0.0, 1.0)).sum(dim=1)
+    # turns and sidesteps (2026-11-24): skid-steering drags the wheels, relaxed by agility_relax
+    return pen * agility_scale(env, command_name, agility_relax, vy_ref, wz_ref)
+
+
+# --------------------------------------------------------------------------- A. safety limits
+def knee_clearance(env: ManagerBasedRlEnv, sensor_name: str = "knee_terrain", radius: float = 0.12,
+                   knee_offset: float = 0.03) -> torch.Tensor:
+    """Sum over knees of ``(clamp(radius - c, 0, radius) / radius)^2``: 0 while every knee is
+    ``radius`` above the ground under it, 1 per knee touching (inflation radius)."""
+    c = knee_clearance_m(env, sensor_name, knee_offset)
+    return ((torch.clamp(radius - c, 0.0, radius) / radius) ** 2).sum(dim=1)
+
+
+def joint_stop_proximity(env: ManagerBasedRlEnv, margin: float = 0.1, asset_cfg: SceneEntityCfg = _ROBOT) -> torch.Tensor:
+    """Sum over joints of ``relu(margin - distance to the nearer hard stop)`` (rad)."""
+    asset: Entity = env.scene[asset_cfg.name]
+    q = asset.data.joint_pos[:, asset_cfg.joint_ids]
+    lim = asset.data.joint_pos_limits[:, asset_cfg.joint_ids]
+    return torch.clamp(margin - torch.minimum(q - lim[..., 0], lim[..., 1] - q), min=0.0).sum(dim=1)
+
+
+def joint_speed_over_no_load(env: ManagerBasedRlEnv, no_load_speed: float, frac: float = 0.9,
+                             asset_cfg: SceneEntityCfg = _ROBOT) -> torch.Tensor:
+    """Sum over joints of ``relu(|dq| / no_load_speed - frac)``: near its zero-torque speed a motor
+    has no drive torque and the ground is dragging the joint (knee: 12.15 rad/s on the measured curve)."""
+    dq = env.scene[asset_cfg.name].data.joint_vel[:, asset_cfg.joint_ids].abs()
+    return torch.clamp(dq / no_load_speed - frac, min=0.0).sum(dim=1)
+
+
+def hip_excess(env: ManagerBasedRlEnv, limit: float = 0.419, width: float = 0.1,
+               asset_cfg: SceneEntityCfg = _ROBOT) -> torch.Tensor:
+    """Actual hip abduction beyond +-limit (the action clip only limits the target):
+    sum over hips of ``clamp((|q| - limit) / width, 0, 2)^2``."""
+    q = env.scene[asset_cfg.name].data.joint_pos[:, [0, 4, 8, 12]].abs()
+    return (((q - limit) / width).clamp(0.0, 2.0) ** 2).sum(-1)
+
+
+def wheel_hip_dx(env: ManagerBasedRlEnv) -> torch.Tensor:
+    """(B, 4) wheel-centre x minus hip-pitch joint x in the base frame, FL FR RL RR."""
+    s = cgs.cg_state(env)
+    return s["w_b"][..., 0] - s["t_b"][..., 0]
+
+
+def wheel_fore_aft_range(env: ManagerBasedRlEnv, front: tuple[float, float] = (-0.06, 0.15),
+                         rear: tuple[float, float] = (-0.20, 0.04), width: float = 0.05,
+                         clip: float = 4.0, early_scale: float = 0.25, full_stage: int = 3,
+                         command_name: str = "twist", agility_relax: float = 0.0, vy_ref: float = 0.4,
+                         wz_ref: float = 2.0) -> torch.Tensor:
+    """Requirement 10 + review 2026-11-24 ("wheels behind the hips", "front wheels at or below the
+    CG" are deployability fails): sum over wheels of ``min((distance outside [lo, hi] / width)^2, clip)``
+    on wheel x - hip x (stance: front +0.006, rear -0.084). x ``early_scale`` before stage
+    ``full_stage`` (on gallop -0.25 kept speed and -1.0 cost it; placement now outranks speed)."""
+    dx = wheel_hip_dx(env)
+    lo = torch.tensor([front[0], front[0], rear[0], rear[0]], device=env.device)
+    hi = torch.tensor([front[1], front[1], rear[1], rear[1]], device=env.device)
+    out = (lo - dx).clamp(min=0.0) + (dx - hi).clamp(min=0.0)
+    scale = 1.0 if cgs.stage(env) >= full_stage else early_scale
+    # turns and sidesteps (2026-11-24): skid forces swing the wheels fore / aft while the legs brace
+    return ((out / width) ** 2).clamp(max=clip).sum(-1) * scale * agility_scale(env, command_name, agility_relax,
+                                                                                vy_ref, wz_ref)
+
+
+# --------------------------------------------------------------------------- A. CG terms
+def cg_band_violation(env: ManagerBasedRlEnv) -> torch.Tensor:
+    """CG above the safe curve: 0 at h_safe(v), 1 at h_limit(v), quadratic beyond (cap 9). The
+    LOWER side is the hard term ``cg_below_band``."""
+    s = cgs.cg_state(env)
+    return ((s["h"] - s["h_safe"]) / (s["h_limit"] - s["h_safe"] + 0.01)).clamp(0.0, 3.0) ** 2
+
+
+def tip_margin_lateral(env: ManagerBasedRlEnv, start: float = 0.5) -> torch.Tensor:
+    """Rollover ratio r_lat = |a_c| h / (g d_out) (1 = outer wheels lifting):
+    ``clamp((r_lat - start) / (1 - start), 0, 2)^2``."""
+    return ((cgs.cg_state(env)["r_lat"] - start) / (1.0 - start)).clamp(0.0, 2.0) ** 2
+
+
+def friction_use(env: ManagerBasedRlEnv, start: float = 0.8) -> torch.Tensor:
+    """Sum over grounded wheels of ``clamp((u - start) / (1 - start), 0, 1)``, u = |F_t| / (mu F_n + 1):
+    a wheel above 80 % of its grip is about to slip."""
+    s = cgs.cg_state(env)
+    return (((s["fuse"] - start) / (1.0 - start)).clamp(0.0, 1.0) * s["found"].float()).sum(-1)
+
+
+# --------------------------------------------------------------------------- B. requirement terms
+def front_rear_load_share(env: ManagerBasedRlEnv, command_name: str = "twist", target: float = 0.40,
+                          width: float = 0.10, tau_s: float = 0.5, min_power_w: float = 20.0,
+                          asset_cfg: SceneEntityCfg = _ROBOT) -> torch.Tensor:
+    """Requirement 1: front legs stabilise, rear legs drive. s = EMA(P_front) / EMA(P_front + P_rear)
+    with P = sum |tau qdot| over hip, thigh, calf (wheels excluded; EMA time constant tau_s).
+    ``clamp((s - target) / width, 0, 2)^2`` while moving and the legs do real work. Negative weight."""
+    a = env.scene[asset_cfg.name]
+    p = (a.data.qfrc_actuator * a.data.joint_vel).abs()
+    legs = p.reshape(-1, 4, 4)[..., :3].sum(-1)  # (B, 4) FL FR RL RR, joints interleaved per leg
+    now = torch.stack([legs[:, :2].sum(-1), legs[:, 2:].sum(-1)], -1)
+    step = int(env.common_step_counter)
+    st = getattr(env, "_xt_load_share", None)
+    if st is None or st["p"].shape[0] != env.num_envs:
+        st = {"p": now.clone(), "step": -1}
+    if st["step"] != step:
+        k = env.step_dt / tau_s
+        st = {"p": torch.where((env.episode_length_buf <= 1).unsqueeze(-1), now, (1 - k) * st["p"] + k * now),
+              "step": step}
+        env._xt_load_share = st
+    tot = st["p"].sum(-1)
+    s = st["p"][:, 0] / tot.clamp(min=1e-3)
+    env._xt_front_share = s
+    cmd = env.command_manager.get_command(command_name)
+    moving = ((cmd[:, :2].norm(dim=-1) > 0.3) & (tot > min_power_w)).float()
+    return ((s - target) / width).clamp(0.0, 2.0) ** 2 * moving
+
+
+def front_thigh_above_parallel(env: ManagerBasedRlEnv, start_m: float = -0.02, width: float = 0.05) -> torch.Tensor:
+    """Requirement 2: a front thigh may at most reach parallel to the body, never above it.
+    Geometric (sign-proof): knee height above the hip-pitch joint in the base frame, dz.
+    ``clamp((dz - start_m) / width, 0, 2)^2`` per front leg (stance dz = -0.20 m). Penalised, not clipped."""
+    dz = cgs.cg_state(env)["knee_dz"][:, :2]
+    return (((dz - start_m) / width).clamp(0.0, 2.0) ** 2).sum(-1)
+
+
+def cg_below_band(env: ManagerBasedRlEnv, command_name: str = "twist", width: float = 0.02,
+                  max_drop: float = 0.05) -> torch.Tensor:
+    """Requirement 3 (hard lower curve): ``clamp((floor - h) / width, 0, 3)^2`` with
+    floor = max(h_lo(v), h0 - max_drop): the CG limit curve (recalibrated in training, never below
+    its initial value) and, after the 2026-11-24 review ("the robot should be near its stance
+    position"), at most ``max_drop`` below this env's default-stance CG height h0. Applies while a
+    motion is commanded; standing still, the organisers' crouch command (base_pose) may lower the
+    body, and only the absolute floor ``cg_below_half_stance`` holds."""
+    s = cgs.cg_state(env)
+    cmd = env.command_manager.get_command(command_name)
+    moving = ((cmd[:, :2].norm(dim=-1) > 0.3) | (cmd[:, 2].abs() > 0.3)).float()
+    floor = torch.maximum(s["h_lo"], 2.0 * s["h_min"] - max_drop)
+    return ((floor - s["h"]) / width).clamp(0.0, 3.0) ** 2 * moving
+
+
+def cg_below_half_stance(env: ManagerBasedRlEnv, width: float = 0.02) -> torch.Tensor:
+    """Requirement 3 (absolute floor, penalised, NOT terminated): while the CG is below h_min = h0/2
+    (h0 = default-stance CG height with this env's payload): ``1 + clamp((h_min - h) / width, 0, 3)^2``."""
+    s = cgs.cg_state(env)
+    below = (s["h"] < s["h_min"]).float()
+    return below * (1.0 + ((s["h_min"] - s["h"]) / width).clamp(0.0, 3.0) ** 2)
+
+
+def knee_height(env: ManagerBasedRlEnv, command_name: str = "twist", pose_command_name: str = "base_pose",
+                sensor_name: str = "knee_terrain", floor_roll: tuple[float, float] = (0.21, 0.25),
+                floor_stroke: tuple[float, float] = (0.17, 0.21), ramp: tuple[float, float] = (2.5, 3.4),
+                crouch_gain: float = 0.5, width: float = 0.04, turn_drop: float = 0.0, vy_ref: float = 0.4,
+                wz_ref: float = 2.0) -> torch.Tensor:
+    """Requirement 4 + review 2026-11-24 ("rear wheels or knees about to touch the ground"): KNEE
+    HEIGHT (knee joint above the ground under it, ray cast), not the knee angle, so banking into a
+    turn is not penalised. Floors (front, rear) = (0.21, 0.25) m while rolling (stance 0.241 / 0.279 m:
+    the rest and rolling stance pay nothing), easing to (0.17, 0.21) m at stroking commands, and
+    lowered by ``crouch_gain`` x a commanded crouch (the knee drops about half as much as the base).
+    ``clamp((floor - h_knee) / width, 0, 2)^2`` summed over the four knees."""
+    h = knee_clearance_m(env, sensor_name, 0.0)
+    g = _ramp(env.command_manager.get_command(command_name)[:, 0].abs(), ramp[0], ramp[1]).unsqueeze(-1)
+    crouch = env.command_manager.get_command(pose_command_name)[:, 0].clamp(max=0.0).unsqueeze(-1)
+    roll = torch.tensor([floor_roll[0], floor_roll[0], floor_roll[1], floor_roll[1]], device=env.device)
+    stroke = torch.tensor([floor_stroke[0], floor_stroke[0], floor_stroke[1], floor_stroke[1]], device=env.device)
+    # turns and sidesteps (2026-11-24): the floor drops by up to turn_drop while the legs brace a skid turn
+    turn = (1.0 - agility_scale(env, command_name, 1.0, vy_ref, wz_ref)).unsqueeze(-1)
+    floor = roll + (stroke - roll) * g + crouch_gain * crouch - turn_drop * turn
+    return (((floor - h) / width).clamp(0.0, 2.0) ** 2).sum(-1)
+
+
+def support_margin_penalty(env: ManagerBasedRlEnv, command_name: str = "twist", safe_moving: float = 0.05,
+                           safe_standing: float = 0.08, triangle_scale: float = 0.5) -> torch.Tensor:
+    """Requirement 9: the gravity projection of the CG inside the quad of the four wheel contact
+    points with a margin: ``clamp((m_safe - m) / m_safe, 0, 3)^2`` (m = signed distance, + inside).
+    With exactly three wheels down, the same on their triangle, x triangle_scale."""
+    from xterra_loco.mjlab.rl.cg_physics import triangle_margin
+
+    s = cgs.cg_state(env)
+    safe = torch.where(_standing(env, command_name, 0.15, 0.0), torch.full_like(s["h"], safe_standing),
+                       torch.full_like(s["h"], safe_moving))
+    pen = ((safe - s["support"]) / safe).clamp(0.0, 3.0) ** 2
+    three = s["found"].sum(-1) == 3
+    if bool(three.any()):
+        lifted = (~s["found"]).float().argmax(-1)
+        m3 = triangle_margin(s["c_b"][..., :2], s["cg_proj"][:, :2], lifted)
+        pen = pen + triangle_scale * three.float() * ((safe - m3) / safe).clamp(0.0, 3.0) ** 2
+    return pen
+
+
+def self_collision_count(env: ManagerBasedRlEnv) -> torch.Tensor:
+    """Number of overlapping capsule pairs (legs, wheels, trunk; scored by the PS). The robot geoms
+    have conaffinity 0 in dhav1w_constants, so legs pass through each other in this simulator and
+    geometry is the only way to see a self-collision."""
+    return (cgs.cg_state(env)["self_gap"] < 0.0).float().sum(-1)
+
+
+def self_collision_barrier(env: ManagerBasedRlEnv, inflation: float = 0.04) -> torch.Tensor:
+    """Requirement 8: inflation radius. Sum over capsule pairs of
+    ``clamp((inflation - gap) / inflation, 0, 2)^2`` (gap = surface distance): an early, smooth
+    warning before contact."""
+    gap = cgs.cg_state(env)["self_gap"]
+    return (((inflation - gap) / inflation).clamp(0.0, 2.0) ** 2).sum(-1)
+
+
+def wheel_min_distance(env: ManagerBasedRlEnv, d_min: float = 0.26, width: float = 0.04) -> torch.Tensor:
+    """Requirement 10: wheels never touch. Sum over the six wheel-centre pairs of
+    ``clamp((d_min - d) / width, 0, 2)^2`` (d_min = 2 r + 9 cm)."""
+    d = cgs.cg_state(env)["wheel_pair_d"]
+    return (((d_min - d) / width).clamp(0.0, 2.0) ** 2).sum(-1)
+
+
+def support_count(env: ManagerBasedRlEnv, sensor_name: str, flight_cost: float = 2.0) -> torch.Tensor:
+    """Requirement 11 (trot) + review 2026-11-24 (flight banned, user decision): never fewer than two
+    wheels on the ground. ``[3 airborne] + flight_cost * [4 airborne]``."""
+    n_air = _airborne(env, sensor_name).float().sum(-1)
+    return (n_air == 3).float() + flight_cost * (n_air == 4).float()
+
+
+def diagonal_alternation(env: ManagerBasedRlEnv, sensor_name: str, command_name: str = "twist",
+                         ramp: tuple[float, float] = (3.0, 3.5), first_stage: int = 3,
+                         asset_cfg: SceneEntityCfg = _ROBOT) -> torch.Tensor:
+    """Requirement 11 (trot rhythm): at each lift-off of a full diagonal pair (FL+RR or FR+RL),
+    1/dt if it is the OPPOSITE diagonal from the previous pair lift-off. Phase-free (no clock).
+    Ramped in on the forward command, and on for sideways / turn commands."""
+    air = _airborne(env, sensor_name)
+    pair = torch.stack([air[:, i] & air[:, j] for i, j in DIAGONALS], -1)  # (B, 2)
+    st = getattr(env, "_xt_diag", None)
+    if st is None or st["prev"].shape[0] != env.num_envs:
+        st = {"prev": pair.clone(), "last": torch.full((env.num_envs,), -1, device=env.device, dtype=torch.long)}
+    reset = env.episode_length_buf <= 1
+    lift = pair & ~st["prev"]
+    which = torch.where(lift[:, 0], 0, torch.where(lift[:, 1], 1, -1))
+    pay = ((which >= 0) & (st["last"] >= 0) & (which != st["last"]) & ~reset).float()
+    st["last"] = torch.where(reset, torch.full_like(st["last"], -1), torch.where(which >= 0, which, st["last"]))
+    st["prev"] = pair.clone()
+    env._xt_diag = st
+    # forward strides only where rolling runs out (measured speed, review 2026-11-24); steps for
+    # sideways / turn commands at any speed
+    vx = env.scene[asset_cfg.name].data.root_link_lin_vel_b[:, 0].abs()
+    gate = torch.maximum(_ramp(vx, *ramp), 1.0 - agility_scale(env, command_name, 1.0))
+    return pay / env.step_dt * gate * cgs.stage_on(env, first_stage)
+
+
+def swing_clearance(env: ManagerBasedRlEnv, contact_sensor: str = "wheels_ground_contact",
+                    terrain_sensor: str = "foot_terrain_patch", target: float = 0.06, first_stage: int = 3) -> torch.Tensor:
+    """Requirement 11 / obstacles: for each airborne wheel, ``clamp(clearance / target, 0, 1)`` with
+    the wheel bottom's height above the highest ground cell under its axle. Never penalises a wheel
+    that is down; pays only for lifting cleanly (10 cm obstacles)."""
+    sensor = env.scene[terrain_sensor]
+    h = sensor.data.heights
+    miss = (sensor.data.distances < 0).view_as(h)
+    clear = torch.where(miss, torch.full_like(h, 1.0), h).min(dim=-1).values - cgs.WHEEL_R
+    air = _airborne(env, contact_sensor).float()
+    return (torch.clamp(clear / target, 0.0, 1.0) * air).sum(-1) * cgs.stage_on(env, first_stage)
+
+
+
+# --------------------------------------------------------------------------- C. xTerra review (2026-11-24)
+def front_support(env: ManagerBasedRlEnv, min_m: float = 0.15, width: float = 0.05) -> torch.Tensor:
+    """"Keep wheels under the front of the body": the CG's horizontal distance behind the line
+    through the two front contact points (base frame) must stay above ``min_m`` (stance ~0.27 m).
+    ``clamp((min_m - d_front) / width, 0, 3)^2``."""
+    s = cgs.cg_state(env)
+    d_front = 0.5 * (s["c_b"][:, 0, 0] + s["c_b"][:, 1, 0]) - s["cg_proj"][:, 0]
+    return ((min_m - d_front) / width).clamp(0.0, 3.0) ** 2
+
+
+def cg_above_stance(env: ManagerBasedRlEnv, command_name: str = "twist", max_rise: float = 0.04,
+                    width: float = 0.03) -> torch.Tensor:
+    """"Base too high" + "large unnecessary height changes": CG more than ``max_rise`` above this
+    env's default-stance CG height h0 (payload included) while a motion is commanded:
+    ``clamp((h - h0 - max_rise) / width, 0, 3)^2``. The absolute upper curve stays in
+    ``cg_band_violation``."""
+    s = cgs.cg_state(env)
+    cmd = env.command_manager.get_command(command_name)
+    moving = ((cmd[:, :2].norm(dim=-1) > 0.3) | (cmd[:, 2].abs() > 0.3)).float()
+    return ((s["h"] - 2.0 * s["h_min"] - max_rise) / width).clamp(0.0, 3.0) ** 2 * moving
+
+
+def joint_acc_legs(env: ManagerBasedRlEnv, max_acc: float = 500.0, asset_cfg: SceneEntityCfg = _ROBOT) -> torch.Tensor:
+    """"Joint motion should be smooth, not constantly accelerating and decelerating": sum over the
+    12 leg joints of clamp(qddot, +-max_acc)^2 (rad/s^2; the clamp bounds impact spikes)."""
+    acc = env.scene[asset_cfg.name].data.joint_acc[:, LEG_IDS]
+    return torch.clamp(acc, -max_acc, max_acc).square().sum(-1)
+
+
+def base_acceleration(env: ManagerBasedRlEnv, max_lin: float = 20.0, max_ang: float = 50.0, w_ang: float = 0.02,
+                      asset_cfg: SceneEntityCfg = _ROBOT) -> torch.Tensor:
+    """"A costly payload needs gentle body motion": |a_xy|^2 (horizontal base acceleration, EMA of
+    the finite difference, m/s^2) + w_ang |roll/pitch angular acceleration|^2 (rad/s^2), clamped."""
+    s = cgs.cg_state(env)
+    w = env.scene[asset_cfg.name].data.root_link_ang_vel_b[:, :2]
+    prev = getattr(env, "_xt_prev_wxy", None)
+    step = int(env.common_step_counter)
+    st = getattr(env, "_xt_ang_acc", None)
+    if prev is None or prev.shape != w.shape:
+        prev = w.clone()
+    if st is None or st[0] != step:
+        aw = torch.where((env.episode_length_buf <= 1).unsqueeze(-1), torch.zeros_like(w), (w - prev) / env.step_dt)
+        aw = torch.nan_to_num(aw, nan=0.0).clamp(-max_ang, max_ang)
+        env._xt_ang_acc = (step, aw)
+        env._xt_prev_wxy = torch.nan_to_num(w, nan=0.0).clone()
+    aw = env._xt_ang_acc[1]
+    lin = env._xt_cg_acc.clamp(-max_lin, max_lin).square().sum(-1)
+    return lin + w_ang * aw.square().sum(-1)
+
+
+def tip_margin_longitudinal(env: ManagerBasedRlEnv, start: float = 0.5) -> torch.Tensor:
+    """Nose-dive / wheelie ratio r_lon = |a_x| h / (g d_front|rear) (1 = tipping over the front or
+    rear axle): ``clamp((r_lon - start) / (1 - start), 0, 2)^2`` ("avoid nosedive at high
+    acceleration: if an obstacle appears, the front hits the ground")."""
+    return ((cgs.cg_state(env)["r_lon"] - start) / (1.0 - start)).clamp(0.0, 2.0) ** 2
+
+
+def torque_use(env: ManagerBasedRlEnv, asset_cfg: SceneEntityCfg = _ROBOT) -> torch.Tensor:
+    """Applied torque as a fraction of what the leg motor can give at its current speed, [B, 12]:
+    xTerra's measured torque-speed curve (driving and braking alike; ``measured_actuator.py``).
+    1.0 = on the curve."""
+    from xterra_loco.mjlab.assets.dhav1w import dhav1w_constants as dc
+    from xterra_loco.mjlab.assets.dhav1w.measured_actuator import measured_torque_limit
+
+    a = env.scene[asset_cfg.name]
+    ids = [j for j in range(16) if j % 4 != 3]
+    tau = a.data.qfrc_actuator[:, ids]
+    dq = a.data.joint_vel[:, ids]
+    calf = torch.tensor([j % 3 == 2 for j in range(12)], device=env.device)
+    sat = torch.where(calf, torch.full_like(dq[0], dc.EFFORT_KNEE), torch.full_like(dq[0], dc.EFFORT_HIP))
+    vnl = torch.where(calf, torch.full_like(dq[0], dc.KNEE_NO_LOAD_SPEED), torch.full_like(dq[0], dc.HIP_NO_LOAD_SPEED))
+    avail = measured_torque_limit(dq, sat, vnl)
+    return torch.where(avail > 1e-3, tau.abs() / avail.clamp(min=1e-3), torch.ones_like(tau) * (tau.abs() > 1e-3))
+
+
+def actuator_saturation(env: ManagerBasedRlEnv, start: float = 0.8) -> torch.Tensor:
+    """"Motors are derated: do not rely on peak torque" (KAIST Hound, arXiv 2312.17507): sum over the
+    12 leg joints of ``clamp((use - start) / (1 - start), 0, 1)``; work moves to joints with
+    headroom (the rear thighs)."""
+    return torch.clamp((torque_use(env) - start) / max(1.0 - start, 1e-6), 0.0, 1.0).sum(dim=1)
+
+
+def command_change_smoothness(env: ManagerBasedRlEnv, action_term_names, command_name: str = "twist",
+                              window_s: float = 0.5) -> torch.Tensor:
+    """"No sudden, unexpected motion as soon as a command is given": the leg action rate again, but
+    only in the first ``window_s`` after a new command segment (and after an episode start)."""
+    changed = _segment_changed(env, command_name, "_xt_cmd_change_counter") | (env.episode_length_buf <= 1)
+    t = getattr(env, "_xt_cmd_change_t", None)
+    step = int(env.common_step_counter)
+    if t is None or t[1].shape[0] != env.num_envs:
+        t = (-1, torch.full((env.num_envs,), 1e3, device=env.device))
+    if t[0] != step:
+        t = (step, torch.where(changed, torch.zeros_like(t[1]), t[1] + env.step_dt))
+        env._xt_cmd_change_t = t
+    return action_rate_l2_term(env, action_term_names) * (t[1] < window_s).float()
+
+
+# =========================================================================== #
+# D. One-shot v2 (professor's changes, 2026-11-24): docs/ONE_SHOT_V2_PLAN.md  #
+# =========================================================================== #
+def leg_need(env: ManagerBasedRlEnv, command_name: str = "twist", roll_ramp: tuple[float, float] = (3.0, 3.4),
+             vy_ref: float = 0.3, wz_ref: float = 1.0, stall_frac: float = 0.3,
+             asset_cfg: SceneEntityCfg = _ROBOT) -> torch.Tensor:
+    """[0, 1] per env: how much the legs are needed (diagonal stepping on), max of
+    * speed past rolling: ramp(measured v_x; 3.0, 3.4) m/s;
+    * sideways / turn command: |vy| / vy_ref + |wz| / wz_ref (the wheels cannot steer);
+    * a stall: a moving command (> 0.3 m/s) but progress along it < stall_frac x the command (a kerb).
+    Cached once per step."""
+    step = int(env.common_step_counter)
+    c = getattr(env, "_xt_leg_need", None)
+    if c is not None and c[0] == step:
+        return c[1]
+    cmd = env.command_manager.get_command(command_name)
+    v = env.scene[asset_cfg.name].data.root_link_lin_vel_b
+    speed = _ramp(v[:, 0], *roll_ramp)
+    agile = torch.clamp(cmd[:, 1].abs() / vy_ref + cmd[:, 2].abs() / wz_ref, max=1.0)
+    cn = cmd[:, :2].norm(dim=-1)
+    along = (v[:, :2] * cmd[:, :2]).sum(-1) / cn.clamp(min=1e-3)
+    stall = ((cn > 0.3) & (along < stall_frac * cn) & (env.episode_length_buf > 50)).float()
+    need = torch.maximum(torch.maximum(speed, agile), stall)
+    env._xt_leg_need = (step, need)
+    return need
+
+
+def diagonal_gait(env: ManagerBasedRlEnv, sensor_name: str, command_name: str = "twist") -> torch.Tensor:
+    """Professor's change 1: at each lift-off of a full diagonal pair (FL+RR or FR+RL), 1/dt if it is
+    the opposite pair from the previous one, x ``leg_need`` (phase-free, no clock in the input)."""
+    air = _airborne(env, sensor_name)
+    pair = torch.stack([air[:, i] & air[:, j] for i, j in DIAGONALS], -1)
+    st = getattr(env, "_xt_diag2", None)
+    if st is None or st["prev"].shape[0] != env.num_envs:
+        st = {"prev": pair.clone(), "last": torch.full((env.num_envs,), -1, device=env.device, dtype=torch.long)}
+    reset = env.episode_length_buf <= 1
+    lift = pair & ~st["prev"]
+    which = torch.where(lift[:, 0], 0, torch.where(lift[:, 1], 1, -1))
+    pay = ((which >= 0) & (st["last"] >= 0) & (which != st["last"]) & ~reset).float()
+    st["last"] = torch.where(reset, torch.full_like(st["last"], -1), torch.where(which >= 0, which, st["last"]))
+    st["prev"] = pair.clone()
+    env._xt_diag2 = st
+    return pay / env.step_dt * leg_need(env, command_name)
+
+
+def gait_pattern(env: ManagerBasedRlEnv, sensor_name: str, flight_cost: float = 2.0) -> torch.Tensor:
+    """Professor's change 1 (what the diagonal walk is NOT): neighbouring pairs airborne together
+    (front, rear, left or right side; at most 4), three wheels up, or all four up (x flight_cost)."""
+    air = _airborne(env, sensor_name).float()
+    n = air.sum(-1)
+    pairs = sum(air[:, i] * air[:, j] for i, j in NEIGHBOR_PAIRS) * (n < 4).float()
+    return pairs + (n == 3).float() + flight_cost * (n == 4).float()
+
+
+def stride_air_time_need(env: ManagerBasedRlEnv, sensor_name: str, command_name: str = "twist",
+                         threshold_s: float = 0.10, max_s: float = 0.30) -> torch.Tensor:
+    """Feet air time 0.1-0.3 s per touchdown (Rudin et al. 2022), / dt, x ``leg_need``."""
+    sensor: ContactSensor = env.scene[sensor_name]
+    first = sensor.compute_first_contact(env.step_dt).float()
+    pay = torch.clamp(sensor.data.last_air_time - threshold_s, min=0.0, max=max_s)
+    return (first * pay).sum(dim=1) / env.step_dt * leg_need(env, command_name)
+
+
+def swing_clearance_need(env: ManagerBasedRlEnv, contact_sensor: str = "wheels_ground_contact",
+                         terrain_sensor: str = "foot_terrain_patch", command_name: str = "twist",
+                         target: float = 0.06) -> torch.Tensor:
+    """Each airborne wheel: clamp(clearance / target, 0, 1), x ``leg_need`` (lift cleanly over kerbs)."""
+    sensor = env.scene[terrain_sensor]
+    h = sensor.data.heights
+    miss = (sensor.data.distances < 0).view_as(h)
+    clear = torch.where(miss, torch.full_like(h, 1.0), h).min(dim=-1).values - cgs.WHEEL_R
+    air = _airborne(env, contact_sensor).float()
+    return (torch.clamp(clear / target, 0.0, 1.0) * air).sum(-1) * leg_need(env, command_name)
+
+
+def wheel_air_dwell_need(env: ManagerBasedRlEnv, sensor_name: str, command_name: str = "twist",
+                         grace: float = 0.01, ramp: float = 0.04) -> torch.Tensor:
+    """Wheels stay down when rolling is enough: mean over wheels of ramp(t_air; grace, grace + ramp),
+    x (1 - ``leg_need``)."""
+    air = env.scene[sensor_name].data.current_air_time
+    f = torch.clamp((air - grace) / ramp, 0.0, 1.0).mean(dim=1)
+    return f * (1.0 - leg_need(env, command_name))
+
+
+def cg_vertical(env: ManagerBasedRlEnv, command_name: str = "twist", tau_s: float = 1.0, band_m: float = 0.02,
+                step_ease: float = 0.5) -> torch.Tensor:
+    """Professor's change 2: the CG should not go up and down unnecessarily. With h the true CG height
+    (payload included): clamp(dh/dt, +-1)^2 + min(((h - h_avg) / band)^2, 9), h_avg = EMA over tau_s.
+    x (1 - step_ease) while a diagonal step is in the air (a stride lifts the body a little)."""
+    s = cgs.cg_state(env)
+    h = s["h"]
+    step = int(env.common_step_counter)
+    st = getattr(env, "_xt_cgv", None)
+    if st is None or st["h"].shape[0] != env.num_envs:
+        st = {"h": h.clone(), "avg": h.clone(), "rate": torch.zeros_like(h), "step": -1}
+    if st["step"] != step:
+        reset = env.episode_length_buf <= 1
+        rate = torch.where(reset, torch.zeros_like(h), (h - st["h"]) / env.step_dt)
+        k = env.step_dt / tau_s
+        avg = torch.where(reset, h, (1 - k) * st["avg"] + k * h)
+        st = {"h": h.clone(), "avg": avg, "rate": torch.nan_to_num(rate, nan=0.0), "step": step}
+        env._xt_cgv = st
+    f = st["rate"].clamp(-1.0, 1.0) ** 2 + (((h - st["avg"]) / band_m) ** 2).clamp(max=9.0)
+    stepping = (env.scene["wheels_ground_contact"].data.current_air_time > 0.0).any(-1).float() \
+        * (leg_need(env, command_name) > 0.0).float()
+    return f * (1.0 - step_ease * stepping)
+
+
+def cg_circle(env: ManagerBasedRlEnv, inner_m: float = 0.05, radius_m: float = 0.07, edge_width_m: float = 0.02,
+              cap: float = 30.0) -> torch.Tensor:
+    """Professor's change 4: the CG's ground projection within a 7 cm circle around the centre of the
+    four wheel contact points. d = that distance:
+    d <= 5 cm proportional d / 7 cm; 5-7 cm (close to the edge) + ((d - 5 cm) / 2 cm)^2;
+    outside 7 cm + 4 ((d - 7 cm) / 2 cm)^2, capped."""
+    d = cg_circle_distance(env)
+    f = d / radius_m
+    f = f + (((d - inner_m) / edge_width_m).clamp(min=0.0)) ** 2
+    f = f + 4.0 * (((d - radius_m) / edge_width_m).clamp(min=0.0)) ** 2
+    return f.clamp(max=cap)
+
+
+def cg_height_limits(env: ManagerBasedRlEnv, command_name: str = "twist", width: float = 0.02,
+                     max_drop: float = 0.05, max_rise: float = 0.04, w_half: float = 2.0, w_rise: float = 0.2,
+                     w_upper: float = 0.1) -> torch.Tensor:
+    """Requirement 3 and xTerra's "near its stance position", one term (v1 had four):
+    * floor while moving: max(h_lo(v), h0 - max_drop), clamp((floor - h) / width, 0, 3)^2;
+    * absolute floor h0 / 2 at any time: w_half x (1 + clamp((h0/2 - h) / width, 0, 3)^2);
+    * ceiling while moving: w_rise x clamp((h - h0 - max_rise) / 0.03, 0, 3)^2;
+    * the CG limit curve above: w_upper x clamp((h - h_safe(v)) / (h_limit - h_safe + 0.01), 0, 3)^2."""
+    s = cgs.cg_state(env)
+    cmd = env.command_manager.get_command(command_name)
+    moving = ((cmd[:, :2].norm(dim=-1) > 0.3) | (cmd[:, 2].abs() > 0.3)).float()
+    h, h_min = s["h"], s["h_min"]
+    h0 = 2.0 * h_min
+    floor = torch.maximum(s["h_lo"], h0 - max_drop)
+    below = ((floor - h) / width).clamp(0.0, 3.0) ** 2 * moving
+    half = (h < h_min).float() * (1.0 + ((h_min - h) / width).clamp(0.0, 3.0) ** 2)
+    rise = ((h - h0 - max_rise) / 0.03).clamp(0.0, 3.0) ** 2 * moving
+    upper = ((h - s["h_safe"]) / (s["h_limit"] - s["h_safe"] + 0.01)).clamp(0.0, 3.0) ** 2
+    return below + w_half * half + w_rise * rise + w_upper * upper
+
+
+def cg_circle_distance(env: ManagerBasedRlEnv) -> torch.Tensor:
+    """d (m): horizontal distance from the CG's ground projection to the trunk centre's (the trunk
+    collision box is centred at the base origin, so in the base frame this is the norm of the CG
+    component perpendicular to gravity). User decision 2026-11-24: trunk centre, not contact centre."""
+    return cgs.cg_state(env)["cg_proj"].norm(dim=-1)
+
+
+def cg_zone_reward(env: ManagerBasedRlEnv, inner_m: float = 0.05) -> torch.Tensor:
+    """CG zone 1: a constant 1 while d <= inner_m (5 cm), anywhere inside the circle; else 0."""
+    return (cg_circle_distance(env) <= inner_m).float()
+
+
+def cg_zone_penalty(env: ManagerBasedRlEnv, inner_m: float = 0.05, radius_m: float = 0.08, quad_w_m: float = 0.02,
+                    out_base: float = 10.0, out_w_m: float = 0.02, cap: float = 60.0) -> torch.Tensor:
+    """CG zones 2-4 (weight -3.0 gives the plan's per-second values):
+    * zone 2, 5-8 cm: (d - 5 cm) / 3 cm, 0 -> 1;
+    * zone 3, beyond 8 cm: 1 + ((d - 8 cm) / 2 cm)^2 (2 at 10 cm, 5 at 12 cm, 10 at 14 cm);
+    * zone 4, CG outside the contact quadrilateral by e: + out_base (1 + (e / 2 cm)^2) on top;
+    capped at ``cap``."""
+    s = cgs.cg_state(env)
+    d = cg_circle_distance(env)
+    f = ((d - inner_m) / (radius_m - inner_m)).clamp(0.0, 1.0)
+    f = f + (d > radius_m).float() * ((d - radius_m) / quad_w_m) ** 2
+    e = (-s["support"]).clamp(min=0.0)
+    f = f + (s["support"] < 0.0).float() * out_base * (1.0 + (e / out_w_m) ** 2)
+    return f.clamp(max=cap)
+
+
+def cg_zone_id(env: ManagerBasedRlEnv, inner_m: float = 0.05, radius_m: float = 0.08) -> torch.Tensor:
+    """Zone 1..4 per env (monitor and tests)."""
+    s = cgs.cg_state(env)
+    d = cg_circle_distance(env)
+    z = 1 + (d > inner_m).long() + (d > radius_m).long()
+    return torch.where(s["support"] < 0.0, torch.full_like(z, 4), z)
+
+
+def hip_need(env: ManagerBasedRlEnv, command_name: str = "twist", vy_ref: float = 0.3, push_hold_s: float = 1.0,
+             cg_edge: tuple[float, float] = (0.05, 0.08)) -> torch.Tensor:
+    """[0, 1]: how much the hips may work (professor's change 3, refined by the user 2026-11-24). Max of
+    * a sideways command: |vy| / vy_ref;
+    * a push: while an external push acts and for push_hold_s after it;
+    * the CG leaving the 5 cm circle: ramp(d; 5 cm, 8 cm), fully needed from 8 cm -- the hips may widen the
+      support to catch it.
+    Forward commands and turns do not relax the hips."""
+    step = int(env.common_step_counter)
+    c = getattr(env, "_xt_hip_need", None)
+    if c is not None and c[0] == step:
+        return c[1]
+    cmd = env.command_manager.get_command(command_name)
+    quiet = getattr(env, "_xt_push_quiet", None)
+    timer = getattr(env, "_xt_hip_push_t", None)
+    if timer is None or timer.shape[0] != env.num_envs:
+        timer = torch.zeros(env.num_envs, device=env.device)
+    pushed = (quiet > 0) if quiet is not None else torch.zeros(env.num_envs, dtype=torch.bool, device=env.device)
+    timer = torch.where(pushed, torch.full_like(timer, push_hold_s), (timer - env.step_dt).clamp(min=0.0))
+    timer = torch.where(env.episode_length_buf <= 1, torch.zeros_like(timer), timer)
+    env._xt_hip_push_t = timer
+    edge = _ramp(cg_circle_distance(env), *cg_edge)
+    need = torch.maximum(torch.maximum(torch.clamp(cmd[:, 1].abs() / vy_ref, max=1.0), (timer > 0).float()), edge)
+    env._xt_hip_need = (step, need)
+    return need
+
+
+def hip_posture(env: ManagerBasedRlEnv, command_name: str = "twist", low_rad: float = 0.0873, low_cost: float = 0.25,
+                limit: float = 0.419, limit_cost: float = 3.0) -> torch.Tensor:
+    """The hip rule, 0 to theta/2 (user, 2026-11-24). Per hip, a = |q_hip - q0|:
+    * 0 to 5 deg: low, linear 0 -> low_cost;
+    * 5 to 24 deg: heavy, linear low_cost -> limit_cost (stays at limit_cost beyond; ``hip_limit`` takes over);
+    summed over the four hips, x (1 - ``hip_need``): fully off for a sideways command, a push (+1 s) and
+    the CG at 8 cm (partial in the 5-8 cm band)."""
+    a = env.scene["robot"]
+    dev = (a.data.joint_pos[:, HIP_IDS] - a.data.default_joint_pos[:, HIP_IDS]).abs()
+    lo = low_cost * (dev / low_rad).clamp(max=1.0)
+    hi = (limit_cost - low_cost) * ((dev - low_rad) / (limit - low_rad)).clamp(0.0, 1.0)
+    return (lo + hi).sum(-1) * (1.0 - hip_need(env, command_name))
+
+
+def hip_limit(env: ManagerBasedRlEnv, limit: float = 0.419, base: float = 5.0, width: float = 0.0349,
+              cap: float = 50.0) -> torch.Tensor:
+    """The theta/2 = 24 deg hard bound, ALWAYS on (needed or not): per hip beyond it by x,
+    base (1 + (x / 2 deg)^2) (5 at 24 deg, 10 at 26 deg), capped per hip; summed."""
+    q = env.scene["robot"].data.joint_pos[:, HIP_IDS].abs()
+    x = q - limit
+    return ((x > 0.0).float() * base * (1.0 + (x.clamp(min=0.0) / width) ** 2)).clamp(max=cap).sum(-1)
+
+
+def self_collision_v2(env: ManagerBasedRlEnv, inflation: float = 0.05, overlap_cost: float = 1.0) -> torch.Tensor:
+    """Self-collision, one term: inflation barrier sum clamp((r - gap) / r, 0, 2)^2 plus overlap_cost
+    per overlapping capsule pair (the scored event)."""
+    gap = cgs.cg_state(env)["self_gap"]
+    return (((inflation - gap) / inflation).clamp(0.0, 2.0) ** 2).sum(-1) + overlap_cost * (gap < 0.0).float().sum(-1)
