@@ -1,0 +1,490 @@
+"""``xTerra-Mjlab-Velocity-Dhav1w-Deploy``: Stage 1 of DEPLOYABILITY_RESEARCH.md.
+
+Goal: pass the organisers' deployability gate (stable posture near stance, hips
+at 0, no self-collision, smooth motion, vx/vy/yaw tracking, pushes), driving on
+the wheels with the legs held near the calibrated stance, up to the wheel
+rolling limit (3.44 m/s). Speed beyond that is Stage 3.
+
+Built on the organisers' ``dhav1w_phase1_env_cfg`` (scene, 16-d interleaved
+action, 6 x 60 actor observation, 414-d privileged critic, delayed actuators,
+encoder bias), so the deploy contract is untouched. Everything this file
+changes is listed below with its source:
+
+Rewards: robot_lab Unitree Go2-W wheeled config (github.com/fan-ziqi/robot_lab,
+``config/wheeled/unitree_go2w/rough_env_cfg.py``; same action scales as ours:
+hip 0.125, thigh/calf 0.25, wheel 5.0), weights copied as written there, plus:
+  * flat_orientation -2.0 (arXiv 2601.10723 Go1-wheeled; PDF: no leaning),
+  * base height penalised outside a +-0.05 m deadband (Lee et al. 2405.01792),
+    weight -100 (UniLab Go2-W flat, arXiv 2605.30313),
+  * 2nd-order action smoothness -0.01 on legs (HIMLoco go1_config),
+  * hip deviation -0.1 (organisers' phase1 value; PDF: keep the hip at 0),
+  * soft torque limit at 0.75 of the DC-curve torque (legged_gym torque_limits
+    form; P3O 2309.15430 75%; PDF: motors derated), weight -5 = robot_lab's
+    joint_pos_limits weight for the analogous soft-limit term.
+  * contact-force threshold 150 N: robot_lab's 100 N on Go2-W (~15 kg, ~2.7x
+    static per-foot load) scaled to our 22.9 kg robot (2.7 x 56 N).
+Terminations: time-out, trunk contact (organisers), 70 deg tilt (PS), any
+self-contact (PS: no self collisions), divergence guard (organisers).
+Commands: start +-1 m/s / +-0.5 m/s / +-1 rad/s, widened by legged_gym's
+command curriculum (mean tracking reward > 0.8 x weight) to vx -1.5..3.44,
+vy +-1.0, yaw +-1.5 (Lee et al. ranges: vy +-1.2, yaw +-1.5). 15 % standing
+envs (Spot/robot_lab zero-command practice). Pose command pinned to nominal.
+DR: wheel friction 0.3-1.6 (PDF: yaw is tested at high friction), payload
+-1..+12 kg with base COM +-4.5 cm x/y, -3..+10 cm z (= 10 kg at +-7/+14 cm,
+PS), 50-300 N x 0.08-0.12 s base pushes every 4-8 s at all speeds (PS 250 N x
+0.1 s, trained to 1.2x).
+Terrain: flat + random rough up to 0.10 m (PS: up to ~10 cm), no stairs, no
+slopes, no drops (not in the PS).
+Self-collision physics: the robot's collision geoms get conaffinity 1, as in
+the organisers' evaluation MJCF (dhav1w.xml: contype 1 / conaffinity 1). With
+the starter's conaffinity 0 the training sim never generates robot-robot
+contacts, so legs could pass through each other unseen. No physical constant
+changes.
+"""
+
+from __future__ import annotations
+
+import copy
+import dataclasses
+import math
+
+from mjlab.envs import ManagerBasedRlEnvCfg
+from mjlab.managers import CurriculumTermCfg, TerminationTermCfg
+from mjlab.managers.event_manager import EventTermCfg
+from mjlab.managers.reward_manager import RewardTermCfg
+from mjlab.managers.scene_entity_config import SceneEntityCfg
+from mjlab.sensor import ContactMatch, ContactSensorCfg
+from mjlab.tasks.velocity import mdp as mjlab_mdp
+from mjlab.terrains import BoxFlatTerrainCfg, BoxRandomSpreadTerrainCfg, HfRandomUniformTerrainCfg, TerrainGeneratorCfg
+
+from xterra_loco.mjlab.assets.dhav1w.dhav1w_constants import FULL_COLLISION
+from xterra_loco.mjlab.tasks.velocity.mdp import deploy_terms as dt
+from xterra_loco.mjlab.tasks.velocity.mdp import domain_randomization as xdr
+from xterra_loco.mjlab.tasks.velocity.mdp import go2_parity_rewards as gpr
+from xterra_loco.mjlab.tasks.velocity.mdp import rewards as xr
+from xterra_loco.mjlab.tasks.velocity.mdp.nan_guard import nonfinite_obs_reset, wrap_obs_terms
+from xterra_loco.mjlab.tasks.velocity.mdp.commands import (
+    UniformBasePoseCommandCfg,
+    XTerraVelocityCommandCfg,
+    upgrade_to_ramp_command_cfg,
+)
+
+from .env_cfgs import LEG_JOINT_NAMES, PAYLOAD_ZERO_FRAC, POS_ACTION_TERMS, WHEEL_JOINT_NAMES
+from .phase1_env_cfg import dhav1w_phase1_env_cfg
+
+STANCE_HEIGHT_M = 0.44049  # README section 5 / INIT_STATE
+WHEEL_ROLL_LIMIT = 3.44    # README section 5: 40 rad/s x 0.086 m
+
+# Payload: trunk 7.312 kg; mass multiple e^(2 alpha). -1 kg -> -0.0735, +12 kg -> 0.4856.
+PAYLOAD_ALPHA = (-0.0735, 0.4856)
+# 10 kg at +-7 cm moves the (7.3 + 10) kg base COM by 0.07 * 10 / 17.3 = 0.040 m.
+PAYLOAD_T_XY = (-0.045, 0.045)
+PAYLOAD_T_Z = (-0.03, 0.10)    # 10 kg at +14 cm -> +0.081 m
+
+CMD_START = {"lin_vel_x": (-1.0, 1.0), "lin_vel_y": (-0.5, 0.5), "ang_vel_z": (-1.0, 1.0)}
+CMD_MAX = {"lin_vel_x": (-1.5, WHEEL_ROLL_LIMIT), "lin_vel_y": (-1.0, 1.0), "ang_vel_z": (-1.5, 1.5)}
+# legged_gym widens lin_vel_x by 0.5 m/s per step; y and yaw use half-steps
+# (their ranges are half as wide).
+CMD_STEP = {"lin_vel_x": 0.5, "lin_vel_y": 0.25, "ang_vel_z": 0.25}
+
+_LEG_BODIES = (r"[FR][LR]_thigh_link", r"[FR][LR]_calf_link", r"[FR][LR]_wheel")
+_LEG_GROUND_GEOMS = tuple(f"{l}_{p}_collision{i}" for l in ("FL", "FR", "RL", "RR")
+                          for p, n in (("thigh", 2), ("calf", 3)) for i in range(1, n + 1))
+
+_TERRAIN = TerrainGeneratorCfg(
+    seed=42,
+    size=(8.0, 8.0),
+    border_width=25.0,
+    num_rows=10,
+    num_cols=2,
+    curriculum=True,
+    difficulty_range=(0.0, 1.0),
+    sub_terrains={
+        "flat": BoxFlatTerrainCfg(proportion=0.5),
+        "random_rough": HfRandomUniformTerrainCfg(
+            proportion=0.5,
+            noise_range=(0.005, 0.10),
+            noise_step=0.005,
+            downsampled_scale=0.2,
+            horizontal_scale=0.2,
+        ),
+    },
+)
+
+
+def _rewards() -> dict[str, RewardTermCfg]:
+    R = RewardTermCfg
+    legs = SceneEntityCfg("robot", joint_names=LEG_JOINT_NAMES)
+    wheels = SceneEntityCfg("robot", joint_names=WHEEL_JOINT_NAMES)
+    return {
+        # --- task (robot_lab Go2-W) ---
+        "track_lin_vel_xy_exp": R(func=gpr.track_lin_vel_xy_exp, weight=3.0,
+                                  params={"command_name": "twist", "std": math.sqrt(0.25)}),
+        "track_ang_vel_z_exp": R(func=gpr.track_ang_vel_z_exp, weight=1.5,
+                                 params={"command_name": "twist", "std": math.sqrt(0.25)}),
+        # --- body (robot_lab; flat_orientation 2601.10723; height Lee/UniLab) ---
+        "lin_vel_z_l2": R(func=gpr.lin_vel_z_l2, weight=-2.0, params={}),
+        "ang_vel_xy_l2": R(func=gpr.ang_vel_xy_l2, weight=-0.05, params={}),
+        "flat_orientation_l2": R(func=gpr.flat_orientation_l2, weight=-2.0, params={}),
+        "upward": R(func=dt.upward, weight=1.0, params={}),
+        "base_height": R(func=dt.base_height_deadband, weight=-100.0,
+                         params={"target_height": STANCE_HEIGHT_M, "deadband": 0.05,
+                                 "sensor_name": "terrain_scan"}),
+        # --- effort / limits (robot_lab; soft torque limit legged_gym/P3O) ---
+        "joint_torques_l2": R(func=gpr.joint_torques_l2, weight=-2.5e-5, params={"asset_cfg": legs}),
+        "joint_acc_l2": R(func=gpr.joint_acc_l2, weight=-2.5e-7, params={"asset_cfg": legs}),
+        "joint_acc_wheel_l2": R(func=gpr.joint_acc_l2, weight=-2.5e-9, params={"asset_cfg": wheels}),
+        "joint_pos_limits": R(func=gpr.joint_pos_limits, weight=-5.0, params={"asset_cfg": legs}),
+        "joint_power": R(func=dt.joint_power_abs, weight=-2e-5, params={"asset_cfg": legs}),
+        "soft_torque_limit": R(func=dt.soft_torque_limit, weight=-5.0, params={"frac": 0.75, "asset_cfg": legs}),
+        # --- posture (robot_lab; hip: organisers' phase1) ---
+        "stand_still": R(func=dt.stand_still_l1, weight=-2.0,
+                         params={"command_name": "twist", "command_threshold": 0.1, "asset_cfg": legs}),
+        "joint_pos_penalty": R(func=xr.joint_pos_penalty, weight=-1.0,
+                               params={"command_name": "twist", "asset_cfg": legs, "stand_still_scale": 5.0,
+                                       "velocity_threshold": 0.5, "command_threshold": 0.1}),
+        "joint_deviation_hip": R(func=gpr.joint_deviation_l1, weight=-0.1,
+                                 params={"asset_cfg": SceneEntityCfg("robot", joint_names=(".*_hip_joint",))}),
+        "joint_mirror": R(func=gpr.joint_mirror, weight=-0.05,
+                          params={"asset_cfg": SceneEntityCfg("robot"),
+                                  "mirror_joints": [["FR_(hip|thigh|calf).*", "RL_(hip|thigh|calf).*"],
+                                                    ["FL_(hip|thigh|calf).*", "RR_(hip|thigh|calf).*"]]}),
+        # --- smoothness (robot_lab action rate; HIMLoco 2nd order) ---
+        "action_rate_l2": R(func=gpr.action_rate_l2, weight=-0.01, params={}),
+        "smoothness_legs": R(func=xr.smoothness_term, weight=-0.01,
+                             params={"action_term_names": POS_ACTION_TERMS}),
+        # --- contacts (robot_lab) ---
+        "undesired_contacts": R(func=gpr.undesired_contacts, weight=-1.0,
+                                params={"sensor_name": "leg_ground_touch", "threshold": 1.0}),
+        "contact_forces": R(func=dt.wheel_contact_force_excess, weight=-1.5e-4,
+                            params={"sensor_name": "wheels_ground_contact", "threshold": 150.0}),
+    }
+
+
+def dhav1w_deploy_env_cfg(play: bool = False) -> ManagerBasedRlEnvCfg:
+    cfg = dhav1w_phase1_env_cfg(play=play)
+
+    # ---- self-collision physics as in the evaluation MJCF ----
+    robot = cfg.scene.entities["robot"]
+    robot.collisions = tuple(dataclasses.replace(c, conaffinity=1) if c == FULL_COLLISION else c
+                             for c in robot.collisions)
+    cfg.scene.sensors = (cfg.scene.sensors or ()) + (
+        ContactSensorCfg(
+            name="self_contact",
+            primary=ContactMatch(mode="body", pattern=_LEG_BODIES, entity="robot"),
+            secondary=ContactMatch(mode="subtree", pattern="base", entity="robot"),
+            fields=("found",),
+            reduce="none",
+            num_slots=1,
+        ),
+        ContactSensorCfg(
+            name="leg_ground_touch",
+            primary=ContactMatch(mode="geom", pattern=_LEG_GROUND_GEOMS, entity="robot"),
+            secondary=ContactMatch(mode="body", pattern="terrain"),
+            fields=("found", "force"),
+            reduce="netforce",
+            num_slots=1,
+            history_length=4,
+        ),
+    )
+
+    # ---- terrain ----
+    gen = copy.deepcopy(_TERRAIN)
+    if play:
+        gen.num_rows, gen.border_width = 5, 10.0
+    cfg.scene.terrain.terrain_type = "generator"
+    cfg.scene.terrain.terrain_generator = gen
+    cfg.scene.terrain.max_init_terrain_level = gen.num_rows - 1 if play else 0
+
+    # ---- rewards, terminations ----
+    cfg.rewards = _rewards()
+    cfg.terminations["fell_over"] = TerminationTermCfg(
+        func=mjlab_mdp.bad_orientation, params={"limit_angle": math.radians(70.0)})
+    cfg.terminations["self_collision"] = TerminationTermCfg(
+        func=mjlab_mdp.illegal_contact, params={"sensor_name": "self_contact"})
+    # NaN guard (run deploy_s1 died at iteration 2830 on a NaN in the critic obs):
+    # non-finite obs are zeroed and the env is reset as a time-out, instead of
+    # rsl_rl's check_nan ending the whole run. Logged as [NAN-GUARD] lines.
+    wrap_obs_terms(cfg)
+    cfg.terminations["nonfinite_obs"] = TerminationTermCfg(func=nonfinite_obs_reset, params={}, time_out=True)
+
+    # ---- domain randomisation ----
+    if "foot_friction" in cfg.events:  # play mode drops the DR events
+        cfg.events["foot_friction"].params["ranges"] = (0.3, 1.6)
+    if "base_inertia" in cfg.events:
+        bi = cfg.events["base_inertia"]
+        assert bi.func is xdr.pseudo_inertia_with_zero_frac
+        bi.params = {**bi.params, "alpha_range": PAYLOAD_ALPHA, "t1_range": PAYLOAD_T_XY,
+                     "t2_range": PAYLOAD_T_XY, "t3_range": PAYLOAD_T_Z, "zero_frac": PAYLOAD_ZERO_FRAC}
+    cfg.events.pop("push_robot", None)
+    if not play:
+        cfg.events["push_base"] = EventTermCfg(
+            func=dt.lateral_push_impulse,
+            mode="step",
+            params={"asset_cfg": SceneEntityCfg("robot", body_names=("base",)),
+                    "force_range": (50.0, 300.0), "duration_s": (0.08, 0.12),
+                    "cooldown_s": (4.0, 8.0), "lateral_frac": 0.7},
+        )
+
+    # ---- commands ----
+    twist = cfg.commands["twist"]
+    assert isinstance(twist, XTerraVelocityCommandCfg)
+    for a, v in CMD_START.items():
+        setattr(twist.ranges, a, v)
+    twist.resampling_time_range = (10.0, 10.0)
+    twist.rel_standing_envs = 0.15
+    twist.rel_atcap_envs = 0.0
+    twist.rel_probe_envs = 0.0
+    twist.rel_lowspeed_envs = 0.0
+    pose = cfg.commands["base_pose"]
+    assert isinstance(pose, UniformBasePoseCommandCfg)
+    pose.default_height = STANCE_HEIGHT_M
+    pose.rel_default_envs = 1.0
+    pose.ranges.height = (0.0, 0.0)
+    pose.ranges.pitch = (0.0, 0.0)
+    pose.ranges.roll = (0.0, 0.0)
+
+    # ---- curriculum ----
+    cfg.curriculum = {
+        "terrain_levels": CurriculumTermCfg(func=mjlab_mdp.terrain_levels_vel, params={"command_name": "twist"}),
+        "command_levels": CurriculumTermCfg(
+            func=dt.command_levels_tracking,
+            params={"command_name": "twist", "lin_term": "track_lin_vel_xy_exp",
+                    "ang_term": "track_ang_vel_z_exp", "maxima": CMD_MAX, "steps": CMD_STEP,
+                    "threshold": 0.8}),
+    }
+
+    if play:
+        cfg.curriculum = {}
+        twist.ranges.lin_vel_x = (1.0, 1.0)
+        twist.ranges.lin_vel_y = (0.0, 0.0)
+        twist.ranges.ang_vel_z = (0.0, 0.0)
+        twist.ranges.heading = None
+        twist.heading_command = False
+        twist.rel_standing_envs = 0.0
+    return cfg
+
+
+# --------------------------------------------------------------------------- #
+# Stage 2: structured stepping for sideways and turning (DEPLOYABILITY_RESEARCH.md section 7).
+# --------------------------------------------------------------------------- #
+STEP_GATE = {"vx_max": 1.0, "vy_min": 0.2, "wz_min": 0.3}  # 2601.10723: trot for vy/yaw, drive otherwise
+TROT_SWING_S = 0.4 / 1.2                                   # 2601.10723 Table I trot: swing duty 0.4 at 1.2 Hz
+
+
+def dhav1w_deploy_step_env_cfg(play: bool = False) -> ManagerBasedRlEnvCfg:
+    """``xTerra-Mjlab-Velocity-Dhav1w-Deploy-Step``: Stage 1 plus
+    * per-axis tracking exp(-4 e^2): vx 2, vy 2, yaw 3 (arXiv 2601.10723), replacing
+      robot_lab's combined xy (3.0) and yaw (1.5) terms;
+    * legged_gym feet_air_time (1.0), threshold = the paper's trot swing time 0.33 s,
+      paid only for yaw/lateral commands at |vx| < 1 m/s (the paper's trot lanes);
+    * robot_lab Go2 feet_air_time_variance (-1.0) on the diagonal pairs.
+    """
+    cfg = dhav1w_deploy_env_cfg(play=play)
+    R = cfg.rewards
+    R.pop("track_lin_vel_xy_exp")
+    R.pop("track_ang_vel_z_exp")
+    std = math.sqrt(0.25)  # exp(-e^2 / 0.25) = exp(-4 e^2)
+    R["track_lin_vel_x_exp"] = RewardTermCfg(func=xr.track_lin_vel_x_exp, weight=2.0,
+                                             params={"command_name": "twist", "std": std})
+    R["track_lin_vel_y_exp"] = RewardTermCfg(func=xr.track_lin_vel_y_exp, weight=2.0,
+                                             params={"command_name": "twist", "std": std})
+    R["track_ang_vel_z_exp"] = RewardTermCfg(func=gpr.track_ang_vel_z_exp, weight=3.0,
+                                             params={"command_name": "twist", "std": std})
+    R["feet_air_time_step"] = RewardTermCfg(
+        func=dt.feet_air_time_gated, weight=1.0,
+        params={"sensor_name": "wheels_ground_contact", "command_name": "twist",
+                "threshold": TROT_SWING_S, **STEP_GATE})
+    R["feet_air_time_variance"] = RewardTermCfg(
+        func=gpr.air_time_variance_penalty, weight=-1.0,
+        params={"sensor_name": "wheels_ground_contact", "command_name": "twist"})
+    if "command_levels" in cfg.curriculum:
+        cfg.curriculum["command_levels"].params.update(
+            {"lin_term": "track_lin_vel_x_exp", "lat_term": "track_lin_vel_y_exp"})
+    return cfg
+
+
+# --------------------------------------------------------------------------- #
+# Obstacle stage (DEPLOYABILITY_RESEARCH.md section 10).
+# --------------------------------------------------------------------------- #
+EVAL_WHEEL_SOLIMP = (0.9, 0.95, 0.001)
+
+_OBSTACLE_TERRAIN = TerrainGeneratorCfg(
+    seed=42,
+    size=(8.0, 8.0),
+    border_width=25.0,
+    num_rows=10,
+    num_cols=3,
+    curriculum=True,
+    difficulty_range=(0.0, 1.0),
+    sub_terrains={
+        "flat": BoxFlatTerrainCfg(proportion=0.2),
+        "random_rough": HfRandomUniformTerrainCfg(
+            proportion=0.3, noise_range=(0.005, 0.10), noise_step=0.005,
+            downsampled_scale=0.2, horizontal_scale=0.2),
+        # Sharp-edged boxes like Terrain.py's platforms/stones (2.5-10 cm, 0.2-2.8 m), heights
+        # x(0.2 + 0.8 difficulty) -> 2.4 cm at row 0 up to 12 cm at the top row (PS: ~10 cm obstacles).
+        "boxes": BoxRandomSpreadTerrainCfg(
+            proportion=0.5, num_boxes=40, box_width_range=(0.15, 1.5), box_length_range=(0.15, 2.5),
+            box_height_range=(0.025, 0.12), box_yaw_range=(0.0, 360.0), platform_width=1.5),
+    },
+)
+
+
+def dhav1w_deploy_obstacle_env_cfg(play: bool = False) -> ManagerBasedRlEnvCfg:
+    """``xTerra-Mjlab-Velocity-Dhav1w-Deploy-Obstacle``: Stage 2 plus
+    * discrete sharp-edged boxes up to 12 cm under the terrain curriculum (the mechanism
+      legged_gym, arXiv 2109.11978, and the ETH wheeled ANYmal, arXiv 2405.01792, use for
+      obstacles; neither adds an obstacle-specific reward);
+    * self-clearance margin 2 cm, weight -1 (PDF "safe gap"; robot_lab undesired_contacts scale);
+    * stepping reward made positive-only (Stage 2 finding: the legged_gym form was net negative).
+    """
+    cfg = dhav1w_deploy_step_env_cfg(play=play)
+    # Wheel contact stiffness as in the organisers' evaluation MJCF (dhav1w.xml, scene_flat.xml:
+    # wheel solimp 0.9 0.95 0.001) instead of the starter's training value (0.9 0.95 0.023), so
+    # obstacle impacts are as hard in training as in evaluation (user decision 2026-11-24).
+    robot = cfg.scene.entities["robot"]
+    robot.collisions = tuple(
+        dataclasses.replace(c, solimp={**(c.solimp or {}), r"^[FR][LR]_wheel_collision$": EVAL_WHEEL_SOLIMP})
+        if isinstance(c.solimp, dict) else c for c in robot.collisions)
+    gen = copy.deepcopy(_OBSTACLE_TERRAIN)
+    if play:
+        gen.num_rows, gen.border_width = 5, 10.0
+    cfg.scene.terrain.terrain_generator = gen
+    cfg.scene.terrain.max_init_terrain_level = gen.num_rows - 1 if play else 0
+    R = cfg.rewards
+    R["feet_air_time_step"] = RewardTermCfg(
+        func=dt.feet_air_time_positive_gated, weight=1.0,
+        params={"sensor_name": "wheels_ground_contact", "command_name": "twist",
+                "threshold": TROT_SWING_S, **STEP_GATE})
+    R["self_clearance"] = RewardTermCfg(func=dt.self_clearance_margin, weight=-1.0, params={"margin": 0.02})
+    # Impact-triggered leg-lift reflex (CTBC 2509.02986: trigger 3 frames, clearance bonus 2.0).
+    # Evaluated FIRST so the masked pose penalty sees this step's stumble windows.
+    reflex = {"stumble_reflex": RewardTermCfg(
+        func=dt.stumble_reflex, weight=2.0,
+        params={"sensor_name": "wheels_ground_contact", "force_min": 30.0, "ratio": 2.0,
+                "frames": 3, "window_s": 0.3, "h_target": 0.12})}
+    jp = R["joint_pos_penalty"]
+    R["joint_pos_penalty"] = RewardTermCfg(func=dt.joint_pos_penalty_masked, weight=jp.weight, params=dict(jp.params))
+    # One-sided anti-nosedive (wheeled ANYmal 2405.01792 pitch-rate scale -0.4).
+    R["nose_down_rate"] = RewardTermCfg(func=dt.nose_down_rate, weight=-0.4, params={})
+    cfg.rewards = {**reflex, **R}
+    return cfg
+
+
+# --------------------------------------------------------------------------- #
+# Speed stage (DEPLOYABILITY_RESEARCH.md section 11).
+# --------------------------------------------------------------------------- #
+SPEED_CMD_MAX_X = 5.5
+
+
+def dhav1w_deploy_speed_env_cfg(play: bool = False) -> ManagerBasedRlEnvCfg:
+    """``xTerra-Mjlab-Velocity-Dhav1w-Deploy-Speed``: the obstacle stage plus
+    * forward command range widened to 5.5 m/s by the same curriculum, 20 % at-cap lane;
+    * leg-pose penalty scaled 1 -> 0.2 between 3.0 m/s and the 3.44 m/s wheel limit;
+    * the professor's CG guard (7 cm circle quadratic -1, offset rate -1 per m/s,
+      outside the wheel rectangle -10 per 5 cm)."""
+    cfg = dhav1w_deploy_obstacle_env_cfg(play=play)
+    if "command_levels" in cfg.curriculum:
+        mx = dict(cfg.curriculum["command_levels"].params["maxima"])
+        mx["lin_vel_x"] = (mx["lin_vel_x"][0], SPEED_CMD_MAX_X)
+        cfg.curriculum["command_levels"].params["maxima"] = mx
+    twist = cfg.commands["twist"]
+    twist.rel_atcap_envs = 0.2
+    twist.atcap_band_frac = 0.1
+    # 1 s linear-command ramp, 20 % instant-step envs (section 11.6; Hound 2312.17507).
+    if not play:
+        upgrade_to_ramp_command_cfg(cfg, ramp_time_s=1.0, rel_step_envs=0.2)
+    R = cfg.rewards
+    jp = R["joint_pos_penalty"]
+    R["joint_pos_penalty"] = RewardTermCfg(func=dt.joint_pos_penalty_speed, weight=jp.weight,
+                                           params={**jp.params, "v_lo": 3.0, "v_hi": WHEEL_ROLL_LIMIT, "s_min": 0.2})
+    R["cg_circle"] = RewardTermCfg(func=dt.cg_guard, weight=-1.0, params={"component": "quad", "r_circle": 0.07})
+    R["cg_rate"] = RewardTermCfg(func=dt.cg_guard, weight=-1.0, params={"component": "rate"})
+    R["cg_outside"] = RewardTermCfg(func=dt.cg_guard, weight=-10.0, params={"component": "outside", "out_scale": 0.05})
+    # High-speed research (section 11.2): speed-scaled forward tracking above the wheel limit
+    # (Spot / Hound) and Hound's diagonal-pair gait term (+1.2), gated to vx_cmd > 3.44 m/s.
+    tx = R["track_lin_vel_x_exp"]
+    R["track_lin_vel_x_exp"] = RewardTermCfg(func=dt.track_lin_vel_x_speed_scaled, weight=tx.weight,
+                                             params={**tx.params, "v0": WHEEL_ROLL_LIMIT, "k": 0.5})
+    R["diagonal_pair_gait"] = RewardTermCfg(func=dt.diagonal_pair_gait, weight=1.2,
+                                            params={"sensor_name": "wheels_ground_contact", "command_name": "twist",
+                                                    "v0": WHEEL_ROLL_LIMIT})
+    # Driven-wheel stroke signal (section 11.2), weight ~1/3 of forward tracking (2.0).
+    R["stroke_headroom"] = RewardTermCfg(func=dt.stroke_headroom, weight=0.7,
+                                         params={"sensor_name": "wheels_ground_contact", "command_name": "twist",
+                                                 "v_wheel_target": 3.0, "sigma": 0.5, "v0": WHEEL_ROLL_LIMIT})
+    if "command_levels" in cfg.curriculum:
+        cfg.curriculum["command_levels"].params["fine_steps"] = {"lin_vel_x": (WHEEL_ROLL_LIMIT, 0.25)}
+        # Promotion on UNSCALED forward tracking (section 11.3 fix).
+        cfg.curriculum["command_levels"].params["lin_unscaled_attr"] = "_xt_trk_x_unscaled"
+        # Top-band promotion above the wheel limit (section 11.4).
+        cfg.curriculum["command_levels"].params.update(
+            {"x_band_from": WHEEL_ROLL_LIMIT, "x_band_rel_err": 0.2, "x_band_min_steps": 500.0})
+    return cfg
+
+
+# --------------------------------------------------------------------------- #
+# Speed stage v6 (DEPLOYABILITY_RESEARCH.md section 11.7).
+# --------------------------------------------------------------------------- #
+# Lateral-acceleration envelope: 0.3 g = the training friction floor (mu 0.3), ~0.6 x the
+# static rollover limit with the 10 kg evaluation payload (g t / h = 4.9 m/s^2).
+LAT_ACC_MAX = 0.3 * 9.81
+
+
+def dhav1w_deploy_speed2_env_cfg(play: bool = False) -> ManagerBasedRlEnvCfg:
+    """``xTerra-Mjlab-Velocity-Dhav1w-Deploy-Speed2``: the speed stage plus
+    * A: capped linear forward progress (Extreme Parkour 2309.14341 Eq. 2), weight 2.0;
+    * B: lateral-acceleration command envelope |wz| <= 0.3 g / |vx| on the training command;
+    * C: top-band curriculum statistics pooled over every reset between checks."""
+    cfg = dhav1w_deploy_speed_env_cfg(play=play)
+    if not play:
+        cfg.commands["twist"].lat_acc_max = LAT_ACC_MAX
+    cfg.rewards["track_lin_vel_x_progress"] = RewardTermCfg(
+        func=dt.track_lin_vel_x_progress, weight=2.0, params={"command_name": "twist", "v_gate": 1.0})
+    if "command_levels" in cfg.curriculum:
+        cfg.curriculum["command_levels"].params["pool_band"] = True
+    return cfg
+
+
+# --------------------------------------------------------------------------- #
+# Speed stage v7 (DEPLOYABILITY_RESEARCH.md section 11.11).
+# --------------------------------------------------------------------------- #
+SPEED3_CMD_MAX_X = 6.0
+TURN_LANE_ENVS = 0.1
+
+
+def dhav1w_deploy_speed3_env_cfg(play: bool = False) -> ManagerBasedRlEnvCfg:
+    """``xTerra-Mjlab-Velocity-Dhav1w-Deploy-Speed3``: Speed2 plus
+    * forward cap 6.0 m/s (same pooled top-band curriculum: a 0.25 m/s step opens only when
+      the pooled relative error in the top band is below 0.2);
+    * turn-in-place rehearsal lane: 10 % of free envs per resample get vx = vy = 0,
+      |wz| in [0.5, yaw cap] (v6 lost the high-friction turn-in-place between 2000 and 4000)."""
+    cfg = dhav1w_deploy_speed2_env_cfg(play=play)
+    if "command_levels" in cfg.curriculum:
+        mx = dict(cfg.curriculum["command_levels"].params["maxima"])
+        mx["lin_vel_x"] = (mx["lin_vel_x"][0], SPEED3_CMD_MAX_X)
+        cfg.curriculum["command_levels"].params["maxima"] = mx
+    if not play:
+        cfg.commands["twist"].rel_turn_envs = TURN_LANE_ENVS
+    return cfg
+
+
+# --------------------------------------------------------------------------- #
+# Speed stage v8 (DEPLOYABILITY_RESEARCH.md section 11.12).
+# --------------------------------------------------------------------------- #
+BAND_DEMOTE_ERR = 0.30   # promote < 0.20 (unchanged), hold 0.20-0.30, demote > 0.30
+BAND_MIN_WINDOWS = 3     # judge a level on >= 3 pooled windows (~125 iterations), not one
+BAND_FLOOR_X = 5.0       # never demote below the team's 5 m/s top-speed floor
+
+
+def dhav1w_deploy_speed4_env_cfg(play: bool = False) -> ManagerBasedRlEnvCfg:
+    """``xTerra-Mjlab-Velocity-Dhav1w-Deploy-Speed4``: Speed3 plus curriculum hysteresis.
+    v7 ratcheted the cap to 6.0 on one lucky window while the band error stayed 0.25-0.33,
+    and v7 5000 learned to give up at its own cap (6.0 -> 3.3 m/s; section 11.12a)."""
+    cfg = dhav1w_deploy_speed3_env_cfg(play=play)
+    if "command_levels" in cfg.curriculum:
+        cfg.curriculum["command_levels"].params.update(
+            {"x_band_demote_err": BAND_DEMOTE_ERR, "x_band_min_windows": BAND_MIN_WINDOWS,
+             "x_band_floor": BAND_FLOOR_X})
+    return cfg

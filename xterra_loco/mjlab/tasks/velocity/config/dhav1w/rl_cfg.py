@@ -168,3 +168,28 @@ def dhav1w_phase1_ppo_runner_cfg() -> RslRlOnPolicyRunnerCfg:
     cfg = dhav1w_ppo_runner_cfg()
     cfg.num_steps_per_env = 24
     return cfg
+
+
+# --- Symmetry (Stage 2, DEPLOYABILITY_RESEARCH.md section 7) -----------------
+# Mittal et al., ICRA 2024 (arXiv 2403.04359): symmetry DATA AUGMENTATION
+# (preferred over the mirror loss in their experiments; the paper gives no fixed
+# mirror-loss weight). rsl_rl 5.4's built-in ``Symmetry`` extension; mjlab's PPO
+# cfg has no ``symmetry_cfg`` field, so the runner injects it. Only the actor
+# observation is mirrored (verified against MuJoCo: outputs/diag/check_symmetry.py);
+# mirrored samples reuse the original advantages/log-probs (the paper's on-policy
+# argument), and the critic sees its original observation twice.
+_SYMMETRY_CFG = {
+    "data_augmentation_func": "xterra_loco.mjlab.tasks.velocity.mdp.symmetry_dhav1w:data_augmentation_func",
+    "use_data_augmentation": True,
+    "use_mirror_loss": False,
+    "mirror_loss_coeff": 0.0,
+}
+
+
+class Dhav1wSymmetryRunner(Dhav1wVelocityRunner):
+    """Deploy-contract runner with left/right symmetry data augmentation."""
+
+    def __init__(self, env, train_cfg, log_dir=None, device="cpu", **kwargs):
+        train_cfg = dict(train_cfg)
+        train_cfg["algorithm"] = {**train_cfg["algorithm"], "symmetry_cfg": dict(_SYMMETRY_CFG)}
+        super().__init__(env, train_cfg, log_dir, device, **kwargs)

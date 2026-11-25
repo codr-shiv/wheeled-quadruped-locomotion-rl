@@ -314,8 +314,16 @@ def index_model(model) -> ModelIndex:
 # --------------------------------------------------------------------------- #
 def rollout(model, data, rt: PolicyRuntime, idx: ModelIndex, cmd_vel, duration: float,
             viewer=None, probe: ContactProbe | None = None, cmd_pose=None,
-            spawn_dz: float = 0.0) -> dict:
+            spawn_dz: float = 0.0, cmd_fn=None, tick_hook=None, step_hook=None) -> dict:
     """Roll one command out for ``duration`` s and return the logged time series.
+
+    Optional hooks (all default None = unchanged behaviour), used by
+    ``scripts/deploy_audit.py``:
+      ``cmd_fn(t) -> (vx, vy, wz)``  time-varying command, read every policy tick;
+      ``tick_hook(data, info) -> bool``  called once per policy tick after the
+          action is computed (info: jpos, jvel, targets, tau, actions, lin_vel,
+          ang_vel, proj_grav, cmd); returning True ends the rollout early;
+      ``step_hook(data)``  called before every ``mj_step`` (e.g. push forces).
 
     ``viewer``: a live MuJoCo passive viewer; the rollout is synced to it once
     per policy tick and paced to wall-clock real time.
@@ -392,6 +400,8 @@ def rollout(model, data, rt: PolicyRuntime, idx: ModelIndex, cmd_vel, duration: 
     step = 0
     while step < max_steps:
         if step % decimation == 0:
+            if cmd_fn is not None:
+                cmd_vel = np.asarray(cmd_fn(float(data.time)), dtype=np.float32)
             jpos = np.array([data.qpos[idx.qpos_idx[i]] for i in range(NUM_JOINTS)], dtype=np.float32)
             jvel = np.array([data.qvel[idx.dof_idx[i]] for i in range(NUM_JOINTS)], dtype=np.float32)
             rot = drv._rot_from_quat(data.xquat[idx.base_id])
@@ -477,6 +487,11 @@ def rollout(model, data, rt: PolicyRuntime, idx: ModelIndex, cmd_vel, duration: 
                 rt.kd * (targets - jvel),
             )
             tau = rt.actuator.clip(tau_des, jvel)[0].astype(np.float32)
+            if tick_hook is not None and tick_hook(data, dict(
+                    jpos=jpos, jvel=jvel, targets=targets.copy(), tau=tau, actions=actions.copy(),
+                    lin_vel=np.asarray(lin_vel), ang_vel=ang_vel, proj_grav=proj_grav,
+                    cmd=cmd_vel.copy())):
+                break
 
             wheel_speed = np.abs(jvel[WHEEL_COLS])
             wheel_surf = jvel[WHEEL_COLS] * idx.wheel_radius
@@ -521,6 +536,8 @@ def rollout(model, data, rt: PolicyRuntime, idx: ModelIndex, cmd_vel, duration: 
         for i in range(NUM_JOINTS):
             if idx.act_idx[i] >= 0 and np.isfinite(tau_step[i]):
                 data.ctrl[idx.act_idx[i]] = tau_step[i]
+        if step_hook is not None:
+            step_hook(data)
         mujoco.mj_step(model, data)
 
         if probe is not None:

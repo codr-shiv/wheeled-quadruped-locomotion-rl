@@ -17,8 +17,81 @@ from mjlab.tasks.registry import register_mjlab_task
 
 from .phase1_highspeed_env_cfg import dhav1w_phase1_highspeed_env_cfg
 from .rl_cfg import (
+    Dhav1wSymmetryRunner,
     Dhav1wVelocityRunner,
     dhav1w_phase1_ppo_runner_cfg,
+)
+
+from .deploy_env_cfg import (
+    dhav1w_deploy_env_cfg,
+    dhav1w_deploy_obstacle_env_cfg,
+    dhav1w_deploy_speed_env_cfg,
+    dhav1w_deploy_speed2_env_cfg,
+    dhav1w_deploy_speed3_env_cfg,
+    dhav1w_deploy_speed4_env_cfg,
+    dhav1w_deploy_step_env_cfg,
+)
+
+# Stage 1 of DEPLOYABILITY_RESEARCH.md: pass the organisers' deployability gate.
+register_mjlab_task(
+    task_id="xTerra-Mjlab-Velocity-Dhav1w-Deploy",
+    env_cfg=dhav1w_deploy_env_cfg(),
+    play_env_cfg=dhav1w_deploy_env_cfg(play=True),
+    rl_cfg=dhav1w_phase1_ppo_runner_cfg(),
+    runner_cls=Dhav1wVelocityRunner,
+)
+
+# Stage 2: structured stepping for sideways and turning (DEPLOYABILITY_RESEARCH.md section 7).
+register_mjlab_task(
+    task_id="xTerra-Mjlab-Velocity-Dhav1w-Deploy-Step",
+    env_cfg=dhav1w_deploy_step_env_cfg(),
+    play_env_cfg=dhav1w_deploy_step_env_cfg(play=True),
+    rl_cfg=dhav1w_phase1_ppo_runner_cfg(),
+    runner_cls=Dhav1wSymmetryRunner,
+)
+
+# Obstacle stage: discrete boxes, self-clearance margin (DEPLOYABILITY_RESEARCH.md section 10).
+register_mjlab_task(
+    task_id="xTerra-Mjlab-Velocity-Dhav1w-Deploy-Obstacle",
+    env_cfg=dhav1w_deploy_obstacle_env_cfg(),
+    play_env_cfg=dhav1w_deploy_obstacle_env_cfg(play=True),
+    rl_cfg=dhav1w_phase1_ppo_runner_cfg(),
+    runner_cls=Dhav1wSymmetryRunner,
+)
+
+# Speed stage: >= 5 m/s with the professor's CG guard (DEPLOYABILITY_RESEARCH.md section 11).
+register_mjlab_task(
+    task_id="xTerra-Mjlab-Velocity-Dhav1w-Deploy-Speed",
+    env_cfg=dhav1w_deploy_speed_env_cfg(),
+    play_env_cfg=dhav1w_deploy_speed_env_cfg(play=True),
+    rl_cfg=dhav1w_phase1_ppo_runner_cfg(),
+    runner_cls=Dhav1wSymmetryRunner,
+)
+
+# Speed stage v6: progress reward, lateral-acceleration envelope, pooled curriculum (section 11.7).
+register_mjlab_task(
+    task_id="xTerra-Mjlab-Velocity-Dhav1w-Deploy-Speed2",
+    env_cfg=dhav1w_deploy_speed2_env_cfg(),
+    play_env_cfg=dhav1w_deploy_speed2_env_cfg(play=True),
+    rl_cfg=dhav1w_phase1_ppo_runner_cfg(),
+    runner_cls=Dhav1wSymmetryRunner,
+)
+
+register_mjlab_task(
+    task_id="xTerra-Mjlab-Velocity-Dhav1w-Deploy-Speed3",
+    env_cfg=dhav1w_deploy_speed3_env_cfg(),
+    play_env_cfg=dhav1w_deploy_speed3_env_cfg(play=True),
+    rl_cfg=dhav1w_phase1_ppo_runner_cfg(),
+    runner_cls=Dhav1wSymmetryRunner,
+)
+
+# Speed stage v8: Speed3 + curriculum hysteresis (demote above 0.30, floor 5.0; section 11.12).
+register_mjlab_task(
+    task_id="xTerra-Mjlab-Velocity-Dhav1w-Deploy-Speed4",
+    env_cfg=dhav1w_deploy_speed4_env_cfg(),
+    play_env_cfg=dhav1w_deploy_speed4_env_cfg(play=True),
+    rl_cfg=dhav1w_phase1_ppo_runner_cfg(),
+    runner_cls=Dhav1wSymmetryRunner,
 )
 
 register_mjlab_task(
