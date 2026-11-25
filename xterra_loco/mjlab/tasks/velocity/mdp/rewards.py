@@ -1282,13 +1282,26 @@ def low_speed_linear(env: ManagerBasedRlEnv, command_name: str, scale: float = 1
     return torch.clamp(1.0 - e / torch.clamp(scale_k * c, min=scale), 0.0, 1.0) * on
 
 
-def speed_beyond_rolling(env: ManagerBasedRlEnv, command_name: str, v_roll: float = 3.2,
+def _yaw_gate(env, command_name: str, std: float, min_cmd: float = 0.1,
+              asset_cfg: SceneEntityCfg = _ROBOT) -> torch.Tensor:
+    """``exp(-(wz_cmd - wz)^2 / std^2)`` while |wz_cmd| >= min_cmd, else 1 (std <= 0 turns it off).
+    Gates the high-speed rewards so speed pays only while the commanded turn is tracked (6,000)."""
+    if std <= 0.0:
+        return torch.ones(env.num_envs, device=env.device)
+    c = env.command_manager.get_command(command_name)[:, 2]
+    wz = env.scene[asset_cfg.name].data.root_link_ang_vel_b[:, 2]
+    g = torch.exp(-torch.square((c - wz) / std))
+    return torch.where(c.abs() >= min_cmd, g, torch.ones_like(g))
+
+
+def speed_beyond_rolling(env: ManagerBasedRlEnv, command_name: str, v_roll: float = 3.2, yaw_std: float = 0.0,
                          asset_cfg: SceneEntityCfg = _ROBOT) -> torch.Tensor:
     """Linear credit for each m/s above rolling speed, up to the command (no overspeed incentive):
     ``clamp((v_x - v_roll) / (cmd - v_roll), 0, 1)`` for commands above v_roll + 0.2."""
     vx = env.scene[asset_cfg.name].data.root_link_lin_vel_b[:, 0]
     cmd = env.command_manager.get_command(command_name)[:, 0]
     r = torch.clamp((vx - v_roll) / (cmd - v_roll).clamp(min=1e-3), 0.0, 1.0)
+    r = r * _yaw_gate(env, command_name, yaw_std)
     return torch.where(cmd > v_roll + 0.2, r, torch.zeros_like(r))
 
 
@@ -1398,6 +1411,172 @@ def orientation_lean(env: ManagerBasedRlEnv, command_name: str = "base_pose", le
     return torch.square(g[:, 0] - torch.sin(pitch)) + torch.square(g[:, 1] + torch.sin(roll) * torch.cos(pitch))
 
 
+def bank_into_turn(env: ManagerBasedRlEnv, command_name: str = "twist", k: float = 1.0, max_rad: float = 0.25,
+                   std: float = 0.05, a_full: float = 1.0, asset_cfg: SceneEntityCfg = _ROBOT) -> torch.Tensor:
+    """Bank into turns (user + professor, 2026-11-25). Target roll = inward lean for the COMMANDED lateral
+    acceleration a = vx_cmd * wz_cmd: clamp(atan(k a / g), +-max_rad); positive roll lifts the left side, so a
+    left turn (a > 0) targets a negative roll. ``exp(-(roll - target)^2 / std^2)`` x clamp(|a| / a_full, 0, 1):
+    pays only while a turn with real lateral acceleration is commanded. The old lean in ``orientation_lean`` was
+    built from the MEASURED turn (no turn -> no bank asked) and weighed ~0.05/s: MuJoCo at 2,600 banked 2.5 deg in
+    a 1.5 m/s^2 turn (full bank 8.9 deg) and leaned slightly outward on spot turns."""
+    asset: Entity = env.scene[asset_cfg.name]
+    cmd = env.command_manager.get_command(command_name)
+    a = cmd[:, 0] * cmd[:, 2]
+    target = -lean_angle(cmd[:, 0], cmd[:, 2], k, max_rad)
+    roll = torch.asin(torch.clamp(-asset.data.projected_gravity_b[:, 1], -1.0, 1.0))
+    active = torch.clamp(a.abs() / a_full, 0.0, 1.0)
+    return torch.exp(-torch.square(roll - target) / (std * std)) * active
+
+
+def bank_error(env: ManagerBasedRlEnv, command_name: str = "twist", k: float = 1.0, max_rad: float = 0.30,
+               tol: float = 0.035, wz_on: float = 0.1, wz_max: float = 2.0, cap: float = 9.0,
+               asset_cfg: SceneEntityCfg = _ROBOT) -> torch.Tensor:
+    """Penalty for not banking at the right angle in a commanded turn (user, 2026-11-25). Target roll =
+    -clamp(atan(k v_cmd w_cmd / g), +-max_rad) from the COMMANDED forward speed and yaw rate (positive roll lifts the
+    left side).
+    ``min(((roll - target) / tol)^2, cap)`` while wz_on <= |w_cmd| <= wz_max, else 0. tol 2 deg."""
+    asset: Entity = env.scene[asset_cfg.name]
+    cmd = env.command_manager.get_command(command_name)
+    wz = cmd[:, 2]
+    # COMMANDED speed (8,200): with the measured speed, running slower shrank the target and the penalty,
+    # and top speed fell 4.73 -> 4.46 m/s in 200 its
+    vx = cmd[:, 0]
+    target = -lean_angle(vx, wz, k, max_rad)
+    roll = torch.asin(torch.clamp(-asset.data.projected_gravity_b[:, 1], -1.0, 1.0))
+    on = (wz.abs() >= wz_on) & (wz.abs() <= wz_max)
+    return torch.clamp(torch.square((roll - target) / tol), max=cap) * on.float()
+
+
+def wheel_stumble(env: ManagerBasedRlEnv, sensor_name: str, ratio: float = 3.0, min_force: float = 5.0) -> torch.Tensor:
+    """Wheels driven into a vertical face (kerb; Rudin et al. 2022 'feet stumble', user 2026-11-25): number of wheels
+    with horizontal contact force > ratio x vertical (and > min_force N). Rolling and skid friction stay below
+    mu x F_z, so ratio 3 only fires on a wall or kerb face."""
+    sensor: ContactSensor = env.scene[sensor_name]
+    f = sensor.data.force
+    fxy = torch.norm(f[..., :2], dim=-1)
+    return ((fxy > ratio * f[..., 2].abs()) & (fxy > min_force)).float().sum(dim=-1)
+
+
+def stumble_lift(env: ManagerBasedRlEnv, sensor_name: str, asset_cfg: SceneEntityCfg, ratio: float = 2.0,
+                 min_force: float = 5.0, hold_s: float = 0.3, v_ref: float = 0.6,
+                 wheels: tuple[int, ...] = (0, 1), rear_scale: float = 0.5) -> torch.Tensor:
+    """Lift reflex on a wheel hit (user 2026-11-25, 7,700): the policy is blind, so a 10 cm kerb is felt only when a
+    wheel is driven into its face (horizontal contact force > ratio x vertical and > min_force N). For hold_s after
+    such a hit, pays clamp(v_up / v_ref, 0, 1) per wheel, v_up = the axle's upward speed relative to the body
+    (legs folding the wheel up onto the step). Front wheels full, the others x rear_scale (``wheels`` lists the
+    full-weight ones; LEG_ORDER FL, FR, RL, RR). Summed over wheels."""
+    sensor: ContactSensor = env.scene[sensor_name]
+    f = sensor.data.force
+    fxy = torch.norm(f[..., :2], dim=-1)
+    hit = (fxy > ratio * f[..., 2].abs()) & (fxy > min_force)
+    t = getattr(env, "_xt_stumble_t", None)
+    step = int(env.common_step_counter)
+    if t is None or t[1].shape != hit.shape:
+        t = (-1, torch.zeros_like(fxy))
+    if t[0] != step:
+        tm = torch.where(hit, torch.full_like(fxy, hold_s), (t[1] - env.step_dt).clamp(min=0.0))
+        tm = torch.where((env.episode_length_buf <= 1).unsqueeze(-1), torch.zeros_like(tm), tm)
+        t = (step, tm)
+        env._xt_stumble_t = t
+    v_up = _axle_vel_rel_b(env, asset_cfg)[..., 2]
+    w = torch.full_like(fxy, rear_scale)
+    w[:, list(wheels)] = 1.0
+    return (torch.clamp(v_up / v_ref, 0.0, 1.0) * (t[1] > 0).float() * w).sum(-1)
+
+
+# --------------------------------------------------------------------------- kerb hits (constrained_test port)
+_LEGS4 = ("FL", "FR", "RL", "RR")
+
+
+def hit_state(env: ManagerBasedRlEnv, sensor_name: str = "wheels_edge_contact", force_min: float = 30.0,
+              tilt_deg: float = 45.0, lift_window_s: float = 0.3, ride_hold_s: float = 0.6, h_target: float = 0.12,
+              asset_cfg: SceneEntityCfg = _ROBOT) -> dict | None:
+    """Shared kerb-hit state, computed once per step (ported from constrained_test run B, 2026-11-25).
+
+    * strike [B, 4]: a wheel's strongest terrain contact pushes > force_min N along a normal tilted more than
+      tilt_deg from vertical (a kerb face or box edge; rolling ground stays near vertical whatever the traction).
+      Replaces the horizontal/vertical net-force ratio, which the ground support under the same wheel hides
+      (constrained_test: that detector opened windows on 1.9 % of steps and its reflex earned ~0).
+    * lift_active [B, 4]: lift_window_s after a strike on that wheel (one window per event); pose penalties are
+      masked on that leg and ``kerb_lift`` pays the axle height gained since the strike / h_target.
+    * ride_gate [B]: ride_hold_s after a strike on any wheel (``ride_attitude_rate``).
+    None if the task has no edge sensor."""
+    step = int(env.common_step_counter)
+    c = getattr(env, "_xt_hit", None)
+    if c is not None and c["step"] == step:
+        return c
+    try:
+        sensor = env.scene[sensor_name]
+    except KeyError:
+        return None
+    a = env.scene[asset_cfg.name]
+    order = getattr(env, "_xt_hit_order", None)
+    if order is None:
+        names = list(getattr(sensor, "primary_names", [])) or [f"{l}_wheel_collision" for l in _LEGS4]
+        order = [next(i for i, n in enumerate(names) if n.split("/")[-1].startswith(l)) for l in _LEGS4]
+        env._xt_hit_order = order
+        env._xt_hit_sites = [a.find_sites(f"{l}_axle")[0][0] for l in _LEGS4]
+    d = sensor.data
+    found = d.found.reshape(d.found.shape[0], -1)[:, order] > 0
+    fn = d.force[:, order, 0]
+    nz = d.normal[:, order, 2].abs()
+    strike = found & (fn > force_min) & (nz < math.cos(math.radians(tilt_deg)))
+    z = a.data.site_pos_w[:, env._xt_hit_sites, 2]
+    fresh = (env.episode_length_buf <= 1).unsqueeze(-1)
+    if c is None or c["lift_t"].shape != strike.shape:
+        zero = torch.zeros_like(z)
+        c = {"lift_t": zero.clone(), "zref": z.clone(), "best": zero.clone(),
+             "ride_t": torch.zeros(env.num_envs, device=env.device)}
+    lift_t = torch.where(fresh, 0.0, c["lift_t"])
+    trig = strike & (lift_t <= 0.0)
+    zref = torch.where(trig, z, c["zref"])
+    lift_t = torch.where(trig, torch.full_like(lift_t, lift_window_s), (lift_t - env.step_dt).clamp(min=0.0))
+    active = lift_t > 0.0
+    frac = ((z - zref) / h_target).clamp(0.0, 1.0) * active.float()
+    best_prev = torch.where(trig | fresh, 0.0, c["best"])
+    best = torch.maximum(best_prev, frac)
+    ride_t = torch.where(fresh[:, 0], 0.0, c["ride_t"])
+    ride_t = torch.where(strike.any(-1), torch.full_like(ride_t, ride_hold_s), (ride_t - env.step_dt).clamp(min=0.0))
+    c = {"step": step, "strike": strike, "lift_t": lift_t, "lift_active": active, "zref": zref,
+         "gain": best - best_prev, "best": best, "ride_t": ride_t, "ride_gate": ride_t > 0.0}
+    env._xt_hit = c
+    return c
+
+
+def hit_keep(env: ManagerBasedRlEnv) -> torch.Tensor:
+    """[B, 4] 0 on a leg inside its post-strike lift window, else 1: pose penalties leave the struck leg free."""
+    h = hit_state(env)
+    if h is None:
+        return torch.ones(env.num_envs, 4, device=env.device)
+    return 1.0 - h["lift_active"].float()
+
+
+def kerb_lift(env: ManagerBasedRlEnv, command_name: str = "twist", min_cmd: float = 0.3,
+              rear_scale: float = 0.5) -> torch.Tensor:
+    """Leg-lift reflex after a kerb strike (constrained_test ``stumble_reflex`` with its detector replaced, 2026-11-25):
+    pays the NEW best axle height gained since the strike (/ h_target 12 cm) per step / dt, so one event pays at most
+    1 per wheel whatever its length (no farming by hovering). Front wheels full, rear x rear_scale, only while a
+    forward command >= min_cmd is given (no seeking edges at rest)."""
+    h = hit_state(env)
+    if h is None:
+        return torch.zeros(env.num_envs, device=env.device)
+    w = torch.tensor([1.0, 1.0, rear_scale, rear_scale], device=env.device)
+    on = (env.command_manager.get_command(command_name)[:, 0] >= min_cmd).float()
+    return (h["gain"] * w).sum(-1) / env.step_dt * on
+
+
+def ride_attitude_rate(env: ManagerBasedRlEnv, deadband: float = 0.8, asset_cfg: SceneEntityCfg = _ROBOT) -> torch.Tensor:
+    """Ride quality after a kerb strike (constrained_test run B 'sky-hook' term, 2026-11-25): within 0.6 s of any wheel
+    strike, sum over roll and pitch of relu(|rate| - deadband)^2. The 0.8 rad/s deadband sits above the stroking
+    gait's 0.9-1.2 peaks only partly, so ungated it would charge the gait; gated it targets the pitch-over the
+    MuJoCo kerb test shows (rear legs extend, nose down 0.04 -> 0.59 rad in 0.2 s at 8,200)."""
+    h = hit_state(env)
+    if h is None:
+        return torch.zeros(env.num_envs, device=env.device)
+    w = env.scene[asset_cfg.name].data.root_link_ang_vel_b[:, :2]
+    return torch.sum(torch.clamp(w.abs() - deadband, min=0.0) ** 2, dim=1) * h["ride_gate"].float()
+
+
 def base_height_speed_gated(env: ManagerBasedRlEnv, command_name: str, relax: float = 0.7, lo: float = 1.0,
                             hi: float = 3.0, **params) -> torch.Tensor:
     """``base_height_command`` eased x(1 - relax) above lo..hi m/s command: the CG curves set the
@@ -1422,7 +1601,11 @@ def thigh_calf_hold(env: ManagerBasedRlEnv, command_name: str = "twist", cmd_thr
     settle_s of the episode): the calibrated stance holds with 10 kg on top. Negative weight."""
     a = env.scene[asset_cfg.name]
     dq = a.data.joint_pos[:, LEG_IDS] - a.data.default_joint_pos[:, LEG_IDS]
-    return ((dq / std) ** 2).clamp(max=clip).sum(-1) * _standing(env, command_name, cmd_thr, settle_s).float()
+    per = ((dq / std) ** 2).clamp(max=clip)
+    # professor 2026-11-25: once the hips are freed (CG outside 8 cm, push, vy, turn) only theta/2 binds them
+    hip_cols = [LEG_IDS.index(h) for h in HIP_IDS]
+    per[:, hip_cols] = per[:, hip_cols] * (1.0 - hip_need(env, command_name)).unsqueeze(-1)
+    return per.sum(-1) * _standing(env, command_name, cmd_thr, settle_s).float()
 
 
 # --------------------------------------------------------------------------- A. smoothness and energy
@@ -1483,7 +1666,8 @@ def neighbor_swing(env: ManagerBasedRlEnv, sensor_name: str) -> torch.Tensor:
 
 def coordinated_stroke(env: ManagerBasedRlEnv, sensor_name: str, asset_cfg: SceneEntityCfg, command_name: str,
                        v_max: float = 3.5, sigma_z: float = 0.8, cmd_ramp: tuple[float, float] = (3.4, 4.0),
-                       body_ramp: tuple[float, float] = (3.2, 3.8), first_stage: int = 3) -> torch.Tensor:
+                       body_ramp: tuple[float, float] = (3.2, 3.8), first_stage: int = 3,
+                       yaw_std: float = 0.0) -> torch.Tensor:
     """Mean over the 4 legs of a flat rearward hub sweep on grounded wheels past rolling speed:
     ``clamp(-v_x, 0, v_max)/v_max * exp(-(v_z/sigma_z)^2)`` with v the joint-made axle velocity
     relative to the body. Above ~40 rad/s the wheel has no torque left; sweeping the hub back lets
@@ -1494,7 +1678,8 @@ def coordinated_stroke(env: ManagerBasedRlEnv, sensor_name: str, asset_cfg: Scen
     per = (push * flat * (~_airborne(env, sensor_name)).float()).mean(dim=1)
     c = env.command_manager.get_command(command_name)[:, 0]
     vx = env.scene[asset_cfg.name].data.root_link_lin_vel_b[:, 0]
-    return per * _ramp(c, *cmd_ramp) * _ramp(vx, *body_ramp) * cgs.stage_on(env, first_stage)
+    return (per * _ramp(c, *cmd_ramp) * _ramp(vx, *body_ramp) * cgs.stage_on(env, first_stage)
+            * _yaw_gate(env, command_name, yaw_std))
 
 
 def stride_air_time(env: ManagerBasedRlEnv, sensor_name: str, command_name: str, threshold_s: float = 0.10,
@@ -1520,7 +1705,10 @@ def stance_width(env: ManagerBasedRlEnv, asset_cfg: SceneEntityCfg, near_m: floa
     the legs closed in)."""
     p = _axle_pos_b(env, asset_cfg)
     w = torch.stack((p[:, 0, 1] - p[:, 1, 1], p[:, 2, 1] - p[:, 3, 1]), dim=1)
-    pen = (torch.clamp((near_m - w) / band_m, 0.0, 1.0) + torch.clamp((w - far_m) / band_m, 0.0, 1.0)).sum(dim=1)
+    # too wide is free whenever the hips are freed (hip_need: CG outside 8 cm, push, vy, turn; 2026-11-25);
+    # too narrow (rollover) always counts
+    wide = torch.clamp((w - far_m) / band_m, 0.0, 1.0) * (1.0 - hip_need(env, command_name)).unsqueeze(-1)
+    pen = (torch.clamp((near_m - w) / band_m, 0.0, 1.0) + wide).sum(dim=1)
     # turns and sidesteps (2026-11-24): skid-steering drags the wheels, relaxed by agility_relax
     return pen * agility_scale(env, command_name, agility_relax, vy_ref, wz_ref)
 
@@ -1579,7 +1767,7 @@ def wheel_fore_aft_range(env: ManagerBasedRlEnv, front: tuple[float, float] = (-
     out = (lo - dx).clamp(min=0.0) + (dx - hi).clamp(min=0.0)
     scale = 1.0 if cgs.stage(env) >= full_stage else early_scale
     # turns and sidesteps (2026-11-24): skid forces swing the wheels fore / aft while the legs brace
-    return ((out / width) ** 2).clamp(max=clip).sum(-1) * scale * agility_scale(env, command_name, agility_relax,
+    return (((out / width) ** 2).clamp(max=clip) * hit_keep(env)).sum(-1) * scale * agility_scale(env, command_name, agility_relax,
                                                                                 vy_ref, wz_ref)
 
 
@@ -1637,7 +1825,7 @@ def front_thigh_above_parallel(env: ManagerBasedRlEnv, start_m: float = -0.02, w
     Geometric (sign-proof): knee height above the hip-pitch joint in the base frame, dz.
     ``clamp((dz - start_m) / width, 0, 2)^2`` per front leg (stance dz = -0.20 m). Penalised, not clipped."""
     dz = cgs.cg_state(env)["knee_dz"][:, :2]
-    return (((dz - start_m) / width).clamp(0.0, 2.0) ** 2).sum(-1)
+    return ((((dz - start_m) / width).clamp(0.0, 2.0) ** 2) * hit_keep(env)[:, :2]).sum(-1)  # struck leg free
 
 
 def cg_below_band(env: ManagerBasedRlEnv, command_name: str = "twist", width: float = 0.02,
@@ -1682,7 +1870,7 @@ def knee_height(env: ManagerBasedRlEnv, command_name: str = "twist", pose_comman
     # turns and sidesteps (2026-11-24): the floor drops by up to turn_drop while the legs brace a skid turn
     turn = (1.0 - agility_scale(env, command_name, 1.0, vy_ref, wz_ref)).unsqueeze(-1)
     floor = roll + (stroke - roll) * g + crouch_gain * crouch - turn_drop * turn
-    return (((floor - h) / width).clamp(0.0, 2.0) ** 2).sum(-1)
+    return ((((floor - h) / width).clamp(0.0, 2.0) ** 2) * hit_keep(env)).sum(-1)  # struck leg free (2026-11-25)
 
 
 def support_margin_penalty(env: ManagerBasedRlEnv, command_name: str = "twist", safe_moving: float = 0.05,
@@ -1744,10 +1932,15 @@ def diagonal_alternation(env: ManagerBasedRlEnv, sensor_name: str, command_name:
     st = getattr(env, "_xt_diag", None)
     if st is None or st["prev"].shape[0] != env.num_envs:
         st = {"prev": pair.clone(), "last": torch.full((env.num_envs,), -1, device=env.device, dtype=torch.long)}
+    if "t_last" not in st or st["t_last"].shape[0] != env.num_envs:
+        st["t_last"] = torch.full((env.num_envs,), -1e3, device=env.device)
+    now = env.episode_length_buf.float() * env.step_dt
     reset = env.episode_length_buf <= 1
     lift = pair & ~st["prev"]
     which = torch.where(lift[:, 0], 0, torch.where(lift[:, 1], 1, -1))
-    pay = ((which >= 0) & (st["last"] >= 0) & (which != st["last"]) & ~reset).float()
+    pay = ((which >= 0) & (st["last"] >= 0) & (which != st["last"]) & ~reset
+           & (now - st["t_last"] >= min_period_s)).float()
+    st["t_last"] = torch.where(reset, torch.full_like(now, -1e3), torch.where(which >= 0, now, st["t_last"]))
     st["last"] = torch.where(reset, torch.full_like(st["last"], -1), torch.where(which >= 0, which, st["last"]))
     st["prev"] = pair.clone()
     env._xt_diag = st
@@ -1873,12 +2066,16 @@ def command_change_smoothness(env: ManagerBasedRlEnv, action_term_names, command
 # D. One-shot v2 (professor's changes, 2026-11-24): docs/ONE_SHOT_V2_PLAN.md  #
 # =========================================================================== #
 def leg_need(env: ManagerBasedRlEnv, command_name: str = "twist", roll_ramp: tuple[float, float] = (3.0, 3.4),
-             vy_ref: float = 0.3, wz_ref: float = 1.0, stall_frac: float = 0.3,
-             asset_cfg: SceneEntityCfg = _ROBOT) -> torch.Tensor:
+             vy_ref: float = 0.3, wz_ref: float = 1.0, stall_frac: float = 0.3, step_m: float = 0.06, stall_budget_s: float = 2.0,
+             terrain_sensor: str = "foot_terrain_patch", asset_cfg: SceneEntityCfg = _ROBOT) -> torch.Tensor:
     """[0, 1] per env: how much the legs are needed (diagonal stepping on), max of
     * speed past rolling: ramp(measured v_x; 3.0, 3.4) m/s;
     * sideways / turn command: |vy| / vy_ref + |wz| / wz_ref (the wheels cannot steer);
-    * a stall: a moving command (> 0.3 m/s) but progress along it < stall_frac x the command (a kerb).
+    * a stall at an obstacle: a moving command (> 0.3 m/s), progress along it < stall_frac x the command,
+      AND a step of at least step_m in the ground under some wheel's +-10 cm patch (a kerb edge). Without
+      the obstacle check, standing still on flat ground unlocked ``diagonal_gait`` (v2 run 1, 2026-11-24:
+      the policy stepped in place instead of driving). A stall counts for at most stall_budget_s; the
+      budget refills once the robot makes progress again, so standing still never pays for long.
     Cached once per step."""
     step = int(env.common_step_counter)
     c = getattr(env, "_xt_leg_need", None)
@@ -1890,28 +2087,96 @@ def leg_need(env: ManagerBasedRlEnv, command_name: str = "twist", roll_ramp: tup
     agile = torch.clamp(cmd[:, 1].abs() / vy_ref + cmd[:, 2].abs() / wz_ref, max=1.0)
     cn = cmd[:, :2].norm(dim=-1)
     along = (v[:, :2] * cmd[:, :2]).sum(-1) / cn.clamp(min=1e-3)
-    stall = ((cn > 0.3) & (along < stall_frac * cn) & (env.episode_length_buf > 50)).float()
+    sensor = env.scene[terrain_sensor]
+    h = sensor.data.heights
+    miss = (sensor.data.distances < 0).view_as(h)
+    hi = torch.where(miss, torch.full_like(h, -1e3), h).max(-1).values
+    lo = torch.where(miss, torch.full_like(h, 1e3), h).min(-1).values
+    obstacle = ((hi - lo) >= step_m).any(-1)  # sensor-to-ground distances: the ground steps by >= step_m
+    stalled = (cn > 0.3) & (along < stall_frac * cn) & (env.episode_length_buf > 50) & obstacle
+    t = getattr(env, "_xt_stall_t", None)
+    if t is None or t.shape[0] != env.num_envs:
+        t = torch.zeros(env.num_envs, device=env.device)
+    t = torch.where(stalled, t + env.step_dt, torch.zeros_like(t))
+    t = torch.where(env.episode_length_buf <= 1, torch.zeros_like(t), t)
+    env._xt_stall_t = t
+    stall = (stalled & (t <= stall_budget_s)).float()
     need = torch.maximum(torch.maximum(speed, agile), stall)
     env._xt_leg_need = (step, need)
     return need
 
 
-def diagonal_gait(env: ManagerBasedRlEnv, sensor_name: str, command_name: str = "twist") -> torch.Tensor:
+def sideways_swing(env: ManagerBasedRlEnv, sensor_name: str, asset_cfg: SceneEntityCfg, command_name: str = "twist",
+                   vy_on: float = 0.05, v_ref_min: float = 0.2) -> torch.Tensor:
+    """Sidestep shaping (2026-11-25: sideways, the legs only vibrated, thigh +-1-4 deg, hips +-1 deg). For a
+    sideways command |vy| >= vy_on: sum over AIRBORNE wheels of clamp(v_axle_y x sign(vy) / max(|vy|, v_ref_min),
+    0, 1), v_axle_y = the axle's sideways velocity relative to the trunk (base frame): a lifted leg swinging out
+    toward the commanded side (hip + thigh). 0 for wheels on the ground and for other commands."""
+    vy = env.command_manager.get_command(command_name)[:, 1]
+    on = (vy.abs() >= vy_on).float()
+    v = _axle_vel_rel_b(env, asset_cfg)[..., 1]  # (B, 4)
+    toward = (v * torch.sign(vy).unsqueeze(-1) / vy.abs().clamp(min=v_ref_min).unsqueeze(-1)).clamp(0.0, 1.0)
+    return (toward * _airborne(env, sensor_name).float()).sum(-1) * on
+
+
+def hip_sidestep(env: ManagerBasedRlEnv, sensor_name: str, command_name: str = "twist", vy_on: float = 0.05,
+                 lever_m: float = 0.46, v_ref_min: float = 0.2) -> torch.Tensor:
+    """Sideways with the hips (user, 2026-11-25). +hip moves every wheel +y (left) by ~lever_m per rad (MJCF:
+    4.6-4.8 cm per 0.1 rad). For a sideways command |vy| >= vy_on, per leg, s = lever_m x dq_hip toward the
+    commanded side / max(|vy|, v_ref_min):
+    * lifted leg: clamp(s, 0, 1), the hip swings the wheel out toward the commanded side;
+    * planted leg: clamp(-s, 0, 1), the hip pushes the body toward it (wheel moves back under the body);
+    summed over legs, x the body's progress along vy (clamp(v_y / vy, 0, 1)), so hip vibration without the body
+    moving earns nothing."""
+    cmd = env.command_manager.get_command(command_name)
+    vy = cmd[:, 1]
+    sgn = torch.sign(vy).unsqueeze(-1)
+    dq = env.scene["robot"].data.joint_vel[:, HIP_IDS]
+    s = lever_m * dq * sgn / vy.abs().clamp(min=v_ref_min).unsqueeze(-1)
+    air = _airborne(env, sensor_name)
+    per_leg = torch.where(air, s.clamp(0.0, 1.0), (-s).clamp(0.0, 1.0))
+    v = env.scene["robot"].data.root_link_lin_vel_b[:, 1]
+    progress = (v / torch.where(vy.abs() > 1e-3, vy, torch.ones_like(vy))).clamp(0.0, 1.0)
+    return per_leg.sum(-1) * progress * (vy.abs() >= vy_on).float()
+
+
+def diagonal_gait(env: ManagerBasedRlEnv, sensor_name: str, command_name: str = "twist",
+                  min_period_s: float = 0.2, asset_cfg: SceneEntityCfg = _ROBOT) -> torch.Tensor:
     """Professor's change 1: at each lift-off of a full diagonal pair (FL+RR or FR+RL), 1/dt if it is
-    the opposite pair from the previous one, x ``leg_need`` (phase-free, no clock in the input)."""
+    the opposite pair from the previous one AND at least min_period_s after that previous lift-off
+    (2026-11-24: quick stomping in spot turns paid more; now it pays nothing), x ``leg_need``
+    x progress (2026-11-25: sideways it stamped in place at ~4 steps/s; a step now pays only as much as the
+    robot moves along the command: v along the commanded direction / |v_cmd|, or yaw rate / commanded yaw
+    rate, the better of the two, clamped to [0, 1]) (phase-free, no clock in the input)."""
     air = _airborne(env, sensor_name)
     pair = torch.stack([air[:, i] & air[:, j] for i, j in DIAGONALS], -1)
     st = getattr(env, "_xt_diag2", None)
     if st is None or st["prev"].shape[0] != env.num_envs:
         st = {"prev": pair.clone(), "last": torch.full((env.num_envs,), -1, device=env.device, dtype=torch.long)}
+    if "t_last" not in st or st["t_last"].shape[0] != env.num_envs:
+        st["t_last"] = torch.full((env.num_envs,), -1e3, device=env.device)
+    now = env.episode_length_buf.float() * env.step_dt
     reset = env.episode_length_buf <= 1
     lift = pair & ~st["prev"]
     which = torch.where(lift[:, 0], 0, torch.where(lift[:, 1], 1, -1))
-    pay = ((which >= 0) & (st["last"] >= 0) & (which != st["last"]) & ~reset).float()
+    pay = ((which >= 0) & (st["last"] >= 0) & (which != st["last"]) & ~reset
+           & (now - st["t_last"] >= min_period_s)).float()
+    st["t_last"] = torch.where(reset, torch.full_like(now, -1e3), torch.where(which >= 0, now, st["t_last"]))
     st["last"] = torch.where(reset, torch.full_like(st["last"], -1), torch.where(which >= 0, which, st["last"]))
     st["prev"] = pair.clone()
     env._xt_diag2 = st
-    return pay / env.step_dt * leg_need(env, command_name)
+    cmd = env.command_manager.get_command(command_name)
+    a = env.scene[asset_cfg.name]
+    v = a.data.root_link_lin_vel_b[:, :2]
+    cn = cmd[:, :2].norm(dim=-1)
+    lin = torch.where(cn > 0.05, ((v * cmd[:, :2]).sum(-1) / cn.clamp(min=1e-3) ** 2).clamp(0.0, 1.0),
+                      torch.zeros_like(cn))
+    wz = cmd[:, 2]
+    yaw = torch.where(wz.abs() > 0.05, (a.data.root_link_ang_vel_b[:, 2] / torch.where(wz.abs() > 0.05, wz,
+                                                                                         torch.ones_like(wz))).clamp(0.0, 1.0),
+                      torch.zeros_like(wz))
+    progress = torch.maximum(lin, yaw)
+    return pay / env.step_dt * leg_need(env, command_name) * progress
 
 
 def gait_pattern(env: ManagerBasedRlEnv, sensor_name: str, flight_cost: float = 2.0) -> torch.Tensor:
@@ -1942,6 +2207,27 @@ def swing_clearance_need(env: ManagerBasedRlEnv, contact_sensor: str = "wheels_g
     clear = torch.where(miss, torch.full_like(h, 1.0), h).min(dim=-1).values - cgs.WHEEL_R
     air = _airborne(env, contact_sensor).float()
     return (torch.clamp(clear / target, 0.0, 1.0) * air).sum(-1) * leg_need(env, command_name)
+
+
+def swing_clearance_kerb(env: ManagerBasedRlEnv, contact_sensor: str = "wheels_ground_contact",
+                         terrain_sensor: str = "foot_terrain_patch", command_name: str = "twist",
+                         target: float = 0.06, step_m: float = 0.07) -> torch.Tensor:
+    """Each airborne wheel: clamp(clearance / target, 0, 1) x max(leg_need, that wheel has a ground step of at
+    least step_m in its +-10 cm patch while a move is commanded). 2026-11-25: the old term was x leg_need only,
+    which is 0 when driving straight at 2 m/s, so nothing paid for lifting a wheel over a kerb until after a stall
+    (MuJoCo: drives into the first 10 cm kerb and flips; the actor is blind, so this is a reaction to the edge)."""
+    sensor = env.scene[terrain_sensor]
+    h = sensor.data.heights
+    miss = (sensor.data.distances < 0).view_as(h)
+    clear = torch.where(miss, torch.full_like(h, 1.0), h).min(dim=-1).values - cgs.WHEEL_R
+    hi = torch.where(miss, torch.full_like(h, -1e3), h).max(-1).values
+    lo = torch.where(miss, torch.full_like(h, 1e3), h).min(-1).values
+    cmd = env.command_manager.get_command(command_name)
+    moving = (cmd[:, :2].norm(dim=-1) > 0.3).float().unsqueeze(-1)
+    edge = ((hi - lo) >= step_m).float() * moving
+    need = torch.maximum(edge, leg_need(env, command_name).unsqueeze(-1))
+    air = _airborne(env, contact_sensor).float()
+    return (torch.clamp(clear / target, 0.0, 1.0) * air * need).sum(-1)
 
 
 def wheel_air_dwell_need(env: ManagerBasedRlEnv, sensor_name: str, command_name: str = "twist",
@@ -2018,6 +2304,17 @@ def cg_circle_distance(env: ManagerBasedRlEnv) -> torch.Tensor:
     return cgs.cg_state(env)["cg_proj"].norm(dim=-1)
 
 
+def cg_speed_gate(env: ManagerBasedRlEnv, bound_m: float = 0.08, zero_m: float = 0.10) -> torch.Tensor:
+    """1 while the CG projection is inside the bound_m circle, linear to 0 at zero_m (user 2026-11-25: 8 cm is the
+    bound; speed pays only while the CG is in it)."""
+    return 1.0 - _ramp(cg_circle_distance(env), bound_m, zero_m)
+
+
+def cg_gated(env: ManagerBasedRlEnv, inner, bound_m: float = 0.08, zero_m: float = 0.10, **params) -> torch.Tensor:
+    """``inner(env, **params) * cg_speed_gate``: a speed reward that fades once the CG leaves the 8 cm circle."""
+    return inner(env, **params) * cg_speed_gate(env, bound_m, zero_m)
+
+
 def cg_zone_reward(env: ManagerBasedRlEnv, inner_m: float = 0.05) -> torch.Tensor:
     """CG zone 1: a constant 1 while d <= inner_m (5 cm), anywhere inside the circle; else 0."""
     return (cg_circle_distance(env) <= inner_m).float()
@@ -2047,14 +2344,17 @@ def cg_zone_id(env: ManagerBasedRlEnv, inner_m: float = 0.05, radius_m: float = 
     return torch.where(s["support"] < 0.0, torch.full_like(z, 4), z)
 
 
-def hip_need(env: ManagerBasedRlEnv, command_name: str = "twist", vy_ref: float = 0.3, push_hold_s: float = 1.0,
-             cg_edge: tuple[float, float] = (0.05, 0.08)) -> torch.Tensor:
+def hip_need(env: ManagerBasedRlEnv, command_name: str = "twist", vy_on: float = 0.05, push_hold_s: float = 1.0,
+             cg_edge: tuple[float, float] = (0.079, 0.08), wz_on: float = 0.1) -> torch.Tensor:
     """[0, 1]: how much the hips may work (professor's change 3, refined by the user 2026-11-24). Max of
-    * a sideways command: |vy| / vy_ref;
+    * a sideways command: fully needed for any |vy| >= vy_on (2026-11-25, user: the hips are fully relaxed
+      sideways; the old |vy| / 0.3 left a third of the penalty on at the 0.2 m/s training cap);
     * a push: while an external push acts and for push_hold_s after it;
     * the CG leaving the 5 cm circle: ramp(d; 5 cm, 8 cm), fully needed from 8 cm -- the hips may widen the
       support to catch it.
-    Forward commands and turns do not relax the hips."""
+    * a turn command |wz| >= wz_on (professor, 2026-11-25: relax the hips in turns).
+    Professor 2026-11-25: the CG relief is a switch at the 8 cm circle (was a 5 -> 8 cm ramp); outside it, and
+    during a push, only ``hip_limit`` (theta/2) applies. Forward commands do not relax the hips."""
     step = int(env.common_step_counter)
     c = getattr(env, "_xt_hip_need", None)
     if c is not None and c[0] == step:
@@ -2069,7 +2369,8 @@ def hip_need(env: ManagerBasedRlEnv, command_name: str = "twist", vy_ref: float 
     timer = torch.where(env.episode_length_buf <= 1, torch.zeros_like(timer), timer)
     env._xt_hip_push_t = timer
     edge = _ramp(cg_circle_distance(env), *cg_edge)
-    need = torch.maximum(torch.maximum(torch.clamp(cmd[:, 1].abs() / vy_ref, max=1.0), (timer > 0).float()), edge)
+    need = torch.maximum(torch.maximum((cmd[:, 1].abs() >= vy_on).float(), (timer > 0).float()), edge)
+    need = torch.maximum(need, (cmd[:, 2].abs() >= wz_on).float())
     env._xt_hip_need = (step, need)
     return need
 

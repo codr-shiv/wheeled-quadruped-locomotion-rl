@@ -34,6 +34,14 @@ import os
 import re
 import sys
 
+import torch
+
+# TF32 matrix maths on Ampere+ GPUs (RTX A4000): much faster matmuls for the PPO / predictor updates,
+# ~3 fewer significant digits in matmul products (2026-11-24, user-approved speed-up).
+torch.backends.cuda.matmul.allow_tf32 = True
+torch.backends.cudnn.allow_tf32 = True
+torch.set_float32_matmul_precision("high")
+
 # Log-root directory under ``logs/``. A legacy name (the HIM stack it was
 # chosen for is gone; training is stock PPO) kept so banked run dirs, the
 # launcher scripts and the README paths all keep resolving. See _launch.

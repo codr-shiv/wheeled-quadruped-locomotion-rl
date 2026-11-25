@@ -420,9 +420,19 @@ class CgPPO(PredictorPPO):
                 del self.storage.observations[k]
 
     def update(self) -> dict[str, float]:
+        import time
+
+        def _tick():  # wall time with the GPU drained, for the per-phase profile (prof_* in the log)
+            torch.cuda.synchronize()
+            return time.perf_counter()
+
+        prof = {}
+        t0 = _tick()
         self._it += 1
         self._publish()
         self._precompute_physics()
+        t1 = _tick()
+        prof["prof_precompute_s"] = t1 - t0
         phase = self.cg_state["phase"]
         if phase == 0:
             loss_dict = {"cg_phase": 0.0}
@@ -447,12 +457,22 @@ class CgPPO(PredictorPPO):
                     for g in self.optimizer.param_groups:
                         g["lr"] = lr
             loss_dict["cg_phase"] = float(phase)
+        t2 = _tick()
+        prof["prof_ppo_s"] = t2 - t1
         loss_dict.update(self._update_predictor())  # P1, own optimizer
+        t3 = _tick()
+        prof["prof_p1_s"] = t3 - t2
         p2 = self._update_p2()
         loss_dict.update(p2)
+        t4 = _tick()
+        prof["prof_p2_s"] = t4 - t3
         self._drop_physics()
         self.storage.clear()
         torch.cuda.empty_cache()
+        t5 = _tick()
+        prof["prof_cleanup_s"] = t5 - t4
+        prof["prof_update_total_s"] = t5 - t0
+        loss_dict.update(prof)
         self._advance(p2)
         loss_dict.update({"cg_streak": float(self.cg_state["streak"]), "cg_ft_iters": float(self.cg_state["ft_iters"]),
                           "cg_p2_alpha": float(self.cg_state["alpha"])})

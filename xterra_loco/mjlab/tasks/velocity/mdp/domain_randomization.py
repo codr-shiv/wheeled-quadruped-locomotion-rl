@@ -136,7 +136,8 @@ class omni_push_impulse:
 
     * where: the base (prob. ``base_frac``) at a random point of ``base_box`` (base frame; the box
       spans the trunk AND the payload volume on top, so the push also rolls / pitches / yaws the
-      body), else one random hip / thigh / calf link or WHEEL at its origin, force x ``leg_scale``;
+      body), else one random hip / thigh / calf link or WHEEL at a random point (within ``leg_point_r`` of the
+      link COM; on the tyre for wheels; 2026-11-25), force x ``leg_scale``;
     * direction: with prob. ``sphere_frac`` uniform over the sphere, else horizontal: lateral +-30
       deg with prob. ``lateral_frac``, any heading otherwise;
     * how long: ``duration_s`` (the PS 250 N x 0.1 s) or, with prob. ``long_frac``, a longer shove
@@ -156,6 +157,7 @@ class omni_push_impulse:
         names = [self._asset.body_names[i] for i in self._body_ids]
         self._base_k = names.index("base")
         self._leg_k = torch.tensor([k for k, n in enumerate(names) if n != "base"], device=env.device)
+        self._is_wheel = torch.tensor([n.endswith("_wheel") for n in names], device=env.device)
         self._nb = len(self._body_ids)
         self._num_envs = env.num_envs
         self._device = env.device
@@ -178,7 +180,8 @@ class omni_push_impulse:
     def __call__(self, env, env_ids, force_range, duration_s, cooldown_s, asset_cfg, base_frac: float = 0.6,
                  leg_scale: float = 0.5, sphere_frac: float = 0.4, lateral_frac: float = 0.4,
                  long_frac: float = 0.2, long_duration_s=(0.3, 1.0), long_scale: float = 0.35,
-                 base_box=((-0.25, 0.25), (-0.12, 0.12), (-0.06, 0.25))) -> None:
+                 base_box=((-0.25, 0.25), (-0.12, 0.12), (-0.06, 0.25)), leg_point_r: float = 0.08,
+                 wheel_r: float = 0.086) -> None:
         del env_ids, asset_cfg, cooldown_s
         dt = self._step_dt
         self._quiet = (self._quiet - 1).clamp(min=0)
@@ -223,7 +226,14 @@ class omni_push_impulse:
         off_b = box[:, 0] + torch.rand(n, 3, device=dev) * (box[:, 1] - box[:, 0])
         quat = self._asset.data.body_com_quat_w[ids][:, self._body_ids[self._base_k]]
         tb = torch.cross(quat_apply(quat, off_b), f, dim=-1) * on_base.float().unsqueeze(-1)
-        torques[torch.arange(n, device=dev), self._base_k] = tb
+        # leg links and wheels (professor, 2026-11-25): any point, not only the link centre. Links: a random point
+        # within leg_point_r of the COM; wheels: a random point on the tyre (radius wheel_r).
+        rd = torch.randn(n, 3, device=dev)
+        rd = rd / rd.norm(dim=-1, keepdim=True).clamp(min=1e-6)
+        wheel = self._is_wheel[k]
+        r = torch.where(wheel, torch.full((n,), wheel_r, device=dev), leg_point_r * torch.rand(n, device=dev) ** (1 / 3))
+        tl = torch.cross(rd * r.unsqueeze(-1), f, dim=-1) * (~on_base).float().unsqueeze(-1)
+        torques[torch.arange(n, device=dev), k] = tb + tl
         self._asset.write_external_wrench_to_sim(forces, torques, env_ids=ids, body_ids=self._body_ids)
         self._time_remaining[ids] = dur
         self._quiet[ids] = (dur / dt).long() + int(round(0.3 / dt))

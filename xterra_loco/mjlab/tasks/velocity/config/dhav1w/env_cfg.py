@@ -129,13 +129,15 @@ TWOFOLD = TwoFoldCurriculumCfg(
     x_limit=10.0, x_reverse_limit=2.0,
     y_limit=2.0,  # user 2026-11-23: v_y capped at 2 m/s
     yaw_limit=2.0,  # user 2026-11-23: yaw rate capped at 2 rad/s
-    x_start=1.0, y_start=0.2, yaw_start=0.3,  # v2: small first turns and sideways steps, trained from S1 x_step=0.2, y_step=0.1, yaw_step=0.1,
+    x_start=1.0, y_start=0.3, yaw_start=0.3,  # v2: small first turns and sideways steps, trained from S1 x_step=0.2, y_step=0.1, yaw_step=0.1,
     x_up_rel=0.20, max_fall_frac_fast=0.08, yaw_up_rel=0.40,
     gate_max_terrain_row=10, gate_exclude_terrains=("drop", "obstacles", "kerbs"), gate_track_terrains=("flat",),
     skate_frac=0.10, skate_vx_range=(4.5, 6.5), turn_frac=0.20,  # 2026-11-24 turning fix (was 0.10)
+    kerb_vx_max=2.5,  # 7,600: kerb tiles run at <= 2.5 m/s so the kerb rows can climb to 10 cm
     fullstick_frac=0.10, fullstick_margin=3.0,
     yaw_lat_accel=4.0,
-    rho_step=0.025, rho_healthy_fall_frac=0.12, rho_retreat_fall_frac=0.25, rho_first=True,
+    rho_step=0.025, rho_healthy_fall_frac=0.12, rho_retreat_fall_frac=0.25, rho_first=True, rho_max=0.85,  # 2026-11-25 user: hold rho at 0.85 until CG and falls recover
+   
     rho_full_before_cap_x=2.0, rho_unlock_at=0.8, lock_max_decisions=60,
     # rho 0 -> 1: COM shift, push force, wheel friction (beyond the PS: COM +-10 cm, +18 cm, 300 N)
     com_xy_range=(0.025, 0.10), com_z_max_range=(0.10, 0.18),
@@ -158,9 +160,9 @@ TERRAIN_CFG = TerrainGeneratorCfg(
     curriculum=True,
     difficulty_range=(0.0, 1.0),
     sub_terrains={
-        "flat": BoxFlatTerrainCfg(proportion=0.25),
+        "flat": BoxFlatTerrainCfg(proportion=0.20),
         "random_rough": HfRandomUniformTerrainCfg(
-            proportion=0.20, noise_range=(0.005, 0.10), noise_step=0.005, downsampled_scale=0.2,
+            proportion=0.15, noise_range=(0.005, 0.10), noise_step=0.005, downsampled_scale=0.2,
             horizontal_scale=0.2,
         ),
         "hf_pyramid_slope": HfPyramidSlopedTerrainCfg(
@@ -178,7 +180,8 @@ TERRAIN_CFG = TerrainGeneratorCfg(
         ),
         # v2: kerb rings around the spawn (every heading meets one), 7 cm at row 0 -> 10 cm at row 10 ->
         # 13 cm at row 19: stepping over kerbs practised from the first stage (v1 fell at every 10 cm kerb).
-        "kerbs": KerbRingsTerrainCfg(proportion=0.15, min_height=0.07, max_height=0.13),
+        "kerbs": KerbRingsTerrainCfg(proportion=0.25,  # 0.15 -> 0.25 at 4,800 (flat 0.25 -> 0.20, rough 0.20 -> 0.15)
+                                     min_height=0.07, max_height=0.13),
         # Kerb-like step-downs only (user 2026-11-23: keep small drops, 5-10 cm).
         "drop": HfDropPlatformTerrainCfg(
             proportion=0.10, drop_height=0.10, min_drop=0.05, platform_size=3.0, horizontal_scale=0.2,
@@ -229,6 +232,14 @@ def dhav1w_env_cfg(play: bool = False) -> ManagerBasedRlEnvCfg:
             secondary=ContactMatch(mode="body", pattern="terrain"),
             fields=("found", "force"), reduce="netforce", num_slots=1, track_air_time=True,
             history_length=4,  # per physics substep (= decimation): soft_landing reads the peak
+        ),
+        # Edge-strike detector (ported from constrained_test run B, 2026-11-25): each wheel's strongest terrain
+        # contact with its normal; a kerb face pushes along a normal tilted > 45 deg from vertical. Rewards only.
+        ContactSensorCfg(
+            name="wheels_edge_contact",
+            primary=ContactMatch(mode="geom", pattern=WHEEL_GEOMS, entity="robot"),
+            secondary=ContactMatch(mode="body", pattern="terrain"),
+            fields=("found", "force", "normal"), reduce="maxforce", num_slots=1,
         ),
         terrain_scan,
         TerrainHeightSensorCfg(  # 3x3 patch under each wheel: critic terrain memory, swing clearance
@@ -408,7 +419,8 @@ def dhav1w_env_cfg(play: bool = False) -> ManagerBasedRlEnvCfg:
                 "force_range": (TWOFOLD.push_force_lo_range[0], TWOFOLD.push_force_hi_range[0]),
                 "duration_s": (0.08, 0.12),
                 "cooldown_s": (2.5, 6.0),
-                "base_frac": 0.6, "leg_scale": 0.5, "sphere_frac": 0.4, "lateral_frac": 0.4,
+                "base_frac": 0.4,  # 0.6 -> 0.4 (2026-11-25): more pushes on legs and wheels
+                "leg_scale": 0.5, "sphere_frac": 0.4, "lateral_frac": 0.4,
                 "long_frac": 0.2, "long_duration_s": (0.3, 1.0), "long_scale": 0.35,
                 "base_box": ((-0.25, 0.25), (-0.12, 0.12), (-0.06, 0.25)),  # trunk + payload volume
             },

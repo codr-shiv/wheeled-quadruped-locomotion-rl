@@ -95,10 +95,11 @@ def rho_ceiling(tf, cap_x: float) -> float:
     Default: rho grows with speed competence and reaches 1 only once cap_x
     reaches rho_full_cap_x. ``rho_first``: no ceiling, robustness comes first.
     """
+    hold = float(getattr(tf, "rho_max", 1.0))  # user hold (2026-11-25: 0.85 until CG and falls recover)
     if tf.rho_first:
-        return 1.0
+        return hold
     ceiling = (cap_x - tf.rho_min_cap_x) / max(tf.rho_full_cap_x - tf.rho_min_cap_x, 1e-6)
-    return min(max(ceiling, 0.0), 1.0)
+    return min(max(ceiling, 0.0), hold)
 
 
 def speed_unlocked(
@@ -232,6 +233,10 @@ def twofold_command_curriculum(
         setattr(env, _STATE_ATTR, st)
     if isinstance(env_ids, slice):
         env_ids = torch.arange(env.num_envs, device=env.device)[env_ids]
+    # a resumed run keeps its saved caps; never below the configured start (2026-11-25: y_start 0.2 -> 0.3)
+    if st["cap_y"] < tf.y_start or st["cap_yaw"] < tf.yaw_start:
+        st["cap_y"], st["cap_yaw"] = max(st["cap_y"], tf.y_start), max(st["cap_yaw"], tf.yaw_start)
+        _apply(env, term, st, tf, friction_phased)
 
     # ---- collect finished episodes ----
     if env.common_step_counter > 0 and env_ids.numel() > 0:
@@ -242,7 +247,7 @@ def twofold_command_curriculum(
         if tids.numel() > 0:
             sums = st["sums"]
             for k in GATE_KEYS:
-                sums[k] += float(g[k][tids].sum())
+                sums[k] = sums.get(k, 0.0) + float(g[k][tids].sum())
         if ids.numel() > 0:
             had_hi = g["hi_cnt"][ids] > 0
             fell = env.termination_manager.terminated[ids]
@@ -284,10 +289,21 @@ def twofold_command_curriculum(
             tf.passes_to_expand, s["y_err"], s["y_tgt"], s["y_cnt"],
             tf.min_band_steps // 4, tf.y_up_rel, tf.y_up_abs,
         )
+        # Small turns must be tracked too (2026-11-25): expand only if their error is <= 40 % of the command,
+        # and back the cap off while it is above 60 %. Big turns at the cap retreat above 45 % / 0.3 rad/s.
+        ylo_n = s.get("ylo_cnt", 0.0)
+        ylo_rel = s.get("ylo_err", 0.0) / max(s.get("ylo_tgt", 0.0), 1e-6) if ylo_n > 0 else float("nan")
+        ylo_seen = ylo_n >= tf.min_band_steps // 4
+        ylo_abs = s.get("ylo_err", 0.0) / max(ylo_n, 1.0)
+        ylo_tm = s.get("ylo_tgt", 0.0) / max(ylo_n, 1.0)
         st["cap_yaw"], st["streak_yaw"], _ = decide_axis(
             st["cap_yaw"], tf.yaw_start, tf.yaw_limit, tf.yaw_step, st["streak_yaw"],
             tf.passes_to_expand, s["yaw_err"], s["yaw_tgt"], s["yaw_cnt"],
-            tf.min_band_steps // 4, tf.yaw_up_rel, tf.yaw_up_abs,
+            tf.min_band_steps // 4, tf.yaw_up_rel, tf.yaw_up_abs, 0.45, 0.30,
+            # absolute floors (7,500): at 0.15-0.3 rad/s commands stride wobble alone reads as 40-50 % error
+            # (cap stuck at 0.3 for 900 its while MuJoCo spot 0.5 rad/s tracked 0.985)
+            extra_ok=(not ylo_seen) or ylo_abs <= max(0.40 * ylo_tm, 0.15),
+            force_retreat=ylo_seen and ylo_abs > max(0.60 * ylo_tm, 0.20),
         )
 
         # Fold 3: robustness only moves on decisions with real evidence.
@@ -316,6 +332,10 @@ def twofold_command_curriculum(
             "y_err": _mean("y_err", "y_cnt"),
             "yaw_err": _mean("yaw_err", "yaw_cnt"),
             "yaw_tgt": _mean("yaw_tgt", "yaw_cnt"),
+            "ylo_rel": ylo_rel if s.get("ylo_cnt", 0.0) > 0 else float("nan"),
+            "fyaw_rel": (s.get("fyaw_err", 0.0) / max(s.get("fyaw_tgt", 0.0), 1e-6)
+                         if s.get("fyaw_cnt", 0.0) > 0 else float("nan")),
+            "fyaw_n": s.get("fyaw_cnt", 0.0),
             "y_tgt": _mean("y_tgt", "y_cnt"),
             "x_status": {"wait": 0.0, "hold": 1.0, "pass": 2.0, "expand": 3.0, "retreat": -1.0}[status_x],
         }
@@ -482,6 +502,7 @@ class TwoFoldCurriculumCfg:
     # the probe lane), so its falls never hold back rho or the cap.
     skate_frac: float = 0.0
     skate_vx_range: tuple[float, float] = (3.6, 4.5)
+    kerb_vx_max: float | None = None  # forward target cap on kerb tiles (None = off)
     # Turn lane (0 here; the skate task sets it): pure lateral or pure yaw
     # targets for this share of moving envs, counted in the y / yaw gates.
     turn_frac: float = 0.0
@@ -515,6 +536,7 @@ class TwoFoldCurriculumCfg:
     rho_min_cap_x: float = 2.0  # rho starts once the policy is competent
     rho_full_cap_x: float = 3.4  # rho may reach 1 only once cap_x reaches rolling top speed
     rho_step: float = 0.05
+    rho_max: float = 1.0  # hard hold on rho (robustness); 1.0 = no hold
     rho_healthy_fall_frac: float = 0.10
     rho_retreat_fall_frac: float = 0.25
     # Robust first (off here, on in the skate task): rho rises to 1 on healthy

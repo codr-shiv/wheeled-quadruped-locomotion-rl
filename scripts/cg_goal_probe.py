@@ -48,13 +48,24 @@ XMLS = REPO / "xterra_loco/mjlab/assets/dhav1w/xmls"
 VX_MAX = 7.0
 EXPORT_ARGS = ["--vx-min", "-2.0", "--vx-max", str(VX_MAX), "--vy-max", "0.5", "--wz-max", "2.0",
                "--ax", "3.0", "--ax-down", "3.0"]
+# Top-speed scenarios (``ramp``): a second export whose command shaper rises at RAMP_AX m/s^2 (0 -> 7 m/s
+# over 14 s), and "speed" = the best 1 s mean forward speed before any fall. An instant full stick asks a
+# policy trained to a lower cap for speeds it has never seen; it tips over and the old last-3-s mean read
+# 0, which pulled the cap ceiling down (v2 run 2, 2026-11-24).
+RAMP_AX = 0.5
+RAMP_EXPORT_ARGS = [x if x != "3.0" or EXPORT_ARGS[i - 1] != "--ax" else str(RAMP_AX)
+                    for i, x in enumerate(EXPORT_ARGS)]
 STANCE_H = 0.44049
 SCEN = {
-    "flat_0kg": dict(scene="flat", cmd=(10.0, 0.0, 0.0), dur=12.0, kg=0.0),
-    "flat_10kg": dict(scene="flat", cmd=(10.0, 0.0, 0.0), dur=12.0, kg=10.0),
-    "uneven_0kg": dict(scene="uneven", cmd=(10.0, 0.0, 0.0), dur=12.0, kg=0.0),
-    "kerbs_10kg": dict(scene="kerbs", cmd=(10.0, 0.0, 0.0), dur=12.0, kg=10.0),
+    "flat_0kg": dict(scene="flat", cmd=(10.0, 0.0, 0.0), dur=16.0, kg=0.0, ramp=True),
+    "flat_10kg": dict(scene="flat", cmd=(10.0, 0.0, 0.0), dur=16.0, kg=10.0, ramp=True),
+    "uneven_0kg": dict(scene="uneven", cmd=(10.0, 0.0, 0.0), dur=16.0, kg=0.0, ramp=True),
+    "kerbs_10kg": dict(scene="kerbs", cmd=(10.0, 0.0, 0.0), dur=16.0, kg=10.0, ramp=True),
     "kerbs_2ms_10kg": dict(scene="kerbs", cmd=(2.0, 0.0, 0.0), dur=12.0, kg=10.0),
+    # full stick through the submission's own command shaper (3 m/s^2): the fall check for top speed. The ramp
+    # scenarios above sweep the command to 7 m/s on purpose and always end past the policy's limit, so their
+    # falls are not counted (2026-11-25: they kept "falls" > 0, so no best model was ever saved)
+    "sprint_flat": dict(scene="flat", cmd=(10.0, 0.0, 0.0), dur=12.0, kg=0.0),
     "turn_spot": dict(scene="flat", cmd=(0.0, 0.0, 2.0), dur=8.0, kg=0.0),
     "turn_spot_05": dict(scene="flat", cmd=(0.0, 0.0, 0.5), dur=8.0, kg=0.0),
     "sideways_04": dict(scene="flat", cmd=(0.0, 0.4, 0.0), dur=8.0, kg=0.0),
@@ -98,6 +109,8 @@ def run_one(name: str, final: Path, dep: Path, out: Path) -> dict:
     import csv
 
     s = SCEN[name]
+    if s.get("ramp"):
+        final, dep = final.parent.parent / "export_ramp" / final.name, dep.parent.parent / "export_ramp" / dep.name
     d = out / name
     argv = [PY, str(REPO / "scripts/sim2sim_mujoco_dhav1w.py"), "-m", str(scene_path(s["scene"])), "-p", str(final),
             "--deploy-cfg", str(dep), "--cmd-vel", *map(str, s["cmd"]), "--duration", str(s["dur"]),
@@ -126,14 +139,14 @@ def run_one(name: str, final: Path, dep: Path, out: Path) -> dict:
         "fell": bool(st.get("fell", False)),
         "roll_max_deg": round(57.3 * st.get("roll_abs_max", 0.0), 1),
         "pitch_max_deg": round(57.3 * st.get("pitch_abs_max", 0.0), 1),
-        "speed": round(sum(vx[i] for i in last) / len(last), 3),
+        "speed": round(_best_held_speed(t, vx, st) if s.get("ramp") else sum(vx[i] for i in last) / len(last), 3),
         "speed_peak": round(max(vx), 3),
         "cot": round(float((m.get("cost_of_transport") or {}).get("mech_cot", float("nan"))), 3),
         "self_contact_frac": float(sc.get("steps_frac", 0.0)),
         "self_clearance_min_m": sc.get("min_clearance_m"),
         "height_err_mean": round(float((m.get("pose_tracking") or {}).get("height_err_mean", 0.0)), 4),
         "hip_abd_mean": round(float(stance.get("abduction_abs_mean", 0.0)), 4),
-        "heading_drift_deg": round(57.3 * float(st.get("heading_drift_rad", 0.0)), 2),
+        "heading_drift_deg": round(57.3 * _drift_before_fall(t, rows, st), 2),
     }
     if s["cmd"][2]:
         res["yaw_ratio"] = round(sum(wz[i] for i in last) / len(last) / s["cmd"][2], 3)
@@ -141,6 +154,39 @@ def run_one(name: str, final: Path, dep: Path, out: Path) -> dict:
         vy = [float(x["v_y"]) for x in rows]
         res["vy_ratio"] = round(sum(vy[i] for i in last) / len(last) / s["cmd"][1], 3)
     return res
+
+
+def _drift_before_fall(t: list[float], rows: list[dict], st: dict) -> float:
+    """Heading change (rad) from the start to 0.5 s before a fall (the whole run without one). The
+    analyser's ``heading_drift_rad`` runs to the end, so a robot tumbling after a fall read +-180 deg
+    (2026-11-25)."""
+    import math
+
+    end = float(st["fell_at_s"]) - 0.5 if st.get("fell") and st.get("fell_at_s") is not None else None
+    idx = [i for i, ti in enumerate(t) if end is None or ti <= end]
+    if len(idx) < 2:
+        return 0.0
+    d = float(rows[idx[-1]]["yaw"]) - float(rows[idx[0]]["yaw"])
+    return math.atan2(math.sin(d), math.cos(d))
+
+
+def _best_held_speed(t: list[float], vx: list[float], st: dict, window_s: float = 1.0) -> float:
+    """Best window_s mean forward speed before the fall (the whole run when it did not fall)."""
+    end = st.get("fell_at_s") if st.get("fell") else None
+    idx = [i for i, ti in enumerate(t) if end is None or ti < float(end) - 0.5]
+    if not idx:
+        return 0.0
+    dt = (t[-1] - t[0]) / max(len(t) - 1, 1)
+    n = max(1, int(round(window_s / max(dt, 1e-6))))
+    v = [vx[i] for i in idx]
+    if len(v) < n:
+        return sum(v) / len(v)
+    run = sum(v[:n])
+    best = run
+    for k in range(n, len(v)):
+        run += v[k] - v[k - n]
+        best = max(best, run)
+    return best / n
 
 
 def check(ckpt: Path, workers: int = 4) -> dict:
@@ -151,6 +197,8 @@ def check(ckpt: Path, workers: int = 4) -> dict:
     env = dict(os.environ, CUDA_VISIBLE_DEVICES="", OMP_NUM_THREADS="2", PYTHONPATH=str(REPO))
     subprocess.run([PY, str(REPO / "scripts/export_cg.py"), str(ckpt), "--out", str(out / "export"), *EXPORT_ARGS],
                    cwd=REPO, env=env, check=True, capture_output=True)
+    subprocess.run([PY, str(REPO / "scripts/export_cg.py"), str(ckpt), "--out", str(out / "export_ramp"),
+                    *RAMP_EXPORT_ARGS], cwd=REPO, env=env, check=True, capture_output=True)
     final, dep = out / "export/final.pt", out / "export/deploy.yaml"
     for k in {v["scene"] for v in SCEN.values()}:
         scene_path(k)  # build once, before the workers race to write them
@@ -173,11 +221,20 @@ def check(ckpt: Path, workers: int = 4) -> dict:
         "cot_flat_10kg": g("flat_10kg", "cot"),
         "yaw_ratio_spot_2rad": g("turn_spot", "yaw_ratio"),
         "yaw_ratio_5ms_05rad": g("turn_fast", "yaw_ratio"),
-        "falls": sum(1 for r in res.values() if r.get("fell") or "error" in r),
+        "falls": sum(1 for k, r in res.items() if (r.get("fell") and not SCEN[k].get("ramp")) or "error" in r),
+        "ramp_falls": sum(1 for k, r in res.items() if r.get("fell") and SCEN[k].get("ramp")),
+        # the same without the kerb scenarios (provisional best until kerbs are trained, S3)
+        "falls_no_kerbs": sum(1 for k, r in res.items() if SCEN[k]["scene"] != "kerbs"
+                              and ((r.get("fell") and not SCEN[k].get("ramp")) or "error" in r)),
+        "self_contact_frac_max_no_kerbs": max(float(r.get("self_contact_frac", 0.0)) for k, r in res.items()
+                                              if SCEN[k]["scene"] != "kerbs"),
         "push_survived": int(not res["push_side"].get("fell", True)),
         "stand_push_survived": int(not res["stand_push"].get("fell", True)),
         "self_contact_frac_max": max(float(r.get("self_contact_frac", 0.0)) for r in res.values()),
         "roll_max_deg": max(float(r.get("roll_max_deg", 0.0)) for r in res.values()),
+        # the same over runs that did not fall (a fall reads ~180 deg and hides everything else; 2026-11-25)
+        "roll_max_deg_upright": max([float(r.get("roll_max_deg", 0.0)) for r in res.values() if not r.get("fell")] or [0.0]),
+        "pitch_max_deg_upright": max([float(r.get("pitch_max_deg", 0.0)) for r in res.values() if not r.get("fell")] or [0.0]),
         "pitch_max_deg": max(float(r.get("pitch_max_deg", 0.0)) for r in res.values()),
         "height_err_flat_0kg": g("flat_0kg", "height_err_mean"),
         "hip_abd_mean_flat_0kg": g("flat_0kg", "hip_abd_mean"),
@@ -191,10 +248,13 @@ def check(ckpt: Path, workers: int = 4) -> dict:
 
 
 # --------------------------------------------------------------------------- gate, score, best
-def deploy_gate(s: dict) -> bool:
+def deploy_gate(s: dict, kerbs: bool = True) -> bool:
+    """xTerra deployability. kerbs=False: the same without the kerb scenarios (provisional best)."""
     try:
-        return (s["falls"] == 0 and s["push_survived"] and s["stand_push_survived"]
-                and float(s["self_contact_frac_max"]) == 0.0
+        falls = s["falls"] if kerbs else s["falls_no_kerbs"]
+        contact = s["self_contact_frac_max"] if kerbs else s["self_contact_frac_max_no_kerbs"]
+        return (falls == 0 and s["push_survived"] and s["stand_push_survived"]
+                and float(contact) == 0.0
                 and abs(float(s["height_err_flat_0kg"])) <= 0.06
                 and float(s["hip_abd_mean_flat_0kg"]) <= 0.15
                 and float(s["yaw_ratio_spot_2rad"]) >= 0.9 and float(s["yaw_ratio_5ms_05rad"]) >= 0.8)
@@ -202,8 +262,8 @@ def deploy_gate(s: dict) -> bool:
         return False
 
 
-def goal_score(s: dict) -> float | None:
-    if not deploy_gate(s):
+def goal_score(s: dict, kerbs: bool = True) -> float | None:
+    if not deploy_gate(s, kerbs):
         return None
     try:
         return 0.5 * (float(s["top_speed_flat_0kg"]) + float(s["top_speed_flat_10kg"])) - 0.3 * float(s["cot_flat_0kg"])
@@ -211,8 +271,8 @@ def goal_score(s: dict) -> float | None:
         return None
 
 
-def update_best(best_dir: Path, ckpt: Path, s: dict) -> bool:
-    score = goal_score(s)
+def update_best(best_dir: Path, ckpt: Path, s: dict, kerbs: bool = True) -> bool:
+    score = goal_score(s, kerbs)
     if score is None:
         return False
     try:
@@ -276,7 +336,10 @@ def write_atomic(path: Path, text: str) -> None:
 def to_tb(run: Path, s: dict) -> None:
     from torch.utils.tensorboard import SummaryWriter
 
-    w = SummaryWriter(str(run / "goal_tb"))
+    # always the NEWEST folder of this run (same name after the timestamp): each resume makes a new
+    # folder, and checks of older checkpoints must not split the TensorBoard charts into several lines
+    sibs = sorted(d for d in run.parent.iterdir() if d.is_dir() and d.name[19:] == run.name[19:])
+    w = SummaryWriter(str((sibs[-1] if sibs else run) / "goal_tb"))
     for k, v in s.items():
         if k not in ("runs", "iteration") and isinstance(v, (int, float)) and v is not None:
             w.add_scalar(f"Goal/{k}", float(v), s["iteration"])
@@ -324,6 +387,9 @@ def main() -> int:
                 print(f"[goal] {json.dumps({k: v for k, v in s.items() if k != 'runs'})}", flush=True)
                 if a.best_dir is not None and update_best(a.best_dir, p, s):
                     print(f"[goal] NEW BEST {n} (score {goal_score(s):.3f}) -> {a.best_dir}", flush=True)
+                nk = a.best_dir.with_name(a.best_dir.name + "_no_kerbs") if a.best_dir is not None else None
+                if nk is not None and update_best(nk, p, s, kerbs=False):
+                    print(f"[goal] NEW BEST without kerbs {n} (score {goal_score(s, False):.3f}) -> {nk}", flush=True)
             except Exception as e:  # noqa: BLE001
                 print(f"[goal] {p}: failed: {e}", flush=True)
                 (p.parent / "_goal").mkdir(exist_ok=True)

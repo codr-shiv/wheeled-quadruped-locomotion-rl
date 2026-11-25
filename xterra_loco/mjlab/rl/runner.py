@@ -353,11 +353,60 @@ class XTerraOnPolicyRunner(MjlabOnPolicyRunner):
         super().save(path, infos)
         self._refresh_deploy_descriptor(path)
         xt = self._curriculum_state()
-        if xt:
+        terr = self._terrain_state()
+        if xt or terr:
             ckpt = torch.load(path, map_location="cpu", weights_only=False)
-            ckpt["xt_curriculum"] = xt
+            if xt:
+                ckpt["xt_curriculum"] = xt
+            if terr:
+                ckpt["xt_terrain"] = terr
             torch.save(ckpt, path)
         self._update_best(path)
+
+    # ------------------------------------------------------- terrain rows
+    # 2026-11-25 (user): the terrain row of each robot lives in the env, not in the checkpoint, so every resume
+    # sent every robot back to row 0 (kerb tiles back to 7 cm; ~10 resumes on the v2 run). The rows are now
+    # saved per sub-terrain name and restored on resume.
+    def _terrain_state(self) -> dict:
+        try:
+            uenv = getattr(self.env, "unwrapped", self.env)
+            t = uenv.scene.terrain
+            if getattr(t, "terrain_origins", None) is None or getattr(t, "terrain_levels", None) is None:
+                return {}
+            names = list(t.cfg.terrain_generator.sub_terrains.keys())
+            return {"names": names, "levels": t.terrain_levels.detach().cpu().clone(),
+                    "types": t.terrain_types.detach().cpu().clone()}
+        except Exception as e:  # noqa: BLE001
+            print(f"[WARN] terrain rows not saved: {e}")
+            return {}
+
+    def _restore_terrain(self, terr: dict) -> None:
+        """Per sub-terrain name, give this run's robots on that terrain rows drawn from the saved rows of the
+        robots that were on it (works when --num_envs or the terrain proportions changed)."""
+        try:
+            uenv = getattr(self.env, "unwrapped", self.env)
+            t = uenv.scene.terrain
+            if getattr(t, "terrain_origins", None) is None:
+                return
+            names = list(t.cfg.terrain_generator.sub_terrains.keys())
+            old_lv, old_ty, old_names = terr["levels"], terr["types"], list(terr["names"])
+            n_rows = int(t.terrain_origins.shape[0])
+            dev = t.terrain_levels.device
+            shown = {}
+            for j, name in enumerate(names):
+                if name not in old_names:
+                    continue
+                src = old_lv[old_ty == old_names.index(name)]
+                dst = (t.terrain_types == j).nonzero(as_tuple=True)[0]
+                if src.numel() == 0 or dst.numel() == 0:
+                    continue
+                pick = src[torch.randint(0, src.numel(), (dst.numel(),))].clamp(0, n_rows - 1)
+                t.terrain_levels[dst] = pick.to(dev, dtype=t.terrain_levels.dtype)
+                shown[name] = round(float(pick.float().mean()), 2)
+            t.env_origins[:] = t.terrain_origins[t.terrain_levels, t.terrain_types]
+            print(f"[INFO] restored terrain rows (mean per terrain): {shown}")
+        except Exception as e:  # noqa: BLE001
+            print(f"[WARN] terrain rows not restored: {e}")
 
     # ------------------------------------------------------- best policy
     # A checkpoint qualifies once the policy is robust (rho >= BEST_MIN_RHO) and
@@ -435,4 +484,7 @@ class XTerraOnPolicyRunner(MjlabOnPolicyRunner):
         xt = loaded.get("xt_curriculum") or {}
         if xt:
             self._restore_curriculum(xt)
+        terr = loaded.get("xt_terrain") or {}
+        if terr:
+            self._restore_terrain(terr)
         return infos

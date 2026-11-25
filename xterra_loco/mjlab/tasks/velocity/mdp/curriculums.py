@@ -88,7 +88,7 @@ class OneShotStageCfg:
     s3_max_iters: int = 3000
     # v2 gates: S2 needs the turn-rate error below this share of the turn command; S3 needs this share
     # of kerb-tile episodes to end without a fall
-    s2_yaw_err_rel_max: float = 0.40
+    s2_yaw_err_rel_max: float = 0.70  # 2026-11-25 user: 0.40 -> 0.70 so S3 starts sooner (turns keep training in S3)
     s3_kerb_success_min: float = 0.80
     # Deployability gate (xTerra review 2026-11-24), required to leave S2 and S3: posture near stance,
     # no near self-collision, front wheels in front of the CG.

@@ -48,6 +48,8 @@ GATE_KEYS = (
     "st_speed", "st_cnt",                  # standing
     "y_err", "y_tgt", "y_cnt",             # lateral top band
     "yaw_err", "yaw_tgt", "yaw_cnt",       # yaw top band
+    "ylo_err", "ylo_tgt", "ylo_cnt",       # small turns 0.15-0.6 rad/s (2026-11-25)
+    "fyaw_err", "fyaw_tgt", "fyaw_cnt",    # turns above 3.5 m/s (chart only, 2026-11-25)
 )
 
 
@@ -169,7 +171,7 @@ class TwoFoldVelocityCommand(XTerraVelocityCommand):
             _, cap_y, cap_yaw = self._caps()
             lateral = torch.rand(k, device=dev) < 0.5
             sign = torch.where(torch.rand(k, device=dev) < 0.5, -1.0, 1.0)
-            mag = 0.3 + 0.7 * torch.rand(k, device=dev)
+            mag = 0.1 + 0.9 * torch.rand(k, device=dev)  # 0.3 -> 0.1: keep small turns in the lane
             t = torch.zeros(k, 3, device=dev)
             t[:, 0] = torch.where(lateral, 0.5 * torch.rand(k, device=dev), 2.0 * torch.rand(k, device=dev))
             t[:, 1] = torch.where(lateral, sign * mag * cap_y, torch.zeros(k, device=dev))
@@ -179,6 +181,26 @@ class TwoFoldVelocityCommand(XTerraVelocityCommand):
             self.is_probe_env[ids] = False
             self.is_lowspeed_env[ids] = False
             self.is_atcap_env[ids] = False
+        # Turns at speed (2026-11-25): the dash, full-stick and skate lanes were straight-only, so above 3.4 m/s the
+        # policy only ever saw yaw 0 and stopped answering turns there (MuJoCo 5 m/s + 0.5 rad/s: 0.95 -> 0.27).
+        # A share of them now carries a yaw target of 30-100 % of the yaw cap; the speed-dependent yaw cap
+        # (3 m/s^2 / vx) still limits what is shown, and the delayed-yaw rule makes some turns start mid-run.
+        fast_lane = dash | skate
+        ft = fast_lane & (torch.rand(n, device=dev) < float(getattr(tf, "fast_turn_frac", 0.4)))
+        if ft.any():
+            k = int(ft.sum())
+            _, _, cap_yaw_now = self._caps()
+            sgn = torch.where(torch.rand(k, device=dev) < 0.5, -1.0, 1.0)
+            tgt[ft, 2] = sgn * (0.3 + 0.7 * torch.rand(k, device=dev)) * cap_yaw_now
+        # Kerb tiles (user 2026-11-25, 7,600): forward targets capped at kerb_vx_max. Fast runs into 10 cm kerbs fail
+        # and demote the row, so the kerb level sat at ~7.8 cm for 3,000 its; the deploy check is 2 m/s over 10 cm.
+        kv = getattr(tf, "kerb_vx_max", None)
+        terr = getattr(self._env.scene, "terrain", None)
+        if kv is not None and terr is not None and getattr(terr, "terrain_types", None) is not None:
+            names = list(terr.cfg.terrain_generator.sub_terrains.keys())
+            if "kerbs" in names:
+                on_k = terr.terrain_types[env_ids] == names.index("kerbs")
+                tgt[:, 0] = torch.where(on_k, tgt[:, 0].clamp(max=float(kv)), tgt[:, 0])
         self.target[env_ids] = tgt
         self.is_dash[env_ids] = dash
 
@@ -301,16 +323,49 @@ class TwoFoldVelocityCommand(XTerraVelocityCommand):
 
         # Lateral top band, against the command actually shown (it is capped).
         ty = self.cmd[:, 1].abs()
-        y_band = settled & moving & (ty > max(0.75 * cap_y, 0.2)) & ((self.cmd[:, 1] - self.target[:, 1]).abs() < 1e-3)
-        acc("y_err", y_band, (self.cmd[:, 1] - v[:, 1]).abs())
+        # threshold never above 0.9 x the cap (2026-11-25: the fixed 0.2 floor equalled the 0.2 start cap, so no
+        # sample ever counted and cap_y never grew)
+        thr_y = min(max(0.75 * cap_y, 0.2), 0.9 * cap_y)
+        y_band = settled & moving & (ty > thr_y) & ((self.cmd[:, 1] - self.target[:, 1]).abs() < 1e-3)
+        # 2026-11-25: judged on a 0.5 s average of v_y (as the yaw gate): the stepping swings v_y, which alone kept
+        # the error at ~0.15 m/s and cap_y at 0.3 for the whole run.
+        dt_y = float(getattr(self._env, "step_dt", 0.02))
+        vy_ema = getattr(self, "_vy_ema", None)
+        if vy_ema is None or vy_ema.shape != v[:, 1].shape:
+            vy_ema = v[:, 1].clone()
+        ky = min(dt_y / 0.5, 1.0)
+        self._vy_ema = torch.where(self._env.episode_length_buf <= 1, v[:, 1], (1 - ky) * vy_ema + ky * v[:, 1])
+        acc("y_err", y_band, (self.cmd[:, 1] - self._vy_ema).abs())
         acc("y_tgt", y_band, ty)
         acc("y_cnt", y_band, torch.ones_like(tx))
 
         # Yaw top band: delay over, command at its (capped) target.
         tw = self.cmd[:, 2].abs()
         yaw_settled = (self.yaw_delay <= 0.0) & ((self.cmd[:, 2] - self._capped_yaw_target()).abs() < 1e-3)
-        yaw_band = settled & moving & yaw_settled & (tw > max(0.75 * cap_yaw, 0.3))
-        acc("yaw_err", yaw_band, (self.cmd[:, 2] - w).abs())
+        thr_yaw = min(max(0.75 * cap_yaw, 0.3), 0.9 * cap_yaw)  # same fix: the 0.3 floor equalled the 0.3 start cap
+        yaw_band = settled & moving & yaw_settled & (tw > thr_yaw)
+        # 2026-11-25: judge the turn on a 0.5 s average of the yaw rate. The stepping gait at speed wobbles the yaw
+        # rate by +-0.15 rad/s, which alone kept the error above the gate, so the yaw cap stayed at 0.3 for 3,000 its.
+        dt = float(getattr(self._env, "step_dt", 0.02))
+        ema = getattr(self, "_w_ema", None)
+        fresh = self._env.episode_length_buf <= 1
+        if ema is None or ema.shape != w.shape:
+            ema = w.clone()
+        k = min(dt / 0.5, 1.0)
+        self._w_ema = torch.where(fresh, w, (1 - k) * ema + k * w)
+        acc("yaw_err", yaw_band, (self.cmd[:, 2] - self._w_ema).abs())
+        # Small turns (2026-11-25): after the cap ran 0.3 -> 1.3 rad/s in 400 its the policy stopped answering
+        # 0.5 rad/s (MuJoCo spot ratio 1.0 -> 0.03). The gate now also needs these tracked.
+        # below 2 m/s only (6,500): fast turns have their own fyaw band and are still being learned
+        ylo = settled & moving & (self.yaw_delay <= 0.0) & (tw >= 0.15) & (tw <= 0.6) & (self.cmd[:, 0].abs() <= 2.0)
+        acc("ylo_err", ylo, (self.cmd[:, 2] - self._w_ema).abs())
+        acc("ylo_tgt", ylo, tw)
+        acc("ylo_cnt", ylo, torch.ones_like(tx))
+        # Turns at speed (chart only): above 3.5 m/s, |yaw command| >= 0.15 rad/s, delay over.
+        fyaw = moving & ~self.is_standing_env & (v[:, 0] > 3.5) & (self.yaw_delay <= 0.0) & (tw >= 0.15)
+        acc("fyaw_err", fyaw, (self.cmd[:, 2] - self._w_ema).abs())
+        acc("fyaw_tgt", fyaw, tw)
+        acc("fyaw_cnt", fyaw, torch.ones_like(tx))
         acc("yaw_tgt", yaw_band, tw)
         acc("yaw_cnt", yaw_band, torch.ones_like(tx))
 
