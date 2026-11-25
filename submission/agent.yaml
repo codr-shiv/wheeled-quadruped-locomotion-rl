@@ -1,6 +1,6 @@
 seed: 42
 num_steps_per_env: 24
-max_iterations: 8000
+max_iterations: 2501
 obs_groups:
   actor: !!python/tuple
   - actor
@@ -8,7 +8,7 @@ obs_groups:
   - critic
 save_interval: 100
 experiment_name: mjlab/dhav1w/deploy
-run_name: deploy_speed_v7
+run_name: deploy_ride_v10
 logger: tensorboard
 wandb_project: mjlab
 wandb_tags: !!python/tuple []

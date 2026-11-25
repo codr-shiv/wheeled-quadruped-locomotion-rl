@@ -377,6 +377,82 @@ class TestCurriculumHysteresis(unittest.TestCase):
         self.assertTrue(p["pool_band"])
 
 
+class TestObstacleExposureAndRide(unittest.TestCase):
+    """Sections 11.13-11.14: off-grid time-out, ride-quality term, run A / run B configs."""
+
+    def _env(self, pos, angv=None):
+        from types import SimpleNamespace as NS
+        org = torch.zeros(10, 6, 3)
+        org[..., 0] = torch.linspace(-45, 45, 10)[:, None]; org[..., 1] = torch.linspace(-25, 25, 6)[None, :]
+        gen = NS(size=(10.0, 10.0))
+        data = NS(root_link_pos_w=torch.tensor(pos, dtype=torch.float32),
+                  root_link_ang_vel_b=torch.tensor(angv if angv is not None else [[0.0, 0.0, 0.0]] * len(pos)))
+        scene = {"robot": NS(data=data)}
+        class Scene(dict):
+            pass
+        sc = Scene(scene); sc.terrain = NS(cfg=NS(terrain_generator=gen), terrain_origins=org)
+        return NS(scene=sc, device="cpu")
+
+    def test_off_grid(self):
+        env = self._env([[0, 0, 0.4], [49.9, 0, 0.4], [50.6, 0, 0.4], [0, -30.6, 0.4], [0, 30.4, 0.4]])
+        out = dt.off_terrain_grid(env, margin=0.5)
+        self.assertEqual(out.tolist(), [False, False, True, True, False])
+        self.assertEqual(dt.terrain_grid_bounds(env).tolist(), [-50.0, 50.0, -30.0, 30.0])
+
+    def test_attitude_rate_excess(self):
+        env = self._env([[0, 0, 0.4]] * 3, angv=[[0.5, -0.7, 3.0], [1.3, 0.0, 0.0], [-1.0, 1.8, 0.0]])
+        out = dt.attitude_rate_excess(env, deadband=0.8)
+        self.assertTrue(torch.allclose(out, torch.tensor([0.0, 0.25, 0.04 + 1.0]), atol=1e-6))  # yaw ignored
+
+    def test_ride_gate(self):
+        from types import SimpleNamespace as NS
+        env = self._env([[0, 0, 0.4]] * 2, angv=[[1.8, 0.0, 0.0], [1.8, 0.0, 0.0]])
+        env.num_envs = 2; env.step_dt = 0.2
+        term = dt.attitude_rate_excess_gated(NS(params={}), env)
+        env._xt_stumble_active = torch.tensor([[False, True, False, False], [False] * 4])
+        self.assertTrue(torch.allclose(term(env, deadband=0.8, hold_s=0.5), torch.tensor([1.0, 0.0]), atol=1e-5))   # env 1 never hit
+        env._xt_stumble_active = torch.zeros(2, 4, dtype=torch.bool)
+        self.assertTrue(torch.allclose(term(env, 0.8, 0.5), torch.tensor([1.0, 0.0]), atol=1e-5))   # 0.3 s left
+        self.assertTrue(torch.allclose(term(env, 0.8, 0.5), torch.tensor([1.0, 0.0]), atol=1e-5))   # 0.1 s left
+        self.assertEqual(term(env, 0.8, 0.5).tolist(), [0.0, 0.0])   # window closed
+        term.reset(torch.tensor([0]))
+
+    def test_edge_strike(self):
+        from types import SimpleNamespace as NS
+        d = NS(found=torch.tensor([[1, 1, 0, 1]]), force=torch.tensor([[[100.0, 0, 0], [100.0, 0, 0], [100.0, 0, 0], [10.0, 0, 0]]]),
+               normal=torch.tensor([[[0, 0, -1.0], [-0.9, 0, -0.436], [-0.9, 0, -0.436], [-0.9, 0, -0.436]]]))
+        env = NS(scene={"s": NS(data=d)})
+        self.assertEqual(dt.edge_strike(env, "s", 30.0, 45.0).tolist(), [[False, True, False, False]])
+
+    def test_run_a_cfg(self):
+        from xterra_loco.mjlab.tasks.velocity.config.dhav1w.deploy_env_cfg import dhav1w_deploy_obstacle_fast_env_cfg
+        c = dhav1w_deploy_obstacle_fast_env_cfg()
+        gen = c.scene.terrain.terrain_generator
+        boxes = sum(v.proportion for k, v in gen.sub_terrains.items() if k.startswith("boxes"))
+        self.assertAlmostEqual(boxes, 0.7, places=6)
+        self.assertEqual(len(gen.sub_terrains), 6)
+        self.assertEqual(c.commands["twist"].ranges.lin_vel_x, (-1.5, 5.5))
+        self.assertEqual(c.curriculum["command_levels"].params["maxima"]["lin_vel_x"], (-1.5, 5.5))
+        self.assertTrue(c.terminations["off_grid"].time_out)
+        ev = c.events["wheel_friction"]
+        self.assertEqual((ev.mode, ev.interval_range_s, ev.params["ranges"], ev.params["shared_random"]),
+                         ("interval", (2.5, 4.0), (0.15, 1.6), False))
+        self.assertNotIn("foot_friction", c.events)
+        self.assertNotIn("ride_attitude_rate", c.rewards)
+
+    def test_run_b_cfg(self):
+        from xterra_loco.mjlab.tasks.velocity.config.dhav1w.deploy_env_cfg import dhav1w_deploy_ride_env_cfg
+        c = dhav1w_deploy_ride_env_cfg()
+        r = c.rewards["ride_attitude_rate"]
+        self.assertEqual((r.weight, r.params["deadband"]), (-2.462, 0.8))
+        self.assertIs(r.func, dt.attitude_rate_excess_gated)
+        self.assertEqual((r.params["hold_s"], r.params["sensor_name"], r.params["tilt_deg"]), (0.6, "wheels_edge_contact", 45.0))
+        self.assertTrue(any(s.name == "wheels_edge_contact" and "normal" in s.fields for s in c.scene.sensors))
+        self.assertIn("off_grid", c.terminations)
+        p = dhav1w_deploy_ride_env_cfg(play=True)
+        self.assertNotIn("off_grid", p.terminations)
+
+
 if __name__ == "__main__":
     unittest.main()
 

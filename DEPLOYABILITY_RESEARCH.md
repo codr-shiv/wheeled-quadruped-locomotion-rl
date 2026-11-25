@@ -788,3 +788,203 @@ Expected result of a run with (1): a cap that settles where the band error stays
   - a 4-seed stress test.
 
   Decision gates stay at 2000.
+
+### 11.13 Falls on obstacles at speed: evidence and plan (2026-11-25, proposed; nothing trained yet)
+
+#### 11.13a How the robot falls (36-seed stress test, `analysis/audit/deploy_speed_v7/confirm/*_s36.json`)
+
+| Mechanism | v7 5000 (18 falls) | v6 2000 (15 falls) | Signature |
+|---|---|---|---|
+| A. Front trip on an obstacle | 10 | 13 | Pitch reaches 70°. A front wheel (later the hip) is on an obstacle with its top at 5–10 cm, within 0.1 s before the fall. The command was 4.5–5 m/s, but speed had already dropped to 1–2 m/s. There were 1–9 impacts in the 2 s before. |
+| B. Roll over an obstacle under a rear wheel | 2 | 0 | Roll reaches 70°; an RL/RR wheel was on an obstacle 0.01–0.09 s before. |
+| C. Roll after a push, no obstacle nearby | 6 | 2 | Roll reaches 70°, 0.25–1.4 s after a 250 N push, at 1.4–3.6 m/s, often while turning. |
+
+Physics of A: the obstacle tops (5–10 cm) are about the wheel radius (8.6 cm). A wheel can't roll up a step that high, so a wheel strike at speed acts like hitting a wall, and the body pitches forward over that wheel. The actor is blind (proprioception only), so it can react only after contact. At 5 m/s the rear wheels reach the same obstacle ~0.1 s (5 policy steps) after the front wheels.
+
+#### 11.13b Why training doesn't teach this: three gaps between training and Terrain.py
+
+1. **Exposure.**
+   - Terrain.py streams obstacles ahead of the robot forever. At a 5 m/s command that is about 76 obstacle contacts per minute (70 s runs, 125–224 m driven).
+   - Training uses static 8 × 8 m tiles: a 10 × 3 grid, 80 × 24 m, half of it boxes, with a 25 m flat border.
+   - A 5 m/s episode covers ~100 m in 20 s, so after the first 1–2 s it is mostly on other tiles or on the flat border.
+   - Training falls are rare (`fell_over` ≈ 0.04–0.09 per logging window).
+
+   Estimate, not yet measured: most high-speed training time is spent off the obstacle tiles.
+2. **Friction.**
+   - Terrain.py (γ = 1) re-samples each wheel's friction every 2.5–4 s, in 0.15–1.25 with split μ across wheels.
+   - Training samples 0.3–1.6 once per episode.
+
+   Mechanism C (roll after a push at speed) is the case where one side slides.
+3. **Obstacle height.** Box heights are scaled by terrain level. The mean level is ~6, so most boxes are ≤ 8 cm; Terrain.py has up to ~10 cm.
+
+#### 11.13c Plan, one step at a time
+
+0. **Measure the exposure** (no training, ~15 min). Instrument a play rollout of the training env and log obstacle contacts per minute, binned by commanded speed and by on-tile vs border. The rest of the plan depends on this number. If high-speed envs already see ~70 contacts per minute, gap 1 is wrong and I come back to you.
+1. **An obstacle field that matches Terrain.py at speed** (the main change, targets A and B).
+   - Grid large enough that a 5 m/s episode stays inside it.
+   - Boxes on most tiles, heights up to 12 cm reaching the top rows.
+   - Target exposure: ≥ 60 contacts per minute at ≥ 4 m/s.
+   - The obstacles and rewards are unchanged; only how often the policy meets them at speed changes.
+
+   Source: legged_gym and the wheeled ANYmal (2405.01792) learn obstacle negotiation purely from exposure under a terrain curriculum, with no obstacle reward. It failed here only because exposure collapses at speed.
+2. **Per-wheel friction re-sampled every 2.5–4 s, 0.15–1.6** (interval event, targets C). This is plain domain randomization to cover the evaluation distribution.
+3. **Training forward cap fixed at 5.5 m/s = the deployed clamp.** No speed curriculum, so the cap can't ratchet and confound the result.
+4. **Warm start from the submitted v7 5000.** 4000 iterations (~1.75 h), gated every 500 iterations by the existing gate: audit, speed sweep, 4-seed stress. A 36-seed stress test confirms the best checkpoint.
+
+Success criteria against v7 5000:
+- long fast runs ≤ 4/36 falls (was 10/36);
+- total ≤ 9/144 (was 18/144; Fisher test);
+- audit ≥ 274 checks;
+- deployed top speed ≥ 5.0 m/s;
+- no posture change: stance height and hips stay where they are.
+
+Expected result, stated plainly: fewer A and C falls at 4.5–5 m/s, but not zero. A blind policy can't avoid a wheel-radius-high obstacle; it can only learn to absorb the strike (front leg folds back under the impact, rear legs brace) instead of pitching over.
+
+### 11.14 The user's idea: legs as an active suspension to keep the CG steady (2026-11-25, analysis only)
+
+**Idea (user).** Around obstacles the CG swings wildly, which also trips the slow-down. If the legs worked as a suspension, absorbing each impact without much change in speed or CG height, the body would stay steady and speed could be pushed higher.
+
+#### 11.14a Measured (v7 5000 clamp 5.5, 8 traced long fast runs, 151 obstacle contacts; `analysis/audit/suspension/impact_response.py`)
+
+| | No obstacle (1 s windows) | Within 1 s after a contact |
+|---|---|---|
+| Body height swing, speed ≤ 3.5 m/s | 2.1 cm | 5.3 cm |
+| Body height swing, speed > 3.5 m/s | 2.1 cm | 4.7 cm |
+| Peak roll/pitch rate, ≤ 3.5 m/s | 0.93 rad/s | 1.52 rad/s |
+| Peak roll/pitch rate, > 3.5 m/s | 1.19 rad/s | 1.65 rad/s |
+| Calf motion, ≤ 3.5 m/s | 0.09 rad | 0.41 rad |
+| Calf motion, > 3.5 m/s | 0.55 rad | 0.64 rad |
+
+- **The user's observation is right.** A contact raises the body's height swing about 2.5× and its attitude rate about 40–60 %.
+  - 83 of 151 contacts push the attitude rate above 1.5 rad/s, so they trip the governor and cost speed.
+  - The robot spends 56 % of the time within 0.5 s after a contact.
+- **The legs already act as a partial suspension at rolling speed.** At ≤ 3.5 m/s the calves give 0.41 rad on impact, versus 0.09 rad on flat ground. But that doesn't keep the body steady.
+- **Above 3.5 m/s the legs are the engine.** The calves move 0.55 rad even with no obstacle (the stroking gait), and at 5 m/s leg joints are above 75 % of their no-load speed 93–100 % of the time (11.12a). There is little spare leg motion left for suspension at top speed.
+
+#### 11.14b Reasoning
+
+- **Physically favourable.**
+  - Per corner, the mass below the knee (calf + wheel) is 1.3 kg, against ~28 kg of body with the 10 kg payload: about 1:20. A typical car is about 1:10.
+  - A compliant leg passes only a small share of a wheel strike to the body.
+  - The legs are already springs: PD stiffness 40 N·m/rad with damping only 1 N·m·s/rad, a lightly damped spring. The missing part is the **damping and the setpoint motion**, which only the policy can supply. That is the active-suspension / "sky-hook" damper idea from vehicle dynamics (Karnopp et al., 1974): damp the body's motion against an inertial reference, not against the road.
+- **What "stable CG" must mean.** Every fall is a rotation: pitch or roll reaches 70°. None is a height drop by itself. So the target is **body attitude (pitch/roll rate) together with height**, not height alone. The horizontal CG position is already rewarded (`cg_circle`, `cg_rate`).
+- **Limits.**
+  1. The tallest obstacles (8–10 cm) are about the wheel radius (8.6 cm). Such a strike is mostly *horizontal*, so a vertical-only suspension can't absorb it; the leg must yield backward and up (hip/knee).
+  2. The policy is blind and runs at 50 Hz, so it reacts 1–2 ticks after contact: 0.1–0.2 m of travel at 5 m/s. The passive spring takes the first milliseconds.
+  3. At ≥ 4.5 m/s, suspension motion competes with propulsion for the same joints.
+- **Expected benefit.** Smaller attitude peaks at impacts mean:
+  - fewer governor triggers, so speed is kept through obstacles;
+  - less carried-over motion when the next contact arrives, so fewer type A and C falls (11.13a).
+
+  This helps most up to ~4–4.5 m/s. By itself it cannot raise the actuator-limited top speed (~5.5 m/s).
+- **How not to do it.** A hand-written suspension wrapper in the exported policy that edits leg targets after the actor would feed actions back into the actor's `last_action` input that it never saw in training. That is out of distribution, and unlike the governor it changes the action, not just the command. Rejected.
+
+#### 11.14c How to implement it (learned)
+
+1. **Prerequisite: exposure (11.13c step 1).** A reward can only shape the response to impacts the policy actually meets at speed.
+2. **Ride-quality term, sky-hook style.**
+   - Penalise squared body roll/pitch rate and vertical velocity relative to the ground under the robot.
+   - Today `ang_vel_xy_l2` is −0.05, which is negligible, and `nose_down_rate` (−0.4) covers pitch-down only.
+   - Proposed: a roll/pitch-rate penalty with its weight set so it is ~10–15 % of the tracking reward in impact windows (to be calibrated from the logs, not guessed).
+   - Keep the base-height ±5 cm deadband: that 5 cm is the suspension travel.
+   - Joint-pose penalties are already masked during stumble windows, so the legs are free to fold.
+3. **No reward on leg motion itself.** It would invite flailing; the body-side objective is enough.
+4. **Measure with the same tool.** Targets for impact windows:
+   - median height swing ≤ 3.5 cm (from 5.0);
+   - median peak attitude rate < 1.5 rad/s (from ~1.6), so the governor fires on far fewer than 83/151 contacts.
+
+   Then the 36-seed falls, the audit, and the speed sweep.
+
+**Order:** run 1 = exposure + friction (11.13c), measured with this tool. Run 2 = the ride term, warm-started from run 1's best, if impact peaks are still high. One change per run, so each effect can be attributed.
+
+#### 11.14d Ride-term gating and calibration (measured before run B)
+
+- **Ungated, the term mostly penalised exploration noise.**
+  - Deterministic v7 5000 in the run-B env: −1.5 × mean excess = 3 % of the forward reward.
+  - Training smoke run (stochastic leg actions): the term equalled the forward-tracking reward.
+- **`stumble_reflex` windows are too rare to gate on.** They need 3 frames of horizontal > 2× vertical force and were open only 1.9 % of steps. At speed a strike lasts 1–2 frames. The reflex reward itself logged 0.0000.
+- **Gate used instead: edge strike** (`dt.edge_strike`, new sensor `wheels_edge_contact`, `reduce=maxforce` with normals). A wheel's strongest terrain contact pushes > 30 N along a normal tilted > 45° from vertical. That marks a box edge, not traction, whose normal stays vertical.
+  - Gate open fraction with v7 5000: flat tiles 2.7 %, rough heightfield 26.6 % (steep 10 cm bumps), box tiles 40.9 %. It discriminates.
+  - The window is held 0.6 s, the measured settling time.
+- **Weight**, calibrated at run-B launch on run A's selected checkpoint (`calibrate_ride.py`): weight = −0.12 × gate fraction × forward reward / gated excess, clipped to [−3, −0.2].
+  - So inside impact windows the term costs ~12 % of the forward reward.
+  - On v7 5000 this gives −3.0.
+  - In a training smoke run at −3.0 the gated term was 19 % of the forward reward (stochastic actions), no longer dominant.
+
+### 11.15 Runs A and B (launched 2026-11-25 13:38, user-approved)
+
+**Exposure check before launch** (`analysis/audit/suspension/exposure.py`, v7 5000 policy, 512 envs, 20 s; commands ≥ 4.5 m/s):
+
+| | on obstacle tiles | other tiles | flat border |
+|---|---|---|---|
+| Speed3 env (v7's training) | 21.5 % | 29.7 % | 48.7 % |
+| Run A env | **71.6 %** | 27.0 % | **1.3 %** |
+
+**Run A** — `xTerra-Mjlab-Velocity-Dhav1w-Deploy-ObstacleFast`:
+- 100 × 60 m grid, 4 of 6 columns boxes (same density and 2.5–12 cm heights), off-grid time-out reset;
+- per-wheel friction 0.15–1.6 re-sampled every 2.5–4 s (was once at startup, shared by all wheels);
+- command fixed at −1.5..5.5 m/s;
+- warm start v7 5000, 2501 iterations at 1.89 s/iteration (≈ 79 min).
+
+**Run B** — `…-Deploy-Ride`: run A + the gated ride term. Warm-started from run A's selected checkpoint, 2501 iterations.
+
+**Chain** (`outputs/diag/run_chain_v9.sh`, unit `xt-chain-v9`, reboot-safe):
+1. Run A with gates every 500 iterations.
+2. `select_best.py`: rank by 4-seed falls, then audit, excluding give-up or top speed < 5.0. The top 3 get a 12-seed stress test; fewest falls wins.
+3. Calibrate the ride weight.
+4. Run B, then the same selection.
+5. 36-seed stress on both winners, comparable with v7 5000's 18/144 and v6 2000's 15/144.
+
+Outputs: `analysis/audit/obstacle_v9/`, `analysis/audit/ride_v10/`.
+
+#### 11.15a Run A result (15:22)
+
+- Training curves were flat from ~iteration 300. The 12-seed selection picked **iteration 500** (1/48; iterations 1000 and 1500: 6/48 and 5/48).
+- **36 seeds: 10/144 falls**, against 18/144 for v7 5000 (p = 0.16) and 15/144 for v6 2000.
+  - Paired on identical seeds: v7 fell and A survived 16 times; the reverse 8 times.
+- **By mechanism** (11.13a):
+
+  | Mechanism | v7 5000 | Run A (iteration 500) | Reading |
+  |---|---|---|---|
+  | C, push-roll | 6 | **0** | p = 0.03. The per-wheel friction change worked. |
+  | A, front trips | 10 | 9 | Unchanged. Exposure alone did not teach the robot to absorb a wheel-radius strike. |
+  | B, rear rolls | 2 | 1 | |
+
+  The remaining trips are exactly what run B's ride term targets.
+- Deployed top speed 5.37 m/s (v7 5000: 5.15). Audit 278/307 on the clamped export.
+- Run B launched 15:13 from iteration 500, calibrated ride weight −2.46: gate open 35 % of steps (flat 3.9 %, rough 30 %, boxes 42 %).
+
+#### 11.15b Run B result and the impact response (19:35)
+
+- **Interruption.** The PC rebooted at 16:06. The chain resumed run B from checkpoint 1600 and it finished.
+  - The reboot cleared `/tmp/claude-1000`, so the stress test's lock file failed: gates 1500–2500, B's selection and B's 36-seed run all failed.
+  - Fixed: `terrain_stress.py` now creates the directory and imports `os` at module level. Re-run at 19:08–19:32.
+  - Separately, one audit scenario at gate 2500 read `scene_flat.xml` while another worker was rewriting it (a pre-existing race); that is why it shows 261/284.
+- **Selection:** iteration 500 (12 seeds: 2/48; 2500: 3/48; 1500: 4/48).
+- **36 seeds**, same seeds for all:
+
+  | | v6 2000 | v7 5000 | A 500 | **B 500** |
+  |---|---|---|---|---|
+  | Falls / 144 | 15 | 18 | 10 | **9** |
+  | Trips | 5 | 8 | 9 | **6** |
+  | Push rolls | 4 | 7 | 0 | 2 |
+  | Rear rolls | 6 | 3 | 1 | 1 |
+  | Flat top speed (m/s) | 5.10 | 5.15 | 5.37 | 5.23 |
+  | Audit (clamped export) | — | — | 278 | 276 |
+
+  - B vs A: p = 1.0 (9 vs 8 discordant seeds).
+  - B vs v7: p = 0.10 (14 vs 5 discordant seeds).
+- **Impact response** (8 traced long fast runs each; `impact_response.py`):
+
+  | | v7 5000 | A 500 | **B 500** |
+  |---|---|---|---|
+  | Peak roll/pitch rate after an impact at > 3.5 m/s (median / p90) | 1.65 / 2.90 | 1.84 / 2.29 | **1.20 / 1.72** |
+  | Impacts tripping the governor (> 1.5 rad/s) | 55 % | 52 % | **19 %** |
+  | Time above 1.5 rad/s | 3.8 % | 2.6 % | **0.6 %** |
+  | Peak rate with no obstacle | 1.19 | 1.17 | **0.75** |
+  | Body height swing after an impact | 4.7 cm | 5.7 cm | 6.7 cm |
+  | Mean / median speed through the course | 3.33 / 3.13 | 3.35 / 3.22 | **3.65 / 3.85** |
+
+- **Reading.** The ride term did what the user's suspension idea predicted. The body's attitude is much steadier at impacts, and the policy lets the body ride up and down within the ±5 cm height deadband instead of rotating. That is a suspension trading attitude for travel. The governor fires on 19 % of impacts instead of 52–55 %, so the robot keeps ~0.3 m/s more mean speed (+0.6 m/s median) through the obstacle course.
+- Falls are at A's level (9 vs 10; trips 6 vs 9), not yet lower than A in a statistically clear way. The overall gain over v7 5000 (18 → 9) is borderline (p = 0.10).
+- **Best model now: B 500** (`analysis/audit/ride_v10/500/export/final.pt`).

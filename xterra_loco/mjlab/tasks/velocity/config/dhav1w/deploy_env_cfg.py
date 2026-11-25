@@ -488,3 +488,89 @@ def dhav1w_deploy_speed4_env_cfg(play: bool = False) -> ManagerBasedRlEnvCfg:
             {"x_band_demote_err": BAND_DEMOTE_ERR, "x_band_min_windows": BAND_MIN_WINDOWS,
              "x_band_floor": BAND_FLOOR_X})
     return cfg
+
+
+# --------------------------------------------------------------------------- #
+# Run A: obstacle exposure at speed (DEPLOYABILITY_RESEARCH.md 11.13).
+# --------------------------------------------------------------------------- #
+FAST_CMD_MAX_X = 5.5                 # = the deployed clamp; fixed, no speed curriculum (11.13c step 3)
+WHEEL_MU_RANGE = (0.15, 1.6)         # Terrain.py gamma 1: per-wheel 0.15-1.25, plus the 1.6 yaw test
+WHEEL_MU_INTERVAL_S = (2.5, 4.0)     # Terrain.py re-samples every 2.5-4 s
+_BOX_COLS = ("boxes_a", "boxes_b", "boxes_c", "boxes_d")
+
+_FAST_OBSTACLE_TERRAIN = TerrainGeneratorCfg(
+    seed=42,
+    size=(10.0, 10.0),
+    border_width=10.0,
+    num_rows=10,
+    num_cols=6,
+    curriculum=True,
+    difficulty_range=(0.0, 1.0),
+    sub_terrains={
+        "flat": BoxFlatTerrainCfg(proportion=0.1),
+        "random_rough": HfRandomUniformTerrainCfg(
+            proportion=0.2, noise_range=(0.005, 0.10), noise_step=0.005,
+            downsampled_scale=0.2, horizontal_scale=0.2),
+        # Same sharp-edged boxes as the obstacle stage at the same density (40 per 64 m^2 -> 60 per 100 m^2),
+        # four columns so ~70 % of the grid is obstacles (curriculum mode: one column per sub-terrain).
+        **{k: BoxRandomSpreadTerrainCfg(
+            proportion=0.7 / len(_BOX_COLS), num_boxes=60, box_width_range=(0.15, 1.5), box_length_range=(0.15, 2.5),
+            box_height_range=(0.025, 0.12), box_yaw_range=(0.0, 360.0), platform_width=1.5) for k in _BOX_COLS},
+    },
+)
+
+
+def dhav1w_deploy_obstacle_fast_env_cfg(play: bool = False) -> ManagerBasedRlEnvCfg:
+    """``xTerra-Mjlab-Velocity-Dhav1w-Deploy-ObstacleFast`` (run A): Speed3 (turn lane, lat-acc envelope,
+    progress reward) with
+    * 100 x 60 m grid, ~70 % box-obstacle columns, and an off-grid time-out reset, so envs commanded
+      >= 4.5 m/s drive on obstacles instead of the flat border (v7: 21 % on obstacles, 49 % on the border);
+    * per-wheel friction 0.15-1.6 re-sampled every 2.5-4 s (was once at startup, shared by all wheels);
+    * forward command fixed at -1.5..5.5 m/s from the start (= the deployed clamp, no ratchet)."""
+    cfg = dhav1w_deploy_speed3_env_cfg(play=play)
+    gen = copy.deepcopy(_FAST_OBSTACLE_TERRAIN)
+    if play:
+        gen.num_rows, gen.border_width = 5, 10.0
+    cfg.scene.terrain.terrain_generator = gen
+    cfg.scene.terrain.max_init_terrain_level = gen.num_rows - 1 if play else 0
+    mx = {"lin_vel_x": (-1.5, FAST_CMD_MAX_X), "lin_vel_y": CMD_MAX["lin_vel_y"], "ang_vel_z": CMD_MAX["ang_vel_z"]}
+    if "command_levels" in cfg.curriculum:
+        cfg.curriculum["command_levels"].params["maxima"] = dict(mx)
+    if not play:
+        for a, v in mx.items():
+            setattr(cfg.commands["twist"].ranges, a, v)
+        cfg.terminations["off_grid"] = TerminationTermCfg(func=dt.off_terrain_grid, params={"margin": 0.5}, time_out=True)
+        fr = cfg.events.pop("foot_friction")
+        cfg.events["wheel_friction"] = EventTermCfg(
+            func=fr.func, mode="interval", interval_range_s=WHEEL_MU_INTERVAL_S,
+            params={**fr.params, "ranges": WHEEL_MU_RANGE, "shared_random": False})
+    return cfg
+
+
+# --------------------------------------------------------------------------- #
+# Run B: legs as an active suspension, ride-quality term (DEPLOYABILITY_RESEARCH.md 11.14).
+# --------------------------------------------------------------------------- #
+RIDE_DEADBAND = 0.8    # rad/s: impact peaks 1.5-1.65, stroking-gait peaks 0.9-1.2 (measured, 11.14a)
+# -2.462 = the value calibrated for the submitted run-B model (v10, iteration 500) in the run-B env with run A's
+# best policy (analysis/audit/suspension/calibrate_ride.py: 12 % of the forward reward inside impact windows).
+# XT_RIDE_WEIGHT overrides it for a fresh calibration.
+RIDE_WEIGHT = float(__import__("os").environ.get("XT_RIDE_WEIGHT", "-2.462"))
+
+
+def dhav1w_deploy_ride_env_cfg(play: bool = False) -> ManagerBasedRlEnvCfg:
+    """``xTerra-Mjlab-Velocity-Dhav1w-Deploy-Ride`` (run B): run A plus the roll/pitch-rate excess penalty.
+    Height already has a +-5 cm deadband (the suspension travel); leg-pose penalties are masked in stumble
+    windows, so the legs are free to fold; no reward is placed on leg motion itself."""
+    cfg = dhav1w_deploy_obstacle_fast_env_cfg(play=play)
+    # Edge-strike detector for the gate: strongest wheel contact, its normal in the world frame.
+    cfg.scene.sensors = (cfg.scene.sensors or ()) + (ContactSensorCfg(
+        name="wheels_edge_contact",
+        primary=ContactMatch(mode="geom", pattern=tuple(f"{l}_wheel_collision" for l in ("FL", "FR", "RL", "RR")), entity="robot"),
+        secondary=ContactMatch(mode="body", pattern="terrain"),
+        fields=("found", "force", "normal"), reduce="maxforce", num_slots=1),)
+    cfg.rewards["ride_attitude_rate"] = RewardTermCfg(
+        func=dt.attitude_rate_excess_gated, weight=RIDE_WEIGHT,
+        params={"deadband": RIDE_DEADBAND, "hold_s": 0.6, "sensor_name": "wheels_edge_contact",
+                "force_min": 30.0, "tilt_deg": 45.0})
+    assert list(cfg.rewards)[0] == "stumble_reflex", "the ride gate reads this step's stumble windows"
+    return cfg

@@ -15,6 +15,8 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
+import math
+
 import torch
 
 from mjlab.managers.scene_entity_config import SceneEntityCfg
@@ -758,3 +760,78 @@ class stroke_headroom:
         omega = a.data.joint_vel[:, self._wheel_j]
         vx = env.command_manager.get_command(command_name)[:, 0]
         return stroke_headroom_value(a.data.root_link_lin_vel_b[:, 0], omega, grounded, vx, radius, v_wheel_target, sigma, v0)
+
+
+# --------------------------------------------------------------------------- #
+# Obstacle exposure at speed and ride quality (DEPLOYABILITY_RESEARCH.md 11.13-11.14).
+# --------------------------------------------------------------------------- #
+def terrain_grid_bounds(env: "ManagerBasedRlEnv") -> torch.Tensor:
+    """(x_min, x_max, y_min, y_max) of the generated sub-terrain grid (border excluded), cached."""
+    b = getattr(env, "_xt_grid_bounds", None)
+    if b is None:
+        terrain = env.scene.terrain
+        gen = terrain.cfg.terrain_generator
+        org = terrain.terrain_origins  # (rows, cols, 3) tile spawn origins = tile centres
+        sx, sy = gen.size
+        b = torch.stack([org[..., 0].min() - sx / 2, org[..., 0].max() + sx / 2,
+                         org[..., 1].min() - sy / 2, org[..., 1].max() + sy / 2]).to(env.device)
+        env._xt_grid_bounds = b
+    return b
+
+
+def off_terrain_grid(env: "ManagerBasedRlEnv", margin: float = 0.5, asset_cfg: SceneEntityCfg = _ROBOT) -> torch.Tensor:
+    """True once the base has left the sub-terrain grid onto the flat border (time-out, not a failure).
+    v7 envs commanded >= 4.5 m/s spent 49 % of their time on the flat border (11.13c step 0); resetting
+    them onto a tile keeps high-speed training on obstacles, as Terrain.py's obstacle streaming does."""
+    b = terrain_grid_bounds(env)
+    p = env.scene[asset_cfg.name].data.root_link_pos_w
+    return (p[:, 0] < b[0] - margin) | (p[:, 0] > b[1] + margin) | (p[:, 1] < b[2] - margin) | (p[:, 1] > b[3] + margin)
+
+
+def attitude_rate_excess(env: "ManagerBasedRlEnv", deadband: float = 0.8, asset_cfg: SceneEntityCfg = _ROBOT) -> torch.Tensor:
+    """Ride-quality ('sky-hook') term: sum over roll and pitch of relu(|rate| - deadband)^2, body frame.
+    Measured on v7 5000 (11.14): with a 0.8 rad/s deadband the term is 13x larger in the 0.5 s after an
+    obstacle contact than far from obstacles, so it targets impact shake, not the stroking gait."""
+    w = env.scene[asset_cfg.name].data.root_link_ang_vel_b[:, :2]
+    return torch.sum(torch.clamp(w.abs() - deadband, min=0.0) ** 2, dim=1)
+
+
+def edge_strike(env: "ManagerBasedRlEnv", sensor_name: str, force_min: float = 30.0, tilt_deg: float = 45.0) -> torch.Tensor:
+    """[B, 4] a wheel's strongest terrain contact pushes > force_min N along a normal tilted more than
+    tilt_deg from vertical: a box edge, not rolling ground (whose normal is near-vertical whatever the
+    traction). Sim truth for rewards only; the actor never sees it."""
+    d = env.scene[sensor_name].data
+    fn = d.force[..., 0]                      # contact frame: x = normal component
+    nz = d.normal[..., 2].abs()
+    return (d.found > 0) & (fn > force_min) & (nz < math.cos(math.radians(tilt_deg)))
+
+
+class attitude_rate_excess_gated:
+    """``attitude_rate_excess`` only within ``hold_s`` after any wheel's stumble (horizontal impact)
+    detected by ``stumble_reflex`` (``env._xt_stumble_active``; that term must come first in the reward
+    dict). Ungated, the term mostly charged exploration noise: in the run-B smoke run (stochastic leg
+    actions) it equalled the forward-tracking reward, against 3 % for the deterministic policy (11.14d).
+    0.6 s covers the measured post-impact settling (median 0.48-0.78 s)."""
+
+    def __init__(self, cfg, env: "ManagerBasedRlEnv"):
+        self._timer = torch.zeros(env.num_envs, device=env.device)
+        self._dt = env.step_dt
+        env._xt_ride_gate = torch.zeros(env.num_envs, dtype=torch.bool, device=env.device)
+
+    def reset(self, env_ids=None):
+        if env_ids is None:
+            self._timer[:] = 0.0
+        else:
+            self._timer[env_ids] = 0.0
+
+    def __call__(self, env, deadband: float = 0.8, hold_s: float = 0.6, sensor_name: str | None = None,
+                 force_min: float = 30.0, tilt_deg: float = 45.0, asset_cfg: SceneEntityCfg = _ROBOT):
+        if sensor_name is not None:
+            hit = edge_strike(env, sensor_name, force_min, tilt_deg).any(dim=1)
+        else:  # stumble_reflex windows (3 frames of horizontal > 2x vertical): opened only 1.9 % of steps
+            hit = getattr(env, "_xt_stumble_active", None)
+            hit = hit.any(dim=1) if hit is not None else torch.zeros_like(self._timer, dtype=torch.bool)
+        self._timer = torch.where(hit, torch.full_like(self._timer, hold_s), (self._timer - self._dt).clamp_min(0.0))
+        gate = self._timer > 0.0
+        env._xt_ride_gate = gate
+        return attitude_rate_excess(env, deadband, asset_cfg) * gate.float()

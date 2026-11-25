@@ -29,6 +29,8 @@ from .deploy_env_cfg import (
     dhav1w_deploy_speed2_env_cfg,
     dhav1w_deploy_speed3_env_cfg,
     dhav1w_deploy_speed4_env_cfg,
+    dhav1w_deploy_obstacle_fast_env_cfg,
+    dhav1w_deploy_ride_env_cfg,
     dhav1w_deploy_step_env_cfg,
 )
 
@@ -90,6 +92,24 @@ register_mjlab_task(
     task_id="xTerra-Mjlab-Velocity-Dhav1w-Deploy-Speed4",
     env_cfg=dhav1w_deploy_speed4_env_cfg(),
     play_env_cfg=dhav1w_deploy_speed4_env_cfg(play=True),
+    rl_cfg=dhav1w_phase1_ppo_runner_cfg(),
+    runner_cls=Dhav1wSymmetryRunner,
+)
+
+# Run A (section 11.13): obstacle exposure at speed + per-wheel friction changes, cap 5.5.
+register_mjlab_task(
+    task_id="xTerra-Mjlab-Velocity-Dhav1w-Deploy-ObstacleFast",
+    env_cfg=dhav1w_deploy_obstacle_fast_env_cfg(),
+    play_env_cfg=dhav1w_deploy_obstacle_fast_env_cfg(play=True),
+    rl_cfg=dhav1w_phase1_ppo_runner_cfg(),
+    runner_cls=Dhav1wSymmetryRunner,
+)
+
+# Run B (section 11.14): run A + ride-quality (roll/pitch-rate excess) term.
+register_mjlab_task(
+    task_id="xTerra-Mjlab-Velocity-Dhav1w-Deploy-Ride",
+    env_cfg=dhav1w_deploy_ride_env_cfg(),
+    play_env_cfg=dhav1w_deploy_ride_env_cfg(play=True),
     rl_cfg=dhav1w_phase1_ppo_runner_cfg(),
     runner_cls=Dhav1wSymmetryRunner,
 )
