@@ -988,3 +988,61 @@ Outputs: `analysis/audit/obstacle_v9/`, `analysis/audit/ride_v10/`.
 - **Reading.** The ride term did what the user's suspension idea predicted. The body's attitude is much steadier at impacts, and the policy lets the body ride up and down within the ±5 cm height deadband instead of rotating. That is a suspension trading attitude for travel. The governor fires on 19 % of impacts instead of 52–55 %, so the robot keeps ~0.3 m/s more mean speed (+0.6 m/s median) through the obstacle course.
 - Falls are at A's level (9 vs 10; trips 6 vs 9), not yet lower than A in a statistically clear way. The overall gain over v7 5000 (18 → 9) is borderline (p = 0.10).
 - **Best model now: B 500** (`analysis/audit/ride_v10/500/export/final.pt`).
+
+### 11.16 Smoothness, power, CG height and low-speed trips: analysis of the submitted B 500 (2026-11-25, proposal; nothing trained)
+
+**User priorities.** The organisers ask for the least power and the least jerky motion in every case. Also: the CG-height swings, and low-speed trips in unstable states that trigger frequent slow-downs.
+
+#### 11.16a Measurements (`analysis/audit/smoothness/jerk_source.py`, audit of the clamped export)
+
+1. **Steady wheel rolling (≤ 3 m/s forward) is already smooth.**
+   - Leg-target rate violations 0–4 %.
+   - Height std 0.10–0.19 cm, against the 1.8 cm limit.
+   - Leg power 3–8 W.
+2. **Jerk appears wherever the legs do the work:**
+   - sideways 0.5–1 m/s: 65–73 % violations;
+   - turning at 3 m/s: 88 %;
+   - turning in place: 27–36 %;
+   - leg-driven speed 4–5 m/s: 85–100 %.
+3. **It is not chatter.**
+   - Only 4–15 % of the step-to-step target change reverses sign on the next step.
+   - Only 1–6 % of the target power is above 8 Hz.
+   - The dominant frequency is 2.5–3.8 Hz everywhere: the stepping or stroking rhythm itself.
+
+   So action filters, Lipschitz-constrained policies (2410.11825) or CAPS temporal and spatial smoothness losses (Mysore et al., ICRA 2021) would remove at most that small share. They would also add lag to the impact reactions. Not chosen.
+4. **The knee is the bottleneck.**
+   - The calf motor's no-load speed is 9.5 rad/s, half the hip and thigh's 19 rad/s.
+   - Mean calf target rate as a share of the P3O limit (0.5 × no-load speed):
+
+     | Scenario | Calf rate / limit |
+     |---|---|
+     | Sideways | 91–140 % |
+     | Turning at 3 m/s | 104–122 % |
+     | 4–5 m/s | 136–222 % |
+
+   - The hip and thigh stay well inside their limits.
+   - Commanding the knee faster than its motor can follow saturates the PD loop: torque spikes, wasted power, jerk.
+5. **Power has no real weight in training.** `joint_power` earns −0.004 per second, about 0.1 % of the forward reward. `action_rate_l2` (−0.8 per second) is dominated by exploration noise.
+6. **CG height.** Steady driving is fine. After an obstacle impact the body swings 6.7 cm (v7: 4.7 cm). The ride term damped pitch and roll, and the policy moved the disturbance into heave.
+7. **The leg-lift reflex never fired.** `stumble_reflex` (weight +2.0) earned 0.001–0.002 per second in v7 and v10. Its detector (3 frames of horizontal force > 2× vertical) almost never triggers (11.14d).
+8. **The remaining "high-speed" trips are not high-speed impacts.**
+   - In all 7 of B's obstacle falls the speed *at the fall* was 1.2–2.5 m/s, with 4–10 impacts in the previous 2 s (one at 1.45 m/s had none logged in that window).
+   - The front wheel was against a 7–9.7 cm obstacle (≈ the 8.6 cm wheel radius) while the command was still 4.5–5.5 m/s.
+   - So it is a low-speed trip in a disturbed state: the rear wheels keep driving into a blocked front wheel and the body pitches over it.
+   - A single wheel-radius strike at 5 m/s is indeed beyond a blind policy's reaction. These are not that.
+
+#### 11.16b Proposed changes (warm start from B 500; every term is zero in the regime that already works)
+
+- **Run C — smoothness, power, heave:**
+  1. **Joint-specific rate hinge** on leg targets: Σ relu(|Δtarget|/dt − 0.5 × v_nl,joint)² with per-joint v_nl (calf 9.52, hip/thigh 19.03). It is the audit's P3O constraint as a soft penalty: zero below the limit, so rolling is untouched, and it pushes knee work onto the thigh, which has 2× headroom. Same form for joint acceleration.
+  2. **Leg mechanical power penalty** Σ relu(τ·q̇) over leg joints, calibrated to ~5 % of the forward reward. Wheels are excluded: they are the efficient propulsion path.
+  3. **Heave added to the gated ride term:** relu(|v_z| − 0.15 m/s)² in the same impact window, to stop the attitude-for-heave trade.
+- **Run D — trips:** re-trigger `stumble_reflex` with the validated edge-strike detector, so lifting a blocked front leg pays at 1–2.5 m/s. At 1.5 m/s a 0.1 s lift covers 15 cm of travel, which is feasible.
+
+**Acceptance for each run** (12-seed run-off, then 36 seeds, against B 500):
+- falls ≤ B;
+- impact governor trips ≤ B;
+- flat top speed ≥ 5.0 m/s;
+- smoothness and power improved in the audit.
+
+**Known tension.** At 4–5 m/s the knee strokes run 1.4–2.2× the limit. Full compliance there may cost top speed unless the policy moves propulsion to the thigh. The hinge is soft, the 5.0 m/s floor is enforced at selection, and the trade-off will be measured, not assumed.
