@@ -4,7 +4,7 @@ A walk through every piece of code in the clean baseline (`cg_implementation`, c
 trains exactly like the organisers' starter. It is the same task with the same settings, reorganised so each thing
 lives in one place.
 
-Read `README.md` for the challenge rules and the submission contract, and `xTerra Robotics.pdf` for the problem
+Read `README.md` for the challenge rules and the submission contract, and `xTerra Robotics .pdf` for the problem
 statement. This guide covers the code.
 
 ---
