@@ -7,7 +7,7 @@ Two CLI modes:
 the same command shape drives either backend::
 
     python scripts/mjlab/train.py \
-        --task xTerra-Mjlab-Velocity-HighSpeed-Dhav1w-Phase1 \
+        --task xTerra-Mjlab-Velocity-HighSpeed-Dhav1w-OneShot \
         --sim_dt 0.01 --decimation 2 --device cuda:3 --headless \
         --max_iterations 50000 --num_steps_per_env 24 --num_mini_batches 4 \
         --base_contact_termination true
@@ -34,6 +34,14 @@ import os
 import re
 import sys
 
+import torch
+
+# TF32 matrix maths on Ampere+ GPUs (RTX A4000): much faster matmuls for the PPO / predictor updates,
+# ~3 fewer significant digits in matmul products (2026-11-24, user-approved speed-up).
+torch.backends.cuda.matmul.allow_tf32 = True
+torch.backends.cudnn.allow_tf32 = True
+torch.set_float32_matmul_precision("high")
+
 # Log-root directory under ``logs/``. A legacy name (the HIM stack it was
 # chosen for is gone; training is stock PPO) kept so banked run dirs, the
 # launcher scripts and the README paths all keep resolving. See _launch.
@@ -58,7 +66,7 @@ def _build_parity_parser() -> argparse.ArgumentParser:
                              "IsaacLab scene default; the raw mjlab cfg default is 1).")
     parser.add_argument("--task", type=str, required=True,
                         help="mjlab task ID (e.g. "
-                             "xTerra-Mjlab-Velocity-HighSpeed-Dhav1w-Phase1).")
+                             "xTerra-Mjlab-Velocity-HighSpeed-Dhav1w-OneShot).")
     parser.add_argument("--agent", type=str, default="him_rsl_rl_cfg",
                         choices={"him_rsl_rl_cfg", "rsl_rl_cfg"},
                         help="Accepted for CLI parity; ignored — the mjlab registry "
