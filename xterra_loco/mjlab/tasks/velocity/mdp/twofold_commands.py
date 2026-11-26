@@ -181,6 +181,26 @@ class TwoFoldVelocityCommand(XTerraVelocityCommand):
             self.is_probe_env[ids] = False
             self.is_lowspeed_env[ids] = False
             self.is_atcap_env[ids] = False
+        # Turn-at-speed lane (user 2026-11-26): MuJoCo 5 m/s + 0.5 rad/s turned at 0.44-0.58 of the command in every
+        # check since 3,600, and the dash / skate turns above scaled with cap_yaw, held at 0.3 rad/s. Mid-episode too.
+        speed_turn = torch.zeros(n, dtype=torch.bool, device=dev)
+        st_frac = float(getattr(tf, "speed_turn_frac", 0.0))
+        if st_frac > 0.0 and cap_x > 1.0:
+            speed_turn = ~standing & ~dash & ~skate & ~turn & (torch.rand(n, device=dev) < st_frac)
+            if speed_turn.any():
+                k = int(speed_turn.sum())
+                v_lo = min(3.0, cap_x)
+                wlo, whi = tf.speed_turn_wz
+                sgn = torch.where(torch.rand(k, device=dev) < 0.5, -1.0, 1.0)
+                t = torch.zeros(k, 3, device=dev)
+                t[:, 0] = v_lo + (cap_x - v_lo) * torch.rand(k, device=dev)
+                t[:, 2] = sgn * (wlo + (whi - wlo) * torch.rand(k, device=dev))
+                tgt[speed_turn] = t
+                ids = env_ids[speed_turn]
+                self.is_probe_env[ids] = True
+                self.probe_axis[ids] = 0
+                self.is_lowspeed_env[ids] = False
+                self.is_atcap_env[ids] = False
         # Turns at speed (2026-11-25): the dash, full-stick and skate lanes were straight-only, so above 3.4 m/s the
         # policy only ever saw yaw 0 and stopped answering turns there (MuJoCo 5 m/s + 0.5 rad/s: 0.95 -> 0.27).
         # A share of them now carries a yaw target of 30-100 % of the yaw cap; the speed-dependent yaw cap
@@ -208,7 +228,7 @@ class TwoFoldVelocityCommand(XTerraVelocityCommand):
         self.accel_x[env_ids] = lo + (hi - lo) * torch.rand(n, device=dev)
         lo, hi = tf.accel_yaw_range
         self.accel_yaw[env_ids] = lo + (hi - lo) * torch.rand(n, device=dev)
-        self.is_leashed[env_ids] = ((torch.rand(n, device=dev) < tf.leash_frac) & ~dash) | skate
+        self.is_leashed[env_ids] = ((torch.rand(n, device=dev) < tf.leash_frac) & ~dash) | skate | speed_turn
 
         lo, hi = tf.yaw_delay_s
         delayed = (torch.rand(n, device=dev) < tf.delayed_yaw_frac) & (tgt[:, 2] != 0.0)

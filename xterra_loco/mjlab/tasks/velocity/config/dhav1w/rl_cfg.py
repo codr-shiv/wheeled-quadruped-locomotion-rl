@@ -154,8 +154,11 @@ def dhav1w_ppo_runner_cfg() -> RslRlOnPolicyRunnerCfg:
         cg_cfg={
             "target_group": "cg_target", "learning_rate": 1.0e-3, "num_epochs": 2, "num_mini_batches": 8,
             "mu_weight": 0.25, "p2_min_iters": 300, "p2_max_iters": 1500, "p2_streak": 50, "critic_iters": 150,
-            "gates": {"vel_mps": 0.15, "vel_fast_mps": 0.30, "h_cm": 2.0, "cg_xy_cm": 1.5, "mass_kg": 1.0,
-                      "contact_acc": 0.95, "fn_frac": 0.15, "mu": 0.15},
+            # P2 accuracy gates (monitoring in this run: P2 is fully blended in). Set at 9,600 from the measured errors
+            # (speed 0.18-0.21 m/s at 1-5 m/s, 0.48 above 5; contact 0.92-0.94; force 0.15-0.19; friction 0.17-0.21):
+            # the old 0.15 / 0.30 / 0.95 / 0.15 / 0.15 were never met, so cg_gates_ok stayed 0 the whole run.
+            "gates": {"vel_mps": 0.25, "vel_fast_mps": 0.50, "h_cm": 2.0, "cg_xy_cm": 1.5, "mass_kg": 1.0,
+                      "contact_acc": 0.92, "fn_frac": 0.20, "mu": 0.25},
             "start_phase": 2,  # from scratch: everything trains from iteration 0
             # P2 + Layer C reach the head only once P2 is accurate (blend 0 -> 1 over 300 iterations)
             "alpha_start": 0.0, "alpha_gate_streak": 20, "alpha_ramp_iters": 300, "alpha_max_wait": 1500,

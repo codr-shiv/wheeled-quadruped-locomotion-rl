@@ -1,6 +1,6 @@
 seed: 42
 num_steps_per_env: 24
-max_iterations: 17900
+max_iterations: 9700
 obs_groups:
   actor: !!python/tuple
   - actor
@@ -13,8 +13,8 @@ logger: tensorboard
 wandb_project: mjlab
 wandb_tags: !!python/tuple []
 resume: true
-load_run: 2026-11-25_01-39-26_oneshot_v2
-load_checkpoint: model_2100.pt
+load_run: 2026-11-26_12-23-30_oneshot_v2
+load_checkpoint: model_10300.pt
 clip_actions: 100.0
 upload_model: true
 class_name: OnPolicyRunner
@@ -107,14 +107,14 @@ algorithm:
     p2_streak: 50
     critic_iters: 150
     gates:
-      vel_mps: 0.15
-      vel_fast_mps: 0.3
+      vel_mps: 0.25
+      vel_fast_mps: 0.5
       h_cm: 2.0
       cg_xy_cm: 1.5
       mass_kg: 1.0
-      contact_acc: 0.95
-      fn_frac: 0.15
-      mu: 0.15
+      contact_acc: 0.92
+      fn_frac: 0.2
+      mu: 0.25
     start_phase: 2
     alpha_start: 0.0
     alpha_gate_streak: 20

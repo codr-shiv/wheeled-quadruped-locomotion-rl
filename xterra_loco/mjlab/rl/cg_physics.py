@@ -25,6 +25,7 @@ A10 CG height       moment balance h = -sum (x_i - x_cg) F_z,i / sum F_x,i (+ y)
 from __future__ import annotations
 
 import math
+from typing import Optional, Tuple
 
 import torch
 import torch.nn as nn
@@ -136,8 +137,22 @@ class PhysicsWrapper(nn.Module):
         self.frames = int(frames)
 
     # ---------------------------------------------------------------- per frame
+    @torch.jit.unused
+    def _numba_frame_features(
+            self, fr: torch.Tensor) -> Optional[Tuple[torch.Tensor, torch.Tensor, torch.Tensor, torch.Tensor]]:
+        from xterra_loco.mjlab.rl import _numba_layer_a
+
+        return _numba_layer_a.try_frame_features(self, fr)
+
     def frame_features(self, fr: torch.Tensor) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor, torch.Tensor]:
-        """fr (N, 60) one frame -> (features (N, 57), contact points c (N,4,3), forces F (N,4,3), up (N,3))."""
+        """fr (N, 60) one frame -> (features (N, 57), contact points c (N,4,3), forces F (N,4,3), up (N,3)).
+
+        With ``XT_NUMBA=1`` (training, no grad) one fused Numba kernel computes the same outputs
+        (``_numba_layer_a``); TorchScript (``final.pt``) always runs the torch code below."""
+        if not torch.jit.is_scripting():
+            fused = self._numba_frame_features(fr)
+            if fused is not None:
+                return fused
         N = fr.shape[0]
         gyro = fr[:, 3:6] / 0.25
         grav = fr[:, 6:9]

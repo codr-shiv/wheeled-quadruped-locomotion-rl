@@ -53,6 +53,8 @@ EXPORT_ARGS = ["--vx-min", "-2.0", "--vx-max", str(VX_MAX), "--vy-max", "0.5", "
 # policy trained to a lower cap for speeds it has never seen; it tips over and the old last-3-s mean read
 # 0, which pulled the cap ceiling down (v2 run 2, 2026-11-24).
 RAMP_AX = 0.5
+RAW_EXPORT_ARGS = ["--vx-min", "-2.0", "--vx-max", str(VX_MAX), "--vy-max", "2.0", "--wz-max", "2.0",
+                   "--ax", "100", "--ax-down", "100"]
 RAMP_EXPORT_ARGS = [x if x != "3.0" or EXPORT_ARGS[i - 1] != "--ax" else str(RAMP_AX)
                     for i, x in enumerate(EXPORT_ARGS)]
 STANCE_H = 0.44049
@@ -72,6 +74,12 @@ SCEN = {
     "turn_fast": dict(scene="flat", cmd=(5.0, 0.0, 0.5), dur=10.0, kg=0.0),
     "push_side": dict(scene="flat", cmd=(3.0, 0.0, 0.0), dur=8.0, kg=10.0, push=(250.0, 4.0)),
     "stand_push": dict(scene="flat", cmd=(0.0, 0.0, 0.0), dur=6.0, kg=10.0, push=(150.0, 3.0)),
+    # turning while moving (user 2026-11-26): 1 rad/s at 2 m/s, through the deploy shaper (counts as a fall check)
+    "turn_2ms_1rad": dict(scene="flat", cmd=(2.0, 0.0, 1.0), dur=10.0, kg=0.0),
+    # ``raw``: no command shaper (an instant step, sideways not clamped). Diagnostics only, never counted in falls
+    # or roll: the 10,100-12,100 branch drove backwards on these while every shaped check looked fine.
+    "raw_step_4": dict(scene="flat", cmd=(4.0, 0.0, 0.0), dur=8.0, kg=0.0, raw=True),
+    "raw_side_10": dict(scene="flat", cmd=(0.0, 1.0, 0.0), dur=8.0, kg=0.0, raw=True),
 }
 
 
@@ -111,6 +119,8 @@ def run_one(name: str, final: Path, dep: Path, out: Path) -> dict:
     s = SCEN[name]
     if s.get("ramp"):
         final, dep = final.parent.parent / "export_ramp" / final.name, dep.parent.parent / "export_ramp" / dep.name
+    elif s.get("raw"):
+        final, dep = final.parent.parent / "export_raw" / final.name, dep.parent.parent / "export_raw" / dep.name
     d = out / name
     argv = [PY, str(REPO / "scripts/sim2sim_mujoco_dhav1w.py"), "-m", str(scene_path(s["scene"])), "-p", str(final),
             "--deploy-cfg", str(dep), "--cmd-vel", *map(str, s["cmd"]), "--duration", str(s["dur"]),
@@ -199,6 +209,8 @@ def check(ckpt: Path, workers: int = 4) -> dict:
                    cwd=REPO, env=env, check=True, capture_output=True)
     subprocess.run([PY, str(REPO / "scripts/export_cg.py"), str(ckpt), "--out", str(out / "export_ramp"),
                     *RAMP_EXPORT_ARGS], cwd=REPO, env=env, check=True, capture_output=True)
+    subprocess.run([PY, str(REPO / "scripts/export_cg.py"), str(ckpt), "--out", str(out / "export_raw"),
+                    *RAW_EXPORT_ARGS], cwd=REPO, env=env, check=True, capture_output=True)
     final, dep = out / "export/final.pt", out / "export/deploy.yaml"
     for k in {v["scene"] for v in SCEN.values()}:
         scene_path(k)  # build once, before the workers race to write them
@@ -221,21 +233,29 @@ def check(ckpt: Path, workers: int = 4) -> dict:
         "cot_flat_10kg": g("flat_10kg", "cot"),
         "yaw_ratio_spot_2rad": g("turn_spot", "yaw_ratio"),
         "yaw_ratio_5ms_05rad": g("turn_fast", "yaw_ratio"),
-        "falls": sum(1 for k, r in res.items() if (r.get("fell") and not SCEN[k].get("ramp")) or "error" in r),
+        "yaw_ratio_2ms_1rad": g("turn_2ms_1rad", "yaw_ratio"),
+        "raw_step4_speed": g("raw_step_4", "speed"),
+        "raw_step4_fell": int(bool(res["raw_step_4"].get("fell", True))),
+        "raw_side10_vy_ratio": g("raw_side_10", "vy_ratio"),
+        "raw_side10_fell": int(bool(res["raw_side_10"].get("fell", True))),
+        "falls": sum(1 for k, r in res.items() if (r.get("fell") and not SCEN[k].get("ramp") and not SCEN[k].get("raw"))
+                    or ("error" in r and not SCEN[k].get("raw"))),
         "ramp_falls": sum(1 for k, r in res.items() if r.get("fell") and SCEN[k].get("ramp")),
         # the same without the kerb scenarios (provisional best until kerbs are trained, S3)
         "falls_no_kerbs": sum(1 for k, r in res.items() if SCEN[k]["scene"] != "kerbs"
+                              and not SCEN[k].get("raw")
                               and ((r.get("fell") and not SCEN[k].get("ramp")) or "error" in r)),
         "self_contact_frac_max_no_kerbs": max(float(r.get("self_contact_frac", 0.0)) for k, r in res.items()
-                                              if SCEN[k]["scene"] != "kerbs"),
+                                              if SCEN[k]["scene"] != "kerbs" and not SCEN[k].get("raw")),
         "push_survived": int(not res["push_side"].get("fell", True)),
         "stand_push_survived": int(not res["stand_push"].get("fell", True)),
-        "self_contact_frac_max": max(float(r.get("self_contact_frac", 0.0)) for r in res.values()),
-        "roll_max_deg": max(float(r.get("roll_max_deg", 0.0)) for r in res.values()),
+        "self_contact_frac_max": max(float(r.get("self_contact_frac", 0.0)) for k, r in res.items()
+                                     if not SCEN[k].get("raw")),
+        "roll_max_deg": max(float(r.get("roll_max_deg", 0.0)) for k, r in res.items() if not SCEN[k].get("raw")),
         # the same over runs that did not fall (a fall reads ~180 deg and hides everything else; 2026-11-25)
-        "roll_max_deg_upright": max([float(r.get("roll_max_deg", 0.0)) for r in res.values() if not r.get("fell")] or [0.0]),
-        "pitch_max_deg_upright": max([float(r.get("pitch_max_deg", 0.0)) for r in res.values() if not r.get("fell")] or [0.0]),
-        "pitch_max_deg": max(float(r.get("pitch_max_deg", 0.0)) for r in res.values()),
+        "roll_max_deg_upright": max([float(r.get("roll_max_deg", 0.0)) for k, r in res.items() if not r.get("fell") and not SCEN[k].get("raw")] or [0.0]),
+        "pitch_max_deg_upright": max([float(r.get("pitch_max_deg", 0.0)) for k, r in res.items() if not r.get("fell") and not SCEN[k].get("raw")] or [0.0]),
+        "pitch_max_deg": max(float(r.get("pitch_max_deg", 0.0)) for k, r in res.items() if not SCEN[k].get("raw")),
         "height_err_flat_0kg": g("flat_0kg", "height_err_mean"),
         "hip_abd_mean_flat_0kg": g("flat_0kg", "hip_abd_mean"),
         "heading_drift_flat_deg": g("flat_0kg", "heading_drift_deg"),
@@ -333,19 +353,43 @@ def write_atomic(path: Path, text: str) -> None:
     tmp.replace(path)
 
 
-def to_tb(run: Path, s: dict) -> None:
+def to_tb(run: Path, s: dict | None = None) -> None:
+    """Rewrite the run's ``Goal/*`` curves as ONE event file, in iteration order, from every ``_goal/<N>.json``
+    of every folder of this run (same name after the timestamp), into the NEWEST folder's ``goal_tb``.
+
+    Each resume makes a new folder, and backlog checks of older checkpoints finish after newer ones;
+    TensorBoard drops every point at or after a step that arrives out of order, so appending one file per
+    check split the curves and wiped history (2026-11-26). ``s`` is unused (kept for callers).
+    """
     from torch.utils.tensorboard import SummaryWriter
 
-    # always the NEWEST folder of this run (same name after the timestamp): each resume makes a new
-    # folder, and checks of older checkpoints must not split the TensorBoard charts into several lines
-    sibs = sorted(d for d in run.parent.iterdir() if d.is_dir() and d.name[19:] == run.name[19:])
-    w = SummaryWriter(str((sibs[-1] if sibs else run) / "goal_tb"))
-    for k, v in s.items():
-        if k not in ("runs", "iteration") and isinstance(v, (int, float)) and v is not None:
-            w.add_scalar(f"Goal/{k}", float(v), s["iteration"])
-    sc = goal_score(s)
-    w.add_scalar("Goal/score", float(sc) if sc is not None else 0.0, s["iteration"])
+    sibs = sorted(d for d in run.parent.iterdir() if d.is_dir() and d.name[19:] == run.name[19:]) or [run]
+    by_it: dict[int, tuple[float, dict]] = {}
+    for d in sibs:
+        for f in (d / "_goal").glob("*.json"):
+            try:
+                g = json.loads(f.read_text())
+            except (OSError, ValueError):
+                continue
+            if "error" in g or "iteration" not in g:
+                continue
+            m = f.stat().st_mtime
+            if g["iteration"] not in by_it or m > by_it[g["iteration"]][0]:
+                by_it[int(g["iteration"])] = (m, g)
+    out = sibs[-1] / "goal_tb"
+    out.mkdir(exist_ok=True)
+    old = list(out.glob("events.out.tfevents.*"))
+    w = SummaryWriter(str(out))
+    for it in sorted(by_it):
+        g = by_it[it][1]
+        for k, v in g.items():
+            if k not in ("runs", "iteration") and isinstance(v, (int, float)):
+                w.add_scalar(f"Goal/{k}", float(v), it)
+        sc = goal_score(g)
+        w.add_scalar("Goal/score", float(sc) if sc is not None else 0.0, it)
     w.close()
+    for f in old:
+        f.unlink()
 
 
 def main() -> int:

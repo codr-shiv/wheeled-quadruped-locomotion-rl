@@ -34,6 +34,8 @@ import torch
 from mjlab.managers.scene_entity_config import SceneEntityCfg
 from mjlab.utils.lab_api.math import quat_apply_inverse
 
+from xterra_loco.mjlab.tasks.velocity.mdp import _numba_gaps, _numba_geom
+
 G = 9.81
 WHEEL_R = 0.086
 LEGS = ("FL", "FR", "RL", "RR")
@@ -216,8 +218,6 @@ def cg_state(env, sensor_name: str = "wheels_ground_contact") -> dict[str, torch
     cached = getattr(env, "_xt_cg_state", None)
     if cached is not None and cached[0] == key:
         return cached[1]
-    from xterra_loco.mjlab.rl.cg_physics import support_margin
-
     a = env.scene["robot"]
     root = int(a.indexing.root_body_id)
     quat = a.data.root_link_quat_w
@@ -226,7 +226,6 @@ def cg_state(env, sensor_name: str = "wheels_ground_contact") -> dict[str, torch
     up_b = -a.data.projected_gravity_b
     # CG (robot + payload)
     cg_w = env.sim.data.subtree_com[:, root]
-    cg_b = quat_apply_inverse(quat, cg_w - pos)
     # bodies
     wid = body_ids(env, a, "_xt_wheel_ids", "wheel")
     kid = body_ids(env, a, "_xt_calf_ids", "calf_link")  # calf_link origin = knee joint
@@ -234,40 +233,31 @@ def cg_state(env, sensor_name: str = "wheels_ground_contact") -> dict[str, torch
     w_w = a.data.body_link_pos_w[:, wid]
     k_w = a.data.body_link_pos_w[:, kid]
     t_w = a.data.body_link_pos_w[:, tid]
-    rel = lambda x: to_base(quat, x - pos.unsqueeze(1))  # noqa: E731
-    w_b, k_b, t_b = rel(w_w), rel(k_w), rel(t_w)
     # flat-ground contact point under each wheel centre
     c_w = w_w.clone()
     c_w[..., 2] -= WHEEL_R
-    c_b = rel(c_w)
     sensor = env.scene[sensor_name]
     found = sensor.data.found.reshape(B, 4) > 0
     F_w = -sensor.data.force.reshape(B, 4, 3)  # force ON the wheel (the sensor reports the reaction)
-    F_b = to_base(quat, F_w)
-    u4 = up_b.unsqueeze(1).expand(B, 4, 3)
-    fn = (F_b * u4).sum(-1)
-    hx = torch.zeros_like(up_b)
-    hx[:, 0] = 1.0
-    hx = hx - (hx * up_b).sum(-1, keepdim=True) * up_b
-    hx = hx / hx.norm(dim=-1, keepdim=True).clamp(min=1e-6)
-    hy = torch.cross(up_b, hx, dim=-1)
-    f_head = (F_b * hx.unsqueeze(1)).sum(-1)
-    f_side = (F_b * hy.unsqueeze(1)).sum(-1)
     hist = getattr(sensor.data, "force_history", None)
     if hist is not None:
         Fm_w, contact_frac = substep_contact(hist.reshape(B, 4, -1, 3))
-        Fm_b = to_base(quat, -Fm_w)
-        fn_l = (Fm_b * u4).sum(-1)
-        fhead_l = (Fm_b * hx.unsqueeze(1)).sum(-1)
-        fside_l = (Fm_b * hy.unsqueeze(1)).sum(-1)
     else:
-        fn_l, fhead_l, fside_l, contact_frac = fn, f_head, f_side, found.float()
+        Fm_w, contact_frac = None, found.float()
+    # frame changes, force components, support margin, knee height, wheel pairs: one Numba kernel
+    # with XT_NUMBA=1, else the torch reference
+    geo = _numba_geom.try_geometry(quat, pos, up_b, cg_w, w_w, k_w, t_w, F_w, Fm_w, WHEEL_R)
+    if geo is None:
+        geo = _geom_torch(quat, pos, up_b, cg_w, w_w, k_w, t_w, c_w, F_w, Fm_w)
+    cg_b, cg_proj = geo["cg_b"], geo["cg_proj"]
+    w_b, k_b, t_b, c_b = geo["w_b"], geo["k_b"], geo["t_b"], geo["c_b"]
+    fn, f_head, f_side = geo["fn"], geo["f_head"], geo["f_side"]
+    fn_l, fhead_l, fside_l = geo["fn_l"], geo["fhead_l"], geo["fside_l"]
     # ground under the robot: mean contact-point height of the wheels in contact
     nf = found.float()
     zc = c_w[..., 2]
     ground = torch.where(nf.sum(1) > 0, (zc * nf).sum(1) / nf.sum(1).clamp(min=1.0), zc.mean(1))
     h = torch.nan_to_num(cg_w[:, 2] - ground, nan=0.35)
-    cg_proj = cg_b - (cg_b * up_b).sum(-1, keepdim=True) * up_b
     # mass and friction
     bm = env.sim.model.body_mass
     ids = a.indexing.body_ids
@@ -299,7 +289,7 @@ def cg_state(env, sensor_name: str = "wheels_ground_contact") -> dict[str, torch
     r_lat = torch.nan_to_num(a_c.abs() * h / (G * d_out), nan=0.0, posinf=5.0).clamp(max=5.0)
     d_lon = torch.where(a_x < 0, d_front, d_rear).clamp(min=0.02)
     r_lon = torch.nan_to_num(a_x.abs() * h / (G * d_lon), nan=0.0, posinf=5.0).clamp(max=5.0)
-    support = torch.nan_to_num(support_margin(c_b[..., :2], cg_proj[:, :2]), nan=0.0)
+    support = geo["support"]
     fnp = fn.clamp(min=0.0)
     ltr = ((fnp[:, 0] + fnp[:, 2]) - (fnp[:, 1] + fnp[:, 3])) / fnp.sum(1).clamp(min=1.0)
     ft = torch.stack([f_head, f_side], -1).norm(dim=-1)
@@ -307,8 +297,8 @@ def cg_state(env, sensor_name: str = "wheels_ground_contact") -> dict[str, torch
     lo, hs, hl = band(env)(v_b[:, 0])
     h_min = 0.5 * stance_cg_height(env)
     # leg geometry
-    knee_dz = k_b[..., 2] - t_b[..., 2]  # > 0: knee above the hip-pitch joint (thigh above parallel)
-    wheel_pair_d = torch.stack([(w_b[:, i] - w_b[:, j]).norm(dim=-1) for i, j in WHEEL_PAIRS], -1)
+    knee_dz = geo["knee_dz"]  # > 0: knee above the hip-pitch joint (thigh above parallel)
+    wheel_pair_d = geo["wheel_pair_d"]
     self_gap = _self_gaps(t_b, k_b, w_b)
     st = dict(cg_b=cg_b, cg_proj=cg_proj, h=h, found=found, fn=fn, f_head=f_head, f_side=f_side, mass=mass, mu=mu,
               fn_l=fn_l, fhead_l=fhead_l, fside_l=fside_l, contact_frac=contact_frac,
@@ -319,13 +309,55 @@ def cg_state(env, sensor_name: str = "wheels_ground_contact") -> dict[str, torch
     return st
 
 
+def _geom_torch(quat, pos, up_b, cg_w, w_w, k_w, t_w, c_w, F_w, Fm_w=None) -> dict[str, torch.Tensor]:
+    """Torch reference of the per-step geometry (``_numba_geom.geometry`` computes the same ``KEYS``):
+    points into the base frame, wheel forces as (normal, heading, side), CG projection, support margin,
+    knee height, wheel-pair distances. F_w = force ON the wheel; Fm_w = substep-mean sensor READING or None."""
+    from xterra_loco.mjlab.rl.cg_physics import support_margin
+
+    B = quat.shape[0]
+    cg_b = quat_apply_inverse(quat, cg_w - pos)
+    rel = lambda x: to_base(quat, x - pos.unsqueeze(1))  # noqa: E731
+    w_b, k_b, t_b, c_b = rel(w_w), rel(k_w), rel(t_w), rel(c_w)
+    F_b = to_base(quat, F_w)
+    u4 = up_b.unsqueeze(1).expand(B, 4, 3)
+    fn = (F_b * u4).sum(-1)
+    hx = torch.zeros_like(up_b)
+    hx[:, 0] = 1.0
+    hx = hx - (hx * up_b).sum(-1, keepdim=True) * up_b
+    hx = hx / hx.norm(dim=-1, keepdim=True).clamp(min=1e-6)
+    hy = torch.cross(up_b, hx, dim=-1)
+    f_head = (F_b * hx.unsqueeze(1)).sum(-1)
+    f_side = (F_b * hy.unsqueeze(1)).sum(-1)
+    if Fm_w is not None:
+        Fm_b = to_base(quat, -Fm_w)
+        fn_l = (Fm_b * u4).sum(-1)
+        fhead_l = (Fm_b * hx.unsqueeze(1)).sum(-1)
+        fside_l = (Fm_b * hy.unsqueeze(1)).sum(-1)
+    else:
+        fn_l, fhead_l, fside_l = fn, f_head, f_side
+    cg_proj = cg_b - (cg_b * up_b).sum(-1, keepdim=True) * up_b
+    support = torch.nan_to_num(support_margin(c_b[..., :2], cg_proj[:, :2]), nan=0.0)
+    knee_dz = k_b[..., 2] - t_b[..., 2]
+    wheel_pair_d = torch.stack([(w_b[:, i] - w_b[:, j]).norm(dim=-1) for i, j in WHEEL_PAIRS], -1)
+    return dict(cg_b=cg_b, cg_proj=cg_proj, w_b=w_b, k_b=k_b, t_b=t_b, c_b=c_b, fn=fn, f_head=f_head,
+                f_side=f_side, fn_l=fn_l, fhead_l=fhead_l, fside_l=fside_l, knee_dz=knee_dz,
+                wheel_pair_d=wheel_pair_d, support=support)
+
+
 def _self_gaps(t_b: torch.Tensor, k_b: torch.Tensor, w_b: torch.Tensor) -> torch.Tensor:
     """(B, P) capsule SURFACE gaps (m; negative = overlap) for every pair that can self-collide:
 
     * across legs i < j: thigh-thigh, thigh-calf, calf-thigh, calf-calf, wheel-thigh, wheel-calf
       (both ways) and wheel-wheel (spheres of the wheel radius);
     * each leg's calf (3 points) and wheel against the trunk box (its own thigh is attached there).
+
+    With ``XT_NUMBA=1`` the same 70 gaps come from one fused Numba kernel (``_numba_gaps``); this torch
+    code is the reference and the fallback.
     """
+    fused = _numba_gaps.try_self_gaps(t_b, k_b, w_b)
+    if fused is not None:
+        return fused
     gaps = []
     for i in range(4):
         for j in range(i + 1, 4):

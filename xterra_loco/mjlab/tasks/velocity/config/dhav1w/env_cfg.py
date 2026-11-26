@@ -130,12 +130,13 @@ TWOFOLD = TwoFoldCurriculumCfg(
     y_limit=2.0,  # user 2026-11-23: v_y capped at 2 m/s
     yaw_limit=2.0,  # user 2026-11-23: yaw rate capped at 2 rad/s
     x_start=1.0, y_start=0.3, yaw_start=0.3,  # v2: small first turns and sideways steps, trained from S1 x_step=0.2, y_step=0.1, yaw_step=0.1,
-    x_up_rel=0.20, max_fall_frac_fast=0.08, yaw_up_rel=0.40,
+    x_up_rel=0.20, max_fall_frac_fast=0.08, yaw_up_rel=0.25,  # 0.40 -> 0.25 (8,500: cap ran 0.3 -> 2.0, spot turns 1.0 -> 0.5)
     gate_max_terrain_row=10, gate_exclude_terrains=("drop", "obstacles", "kerbs"), gate_track_terrains=("flat",),
     skate_frac=0.10, skate_vx_range=(4.5, 6.5), turn_frac=0.20,  # 2026-11-24 turning fix (was 0.10)
     kerb_vx_max=2.5,  # 7,600: kerb tiles run at <= 2.5 m/s so the kerb rows can climb to 10 cm
     fullstick_frac=0.10, fullstick_margin=3.0,
-    yaw_lat_accel=4.0,
+    yaw_cap_fixed=True, speed_turn_frac=0.15, speed_turn_wz=(0.3, 0.8),  # user 2026-11-26: turning fix A + B
+    yaw_lat_accel=3.0,  # 4.0 -> 3.0 (8,500): fast lanes asked turns they could not follow, which zeroed the yaw-gated speed rewards
     rho_step=0.025, rho_healthy_fall_frac=0.12, rho_retreat_fall_frac=0.25, rho_first=True, rho_max=0.85,  # 2026-11-25 user: hold rho at 0.85 until CG and falls recover
    
     rho_full_before_cap_x=2.0, rho_unlock_at=0.8, lock_max_decisions=60,
@@ -190,6 +191,9 @@ TERRAIN_CFG = TerrainGeneratorCfg(
 )
 
 
+EVAL_WHEEL_SOLIMP = (0.9, 0.95, 0.001)  # MuJoCo default = the evaluation model (dhav1w.xml sets none)
+
+
 def dhav1w_env_cfg(play: bool = False) -> ManagerBasedRlEnvCfg:
     """Build the training env (``play=False``) or the viewer/eval env (``play=True``)."""
     cfg = make_velocity_env_cfg()
@@ -205,6 +209,13 @@ def dhav1w_env_cfg(play: bool = False) -> ManagerBasedRlEnvCfg:
 
     # ---- robot (actuator delay 1-4 physics steps in training) ----
     cfg.scene.entities = {"robot": get_dhav1w_robot_cfg(delayed=not play)}
+    # Wheel contact stiffness as in the organisers' evaluation model (user OK 2026-11-25, 8,5xx): dhav1w.xml sets no
+    # solimp, so MuJoCo's default (0.9, 0.95, 0.001) applies there and in our goal checks; the starter's 0.023 m
+    # width made every kerb hit a cushioned bump in training. Ported from constrained_test (EVAL_WHEEL_SOLIMP).
+    robot = cfg.scene.entities["robot"]
+    robot.collisions = tuple(
+        dataclasses.replace(c, solimp={**(c.solimp or {}), r"^[FR][LR]_wheel_collision$": EVAL_WHEEL_SOLIMP})
+        if isinstance(c.solimp, dict) else c for c in robot.collisions)
     cfg.viewer.body_name = "base"
     cfg.viewer.distance = 2.0
     cfg.viewer.elevation = -10.0

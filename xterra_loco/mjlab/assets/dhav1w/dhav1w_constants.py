@@ -150,9 +150,12 @@ _wheel_regex = "^[FR][LR]_wheel_collision$"
 
 FULL_COLLISION = CollisionCfg(
     geom_names_expr=(".*_collision",),
-    condim={_wheel_regex: 3, ".*_collision": 1},
+    # Wheels as in the organisers' dhav1w.xml (user OK 2026-11-26): condim 6 adds torsional (0.02) and rolling (0.01)
+    # friction. MuJoCo A/B on model_9000: rolling friction alone cost 0.7 m/s top speed and the 10 cm kerb at 2 m/s
+    # (condim 4/3: 5.19 m/s, kerb passed; condim 6: 4.49 m/s, kerb fell). Sliding (axis 0) is still randomised.
+    condim={_wheel_regex: 6, ".*_collision": 1},
     priority={_wheel_regex: 1},
-    friction={_wheel_regex: (0.6,)},
+    friction={_wheel_regex: (0.6, 0.02, 0.01)},
     solimp={_wheel_regex: (0.9, 0.95, 0.023)},
     contype=1,
     conaffinity=0,

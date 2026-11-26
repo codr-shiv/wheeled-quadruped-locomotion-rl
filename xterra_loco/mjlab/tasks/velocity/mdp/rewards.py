@@ -1885,11 +1885,11 @@ def support_margin_penalty(env: ManagerBasedRlEnv, command_name: str = "twist", 
                        torch.full_like(s["h"], safe_moving))
     pen = ((safe - s["support"]) / safe).clamp(0.0, 3.0) ** 2
     three = s["found"].sum(-1) == 3
-    if bool(three.any()):
-        lifted = (~s["found"]).float().argmax(-1)
-        m3 = triangle_margin(s["c_b"][..., :2], s["cg_proj"][:, :2], lifted)
-        pen = pen + triangle_scale * three.float() * ((safe - m3) / safe).clamp(0.0, 3.0) ** 2
-    return pen
+    # computed for every env and masked (no bool(three.any()) host sync each step)
+    lifted = (~s["found"]).float().argmax(-1)
+    m3 = triangle_margin(s["c_b"][..., :2], s["cg_proj"][:, :2], lifted)
+    tri = triangle_scale * ((safe - m3) / safe).clamp(0.0, 3.0) ** 2
+    return pen + torch.where(three, tri, torch.zeros_like(tri))
 
 
 def self_collision_count(env: ManagerBasedRlEnv) -> torch.Tensor:

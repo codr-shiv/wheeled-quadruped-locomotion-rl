@@ -79,6 +79,13 @@ def build_rewards() -> dict[str, RewardTermCfg]:
         # outside the contact quadrilateral x10 on top
         "cg_zone_reward": _term(R.cg_zone_reward, 2.0, inner_m=0.05),  # 1 -> 2 (7,700, user: reward a centred CG more)
         "cg_zone_penalty": _term(R.cg_zone_penalty, -3.0, inner_m=0.05, radius_m=0.08),
+        # R9 CG margin to the wheel-contact quad (triangle with 3 wheels down). Switched on at 9,600: the 5th-pct
+        # margin fell 15.4 -> 10.6 cm (6,000 -> 9,350) as the wheels pulled in under the CG. 8 / 10 cm, not the
+        # 5 / 8 cm defaults, which would almost never fire at today's margins. If turns drop, -0.5 first.
+        # 10,000 -> 11,700 tried 10 / 12 cm: speed error at the cap doubled and the forward cap fell 4.85 -> 1.0
+        # without improving support_p05; reverted to 8 / 10 cm on 2026-11-26.
+        "support_margin": _term(R.support_margin_penalty, -1.0, command_name=_T, safe_moving=0.08, safe_standing=0.10,
+                                triangle_scale=0.5),
         "cg_height_limits": _term(R.cg_height_limits, -10.0, command_name=_T, max_drop=0.05, max_rise=0.04),  # R3 / XR
         "tip_margin_lateral": _term(R.tip_margin_lateral, -3.0, start=0.5),
         "tip_margin_longitudinal": _term(R.tip_margin_longitudinal, -1.5, start=0.5),  # XR nose-dive

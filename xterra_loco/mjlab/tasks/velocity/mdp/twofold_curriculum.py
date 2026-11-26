@@ -302,9 +302,15 @@ def twofold_command_curriculum(
             tf.min_band_steps // 4, tf.yaw_up_rel, tf.yaw_up_abs, 0.45, 0.30,
             # absolute floors (7,500): at 0.15-0.3 rad/s commands stride wobble alone reads as 40-50 % error
             # (cap stuck at 0.3 for 900 its while MuJoCo spot 0.5 rad/s tracked 0.985)
-            extra_ok=(not ylo_seen) or ylo_abs <= max(0.40 * ylo_tm, 0.15),
-            force_retreat=ylo_seen and ylo_abs > max(0.60 * ylo_tm, 0.20),
+            # tightened at 8,500 (was 0.40 / 0.15 pass, 0.60 / 0.20 retreat): the cap ran 0.3 -> 2.0 in 500 its
+            # 9,000: retreat 0.45 -> 0.30 -- the cap held at 2.0 with ylo_rel 0.33-0.36 and MuJoCo spot turns at 0.65
+            extra_ok=(not ylo_seen) or ylo_abs <= max(0.20 * ylo_tm, 0.08),
+            force_retreat=ylo_seen and ylo_abs > max(0.30 * ylo_tm, 0.10),
         )
+        # User 2026-11-26 (10,2xx): the small-turn retreat held cap_yaw at its 0.3 rad/s floor for most of the run
+        # (6,500-7,900 and 9,500-10,200), so turns were rarely practised. yaw_cap_fixed keeps the full range.
+        if getattr(tf, "yaw_cap_fixed", False):
+            st["cap_yaw"] = float(tf.yaw_limit)
 
         # Fold 3: robustness only moves on decisions with real evidence.
         if s["hi_cnt"] >= tf.min_band_steps:
@@ -520,6 +526,12 @@ class TwoFoldCurriculumCfg:
     # height ~= 3.5 m/s^2, below the friction limit (0.6 g = 5.9). 3.0 = margin.
     yaw_lat_accel: float = 3.0
     yaw_cap_floor: float = 0.3
+    # Keep the yaw command range at +-yaw_limit whatever the yaw gate says (the gate still logs its errors).
+    yaw_cap_fixed: bool = False
+    # Turn-at-speed lane: this share of moving resamples drives straight at 3 m/s..cap_x with a yaw target of
+    # speed_turn_wz (rad/s, either sign; the speed-dependent yaw cap a_lat / vx still applies). Leashed, not gated.
+    speed_turn_frac: float = 0.0
+    speed_turn_wz: tuple[float, float] = (0.3, 0.8)
     # Lateral is judged at low speed only; at speed it needs stepping.
     vy_full_below: float = 1.5  # m/s of |vx|
     vy_fade_width: float = 2.0

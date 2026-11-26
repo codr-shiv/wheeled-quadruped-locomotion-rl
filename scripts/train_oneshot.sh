@@ -24,6 +24,11 @@ DEVICE="${DEVICE:-cuda:0}"
 TARGET="${TARGET:-20000}"
 mkdir -p "$ROOT/cg_band"
 export PYTHONPATH="$REPO${PYTHONPATH:+:$PYTHONPATH}"
+# Numba kernels for the CG geometry, self-gaps and Layer A (XT_NUMBA=1, ~-0.55 s/iteration on the A4000).
+# Numba lives outside the conda env (pip --target NUMBA_LIB); without it the torch code runs unchanged.
+NUMBA_LIB="${NUMBA_LIB:-/home/robotics/numba_lib}"
+if [[ -d "$NUMBA_LIB/numba" && ":$PYTHONPATH:" != *":$NUMBA_LIB:"* ]]; then export PYTHONPATH="$PYTHONPATH:$NUMBA_LIB"; fi
+export XT_NUMBA="${XT_NUMBA:-1}"
 export PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True
 export XTERRA_CG_BAND="$ROOT/cg_band/current.json"
 export XT_CAP_CEILING_FILE="$ROOT/cap_ceiling.txt"
@@ -42,6 +47,31 @@ nohup setsid "$PY" scripts/mjlab/train.py --task "$TASK" --num_envs "$NUM_ENVS" 
   --max_iterations "$ITERS" --experiment_name "$EXPERIMENT" --run_name "$RUN_NAME" --logger tensorboard --headless \
   ${LOAD[@]+"${LOAD[@]}"} >"$LOG" 2>&1 &
 echo "[oneshot] training pid $! log $LOG"
+
+# One TensorBoard line per run: once the resumed run's folder exists, move the older folders' event files
+# (training + goal_tb) into it. Old names sort first, so TensorBoard reads them in step order.
+if [[ -n "${LOAD_RUN:-}" ]]; then
+  nohup setsid bash -c '
+    root=$1; name=$2; old=$3
+    for _ in $(seq 120); do
+      new=$(ls -d "$root"/*_"$name" 2>/dev/null | sort | tail -1)
+      [[ -n "$new" && "$(basename "$new")" > "$old" ]] && break; new=""; sleep 5
+    done
+    [[ -z "$new" ]] && exit 0
+    mkdir -p "$new/goal_tb"
+    for d in "$root"/*_"$name"; do
+      [[ "$d" == "$new" ]] && continue
+      mv "$d"/events.out.tfevents.* "$new"/ 2>/dev/null
+      mv "$d"/goal_tb/events.out.tfevents.* "$new"/goal_tb/ 2>/dev/null && rmdir "$d"/goal_tb 2>/dev/null
+    done
+    # TensorBoard reads a folder'"'"'s files once, in name order: restart it so it sees the moved history
+    if pkill -f "tensorboard.main --logdir $root"; then
+      sleep 3
+      nohup setsid "$4" -m tensorboard.main --logdir "$root" --bind_all --port "$5" --reload_interval 60 \
+        >"$root/tensorboard.log" 2>&1 &
+    fi
+  ' _ "$ROOT" "$RUN_NAME" "$LOAD_RUN" "$PY" "${TB_PORT:-6006}" >/dev/null 2>&1 &
+fi
 
 if [[ "${GOAL:-1}" != "0" ]] && ! pgrep -f "cg_goal_probe.py watch $ROOT" >/dev/null; then
   nohup setsid env CUDA_VISIBLE_DEVICES= "$PY" scripts/cg_goal_probe.py watch "$ROOT" --glob "*_${RUN_NAME}*" \

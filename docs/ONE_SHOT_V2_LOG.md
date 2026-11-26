@@ -614,3 +614,264 @@ Changes:
   - per-wheel friction re-sampling (left for later).
 - **CPU test:** 8 envs on kerb tiles, driven at 2 m/s for 150 steps. 10 wheel strikes detected, `kerb_lift` +10.1 and `ride_attitude_rate` −40.9 in total, no errors.
 - **Training:** first log lines show `kerb_lift` 0.05–0.10 and `ride_attitude_rate` −0.02 to −0.06.
+
+## Iteration 8,500 (run 2026-11-25_21-20-23, resumed from 8,300 with the kerb package)
+
+- Stage S5. Caps: vx 5.05, vy 2.00, **yaw 2.00** (ran 0.6 → 2.0 between 7,682 and 8,090, one step every ~29 iterations). rho 0.85.
+- Mean reward 23.7. Episode length 613/700, falls 27.8 %.
+- Speed: error at the forward cap 0.74 m/s; low-speed error 0.20; turn error per command 0.20.
+- Hips: 99th percentile 0.349 rad. CG: inside 8 cm 99.3 %.
+- Kerb package:
+  - `kerb_lift` 0.05 → 0.48 (now firing);
+  - `ride_attitude_rate` −0.21;
+  - kerb rows 1.41 (flat), success 52 %;
+  - obstacles 8.5; terrain mean 6.9.
+- Bank: `bank_error` −1.04 → −0.15 after the 8,200 fix; `bank_into_turn` 0.27.
+- MuJoCo:
+
+| Iteration | Flat top speed (m/s) | With 10 kg | Spot 0.5 rad/s | Spot 2 rad/s | 5 m/s + 0.5 rad/s | Sideways 0.4 | Kerbs 2 m/s |
+|---|---|---|---|---|---|---|---|
+| 7,800 | 4.46 | 4.06 | 1.00 | 0.93 | 0.57 | 1.32 | falls |
+| 8,000 | 4.47 | 4.11 | 0.58 | 0.90 | 0.53 | 1.33 | falls |
+| 8,200 | 4.48–4.52 | 4.14 | 0.46–0.50 | 0.75 | 0.42–0.45 | 1.12–1.15 | falls |
+| 8,400 | 4.38 | 3.96 | 0.71 | 0.70 | 0.46 | 1.13 | falls |
+
+### Fix at 8,500: yaw cap runaway, and fast lanes asked impossible turns
+1. **Yaw cap runaway.**
+   - What happened: with the absolute floor added at 7,500, every decision passed. The cap went 0.3 → 2.0 rad/s in ~500 iterations, while MuJoCo spot turns fell from 1.00 to 0.46–0.71 (0.5 rad/s) and from 0.93 to 0.70 (2 rad/s).
+   - Cause: a 40 % relative bar is 0.4 rad/s of error at a 1 rad/s command.
+   - Fix:
+     - main gate `yaw_up_rel` 0.40 → 0.25;
+     - small-turn gate passes at ≤ max(0.25 × cmd, 0.10) (was 0.40 / 0.15);
+     - small-turn gate retreats at > max(0.45 × cmd, 0.15) (was 0.60 / 0.20).
+   - The cap should now retreat until turns are tracked.
+2. **Top speed still falling** (4.73 at 7,400 → 4.38 at 8,400).
+   - `yaw_lat_accel` was 4.0 m/s², so fast lanes with the cap at 2.0 asked up to 0.8 rad/s at 5 m/s.
+   - The policy follows only about half of that. The yaw gate (std 0.25) then zeroes `speed_beyond_rolling` and `coordinated_stroke` in those runs, which pays the policy for slowing.
+   - Fix: lowered to 3.0 m/s² (0.6 rad/s at 5 m/s; the deploy test asks for 0.5).
+- Resumed from model_8500.
+
+### Evaluation wheel contact stiffness (user, resume from 8,800)
+
+- Between 8,500 and 8,800, after the yaw/turn-limit fix:
+  - MuJoCo flat top speed 4.38 → **4.59 m/s** (10 kg 3.96 → 4.19): the lower fast-turn limit helped.
+  - Spot turns did not recover: 0.5 rad/s 0.68 / 0.65, 2 rad/s 0.74 / 0.73. The yaw cap is still at 2.0. With `ylo_rel` 0.33 the small-turn check now holds (no expansion) but does not retreat.
+  - 5 m/s turn 0.45 / 0.44. Kerbs still fall.
+  - `kerb_lift` ~0.39, `ride_attitude_rate` −0.18; kerb rows 1.46 → 1.64.
+- **Change:** wheel `solimp` (0.9, 0.95, 0.023) → (0.9, 0.95, 0.001), set in `dhav1w_env_cfg` (`EVAL_WHEEL_SOLIMP`), training task only.
+  - The organisers' `dhav1w.xml` sets no `solimp`, so MuJoCo's default 0.001 applies in the evaluation and in our goal checks.
+  - Training used the starter's 0.023 m width, so every kerb hit was cushioned.
+  - Same override as constrained_test.
+- **CPU check:**
+  - compiled model shows 0.001 on all four wheel geoms;
+  - 8 standing robots for 250 steps: base height steady at 0.40–0.45 m, max speed 0.006 m/s at the end, no NaNs.
+- Other training/evaluation differences noted but **not changed** (physics, needs the user's OK): wheel `condim` 3 in training vs 6 in `dhav1w.xml`; wheel friction 0.6 vs 0.8.
+- Resumed from model_8800 (the previous run had reached 8,874).
+
+## Iteration 9,000 (run 2026-11-25_23-21-07, resumed from 8,800 with the evaluation wheel stiffness)
+
+- Stage S5. Caps: **vx 5.05 → 4.85** (the forward gate stepped back after the stiffer contact), vy 2.00, yaw 2.00. rho 0.85.
+- Mean reward 24.6. Episode length 622/700, falls 26 % (was 27.8 %).
+- Speed: error at the forward cap 0.58 m/s (was 0.74); turn error per command 0.17.
+- CG: inside 8 cm 99.3 %. Hips: 99th percentile 0.373 rad.
+- Kerbs:
+  - `kerb_lift` 0.44, `ride_attitude_rate` −0.19;
+  - kerb rows 1.66; **kerb success 52 → 58 %**.
+- `speed_beyond_rolling` 0.17, `coordinated_stroke` 0.055.
+- MuJoCo 8,800 (the 9,000 check is not out yet):
+  - flat 4.57–4.59 m/s, 10 kg 4.19–4.20;
+  - spot 0.5 rad/s 0.65, spot 2 rad/s 0.73–0.74;
+  - 5 m/s turn 0.42–0.44; sideways 1.08–1.14;
+  - kerbs still fall.
+
+### Fix at 9,000: the small-turn check now retreats at 30 %
+- The yaw cap held at 2.0 with `ylo_rel` 0.33–0.36. That was below the 0.45 retreat line, so the cap never came down, while MuJoCo spot turns stayed at 0.65.
+- Now: pass at ≤ max(0.20 × cmd, 0.08 rad/s), retreat at > max(0.30 × cmd, 0.10 rad/s).
+- With `ylo_rel` ~0.35 the cap should step down until small turns are tracked within 30 %.
+- Resumed from model_9000.
+
+## Fix at 9,400: wheel contact matches the evaluation model (condim 6)
+
+Wheel collision changed in `dhav1w_constants.py` (user's request, made in another session): condim 3 → 6 and
+friction (0.6,) → (0.6, 0.02, 0.01), matching the organisers' `dhav1w.xml`. Sliding friction (axis 0) is still
+randomised as before. Resumed from model_9400.
+
+Why: a MuJoCo A/B on model_9000, same policy, changing only the wheel condim in the evaluation XML.
+
+| Wheel condim | Flat top speed | 10 kg | 10 cm kerb at 2 m/s | 5 m/s turn | Spot 0.5 rad/s | Spot 2 rad/s |
+|---|---|---|---|---|---|---|
+| 6 (evaluation) | 4.49 | 4.22 | fell | 0.37 | 0.56 | 0.77 |
+| 4 (no rolling friction) | 5.19 | 4.91 | passed | 0.56 | 0.34 | 0.78 |
+| 3 (what training used) | 5.20 | 4.90 | passed | 0.37 | 0.49 | 0.84 |
+
+The rolling friction (0.01) the policy never trained with costs about 0.7 m/s of top speed and causes the 10 cm kerb
+fall. Twisting friction is not why spot turns are weak. Expect a short dip in speed while the policy adapts, and
+slightly slower iterations (more contact rows).
+
+## Iteration 9,500 (100 iterations on condim 6)
+
+* Caps: vx 4.85, vy 2.0, **yaw 0.30 rad/s** (the tighter small-turn check retreated it from 2.0).
+* Falls 22 % (26 % at 9,000); episode length 621/700; mean reward 5.3.
+* Speed error at the forward cap 0.82 m/s (0.58 at 9,000): the new rolling friction slows the robot for now.
+* CG inside 8 cm 99.4 %; hips p99 0.365 rad (limit 0.419).
+* Kerb success in training 62.8 % (58 % at 9,000).
+* MuJoCo check at 9,400 (still trained on condim 3; the check uses the evaluation XML with condim 6):
+  flat 4.39 m/s, 10 kg 4.09, 10 cm kerb at 2 m/s still falls, spot turns 0.82 at 0.5 rad/s and 0.88 at
+  2 rad/s (0.65 / 0.73 at 8,800). The first check on a condim-6-trained policy is 9,600.
+
+## Resume at 9,600: Numba kernels, support-margin term, realistic P2 gates
+
+**Numba (NUMBA_PLAN.md, user request).** Three fused kernels ported from the kit onto this branch (the hooked
+files `cg_state.py` / `cg_physics.py` / `measured_actuator.py` are unchanged since `cd904aa`, so the kernel maths
+needed no edits):
+
+| Kernel | File | Hook |
+|---|---|---|
+| 70 self-collision gaps | `mdp/_numba_gaps.py` | `cg_state._self_gaps` |
+| per-step CG geometry | `mdp/_numba_geom.py` | `cg_state.cg_state` (torch reference moved to `_geom_torch`) |
+| Layer A per-frame physics | `rl/_numba_layer_a.py` | `PhysicsWrapper.frame_features` (`@torch.jit.unused`, skipped in TorchScript) |
+
+* Numba 0.68.1 + numba-cuda 0.30.4 + llvmlite 0.50.0 installed with `pip --target /home/robotics/numba_lib`
+  (not in the conda env). `scripts/train_oneshot.sh` now adds it to PYTHONPATH and sets `XT_NUMBA=1` by default.
+* Tests: `tests/test_numba_gaps.py` 8/8 pass, CPU and RTX A4000 (CUDA kernels included).
+* Live check (real simulator states, model_9400): geometry and gaps match torch to float rounding (positions
+  ~1e-7 m, forces ~1e-4 N). Layer A vs a float64 reference on live frames: Numba max force error 7e-5 N, plain
+  float32 torch 5e-4 N, but the torch path as training ran it (TF32 matmuls on) 0.29 N. Numba is the more precise.
+* Export: `final.pt` built with XT_NUMBA=1 and =0 gives identical actions (difference 0.0).
+* Timing, 4,096 robots, resumed from model_9600, iterations 6-30 of each arm:
+
+| | XT_NUMBA=0 | XT_NUMBA=1 |
+|---|---|---|
+| iteration | 12.38 s | 11.83 s (-0.55 s, -4.5 %) |
+| collection | 3.99 s | 3.82 s |
+| learning | 8.39 s | 8.01 s |
+| Layer A precompute | 1.39 s | 0.98 s |
+
+* Phase 5 (what else could pay): per rollout, the Layer A window stage, packing and history check take ~20 ms
+  each (x2 with the mirror), below the 0.1 s/iteration bar; the rest of the precompute and all of PPO / P1 / P2
+  are network maths Numba cannot speed up. The only per-step GPU sync in the active rewards was
+  `support_margin_penalty`'s `bool(three.any())`: removed (same values, checked); live from the next resume.
+
+**support_margin switched on** (`reward_weights.py`, weight -1.0, 8 cm moving / 10 cm standing, triangle 0.5):
+the 5th-percentile CG margin to the wheel quad fell 15.4 -> 10.6 cm (6,000 -> 9,350). Watch support_p05 recover
+toward >= 12 cm; if turns drop, lower to -0.5 first.
+
+**P2 gates** (`rl_cfg.py`, monitoring only, P2 alpha is already 1): vel 0.15 -> 0.25 m/s, fast vel 0.30 -> 0.50,
+contact 0.95 -> 0.92, force 0.15 -> 0.20, friction 0.15 -> 0.25 (h, CG xy, mass unchanged). Before, cg_gates_ok
+was 0 the whole run. Report the P2 error graphs every time; if speed or friction errors trend up after condim 6,
+report it rather than loosening the gate.
+
+Resumed from model_9600 into `2026-11-26_02-24-38_oneshot_v2` with all of the above; ~12.1 s/iteration while
+the GPU sits at 91 C.
+
+## Crash at 9,811: disk full; resumed from 9,800
+
+The disk (883 GB, shared with everything else on the machine) hit 0 MB free and TensorBoard's write killed
+training at iteration 9,811. Nothing big went wrong at once: the disk was nearly full, and each MuJoCo goal check
+writes ~1.2 GB, mostly raw `timeseries_sim.csv` files (48.7 GB of them across the run folders; nothing reads them
+back, `_analytics.py` only writes them).
+
+* Deleted only my own Numba test runs (`oneshot/agent/numba_ab`, `numba_check`, 114 MB).
+* Compressed the older runs' goal CSVs with gzip (reversible: `gunzip`); the current run's folder untouched.
+* model_9800 checked intact; resumed into `2026-11-26_03-20-10_oneshot_v2` (XT_NUMBA=1, 11.8 s/iteration).
+* Still growing ~1.2 GB per goal check: compress or delete old goal CSVs, or lower what the probe writes,
+  before space runs low again. User decision.
+
+## Iteration 10,000
+
+* Caps vx 4.85, vy 2.0, yaw 0.30 rad/s. Falls 21.8 %, episode 614/700. Mean reward 5.3 -> -3.9 is the new
+  support_margin penalty being counted (per-term rewards otherwise moved < 0.1); not comparable across the change.
+* Speed error at the forward cap 0.73 m/s (0.82 at 9,500); low-speed 0.16; turn error / command 0.33 (0.46).
+* CG inside 8 cm 99.4 %; hips p99 0.352 rad; kerb success in training 67 % (63 % at 9,500).
+* MuJoCo check at 9,800 (first condim-6-trained policy): flat 4.49 m/s (4.39 at 9,400), 10 kg 4.03,
+  uneven 4.48, spot-turn ratio 0.93 (0.82), sideways 1.09, pushes 1/1, 1 fall in 8 (10 cm kerb still falls).
+* **Support margin (CG to the wheel-contact quad):** support_p05 10.3 cm (9,600) -> 9.8 -> 10.2 -> 9.2 -> 9.3 cm
+  (9,950): still falling. front_support_p05 steady at 19 cm. The penalty at 8 cm only reached the tail below 8 cm.
+  **Fix:** safe_moving 0.08 -> 0.10, safe_standing 0.10 -> 0.12, weight still -1.0. Resume at the next checkpoint
+  after the 10,000 goal check.
+* **P2 errors (median, by speed band 0-1 / 1-3 / 3-5 m/s), 9,300 -> 9,950:**
+  speed 0.116/0.183/0.212 -> 0.120/0.209/0.236 m/s (slight rise after condim 6, under the 0.25 gate);
+  friction 0.19/0.16/0.18 -> 0.18/0.13/0.13 (better); contact 0.945/0.932/0.939 -> 0.941/0.950/0.970 (better);
+  force 0.19/0.17/0.16 -> 0.18/0.17/0.18 (flat); CG xy 0.4-0.5 cm, height 0.8-1.0 cm, mass 0.2-0.3 kg (pass).
+  cg_gates_ok mostly 1. Watch: speed error at 3-5 m/s is creeping up (0.212 -> 0.236; gate 0.25).
+* Disk: 33 GB free after compressing the old goal CSVs.
+* MuJoCo check at 10,000: flat 4.38 m/s, 10 kg 4.04, spot turns 0.84 (0.5 rad/s) / 0.98 (2 rad/s), 10 cm kerb
+  still falls, no non-kerb falls. Resumed from model_10100 into `2026-11-26_04-20-21_oneshot_v2` with the
+  10 / 12 cm support-margin thresholds.
+
+## Night of 2026-11-26: 10,100 -> 11,734, machine crash, resumed from 11,700
+
+* The machine crashed at ~09:39 (log stops at 11,734). model_11700 loads fine; resumed at 10:26 into a new run
+  folder with the same settings (`train_20261126_102619.log`).
+* **The 10 / 12 cm support-margin change backfired.** Right after the resume at 10,100, speed error at the forward
+  cap jumped 0.75 -> 1.6-2.2 m/s, and the curriculum backed cap_x off from 4.85 to its 1.0 m/s floor by 10,852.
+  support_p05 did not improve either (9.6 -> 7.3-7.9 cm). Training falls in the stage then rose 0.20 -> 0.41,
+  rho dropped 0.85 -> 0.60, kerb success 0.67 -> 0.44.
+* MuJoCo checks still improved (eval commands do not follow the training cap): flat 4.43 (10,200) -> 5.24 m/s
+  (11,200, best), 10 kg 4.87, uneven 5.19, spot turns 0.86-1.02 / 1.16-1.39 (overshoot at 2 rad/s); the 10 cm kerb
+  at 2 m/s still falls in every check except 10,400; no falls away from kerbs.
+* User: revert and resume from 11,700. support_margin back to 8 / 10 cm (weight -1.0); resumed model_11700 into
+  `2026-11-26_10-28-51_oneshot_v2` (penalty -0.08 -> -0.015 per step, cap_x starts at 1.0 and must climb back).
+
+## Iteration 12,000 (300 iterations after the revert to 8 / 10 cm)
+
+* Forward cap still at its 1.0 m/s floor; rho 0.41 -> 0.38. Stage falls 0.36 -> 0.33, top-band falls 0.24 -> 0.18,
+  both still above the curriculum limits (rho retreats above 0.25, cap expands only below 0.15).
+* Speed error in the top band is rising, 0.34 -> 0.55 -> 0.71 m/s at a 1 m/s cap; the cap cannot expand
+  while it is that high. Low-speed error 0.115, turn error / command 0.33.
+* support_p05 8.0 cm (flat since the revert), front 20 cm; CG inside 8 cm 100 %; kerb success 0.49.
+* P2 (0-1 / 1-3 m/s; no 3-5 m/s samples at this cap): speed 0.098 / 0.122 m/s, friction 0.15 / 0.12,
+  contact 0.954 / 0.948, force 0.15 / 0.17, CG xy 0.33 cm, height 0.65 cm. Unchanged from 11,600; all pass.
+* MuJoCo check at 11,800: flat 5.11 m/s, 10 kg 4.81, uneven 5.10, kerb top speed 4.16, spot turns 1.01,
+  sideways 1.06, pushes 1/1, 10 cm kerb at 2 m/s still falls.
+
+## Why training is stuck at a 1 m/s cap (investigated at 12,050)
+
+MuJoCo, flat, no command shaper (instant commands), model_10000 vs model_12000:
+
+| Command | 10,000 | 12,000 |
+|---|---|---|
+| vx 1.0 | 1.09 m/s | 1.06 m/s |
+| vx 4.0 from rest | 4.01 m/s | **-1.36 m/s (drives backwards)** |
+| vy 0.4 | 0.40 | 0.43 |
+| vy 1.0 | 0.59 sideways | **0.0 sideways, -1.53 m/s backwards** |
+| vy +/-1.7 | 0.5 sideways, no fall | **falls in ~1 s** |
+
+* Training shows the same: full-stick lane speed 2.76 m/s (10,000) -> 0.02 (10,500) -> -0.6 to -1.0 m/s (11,900+);
+  sideways error / command 0.31 (6,000) -> 0.65 (10,000) -> 1.0 (11,000+); fell_over terminations 0.75 -> 1.7-2.8.
+* The break started with the 10 / 12 cm support-margin change (10,100) and has not reversed since the revert
+  (learning rate 2.25e-5).
+* The goal checks hid it: they go through the deploy shaper (forward ramp 3 m/s^2, |vy| clamped to 0.5), and the
+  shaped sprint still reaches 5.1 m/s at 11,800.
+* cap_y sits at 2.0 m/s (user limit, 2026-11-23) and has no retreat rule, so untrackable sideways commands stay in
+  training whatever the error.
+
+## Resumed from 10,100 (user, 2026-11-26 12:23)
+
+* The 10,100 -> 12,100 branch (runs 04-20-21 and 10-28-51) is moved to `oneshot/discarded/abandoned_10100_branch/`
+  (checkpoints, goal checks and event files kept there). Pre-10,100 training history stays in TensorBoard.
+* At 10:36 the uncommitted training code had been stashed ("wip before rewriting commit authors") and not restored;
+  re-applied it with `git stash apply` (stash entry kept) before resuming. support_margin 8 / 10 cm, XT_NUMBA=1.
+* Resumed model_10100 into `2026-11-26_12-23-30_oneshot_v2`: cap_x 4.85, rho 0.85, 11.2 s/iteration.
+  cap_ceiling.txt reset 5.50 -> 5.00 (its value at 10,100; the abandoned branch had raised it).
+
+## Turning fixes A + B (user, resumed from 10,300 at 13:05)
+
+* A: `yaw_cap_fixed=True`: the yaw command range stays at +-2 rad/s. The small-turn retreat had held it at the
+  0.3 rad/s floor for 6,500-7,900 and 9,500-10,300. Rewards unchanged; the yaw gate still logs its errors.
+* B: turn-at-speed lane, 15 % of moving resamples: 3 m/s..cap_x forward + 0.3-0.8 rad/s yaw (limited by 3 / vx),
+  leashed, not gated. Before, turns at speed only rode on the dash / skate lanes and scaled with cap_yaw.
+* Goal probe: + turn 2 m/s at 1 rad/s (shaped, counts as a fall check); + instant 4 m/s and 1 m/s sideways without
+  the shaper (diagnostic, not in falls / roll / gate). New TensorBoard charts for all four.
+* Run `2026-11-26_13-05-41_oneshot_v2`; cap_yaw 2.0 from 10,311. cap_x had already backed off 4.85 -> 3.85 during
+  10,100-10,311 (watch).
+
+## 11,358: the collapse came back with 8 / 10 cm
+
+* From 10,100 again: speed error at the cap 0.77 -> 2.2 m/s by 10,300, cap_x 4.85 -> 1.0 by 10,700, falls 0.19 ->
+  0.46, rho 0.85 -> 0.45, full-stick lane +0.5 -> -0.6 m/s. MuJoCo instant 4 m/s: 0.0 (10,400) -> -0.54 (11,200);
+  sideways 1 m/s ratio 0.46 -> 0.15. So the 10 / 12 cm change was not the (only) cause: both branches broke within
+  ~200 iterations of resuming model_10100.
+* Turning: training yaw error 0.35 -> 0.09 of the command with cap_yaw 2.0; MuJoCo spot 2 rad/s 1.01-1.02,
+  2 m/s + 1 rad/s 0.94-0.99; spot 0.5 rad/s 0.60-0.87 and 5 m/s + 0.5 rad/s 0.42-0.55, no better yet.
+* Shaped top speed 4.0 -> 5.17 m/s (11,200). Disk at 6 GB free; old goal CSVs gzipped again.
