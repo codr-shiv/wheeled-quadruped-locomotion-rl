@@ -62,3 +62,9 @@ The v2 code from `cg_implementation` was ported as the base and rebuilt to the d
 ## 3. Checks and changes during training
 
 Newest first. Each entry: iteration, what was seen (numbers), what was changed (file, old → new), why, what to watch, and the result at the next checks.
+
+### Check, iteration 1,695 (2026-11-27)
+- Alive, 12.8 s/it, stage S1. Falls 0.7-1 %; forward top-band error at the 1.0 m/s cap 0.08-0.11 m/s; predictor blended in (1.0); MuJoCo slow-ramp top speed 3.24 m/s (0 kg) at 1,600, ceiling 3.54.
+- **Problem: rho stuck at 0.000 for 116 decisions**, so S1 cannot exit (needs rho 0.5). Cause: every decision fails the CP 6.3 healthy test on standing drift **0.66 m/s** (limit 0.15) and slow-band error **0.40 m/s** (limit 0.25); standing pose error 0.375 rad.
+- **Confirmed in MuJoCo** (model_1600 exported with the wrapper): command 0 → 0.52 m/s forward; 0.3 → 0.67; 0.5 → 0.77; 1.0 → 1.13. A forward creep of about 0.5 m/s at low commands. Real behaviour, not a statistic bug.
+- No change made yet: needs a diagnosis of why standing still is not paid more than creeping (low_speed_linear and track_lin_vel_x both favour standing on paper). The user is moving the run to another PC; flagged before relaunch.
