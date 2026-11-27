@@ -23,6 +23,7 @@ Only three things are added on top of the stock runner:
 
 from __future__ import annotations
 
+import math
 import os
 
 import torch
@@ -139,6 +140,33 @@ class XTerraOnPolicyRunner(MjlabOnPolicyRunner):
             "[INFO] warm start: actor + critic transferred; optimizer, "
             "iteration counter and curriculum start fresh"
         )
+
+        # Optional exploration-noise scale for fine-tunes (run G, DEPLOYABILITY_RESEARCH.md 11.17): with B 500's
+        # learned std the training rollouts shake the body enough to keep the in-loop governor capped 99.7 % of
+        # the time, against 36.6 % for the mean policy (= deployment). XT_WARM_STD_SCALE multiplies every
+        # ``std_param`` of the donated actor; unset = unchanged.
+        scale = os.environ.get("XT_WARM_STD_SCALE")
+        if scale:
+            k = float(scale)
+            n = 0
+            with torch.no_grad():
+                seen = set()
+                for mod in (getattr(self.alg, "actor", None), getattr(self.alg, "policy", None)):
+                    if mod is None:
+                        continue
+                    for pname, prm in mod.named_parameters():
+                        if id(prm) in seen:
+                            continue
+                        if pname.endswith("std_param") or pname.endswith("std") or pname.endswith("log_std"):
+                            seen.add(id(prm))
+                            if pname.endswith("log_std"):
+                                prm.add_(math.log(k))
+                            else:
+                                prm.mul_(k)
+                            n += 1
+                            print(f"[INFO] warm start: {pname} x{k} -> {prm.detach().cpu().numpy().round(3)}")
+            if n == 0:
+                raise SystemExit("[ERROR] XT_WARM_STD_SCALE set but no std parameter found on the actor")
 
     # ------------------------------------------------------------------ obs
     def _num_one_step_obs(self) -> int:

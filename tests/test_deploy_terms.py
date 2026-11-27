@@ -505,3 +505,217 @@ class TestSpeed3AndGovernor(unittest.TestCase):
         self.assertAlmostEqual(cfg.commands["twist"].lat_acc_max, 0.3 * 9.81, places=6)
         self.assertTrue(cfg.curriculum["command_levels"].params["pool_band"])
         self.assertEqual(getattr(dhav1w_deploy_speed3_env_cfg(play=True).commands["twist"], "rel_turn_envs", 0.0), 0.0)
+
+
+class TestRunCSmooth(unittest.TestCase):
+    """Section 11.16 run C: target-rate / acceleration hinges, positive leg power, gated heave."""
+
+    def test_target_rate_hinge(self):
+        dtc = 0.02
+        a0 = torch.zeros(1, 16)
+        z = torch.zeros(1, dtype=torch.bool)
+        # 0.4 x v_nl on every leg slot: below the 0.5 limit -> zero.
+        a1 = torch.zeros(1, 16)
+        for i, s, v in zip(dt._LEG_ACT_IDX, dt._LEG_ACT_SCALE, dt._LEG_ACT_VNL):
+            a1[0, i] = 0.4 * v * dtc / s
+        self.assertEqual(float(dt.leg_target_rate_excess_value(a1, a0, z, dtc)), 0.0)
+        # FL calf (slot 2) at 2x its limit (= v_nl): excess = 0.5 v_nl -> (0.5 v_nl)^2; wheels ignored.
+        vc = dt._LEG_VNL["calf"]
+        a2 = torch.zeros(1, 16)
+        a2[0, 2] = vc * dtc / 0.25
+        a2[0, 3] = 100.0
+        self.assertAlmostEqual(float(dt.leg_target_rate_excess_value(a2, a0, z, dtc)), (0.5 * vc) ** 2, places=3)
+        self.assertEqual(float(dt.leg_target_rate_excess_value(a2, a0, torch.ones(1, dtype=torch.bool), dtc)), 0.0)
+        # The shared no-load-speed dict must not be shadowed by the run-C constants.
+        self.assertIsInstance(dt._LEG_VNL, dict)
+        self.assertEqual(dt._LEG_ACT_VNL[2], dt._LEG_VNL["calf"])
+
+    def test_heave_gate(self):
+        h, prev = torch.tensor([0.40, 0.40]), torch.tensor([0.39, 0.40])
+        f = torch.zeros(2, dtype=torch.bool)
+        # rate 0.5 m/s in env 0, 0 in env 1.
+        closed = dt.heave_excess_value(h, prev, f, torch.zeros(2, dtype=torch.bool), 0.02, 0.15)
+        self.assertEqual(closed.tolist(), [0.0, 0.0])
+        opened = dt.heave_excess_value(h, prev, f, torch.ones(2, dtype=torch.bool), 0.02, 0.15)
+        self.assertAlmostEqual(float(opened[0]), (0.5 - 0.15) ** 2, places=5)
+        self.assertEqual(float(opened[1]), 0.0)
+        fresh = dt.heave_excess_value(h, prev, torch.ones(2, dtype=torch.bool), torch.ones(2, dtype=torch.bool), 0.02, 0.15)
+        self.assertEqual(fresh.tolist(), [0.0, 0.0])
+
+    def test_run_c_cfg(self):
+        from xterra_loco.mjlab.tasks.velocity.config.dhav1w import deploy_env_cfg as dc
+        c = dc.dhav1w_deploy_smooth_env_cfg()
+        w = {k: c.rewards[k].weight for k in ("smooth_target_rate", "smooth_joint_acc", "leg_power_pos", "ride_heave")}
+        self.assertEqual(w, {"smooth_target_rate": dc.SMOOTH_RATE_WEIGHT, "smooth_joint_acc": dc.SMOOTH_ACC_WEIGHT,
+                             "leg_power_pos": dc.LEG_POWER_WEIGHT, "ride_heave": dc.HEAVE_WEIGHT})
+        self.assertTrue(all(v < 0 for v in w.values()))
+        names = list(c.rewards)
+        self.assertEqual(names[0], "stumble_reflex")
+        self.assertGreater(names.index("ride_heave"), names.index("ride_attitude_rate"))
+        for k in ("joint_power", "action_rate_l2", "smoothness_legs"):
+            self.assertIn(k, c.rewards)
+        self.assertIn("off_grid", c.terminations)
+        self.assertNotIn("off_grid", dc.dhav1w_deploy_smooth_env_cfg(play=True).terminations)
+
+    def test_run_c_calibrated_weights(self):
+        from xterra_loco.mjlab.tasks.velocity.config.dhav1w import deploy_env_cfg as dc
+        import os
+        if any(k in os.environ for k in ("XT_SMOOTH_RATE_W", "XT_SMOOTH_ACC_W", "XT_LEG_POWER_W", "XT_HEAVE_W")):
+            self.skipTest("weights overridden by env vars")
+        self.assertEqual((dc.SMOOTH_RATE_WEIGHT, dc.SMOOTH_ACC_WEIGHT, dc.LEG_POWER_WEIGHT, dc.HEAVE_WEIGHT),
+                         (-1.05e-4, -6.3e-7, -6.7e-4, -31.3))
+
+
+class TestRunC2StyleMask(unittest.TestCase):
+    """Section 11.16b run C2: style terms only at <= wheel-limit commands outside impacts; heave down-only."""
+
+    def test_style_mask(self):
+        vx = torch.tensor([1.0, -3.44, 3.5, 2.0])
+        imp = torch.tensor([False, False, False, True])
+        self.assertEqual(dt.style_mask_value(vx, imp, 3.44).tolist(), [1.0, 1.0, 0.0, 0.0])
+
+    def test_heave_down_only(self):
+        h, f, g = torch.tensor([0.41, 0.39]), torch.zeros(2, dtype=torch.bool), torch.ones(2, dtype=torch.bool)
+        prev = torch.tensor([0.40, 0.40])          # env 0 rising 0.5 m/s, env 1 sinking 0.5 m/s
+        both = dt.heave_excess_value(h, prev, f, g, 0.02, 0.15)
+        down = dt.heave_excess_value(h, prev, f, g, 0.02, 0.15, down_only=True)
+        self.assertAlmostEqual(float(both[0]), 0.35 ** 2, places=5)
+        self.assertEqual(float(down[0]), 0.0)
+        self.assertAlmostEqual(float(down[1]), 0.35 ** 2, places=5)
+
+    def test_run_c2_cfg(self):
+        from xterra_loco.mjlab.tasks.velocity.config.dhav1w import deploy_env_cfg as dc
+        c, c1 = dc.dhav1w_deploy_smooth2_env_cfg(), dc.dhav1w_deploy_smooth_env_cfg()
+        for k in ("smooth_target_rate", "smooth_joint_acc", "leg_power_pos"):
+            self.assertEqual(c.rewards[k].params["style_vmax"], dc.WHEEL_ROLL_LIMIT)
+            self.assertEqual(c.rewards[k].weight, c1.rewards[k].weight)
+            self.assertNotIn("style_vmax", c1.rewards[k].params)       # run C stays reproducible
+        self.assertTrue(c.rewards["ride_heave"].params["down_only"])
+        self.assertNotIn("down_only", c1.rewards["ride_heave"].params)
+        names = list(c.rewards)
+        self.assertEqual(names[0], "stumble_reflex")
+        for k in ("smooth_target_rate", "smooth_joint_acc", "leg_power_pos", "ride_heave"):
+            self.assertGreater(names.index(k), names.index("ride_attitude_rate"))
+
+
+class TestRunGGovernorInLoop(unittest.TestCase):
+    """Section 11.17 run G: the training-side governor equals the exported GovernedPolicy tick for tick."""
+
+    def test_governor_step_matches_export(self):
+        import sys
+        from pathlib import Path
+        sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
+        from export_deploy import GovernedPolicy
+
+        class Echo(torch.nn.Module):
+            def forward(self, x):
+                return x[:, :18]
+        vs, hs, rt, th, dtt = 3.0, 0.6, 1.5, 1.5, 0.02
+        g = torch.jit.script(GovernedPolicy(Echo(), vs, hs, rt, th, dtt, 0.25))
+        gen = torch.Generator().manual_seed(3)
+        B, T = 6, 400
+        gyro = (torch.rand(T, B, 2, generator=gen) * 2 - 1) * 1.0
+        gyro[torch.rand(T, B, generator=gen) < 0.03] *= 3.0          # sparse jolts above 1.5 rad/s
+        since = torch.full((B,), 1e6); cap = torch.full((B,), 1e6)
+        for t in range(T):
+            obs = torch.zeros(B, 360); obs[:, 0:18:3] = 5.5
+            obs[:, 18 + 15:18 + 17] = gyro[t] * 0.25                # newest roll/pitch frame, scaled
+            exp = g(obs)[:, 15]
+            haz = (gyro[t].abs() > th).any(dim=1)
+            since, cap = dt.governor_step(since, cap, haz, dtt, vs, hs, rt)
+            got = torch.minimum(torch.full((B,), 5.5), cap)
+            self.assertTrue(torch.allclose(got, exp, atol=1e-4), f"tick {t}: {got} vs {exp}")
+
+    def test_run_g_cfg(self):
+        from xterra_loco.mjlab.tasks.velocity.config.dhav1w import deploy_env_cfg as dc
+        c, b = dc.dhav1w_deploy_gov_env_cfg(), dc.dhav1w_deploy_ride_env_cfg()
+        a = c.observations["actor"].terms["command"]
+        self.assertIs(a.func, dt.governed_commands)
+        self.assertEqual((a.params["v_safe"], a.params["hold_s"], a.params["rate"], a.params["thr"]), (3.0, 0.6, 1.5, 1.5))
+        self.assertIsNot(c.observations["critic"].terms["command"].func, dt.governed_commands)   # critic: driver cmd
+        self.assertEqual(list(c.rewards), list(b.rewards))                                        # rewards untouched
+        self.assertEqual({k: v.weight for k, v in c.rewards.items()}, {k: v.weight for k, v in b.rewards.items()})
+        self.assertEqual(list(c.observations["actor"].terms), list(b.observations["actor"].terms))
+
+
+class TestRunSSpeed5(unittest.TestCase):
+    """Section 11.18 run S: run B's env with the forward cap free to move 5.5 -> 7.0 under hysteresis."""
+
+    def _level(self, hi, errs, st=None):
+        """Replay the curriculum's x decision (band_level_decision + widen_ranges / demote) over window errors."""
+        from xterra_loco.mjlab.tasks.velocity.config.dhav1w import deploy_env_cfg as dc
+        p = dc.dhav1w_deploy_speed5_env_cfg().curriculum["command_levels"].params
+        st = {} if st is None else st
+        hist = []
+        for e in errs:
+            up, down, _ = dt.band_level_decision(st, e, 1e4, p["x_band_rel_err"], p["x_band_demote_err"],
+                                                 p["x_band_min_steps"], p["x_band_min_windows"], hi > p["x_band_floor"])
+            if down:
+                hi = max(hi - p["fine_steps"]["lin_vel_x"][1], p["x_band_floor"])
+            if up:
+                hi = dt.widen_ranges({"lin_vel_x": (-1.5, hi)}, p["maxima"], p["steps"], ("lin_vel_x",),
+                                     p["fine_steps"])["lin_vel_x"][1]
+            hist.append(hi)
+        return hist
+
+    def test_promotes_on_b500_error(self):
+        h = self._level(5.5, [0.149] * 3)           # B 500's measured top-band error at 5.5
+        self.assertEqual(h, [5.5, 5.5, 5.75])       # needs 3 windows, then one 0.25 step
+
+    def test_hold_demote_floor_ceiling(self):
+        self.assertEqual(self._level(6.0, [0.25] * 9)[-1], 6.0)                 # 0.20-0.30: hold
+        self.assertEqual(self._level(6.0, [0.35] * 3)[-1], 5.75)                # > 0.30: one step down
+        self.assertEqual(self._level(5.5, [0.6] * 12)[-1], 5.5)                 # never below run B's 5.5
+        self.assertEqual(max(self._level(5.5, [0.05] * 60)), 7.0)               # never above 7.0
+        self.assertEqual(self._level(5.5, [0.149, 0.149, 0.35]), [5.5, 5.5, 5.5])  # mean 0.216: hold
+
+    def test_only_the_cap_changes_vs_run_b(self):
+        from xterra_loco.mjlab.tasks.velocity.config.dhav1w import deploy_env_cfg as dc
+        s, b = dc.dhav1w_deploy_speed5_env_cfg(), dc.dhav1w_deploy_ride_env_cfg()
+        self.assertEqual({k: (v.weight, v.func) for k, v in s.rewards.items()},
+                         {k: (v.weight, v.func) for k, v in b.rewards.items()})
+        self.assertEqual(list(s.observations["actor"].terms), list(b.observations["actor"].terms))
+        self.assertEqual(list(s.events), list(b.events))
+        self.assertEqual(list(s.terminations), list(b.terminations))
+        self.assertEqual(s.commands["twist"].ranges.lin_vel_x, (-1.5, 5.5))      # starts at B's cap
+        ps, pb = dict(s.curriculum["command_levels"].params), dict(b.curriculum["command_levels"].params)
+        self.assertEqual(ps.pop("maxima")["lin_vel_x"], (-1.5, 7.0))
+        self.assertEqual(pb.pop("maxima")["lin_vel_x"], (-1.5, 5.5))
+        for k in ("x_band_demote_err", "x_band_min_windows", "x_band_floor"):
+            ps.pop(k)
+        self.assertEqual(ps, pb)
+
+
+class TestXterra2026ActuatorCurve(unittest.TestCase):
+    """Test-only official leg curve (organisers 2026-11-27): motoring side measured, braking = DC law."""
+
+    def _models(self):
+        import argparse, sys
+        from pathlib import Path
+        sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
+        import _actuator as A
+        names = ["FL_hip_joint", "FL_thigh_joint", "FL_calf_joint", "FL_wheel_joint"]
+        ns = lambda m: argparse.Namespace(actuator_model=m, actuator_report=False)
+        return A, A.ActuatorModel(names, [40, 40, 80, 14], None, ns("auto")), A.ActuatorModel(names, [40, 40, 80, 14], None, ns("xterra2026"))
+
+    def test_curve_points(self):
+        import numpy as np
+        A, dc, xt = self._models()
+        f = lambda w: min(38.71, 53.34 - 0.9759 * w - 0.04997 * w * w)
+        for w in (0.0, 5.0, 9.9, 15.0, 20.0):
+            _, hi = xt.limits(np.array([w, w, w / 2, 0.0]))
+            self.assertAlmostEqual(hi[1], max(f(w), 0.0), places=4)          # thigh
+            self.assertAlmostEqual(hi[2], 2 * max(f(w), 0.0), places=4)      # knee: 2x torque at half speed
+        _, hi = xt.limits(np.array([24.4, 24.4, 12.2, 0.0]))
+        self.assertEqual((hi[1], hi[2]), (0.0, 0.0))                          # past zero-torque speed
+
+    def test_braking_and_wheels_unchanged_default_untouched(self):
+        import numpy as np
+        A, dc, xt = self._models()
+        dq = np.array([8.0, 8.0, 8.0, 30.0])
+        lo_dc, hi_dc = dc.limits(dq); lo_xt, hi_xt = xt.limits(dq)
+        self.assertTrue(np.allclose(lo_dc[:3], lo_xt[:3]))                   # braking side = DC law
+        self.assertEqual((lo_dc[3], hi_dc[3]), (lo_xt[3], hi_xt[3]))          # wheel untouched
+        lo, hi = xt.limits(-dq)                                               # backward motoring mirrored
+        self.assertAlmostEqual(lo[1], -hi_xt[1], places=6)
+        self.assertEqual(dc.law, "auto")

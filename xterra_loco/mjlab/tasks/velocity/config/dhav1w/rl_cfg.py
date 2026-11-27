@@ -74,7 +74,8 @@ _PPO_CFG = RslRlPpoAlgorithmCfg(
     value_loss_coef=1.0,
     use_clipped_value_loss=True,
     clip_param=0.2,
-    entropy_coef=0.01,
+    # XT_ENTROPY_COEF overrides (run G sets 0 so the reduced fine-tune std does not grow back; 11.17).
+    entropy_coef=float(__import__("os").environ.get("XT_ENTROPY_COEF", "0.01")),
     num_learning_epochs=5,
     num_mini_batches=8,
     learning_rate=1.0e-3,

@@ -31,6 +31,10 @@ from .deploy_env_cfg import (
     dhav1w_deploy_speed4_env_cfg,
     dhav1w_deploy_obstacle_fast_env_cfg,
     dhav1w_deploy_ride_env_cfg,
+    dhav1w_deploy_smooth_env_cfg,
+    dhav1w_deploy_smooth2_env_cfg,
+    dhav1w_deploy_gov_env_cfg,
+    dhav1w_deploy_speed5_env_cfg,
     dhav1w_deploy_step_env_cfg,
 )
 
@@ -110,6 +114,42 @@ register_mjlab_task(
     task_id="xTerra-Mjlab-Velocity-Dhav1w-Deploy-Ride",
     env_cfg=dhav1w_deploy_ride_env_cfg(),
     play_env_cfg=dhav1w_deploy_ride_env_cfg(play=True),
+    rl_cfg=dhav1w_phase1_ppo_runner_cfg(),
+    runner_cls=Dhav1wSymmetryRunner,
+)
+
+# Run C (section 11.16): run B + smoothness hinges, positive leg power, heave damping.
+register_mjlab_task(
+    task_id="xTerra-Mjlab-Velocity-Dhav1w-Deploy-Smooth",
+    env_cfg=dhav1w_deploy_smooth_env_cfg(),
+    play_env_cfg=dhav1w_deploy_smooth_env_cfg(play=True),
+    rl_cfg=dhav1w_phase1_ppo_runner_cfg(),
+    runner_cls=Dhav1wSymmetryRunner,
+)
+
+# Run C2 (section 11.16b): run C's style terms only at <= wheel-limit commands and outside impacts; heave down-only.
+register_mjlab_task(
+    task_id="xTerra-Mjlab-Velocity-Dhav1w-Deploy-Smooth2",
+    env_cfg=dhav1w_deploy_smooth2_env_cfg(),
+    play_env_cfg=dhav1w_deploy_smooth2_env_cfg(play=True),
+    rl_cfg=dhav1w_phase1_ppo_runner_cfg(),
+    runner_cls=Dhav1wSymmetryRunner,
+)
+
+# Run G (section 11.17): run B with the deployed IMU slow-down governor applied to the actor's command input.
+register_mjlab_task(
+    task_id="xTerra-Mjlab-Velocity-Dhav1w-Deploy-Gov",
+    env_cfg=dhav1w_deploy_gov_env_cfg(),
+    play_env_cfg=dhav1w_deploy_gov_env_cfg(play=True),
+    rl_cfg=dhav1w_phase1_ppo_runner_cfg(),
+    runner_cls=Dhav1wSymmetryRunner,
+)
+
+# Run S (section 11.18): run B's env with the forward cap free to rise 5.5 -> 7.0 under curriculum hysteresis.
+register_mjlab_task(
+    task_id="xTerra-Mjlab-Velocity-Dhav1w-Deploy-Speed5",
+    env_cfg=dhav1w_deploy_speed5_env_cfg(),
+    play_env_cfg=dhav1w_deploy_speed5_env_cfg(play=True),
     rl_cfg=dhav1w_phase1_ppo_runner_cfg(),
     runner_cls=Dhav1wSymmetryRunner,
 )
