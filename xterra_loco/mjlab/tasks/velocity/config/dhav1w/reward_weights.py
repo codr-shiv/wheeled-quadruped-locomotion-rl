@@ -101,7 +101,7 @@ PARAMS: dict[str, dict] = {
     "track_lin_vel_y": {"k": 0.4, "sigma_min": 0.08, "sigma_max": 0.15},
     "hip_sidestep": {"lever_m": 0.46, "vy_on": 0.05},
     "track_ang_vel_z": {"k": 0.4, "sigma_min": 0.1, "sigma_max": 0.8},
-    "track_ang_vel_z_lin": {"floor": 0.3, "k": 0.6},
+    "track_ang_vel_z_lin": {"floor": 0.3, "k": 0.6},   # + wide part k 1.5, share 0.25 (RR 2.4 v2.6)
     "heading_hold": {"clip": 0.5},
     "straight_yaw_bias": {"std": 0.05},
     "stopping_speed": {"cmd_off": 0.1},

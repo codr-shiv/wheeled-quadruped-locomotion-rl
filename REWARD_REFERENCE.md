@@ -232,10 +232,10 @@ $$
 ### 2.4 `track_ang_vel_z_lin`, w = +3.0 (modified)
 
 $$
-f = \mathrm{clamp}\Big(1 - \frac{|\omega_z - \omega^c_z|}{\max(0.3,\ 0.6\,|\omega^c_z|)},0,1\Big)
+f = 0.75\,\mathrm{clamp}\Big(1 - \frac{|\omega_z - \omega^c_z|}{\max(0.3,\ 0.6\,|\omega^c_z|)},0,1\Big) + 0.25\,\mathrm{clamp}\Big(1 - \frac{|\omega_z - \omega^c_z|}{\max(0.3,\ 1.5\,|\omega^c_z|)},0,1\Big)
 $$
 
-- **Does:** a linear yaw pull that never goes flat. This term alone took turning from 0 to ±0.98 rad/s at a ±1 rad/s command.
+- **Does:** a linear yaw pull that never goes flat. **v2.6:** the narrow part alone was flat at zero turning (its width is smaller than the command), so the first run never learned to turn and cancelled the feedforward; the wide part (25 %, width max(0.3, 1.5|ω_c|)) keeps a slope from standstill (`TRAINING_LOG.md`, change 2). This term alone took turning from 0 to ±0.98 rad/s at a ±1 rad/s command.
 - **PS:** P2.
 - **Changed:** fixed width 0.4 → $\max(0.3, 0.6|\omega^c_z|)$ (no gradient beyond 0.4 rad/s error before). v2.4: × the progress factor $P$ (D17); on straights the target is $\omega^*$ (2.5, D14).
 

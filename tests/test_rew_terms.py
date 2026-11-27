@@ -35,7 +35,8 @@ class HandCalculations(unittest.TestCase):
         self.assertClose(R.speed_beyond_rolling_value(T(4.0, 4.0), T(5.0, 3.1), T(1.0, 1.0), T(1.0, 1.0), 3.0),
                          [0.5, 0.0])
         self.assertClose(R.track_y_value(T(0.0), T(0.3)), [math.exp(-6.25)])   # sigma 0.12
-        self.assertClose(R.track_wz_lin_value(T(0.5, 0.0), T(1.0, 0.1)), [1 - 0.5 / 0.6, 1 - 0.1 / 0.3])
+        self.assertClose(R.track_wz_lin_value(T(0.5, 0.0), T(1.0, 0.1)),   # RR 2.4 v2.6: 0.75 narrow + 0.25 wide
+                         [0.75 * (1 - 0.5 / 0.6) + 0.25 * (1 - 0.5 / 1.5), 0.75 * (1 - 0.1 / 0.3) + 0.25 * (1 - 0.1 / 0.3)])
         self.assertClose(G.progress_factor(T([0.0, 0.0], [2.5, 0.0], [0.0, 0.0]), T([5.0, 0.0], [5.0, 0.0], [0.3, 0.0])),
                          [0.3, 0.65, 1.0])
         self.assertClose(G.omega_star(T(0.1, 1.0)), [-0.05, -0.15])
@@ -210,3 +211,15 @@ class JointSelections(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+def test_yaw_lin_has_slope_from_standstill():
+    """TRAINING_LOG change 2: a robot that is not turning must still be pulled toward the command."""
+    import torch
+    from xterra_loco.mjlab.tasks.velocity.mdp.rewards import track_wz_lin_value
+    for wc in (0.3, 0.5, 1.0, 2.0):
+        t = torch.tensor([wc])
+        f0 = float(track_wz_lin_value(torch.tensor([0.0]), t))
+        f_half = float(track_wz_lin_value(torch.tensor([wc / 2]), t))
+        f_full = float(track_wz_lin_value(torch.tensor([wc]), t))
+        assert f0 > 0.0 and f0 < f_half < f_full == 1.0, (wc, f0, f_half, f_full)

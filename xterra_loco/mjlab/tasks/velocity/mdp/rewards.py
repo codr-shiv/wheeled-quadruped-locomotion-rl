@@ -191,8 +191,15 @@ def track_wz_value(wz, target, k=0.4, lo=0.1, hi=0.8):
     return torch.exp(-((wz - target) / sig) ** 2)
 
 
-def track_wz_lin_value(wz, target, floor=0.3, k=0.6):
-    return (1.0 - (wz - target).abs() / torch.clamp(k * target.abs(), min=floor)).clamp(0.0, 1.0)
+def track_wz_lin_value(wz, target, floor=0.3, k=0.6, k_wide=1.5, wide_share=0.25):
+    """RR 2.4 (v2.6): narrow linear pull plus a wide part. The narrow part alone is 0 for a robot that is not
+    turning (its width max(0.3, 0.6|w_t|) is smaller than |w_t|), so a policy that never turned got no
+    gradient toward turning and learned to cancel the feedforward (TRAINING_LOG change 2). The wide part
+    (width max(0.3, 1.5|w_t|)) keeps a slope from standstill to the command, as D17 did for speed."""
+    e = (wz - target).abs()
+    narrow = (1.0 - e / torch.clamp(k * target.abs(), min=floor)).clamp(0.0, 1.0)
+    wide = (1.0 - e / torch.clamp(k_wide * target.abs(), min=floor)).clamp(0.0, 1.0)
+    return (1.0 - wide_share) * narrow + wide_share * wide
 
 
 def straight_yaw_bias_value(wz_lpf, omega_t, cmd, v_x, std=0.05):
