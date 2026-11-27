@@ -134,8 +134,7 @@ GATE: dict[str, float] = {
     "hip_vy_full": 0.05,           # hip_need: clamp(|v^c_y| / 0.05, 0, 1)
     "hip_wz_on": 0.1,              # [|w^c_z| >= 0.1] (D6)
     "turn_cmd_on": 0.1,            # "no turn command" = |w^c_z| < 0.1 (2.5, 3.2, 3.3); latch at |w_z| < 0.1
-    "still_cmd": 0.1,              # standing = |v^c_xy| < 0.1 ...
-    "still_speed": 0.2,            # ... and |v_xy| < 0.2 (RR 3.2)
+    "still_cmd": 0.1,              # standing = |v^c_xy| < 0.1, |w^c_z| < 0.1, not inside a stop profile (RR 3.2 v2.5)
     "progress_on": 0.5,            # P with |v^c_xy| >= 0.5 (D17)
     "liftoff_sync_s": 0.06,        # diagonal lift-off: both partners within 0.06 s
     "liftoff_min_period_s": 0.2,   # diagonal_gait pays >= 0.2 s after the previous lift-off

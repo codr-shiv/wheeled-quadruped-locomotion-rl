@@ -54,6 +54,16 @@ class Cheats(unittest.TestCase):
             self.check((vc, 0, 0), lambda e, k, vc=vc: (roll(e, vc), e.set_air(trot(k) if vc > V else NONE)),
                        lambda e, k: roll(e, 0.0))
 
+    def test_creeping_at_zero_command(self):
+        """Training log, iteration 1,695: with the standing gate tied to |v| < 0.2, a robot whose pose was off
+        default escaped stance_hold by creeping at 0.5 m/s, and the policy learned that creep. Standing still
+        must beat creeping at every posture error."""
+        for dq in (0.0, 0.2, 0.4):
+            def off(e, dq=dq):
+                legs = [1, 2, 5, 6, 9, 10, 13, 14]
+                e.robot.joint_pos[:, legs] = e.robot.default_joint_pos[:, legs] + dq
+            self.check((0.0, 0, 0), lambda e, k: (off(e), roll(e, 0.0)), lambda e, k: (off(e), roll(e, 0.5)))
+
     def test_stamping_in_place(self):
         def stamp(e, k):
             roll(e, 0.0)

@@ -324,7 +324,11 @@ def gates(env, command_name: str = "twist", contact_sensor: str = "wheels_ground
     hip_need = hip_need_value(cmd, push_recent, s["z_need"], p, Cf.HIPS_FREE_IN_TURNS)
 
     # ---- standing (D13) and the progress factor (D17)
-    standing = (cmd_n < p["still_cmd"]) & (v_xy.norm(dim=-1) < p["still_speed"])
+    # Standing is decided by the COMMAND, not by the robot's own speed (training log, iteration 1,695): with
+    # a speed condition, creeping above 0.2 m/s switched stance_hold off, and the policy learned a 0.5 m/s
+    # forward creep at zero command. A robot still braking after a stick release is inside the 3 m/s^2 stop
+    # profile (D16, ``stopping``) and is not standing yet, which is what the speed condition used to cover.
+    standing = (cmd_n < p["still_cmd"]) & ~stopping
     if Cf.STANDING_GATE_INCLUDES_YAW:
         standing = standing & ~turn_cmd
     P = progress_factor(v_xy, cmd[:, :2], p["progress_on"]) if Cf.PROGRESS_SCALED_TRACKING else torch.ones(B, device=dev)

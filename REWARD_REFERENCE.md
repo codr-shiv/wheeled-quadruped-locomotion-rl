@@ -293,7 +293,7 @@ $$
 f = \big[\text{standing} \lor t_{ep} < 0.4\,\text{s}\big]\ \Big(\sum_{j\in\text{thigh,calf}} \min\Big(\Big(\frac{q_j - q^0_j}{0.08}\Big)^2,4\Big) + (1-\text{hip\_need})\sum_{j\in\text{hip}} \min\Big(\Big(\frac{q_j - q^0_j}{0.08}\Big)^2,4\Big)\Big)
 $$
 
-standing = $\lVert v^c_{xy}\rVert < 0.1$, $|\omega^c_z| < 0.1$ and $\lVert v_{xy}\rVert < 0.2$. The turn command is part of the gate (v2.4, D13, as on v2): a spot turn is not "standing", or it would pay up to 16/s for stepping and so barely beat not turning.
+standing = $\lVert v^c_{xy}\rVert < 0.1$, $|\omega^c_z| < 0.1$ and not inside a stop profile (0.2). **v2.5:** no condition on the robot's own speed: with $[\lVert v_{xy}\rVert < 0.2]$ in the gate, creeping above 0.2 m/s switched this term off, and the first run learned a 0.5 m/s forward creep at zero command (`TRAINING_LOG.md`, iteration 1,695). The stop profile covers a robot still braking after a stick release. The turn command is part of the gate (v2.4, D13, as on v2): a spot turn is not "standing", or it would pay up to 16/s for stepping and so barely beat not turning.
 
 - **Does:** holds the default pose at rest and in the first 0.4 s, so the dash starts from the default pose under load. Its predecessor fixed the 10 kg sag (front knee 0.198 → 0.24-0.30 m).
 - **PS:** P5, P8.
