@@ -272,10 +272,18 @@ if [[ "${GOAL:-1}" != 0 ]]; then
 fi
 if [[ "${TB:-1}" != 0 ]]; then
   "$PY" scripts/tb_layout.py "$ROOT" >/dev/null 2>&1 || echo "[doomsday] tb_layout failed (TensorBoard still works)"
-  if ! pgrep -f "tensorboard.main --logdir $ROOT" >/dev/null; then
-    nohup setsid "$PY" -m tensorboard.main --logdir "$ROOT" --bind_all --port "${TB_PORT:-6006}" \
-      --reload_interval 60 >"$ROOT/tensorboard.log" 2>&1 &
-    echo "[doomsday] TensorBoard pid $! on http://localhost:${TB_PORT:-6006} (CUSTOM SCALARS tab)"
+  ROOT_ABS="$(cd "$ROOT" && pwd)"
+  if pgrep -f "tensorboard.main --logdir ($ROOT|$ROOT_ABS)( |$)" >/dev/null; then
+    echo "[doomsday] TensorBoard already serving $ROOT_ABS"
+  else
+    # A busy port (e.g. a TensorBoard left over on another folder) would make the new one fail silently and
+    # leave the browser on the wrong run: take the first free port from TB_PORT upwards.
+    port="${TB_PORT:-6006}"
+    port_busy() { (exec 3<>"/dev/tcp/127.0.0.1/$1") 2>/dev/null; }
+    for _ in 1 2 3 4 5 6 7 8 9 10; do port_busy "$port" || break; echo "[doomsday] port $port is busy (another TensorBoard?)"; port=$((port + 1)); done
+    nohup setsid "$PY" -m tensorboard.main --logdir "$ROOT_ABS" --bind_all --port "$port" \
+      --reload_interval 60 >"$ROOT/tensorboard.log" 2>&1 < /dev/null &
+    echo "[doomsday] TensorBoard pid $! on http://localhost:$port (CUSTOM SCALARS tab) for $ROOT_ABS"
   fi
 fi
 

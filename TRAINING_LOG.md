@@ -76,3 +76,9 @@ Newest first. Each entry: iteration, what was seen (numbers), what was changed (
 - **Resumed** from `model_1700.pt` with the full curriculum state.
 - **Watch:** standing drift → ≤ 0.15 m/s, slow-band error → ≤ 0.25, rho starts rising, S1 exits; falls and forward top-band error must not get worse.
 
+
+### Check, iteration 1,837 (2026-11-27): change 1 confirmed
+- Standing drift fell 0.80 → 0.47 → 0.25 → 0.19 → **0.095 m/s** (limit 0.15) over ~120 iterations after the resume; slow-band error 0.52 → **0.18 m/s** (limit 0.25). Falls 0.2-0.3 %, forward top-band error 0.07 m/s, unchanged or better.
+- **rho promoted for the first time: 0.000 → 0.025 at iteration 1,837** (healthy streak 2). S1 can now progress.
+- MuJoCo at 1,800: top 3.18 m/s (0 kg), 3.14 (10 kg); falls 0; self-contact none; first checkpoint in `best_strict` and `best_no_kerbs`.
+- **Tooling fix (no training change):** the TensorBoard on :6006 was a leftover from the smoke test (scratchpad folder), so the real run's TensorBoard never started; and the goal-check charts in `scripts/tb_layout.py` still used v2 tag names (all "Matches (0)"). Sections 1-2 now use the `Goal/<key>` names `goal_watch.py` writes; TensorBoard restarted on `logs/doomsday`; the launcher now picks the next free port and says so instead of failing silently.
