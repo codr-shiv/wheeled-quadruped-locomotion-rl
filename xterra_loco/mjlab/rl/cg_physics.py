@@ -44,7 +44,7 @@ ACTION_SCALE = (0.125, 0.25, 0.25, 5.0) * 4
 
 N_FRAME = 57   # per-frame physics features
 N_WINDOW = 7   # window features
-N_DERIVED = 30  # Layer C (28 + support margin + h_lo)
+N_DERIVED = 31  # Layer C (28 + support margin + h_lo + lower band margin); layout: CgDerived
 
 # Layout of the 57 per-frame features (offsets into the feature vector)
 F_TAU = slice(0, 16)
@@ -140,6 +140,10 @@ class PhysicsWrapper(nn.Module):
     @torch.jit.unused
     def _numba_frame_features(
             self, fr: torch.Tensor) -> Optional[Tuple[torch.Tensor, torch.Tensor, torch.Tensor, torch.Tensor]]:
+        import os
+
+        if os.environ.get("XT_NUMBA", "0") != "1":  # don't import the kernel (it imports the task package)
+            return None
         from xterra_loco.mjlab.rl import _numba_layer_a
 
         return _numba_layer_a.try_frame_features(self, fr)
@@ -412,18 +416,35 @@ P2_DM = slice(19, 20)      # mass residual (kg)
 P2_DCG = slice(20, 22)     # CG horizontal residual (m, base frame x, y)
 P2_H = slice(22, 23)       # CG height above the contact plane (m)
 P2_MU = slice(23, 24)      # wheel friction coefficient
-N_P2 = 24
+P2_H0 = slice(24, 25)      # stance CG height with this robot's payload (m), absolute (D11, CP 3.3)
+N_P2 = 25
+N_P2_V2 = 24               # width of v2's label (no h0): handled by skipping the h0 loss and gate
 P2_NLL = (0, 19, 20, 21, 22, 23)  # outputs that also get a log-variance (v_x, dm, dcg x/y, h, mu)
-N_P2_HEAD = N_P2 + len(P2_NLL)    # 30
+N_P2_HEAD = N_P2 + len(P2_NLL)    # 31
+
+# Layer C output layout (CgDerived.forward), 31 values
+DERIVED_NAMES = (
+    "v_x", "v_y", "v_z", "vh_x", "vh_y", "vh_z", "speed", "mass/40", "cg_x/0.3", "cg_y/0.3", "h", "a_c/10", "f_c",
+    "kappa", "d_left", "d_right", "r_lat", "r_lon", "n_contact", "ltr", "fuse_FL", "fuse_FR", "fuse_RL", "fuse_RR",
+    "h_hi", "h_limit", "margin_hi", "wz", "support", "h_lo", "margin_lo")
+assert len(DERIVED_NAMES) == N_DERIVED
 
 
 class CgDerived(nn.Module):
-    """Layer C (B, 30): formulas on Layer A + P2 (see plan 2.7), plus the support-polygon margin
-    of the estimated CG and the band floor h_lo(v)."""
+    """Layer C (B, 31): formulas on Layer A + P2 (see plan 2.7), plus the support-polygon margin
+    of the estimated CG and the actor's place in the CG band (RR 4.1, D11):
 
-    def __init__(self, band: CgBand) -> None:
+        h_hi = min(h_safe(v), h0_hat + above),   h_lo = max(h_lo_tab(v), h0_hat - below)
+
+    with ``h0_hat`` P2's stance-CG-height estimate. Until P2 has ever seen an h0 label (``h0_valid`` = 0,
+    a 24-wide v2 ``cg_target``) the band falls back to the table alone (h_hi = h_safe, h_lo = h_lo_tab)."""
+
+    def __init__(self, band: CgBand, above_h0: float = 0.04, below_h0: float = 0.05) -> None:
         super().__init__()
         self.band = band
+        self.above_h0: float = float(above_h0)
+        self.below_h0: float = float(below_h0)
+        self.register_buffer("h0_valid", torch.zeros(()))
 
     def forward(self, raw_newest: torch.Tensor, newest: torch.Tensor, window: torch.Tensor,
                 c: torch.Tensor, Fhs: torch.Tensor, up: torch.Tensor, est: torch.Tensor,
@@ -436,6 +457,7 @@ class CgDerived(nn.Module):
         cg = window[:, 1:3] * 0.3 + est[:, 20:22]
         h = est[:, 22:23].clamp(min=0.05)
         mu = est[:, 23:24].clamp(min=0.02)
+        h0 = est[:, 24:25]
         F = (Fhs.reshape(-1, 12) + est[:, 3:15]).reshape(-1, 4, 3)
         fn = F[..., 0].clamp(min=0.0)
         ft = F[..., 1:].norm(p=2, dim=-1)
@@ -462,10 +484,16 @@ class CgDerived(nn.Module):
         ltr = ((fn[:, 0] + fn[:, 2]) - (fn[:, 1] + fn[:, 3])).unsqueeze(-1) / fn.sum(-1, keepdim=True).clamp(min=1.0)
         fuse = (ft / (mu * fn + 1.0)).clamp(max=2.0)
         lo, hs, hl = self.band(speed.squeeze(-1))
-        margin = (hs.unsqueeze(-1) - h) / 0.05
+        lo, hs, hl = lo.unsqueeze(-1), hs.unsqueeze(-1), hl.unsqueeze(-1)
+        # RR 4.1: the actor's own band from its estimated stance CG height (D11)
+        use = self.h0_valid > 0.5
+        h_hi = torch.where(use, torch.minimum(hs, h0 + self.above_h0), hs)
+        h_lo = torch.where(use, torch.maximum(lo, h0 - self.below_h0), lo)
+        margin_hi = (h_hi - h) / 0.05
+        margin_lo = (h - h_lo) / 0.05
         # requirement 9: CG (P2) inside the quad of the four contact points (Layer A kinematics)
         sup = support_margin(c[..., :2], cg).unsqueeze(-1) / 0.1
         return torch.cat([v, vh, speed, mass / 40.0, cg / 0.3, h, a_c / 10.0, f_c, kappa, d_left, d_right,
-                          r_lat.clamp(max=3.0), r_lon.clamp(max=3.0), n_contact, ltr, fuse, hs.unsqueeze(-1),
-                          hl.unsqueeze(-1), margin.clamp(-5.0, 5.0), wz, sup.clamp(-3.0, 3.0),
-                          lo.unsqueeze(-1)], dim=-1)
+                          r_lat.clamp(max=3.0), r_lon.clamp(max=3.0), n_contact, ltr, fuse, h_hi, hl,
+                          margin_hi.clamp(-5.0, 5.0), wz, sup.clamp(-3.0, 3.0), h_lo,
+                          margin_lo.clamp(-5.0, 5.0)], dim=-1)

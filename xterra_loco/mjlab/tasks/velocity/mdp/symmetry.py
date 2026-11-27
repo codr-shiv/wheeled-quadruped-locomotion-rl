@@ -24,9 +24,16 @@ observation term cannot silently be mirrored wrong.
 
 Approximation: ``foot_contact_forces`` are WORLD-frame; flipping world y is
 exact only at zero heading. They feed the critic only.
+
+Doomsday (WP6): the P2 label ``cg_label`` may carry h0 as a 25th column (D11, unchanged by the mirror);
+the predictor outputs have their own maps (``P1_HEAD_MIRROR``, ``P2_PHYS_MIRROR``, ``P2_HEAD_MIRROR``,
+``DERIVED_MIRROR``; perm + sign, ``apply``). A term this file does not know raises at startup
+(``build_tables``, called by ``CgPPO``); a new term gets its rule with ``register_mirror_rule``.
 """
 
 from __future__ import annotations
+
+from typing import Callable
 
 import torch
 
@@ -86,13 +93,9 @@ def _term_frame(env, name: str, frame_dim: int) -> tuple[list[int], list[float]]
         assert frame_dim == 8, (name, frame_dim)
         return list(range(8)), [1.0, 1.0, 1.0, -1.0, 1.0, 1.0, 1.0, 1.0]
     if name == "cg_label":
-        # cg_terms.cg_label: v_b 3 | (F_n, F_head, F_side) x 4 | contact 4 | mass | cg x, y | h | mu
-        assert frame_dim == 24, (name, frame_dim)
-        fp, fs = _per_foot(3, [0, 1, 2], [1.0, 1.0, -1.0])
-        cp, cs = _per_foot(1)
-        perm = [0, 1, 2] + [3 + i for i in fp] + [15 + i for i in cp] + [19, 20, 21, 22, 23]
-        sign = [1.0, -1.0, 1.0] + fs + cs + [1.0, 1.0, -1.0, 1.0, 1.0]
-        return perm, sign
+        # observations.cg_label: v_b 3 | (F_n, F_head, F_side) x 4 | contact 4 | mass | cg x, y | h | mu [| h0]
+        assert frame_dim in (24, 25), (name, frame_dim)
+        return p2_label_mirror(frame_dim)
     if name == "cg_privileged":
         # cg_terms.cg_privileged: cg_b 3 | h | band 3 | r_lat, r_lon | LTR | F_n x4 | (F_head, F_side) x4 | a_c
         assert frame_dim == 23, (name, frame_dim)
@@ -133,7 +136,12 @@ def _term_frame(env, name: str, frame_dim: int) -> tuple[list[int], list[float]]
             perm += [h * width + i for i in block_perm]
             sign += block_sign
         return perm, sign
-    raise KeyError(f"symmetry: no mirror rule for observation term {name!r}")
+    if name in MIRROR_RULES:
+        perm, sign = MIRROR_RULES[name](env, frame_dim)
+        assert len(perm) == len(sign) == frame_dim, (name, frame_dim, len(perm), len(sign))
+        return list(perm), list(sign)
+    raise KeyError(f"symmetry: no mirror rule for observation term {name!r} (width {frame_dim}); add one "
+                   "in mdp/symmetry.py or with register_mirror_rule()")
 
 
 def _build_group(env, group: str, device) -> tuple[torch.Tensor, torch.Tensor]:
@@ -173,6 +181,11 @@ def _tables(env, device):
     return cache[1], cache[2]
 
 
+def build_tables(env, device="cpu") -> None:
+    """Build (and cache) every group's mirror now, so an unknown observation term fails at startup."""
+    _tables(env, device)
+
+
 def mirror_obs_group(env, group: str, x: torch.Tensor) -> torch.Tensor:
     groups, _ = _tables(env, x.device)
     perm, sign = groups[group]
@@ -199,3 +212,89 @@ def lr_mirror_augment(env, obs=None, actions=None):
     if actions is not None:
         act_aug = torch.cat([actions, mirror_actions(env, actions)], dim=0)
     return obs_aug, act_aug
+
+
+# --------------------------------------------------------------------------- extensions and predictor maps
+MIRROR_RULES: dict[str, Callable] = {}
+
+
+def register_mirror_rule(name: str, rule: Callable) -> None:
+    """``rule(env, frame_dim) -> (perm, sign)`` over ONE history frame of observation term ``name``."""
+    MIRROR_RULES[name] = rule
+
+
+def p2_label_mirror(width: int = 25) -> tuple[list[int], list[float]]:
+    """P2 label / P2 physical output (``cg_physics.P2_*``): v 3 | per wheel (n, heading, side) 12 |
+    contact 4 | mass 1 | CG x, y 2 | h 1 | mu 1 [| h0 1]. Legs swap, y and side forces flip, h0 unchanged."""
+    fp, fs = _per_foot(3, [0, 1, 2], [1.0, 1.0, -1.0])
+    cp, cs = _per_foot(1)
+    perm = [0, 1, 2] + [3 + i for i in fp] + [15 + i for i in cp] + [19, 20, 21, 22, 23]
+    sign = [1.0, -1.0, 1.0] + fs + cs + [1.0, 1.0, -1.0, 1.0, 1.0]
+    if width == 25:
+        perm.append(24)
+        sign.append(1.0)
+    assert len(perm) == width, width
+    return perm, sign
+
+
+def _p1_head() -> tuple[list[int], list[float]]:
+    # predictor.head_inputs: vel 3 | payload 8 (mass, system mass, COM x, y, z, moments x3) | contact 4 | mu | logvar 4
+    cp, cs = _per_foot(1)
+    perm = [0, 1, 2] + list(range(3, 11)) + [11 + i for i in cp] + [15] + [16, 17, 18, 19]
+    sign = [1.0, -1.0, 1.0] + [1.0, 1.0, 1.0, -1.0, 1.0, 1.0, 1.0, 1.0] + cs + [1.0] + [1.0] * 4
+    return perm, sign
+
+
+def _p2_head() -> tuple[list[int], list[float]]:
+    # CG actor head: P2 physical 25 | log-variances 6 (vx, dm, dcg x, dcg y, h, mu): variances are invariant
+    p, s = p2_label_mirror(25)
+    return p + list(range(25, 31)), s + [1.0] * 6
+
+
+def _derived() -> tuple[list[int], list[float]]:
+    # cg_physics.DERIVED_NAMES (31)
+    perm = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 15, 14, 16, 17, 18, 19, 21, 20, 23, 22,
+            24, 25, 26, 27, 28, 29, 30]
+    sign = [1.0, -1.0, 1.0, 1.0, -1.0, 1.0, 1.0, 1.0, 1.0, -1.0, 1.0, -1.0, -1.0, -1.0, 1.0, 1.0, 1.0, 1.0,
+            1.0, -1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, -1.0, 1.0, 1.0, 1.0]
+    return perm, sign
+
+
+ACTOR_TERMS = (("command", 3), ("base_ang_vel", 3), ("projected_gravity", 3), ("joint_pos", 16),
+               ("joint_vel", 16), ("actions", 16), ("pose_commands", 3))
+
+
+def actor_frame_mirror() -> tuple[list[int], list[float]]:
+    """One 60-d actor frame (frame-major), incl. the heading slots in the wheel columns of joint_pos."""
+    perm, sign, off = [], [], 0
+    for name, d in ACTOR_TERMS:
+        p, s = _term_frame(None, name, d)
+        perm += [off + i for i in p]
+        sign += s
+        off += d
+    return perm, sign
+
+
+def actor_obs_mirror(frames: int) -> tuple[list[int], list[float]]:
+    """The (frames x 60) term-major actor observation, without an env (export / tests)."""
+    perm, sign, off = [], [], 0
+    for name, d in ACTOR_TERMS:
+        p, s = _term_frame(None, name, d)
+        for h in range(frames):
+            perm += [off + h * d + i for i in p]
+            sign += s
+        off += frames * d
+    return perm, sign
+
+
+ACTION_MIRROR = _joint16()
+P1_HEAD_MIRROR = _p1_head()
+P2_PHYS_MIRROR = p2_label_mirror(25)
+P2_HEAD_MIRROR = _p2_head()
+DERIVED_MIRROR = _derived()
+
+
+def apply(table: tuple[list[int], list[float]], x: torch.Tensor) -> torch.Tensor:
+    """Mirror the last dimension of ``x`` with a (perm, sign) table."""
+    perm, sign = table
+    return x[..., torch.tensor(perm, device=x.device)] * torch.tensor(sign, dtype=x.dtype, device=x.device)

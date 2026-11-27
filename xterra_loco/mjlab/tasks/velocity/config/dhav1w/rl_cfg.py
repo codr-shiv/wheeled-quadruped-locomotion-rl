@@ -1,13 +1,15 @@
-"""RL configuration for the xTerra DHAV-1W one-shot task.
+"""RL configuration for the xTerra DHAV-1W doomsday task (IMPLEMENTATION_GUIDE WP6; CP 3.3, 11).
 
 The actor obs group is 50 frames of the 60-dim one-step obs (3 command +
 3 ang_vel + 3 gravity + 16 joint_pos (wheel slots: heading error) + 16 joint_vel +
 16 actions + 3 pose_commands) = 3000 dims, laid out TERM-MAJOR (oldest first).
 The actor is the CG model (``rl/cg_model.py``): physics wrapper (Layer A) -> P1 and
-P2 predictors (1-D CNNs over the 50 frames, supervised, detached from PPO) -> Layer C
-(tip ratios, CG band, support margin) + an LSTM(128) over the newest 6 frames -> MLP
-head -> 16 actions. ``CgPPO`` trains P1 / P2 with their own losses and optimizers and
-blends P2 + Layer C into the head once P2 passes its accuracy gates.
+P2 predictors (1-D CNNs over the 50 frames, supervised, detached from PPO; P2 also
+estimates the stance CG height h0, D11) -> Layer C (tip ratios, the robot's place in
+the CG band, support margin) + an LSTM(128) over the newest 6 frames -> MLP head (+
+command feed-forward, D3) -> 16 actions. ``CgPPO`` trains P1 / P2 with their own losses
+and optimizers from iteration 0 and blends P2 + Layer C into the head once P2 passes its
+gates (CP 3.3). Every number comes from ``curriculum_cfg``.
 
 MJLab instantiates runners as ``runner_cls(env, cfg, log_dir, device)``, so the
 deploy-contract assertion below — interleaved per-leg action layout and 16-slot
@@ -97,6 +99,9 @@ class _CgActorCfg(RslRlModelCfg):
     p2_hidden: tuple[int, ...] = (256, 128)
     hip_clip: float = 0.419
     cmd_ff_wz_gain: float = 0.0
+    band_above_h0: float = 0.04
+    band_below_h0: float = 0.05
+    zero_init_output: bool = True
 
 
 @dataclass(kw_only=True)
@@ -104,10 +109,14 @@ class _WideningCriticCfg(RslRlModelCfg):
     zero_input_cols: tuple[int, ...] = ()
 
 
+# D3: command -> wheel feed-forward gain, action units per rad/s of commanded yaw rate (wz 0.5 rad/s asks for
+# -/+11 rad/s on the left / right wheels; an untrained actor then turns at ~0.5 rad/s).
+CMD_FF_WZ_GAIN = 4.5
+
+
 def dhav1w_ppo_runner_cfg() -> RslRlOnPolicyRunnerCfg:
-    """PPO runner cfg for the one-shot task (values of the gallop_experiment CG scratch run,
-    plus the P2 blend). 24 steps per env per update; 4096 envs x 24 = 98k transitions."""
-    from .env_cfg import ACTOR_HISTORY_LEN, HIP_CLIP_RAD, LSTM_FRAMES
+    """PPO runner cfg (CP 11) for the from-scratch doomsday run. 24 steps per env per update."""
+    from . import curriculum_cfg as C
 
     actor = _CgActorCfg(
         hidden_dims=(512, 256, 128),
@@ -116,16 +125,16 @@ def dhav1w_ppo_runner_cfg() -> RslRlOnPolicyRunnerCfg:
         rnn_type="lstm",
         rnn_hidden_dim=128,
         rnn_num_layers=1,
-        # std 1.0 at start, capped at 2.0: |action| beyond ~3 sigma saturates the wheel clip, and an
-        # uncapped std grew without bound on the wheel dims in earlier runs.
-        distribution_cfg={"class_name": "GaussianDistribution", "init_std": 1.0, "std_type": "scalar",
-                          "std_range": (1e-6, 2.0)},
-        frames=ACTOR_HISTORY_LEN,
-        lstm_frames=LSTM_FRAMES,
-        hip_clip=HIP_CLIP_RAD,
-        # one-shot v2: learnable command -> wheel path. Gain 4.5 action units per rad/s: wz 0.5 rad/s asks
-        # for -/+11 rad/s on the left / right wheels (an untrained actor then turns at ~0.5 rad/s; 8.0 gave ~0.95)
-        cmd_ff_wz_gain=4.5,
+        # std 1.0 at start; capped per group (legs 2.0, wheels 1.0) and floored from S4 (CgPPO, CP 11)
+        distribution_cfg={"class_name": "xterra_loco.mjlab.rl.cg_model:GroupGaussianDistribution",
+                          "init_std": 1.0, "std_type": "scalar",
+                          "std_cap_legs": C.STD_CAP_LEGS, "std_cap_wheels": C.STD_CAP_WHEELS},
+        frames=C.ACTOR_HISTORY_LEN,
+        lstm_frames=C.LSTM_FRAMES,
+        hip_clip=C.HIP_CLIP_RAD,
+        cmd_ff_wz_gain=CMD_FF_WZ_GAIN if C.CMD_FF_HEAD else 0.0,
+        band_above_h0=C.CG_BAND_ABOVE_H0,
+        band_below_h0=C.CG_BAND_BELOW_H0,
     )
     actor.class_name = "xterra_loco.mjlab.rl.cg_model:CgPredictorWindowRNNModel"
     critic = _WideningCriticCfg(hidden_dims=(512, 256, 128), activation="elu", obs_normalization=False)
@@ -133,17 +142,17 @@ def dhav1w_ppo_runner_cfg() -> RslRlOnPolicyRunnerCfg:
     algorithm = _CgPpoCfg(
         value_loss_coef=1.0,
         use_clipped_value_loss=True,
-        clip_param=0.2,
-        entropy_coef=0.0025,  # a fresh policy explores more than run 14's final 0.0012
-        num_learning_epochs=5,
-        num_mini_batches=8,
-        learning_rate=1.0e-3,
+        clip_param=C.PPO_CLIP,
+        entropy_coef=C.ENTROPY[0],  # CgPPO.set_iteration moves it 0.005 -> 0.0012 by iteration 3,000
+        num_learning_epochs=C.PPO_EPOCHS,
+        num_mini_batches=C.PPO_MINI_BATCHES,
+        learning_rate=C.PPO_LR,
         schedule="adaptive",
-        gamma=0.99,
-        lam=0.95,
-        desired_kl=0.005,
+        gamma=C.PPO_GAMMA,
+        lam=C.PPO_LAMBDA,
+        desired_kl=C.PPO_KL,
         max_grad_norm=1.0,
-        symmetry_cfg={  # left/right mirror augmentation from the first iteration
+        symmetry_cfg={  # left/right mirror augmentation from the first iteration (CP 11)
             "data_augmentation_func": "xterra_loco.mjlab.tasks.velocity.mdp.symmetry:lr_mirror_augment",
             "use_data_augmentation": True,
             "use_mirror_loss": False,
@@ -153,15 +162,15 @@ def dhav1w_ppo_runner_cfg() -> RslRlOnPolicyRunnerCfg:
                        "num_mini_batches": 4, "warmup_iters": 0, "friction_weight": 0.25},
         cg_cfg={
             "target_group": "cg_target", "learning_rate": 1.0e-3, "num_epochs": 2, "num_mini_batches": 8,
-            "mu_weight": 0.25, "p2_min_iters": 300, "p2_max_iters": 1500, "p2_streak": 50, "critic_iters": 150,
-            # P2 accuracy gates (monitoring in this run: P2 is fully blended in). Set at 9,600 from the measured errors
-            # (speed 0.18-0.21 m/s at 1-5 m/s, 0.48 above 5; contact 0.92-0.94; force 0.15-0.19; friction 0.17-0.21):
-            # the old 0.15 / 0.30 / 0.95 / 0.15 / 0.15 were never met, so cg_gates_ok stayed 0 the whole run.
-            "gates": {"vel_mps": 0.25, "vel_fast_mps": 0.50, "h_cm": 2.0, "cg_xy_cm": 1.5, "mass_kg": 1.0,
-                      "contact_acc": 0.92, "fn_frac": 0.20, "mu": 0.25},
-            "start_phase": 2,  # from scratch: everything trains from iteration 0
-            # P2 + Layer C reach the head only once P2 is accurate (blend 0 -> 1 over 300 iterations)
-            "alpha_start": 0.0, "alpha_gate_streak": 20, "alpha_ramp_iters": 300, "alpha_max_wait": 1500,
+            "mu_weight": 0.25,
+            # CP 3.3: gates per speed band, streak, warm-up, blend, stop-and-diagnose
+            "gates": dict(C.P2_GATES), "speed_bands": C.P2_SPEED_BANDS, "gate_streak": C.P2_GATE_STREAK,
+            "min_warmup_iters": C.P2_MIN_WARMUP_ITERS, "blend_iters": C.P2_BLEND_ITERS,
+            "give_up_iter": C.P2_GIVE_UP_ITER, "band_hold_factor": C.P2_BAND_HOLD_FACTOR,
+            # CP 11: entropy schedule, LR floor (D7), action-noise floors from S4
+            "entropy": C.ENTROPY, "lr_floor": C.LR_FLOOR,
+            "std_floor_legs": C.STD_FLOOR_LEGS, "std_floor_wheels": C.STD_FLOOR_WHEELS, "std_floor_from": "S4",
+            "critic_warmup_iters": 0,  # CP 14 warm start only
         },
     )
     algorithm.class_name = "xterra_loco.mjlab.rl.cg_model:CgPPO"
@@ -169,9 +178,9 @@ def dhav1w_ppo_runner_cfg() -> RslRlOnPolicyRunnerCfg:
         actor=actor,
         critic=critic,
         algorithm=algorithm,
-        experiment_name="mjlab/dhav1w/oneshot",
+        experiment_name="mjlab/dhav1w/doomsday",
         save_interval=100,
-        num_steps_per_env=24,
+        num_steps_per_env=C.STEPS_PER_ITER,
         max_iterations=20_000,
         # Raw-action bound at the vecenv wrapper (numerical stability only; the physical wheel
         # bound is the velocity-target clip on the wheel action terms).

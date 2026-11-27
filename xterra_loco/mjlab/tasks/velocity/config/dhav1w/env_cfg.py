@@ -1,41 +1,43 @@
-"""Environment config for the DHAV-1W one-shot task: the single place the env is built.
+"""Environment config for the DHAV-Hy task: the single place the env is built (guide WP3).
 
-Registered as ``xTerra-Mjlab-Velocity-HighSpeed-Dhav1w-OneShot`` (the starter's
-``...-Phase1`` id points to the same builder). ``dhav1w_env_cfg()`` starts from mjlab's
-``make_velocity_env_cfg()`` and sets every part of the task once: robot, sensors, terrain,
-actions, observations, commands, events, terminations, curricula and simulation settings.
-Rewards come from ``reward_weights.py``. The plan behind it: ``docs/ONE_SHOT_PLAN.md``.
+``dhav1w_env_cfg()`` starts from mjlab's ``make_velocity_env_cfg()`` and sets every part of the task once.
+Every number comes from ``curriculum_cfg.py`` (CURRICULUM_PLAN v2.6, REWARD_REFERENCE v2.4). Other work
+packages plug in through their builders:
 
-Purpose at every step: maximum forward speed, no falls, minimum cost of transport.
+* commands: ``mdp.twofold_commands.build_twist_command_cfg`` (lanes) and ``mdp.commands.build_pose_command_cfg``
+  (``base_pose`` held at 0, CP 7.2);
+* rewards: ``reward_weights.build_rewards``;
+* curriculum: ``mdp.curriculum_machine.build_curriculum_terms`` and ``build_event_terms``.
 
-**Actions (16)**: eight per-leg terms, a position term (hip, thigh, calf) and a velocity term
-(wheel) per leg in leg order FL, FR, RL, RR: the interleaved hardware order. Hip targets are
-clipped to +-0.419 rad (half the joint limit, the professor's rule); wheel targets to the
-no-load speed. ``rl_cfg._assert_dhav1w_deploy_contract`` checks the order at startup.
+**Robot.** ``dhav1w.xml`` untouched; at build time the spec gets a ``payload`` child body of the trunk and
+three sites on the trunk's front-bottom edge (``domain_randomization.robot_spec_fn``). Collision matched to
+the evaluator's MJCF (CP 6.7): conaffinity 1 (D2, ``SELF_CONTACT_PHYSICS``) and wheel solimp
+``EVAL_WHEEL_SOLIMP_VALUE`` (D6), both by ``dataclasses.replace`` on the robot's CollisionCfg here.
+xTerra's delayed actuators (1-4 substeps) in training.
 
-**Actor observation (60 per frame x 50 frames = 3000)**, term-major, oldest frame first:
-command 3, base_ang_vel 3, projected_gravity 3, joint_pos 16, joint_vel 16, last action 16,
-pose_commands 3. The 60-d frame is the deploy contract; the history length is ours (README
-section 8). The four wheel slots of joint_pos carry the heading error (learned heading hold;
-``final.pt`` computes the same from its own inputs). The CG actor (``rl/cg_model.py``) reads
-the 50 frames through a physics wrapper and the P2 predictor and runs its LSTM on the newest 6.
+**Actions (16)**: per leg a position term (hip, thigh, calf) and a velocity term (wheel), leg order FL, FR,
+RL, RR (the interleaved hardware order). Hips clipped to +-HIP_CLIP_RAD.
 
-**Critic observation** (training only): the actor's newest frame noise-free, true velocity,
-height scan, wheel air time / contact / forces, foot terrain history, payload descriptor 8,
-wheel friction 1, CG extras 23 (``cg_privileged``), hard-limit extras 10 (``stability_privileged``).
+**Actor observation (60 per frame x ACTOR_HISTORY_LEN frames)**, term-major, oldest frame first: command 3,
+base_ang_vel 3, projected_gravity 3, joint_pos 16 (heading error in the wheel slots), joint_vel 16, last
+action 16, pose_commands 3 (all zero). Noise per CP 6.1 in raw units before scaling (``observations``).
 
-**Predictor targets** (training only): ``est_target`` (P1: velocity, payload, contact, friction)
-and ``cg_target`` (P2: ``cg_label``, 24).
+**Critic**: the frame noise-free, true velocity, height scan, wheel air time / contact / forces, foot
+terrain history, payload descriptor 8, wheel friction 1, CG extras 23, hard-limit extras 10.
+**Predictor labels**: ``est_target`` (P1) and ``cg_target`` (P2, ``cg_label`` 25 incl. h0, D11).
+
+**World** (``mdp/domain_randomization.py``): payload body per episode + moving payload, per-wheel friction
+(+ slippery lane), force pushes, rolling drag c F_n from iteration 0, grass in S5b. **Terrain**:
+``terrains/terrain_cfg.py`` (CP 8.2). **Terminations**: ``mdp/terminations.py`` (RR 12.1).
 """
 
 import copy
 import dataclasses
-import math
 
 from mjlab.envs import ManagerBasedRlEnvCfg
 from mjlab.envs import mdp as envs_mdp
 from mjlab.envs.mdp.actions import JointPositionActionCfg, JointVelocityActionCfg
-from mjlab.managers import CurriculumTermCfg, TerminationTermCfg
+from mjlab.managers import TerminationTermCfg
 from mjlab.managers.event_manager import EventTermCfg
 from mjlab.managers.observation_manager import ObservationGroupCfg, ObservationTermCfg
 from mjlab.managers.scene_entity_config import SceneEntityCfg
@@ -49,13 +51,6 @@ from mjlab.sensor import (
 )
 from mjlab.tasks.velocity import mdp
 from mjlab.tasks.velocity.velocity_env_cfg import make_velocity_env_cfg
-from mjlab.terrains import (
-    BoxFlatTerrainCfg,
-    HfDiscreteObstaclesTerrainCfg,
-    HfPyramidSlopedTerrainCfg,
-    HfRandomUniformTerrainCfg,
-    TerrainGeneratorCfg,
-)
 from mjlab.utils.noise import UniformNoiseCfg as Unoise
 
 from xterra_loco.mjlab.assets.dhav1w import (
@@ -64,25 +59,12 @@ from xterra_loco.mjlab.assets.dhav1w import (
     DHAV1W_WHEEL_VEL_LIMIT,
     get_dhav1w_robot_cfg,
 )
+from xterra_loco.mjlab.tasks.velocity.config.dhav1w import curriculum_cfg as C
 from xterra_loco.mjlab.tasks.velocity.mdp import domain_randomization as xdr
 from xterra_loco.mjlab.tasks.velocity.mdp import observations as xo
 from xterra_loco.mjlab.tasks.velocity.mdp import terminations as xt
-from xterra_loco.mjlab.tasks.velocity.mdp.commands import (
-    UniformBasePoseCommandCfg,
-    XTerraVelocityCommandCfg,
-    upgrade_twist_command_cfg,
-)
-from xterra_loco.mjlab.tasks.velocity.mdp.curriculums import (
-    BandCalibCfg,
-    OneShotStageCfg,
-    cg_band_calibration,
-    one_shot_curriculum,
-    one_shot_monitor,
-)
 from xterra_loco.mjlab.tasks.velocity.mdp.nan_guard import nonfinite_obs_reset, wrap_obs_terms
-from xterra_loco.mjlab.tasks.velocity.mdp.twofold_commands import TwoFoldVelocityCommandCfg
-from xterra_loco.mjlab.tasks.velocity.mdp.twofold_curriculum import TwoFoldCurriculumCfg, terrain_levels_tracking
-from xterra_loco.mjlab.terrains import HfDropPlatformTerrainCfg, KerbRingsTerrainCfg
+from xterra_loco.mjlab.terrains.terrain_cfg import make_terrain_cfg
 
 # --------------------------------------------------------------------------- #
 # Names                                                                         #
@@ -92,165 +74,68 @@ WHEEL_JOINT_NAMES = (".*_wheel_joint",)
 LEG_ORDER = ("FL", "FR", "RL", "RR")
 AXLE_SITES = tuple(f"{leg}_axle" for leg in LEG_ORDER)  # non-spinning wheel-centre frames
 WHEEL_GEOMS = tuple(f"{leg}_wheel_collision" for leg in LEG_ORDER)
-# Every collision geom that is not a wheel: touching the ground with any of them is a fall (R7).
+FRONT_EDGE_SITES = ("front_edge_left", "front_edge_mid", "front_edge_right")
+# Every collision geom that is not a wheel: touching the ground with any of them is a fall (RR 12.1).
 NON_WHEEL_GEOMS = (r"trunk.*_collision", r".*_hip_collision", r".*_thigh_collision[0-9]", r".*_calf_collision[0-9]")
 POS_ACTION_TERMS = tuple(f"Pos_{leg}" for leg in LEG_ORDER)
 VEL_ACTION_TERMS = tuple(f"Vel_{leg}" for leg in LEG_ORDER)
 
-# --------------------------------------------------------------------------- #
-# Tunables                                                                      #
-# --------------------------------------------------------------------------- #
-ACTOR_HISTORY_LEN = 50  # 1 s, about 3 strides: an off-centre payload shows over whole strides
-LSTM_FRAMES = 6
-EPISODE_LENGTH_S = 14.0  # two 7 s command segments
-STANCE_HEIGHT_M = 0.44049  # base height of the default stance, all wheels grounded
-# Hip action clip: theta/2 = half the +-0.8378 rad joint range = 0.419 rad (24 deg). The hip rule (user,
-# 2026-11-24) never allows more, needed or not: ``hip_limit`` charges |q| > 0.419 rad at all times (the
-# hips get there only if a push or the ground forces them).
-HIP_CLIP_RAD = 0.419
-
-# Payload: added on top of the trunk, re-drawn for the whole fleet every 4-6 s. alpha is
-# pseudo_inertia's log-mass parameter, mass = e^(2 alpha) x the base body mass (8.079 kg in
-# dhav1w.xml; the gallop branch used 7.312 kg, so its "12 kg" was really ~13.3 kg).
-TRUNK_KG = 8.079
-PAYLOAD_KG = (0.0, 12.0)  # PS: >= 10 kg; 12 kg = margin
-PAYLOAD_ZERO_FRAC = 0.30  # unloaded top speed stays practised
-PAYLOAD_RESAMPLE_S = (4.0, 6.0)
-# Crouch command (base_pose height deviation): -0.15 m keeps the CG well above h0/2 (R3).
-POSE_HEIGHT_RANGE = (-0.15, 0.05)
+# v2 names kept for importers (rl_cfg, scripts)
+ACTOR_HISTORY_LEN = C.ACTOR_HISTORY_LEN
+LSTM_FRAMES = C.LSTM_FRAMES
+EPISODE_LENGTH_S = C.EPISODE_S
+STANCE_HEIGHT_M = C.STANCE_BASE_HEIGHT
+HIP_CLIP_RAD = C.HIP_CLIP_RAD
+EVAL_WHEEL_SOLIMP = C.EVAL_WHEEL_SOLIMP_VALUE
+_WHEEL_RE = r"^[FR][LR]_wheel_collision$"
 
 
-def payload_alpha(kg: float) -> float:
-    return 0.5 * math.log((TRUNK_KG + kg) / TRUNK_KG)
+def evaluator_collisions(collisions: tuple) -> tuple:
+    """The robot's CollisionCfg matched to the evaluator's MJCF (CP 6.7): conaffinity 1 (D2) and the wheel
+    solimp width (D6). Nothing else changes (condim 3, friction 0.6 stay: D9)."""
+    out = []
+    for c in collisions:
+        kw = {}
+        if C.SELF_CONTACT_PHYSICS:
+            kw["conaffinity"] = 1
+        if C.EVAL_WHEEL_SOLIMP:
+            if isinstance(c.solimp, dict):
+                kw["solimp"] = {**c.solimp, _WHEEL_RE: C.EVAL_WHEEL_SOLIMP_VALUE}
+        out.append(dataclasses.replace(c, **kw) if kw else c)
+    return tuple(out)
 
 
-# Two-fold command curriculum (Folds 1-3), the gallop_experiment values except where noted.
-TWOFOLD = TwoFoldCurriculumCfg(
-    x_limit=10.0, x_reverse_limit=2.0,
-    y_limit=2.0,  # user 2026-11-23: v_y capped at 2 m/s
-    yaw_limit=2.0,  # user 2026-11-23: yaw rate capped at 2 rad/s
-    x_start=1.0, y_start=0.3, yaw_start=0.3,  # v2: small first turns and sideways steps, trained from S1 x_step=0.2, y_step=0.1, yaw_step=0.1,
-    x_up_rel=0.20, max_fall_frac_fast=0.08, yaw_up_rel=0.25,  # 0.40 -> 0.25 (8,500: cap ran 0.3 -> 2.0, spot turns 1.0 -> 0.5)
-    gate_max_terrain_row=10, gate_exclude_terrains=("drop", "obstacles", "kerbs"), gate_track_terrains=("flat",),
-    skate_frac=0.10, skate_vx_range=(4.5, 6.5), turn_frac=0.20,  # 2026-11-24 turning fix (was 0.10)
-    kerb_vx_max=2.5,  # 7,600: kerb tiles run at <= 2.5 m/s so the kerb rows can climb to 10 cm
-    fullstick_frac=0.10, fullstick_margin=3.0,
-    yaw_cap_fixed=True, speed_turn_frac=0.15, speed_turn_wz=(0.3, 0.8),  # user 2026-11-26: turning fix A + B
-    yaw_lat_accel=3.0,  # 4.0 -> 3.0 (8,500): fast lanes asked turns they could not follow, which zeroed the yaw-gated speed rewards
-    rho_step=0.025, rho_healthy_fall_frac=0.12, rho_retreat_fall_frac=0.25, rho_first=True, rho_max=0.85,  # 2026-11-25 user: hold rho at 0.85 until CG and falls recover
-   
-    rho_full_before_cap_x=2.0, rho_unlock_at=0.8, lock_max_decisions=60,
-    # rho 0 -> 1: COM shift, push force, wheel friction (beyond the PS: COM +-10 cm, +18 cm, 300 N)
-    com_xy_range=(0.025, 0.10), com_z_max_range=(0.10, 0.18),
-    push_force_lo_range=(50.0, 150.0), push_force_hi_range=(120.0, 300.0),
-    friction_lo_range=(0.3, 0.15), friction_hi_range=(1.2, 1.25),
-    episode_length_s=EPISODE_LENGTH_S, resampling_s=7.0, terrain_border_m=150.0, track_std_k=0.25,
-)
-STAGES = OneShotStageCfg()
-
-# --------------------------------------------------------------------------- #
-# Terrain (no stairs anywhere: user 2026-11-23)                                 #
-# --------------------------------------------------------------------------- #
-# 24 m tiles, 20 rows of difficulty; horizontal_scale 0.2 is the measured MJ_MAXCONPAIR bound.
-TERRAIN_CFG = TerrainGeneratorCfg(
-    seed=42,
-    size=(24.0, 24.0),
-    border_width=TWOFOLD.terrain_border_m,  # 10 m/s x 14 s
-    num_rows=20,
-    num_cols=10,
-    curriculum=True,
-    difficulty_range=(0.0, 1.0),
-    sub_terrains={
-        "flat": BoxFlatTerrainCfg(proportion=0.20),
-        "random_rough": HfRandomUniformTerrainCfg(
-            proportion=0.15, noise_range=(0.005, 0.10), noise_step=0.005, downsampled_scale=0.2,
-            horizontal_scale=0.2,
-        ),
-        "hf_pyramid_slope": HfPyramidSlopedTerrainCfg(
-            proportion=0.075, slope_range=(0.0, math.tan(math.radians(20.0))), platform_width=3.0,
-            horizontal_scale=0.2,
-        ),
-        "hf_pyramid_slope_inv": HfPyramidSlopedTerrainCfg(
-            proportion=0.075, slope_range=(0.0, math.tan(math.radians(20.0))), platform_width=3.0, inverted=True,
-            horizontal_scale=0.2,
-        ),
-        # PS: obstacles up to ~10 cm; 4-14 cm for margin.
-        "obstacles": HfDiscreteObstaclesTerrainCfg(
-            proportion=0.15, obstacle_height_mode="choice", obstacle_width_range=(0.4, 1.2),
-            obstacle_height_range=(0.04, 0.14), num_obstacles=150, platform_width=2.0, horizontal_scale=0.2,
-        ),
-        # v2: kerb rings around the spawn (every heading meets one), 7 cm at row 0 -> 10 cm at row 10 ->
-        # 13 cm at row 19: stepping over kerbs practised from the first stage (v1 fell at every 10 cm kerb).
-        "kerbs": KerbRingsTerrainCfg(proportion=0.25,  # 0.15 -> 0.25 at 4,800 (flat 0.25 -> 0.20, rough 0.20 -> 0.15)
-                                     min_height=0.07, max_height=0.13),
-        # Kerb-like step-downs only (user 2026-11-23: keep small drops, 5-10 cm).
-        "drop": HfDropPlatformTerrainCfg(
-            proportion=0.10, drop_height=0.10, min_drop=0.05, platform_size=3.0, horizontal_scale=0.2,
-        ),
-    },
-)
+def make_robot_cfg(play: bool = False):
+    """The robot entity: delayed actuators in training, payload body and front-edge sites added at build
+    time, collisions matched to the evaluator."""
+    robot = get_dhav1w_robot_cfg(delayed=not play)
+    robot.spec_fn = xdr.robot_spec_fn(robot.spec_fn)
+    robot.collisions = evaluator_collisions(robot.collisions)
+    return robot
 
 
-EVAL_WHEEL_SOLIMP = (0.9, 0.95, 0.001)  # MuJoCo default = the evaluation model (dhav1w.xml sets none)
-
-
-def dhav1w_env_cfg(play: bool = False) -> ManagerBasedRlEnvCfg:
-    """Build the training env (``play=False``) or the viewer/eval env (``play=True``)."""
-    cfg = make_velocity_env_cfg()
-    cfg.episode_length_s = EPISODE_LENGTH_S
-
-    # ---- simulation ----
-    cfg.sim.njmax = 300
-    cfg.sim.nconmax = None
-    cfg.sim.contact_sensor_maxmatch = 64
-    cfg.sim.mujoco.ccd_iterations = 50
-    cfg.sim.mujoco.impratio = 10
-    cfg.sim.mujoco.cone = "elliptic"
-
-    # ---- robot (actuator delay 1-4 physics steps in training) ----
-    cfg.scene.entities = {"robot": get_dhav1w_robot_cfg(delayed=not play)}
-    # Wheel contact stiffness as in the organisers' evaluation model (user OK 2026-11-25, 8,5xx): dhav1w.xml sets no
-    # solimp, so MuJoCo's default (0.9, 0.95, 0.001) applies there and in our goal checks; the starter's 0.023 m
-    # width made every kerb hit a cushioned bump in training. Ported from constrained_test (EVAL_WHEEL_SOLIMP).
-    robot = cfg.scene.entities["robot"]
-    robot.collisions = tuple(
-        dataclasses.replace(c, solimp={**(c.solimp or {}), r"^[FR][LR]_wheel_collision$": EVAL_WHEEL_SOLIMP})
-        if isinstance(c.solimp, dict) else c for c in robot.collisions)
-    cfg.viewer.body_name = "base"
-    cfg.viewer.distance = 2.0
-    cfg.viewer.elevation = -10.0
-
-    # ---- terrain ----
-    terrain = copy.deepcopy(TERRAIN_CFG)
-    if play:
-        terrain.num_rows, terrain.num_cols, terrain.border_width = 5, 5, 10.0
-    assert cfg.scene.terrain is not None
-    cfg.scene.terrain.terrain_type = "generator"
-    cfg.scene.terrain.terrain_generator = terrain
-    cfg.scene.terrain.max_init_terrain_level = terrain.num_rows - 1 if play else 0
-
-    # ---- sensors ----
-    terrain_scan = next(s for s in cfg.scene.sensors or () if s.name == "terrain_scan")
-    assert isinstance(terrain_scan, RayCastSensorCfg) and isinstance(terrain_scan.frame, ObjRef)
-    terrain_scan.frame.name = "base"
-    terrain_scan.debug_vis = False
+def make_sensors(terrain_scan: RayCastSensorCfg) -> tuple:
     patch = lambda size, res: xo.ElevatedPatternCfg(  # noqa: E731
         inner=GridPatternCfg(size=(size, size), resolution=res), origin_height=2.0)
-    cfg.scene.sensors = (
+    wheels = ContactMatch(mode="geom", pattern=WHEEL_GEOMS, entity="robot")
+    terrain = ContactMatch(mode="body", pattern="terrain")
+    return (
         ContactSensorCfg(
-            name="wheels_ground_contact",
-            primary=ContactMatch(mode="geom", pattern=WHEEL_GEOMS, entity="robot"),
-            secondary=ContactMatch(mode="body", pattern="terrain"),
+            name="wheels_ground_contact", primary=wheels, secondary=terrain,
             fields=("found", "force"), reduce="netforce", num_slots=1, track_air_time=True,
-            history_length=4,  # per physics substep (= decimation): soft_landing reads the peak
+            history_length=C.DECIMATION,  # per physics substep: soft_landing reads the peak
         ),
-        # Edge-strike detector (ported from constrained_test run B, 2026-11-25): each wheel's strongest terrain
-        # contact with its normal; a kerb face pushes along a normal tilted > 45 deg from vertical. Rewards only.
+        # Edge-strike detector (constrained_test run B): each wheel's strongest terrain contact with its normal;
+        # a kerb face pushes along a normal tilted > 45 deg from vertical. Rewards and gates only.
         ContactSensorCfg(
-            name="wheels_edge_contact",
-            primary=ContactMatch(mode="geom", pattern=WHEEL_GEOMS, entity="robot"),
-            secondary=ContactMatch(mode="body", pattern="terrain"),
+            name="wheels_edge_contact", primary=wheels, secondary=terrain,
             fields=("found", "force", "normal"), reduce="maxforce", num_slots=1,
+        ),
+        # Rolling drag (CP 6.4): per-contact NORMAL force (contact frame x) of each wheel's 3 strongest terrain
+        # contacts, and the strongest one's normal for the rolling direction.
+        ContactSensorCfg(
+            name="wheels_drag_contact", primary=wheels, secondary=terrain,
+            fields=("found", "force", "normal"), reduce="maxforce", num_slots=3,
         ),
         terrain_scan,
         TerrainHeightSensorCfg(  # 3x3 patch under each wheel: critic terrain memory, swing clearance
@@ -259,69 +144,89 @@ def dhav1w_env_cfg(play: bool = False) -> ManagerBasedRlEnvCfg:
             pattern=patch(0.2, 0.1), max_distance=8.0, include_geom_groups=(0,), ray_alignment="yaw",
             reduction="none",
         ),
-        TerrainHeightSensorCfg(  # knee height above the ground under it (R4 + knee clearance)
+        TerrainHeightSensorCfg(  # knee height above the ground under it (knee_height)
             name="knee_terrain",
             frame=tuple(ObjRef(type="body", name=f"{leg}_calf_link", entity="robot") for leg in LEG_ORDER),
             pattern=patch(0.1, 0.05), max_distance=8.0, include_geom_groups=(0,), ray_alignment="yaw",
             reduction="none",
         ),
-        ContactSensorCfg(  # R7: any non-wheel body on the ground
+        TerrainHeightSensorCfg(  # trunk front-bottom edge above the terrain under it (RR 4.4, 12.1)
+            name="front_edge_terrain",
+            frame=tuple(ObjRef(type="site", name=s, entity="robot") for s in FRONT_EDGE_SITES),
+            pattern=patch(0.0, 0.1), max_distance=8.0, include_geom_groups=(0,), ray_alignment="yaw",
+            reduction="min",
+        ),
+        ContactSensorCfg(  # RR 12.1: any non-wheel body on the ground
             name="body_ground_touch",
             primary=ContactMatch(mode="geom", entity="robot", pattern=NON_WHEEL_GEOMS),
-            secondary=ContactMatch(mode="body", pattern="terrain"),
-            fields=("found", "force"), reduce="none", num_slots=1, history_length=4,
+            secondary=terrain,
+            fields=("found", "force"), reduce="none", num_slots=1, history_length=C.DECIMATION,
+        ),
+        # D2 / RR 12.1: any contact between two robot bodies (robot subtree vs robot subtree). MuJoCo never
+        # generates parent-child contacts (filterparent), so adjacent bodies (wheel-own calf, calf-thigh,
+        # thigh-hip, hip-trunk) are excluded by construction; the payload body has no collision geom.
+        ContactSensorCfg(
+            name="self_contact",
+            primary=ContactMatch(mode="subtree", pattern="base", entity="robot"),
+            secondary=ContactMatch(mode="subtree", pattern="base", entity="robot"),
+            fields=("found",), reduce="none", num_slots=1,
         ),
     )
 
-    # ---- actions: eight per-leg terms in deploy (interleaved) order ----
-    cfg.actions = {}
+
+def make_actions() -> dict:
+    actions = {}
     for leg in LEG_ORDER:
-        cfg.actions[f"Pos_{leg}"] = JointPositionActionCfg(
+        actions[f"Pos_{leg}"] = JointPositionActionCfg(
             entity_name="robot",
             actuator_names=(f"{leg}_hip_joint", f"{leg}_thigh_joint", f"{leg}_calf_joint"),
             scale=DHAV1W_ACTION_SCALE,
             use_default_offset=True,
-            clip={".*_hip_joint": (-HIP_CLIP_RAD, HIP_CLIP_RAD)},
+            clip={".*_hip_joint": (-C.HIP_CLIP_RAD, C.HIP_CLIP_RAD)},
         )
-        cfg.actions[f"Vel_{leg}"] = JointVelocityActionCfg(
+        actions[f"Vel_{leg}"] = JointVelocityActionCfg(
             entity_name="robot",
             actuator_names=(f"{leg}_wheel_joint",),
             scale=DHAV1W_WHEEL_ACTION_SCALE,
             use_default_offset=True,
             clip={".*_wheel_joint": (-DHAV1W_WHEEL_VEL_LIMIT, DHAV1W_WHEEL_VEL_LIMIT)},
         )
+    return actions
 
-    # ---- observations ----
-    all_joints = SceneEntityCfg("robot")
-    hslot = {"command_name": "twist", "gyro_bias": 0.01, "e_max": 0.5}
+
+def make_observations(play: bool = False) -> dict:
     T = ObservationTermCfg
-    cfg.observations["actor"] = ObservationGroupCfg(
+    all_joints = SceneEntityCfg("robot")
+    twist = {"command_name": "twist"}
+    actor = ObservationGroupCfg(
         terms={
-            "command": T(func=mdp.generated_commands, params={"command_name": "twist"}),
-            "base_ang_vel": T(func=xo.biased_gyro_shared, params={"sensor_name": "robot/imu_ang_vel", **hslot},
-                              scale=0.25, noise=Unoise(n_min=-0.2, n_max=0.2)),
-            "projected_gravity": T(func=mdp.projected_gravity, noise=Unoise(n_min=-0.05, n_max=0.05)),
-            "joint_pos": T(func=xo.joint_pos_heading_slots,
-                           params={"asset_cfg": all_joints, "biased": True, "k_slot": 2.0, **hslot},
-                           noise=Unoise(n_min=-0.01, n_max=0.01)),
-            "joint_vel": T(func=mdp.joint_vel_rel, scale=0.05, noise=Unoise(n_min=-0.5, n_max=0.5)),
+            "command": T(func=mdp.generated_commands, params=twist),
+            "base_ang_vel": T(func=xo.gyro_obs, params={"sensor_name": "robot/imu_ang_vel", "noisy": True, **twist},
+                              scale=0.25),
+            "projected_gravity": T(func=mdp.projected_gravity, noise=Unoise(n_min=-C.NOISE_GRAVITY, n_max=C.NOISE_GRAVITY)),
+            "joint_pos": T(func=xo.joint_pos_obs,
+                           params={"asset_cfg": all_joints, "biased": True, "noise": C.NOISE_JOINT_POS, **twist}),
+            "joint_vel": T(func=xo.joint_vel_obs, scale=0.05,
+                           params={"asset_cfg": all_joints, "leg_noise": C.NOISE_JOINT_VEL,
+                                   "wheel_noise": C.NOISE_WHEEL_VEL}),
             "actions": T(func=mdp.last_action),
             "pose_commands": T(func=mdp.generated_commands, params={"command_name": "base_pose"}),
         },
         concatenate_terms=True,
         enable_corruption=not play,
-        history_length=ACTOR_HISTORY_LEN,
+        history_length=C.ACTOR_HISTORY_LEN,
     )
     friction = T(func=xo.est_wheel_friction,
                  params={"asset_cfg": SceneEntityCfg("robot", geom_names=(".*_wheel_collision",))})
-    cfg.observations["critic"] = ObservationGroupCfg(
+    critic = ObservationGroupCfg(
         terms={
-            "command": T(func=mdp.generated_commands, params={"command_name": "twist"}),
-            "base_ang_vel": T(func=mdp.builtin_sensor, params={"sensor_name": "robot/imu_ang_vel"}, scale=0.25),
+            "command": T(func=mdp.generated_commands, params=twist),
+            "base_ang_vel": T(func=xo.gyro_obs, params={"sensor_name": "robot/imu_ang_vel", "noisy": False, **twist},
+                              scale=0.25),
             "projected_gravity": T(func=mdp.projected_gravity),
-            "joint_pos": T(func=xo.joint_pos_heading_slots,
-                           params={"asset_cfg": all_joints, "biased": False, "k_slot": 2.0, **hslot}),
-            "joint_vel": T(func=mdp.joint_vel_rel, scale=0.05),
+            "joint_pos": T(func=xo.joint_pos_obs, params={"asset_cfg": all_joints, "biased": False, "noise": 0.0,
+                                                          **twist}),
+            "joint_vel": T(func=xo.joint_vel_obs, scale=0.05, params={"asset_cfg": all_joints}),
             "actions": T(func=mdp.last_action),
             "pose_commands": T(func=mdp.generated_commands, params={"command_name": "base_pose"}),
             "base_lin_vel": T(func=mdp.builtin_sensor, params={"sensor_name": "robot/imu_lin_vel"}, scale=2.0),
@@ -342,7 +247,7 @@ def dhav1w_env_cfg(play: bool = False) -> ManagerBasedRlEnvCfg:
         concatenate_terms=True,
         enable_corruption=False,
     )
-    cfg.observations["est_target"] = ObservationGroupCfg(  # P1 labels
+    est = ObservationGroupCfg(  # P1 labels
         terms={
             "base_lin_vel": T(func=xo.est_body_vel),
             "payload": T(func=xo.payload_system_privileged),
@@ -352,145 +257,136 @@ def dhav1w_env_cfg(play: bool = False) -> ManagerBasedRlEnvCfg:
         concatenate_terms=True,
         enable_corruption=False,
     )
-    cfg.observations["cg_target"] = ObservationGroupCfg(  # P2 labels
+    cg = ObservationGroupCfg(  # P2 labels
         terms={"cg_label": T(func=xo.cg_label, clip=(-1000.0, 1000.0))},
         concatenate_terms=True,
         enable_corruption=False,
     )
+    obs = {"actor": actor, "critic": critic, "est_target": est, "cg_target": cg}
     for group in ("actor", "critic", "est_target"):
-        for term in cfg.observations[group].terms.values():
+        for term in obs[group].terms.values():
             term.clip = (-100.0, 100.0)
-    # NaN guard: a non-finite value is zeroed, logged, and its env reset as a time-out.
-    wrap_obs_terms(cfg, groups=("actor", "critic", "est_target", "cg_target"))
+    return obs
 
-    # ---- commands ----
-    twist = cfg.commands["twist"]
-    twist.heading_control_stiffness = 0.5
-    upgrade_twist_command_cfg(cfg)
-    old = cfg.commands["twist"]
-    assert isinstance(old, XTerraVelocityCommandCfg)
+
+def make_commands(play: bool = False) -> dict:
+    from xterra_loco.mjlab.tasks.velocity.mdp.commands import build_pose_command_cfg
+    from xterra_loco.mjlab.tasks.velocity.mdp.twofold_commands import build_twist_command_cfg
+
+    return {"twist": build_twist_command_cfg(), "base_pose": build_pose_command_cfg(C.STANCE_BASE_HEIGHT)}
+
+
+def make_events(play: bool = False, base_events: dict | None = None) -> dict:
+    # obstacle-lane placement first: reset_base spawns at env_origins, which it may move (CP 7.1 lane 13)
+    ev = {"obstacle_placement": EventTermCfg(func=xdr.obstacle_placement_reset, mode="reset", params={})}
     if play:
-        cfg.commands["twist"] = old
-    else:
-        tw = TwoFoldVelocityCommandCfg(**{f.name: getattr(old, f.name) for f in dataclasses.fields(old)},
-                                       twofold=copy.deepcopy(TWOFOLD))
-        tw.resampling_time_range = (TWOFOLD.resampling_s, TWOFOLD.resampling_s)
-        tw.ranges.lin_vel_x = (-TWOFOLD.x_start, TWOFOLD.x_start)
-        tw.ranges.lin_vel_y = (-TWOFOLD.y_start, TWOFOLD.y_start)
-        tw.ranges.ang_vel_z = (-TWOFOLD.yaw_start, TWOFOLD.yaw_start)
-        tw.rel_heading_envs = 0.0  # the radio commands a yaw RATE
-        tw.rel_world_envs = 0.0
-        tw.rel_standing_envs = STAGES.s1_standing_frac  # the stage machine lowers it after S1
-        tw.rel_lowspeed_envs = 0.15
-        tw.rel_probe_envs = 0.05
-        tw.rel_atcap_envs = 0.35
-        tw.atcap_band_frac = 0.10
-        tw.init_velocity_prob = 0.0  # every episode starts from rest (the dash)
-        cfg.commands["twist"] = tw
-    pose_cmd = UniformBasePoseCommandCfg(
-        resampling_time_range=(10.0, 10.0), debug_vis=False, height_sensor_name=None,
-        default_height=STANCE_HEIGHT_M,
-    )
-    pose_cmd.ranges.height = POSE_HEIGHT_RANGE
-    cfg.commands["base_pose"] = pose_cmd
+        ev = {}
+    ev.update(base_events or {})
+    for k in ("push_robot", "base_com", "foot_friction"):  # velocity kicks, robot-mass DR (CP 6.5), shared friction
+        ev.pop(k, None)
+    if "encoder_bias" in ev:  # CP 6.1: +-0.015 rad per joint, once per robot at start-up
+        ev["encoder_bias"].params["bias_range"] = (-C.ENCODER_BIAS, C.ENCODER_BIAS)
+        if play:
+            ev.pop("encoder_bias")
+    ev["payload"] = EventTermCfg(func=xdr.payload_reset, mode="reset", params={"enable": not play})
+    ev["gyro_noise"] = EventTermCfg(func=xo.gyro_noise_reset, mode="reset", params={"enable": not play})
+    ev["wheel_friction"] = EventTermCfg(func=xdr.WheelFriction, mode="step", params={"enable": not play})
+    ev["moving_payload"] = EventTermCfg(func=xdr.moving_payload, mode="step", params={})
+    ev["external_forces"] = EventTermCfg(
+        func=xdr.ExternalForces, mode="step",
+        params={"pushes": not play, "drag": True, "drag_sensor": "wheels_drag_contact"})
+    return ev
 
-    # ---- events (domain randomisation; the robustness level rho widens them) ----
-    cfg.events.pop("push_robot", None)
-    cfg.events.pop("base_com", None)
-    cfg.events["foot_friction"] = EventTermCfg(
-        func=xdr.wheel_friction_mixed,
-        mode="reset",
-        params={"asset_cfg": SceneEntityCfg("robot", geom_names=WHEEL_GEOMS), "operation": "abs",
-                "ranges": (TWOFOLD.friction_lo_range[0], TWOFOLD.friction_hi_range[0]), "shared_random": True,
-                "per_wheel_frac": 0.5,
-                "high_frac": 0.2, "high_range": (1.0, 1.5)},  # xTerra review: turns tested at high grip
-    )
-    cfg.events["base_inertia"] = EventTermCfg(
-        func=xdr.pseudo_inertia_with_zero_frac,
-        mode="interval",
-        interval_range_s=PAYLOAD_RESAMPLE_S,
-        is_global_time=True,  # the whole fleet re-draws together
-        params={
-            "asset_cfg": SceneEntityCfg("robot", body_names=("base",)),
-            "alpha_range": (payload_alpha(PAYLOAD_KG[0]), payload_alpha(PAYLOAD_KG[1])),
-            "t1_range": (-TWOFOLD.com_xy_range[0], TWOFOLD.com_xy_range[0]),
-            "t2_range": (-TWOFOLD.com_xy_range[0], TWOFOLD.com_xy_range[0]),
-            "t3_range": (-0.03, TWOFOLD.com_z_max_range[0]),
-            "zero_frac": PAYLOAD_ZERO_FRAC,
-            "fixed_zero": True,
-        },
-    )
-    if not play:
-        cfg.events["push_impulse"] = EventTermCfg(  # R6: any direction, any body, at rest and moving
-            func=xdr.omni_push_impulse,
-            mode="step",
-            params={
-                "asset_cfg": SceneEntityCfg(
-                    "robot", body_names=("base", ".*_hip_link", ".*_thigh_link", ".*_calf_link", ".*_wheel")),
-                "force_range": (TWOFOLD.push_force_lo_range[0], TWOFOLD.push_force_hi_range[0]),
-                "duration_s": (0.08, 0.12),
-                "cooldown_s": (2.5, 6.0),
-                "base_frac": 0.4,  # 0.6 -> 0.4 (2026-11-25): more pushes on legs and wheels
-                "leg_scale": 0.5, "sphere_frac": 0.4, "lateral_frac": 0.4,
-                "long_frac": 0.2, "long_duration_s": (0.3, 1.0), "long_scale": 0.35,
-                "base_box": ((-0.25, 0.25), (-0.12, 0.12), (-0.06, 0.25)),  # trunk + payload volume
-            },
-        )
 
-    # ---- rewards ----
-    from .reward_weights import build_rewards  # imported here: it imports the names above
-
-    cfg.rewards = build_rewards()
-
-    # ---- terminations (R7) ----
-    cfg.terminations.pop("out_of_terrain_bounds", None)
-    cfg.terminations["fell_over"] = TerminationTermCfg(
-        func=envs_mdp.bad_orientation, params={"limit_angle": math.radians(70.0)})
-    cfg.terminations.pop("base_contact", None)
-    cfg.terminations["illegal_ground_contact"] = TerminationTermCfg(
+def make_terminations(base_terms: dict | None = None) -> dict:
+    TT = TerminationTermCfg
+    terms = {"xt_publish": TT(func=xt.xt_publish, time_out=True)}  # first: step-start blackboard (never fires)
+    if base_terms and "time_out" in base_terms:
+        terms["time_out"] = base_terms["time_out"]
+    terms["off_grid"] = TT(func=xt.off_grid, params={"margin": 0.0}, time_out=True)
+    terms["fell_over"] = TT(func=envs_mdp.bad_orientation, params={"limit_angle": C.TILT_TERMINATE_RAD})
+    terms["illegal_ground_contact"] = TT(
         func=mdp.illegal_contact, params={"sensor_name": "body_ground_touch", "force_threshold": 1.0})
-    cfg.terminations["bad_root_state"] = TerminationTermCfg(
-        func=xt.bad_root_state, params={"max_ang_vel": 20.0, "max_lin_vel": 14.0})
-    cfg.terminations["nonfinite_obs"] = TerminationTermCfg(func=nonfinite_obs_reset, params={}, time_out=True)
+    if C.SELF_CONTACT_PHYSICS:
+        terms["self_contact"] = TT(func=xt.self_contact, params={"sensor_name": "self_contact"})
+    terms["cg_below_floor"] = TT(func=xt.cg_below_floor, params={"sensor_name": "wheels_ground_contact"})
+    terms["front_edge_low"] = TT(func=xt.front_edge_low, params={"sensor_name": "front_edge_terrain"})
+    terms["bad_root_state"] = TT(func=xt.bad_root_state, params={"max_ang_vel": 20.0, "max_lin_vel": 14.0},
+                                 time_out=True)
+    terms["nonfinite_obs"] = TT(func=nonfinite_obs_reset, params={}, time_out=True)
+    return terms
 
-    # ---- curricula: two-fold command curriculum + stages S1-S5, terrain, monitor ----
-    if play:
-        _apply_play(cfg)
+
+def dhav1w_env_cfg(play: bool = False, *, env_only: bool = False) -> ManagerBasedRlEnvCfg:
+    """Build the training env (``play=False``) or the viewer/eval env (``play=True``).
+
+    ``env_only=True`` leaves out the rewards and the curriculum machine (calibration and environment
+    tests build the world without the other work packages' terms)."""
+    cfg = make_velocity_env_cfg()
+    cfg.episode_length_s = C.EPISODE_S
+    cfg.decimation = C.DECIMATION
+
+    # ---- simulation ----
+    cfg.sim.mujoco.timestep = C.SIM_DT
+    cfg.sim.njmax = 300
+    cfg.sim.nconmax = None
+    cfg.sim.contact_sensor_maxmatch = 64
+    cfg.sim.mujoco.ccd_iterations = 50
+    cfg.sim.mujoco.impratio = 10
+    cfg.sim.mujoco.cone = "elliptic"
+
+    # ---- robot ----
+    cfg.scene.entities = {"robot": make_robot_cfg(play)}
+    cfg.viewer.body_name = "base"
+    cfg.viewer.distance = 2.0
+    cfg.viewer.elevation = -10.0
+
+    # ---- terrain (CP 8.2) ----
+    terrain = make_terrain_cfg(play)
+    assert cfg.scene.terrain is not None
+    cfg.scene.terrain.terrain_type = "generator"
+    cfg.scene.terrain.terrain_generator = terrain
+    cfg.scene.terrain.max_init_terrain_level = terrain.num_rows - 1 if play else 0
+
+    # ---- sensors ----
+    terrain_scan = next(s for s in cfg.scene.sensors or () if s.name == "terrain_scan")
+    assert isinstance(terrain_scan, RayCastSensorCfg) and isinstance(terrain_scan.frame, ObjRef)
+    terrain_scan.frame.name = "base"
+    terrain_scan.debug_vis = False
+    cfg.scene.sensors = make_sensors(terrain_scan)
+
+    # ---- actions, observations, commands ----
+    cfg.actions = make_actions()
+    cfg.observations = make_observations(play)
+    # NaN guard: a non-finite value is zeroed, logged, and its env reset as a time-out (RR 12.1).
+    wrap_obs_terms(cfg, groups=("actor", "critic", "est_target", "cg_target"))
+    cfg.commands = make_commands(play)
+
+    # ---- events (CP 6) ----
+    cfg.events = make_events(play, cfg.events)
+
+    # ---- terminations (RR 12.1) ----
+    cfg.terminations = make_terminations(cfg.terminations)
+
+    # ---- rewards and curriculum (other work packages) ----
+    if env_only:
+        cfg.rewards = {}
+        cfg.curriculum = {}
     else:
-        cfg.curriculum = {
-            "one_shot": CurriculumTermCfg(
-                func=one_shot_curriculum,
-                params={"command_name": "twist", "friction_phased": True, "cfg": copy.deepcopy(STAGES)}),
-            "terrain_levels": CurriculumTermCfg(
-                func=terrain_levels_tracking,
-                params={"command_name": "twist", "max_row_until_unlock": 5, "max_row": 10}),
-            "monitor": CurriculumTermCfg(func=one_shot_monitor, params={"command_name": "twist"}),
-            # CG limit curves re-measured from the training rollouts every 250 iterations, written to
-            # $XTERRA_CG_BAND (CgPPO copies them into the actor's Layer C band)
-            "cg_band": CurriculumTermCfg(func=cg_band_calibration,
-                                         params={"command_name": "twist", "cfg": BandCalibCfg()}),
-        }
+        from .reward_weights import build_rewards  # imported here: it imports the names above
+
+        cfg.rewards = build_rewards()
+        if play:
+            cfg.curriculum = {}
+        else:
+            from xterra_loco.mjlab.tasks.velocity.mdp.curriculum_machine import (
+                build_curriculum_terms,
+                build_event_terms,
+            )
+
+            cfg.curriculum = build_curriculum_terms()
+            cfg.events.update(build_event_terms())
+    if play:
+        cfg.events["randomize_terrain"] = EventTermCfg(func=envs_mdp.randomize_terrain, mode="reset", params={})
     return cfg
 
-
-def _apply_play(cfg: ManagerBasedRlEnvCfg) -> None:
-    """Viewer/eval variant: fixed 1 m/s forward command, no randomisation, no curricula."""
-    cfg.curriculum = {}
-    cfg.events.pop("base_inertia", None)
-    cfg.events.pop("foot_friction", None)
-    cfg.events["randomize_terrain"] = EventTermCfg(func=envs_mdp.randomize_terrain, mode="reset", params={})
-    twist = cfg.commands["twist"]
-    assert isinstance(twist, XTerraVelocityCommandCfg)
-    twist.ranges.lin_vel_x = (1.0, 1.0)
-    twist.ranges.lin_vel_y = (0.0, 0.0)
-    twist.ranges.ang_vel_z = (0.0, 0.0)
-    twist.ranges.heading = None
-    twist.heading_command = False
-    twist.rel_standing_envs = 0.0
-    twist.resampling_time_range = (10.0, 10.0)
-    pose = cfg.commands["base_pose"]
-    assert isinstance(pose, UniformBasePoseCommandCfg)
-    pose.ranges.height = (0.0, 0.0)
-    pose.ranges.pitch = (0.0, 0.0)
-    pose.ranges.roll = (0.0, 0.0)
-    pose.rel_default_envs = 1.0

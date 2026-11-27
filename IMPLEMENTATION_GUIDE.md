@@ -73,6 +73,8 @@ New questions go in section 16 as they come up; don't decide them in code.
 
 ## 1. The target layout
 
+**As built (2026-11-27).** The code follows this plan with these file names: commands and lanes in `mdp/twofold_commands.py` (`LaneTwistCommand`, `build_twist_command_cfg`) plus `mdp/heading.py`; events in `mdp/domain_randomization.py`; the curriculum machine in `mdp/curriculum_machine.py` (`build_curriculum_terms`), CG band calibration in `mdp/curriculums.py`, terrain rows in `mdp/twofold_curriculum.py` (`terrain_levels_rowcap`); terrains in `terrains/obstacle_terrains.py`, `terrain_cfg.py`, `grid.py`; the deploy wrapper in `deploy/wrapper.py`; checks in `scripts/goal_watch.py` and `scripts/_check_sim.py`; launcher `scripts/train_doomsday.sh`. Task id `xTerra-Mjlab-Velocity-HighSpeed-Dhav1w-Doomsday` (`...-Phase1` is an alias). Run log: `TRAINING_LOG.md`.
+
 Everything lives in a small number of files, each with one job. Agents working in parallel must stay inside the files their work package names.
 
 ```

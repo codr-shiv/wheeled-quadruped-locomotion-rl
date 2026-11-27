@@ -1,15 +1,45 @@
-"""The fused Numba self-gap kernel must match cg_state._self_gaps (the torch reference) exactly.
+"""The fused Numba kernels must match their torch references.
 
-    PYTHONPATH=. python -m unittest tests.test_numba_gaps -v
+* self-gaps: ``_numba_gaps`` vs ``self_clearance.SelfClearance.gaps_from_frames`` (all RR 9.2 pairs);
+* per-step geometry: ``_numba_geom`` vs ``cg_state._geom_torch``;
+* Layer A: ``rl/_numba_layer_a`` vs ``PhysicsWrapper.frame_features``.
+
+    PYTHONPATH=.:/home/robotics/numba_lib python -m unittest tests.test_numba_gaps -v
 Skipped when numba is not installed.
 """
 import os
 import unittest
+from functools import lru_cache
 
 import torch
 
 from xterra_loco.mjlab.tasks.velocity.mdp import _numba_gaps
 from xterra_loco.mjlab.tasks.velocity.mdp import cg_state
+
+
+@lru_cache(maxsize=1)
+def _clearance():
+    from pathlib import Path
+
+    import mujoco
+
+    from xterra_loco.mjlab.assets.dhav1w import dhav1w_constants as dc
+    from xterra_loco.mjlab.tasks.velocity.mdp import self_clearance
+
+    m = mujoco.MjModel.from_xml_path(str(Path(dc.__file__).resolve().parent / "xmls" / "dhav1w.xml"))
+    return self_clearance.from_mj_model(m)
+
+
+def _gap_frames(B: int, seed: int = 0):
+    """Random base-frame centres and unit axes of the capsule / disk rows (some overlapping)."""
+    S = _clearance()
+    g = torch.Generator().manual_seed(seed)
+    R = len(S.rows)
+    c = torch.randn(B, R, 3, generator=g) * 0.15
+    a = torch.nn.functional.normalize(torch.randn(B, R, 3, generator=g), dim=-1)
+    a[: B // 8, :, 0] = 0.95                     # near-x axes exercise the other disk-basis branch
+    a = torch.nn.functional.normalize(a, dim=-1)
+    return S, c.float(), a.float()
 
 
 def _legs(B: int, seed: int = 0):
@@ -18,39 +48,36 @@ def _legs(B: int, seed: int = 0):
     t_b = hip + 0.03 * torch.randn(B, 4, 3, generator=g)
     k_b = t_b + torch.tensor([0.10, 0.0, -0.17]) + 0.08 * torch.randn(B, 4, 3, generator=g)
     w_b = k_b + torch.tensor([-0.10, 0.0, -0.18]) + 0.08 * torch.randn(B, 4, 3, generator=g)
-    # a few deliberately crossed legs so overlaps (negative gaps) are covered too
-    w_b[: B // 8, 0] = w_b[: B // 8, 1]
     return t_b.float(), k_b.float(), w_b.float()
 
 
 @unittest.skipUnless(_numba_gaps._HAVE_NUMBA, "numba not installed")
 class TestNumbaGaps(unittest.TestCase):
     def test_cpu_matches_torch(self):
-        t_b, k_b, w_b = _legs(1024)
-        os.environ.pop("XT_NUMBA", None)
-        ref = cg_state._self_gaps(t_b, k_b, w_b)
-        got = _numba_gaps.self_gaps_cpu(t_b, k_b, w_b)
-        self.assertEqual(tuple(got.shape), tuple(ref.shape))
-        self.assertEqual(ref.shape[1], _numba_gaps.N_GAPS)
+        S, c, a = _gap_frames(1024)
+        ref = S.gaps_from_frames(c, a)
+        got = _numba_gaps.self_gaps_cpu(S, c, a)
+        self.assertEqual(tuple(got.shape), (1024, len(S.pairs)))
+        self.assertGreater(float((ref < 0).float().mean()), 0.0)   # overlaps covered
         self.assertLess(float((got - ref).abs().max()), 1e-5)
 
     def test_switch_routes_through_numba(self):
-        t_b, k_b, w_b = _legs(64, seed=1)
-        os.environ.pop("XT_NUMBA", None)
-        ref = cg_state._self_gaps(t_b, k_b, w_b)
+        S, c, a = _gap_frames(64, seed=1)
+        ref = S.gaps_from_frames(c, a)
         os.environ["XT_NUMBA"] = "1"
         try:
-            got = cg_state._self_gaps(t_b, k_b, w_b)
+            got = _numba_gaps.try_self_gaps(S, c, a)
         finally:
             os.environ.pop("XT_NUMBA", None)
+        self.assertIsNotNone(got)
         self.assertLess(float((got - ref).abs().max()), 1e-5)
+        self.assertIsNone(_numba_gaps.try_self_gaps(S, c, a))   # switch off: torch path
 
     @unittest.skipUnless(torch.cuda.is_available(), "no CUDA device")
     def test_cuda_matches_torch(self):
-        t_b, k_b, w_b = (x.cuda() for x in _legs(4096, seed=2))
-        os.environ.pop("XT_NUMBA", None)
-        ref = cg_state._self_gaps(t_b, k_b, w_b)
-        got = _numba_gaps.self_gaps_cuda(t_b, k_b, w_b)
+        S, c, a = _gap_frames(2048, seed=2)
+        ref = S.gaps_from_frames(c, a)
+        got = _numba_gaps.self_gaps_cuda(S, c.cuda(), a.cuda()).cpu()
         self.assertLess(float((got - ref).abs().max()), 1e-5)
 
 

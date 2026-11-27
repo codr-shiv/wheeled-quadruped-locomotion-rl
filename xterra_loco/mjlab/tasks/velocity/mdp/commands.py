@@ -441,3 +441,189 @@ def upgrade_twist_command_cfg(env_cfg) -> None:
     env_cfg.commands["twist"] = XTerraVelocityCommandCfg(
         **{f.name: getattr(old, f.name) for f in _dc.fields(old)}
     )
+
+
+# --------------------------------------------------------------------------- #
+# DHAV-Hy final design: lane draws, shaping and jitter primitives (CP 6.1, 7.1, #
+# 7.2; RR 0.2, 2.5). Pure tensor functions, used by ``twofold_commands.py`` and #
+# by the tests. Every number comes from ``curriculum_cfg.py``; the few the     #
+# design leaves open are the module constants below, each citing its section.  #
+# --------------------------------------------------------------------------- #
+
+GRAVITY = 9.81                 # RR 0.2 notation
+LANE_STANDING = -1             # xt_state ``lane`` value of a standing robot
+STICKY_LANES = ("stop", "obstacle")
+"""Lanes that span the whole episode (CP 7.1): the stop lane's first segment is fast and the stick snaps to zero
+at the next target; obstacle robots were placed on an obstacle tile at reset and keep practising there. A robot
+that drew one of them at its episode's first target continues it at the next target; the other robots draw from
+the table without these lanes, renormalised, so the measured share of every lane per new target is the table's."""
+CMD_JITTER_SMOOTH = 0.5
+"""CP 6.1 "lightly smoothed": each step the jitter offset moves this fraction of the way to a fresh uniform draw
+(EMA, alpha = 0.5). The offset stays inside the +-0.05 / +-2 % bounds. Not a CP number: listed in the WP4
+report as an open value."""
+STOP_CMD_EPS = 0.1             # RR 0.2 (D16): a stop starts when the planar command drops below 0.1 m/s
+TURN_CMD_EPS = 0.1             # RR 2.5: "no turn command" = |w_c| < 0.1
+LATCH_YAW_RATE = 0.1           # RR 2.5 (D14): psi_ref latches once also |w_z| < 0.1
+W_STAR_GAIN = 0.5              # RR 2.5: w* = clamp(-0.5 wrap(psi - psi_ref), -0.15, 0.15)
+W_STAR_MAX = 0.15
+
+
+def _C():
+    from xterra_loco.mjlab.tasks.velocity.config.dhav1w import curriculum_cfg as C
+
+    return C
+
+
+def lane_names() -> tuple[str, ...]:
+    """``LANES`` + the two episode-start lanes: ids ``len(LANES)`` (dash) and ``len(LANES) + 1`` (full-stick)."""
+    return tuple(_C().LANES) + ("dash", "full_stick")
+
+
+def lane_dash_id() -> int:
+    return len(_C().LANES)
+
+
+def lane_full_stick_id() -> int:
+    return len(_C().LANES) + 1
+
+
+def lane_table(stage: str, exclude: tuple[str, ...] = ()) -> torch.Tensor:
+    """[len(LANES)] probabilities of the moving lanes in ``stage`` (CP 7.1), ``exclude``d lanes renormalised away."""
+    C = _C()
+    p = torch.tensor([float(C.LANE_SHARES[stage].get(n, 0.0)) if n not in exclude else 0.0 for n in C.LANES])
+    s = float(p.sum())
+    return p / s if s > 0 else p
+
+
+def sticky_share(stage: str) -> float:
+    C = _C()
+    return sum(float(C.LANE_SHARES[stage].get(n, 0.0)) for n in STICKY_LANES) / 100.0
+
+
+def draw_lanes(stage: str, prev_lane: torch.Tensor | None, device, generator: torch.Generator | None = None,
+               n: int | None = None) -> torch.Tensor:
+    """One lane per robot for its new target (CP 7.1): ``-1`` standing, else an index into ``LANES``.
+
+    ``prev_lane is None``: an episode's first target -- standing with ``STANDING_SHARE[stage]``, else one draw
+    from the stage table. Otherwise (``prev_lane`` = the lane each robot drew for its previous target): robots
+    whose previous lane is sticky continue it; the others stand with ``p / (1 - q)`` (``q`` = expected sticky
+    fraction of all robots) and otherwise draw from the table without the sticky lanes, renormalised."""
+    C = _C()
+    p_st = float(C.STANDING_SHARE[stage])
+    if prev_lane is None:
+        assert n is not None
+        stand = torch.rand(n, device=device, generator=generator) < p_st
+        probs = lane_table(stage).to(device)
+        lane = torch.multinomial(probs, n, replacement=True, generator=generator)
+        return torch.where(stand, torch.full_like(lane, LANE_STANDING), lane)
+    n = prev_lane.numel()
+    sticky_ids = torch.tensor([C.LANES.index(s) for s in STICKY_LANES], device=device)
+    keep = (prev_lane.unsqueeze(1) == sticky_ids.unsqueeze(0)).any(dim=1)
+    q = (1.0 - p_st) * sticky_share(stage)
+    stand = torch.rand(n, device=device, generator=generator) < p_st / max(1.0 - q, 1e-6)
+    probs = lane_table(stage, exclude=STICKY_LANES).to(device)
+    if float(probs.sum()) > 0:
+        lane = torch.multinomial(probs, n, replacement=True, generator=generator)
+    else:
+        lane = torch.full((n,), C.LANES.index("uniform"), device=device, dtype=torch.long)
+    lane = torch.where(stand, torch.full_like(lane, LANE_STANDING), lane)
+    return torch.where(keep, prev_lane, lane)
+
+
+def episode_start_kind(stage: str, n: int, device, generator: torch.Generator | None = None
+                       ) -> tuple[torch.Tensor, torch.Tensor]:
+    """(dash, full_stick) bool[n] for episode starts (CP 7.1: % of episode starts; they replace the first
+    target, whatever lane the robot drew)."""
+    C = _C()
+    u = torch.rand(n, device=device, generator=generator)
+    fs = float(C.FULL_STICK_SHARE.get(stage, C.FULL_STICK_SHARE_DEFAULT))
+    dash = u < C.DASH_SHARE
+    full = ~dash & (u < C.DASH_SHARE + fs)
+    return dash, full
+
+
+def lat_acc_budget(mu_min: torch.Tensor) -> torch.Tensor:
+    """CP 7.2 / rule 7: a_lat = min(3.0, 0.9 mu_min g) per robot."""
+    C = _C()
+    return torch.clamp(C.TURN_MU_FRAC * mu_min * GRAVITY, max=C.TURN_LAT_ACC)
+
+
+def turn_rate_limit(vx: torch.Tensor, mu_min: torch.Tensor) -> torch.Tensor:
+    """|w_z| limit: clip(a_lat / |vx|, 0.3, 2.0) (CP 7.2), the deploy wrapper's formula with this robot's a_lat."""
+    from xterra_loco.deploy.wrapper import turn_limit
+
+    C = _C()
+    lo, hi = C.TURN_LIMIT_CLIP
+    return turn_limit(vx, lat_acc_budget(mu_min), float(lo), float(hi))
+
+
+def sideways_fade(vx: torch.Tensor) -> torch.Tensor:
+    """CP 7.2: clip(1 - (|vx| - 1.5) / 2.0, 0.2, 1)."""
+    C = _C()
+    full_below, width, floor = C.SIDEWAYS_FADE
+    return torch.clamp(1.0 - (vx.abs() - full_below) / width, min=floor, max=1.0)
+
+
+def jitter_step(j_abs: torch.Tensor, j_rel: torch.Tensor, generator: torch.Generator | None = None
+                ) -> tuple[torch.Tensor, torch.Tensor]:
+    """Advance the smoothed jitter offsets one step (CP 6.1: +-0.05 plus +-2 %, lightly smoothed)."""
+    C = _C()
+    a = CMD_JITTER_SMOOTH
+    u1 = (torch.rand(j_abs.shape, device=j_abs.device, generator=generator) * 2.0 - 1.0) * C.CMD_JITTER_ABS
+    u2 = (torch.rand(j_rel.shape, device=j_rel.device, generator=generator) * 2.0 - 1.0) * C.CMD_JITTER_REL
+    return (1.0 - a) * j_abs + a * u1, (1.0 - a) * j_rel + a * u2
+
+
+def apply_jitter(cmd: torch.Tensor, j_abs: torch.Tensor, j_rel: torch.Tensor) -> torch.Tensor:
+    """The command the actor observes: ``cmd + j_abs + j_rel cmd``, then the dead band: any axis inside +-0.05
+    reads exactly 0 (CP 6.1)."""
+    C = _C()
+    out = cmd + j_abs + j_rel * cmd
+    return torch.where(out.abs() <= C.CMD_DEAD_BAND, torch.zeros_like(out), out)
+
+
+def stop_profile_step(cmd_xy: torch.Tensor, v_xy: torch.Tensor, below_prev: torch.Tensor, v0: torch.Tensor,
+                      elapsed: torch.Tensor, u_hat: torch.Tensor, dt: float
+                      ) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor, torch.Tensor, torch.Tensor, torch.Tensor,
+                                 torch.Tensor]:
+    """RR 0.2 (D16) stop profile, one step. From the step the planar command drops below 0.1 m/s from a speed
+    ``v0`` (the robot's planar speed then) the tracking target is ``max(0, v0 - 3 (t - t0)) u_hat`` along the
+    direction of travel at ``t0``, until it reaches zero or the command rises again.
+
+    Returns ``(v_ref_xy, stopping, below, v0, elapsed, u_hat, profile)``; ``profile`` [B] is the profile speed
+    (0 when no stop is running), which ``stopping_speed`` (RR 3.1) compares ``|v_xy|`` with."""
+    C = _C()
+    below = cmd_xy.norm(dim=1) < STOP_CMD_EPS
+    start = below & ~below_prev
+    speed = v_xy.norm(dim=1)
+    v0 = torch.where(start, speed, torch.where(below, v0, torch.zeros_like(v0)))
+    u_new = v_xy / speed.clamp(min=1e-6).unsqueeze(1)
+    u_hat = torch.where(start.unsqueeze(1), u_new, u_hat)
+    elapsed = torch.where(start, torch.zeros_like(elapsed), torch.where(below, elapsed + dt, torch.zeros_like(elapsed)))
+    profile = torch.where(below, torch.clamp(v0 - C.DEPLOY_BRAKE * elapsed, min=0.0), torch.zeros_like(v0))
+    stopping = below & (profile > 0.0)
+    v_ref = torch.where(stopping.unsqueeze(1), profile.unsqueeze(1) * u_hat, cmd_xy)
+    return v_ref, stopping, below, v0, elapsed, u_hat, profile
+
+
+def corrective_yaw_target(psi: torch.Tensor, psi_ref: torch.Tensor, valid: torch.Tensor) -> torch.Tensor:
+    """RR 2.5 (D14): w* = clamp(-0.5 wrap(psi - psi_ref), -0.15, 0.15); 0 until psi_ref has latched."""
+    from xterra_loco.deploy.wrapper import wrap_to_pi
+
+    w = torch.clamp(-W_STAR_GAIN * wrap_to_pi(psi - psi_ref), min=-W_STAR_MAX, max=W_STAR_MAX)
+    return torch.where(valid, w, torch.zeros_like(w))
+
+
+def build_pose_command_cfg(default_height: float | None = None) -> UniformBasePoseCommandCfg:
+    """The ``base_pose`` command held at exactly zero (CP 7.2, v2.3): its three observation slots stay in the
+    60-d frame as zeros. ``default_height`` is informational (deploy.yaml ``pose_command.nominal_height``)."""
+    C = _C()
+    cfg = UniformBasePoseCommandCfg(
+        resampling_time_range=(C.EPISODE_S, C.EPISODE_S), debug_vis=False, height_sensor_name=None,
+        default_height=float(C.STANCE_BASE_HEIGHT if default_height is None else default_height),
+        rel_default_envs=1.0, rel_level_envs=1.0,
+    )
+    cfg.ranges.height = (0.0, 0.0)
+    cfg.ranges.pitch = (0.0, 0.0)
+    cfg.ranges.roll = (0.0, 0.0)
+    return cfg

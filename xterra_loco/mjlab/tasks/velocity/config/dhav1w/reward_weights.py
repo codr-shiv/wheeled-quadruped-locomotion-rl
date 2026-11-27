@@ -1,156 +1,171 @@
-"""Reward table for the DHAV-1W one-shot task (v2): the single place reward weights and parameters live.
+"""Reward table for DHAV-1W (REWARD_REFERENCE.md v2.4, "RR"): the one place reward weights and parameters live.
 
-Every active reward term is one row of ``build_rewards()``: its name, its function from
-``xterra_loco/mjlab/tasks/velocity/mdp/rewards.py`` (the only file with reward code), its weight and
-its parameters. To add, remove or retune a term, edit this file only.
+Exactly 44 rows, one per RR term, named as in RR; the functions are in ``mdp/rewards.py`` (one each), the
+shared gates in ``mdp/gates.py``, the true CG state in ``mdp/cg_state.py``. The reward manager adds
+``weight * f * dt`` per term (dt = 0.02 s), so weights are per second; every f >= 0 and the sign is in the
+weight (RR 0.2).
 
-The reward manager adds ``weight * f * step_dt`` per term every control step (dt = 0.02 s), so weights
-are per second. Penalty functions return a positive value and take a negative weight.
+**Dynamic weights.** mjlab weights are static, so the three weights RR changes during training keep a
+fixed static weight here and the function multiplies by the dynamic part (one rule for all three):
 
-v2 (2026-11-24, ``docs/ONE_SHOT_V2_PLAN.md``): 36 terms, down from v1's 58. The professor's four changes
-(diagonal walking when the legs are needed, CG vertical motion, hips only for sideways and pushes, a
-7 cm CG circle), the turning fix from v1's diagnosis, and only the terms that did real work in v1.
-Purpose at every step: maximum speed, xTerra's stability gate, minimum CoT. ``# P<n>`` marks a
-professor's change, ``# XR`` xTerra's review, ``# R<n>`` the user's original requirements.
+==================  ==============  ==========================================================================
+term                static weight   dynamic part inside the function
+==================  ==============  ==========================================================================
+wheel_placement     -1.0            x |curr(env)["wheel_placement_w"]|: -0.3, ramped to -0.5 at the start of S3
+                                    by the curriculum (``curriculum_cfg.WHEEL_PLACEMENT_W``; RR 7.1, 12.3)
+wheel_slip_low_mu   -1.0            x |curriculum_cfg.WHEEL_SLIP_W[stage]|: 0 before S5a, 0.05 in S5a-b,
+                                    0.1 in S5c (RR 11.2, 12.3)
+straight_yaw_bias   +2.5            x [stage >= curriculum_cfg.STRAIGHT_YAW_BIAS_FROM = S2] (RR 12.3)
+==================  ==============  ==========================================================================
+
+**Penalty sum cap (D19).** The 13 penalties of RR sections 4, 5, 7 and 9 (all but ``fall``) share one
+scale factor so that their summed |w| f stays <= ``curriculum_cfg.PENALTY_SUM_CAP`` (60 per second); see
+``rewards.capped_penalties``. It reads these weights from the live reward manager.
+
+Flags (``curriculum_cfg``, IMPLEMENTATION_GUIDE 0.4, defaults = decided values): D3 yaw gate, D6 hips free
+in turns, D8 rate hinge, D13 standing gate with yaw, D14 omega*, D15 cadence cap, D16 stop profile,
+D17 progress factor, D18 kerb_lift past the edge and the single-wheel kerb exception, D19 the cap.
+
+This module imports nothing from ``mdp`` at import time (the config package imports the env, which
+imports ``mdp``); ``build_rewards`` imports the functions when called.
 """
 
 from __future__ import annotations
 
-from mjlab.envs import mdp as envs_mdp
-from mjlab.managers.reward_manager import RewardTermCfg
-from mjlab.managers.scene_entity_config import SceneEntityCfg
+# --------------------------------------------------------------------------- weights (per second, RR)
+WEIGHTS: dict[str, float] = {
+    # 1. High speed and forward tracking
+    "track_lin_vel_x": 2.0,                 # RR 1.1
+    "low_speed_linear": 4.0,                # RR 1.2
+    "speed_beyond_rolling": 2.0,            # RR 1.3
+    "coordinated_stroke": 5.0,              # RR 1.4
+    # 2. Sideways, turning, straight line
+    "track_lin_vel_y": 3.0,                 # RR 2.1
+    "hip_sidestep": 1.0,                    # RR 2.2
+    "track_ang_vel_z": 3.0,                 # RR 2.3
+    "track_ang_vel_z_lin": 3.0,             # RR 2.4
+    "heading_hold": -5.0,                   # RR 2.5
+    "straight_yaw_bias": 2.5,               # RR 2.6 (x [stage >= S2])
+    # 3. Stopping and standing still
+    "stopping_speed": -1.0,                 # RR 3.1
+    "stance_hold": -0.5,                    # RR 3.2
+    "no_command_motion": -0.05,             # RR 3.3
+    # 4. CG bounds, vertical (capped, D19)
+    "cg_height_band": -10.0,                # RR 4.1
+    "cg_vertical": -4.0,                    # RR 4.2
+    "knee_height": -8.0,                    # RR 4.3
+    "front_trunk_height_floor": -5.0,       # RR 4.4
+    # 5. CG bounds, horizontal (the penalty is capped, the reward is not)
+    "cg_xy_zone_reward": 1.0,               # RR 5.1
+    "cg_xy_zone_penalty": -1.0,             # RR 5.2
+    # 6. Gait
+    "diagonal_gait": 1.0,                   # RR 6.1 (event)
+    "non_diagonal_gait": -1.5,              # RR 6.2
+    "wheel_air_dwell": -1.0,                # RR 6.3
+    "soft_landing": -0.006,                 # RR 6.4 (per step)
+    "leg_motion_when_rolling": -0.01,       # RR 6.5
+    # 7. Leg geometry (capped, D19)
+    "wheel_placement": -1.0,                # RR 7.1 (x |curriculum weight|: -0.3 -> -0.5)
+    "front_knee_limit": -5.0,               # RR 7.2
+    "front_thigh_above_parallel": -2.0,     # RR 7.3
+    "hip_posture": -1.0,                    # RR 7.4
+    "hip_limit": -1.0,                      # RR 7.5
+    # 8. Body stability and smoothness
+    "flat_orientation": -2.5,               # RR 8.1
+    "tip_margin_lateral": -3.0,             # RR 8.2
+    "tip_margin_longitudinal": -1.5,        # RR 8.3
+    "ang_vel_xy": -0.05,                    # RR 8.4
+    "action_rate": -0.3,                    # RR 8.5 (rate hinge inside at 1/15, D8)
+    "smoothness": -0.03,                    # RR 8.6
+    "wheel_action_rate": -0.01,             # RR 8.7
+    # 9. Safety, limits, self-collision (capped except fall, D19)
+    "fall": -250.0,                         # RR 9.1 (event)
+    "self_collision": -2.0,                 # RR 9.2
+    "wheel_min_distance": -2.0,             # RR 9.3
+    "joint_stop_proximity": -5.0,           # RR 9.4
+    # 10. Energy and actuators
+    "cost_of_transport": -0.4,              # RR 10.1
+    "actuator_saturation": -0.3,            # RR 10.2
+    # 11. Terrain, kerbs, low friction
+    "kerb_lift": 2.0,                       # RR 11.1 (event)
+    "wheel_slip_low_mu": -1.0,              # RR 11.2 (x |WHEEL_SLIP_W[stage]|: 0, 0.05, 0.1)
+}
+assert len(WEIGHTS) == 44
 
-from xterra_loco.mjlab.tasks.velocity.mdp import rewards as R
+# --------------------------------------------------------------------------- term parameters (RR)
+PARAMS: dict[str, dict] = {
+    "track_lin_vel_x": {"k": 0.25, "sigma_min": 0.1, "sigma_max": 2.5},
+    "low_speed_linear": {"narrow_k": 0.3, "width_floor": 0.5, "narrow_share": 0.75},
+    "speed_beyond_rolling": {"margin": 0.2},
+    "coordinated_stroke": {"v_max": 3.5, "sigma_z": 0.8, "cmd_ramp": (0.4, 1.0), "body_ramp": (0.0, 0.6)},
+    "track_lin_vel_y": {"k": 0.4, "sigma_min": 0.08, "sigma_max": 0.15},
+    "hip_sidestep": {"lever_m": 0.46, "vy_on": 0.05},
+    "track_ang_vel_z": {"k": 0.4, "sigma_min": 0.1, "sigma_max": 0.8},
+    "track_ang_vel_z_lin": {"floor": 0.3, "k": 0.6},
+    "heading_hold": {"clip": 0.5},
+    "straight_yaw_bias": {"std": 0.05},
+    "stopping_speed": {"cmd_off": 0.1},
+    "stance_hold": {"std": 0.08, "clip": 4.0, "settle_s": 0.4},
+    "no_command_motion": {"lin_cap": 3.0, "yaw_cap": 2.0, "wheel_cap": 45.0},
+    "wheel_air_dwell": {"grace": 0.01, "width": 0.04},
+    "soft_landing": {"sensor_name": "wheels_ground_contact", "max_force": 500.0},
+    "leg_motion_when_rolling": {"cap": 25.0, "front_w": 2.0, "rear_w": 1.0},
+    "tip_margin_lateral": {"start": 0.5},
+    "tip_margin_longitudinal": {"start": 0.5},
+    "wheel_action_rate": {"cap": 3.0},
+    "cost_of_transport": {"copper_k": 0.02, "cap": 3.0},
+    "wheel_slip_low_mu": {"mu_max": 0.35, "cap": 3.0},
+}
 
-from .env_cfg import AXLE_SITES, LEG_JOINT_NAMES, POS_ACTION_TERMS, WHEEL_JOINT_NAMES
+# Gates (RR 0.2, 0.4, 2.5, 6.1, 6.2, 11.1); read by mdp/gates.py. Strike force / tilt come from
+# curriculum_cfg (STRIKE_FORCE_N, STRIKE_TILT_DEG: CP 5 uses the same detector), V_ROLL too.
+GATE: dict[str, float] = {
+    "speed_width": 0.4,            # leg_need: clamp((v^c_x - v_roll) / 0.4, 0, 1)
+    "speed_guard": 0.5,            # [v_x >= v_roll - 0.5]
+    "side_full": 0.15,             # clamp(|v^c_y| / 0.15, 0, 1)
+    "turn_on": 0.8,                # clamp((|w^c_z| - 0.8) / 0.4, 0, 1)
+    "turn_width": 0.4,
+    "kerb_step_m": 0.06,           # [kerb]: a step >= 6 cm within +-10 cm of a wheel
+    "kerb_min_cmd": 0.3,           # [|v^c_xy| >= 0.3]
+    "stall_progress": 0.1,         # t_stall counts while progress < 0.1 m/s
+    "stall_budget_s": 2.0,         # [t_stall <= 2 s]
+    "single_grace_s": 0.06,        # G_gait single-wheel grace
+    "struck_window_s": 0.3,        # K_i window
+    "hip_vy_full": 0.05,           # hip_need: clamp(|v^c_y| / 0.05, 0, 1)
+    "hip_wz_on": 0.1,              # [|w^c_z| >= 0.1] (D6)
+    "turn_cmd_on": 0.1,            # "no turn command" = |w^c_z| < 0.1 (2.5, 3.2, 3.3); latch at |w_z| < 0.1
+    "still_cmd": 0.1,              # standing = |v^c_xy| < 0.1 ...
+    "still_speed": 0.2,            # ... and |v_xy| < 0.2 (RR 3.2)
+    "progress_on": 0.5,            # P with |v^c_xy| >= 0.5 (D17)
+    "liftoff_sync_s": 0.06,        # diagonal lift-off: both partners within 0.06 s
+    "liftoff_min_period_s": 0.2,   # diagonal_gait pays >= 0.2 s after the previous lift-off
+    "cadence_cap_s": 0.35,         # D15: x min(dt_prev, 0.35) / 0.35
+    "repeat_window_s": 1.5,        # non_diagonal_gait: same pair again within 1.5 s
+    "kerb_min_vx": 0.3,            # kerb_lift: [v^c_x >= 0.3 or |v^c_y| >= 0.1]
+    "kerb_min_vy": 0.1,
+    "kerb_rear_scale": 0.5,        # kappa_rear
+    "kerb_target_m": 0.12,         # clamp(dz / 0.12, 0, 1)
+    "past_body_m": 0.15,           # past: body advanced >= 0.15 m along the command ...
+    "past_body_window_s": 1.0,     # ... within 1 s of the strike
+}
 
-WHEEL_ACTION_TERMS = tuple(t.replace("Pos_", "Vel_") for t in POS_ACTION_TERMS)
+# RR 7.1 placement windows (trunk yaw frame); FRONT_HIP_X / TRUNK_FRONT_X as in RR 0.3.
+PLACEMENT: dict = {"front_hip_x": 0.224, "behind_hip": 0.02, "trunk_front_x": 0.178, "reach": 0.15,
+                   "rear_window": (-0.20, 0.04)}
+# RR 4.3 knee floors (front, rear), m.
+KNEE: dict = {"floor": (0.21, 0.25), "floor_legs": (0.19, 0.23), "floor_turn": (0.17, 0.21), "turn_on": 0.3}
+# RR 6.2 v(S).
+NON_DIAGONAL: dict = {"single": 0.5, "pair": 2.0, "three": 3.0, "four": 5.0}
+# RR 9.3 wheel-centre minimum distances.
+WHEEL_MIN: dict = {"left_right": 0.30, "front_rear": 0.40, "diagonal": 0.45}
 
-_C = "wheels_ground_contact"
-_T = "twist"
-_WHEELS = SceneEntityCfg("robot", joint_names=WHEEL_JOINT_NAMES)
-_AXLES = SceneEntityCfg("robot", site_names=AXLE_SITES, preserve_order=True)
 
+def build_rewards() -> dict:
+    """The 44 ``RewardTermCfg`` rows, in RR order."""
+    from mjlab.managers.reward_manager import RewardTermCfg
 
-def _term(func, weight: float, **params) -> RewardTermCfg:
-    return RewardTermCfg(func=func, weight=weight, params=params)
+    from xterra_loco.mjlab.tasks.velocity.mdp import rewards as R
 
-
-def build_rewards() -> dict[str, RewardTermCfg]:
-    """The 36 active reward terms."""
-    return {
-        # ------------------------------------------------------------------ #
-        # Tracking: speed is the main score; turning and sideways for control #
-        # ------------------------------------------------------------------ #
-        "track_lin_vel_x": _term(R.cg_gated, 2.0, inner=R.track_lin_vel_x_percmd_exp, command_name=_T,  # 1 -> 2, CG-gated (7,700)
-                                  k=0.25, std_min=0.1, std_max=2.5),
-        "low_speed_linear": _term(R.cg_gated, 4.0, inner=R.low_speed_linear, command_name=_T,  # CG-gated (7,700)
-                                   scale=1.0, max_cmd=10.0, scale_k=0.3),
-        "speed_beyond_rolling": _term(R.cg_gated, 2.0, inner=R.speed_beyond_rolling, command_name=_T,  # CG-gated (7,700)
-                                       v_roll=3.2, yaw_std=0.25),  # yaw-gated (6,000)
-        # 2026-11-25 sideways: standing still earned 64 % of this at the 0.2 m/s cap (std 0.3); now std 0.08-0.15
-        # (standing earns ~2 % at 0.3 m/s) and weight 1.5 -> 3.0
-        "track_lin_vel_y": _term(R.track_lin_vel_y_percmd_exp, 3.0, command_name=_T, k=0.4, std_min=0.08, std_max=0.15),
-        # 2026-11-25 user: reward vy done with the hips (replaces sideways_swing): lifted legs' hips swing toward
-        # the command, planted legs' hips push the body, x the body's sideways progress
-        "hip_sidestep": _term(R.hip_sidestep, 1.0, sensor_name=_C, command_name=_T),
-        # 2026-11-25: not turning at a 0.3 rad/s command still earned ~70 % (lin, scale 1.0) and 37 % (exp, std 0.3);
-        # the turn cap never grew. Now scale 0.4 and std 0.1-0.4: not turning earns 25 % / ~0 %
-        "track_ang_vel_z_lin": _term(R.track_ang_vel_z_lin, 3.0, command_name=_T, scale=0.4),
-        "track_ang_vel_z": _term(R.track_ang_vel_z_percmd_exp, 3.0, command_name=_T, k=0.4, std_min=0.1, std_max=0.4),  # 2.0 -> 3.0 (5,500)
-        "bank_into_turn": _term(R.bank_into_turn, 1.5, command_name=_T, k=1.0, max_rad=0.25, std=0.12, a_full=1.0),  # new (5,500)
-        # user 2026-11-25 (7,600): no visible bank in turns -> penalty for the wrong roll on any yaw command 0.1-2 rad/s
-        "bank_error": _term(R.bank_error, -0.2, command_name=_T, k=1.0, max_rad=0.25, tol=0.05, wz_on=0.1, wz_max=2.0,
-                            cap=4.0),  # 8,200: -0.5 -> -0.2, tol 2 -> 3 deg, cap 9 -> 4, max 17 -> 14 deg, commanded speed
-        "heading_hold": _term(R.heading_hold_all, -5.0, command_name=_T, lo=0.1, hi=0.5, clip=0.5),
-        # ------------------------------------------------------------------ #
-        # Upright                                                            #
-        # ------------------------------------------------------------------ #
-        # R7: tilt > 70 deg, any non-wheel body on the ground, blown-up state end the episode: -5 + the rest of it
-        "fall": _term(envs_mdp.is_terminated, -250.0),
-        "flat_orientation": _term(R.orientation_lean, -2.5, command_name="base_pose", lean_k0=0.6, lean_k1=0.9,
-                                  k1_stage=3, lean_max=0.20),
-        "ang_vel_xy": _term(R.ang_vel_xy_speed_scaled, -0.05, command_name=_T, k=3.0, lo=2.0, hi=5.0),
-        # ------------------------------------------------------------------ #
-        # CG                                                                 #
-        # ------------------------------------------------------------------ #
-        "cg_vertical": _term(R.cg_vertical, -4.0, command_name=_T, tau_s=1.0, band_m=0.02, step_ease=0.5),  # P2
-        # P4 / R9 CG zones around the trunk centre: +1 inside 5 cm; 5-8 cm linear; beyond 8 cm quadratic;
-        # outside the contact quadrilateral x10 on top
-        "cg_zone_reward": _term(R.cg_zone_reward, 2.0, inner_m=0.05),  # 1 -> 2 (7,700, user: reward a centred CG more)
-        "cg_zone_penalty": _term(R.cg_zone_penalty, -3.0, inner_m=0.05, radius_m=0.08),
-        # R9 CG margin to the wheel-contact quad (triangle with 3 wheels down). Switched on at 9,600: the 5th-pct
-        # margin fell 15.4 -> 10.6 cm (6,000 -> 9,350) as the wheels pulled in under the CG. 8 / 10 cm, not the
-        # 5 / 8 cm defaults, which would almost never fire at today's margins. If turns drop, -0.5 first.
-        # 10,000 -> 11,700 tried 10 / 12 cm: speed error at the cap doubled and the forward cap fell 4.85 -> 1.0
-        # without improving support_p05; reverted to 8 / 10 cm on 2026-11-26.
-        "support_margin": _term(R.support_margin_penalty, -1.0, command_name=_T, safe_moving=0.08, safe_standing=0.10,
-                                triangle_scale=0.5),
-        "cg_height_limits": _term(R.cg_height_limits, -10.0, command_name=_T, max_drop=0.05, max_rise=0.04),  # R3 / XR
-        "tip_margin_lateral": _term(R.tip_margin_lateral, -3.0, start=0.5),
-        "tip_margin_longitudinal": _term(R.tip_margin_longitudinal, -1.5, start=0.5),  # XR nose-dive
-        # ------------------------------------------------------------------ #
-        # Posture                                                            #
-        # ------------------------------------------------------------------ #
-        # P3 hip rule: 0-5 deg low, 5-24 deg heavy, both off when the hips are needed (vy, push + 1 s, CG at 8 cm)
-        # 2026-11-25 user: no penalty up to 10 deg (was low 0-5 deg, heavy 5-24 deg); now 0 to 10 deg, then 0 -> 3.0 at 24 deg
-        "hip_posture": _term(R.hip_posture, -1.0, command_name=_T, low_rad=0.1745, low_cost=0.0, limit=0.419,
-                             limit_cost=3.0),
-        "hip_limit": _term(R.hip_limit, -1.0, limit=0.419, base=5.0, cap=50.0),  # theta/2 = 24 deg, always on
-        "stance_hold": _term(R.thigh_calf_hold, -0.5, command_name=_T, cmd_thr=0.15, settle_s=0.4, std=0.08),  # R5
-        # R4 / XR; 2026-11-24 knees too close to the ground at speed: -2 -> -8, 4 -> 2 cm width, speed and
-        # turn easing 4 -> 2 cm (forward knee floor never below 19 cm)
-        "knee_height": _term(R.knee_height, -8.0, command_name=_T, floor_roll=(0.21, 0.25), floor_stroke=(0.19, 0.23),
-                             ramp=(2.5, 3.4), width=0.02, turn_drop=0.04, vy_ref=0.3, wz_ref=0.5),  # turn_drop 0.02 -> 0.04 (5,500): inner knees drop when banking
-        "front_thigh_above_parallel": _term(R.front_thigh_above_parallel, -2.0, start_m=-0.02, width=0.05),  # R2
-        # ------------------------------------------------------------------ #
-        # Wheel placement (XR)                                               #
-        # ------------------------------------------------------------------ #
-        "wheel_fore_aft_range": _term(R.wheel_fore_aft_range, -1.0, front=(-0.06, 0.15), rear=(-0.20, 0.04),
-                                      width=0.05, early_scale=0.25, full_stage=3, command_name=_T,
-                                      agility_relax=0.7, vy_ref=0.3, wz_ref=0.5),  # R10
-        "stance_width": _term(R.stance_width, -1.0, asset_cfg=_AXLES, near_m=0.34, far_m=0.46, band_m=0.05,
-                              command_name=_T, agility_relax=0.7, vy_ref=0.3, wz_ref=0.5),
-        # ------------------------------------------------------------------ #
-        # Gait (P1: diagonal walking whenever the legs are needed)           #
-        # ------------------------------------------------------------------ #
-        "diagonal_gait": _term(R.diagonal_gait, 1.0, sensor_name=_C, command_name=_T),
-        "gait_pattern": _term(R.gait_pattern, -1.5, sensor_name=_C, flight_cost=5.0),  # 2.0 -> 5.0 at 3500: flight 6.2 %
-        "swing_clearance": _term(R.swing_clearance_kerb, 2.0, contact_sensor=_C, terrain_sensor="foot_terrain_patch",  # 0.3 -> 2.0 + kerb edge (4,800)
-                                 command_name=_T, target=0.06),
-        "stride_air_time": _term(R.stride_air_time_need, 1.0, sensor_name=_C, command_name=_T, threshold_s=0.1, max_s=0.3),
-        "wheel_air_dwell": _term(R.wheel_air_dwell_need, -1.0, sensor_name=_C, command_name=_T, grace=0.01, ramp=0.04),
-        "coordinated_stroke": _term(R.cg_gated, 5.0, inner=R.coordinated_stroke, sensor_name=_C,  # CG-gated (7,700)
-                                    asset_cfg=_AXLES, command_name=_T,
-                                    v_max=3.5, sigma_z=0.8, cmd_ramp=(3.4, 4.0), body_ramp=(3.2, 3.8), first_stage=3,
-                                    yaw_std=0.25),  # yaw-gated (6,000): 5 m/s turn ratio stuck at 0.3
-        # ------------------------------------------------------------------ #
-        # Safety                                                             #
-        # ------------------------------------------------------------------ #
-        # Kerb package ported from constrained_test run B (8,4xx, 2026-11-25): edge-strike detector (contact normal
-        # > 45 deg from vertical, > 30 N) replaces the force-ratio one (wheel_stumble / stumble_lift fired too rarely),
-        # lift pays the axle height gained (<= 1 per wheel per strike), ride charges roll/pitch shake for 0.6 s after
-        # a strike, and knee_height / front_thigh_above_parallel / wheel_fore_aft_range skip the struck leg for 0.3 s.
-        "kerb_lift": _term(R.kerb_lift, 2.0, command_name=_T, min_cmd=0.3, rear_scale=0.5),
-        "ride_attitude_rate": _term(R.ride_attitude_rate, -2.5, deadband=0.8),
-        "self_collision": _term(R.self_collision_v2, -2.0, inflation=0.05, overlap_cost=1.0),  # R8 (hard)
-        "wheel_min_distance": _term(R.wheel_min_distance, -2.0, d_min=0.26, width=0.04),  # R10 (hard)
-        "joint_stop_proximity": _term(R.joint_stop_proximity, -5.0, margin=0.1,
-                                      asset_cfg=SceneEntityCfg("robot", joint_names=LEG_JOINT_NAMES)),
-        # ------------------------------------------------------------------ #
-        # Energy and smoothness (CoT is scored, from battery power)          #
-        # ------------------------------------------------------------------ #
-        "cost_of_transport": _term(R.cost_of_transport_phased, -0.4, command_name=_T, v_floor=0.5, clip=3.0,
-                                   cmd_ramp=(3.5, 4.5), dip=1.0, copper_k=0.02),
-        # 2026-11-24 jitter in spot turns (leg targets 6.7 deg per step): leg rate -0.06 -> -0.3, wheel rate
-        # and body acceleration back, small
-        "action_rate": _term(R.action_rate_speed_relaxed, -0.3, action_term_names=POS_ACTION_TERMS,
-                             command_name=_T, relax=0.6, ramp=(4.0, 5.5)),
-        "wheel_action_rate": _term(R.action_rate_l2_term, -0.01, action_term_names=WHEEL_ACTION_TERMS,
-                                   max_delta=3.0),
-        "base_acceleration": _term(R.base_acceleration, -0.02, max_lin=20.0, max_ang=50.0, w_ang=0.02),
-        "joint_acc_legs": _term(R.joint_acc_legs, -2.5e-7, max_acc=500.0),
-        "actuator_saturation": _term(R.actuator_saturation, -0.3, start=0.8),
-        "no_command_motion": _term(R.no_command_base_velocity, -0.05, command_name=_T, command_threshold=0.1,
-                                   wheel_asset_cfg=_WHEELS, max_lin_vel=3.0, max_ang_vel=2.0, max_wheel_vel=45.0),
-    }
+    assert tuple(WEIGHTS) == R.TERMS, "reward_weights.WEIGHTS and rewards.TERMS must list the same 44 terms"
+    return {name: RewardTermCfg(func=getattr(R, name), weight=w, params=dict(PARAMS.get(name, {})))
+            for name, w in WEIGHTS.items()}

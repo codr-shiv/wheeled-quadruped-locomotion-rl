@@ -308,10 +308,15 @@ def dump_deploy_descriptor(
         #   tau_max  = min( sat * ( 1 - v_c / v_nl),  effort_limit)
         #   tau_min  = max( sat * (-1 - v_c / v_nl), -effort_limit)
         #   tau      = clamp(tau_desired, tau_min, tau_max)
+        # and the measured_curve law (legs, CP 6.6) is the one in actuator.measured_curve:
+        #   tau_max(w) = (sat / plateau) * clamp(min(plateau, c0 - c1 w' - c2 w'^2), 0),  w' = |dq| * w0 / v_nl
+        #   (zero for w' >= w0), the same limit when braking: tau = clamp(tau_desired, -tau_max, tau_max)
         "actuator": {
             "kind": gains["kind"],
             "saturation_effort": gains["saturation_effort"],
             "velocity_limit": gains["velocity_limit"],
+            # kind "measured_curve" (xTerra's dyno fit, CP 6.6): its formula and coefficients
+            **({"measured_curve": measured_curve_block()} if "measured_curve" in gains["kind"] else {}),
         },
         "observations": _serialize_obs_terms(actor_group),
         "policy_dt": sim_dt * decimation,
@@ -339,3 +344,103 @@ def dump_deploy_descriptor(
     with open(out_path, "w") as f:
         yaml.dump(deploy, f, sort_keys=False)
     print(f"[INFO] Wrote deploy descriptor: {out_path}")
+
+
+# --------------------------------------------------------------------------- #
+# Final-model additions (IMPLEMENTATION_GUIDE WP9, CP 6.6, 9.1, 12.4)           #
+# --------------------------------------------------------------------------- #
+def measured_curve_block() -> dict:
+    """xTerra's measured leg torque-speed curve (CP 6.6), as ``assets/dhav1w/measured_actuator.py`` applies it."""
+    from xterra_loco.mjlab.assets.dhav1w import measured_actuator as ma
+
+    return {
+        "source": "xTerra dyno fit 2026-11-24 (hip/thigh motoring side, joint side)",
+        "plateau": float(ma.CURVE_PLATEAU),
+        "c0": float(ma.CURVE_C0),
+        "c1": float(ma.CURVE_C1),
+        "c2": float(ma.CURVE_C2),
+        "zero_speed": float(ma.CURVE_ZERO_SPEED),
+        "formula": ("w = |dq| * zero_speed / velocity_limit; "
+                    "f = 0 if w >= zero_speed else clamp(min(plateau, c0 - c1*w - c2*w^2), 0); "
+                    "tau_max = f * saturation_effort / plateau; tau = clamp(tau_desired, -tau_max, tau_max) "
+                    "(braking uses the same limit)"),
+        "per_joint": "saturation_effort = plateau torque, velocity_limit = zero-torque speed (knee: 2x torque, "
+                     "half speed)",
+    }
+
+
+def cg_band_block(table: dict, above_h0: float, below_h0: float, floor_abs: float, floor_below_h0: float) -> dict:
+    """The CG height band the policy was polished with (CP 9.1, RR 4.1): the speed table (linear interpolation,
+    end values held) and the stance-relative bounds (delta_lo = ``below_h0``)."""
+    r = lambda xs, k=4: [round(float(x), k) for x in xs]  # noqa: E731
+    return {
+        "v": r(table["v"], 3),
+        "h_lo": r(table["h_lo"]),
+        "h_safe": r(table["h_safe"]),
+        "h_limit": r(table["h_limit"]),
+        "interpolation": "linear in |v|, end values held",
+        "upper_above_h0": float(above_h0),
+        "lower_below_h0": float(below_h0),
+        "lower_bound": "max(h_lo(v), h0 - lower_below_h0)",
+        "hard_floor": f"max({floor_abs}, h0 - {floor_below_h0})",
+    }
+
+
+def stateful_wrapper_block(limits: list[float], frames: int, k_slot: float, e_max: float, gyro_scale: float,
+                           governor: dict) -> dict:
+    """``final.pt``'s hidden state and its reset rule (CP 12.4: allowed only when deploy.yaml declares it).
+    ``limits`` = ``DeployWrapper.limits()``: [vx_min, vx_max, vy_max, wz_max, acc, brake, a_lat, wz_floor, gov]."""
+    vx_min, vx_max, vy_max, wz_max, acc, brake, a_lat, wz_floor, _ = (float(x) for x in limits)
+    return {
+        "stateful": True,
+        "kind": "command_shaper_and_heading_slots",
+        "module": "xterra_loco/deploy/wrapper.py:DeployWrapper",
+        "state": ["shaped forward command per robot", "governor hold timer and speed limit per robot",
+                  "integrated gyro yaw and heading reference per robot",
+                  f"rings of the last {frames} shaped vx / wz commands and heading errors per robot"],
+        "reset_rule": ("a robot's state resets when its input is a back-filled first observation: every one of "
+                       "the history frames identical in base_ang_vel, projected_gravity and joint_vel "
+                       "(history_backfill_first_frame); a change of batch size resets every robot"),
+        "order": ["clamp", "governor", "shaper", "turn_limit", "rewrite command in every history frame",
+                  "heading slots"],
+        "vx_clip": [round(vx_min, 3), round(vx_max, 3)],
+        "vy_clip": [round(-vy_max, 3), round(vy_max, 3)],
+        "wz_clip": [round(-wz_max, 3), round(wz_max, 3)],
+        "vx_rise_mps2": acc,
+        "vx_fall_mps2": brake,
+        "turn_limit": f"|wz| <= clip({a_lat} / |vx_shaped|, {wz_floor}, {wz_max})",
+        "governor": governor,
+        "heading_slots": {"joint_pos_slots": [3, 7, 11, 15], "sign": [1.0, -1.0, 1.0, -1.0], "gain": float(k_slot),
+                          "e_max_rad": float(e_max),
+                          "integrates": f"newest base_ang_vel z / {gyro_scale} and the shaped wz, dt = policy_dt"},
+    }
+
+
+def finalize_deploy_descriptor(deploy: dict, *, wrapper_limits: list[float], frames: int, k_slot: float,
+                               e_max: float, gyro_scale: float, governor: dict, band: dict | None,
+                               band_cfg: dict | None = None) -> dict:
+    """The deploy.yaml of ``final.pt``: the run's descriptor plus the command limits = the frozen cap (the wrapper
+    clamp), the pose command at zero, the measured actuator curve, the CG band and the wrapper declaration."""
+    out = dict(deploy)
+    vx_min, vx_max, vy_max, wz_max = (float(x) for x in wrapper_limits[:4])
+    out["history_size"] = int(frames)
+    out["history_length"] = int(frames) - 1
+    out["twist_command"] = {"lin_vel_x": [vx_min, vx_max], "lin_vel_y": [-vy_max, vy_max],
+                            "ang_vel_z": [-wz_max, wz_max]}
+    pc = dict(out.get("pose_command") or {})
+    pc.update({"height_range": [0.0, 0.0], "pitch_range": [0.0, 0.0], "roll_range": [0.0, 0.0],
+               "note": "pose command held at 0 in training and at deploy (CP 7.2)"})
+    out["pose_command"] = pc
+    act = dict(out.get("actuator") or {})
+    act["measured_curve"] = measured_curve_block()
+    out["actuator"] = act
+    if band is not None:
+        if band_cfg is None:
+            from xterra_loco.deploy.wrapper import curriculum_cfg
+
+            C = curriculum_cfg()
+            band_cfg = {"above_h0": C.CG_BAND_ABOVE_H0, "below_h0": C.CG_BAND_BELOW_H0,
+                        "floor_abs": C.CG_HARD_FLOOR_ABS, "floor_below_h0": C.CG_HARD_FLOOR_BELOW_H0}
+        out["cg_band"] = cg_band_block(band, **band_cfg)
+    out["stateful_wrapper"] = stateful_wrapper_block(wrapper_limits, frames, k_slot, e_max, gyro_scale, governor)
+    return out

@@ -1,8 +1,12 @@
 """xTerra DHAV-1W (wheeled) robot constants and configuration for MJLab.
 
 DHAV 1.3 body on the 0.086 m wheel: 12 position-controlled leg joints
-(hip / thigh / calf x 4) driven by the 40 N.m gear-10 actuator, plus 4
+(hip / thigh / calf x 4) driven by the o40 gear-10 actuator, plus 4
 velocity-controlled wheels (14 N.m). Total mass 22.914 kg.
+
+Leg torque-speed law: xTerra's measured dyno curve (``measured_actuator.py``, 2026-11-24):
+38.71 N.m flat to 9.9 rad/s, zero at 24.3 rad/s (hip, thigh); x2 torque, /2 speed at the knee;
+braking limited by the same curve. The wheel keeps the linear DC model until its curve arrives.
 """
 
 from pathlib import Path
@@ -12,6 +16,8 @@ import mujoco
 from mjlab.actuator import DcMotorActuatorCfg
 from mjlab.entity import EntityArticulationInfoCfg, EntityCfg
 from mjlab.utils.spec_config import CollisionCfg
+
+from .measured_actuator import CURVE_PLATEAU, CURVE_ZERO_SPEED, MeasuredDcMotorActuatorCfg
 
 DHAV1W_XML: Path = Path(__file__).parent / "xmls" / "dhav1w.xml"
 assert DHAV1W_XML.exists(), f"DHAV1W XML not found at {DHAV1W_XML}"
@@ -26,8 +32,10 @@ KNEE_REDUCTION = 2.0
 
 STIFFNESS_HIP = 40.0
 DAMPING_HIP = 1.0
-EFFORT_HIP = 40.0
-HIP_NO_LOAD_SPEED = 19.0315
+# Measured (xTerra dyno, 2026-11-24): plateau torque and zero-torque speed of the o40 actuator.
+# Was 40.0 N.m / 19.0315 rad/s with a linear torque-speed line.
+EFFORT_HIP = CURVE_PLATEAU  # 38.71
+HIP_NO_LOAD_SPEED = CURVE_ZERO_SPEED  # 24.3
 
 STIFFNESS_KNEE = 40.0
 DAMPING_KNEE = 1.0
@@ -62,7 +70,7 @@ WHEEL_JOINT_DAMPING = (
     - WHEEL_JOINT_FRICTIONLOSS
 ) / WHEEL_MAX_SPEED
 
-DHAV1W_HIP_ACTUATOR_CFG = DcMotorActuatorCfg(
+DHAV1W_HIP_ACTUATOR_CFG = MeasuredDcMotorActuatorCfg(
     target_names_expr=(".*_hip_joint", ".*_thigh_joint"),
     stiffness=STIFFNESS_HIP,
     damping=DAMPING_HIP,
@@ -71,7 +79,7 @@ DHAV1W_HIP_ACTUATOR_CFG = DcMotorActuatorCfg(
     velocity_limit=HIP_NO_LOAD_SPEED,
     armature=ARMATURE_LEG,
 )
-DHAV1W_KNEE_ACTUATOR_CFG = DcMotorActuatorCfg(
+DHAV1W_KNEE_ACTUATOR_CFG = MeasuredDcMotorActuatorCfg(
     target_names_expr=(".*_calf_joint",),
     stiffness=STIFFNESS_KNEE,
     damping=DAMPING_KNEE,
@@ -90,7 +98,7 @@ DHAV1W_WHEEL_ACTUATOR_CFG = DcMotorActuatorCfg(
     armature=ARMATURE_WHEEL,
 )
 
-DHAV1W_HIP_DELAYED_CFG = DcMotorActuatorCfg(
+DHAV1W_HIP_DELAYED_CFG = MeasuredDcMotorActuatorCfg(
     target_names_expr=(".*_hip_joint", ".*_thigh_joint"),
     stiffness=STIFFNESS_HIP,
     damping=DAMPING_HIP,
@@ -102,7 +110,7 @@ DHAV1W_HIP_DELAYED_CFG = DcMotorActuatorCfg(
     delay_max_lag=4,
     delay_update_period=0,
 )
-DHAV1W_KNEE_DELAYED_CFG = DcMotorActuatorCfg(
+DHAV1W_KNEE_DELAYED_CFG = MeasuredDcMotorActuatorCfg(
     target_names_expr=(".*_calf_joint",),
     stiffness=STIFFNESS_KNEE,
     damping=DAMPING_KNEE,
@@ -142,6 +150,10 @@ _wheel_regex = "^[FR][LR]_wheel_collision$"
 
 FULL_COLLISION = CollisionCfg(
     geom_names_expr=(".*_collision",),
+    # Starter's training wheel contact (condim 3, sliding friction only). Rolling resistance is the
+    # calibrated drag force in mdp/events.py (CURRICULUM_PLAN 6.4, decision D9), never condim 6 here
+    # as well, or it is counted twice. conaffinity and the wheel solimp are set to the evaluator's
+    # MJCF values in env_cfg.py (CURRICULUM_PLAN 6.7, D2 / D6).
     condim={_wheel_regex: 3, ".*_collision": 1},
     priority={_wheel_regex: 1},
     friction={_wheel_regex: (0.6,)},

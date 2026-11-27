@@ -1,4 +1,5 @@
-"""Folds 1 and 3 of the two-fold curriculum, plus a tracking-based terrain curriculum.
+"""Terrain rows for the doomsday run (``terrain_levels_rowcap``, CP 8.1), plus the legacy v2 two-fold
+curriculum (Folds 1 and 3) and its terrain term, kept only so older configs still import.
 
 ``twofold_command_curriculum`` (register it BEFORE ``terrain_levels``, which
 moves an env to its next row):
@@ -30,7 +31,6 @@ from typing import TYPE_CHECKING
 
 import torch
 
-from .twofold_commands import GATE_KEYS
 
 if TYPE_CHECKING:
     from mjlab.envs import ManagerBasedRlEnv
@@ -134,6 +134,8 @@ def at_lock(tf, cap_x: float) -> bool:
 # Curriculum term                                                             #
 # --------------------------------------------------------------------------- #
 def _new_state(tf) -> dict:
+    from .twofold_commands import GATE_KEYS
+
     return {
         "cap_x": float(tf.x_start),
         "cap_y": float(tf.y_start),
@@ -225,6 +227,8 @@ def twofold_command_curriculum(
     command_name: str,
     friction_phased: bool = True,
 ) -> dict[str, torch.Tensor]:
+    from .twofold_commands import GATE_KEYS  # legacy v2 command term (lazy: it may be gone)
+
     term = env.command_manager.get_term(command_name)
     tf = term.cfg.twofold
     st = getattr(env, _STATE_ATTR, None)
@@ -417,6 +421,57 @@ def terrain_levels_tracking(
         terrain.update_env_origins(env_ids, move_up, move_down)
     levels = terrain.terrain_levels.float()
     out = {"mean": levels.mean(), "max": levels.max()}
+    names = list(terrain.cfg.terrain_generator.sub_terrains.keys())
+    for i, name in enumerate(names):
+        sel = terrain.terrain_types == i
+        if sel.any():
+            out[name] = levels[sel].mean()
+    return out
+
+
+# --------------------------------------------------------------------------- #
+# Doomsday terrain curriculum (CP 8.1)                                        #
+# --------------------------------------------------------------------------- #
+def terrain_levels_rowcap(env: "ManagerBasedRlEnv", env_ids: torch.Tensor) -> dict[str, torch.Tensor]:
+    """Per-robot terrain rows (CP 8.1), never above the row cap the curriculum machine keeps in
+    ``xt_state.curr(env)["row_cap"]``.
+
+    At reset: expected travel = the displacement the shaped commands asked for, integrated with the
+    robot's actual heading (``curriculum_machine.expected_travel``); rel = max(|moved - expected| - 0.71 m,
+    0) / |expected|, judged only if |expected| >= 2 m. Up a row if judged, no fall and rel < 0.2; down a
+    row on a fall or rel > 0.5. A robot above the row cap (the cap dropped) is put back on the cap's row.
+    Levels are saved in every checkpoint and restored on resume (rl/runner.py).
+    """
+    from xterra_loco.mjlab.tasks.velocity.config.dhav1w import curriculum_cfg as C
+
+    from . import xt_state as xt
+    from .curriculum_machine import expected_travel
+
+    terrain = env.scene.terrain
+    if terrain is None or getattr(terrain, "terrain_origins", None) is None:
+        return {}
+    if isinstance(env_ids, slice) or env_ids is None:
+        env_ids = torch.arange(env.num_envs, device=env.device)
+    cap = int(xt.curr(env)["row_cap"])
+    lv = terrain.terrain_levels
+    if env.common_step_counter > 0 and env_ids.numel() > 0:
+        exp = expected_travel(env)
+        if exp is not None:
+            expected = exp[env_ids]
+            moved = env.scene["robot"].data.root_link_pos_w[env_ids, :2] - env.scene.env_origins[env_ids, :2]
+            e_norm = torch.norm(expected, dim=1)
+            rel = torch.clamp(torch.norm(moved - expected, dim=1) - C.TERRAIN_SLACK_M, min=0.0) / e_norm.clamp(min=1e-6)
+            judged = e_norm >= C.TERRAIN_MIN_EXPECTED_M
+            fell = env.termination_manager.terminated[env_ids]
+            move_up = judged & ~fell & (rel < C.TERRAIN_UP_REL) & (lv[env_ids] < cap)
+            move_down = (fell | (judged & (rel > C.TERRAIN_DOWN_REL))) & ~move_up
+            terrain.update_env_origins(env_ids, move_up, move_down)
+    over = env_ids[lv[env_ids] > cap]
+    if over.numel() > 0:
+        lv[over] = cap
+        terrain.env_origins[over] = terrain.terrain_origins[lv[over], terrain.terrain_types[over]]
+    levels = lv.float()
+    out = {"mean": levels.mean(), "max": levels.max(), "row_cap": torch.tensor(float(cap))}
     names = list(terrain.cfg.terrain_generator.sub_terrains.keys())
     for i, name in enumerate(names):
         sel = terrain.terrain_types == i

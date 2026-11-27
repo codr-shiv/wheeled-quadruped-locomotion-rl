@@ -1,0 +1,59 @@
+# Doomsday training log
+
+The record of the from-scratch run on branch `doomsday`: what was launched, what was checked, and every change made while it trains. The design is `CURRICULUM_PLAN.md` (CP v2.6) and `REWARD_REFERENCE.md` (RR v2.4); how the code is organised is `IMPLEMENTATION_GUIDE.md`.
+
+**Rules for changes during the run** (user, 2026-11-27):
+- Small changes only, one at a time, each with a reason and the evidence that triggered it.
+- Every change is logged here before the resume that carries it, with what to watch afterwards.
+- If a change makes training worse (falls, top-band error, MuJoCo top speed or stage regression held over two checks), revert it and log the revert.
+- Training always continues with `scripts/train_doomsday.sh`, which resumes the newest checkpoint with the full curriculum state; never a warm start.
+
+---
+
+## 1. Build and verification (2026-11-27)
+
+### 1.1 What was built
+The v2 code from `cg_implementation` was ported as the base and rebuilt to the design in six work packages: environment, commands and export, rewards, model and PPO, curriculum with resume and the launcher, and the MuJoCo checks. Decisions D1-D19 (IMPLEMENTATION_GUIDE 0.4) are all implemented with their decided defaults.
+
+### 1.2 Tests
+- Unit and integration tests: **194 passed** (env incl. GPU tests on 16 robots, commands, export round trip, rewards incl. cheat policies, gates, numba vs torch, model, symmetry, PPO, curriculum logic, resume) **+ 46 passed** (MuJoCo checks), 0 failed.
+- Launcher smoke run (64 robots, 6 iterations): trained and saved; relaunching **resumed from `model_5.pt`** with the optimizer, learning rate, terrain rows and CG band restored, and continued to iteration 11.
+- Export: `final.pt` from the smoke checkpoint passes `export_final.py --check` (TorchScript, input 3000 → 16, two back-to-back full-stick episodes and a fresh load identical).
+- MuJoCo goal suite on that checkpoint ran end to end (38 rollouts), wrote `_goal/latest.json`, the per-run ceiling and the best-speed folder. The ceiling is ignored in S1, as CP 4.3 says.
+- Throughput at 4,096 robots: **11.3-11.8 s per iteration** (collection 4.9 s, learning 6.8 s), GPU memory peak **15.7 GB of 16.4 GB**. About 47 h for 15,000 iterations.
+
+### 1.3 PS requirements against the build
+| Requirement | Where it is met |
+| --- | --- |
+| 16-d action, 60-d frame × 50 history, term-major oldest first | env_cfg actions and actor group; deploy-contract assertion at startup; `export_final.py --check` |
+| Blind actor | actor sees only the noisy 60-d frames; terrain, true velocity, CG, friction only in the critic and predictor labels |
+| Max forward speed | speed terms past the measured rolling limit; forward cap grows to the MuJoCo ceiling, then frozen (CP 4, 10) |
+| Payload ≥ 10 kg, COM ±7 cm xy, +14 cm z | payload child body 0-12 kg, COM up to ±10 cm xy and +18 cm at rho = 1 |
+| 250 N, 0.1 s push | force pushes 50-300 N by rho, 0.08-0.12 s, 60 % on legs and wheels |
+| Unknown friction | per-wheel friction 0.25-1.25 changing mid-episode, low tail 0.2, high-grip tail to 1.6 from S5a, slippery lane in S5c |
+| ~10 cm obstacles, uneven terrain | kerbs 7→13 cm, blocks, step-downs, fast-obstacle runs (about 10 cm at the row cap), rough, slopes; obstacle speed cap |
+| No falls (70° hardware trip) | training terminates at 52°; fall −250; stop lane; tip margins; MuJoCo fall checks in every scenario |
+| No self-collision | collision physics as the evaluator's MJCF (conaffinity 1), self-contact terminates; 4 cm barrier (2 cm thigh-trunk) |
+| Start from standing; radio driver | every episode from rest; dash and full-stick lanes; deploy wrapper (3 m/s² shaper, clamps) inside `final.pt`, trained in the loop |
+| Yaw control at speed | speed-turn lane, yaw gate on speed rewards, friction-aware turn limit, turning feedforward head |
+| Low cost of transport | `cost_of_transport` on summed joint power, rolling preferred below the rolling limit |
+| Sim to real | sensor noise in raw units, gyro and encoder bias, command jitter, actuator delay, rolling resistance, xTerra's measured leg motor curve |
+| Straight line over 100 m | heading hold with corrective yaw target, heading error in the wheel slots, drift battery check |
+
+### 1.4 Calibration (`calibration/rolling.json`)
+- Rolling limit with legs locked under the evaluator's physics: **3.152 m/s at 0 kg, 3.082 at 10 kg; `v_roll` = 3.082**.
+- Drag coefficient **c = 0.213** matches the evaluator's locked-leg top speed within 0.022 m/s at both payloads.
+- **Decision (lead, 2026-11-27):** one c cannot match top speed and coast-down together (coast-down alone fits c = 0.112; at c = 0.213 the coast-down RMSE is 0.30-0.35 m/s). c is set by **sustained top speed**, because the rolling limit, S2's target, S3's floor and the leg gates all depend on it; coast-down only shapes braking from speed, which the 3 m/s² stop profile already governs. `within_tolerance` is therefore False in the file, by design. Watch: if MuJoCo stops (goal watcher) overshoot or undershoot training stops, revisit.
+- Kerb A/B at about 1.9 m/s into a 10 cm kerb with legs locked: the evaluator physics climbs and flips; training physics stalls. Reported, not tuned on (CP 6.4).
+
+---
+
+## 2. Launch
+
+_(filled in at launch)_
+
+---
+
+## 3. Checks and changes during training
+
+Newest first. Each entry: iteration, what was seen (numbers), what was changed (file, old → new), why, what to watch, and the result at the next checks.

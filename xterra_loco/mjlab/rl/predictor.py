@@ -379,6 +379,9 @@ class PredictorPPO(PPO):
             p = raw.predictor
             loss, pr = predictor_loss(z, lv, obs[g], p.tgt_mean, p.tgt_std, self.pcfg["friction_weight"])
             self.pred_optimizer.zero_grad()
+            if not bool(torch.isfinite(loss)):  # NaN guard: skip the step, never write NaN into P1
+                self._pred_nan_skips = getattr(self, "_pred_nan_skips", 0) + 1
+                continue
             loss.backward()
             nn.utils.clip_grad_norm_(p.parameters(), self.max_grad_norm)
             self.pred_optimizer.step()

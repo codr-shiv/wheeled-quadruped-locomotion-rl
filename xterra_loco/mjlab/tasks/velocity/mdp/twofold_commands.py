@@ -1,31 +1,35 @@
-"""Fold 2 of the two-fold curriculum: the velocity command generator.
+"""The twist command: lanes, shaping, deploy wrapper in the loop, jitter (CURRICULUM_PLAN 7.1, 7.2, 6.1, 12.4).
 
-Built on :class:`.commands.XTerraVelocityCommand` (so xTerra's lanes and band
-metrics keep working). Each resample draws a TARGET; the command the policy sees
-then moves toward it:
+Every new target (each 7 s segment, CP A.1) each robot draws **one** lane from its stage's table (CP 7.1, numbers
+in ``curriculum_cfg.LANE_SHARES`` / ``STANDING_SHARE``); the dash and full-stick lanes replace the first target
+of an episode (shares of episode starts); 30 % of dash and skate targets get a turn (fast-turn). The command the
+robot is told then moves toward the target (CP 7.2): ramp (rates per segment), leash (per-lane share, 1 m/s
+ahead of the actual speed while speeding up), 15 % jumps, delayed turns, the friction turn limit
+``clip(a_lat/|vx|, 0.3, 2.0)``, the sideways fade and the obstacle-tile limit ``c_obs``. From S2, 40 % of the
+straight at-cap / skate / transition / dash targets, and every full-stick start, go through
+``deploy/wrapper.py``'s :class:`CommandShaper` itself (the code exported in ``final.pt``).
 
-* **Ramp** (S-Cheetah / Paper 4): at most ``a * dt`` per step, with ``a`` sampled
-  per segment, so the policy meets many acceleration profiles.
-* **Leash** (Paper 1's ACS): in ``leash_frac`` of segments the forward command
-  may lead the robot's actual speed by at most ``leash_dv``. Paper 1's ablation
-  showed open-loop ramps collapsing training near the speed limit; the leash
-  keeps the command reachable, so the acceleration profile follows what the
-  robot can actually do.
-* **Dash lane**: at episode start, ``dash_frac`` of envs get a straight step to
-  70-100% of the forward cap, unleashed. That is the hardware run: the robot
-  starts standing and the driver pushes the stick forward.
-* **Delayed yaw** (Paper 4): in ``delayed_yaw_frac`` of segments the yaw target
-  starts 1-3 s late, so turning is practised once forward speed is established
-  ("yaw comfortably at high speed" is judged).
-* **Speed-dependent caps**: ``|w| <= max(floor, a_lat / |vx|)`` (rollover with a
-  +14 cm payload binds before friction) and lateral commands fade with speed
-  (lateral is judged at low speed; at speed it needs stepping).
-* Heading-controlled envs are disabled: the radio commands a yaw RATE.
+Three commands per robot and step:
 
-The class also accumulates the Fold-1 gate statistics per env, against the
-TARGET and only on SETTLED steps (after the time a 1.5 m/s^2 ramp would need,
-plus a margin), so the acceleration transient does not count as tracking error
-while an inability to reach the target still does.
+* ``cmd_clean`` -- the shaped command before jitter: what rewards read (RR 0.5), published as ``cmd_clean``;
+* the observed command (``self.command`` / ``vel_command_b`` / ``mdp.generated_commands``) -- ``cmd_clean`` plus
+  the smoothed radio jitter (+-0.05 and +-2 %) with the +-0.05 dead band (exact zero), CP 6.1. On wrapper
+  segments the jittered *stick* goes through the wrapper, as on the robot;
+* ``target`` -- the segment's target (pre-jitter), which the gates judge against (CP 4.1).
+
+Caps (``cap_x``, ``cap_y``, ``cap_obs``, ``yaw_range``), the stage and rho are read from ``xt_state.curr(env)`` at
+every resample; ``mu_min`` (friction turn limit) from the blackboard each step (default 10, i.e. 3 m/s^2).
+
+Per step the term publishes on the blackboard (``xt_state.put``): ``lane`` (effective lane: index into
+``LANES``, ``len(LANES)`` dash, ``len(LANES)+1`` full-stick, -1 standing), ``lane_drawn`` (the table draw),
+``target``, ``cmd_clean``, ``cmd_obs``, ``v_ref_xy`` (RR 0.2 stop profile, D16), ``stopping``, ``stop_profile``,
+``settled`` (CP 4.1 filter 1), ``standing``, ``wrapper``, ``wz_target`` (RR 2.5 w*, D14), ``heading_err`` and
+``heading_ref_valid`` (true heading against the latched psi_ref, for ``heading_hold``), ``dash``, ``full_stick``,
+``fast_turn``, ``jump``, ``slippery``. The same tensors are attributes of the term.
+
+Obstacle-lane placement: a robot's FIRST lane of its next episode is drawn in advance, so the environment's reset
+(which runs before the command reset) can read ``place_obstacle`` / ``place_fast_obstacle`` (bool[B], see
+:func:`obstacle_placement`) and put it on an obstacle tile (a fast-obstacle run half the time).
 """
 
 from __future__ import annotations
@@ -35,369 +39,519 @@ from typing import TYPE_CHECKING, Any
 
 import torch
 
-from .commands import XTerraVelocityCommand, XTerraVelocityCommandCfg
+from mjlab.tasks.velocity.mdp.velocity_command import UniformVelocityCommand
+from xterra_loco.deploy.wrapper import CommandShaper, shaper_kwargs, wrap_to_pi
+
+from . import xt_state
+from .commands import (
+    LANE_STANDING,
+    LATCH_YAW_RATE,
+    TURN_CMD_EPS,
+    XTerraVelocityCommandCfg,
+    apply_jitter,
+    corrective_yaw_target,
+    draw_lanes,
+    episode_start_kind,
+    jitter_step,
+    lane_dash_id,
+    lane_full_stick_id,
+    lane_names,
+    lat_acc_budget,
+    sideways_fade,
+    stop_profile_step,
+    turn_rate_limit,
+)
 
 if TYPE_CHECKING:
     from mjlab.envs.manager_based_rl_env import ManagerBasedRlEnv
 
-# Per-env gate accumulators, zeroed at every reset (after the curriculum term,
-# which runs first in ``_reset_idx``, has read them).
-GATE_KEYS = (
-    "hi_err", "hi_tgt", "hi_cnt",          # forward top band
-    "lo_err", "lo_cnt",                    # slow band 0.15-0.5 m/s
-    "st_speed", "st_cnt",                  # standing
-    "y_err", "y_tgt", "y_cnt",             # lateral top band
-    "yaw_err", "yaw_tgt", "yaw_cnt",       # yaw top band
-    "ylo_err", "ylo_tgt", "ylo_cnt",       # small turns 0.15-0.6 rad/s (2026-11-25)
-    "fyaw_err", "fyaw_tgt", "fyaw_cnt",    # turns above 3.5 m/s (chart only, 2026-11-25)
-)
+
+def _C():
+    from xterra_loco.mjlab.tasks.velocity.config.dhav1w import curriculum_cfg as C
+
+    return C
 
 
-class TwoFoldVelocityCommand(XTerraVelocityCommand):
-    cfg: "TwoFoldVelocityCommandCfg"
+def _u(lo, hi, n: int, device) -> torch.Tensor:
+    lo = torch.as_tensor(lo, device=device, dtype=torch.float32)
+    hi = torch.as_tensor(hi, device=device, dtype=torch.float32)
+    return lo + (hi - lo) * torch.rand(n, device=device)
 
-    def __init__(self, cfg: "TwoFoldVelocityCommandCfg", env: "ManagerBasedRlEnv"):
+
+def _sign(n: int, device) -> torch.Tensor:
+    return torch.where(torch.rand(n, device=device) < 0.5, -1.0, 1.0)
+
+
+class LaneTwistCommand(UniformVelocityCommand):
+    cfg: "LaneTwistCommandCfg"
+
+    def __init__(self, cfg: "LaneTwistCommandCfg", env: "ManagerBasedRlEnv"):
         super().__init__(cfg, env)
+        C = _C()
         n, d = self.num_envs, self.device
         z = lambda: torch.zeros(n, device=d)  # noqa: E731
         b = lambda: torch.zeros(n, dtype=torch.bool, device=d)  # noqa: E731
+        L = lambda v=0: torch.full((n,), v, dtype=torch.long, device=d)  # noqa: E731
+        self.lanes = lane_names()
+        self.LANE_ID = {k: i for i, k in enumerate(self.lanes)}
         self.target = torch.zeros(n, 3, device=d)
-        self.cmd = torch.zeros(n, 3, device=d)
-        self.accel_x = z()
-        self.accel_yaw = z()
-        self.yaw_delay = z()
-        self.settle_left = z()
-        self.is_leashed = b()
-        self.is_dash = b()
-        self.is_skate_env = b()
-        self.is_fullstick_env = b()
+        self.cmd_clean = torch.zeros(n, 3, device=d)
+        self.lane = L(LANE_STANDING)
+        self.lane_drawn = L(LANE_STANDING)
+        self.seg_idx = L(0)
+        self.acc_x, self.acc_yaw, self.yaw_delay, self.settle_left = z(), z(), z(), z()
+        self.leashed, self.jump, self.wrapper, self.dash, self.full_stick, self.fast_turn = b(), b(), b(), b(), b(), b()
+        self.slippery = b()
+        self.tr_phase1, self.tr_v2, self.tr_acc = b(), z(), z()
+        self.vy_bound = z()
+        # deploy wrapper state, clean and observed stick (CommandShaper.step state)
+        self.shaper = CommandShaper(**shaper_kwargs(C.CAP_X_START, governor=C.GOVERNOR))
+        self.w_clean = list(self.shaper.init_state(n, torch.device(d), torch.float32))
+        self.w_obs = list(self.shaper.init_state(n, torch.device(d), torch.float32))
+        # jitter offsets
+        self.j_abs, self.j_rel = torch.zeros(n, 3, device=d), torch.zeros(n, 3, device=d)
+        # stop profile
+        self.stop_below, self.stop_v0, self.stop_elapsed = torch.ones(n, dtype=torch.bool, device=d), z(), z()
+        self.stop_u = torch.zeros(n, 2, device=d)
+        self.v_ref_xy, self.stopping, self.stop_profile = torch.zeros(n, 2, device=d), b(), z()
+        # heading reference (true heading, RR 2.5)
+        self.psi_ref, self.psi_valid, self.wz_target, self.heading_err = z(), b(), z(), z()
+        # episode bookkeeping and the pre-drawn first lane of the next episode
         self._episode_start = b()
-        self.gate = {k: z() for k in GATE_KEYS}
-        self._pose_term = None
+        self.next_lane = draw_lanes(self._stage(), None, d, n=n)
+        self.place_obstacle, self.place_fast_obstacle = b(), b()
+        self._set_placement(torch.arange(n, device=d))
+        # compatibility with v2 readers
+        self.is_fullstick_env, self.is_skate_env, self.is_dash = b(), b(), b()
+        self.metrics["expected_net_dx"] = z()
+        self.metrics["expected_net_dy"] = z()
 
-    # ------------------------------------------------------------------ caps
-    @property
-    def tf(self):
-        return self.cfg.twofold
+    # ------------------------------------------------------------------ state
+    def _stage(self) -> str:
+        return str(xt_state.curr(self._env)["stage"])
 
-    def _caps(self) -> tuple[float, float, float]:
+    def _caps(self) -> tuple[float, float, float, float]:
+        """(cap_x, cap_y, cap_obs, yaw_range) from the curriculum state; c_obs <= c_x (CP 5)."""
+        st = xt_state.curr(self._env)
+        cx, cy = float(st["cap_x"]), float(st["cap_y"])
+        return cx, cy, min(float(st["cap_obs"]), cx), float(st["yaw_range"])
+
+    def _mu_min(self) -> torch.Tensor:
+        """Each robot's lowest wheel friction (events). The events write it after the commands in the step, so
+        this step's blackboard may not have it yet: then the previous step's (``_xt_step_info_prev``, kept by
+        ``cg_state.snapshot_prev``), else the documented default 10 (a_lat = 3 m/s^2)."""
+        env = self._env
+        mu = xt_state.get(env, "mu_min", None)
+        if mu is None:
+            prev = getattr(env, "_xt_step_info_prev", None)
+            if prev is not None and prev.get("_step") == int(env.common_step_counter) - 1:
+                mu = prev.get("mu_min")
+        if mu is None:
+            return torch.full((self.num_envs,), 10.0, device=self.device)
+        return torch.as_tensor(mu, device=self.device, dtype=torch.float32).expand(self.num_envs)
+
+    def _set_placement(self, ids: torch.Tensor) -> None:
+        C = _C()
+        obst = self.next_lane[ids] == C.LANES.index("obstacle")
+        self.place_obstacle[ids] = obst
+        self.place_fast_obstacle[ids] = obst & (torch.rand(ids.numel(), device=self.device) < C.OBSTACLE_FAST_RUN_FRAC)
+
+    def _sync_ranges(self, cx: float, cy: float, yaw: float) -> None:
+        C = _C()
         r = self.cfg.ranges
-        return float(r.lin_vel_x[1]), float(r.lin_vel_y[1]), float(r.ang_vel_z[1])
+        r.lin_vel_x = (-min(cx, C.REVERSE_MAX), cx)
+        r.lin_vel_y = (-cy, cy)
+        r.ang_vel_z = (-yaw, yaw)
 
-    def _yaw_cap(self, vx: torch.Tensor) -> torch.Tensor:
-        _, _, cap_yaw = self._caps()
-        speed_cap = self.tf.yaw_lat_accel / vx.abs().clamp(min=1e-3)
-        return torch.clamp(speed_cap, min=self.tf.yaw_cap_floor, max=cap_yaw)
-
-    def _vy_scale(self, vx: torch.Tensor) -> torch.Tensor:
-        t = (vx.abs() - self.tf.vy_full_below) / self.tf.vy_fade_width
-        return torch.clamp(1.0 - t, min=self.tf.vy_min_scale, max=1.0)
-
-    # ----------------------------------------------------------------- reset
+    # ------------------------------------------------------------------ reset
     def reset(self, env_ids):
+        if env_ids is None:
+            env_ids = torch.arange(self.num_envs, device=self.device)
+        elif isinstance(env_ids, slice):
+            env_ids = torch.arange(self.num_envs, device=self.device)[env_ids]
         self._episode_start[env_ids] = True
+        self.cmd_clean[env_ids] = 0.0
+        self.vel_command_b[env_ids] = 0.0
+        for st in (self.w_clean, self.w_obs):
+            st[0][env_ids] = 0.0
+            st[1][env_ids] = 0.0
+            st[2][env_ids] = self.shaper.big
+        self.stop_below[env_ids] = True
+        self.stop_v0[env_ids] = 0.0
+        self.stop_elapsed[env_ids] = 0.0
+        self.psi_valid[env_ids] = False
         extras = super().reset(env_ids)  # zeroes metrics, then resamples
         self._episode_start[env_ids] = False
-        for v in self.gate.values():
-            v[env_ids] = 0.0
         return extras
 
     # -------------------------------------------------------------- resample
     def _resample_command(self, env_ids: torch.Tensor) -> None:
-        super()._resample_command(env_ids)  # xTerra lanes write vel_command_b
         if env_ids.numel() == 0:
             return
-        tf, dev = self.tf, self.device
+        C, dev, env = _C(), self.device, self._env
+        stage = self._stage()
+        cx, cy, cobs, yaw_r = self._caps()
+        self._sync_ranges(cx, cy, yaw_r)
         n = env_ids.numel()
-        cap_x, _, _ = self._caps()
+        LI = C.LANES.index
+        first = self._episode_start[env_ids]
 
-        tgt = self.vel_command_b[env_ids].clone()
-        standing = self.is_standing_env[env_ids]
+        # ---- one lane per robot (CP 7.1) ----
+        lane = torch.empty(n, dtype=torch.long, device=dev)
+        if bool(first.any()):
+            ids_f = env_ids[first]
+            pre = self.next_lane[ids_f]
+            table = torch.tensor([float(C.LANE_SHARES[stage].get(k, 0.0)) for k in C.LANES], device=dev)
+            stale = (pre >= 0) & (table[pre.clamp(min=0)] <= 0.0)   # stage changed since it was drawn
+            if bool(stale.any()):
+                pre[stale] = draw_lanes(stage, None, dev, n=int(stale.sum()))
+            lane[first] = pre
+            self.next_lane[ids_f] = draw_lanes(stage, None, dev, n=ids_f.numel())
+            self._set_placement(ids_f)
+        if bool((~first).any()):
+            lane[~first] = draw_lanes(stage, self.lane_drawn[env_ids[~first]], dev)
+        self.lane_drawn[env_ids] = lane
+        self.seg_idx[env_ids] = torch.where(first, torch.zeros_like(lane), self.seg_idx[env_ids] + 1)
+        cont = ~first  # a continuation target (sticky lanes)
+
+        # ---- targets per lane ----
+        tgt = torch.zeros(n, 3, device=dev)
+        is_l = lambda name: lane == LI(name)  # noqa: E731
+
+        def put(mask, vx=None, vy=None, wz=None):
+            k = int(mask.sum())
+            if k == 0:
+                return
+            if vx is not None:
+                tgt[mask, 0] = vx(k) if callable(vx) else vx
+            if vy is not None:
+                tgt[mask, 1] = vy(k) if callable(vy) else vy
+            if wz is not None:
+                tgt[mask, 2] = wz(k) if callable(wz) else wz
+
+        rev = min(cx, C.REVERSE_MAX)
+        # uniform: inside the current caps
+        put(is_l("uniform"), vx=lambda k: _u(-rev, cx, k, dev), vy=lambda k: _u(-cy, cy, k, dev),
+            wz=lambda k: _u(-yaw_r, yaw_r, k, dev))
+        # at-cap: within 10 % below the cap, straight
+        put(is_l("at_cap"), vx=lambda k: _u((1.0 - C.AT_CAP_BAND) * cx, cx, k, dev))
+        # low-speed: 0.15-0.5 m/s in a direction drawn inside the caps
+        m = is_l("low_speed")
+        if bool(m.any()):
+            k = int(m.sum())
+            d = torch.stack([_u(-rev, cx, k, dev), _u(-cy, cy, k, dev)], 1)
+            nrm = d.norm(dim=1, keepdim=True)
+            d = torch.where(nrm > 1e-3, d / nrm.clamp(min=1e-3), torch.tensor([1.0, 0.0], device=dev))
+            tgt[m, :2] = d * _u(*C.LOW_SPEED_RANGE, k, dev).unsqueeze(1)
+        # probe: slightly above one cap (x or y; yaw has no growing cap), at most min(1.2 cap, cap + 0.5)
+        m = is_l("probe")
+        if bool(m.any()):
+            k = int(m.sum())
+            on_x = torch.rand(k, device=dev) < 0.5
+            px = _u(cx, min(C.PROBE_GAIN * cx, cx + C.PROBE_ABS), k, dev)
+            py = _u(cy, max(cy, min(C.PROBE_GAIN * cy, cy + C.PROBE_ABS, C.DEPLOY_VY_MAX)), k, dev) * _sign(k, dev)
+            tgt[m, 0] = torch.where(on_x, px, torch.zeros_like(px))
+            tgt[m, 1] = torch.where(on_x, torch.zeros_like(py), py)
+        # skate: above the cap, straight
+        lo, hi = C.SKATE_MARGIN.get(stage, C.SKATE_MARGIN["S4"])
+        put(is_l("skate"), vx=lambda k: cx + _u(lo, hi, k, dev))
+        # transition: first up to [2.0, v_roll - 0.3], then a 1-3 m/s^2 ramp to [v_roll + 0.3, min(c_x, v_roll + 1)]
+        m = is_l("transition")
+        self.tr_phase1[env_ids] = False
+        if bool(m.any()):
+            k = int(m.sum())
+            v1_hi = C.V_ROLL - C.TRANSITION_BELOW
+            v1 = _u(min(C.TRANSITION_START, v1_hi), v1_hi, k, dev)
+            v2_lo = C.V_ROLL + C.TRANSITION_ABOVE[0]
+            v2 = _u(v2_lo, max(v2_lo, min(cx, C.V_ROLL + C.TRANSITION_ABOVE[1])), k, dev)
+            ids = env_ids[m]
+            self.tr_v2[ids] = v2
+            self.tr_acc[ids] = _u(*C.TRANSITION_RAMP, k, dev)
+            ph1 = self.cmd_clean[ids, 0] < v1
+            self.tr_phase1[ids] = ph1
+            tgt[m, 0] = torch.where(ph1, v1, v2)
+        # turn: half sidesteps; half turns, split evenly small / large
+        m = is_l("turn")
+        if bool(m.any()):
+            k = int(m.sum())
+            side = torch.rand(k, device=dev) < 0.5
+            small = torch.rand(k, device=dev) < 0.5
+            svx = _u(C.TURN_SIDESTEP_VX[0], min(C.TURN_SIDESTEP_VX[1], cx), k, dev)
+            svy = _u(*C.TURN_SIDESTEP_VY_FRAC, k, dev) * cy * _sign(k, dev)
+            tvx = _u(C.TURN_SPOT_VX[0], min(C.TURN_SPOT_VX[1], cx), k, dev)
+            w_small = _u(*C.SMALL_TURN, k, dev)
+            w_large = _u(C.LARGE_TURN_MIN, max(C.LARGE_TURN_MIN, yaw_r), k, dev)
+            twz = torch.where(small, w_small, w_large) * _sign(k, dev)
+            zero = torch.zeros(k, device=dev)
+            tgt[m, 0] = torch.where(side, svx, tvx)
+            tgt[m, 1] = torch.where(side, svy, zero)
+            tgt[m, 2] = torch.where(side, zero, twz)
+        # speed-turn: v_x from min(3, c_x) to c_x, turning 0.3-0.8 rad/s
+        put(is_l("speed_turn"), vx=lambda k: _u(min(C.SPEED_TURN_VX_MIN, cx), cx, k, dev),
+            wz=lambda k: _u(*C.SPEED_TURN_WZ, k, dev) * _sign(k, dev))
+        # obstacle: straight, 75-100 % of c_obs, turning <= 0.3 rad/s
+        put(is_l("obstacle"), vx=lambda k: _u(C.OBSTACLE_CMD_FRAC[0] * cobs, C.OBSTACLE_CMD_FRAC[1] * cobs, k, dev),
+            wz=lambda k: _u(-C.OBSTACLE_MAX_WZ, C.OBSTACLE_MAX_WZ, k, dev))
+        # slippery: speed up to min(c_x, 3)
+        put(is_l("slippery"), vx=lambda k: _u(0.0, min(cx, C.SLIPPERY_MAX_SPEED), k, dev))
+        # stop: first target fast, the next one snaps the stick to zero
+        put(is_l("stop") & first, vx=lambda k: _u(C.STOP_FIRST_FRAC[0] * cx, C.STOP_FIRST_FRAC[1] * cx, k, dev))
+        snap = is_l("stop") & cont
+        tgt[snap] = 0.0
+
+        # ---- episode starts: dash / full-stick replace the first target (CP 7.1) ----
+        dash = torch.zeros(n, dtype=torch.bool, device=dev)
+        full = torch.zeros(n, dtype=torch.bool, device=dev)
+        if bool(first.any()):
+            d_, f_ = episode_start_kind(stage, int(first.sum()), dev)
+            dash[first], full[first] = d_, f_
+        put(dash, vx=lambda k: _u(C.DASH_FRAC[0] * cx, C.DASH_FRAC[1] * cx, k, dev), vy=0.0, wz=0.0)
+        put(full, vx=cx, vy=0.0, wz=0.0)
+        eff = torch.where(dash, torch.full_like(lane, lane_dash_id()),
+                          torch.where(full, torch.full_like(lane, lane_full_stick_id()), lane))
+        standing = eff == LANE_STANDING
         tgt[standing] = 0.0
+        self.tr_phase1[env_ids] &= eff == LI("transition")
+        # fast-turn: a turn on 30 % of dash and skate targets
+        ft = ((eff == lane_dash_id()) | (eff == LI("skate"))) & (torch.rand(n, device=dev) < C.FAST_TURN_FRAC)
+        put(ft, wz=lambda k: _u(*C.SPEED_TURN_WZ, k, dev) * _sign(k, dev))
 
-        start = self._episode_start[env_ids]
-        dash = start & ~standing & (torch.rand(n, device=dev) < tf.dash_frac)
-        if dash.any():
-            k = int(dash.sum())
-            lo, hi = tf.dash_target_frac
-            tgt[dash, 0] = cap_x * (lo + (hi - lo) * torch.rand(k, device=dev))
-            tgt[dash, 1:] = 0.0
-            # These envs are now straight-line runs: not probe/low-speed/at-cap.
-            ids = env_ids[dash]
-            self.is_probe_env[ids] = False
-            self.is_lowspeed_env[ids] = False
-            self.is_atcap_env[ids] = False
-        # Full-stick lane (Skate10): the stick at its stop from standing, a
-        # straight step to fullstick_vx (default x_limit) whatever the cap is,
-        # unleashed and never certified. Trains "the command is beyond me: go
-        # as fast as I safely can", which is what an evaluator commanding a
-        # very high speed from rest asks for.
-        fullstick = torch.zeros(n, dtype=torch.bool, device=dev)
-        if getattr(tf, "fullstick_frac", 0.0) > 0.0:
-            fullstick = start & ~standing & ~dash & (torch.rand(n, device=dev) < tf.fullstick_frac)
-        self.is_fullstick_env[env_ids] = fullstick
-        if fullstick.any():
-            vfs = tf.fullstick_vx if getattr(tf, "fullstick_vx", None) else tf.x_limit
-            if getattr(tf, "fullstick_margin", None) is not None:
-                vfs = min(tf.x_limit, cap_x + tf.fullstick_margin)
-            tgt[fullstick, 0] = float(vfs)
-            tgt[fullstick, 1:] = 0.0
-            ids = env_ids[fullstick]
-            self.is_probe_env[ids] = True
-            self.probe_axis[ids] = 0
-            self.is_lowspeed_env[ids] = False
-            self.is_atcap_env[ids] = False
-        dash = dash | fullstick  # a step command from rest, unleashed, no other lane
-        # Skate-practice lane: straight line above the rolling limit, leashed,
-        # never certified (marked as probe so every gate skips it).
-        skate = ~standing & ~dash & (torch.rand(n, device=dev) < tf.skate_frac)
-        self.is_skate_env[env_ids] = skate
-        if skate.any():
-            k = int(skate.sum())
-            lo, hi = tf.skate_vx_range
-            tgt[skate, 0] = lo + (hi - lo) * torch.rand(k, device=dev)
-            tgt[skate, 1:] = 0.0
-            ids = env_ids[skate]
-            self.is_probe_env[ids] = True
-            self.probe_axis[ids] = 0
-            self.is_lowspeed_env[ids] = False
-            self.is_atcap_env[ids] = False
-        # Turn lane: pure lateral (slow forward, +-y) or pure yaw (0-2 m/s
-        # forward, +-wz) targets at 30-100 % of the current y / yaw cap. These
-        # are certified (they feed the y / yaw gates), unlike skate envs.
-        turn = ~standing & ~dash & ~skate & (torch.rand(n, device=dev) < tf.turn_frac)
-        if turn.any():
-            k = int(turn.sum())
-            _, cap_y, cap_yaw = self._caps()
-            lateral = torch.rand(k, device=dev) < 0.5
-            sign = torch.where(torch.rand(k, device=dev) < 0.5, -1.0, 1.0)
-            mag = 0.1 + 0.9 * torch.rand(k, device=dev)  # 0.3 -> 0.1: keep small turns in the lane
-            t = torch.zeros(k, 3, device=dev)
-            t[:, 0] = torch.where(lateral, 0.5 * torch.rand(k, device=dev), 2.0 * torch.rand(k, device=dev))
-            t[:, 1] = torch.where(lateral, sign * mag * cap_y, torch.zeros(k, device=dev))
-            t[:, 2] = torch.where(lateral, torch.zeros(k, device=dev), sign * mag * cap_yaw)
-            tgt[turn] = t
-            ids = env_ids[turn]
-            self.is_probe_env[ids] = False
-            self.is_lowspeed_env[ids] = False
-            self.is_atcap_env[ids] = False
-        # Turn-at-speed lane (user 2026-11-26): MuJoCo 5 m/s + 0.5 rad/s turned at 0.44-0.58 of the command in every
-        # check since 3,600, and the dash / skate turns above scaled with cap_yaw, held at 0.3 rad/s. Mid-episode too.
-        speed_turn = torch.zeros(n, dtype=torch.bool, device=dev)
-        st_frac = float(getattr(tf, "speed_turn_frac", 0.0))
-        if st_frac > 0.0 and cap_x > 1.0:
-            speed_turn = ~standing & ~dash & ~skate & ~turn & (torch.rand(n, device=dev) < st_frac)
-            if speed_turn.any():
-                k = int(speed_turn.sum())
-                v_lo = min(3.0, cap_x)
-                wlo, whi = tf.speed_turn_wz
-                sgn = torch.where(torch.rand(k, device=dev) < 0.5, -1.0, 1.0)
-                t = torch.zeros(k, 3, device=dev)
-                t[:, 0] = v_lo + (cap_x - v_lo) * torch.rand(k, device=dev)
-                t[:, 2] = sgn * (wlo + (whi - wlo) * torch.rand(k, device=dev))
-                tgt[speed_turn] = t
-                ids = env_ids[speed_turn]
-                self.is_probe_env[ids] = True
-                self.probe_axis[ids] = 0
-                self.is_lowspeed_env[ids] = False
-                self.is_atcap_env[ids] = False
-        # Turns at speed (2026-11-25): the dash, full-stick and skate lanes were straight-only, so above 3.4 m/s the
-        # policy only ever saw yaw 0 and stopped answering turns there (MuJoCo 5 m/s + 0.5 rad/s: 0.95 -> 0.27).
-        # A share of them now carries a yaw target of 30-100 % of the yaw cap; the speed-dependent yaw cap
-        # (3 m/s^2 / vx) still limits what is shown, and the delayed-yaw rule makes some turns start mid-run.
-        fast_lane = dash | skate
-        ft = fast_lane & (torch.rand(n, device=dev) < float(getattr(tf, "fast_turn_frac", 0.4)))
-        if ft.any():
-            k = int(ft.sum())
-            _, _, cap_yaw_now = self._caps()
-            sgn = torch.where(torch.rand(k, device=dev) < 0.5, -1.0, 1.0)
-            tgt[ft, 2] = sgn * (0.3 + 0.7 * torch.rand(k, device=dev)) * cap_yaw_now
-        # Kerb tiles (user 2026-11-25, 7,600): forward targets capped at kerb_vx_max. Fast runs into 10 cm kerbs fail
-        # and demote the row, so the kerb level sat at ~7.8 cm for 3,000 its; the deploy check is 2 m/s over 10 cm.
-        kv = getattr(tf, "kerb_vx_max", None)
-        terr = getattr(self._env.scene, "terrain", None)
-        if kv is not None and terr is not None and getattr(terr, "terrain_types", None) is not None:
-            names = list(terr.cfg.terrain_generator.sub_terrains.keys())
-            if "kerbs" in names:
-                on_k = terr.terrain_types[env_ids] == names.index("kerbs")
-                tgt[:, 0] = torch.where(on_k, tgt[:, 0].clamp(max=float(kv)), tgt[:, 0])
+        # ---- limits on the target: obstacle tiles, rule 14, yaw range, friction turn limit ----
+        on_obs = xt_state.tile_mask(env, C.OBSTACLE_TILES)[env_ids]
+        tgt[:, 0] = torch.where(on_obs, torch.clamp(tgt[:, 0], min=-cobs, max=cobs), tgt[:, 0])
+        tgt[:, 1] = torch.clamp(tgt[:, 1], min=-C.DEPLOY_VY_MAX, max=C.DEPLOY_VY_MAX)
+        lim = torch.minimum(turn_rate_limit(tgt[:, 0], self._mu_min()[env_ids]), torch.full_like(tgt[:, 2], yaw_r))
+        tgt[:, 2] = torch.maximum(torch.minimum(tgt[:, 2], lim), -lim)
+
+        # ---- shaping parameters of this segment (CP 7.2) ----
+        self.acc_x[env_ids] = _u(*C.RAMP_X_ACC, n, dev)
+        self.acc_yaw[env_ids] = _u(*C.RAMP_YAW_ACC, n, dev)
+        tr_go = (eff == LI("transition")) & ~self.tr_phase1[env_ids]
+        self.acc_x[env_ids] = torch.where(tr_go, self.tr_acc[env_ids], self.acc_x[env_ids])
+        straight = (tgt[:, 1] == 0.0) & (tgt[:, 2] == 0.0)
+        wl = torch.zeros(n, dtype=torch.bool, device=dev)
+        for name in C.WRAPPER_LANES:
+            wl |= eff == LI(name)
+        wl |= eff == lane_dash_id()
+        in_loop = xt_state.stage_at_least(env, "S2")
+        wrap = full | (in_loop & wl & straight & (torch.rand(n, device=dev) < C.WRAPPER_IN_LOOP_FRAC))
+        jump = ~standing & ~wrap & ~full & (torch.rand(n, device=dev) < C.JUMP_FRAC)
+        instant = jump | dash | snap
+        leash_p = torch.tensor([float(C.LANE_LEASH.get(k, 0.0)) for k in C.LANES] + [0.0, 0.0], device=dev)
+        leashed = (torch.rand(n, device=dev) < leash_p[eff.clamp(min=0)]) & ~standing & ~instant & ~wrap
+        delayed = (tgt[:, 2] != 0.0) & ~wrap & (torch.rand(n, device=dev) < C.DELAYED_TURN_FRAC)
+        self.yaw_delay[env_ids] = torch.where(delayed, _u(*C.DELAYED_TURN_S, n, dev), torch.zeros(n, device=dev))
+        self.vy_bound[env_ids] = torch.clamp(torch.maximum(tgt[:, 1].abs(), torch.full_like(tgt[:, 1], cy)),
+                                             max=C.DEPLOY_VY_MAX)
+
+        # ---- wrapper state at the start of a wrapper segment: continue from the current command ----
+        if bool(wrap.any()):
+            ids = env_ids[wrap]
+            self.w_clean[0][ids] = self.cmd_clean[ids, 0]
+            self.w_obs[0][ids] = self.vel_command_b[ids, 0]
+            for st in (self.w_clean, self.w_obs):
+                st[1][ids] = 0.0
+                st[2][ids] = self.shaper.big
+
+        settle = (tgt[:, :2] - self.cmd_clean[env_ids, :2]).norm(dim=1) / C.SETTLE_ACC + C.SETTLE_EXTRA_S
+        self.settle_left[env_ids] = settle
         self.target[env_ids] = tgt
+        self.lane[env_ids] = eff
+        self.leashed[env_ids] = leashed
+        self.jump[env_ids] = instant
+        self.wrapper[env_ids] = wrap
+        self.dash[env_ids] = dash
+        self.full_stick[env_ids] = full
+        self.fast_turn[env_ids] = ft
+        self.slippery[env_ids] = eff == LI("slippery")
+        self.is_standing_env[env_ids] = standing
         self.is_dash[env_ids] = dash
-
-        lo, hi = tf.accel_x_range
-        self.accel_x[env_ids] = lo + (hi - lo) * torch.rand(n, device=dev)
-        lo, hi = tf.accel_yaw_range
-        self.accel_yaw[env_ids] = lo + (hi - lo) * torch.rand(n, device=dev)
-        self.is_leashed[env_ids] = ((torch.rand(n, device=dev) < tf.leash_frac) & ~dash) | skate | speed_turn
-
-        lo, hi = tf.yaw_delay_s
-        delayed = (torch.rand(n, device=dev) < tf.delayed_yaw_frac) & (tgt[:, 2] != 0.0)
-        self.yaw_delay[env_ids] = torch.where(
-            delayed, lo + (hi - lo) * torch.rand(n, device=dev), torch.zeros(n, device=dev)
-        )
-
-        # The command starts where it was (continuity), or at rest on a new episode.
-        cur = self.cmd[env_ids]
-        cur[start] = 0.0
-        self.cmd[env_ids] = cur
-        if dash.any():
-            self.cmd[env_ids[dash]] = tgt[dash]  # a step: the stick pushed fully
-
-        dvx = (tgt[:, 0] - cur[:, 0]).abs()
-        self.settle_left[env_ids] = dvx / tf.settle_accel + tf.settle_margin_s
-
-        self.vel_command_b[env_ids] = self.cmd[env_ids]
-        self.vel_command_w[env_ids] = self.cmd[env_ids]
+        self.is_fullstick_env[env_ids] = full
+        self.is_skate_env[env_ids] = eff == LI("skate")
 
     # ---------------------------------------------------------------- update
     def _update_command(self) -> None:
-        # Parent: heading envs (disabled), world envs (disabled), standing zero.
-        super()._update_command()
-        tf, dt = self.tf, self._env.step_dt
+        C, env = _C(), self._env
+        dt = float(env.step_dt)
+        cx, cy, cobs, yaw_r = self._caps()
+        mu = self._mu_min()
+        robot = self.robot.data
+        v_b = robot.root_link_lin_vel_b
+        w_b = robot.root_link_ang_vel_b
+
+        # transition lane: switch to the second ramp once the first speed is reached
+        sw = self.tr_phase1 & (self.cmd_clean[:, 0] >= self.target[:, 0] - 1e-6)
+        if bool(sw.any()):
+            self.target[sw, 0] = self.tr_v2[sw]
+            self.acc_x[sw] = self.tr_acc[sw]
+            self.tr_phase1[sw] = False
+            self.settle_left[sw] = 0.0
 
         tgt = self.target.clone()
         tgt[:, 2] = torch.where(self.yaw_delay > 0.0, torch.zeros_like(tgt[:, 2]), tgt[:, 2])
-        self.yaw_delay = (self.yaw_delay - dt).clamp(min=0.0)
+        self.yaw_delay = torch.clamp(self.yaw_delay - dt, min=0.0)
 
-        cmd = self.cmd
-        step_x = self.accel_x * dt
-        cmd[:, 0] += torch.clamp(tgt[:, 0] - cmd[:, 0], min=-step_x, max=step_x)
-        step_y = tf.accel_y * dt
-        cmd[:, 1] += torch.clamp(tgt[:, 1] - cmd[:, 1], min=-step_y, max=step_y)
-        step_w = self.accel_yaw * dt
-        cmd[:, 2] += torch.clamp(tgt[:, 2] - cmd[:, 2], min=-step_w, max=step_w)
+        # own shaping: ramp, leash, fade, turn limit
+        cmd = self.cmd_clean.clone()
+        sx = self.acc_x * dt
+        cmd[:, 0] += torch.maximum(torch.minimum(tgt[:, 0] - cmd[:, 0], sx), -sx)
+        sy = C.RAMP_Y_ACC * dt
+        cmd[:, 1] += torch.clamp(tgt[:, 1] - cmd[:, 1], min=-sy, max=sy)
+        sw_ = self.acc_yaw * dt
+        cmd[:, 2] += torch.maximum(torch.minimum(tgt[:, 2] - cmd[:, 2], sw_), -sw_)
+        cmd = torch.where(self.jump.unsqueeze(1), tgt, cmd)
+        vx = v_b[:, 0]
+        fwd = self.leashed & (tgt[:, 0] > cmd[:, 0]) & (cmd[:, 0] > 0.0)
+        rev = self.leashed & (tgt[:, 0] < cmd[:, 0]) & (cmd[:, 0] < 0.0)
+        lead_f = torch.clamp(torch.minimum(cmd[:, 0], vx + C.LEASH_AHEAD), min=0.0)
+        lead_r = torch.clamp(torch.maximum(cmd[:, 0], vx - C.LEASH_AHEAD), max=0.0)
+        cmd[:, 0] = torch.where(fwd, lead_f, torch.where(rev, lead_r, cmd[:, 0]))
+        vyb = self.vy_bound * sideways_fade(cmd[:, 0])
+        cmd[:, 1] = torch.maximum(torch.minimum(cmd[:, 1], vyb), -vyb)
 
-        # Leash (ACS): while ACCELERATING away from zero (forward or reverse),
-        # the command may lead the actual speed by at most leash_dv. Braking is
-        # a plain ramp: braking has more torque (Paper 2's regen region), and a
-        # stop command should be obeyed promptly. The ramp above already keeps
-        # the command from passing its target; the leash only holds it back,
-        # and never flips its sign.
-        vx = self.robot.data.root_link_lin_vel_b[:, 0]
-        fwd = self.is_leashed & (tgt[:, 0] > cmd[:, 0]) & (cmd[:, 0] > 0.0)
-        rev = self.is_leashed & (tgt[:, 0] < cmd[:, 0]) & (cmd[:, 0] < 0.0)
-        lead_fwd = torch.clamp(torch.minimum(cmd[:, 0], vx + tf.leash_dv), min=0.0)
-        lead_rev = torch.clamp(torch.maximum(cmd[:, 0], vx - tf.leash_dv), max=0.0)
-        cmd[:, 0] = torch.where(fwd, lead_fwd, torch.where(rev, lead_rev, cmd[:, 0]))
+        # jitter offsets (every robot, every step)
+        self.j_abs, self.j_rel = jitter_step(self.j_abs, self.j_rel)
+        obs = apply_jitter(cmd, self.j_abs, self.j_rel)
 
-        # Speed-dependent caps on the command the policy sees.
-        yaw_cap = self._yaw_cap(cmd[:, 0])
-        cmd[:, 2] = torch.maximum(torch.minimum(cmd[:, 2], yaw_cap), -yaw_cap)
-        vy_cap = self._caps()[1] * self._vy_scale(cmd[:, 0])
-        cmd[:, 1] = torch.maximum(torch.minimum(cmd[:, 1], vy_cap), -vy_cap)
+        # deploy wrapper lanes: the stick (clean / jittered) through the exported CommandShaper
+        if bool(self.wrapper.any()):
+            sh = self.shaper
+            sh.vx_max, sh.vx_min = float(cx), -min(float(cx), C.REVERSE_MAX)
+            a_lat = lat_acc_budget(mu)
+            rate = torch.maximum(w_b[:, 0].abs(), w_b[:, 1].abs())
+            out_c, *st_c = sh.step(tgt, *self.w_clean, rate, a_lat)
+            raw_obs = apply_jitter(tgt, self.j_abs, self.j_rel)
+            out_o, *st_o = sh.step(raw_obs, *self.w_obs, rate, a_lat)
+            w = self.wrapper
+            for i in range(3):
+                self.w_clean[i] = torch.where(w, st_c[i], self.w_clean[i])
+                self.w_obs[i] = torch.where(w, st_o[i], self.w_obs[i])
+            cmd = torch.where(w.unsqueeze(1), out_c, cmd)
+            obs = torch.where(w.unsqueeze(1), out_o, obs)
 
-        self.cmd = cmd
-        self.vel_command_b[:] = cmd
-        self.vel_command_w[:] = cmd
-        self.settle_left = (self.settle_left - dt).clamp(min=0.0)
-        self._pin_pose_at_speed()
+        # turn limit (friction, CP 7.2) and the stage's yaw range on what the robot is told
+        lim = torch.minimum(turn_rate_limit(cmd[:, 0], mu), torch.full_like(mu, yaw_r))
+        cmd[:, 2] = torch.maximum(torch.minimum(cmd[:, 2], lim), -lim)
+        lim_o = torch.minimum(turn_rate_limit(obs[:, 0], mu), torch.full_like(mu, yaw_r))
+        obs[:, 2] = torch.maximum(torch.minimum(obs[:, 2], lim_o), -lim_o)
 
-    def _pin_pose_at_speed(self) -> None:
-        thr = self.tf.pin_pose_above_vx
-        if thr is None:
-            return
-        if self._pose_term is None:
-            try:
-                self._pose_term = self._env.command_manager.get_term("base_pose")
-            except Exception:  # noqa: BLE001
-                self._pose_term = False
-        if not self._pose_term:
-            return
-        fast = (self.cmd[:, 0].abs() > thr) | (self.target[:, 0].abs() > thr)
-        if fast.any():
-            self._pose_term.pose_command_b[fast] = 0.0
+        self.cmd_clean = cmd
+        self.vel_command_b[:] = obs
+        self.vel_command_w[:] = obs
+        self.settle_left = torch.clamp(self.settle_left - dt, min=0.0)
+
+        # RR 0.2 (D16): the tracking target, with the 3 m/s^2 stop profile
+        v_ref, stopping, below, v0, el, u, prof = stop_profile_step(
+            cmd[:, :2], v_b[:, :2], self.stop_below, self.stop_v0, self.stop_elapsed, self.stop_u, dt)
+        self.stop_below, self.stop_v0, self.stop_elapsed, self.stop_u = below, v0, el, u
+        if not C.STOP_TRACKS_PROFILE:
+            v_ref, stopping = cmd[:, :2].clone(), torch.zeros_like(stopping)
+        self.v_ref_xy, self.stopping, self.stop_profile = v_ref, stopping, prof
+
+        # RR 2.5 (D14): psi_ref latched at episode start and once |w_c| < 0.1 and |w_z| < 0.1; w* on straights
+        psi = robot.heading_w
+        turning = cmd[:, 2].abs() >= TURN_CMD_EPS
+        start = env.episode_length_buf == 0
+        latch = start | (~turning & ~self.psi_valid & (w_b[:, 2].abs() < LATCH_YAW_RATE))
+        self.psi_ref = torch.where(latch, psi, self.psi_ref)
+        self.psi_valid = (self.psi_valid | latch) & (~turning | start)
+        w_star = corrective_yaw_target(psi, self.psi_ref, self.psi_valid)
+        self.heading_err = torch.where(self.psi_valid, wrap_to_pi(psi - self.psi_ref), torch.zeros_like(psi))
+        use_star = ~turning & bool(C.YAW_TARGET_CORRECTS_HEADING)
+        self.wz_target = torch.where(use_star, w_star, cmd[:, 2])
+        self._publish()
+
+    def _publish(self) -> None:
+        env = self._env
+        put = xt_state.put
+        put(env, "lane", self.lane)
+        put(env, "lane_drawn", self.lane_drawn)
+        put(env, "target", self.target)
+        put(env, "cmd_clean", self.cmd_clean)
+        put(env, "cmd_obs", self.vel_command_b)
+        put(env, "v_ref_xy", self.v_ref_xy)
+        put(env, "stopping", self.stopping)
+        put(env, "stop_profile", self.stop_profile)
+        put(env, "settled", self.settle_left <= 0.0)
+        put(env, "standing", self.lane == LANE_STANDING)
+        put(env, "wrapper", self.wrapper)
+        put(env, "wz_target", self.wz_target)
+        put(env, "heading_err", self.heading_err)
+        put(env, "heading_ref_valid", self.psi_valid)
+        put(env, "dash", self.dash)
+        put(env, "full_stick", self.full_stick)
+        put(env, "fast_turn", self.fast_turn)
+        put(env, "jump", self.jump)
+        put(env, "slippery", self.slippery)
 
     # --------------------------------------------------------------- metrics
     def _update_metrics(self) -> None:
         super()._update_metrics()
-        tf = self.tf
-        cap_x, cap_y, cap_yaw = self._caps()
-        v = self.robot.data.root_link_lin_vel_b
-        w = self.robot.data.root_link_ang_vel_b[:, 2]
-        settled = (self.settle_left <= 0.0) & ~self.is_probe_env
-        moving = ~self.is_standing_env
-        g = self.gate
-        zero = torch.zeros(self.num_envs, device=self.device)
+        yaw = self.robot.data.heading_w
+        c, s = torch.cos(yaw), torch.sin(yaw)
+        vx, vy = self.cmd_clean[:, 0], self.cmd_clean[:, 1]
+        dt = self._env.step_dt
+        self.metrics["expected_net_dx"] += (c * vx - s * vy) * dt
+        self.metrics["expected_net_dy"] += (s * vx + c * vy) * dt
 
-        def acc(key, sel, val):
-            g[key] += torch.where(sel, torch.nan_to_num(val, nan=0.0, posinf=0.0, neginf=0.0), zero)
 
-        # Forward top band, judged against the target (unreachable targets fail).
-        tx = self.target[:, 0]
-        thr_x = min(max(0.75 * cap_x, 0.5), 0.9 * cap_x)
-        hi = settled & moving & (tx > thr_x)
-        acc("hi_err", hi, (tx - v[:, 0]).abs())
-        acc("hi_tgt", hi, tx)
-        acc("hi_cnt", hi, torch.ones_like(tx))
+def obstacle_placement(env: "ManagerBasedRlEnv", env_ids: torch.Tensor | None = None,
+                       command_name: str = "twist") -> tuple[torch.Tensor, torch.Tensor]:
+    """(place_on_obstacle_tile, fast_obstacle_run) bool for ``env_ids`` (all when None): the first lane of each
+    robot's coming episode is the obstacle lane (CP 7.1). Read it in the environment's reset event, which runs
+    before the command reset."""
+    term = env.command_manager.get_term(command_name)
+    if env_ids is None:
+        return term.place_obstacle.clone(), term.place_fast_obstacle.clone()
+    return term.place_obstacle[env_ids], term.place_fast_obstacle[env_ids]
 
-        # Slow band: overspeed watch (mini-task 8.1).
-        txy = torch.norm(self.target[:, :2], dim=1)
-        lo_band = settled & moving & (txy >= tf.lo_band[0]) & (txy <= tf.lo_band[1])
-        acc("lo_err", lo_band, torch.norm(self.target[:, :2] - v[:, :2], dim=1))
-        acc("lo_cnt", lo_band, torch.ones_like(tx))
 
-        # Standing (mini-task 8.2), once the command has ramped to zero.
-        st = self.is_standing_env & (self.cmd.abs().sum(dim=1) < 1e-3)
-        acc("st_speed", st, torch.norm(v[:, :2], dim=1))
-        acc("st_cnt", st, torch.ones_like(tx))
-
-        # Lateral top band, against the command actually shown (it is capped).
-        ty = self.cmd[:, 1].abs()
-        # threshold never above 0.9 x the cap (2026-11-25: the fixed 0.2 floor equalled the 0.2 start cap, so no
-        # sample ever counted and cap_y never grew)
-        thr_y = min(max(0.75 * cap_y, 0.2), 0.9 * cap_y)
-        y_band = settled & moving & (ty > thr_y) & ((self.cmd[:, 1] - self.target[:, 1]).abs() < 1e-3)
-        # 2026-11-25: judged on a 0.5 s average of v_y (as the yaw gate): the stepping swings v_y, which alone kept
-        # the error at ~0.15 m/s and cap_y at 0.3 for the whole run.
-        dt_y = float(getattr(self._env, "step_dt", 0.02))
-        vy_ema = getattr(self, "_vy_ema", None)
-        if vy_ema is None or vy_ema.shape != v[:, 1].shape:
-            vy_ema = v[:, 1].clone()
-        ky = min(dt_y / 0.5, 1.0)
-        self._vy_ema = torch.where(self._env.episode_length_buf <= 1, v[:, 1], (1 - ky) * vy_ema + ky * v[:, 1])
-        acc("y_err", y_band, (self.cmd[:, 1] - self._vy_ema).abs())
-        acc("y_tgt", y_band, ty)
-        acc("y_cnt", y_band, torch.ones_like(tx))
-
-        # Yaw top band: delay over, command at its (capped) target.
-        tw = self.cmd[:, 2].abs()
-        yaw_settled = (self.yaw_delay <= 0.0) & ((self.cmd[:, 2] - self._capped_yaw_target()).abs() < 1e-3)
-        thr_yaw = min(max(0.75 * cap_yaw, 0.3), 0.9 * cap_yaw)  # same fix: the 0.3 floor equalled the 0.3 start cap
-        yaw_band = settled & moving & yaw_settled & (tw > thr_yaw)
-        # 2026-11-25: judge the turn on a 0.5 s average of the yaw rate. The stepping gait at speed wobbles the yaw
-        # rate by +-0.15 rad/s, which alone kept the error above the gate, so the yaw cap stayed at 0.3 for 3,000 its.
-        dt = float(getattr(self._env, "step_dt", 0.02))
-        ema = getattr(self, "_w_ema", None)
-        fresh = self._env.episode_length_buf <= 1
-        if ema is None or ema.shape != w.shape:
-            ema = w.clone()
-        k = min(dt / 0.5, 1.0)
-        self._w_ema = torch.where(fresh, w, (1 - k) * ema + k * w)
-        acc("yaw_err", yaw_band, (self.cmd[:, 2] - self._w_ema).abs())
-        # Small turns (2026-11-25): after the cap ran 0.3 -> 1.3 rad/s in 400 its the policy stopped answering
-        # 0.5 rad/s (MuJoCo spot ratio 1.0 -> 0.03). The gate now also needs these tracked.
-        # below 2 m/s only (6,500): fast turns have their own fyaw band and are still being learned
-        ylo = settled & moving & (self.yaw_delay <= 0.0) & (tw >= 0.15) & (tw <= 0.6) & (self.cmd[:, 0].abs() <= 2.0)
-        acc("ylo_err", ylo, (self.cmd[:, 2] - self._w_ema).abs())
-        acc("ylo_tgt", ylo, tw)
-        acc("ylo_cnt", ylo, torch.ones_like(tx))
-        # Turns at speed (chart only): above 3.5 m/s, |yaw command| >= 0.15 rad/s, delay over.
-        fyaw = moving & ~self.is_standing_env & (v[:, 0] > 3.5) & (self.yaw_delay <= 0.0) & (tw >= 0.15)
-        acc("fyaw_err", fyaw, (self.cmd[:, 2] - self._w_ema).abs())
-        acc("fyaw_tgt", fyaw, tw)
-        acc("fyaw_cnt", fyaw, torch.ones_like(tx))
-        acc("yaw_tgt", yaw_band, tw)
-        acc("yaw_cnt", yaw_band, torch.ones_like(tx))
-
-    def _capped_yaw_target(self) -> torch.Tensor:
-        cap = self._yaw_cap(self.cmd[:, 0])
-        return torch.maximum(torch.minimum(self.target[:, 2], cap), -cap)
+def command_clean(env: "ManagerBasedRlEnv", command_name: str = "twist") -> torch.Tensor:
+    """[B,3] observation term: the shaped command before jitter (for the critic; the actor's ``command`` term is
+    ``mdp.generated_commands``, which returns the jittered command)."""
+    return env.command_manager.get_term(command_name).cmd_clean
 
 
 @dataclass(kw_only=True)
-class TwoFoldVelocityCommandCfg(XTerraVelocityCommandCfg):
-    twofold: Any = None
-    """The ``TwoFoldCurriculumCfg`` (``config/dhav1w/twofold_curriculum_cfg.py``)."""
+class LaneTwistCommandCfg(XTerraVelocityCommandCfg):
+    """Config of :class:`LaneTwistCommand`. Inherits the XTerra fields only so older env cfgs that set them keep
+    constructing; the lane term ignores them (its shares, caps and ranges come from ``curriculum_cfg`` and the
+    curriculum state)."""
 
-    def build(self, env: "ManagerBasedRlEnv") -> TwoFoldVelocityCommand:
-        return TwoFoldVelocityCommand(self, env)
+    twofold: Any = None  # ignored (v2 compatibility)
+
+    def build(self, env: "ManagerBasedRlEnv") -> LaneTwistCommand:
+        return LaneTwistCommand(self, env)
+
+
+def build_twist_command_cfg(entity_name: str = "robot") -> LaneTwistCommandCfg:
+    """The ``twist`` command term for ``env_cfg`` (CP 7): a new target every segment (7 s), yaw RATE commands
+    (no heading control, no world-frame envs), every episode from rest."""
+    C = _C()
+    cfg = LaneTwistCommandCfg(
+        entity_name=entity_name,
+        resampling_time_range=(C.SEGMENT_S, C.SEGMENT_S),
+        heading_command=False,
+        rel_heading_envs=0.0,
+        rel_standing_envs=0.0,
+        rel_world_envs=0.0,
+        rel_forward_envs=0.0,
+        init_velocity_prob=0.0,
+        ranges=LaneTwistCommandCfg.Ranges(
+            lin_vel_x=(-min(C.CAP_X_START, C.REVERSE_MAX), C.CAP_X_START),
+            lin_vel_y=(-C.CAP_Y_START, C.CAP_Y_START),
+            ang_vel_z=(-C.YAW_RANGE_S1, C.YAW_RANGE_S1),
+        ),
+        debug_vis=False,
+    )
+    return cfg
+
+
+# v2 names (env_cfg / twofold_curriculum of the previous attempt import these). The v2 per-env gate accumulators
+# (``term.gate``) are gone: the gates now read ``lane`` / ``target`` / ``settled`` from the blackboard.
+GATE_KEYS = (
+    "hi_err", "hi_tgt", "hi_cnt", "lo_err", "lo_cnt", "st_speed", "st_cnt", "y_err", "y_tgt", "y_cnt",
+    "yaw_err", "yaw_tgt", "yaw_cnt", "ylo_err", "ylo_tgt", "ylo_cnt", "fyaw_err", "fyaw_tgt", "fyaw_cnt",
+)
+TwoFoldVelocityCommand = LaneTwistCommand
+TwoFoldVelocityCommandCfg = LaneTwistCommandCfg

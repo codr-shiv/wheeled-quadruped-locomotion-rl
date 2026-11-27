@@ -43,6 +43,7 @@ from __future__ import annotations
 
 import argparse
 import math
+import re
 from pathlib import Path
 
 import numpy as np
@@ -341,6 +342,344 @@ def build_drop_scene(
 def drop_scene_name(drop_height: float) -> str:
     """Canonical filename for a drop scene (h200 = a 2.00 m cliff)."""
     return f"scene_drop_h{int(round(drop_height*100)):03d}.xml"
+
+
+# --------------------------------------------------------------------------- #
+# Check scenes (CURRICULUM_PLAN 8.2, 12.1; WP10): kerb rows, scattered blocks,
+# step-downs, the fast-obstacle course, up/down slopes, the Terrain.py stress
+# course, and ground-friction variants. Every obstacle geom hangs off the
+# worldbody (body 0), so the self-contact probes never mistake it for robot.
+# Heights are passed in by the caller (the check tools derive them from
+# curriculum_cfg's terrain ranges at the row cap); nothing here randomises the
+# robot itself (CP 6.5, 12.1).
+# --------------------------------------------------------------------------- #
+KERB_DEPTH = 0.30     # x extent of one kerb strip [m] (v2 goal probe: 0.15 half size)
+KERB_WIDTH = 6.0      # y extent of the kerb rows [m]
+STEP_DOWN_RUN = 2.0   # tread length of one step-down [m]
+
+# Terrain.py (origin/ultimate_test) obstacle materials, ported for the stress course.
+_STRESS_MATERIALS = """\
+    <material name="grass" rgba="0.24 0.42 0.18 1" specular="0.05"/>
+    <material name="stone_dark" rgba="0.32 0.34 0.36 1" specular="0.15"/>
+    <material name="stone_light" rgba="0.60 0.58 0.54 1" specular="0.2"/>
+    <material name="stone_sand" rgba="0.64 0.52 0.38 1" specular="0.1"/>
+    <material name="speedbump_yellow" rgba="0.94 0.78 0.12 1" specular="0.35" shininess="0.5"/>
+    <material name="speedbump_white" rgba="0.88 0.88 0.88 1" specular="0.25" shininess="0.4"/>
+    <material name="bump_turf" rgba="0.20 0.44 0.16 1" specular="0.08"/>
+    <material name="wood_log" rgba="0.42 0.26 0.15 1" specular="0.12"/>
+"""
+
+
+def _box(name: str, half, pos, mat: str = "stair", quat=None) -> str:
+    q = f' quat="{quat[0]:.6f} {quat[1]:.6f} {quat[2]:.6f} {quat[3]:.6f}"' if quat is not None else ""
+    return (f'    <geom name="{name}" type="box" material="{mat}" contype="1" conaffinity="1"'
+            f' size="{half[0]:.4f} {half[1]:.4f} {half[2]:.4f}"'
+            f' pos="{pos[0]:.4f} {pos[1]:.4f} {pos[2]:.4f}"{q}/>')
+
+
+def _check_scene(model_name: str, geoms: list[str], robot: str = "dhav1w",
+                 floor: str = _FLOOR_GEOM, extra_assets: str = "") -> str:
+    hdr = _scene_header(model_name, robot)
+    if extra_assets:
+        hdr = hdr.replace("  </asset>", extra_assets + "  </asset>")
+    body = "\n".join(geoms) + "\n" if geoms else ""
+    return hdr + "  <worldbody>\n" + _SCENE_LIGHT + floor + body + "  </worldbody>\n</mujoco>\n"
+
+
+def kerb_row_geoms(height: float, spacing: float, n: int, start_x: float,
+                   depth: float = KERB_DEPTH, width: float = KERB_WIDTH, prefix: str = "kerb") -> list[str]:
+    """``n`` full-width kerb strips (``height`` tall, ``depth`` long) every ``spacing`` m from ``start_x``."""
+    if height <= 0 or spacing <= depth or n < 1:
+        raise ValueError(f"bad kerb rows: height={height}, spacing={spacing}, depth={depth}, n={n}")
+    return [_box(f"{prefix}_{i}", (depth / 2, width / 2, height / 2),
+                 (start_x + i * spacing + depth / 2, 0.0, height / 2)) for i in range(n)]
+
+
+def build_kerb_rows_scene(height: float = 0.10, spacing: float = 2.5, n: int = 40,
+                          start_x: float = 3.0, robot: str = "dhav1w") -> str:
+    """Flat ground with full-width kerb strips every ``spacing`` m (CP 8.2: a kerb every 2.5 m)."""
+    return _check_scene(f"{robot}_kerbs_{int(round(height * 100))}cm",
+                        kerb_row_geoms(height, spacing, n, start_x), robot)
+
+
+def block_geoms(h_max: float, seed: int, x0: float, x1: float, width: float = 4.0,
+                density: float = 0.8, prefix: str = "block") -> list[str]:
+    """Scattered boxes (``density`` per m of lane), footprint 0.2-0.5 m, height U(0.4, 1) x ``h_max``."""
+    rng = np.random.default_rng(seed)
+    out = []
+    n = int(round((x1 - x0) * density))
+    for i in range(n):
+        hx, hy = (float(v) for v in rng.uniform(0.10, 0.25, size=2))
+        h = float(rng.uniform(0.4, 1.0)) * h_max
+        x = float(rng.uniform(x0, x1))
+        y = float(rng.uniform(-width / 2, width / 2))
+        out.append(_box(f"{prefix}_{i}", (hx, hy, h / 2), (x, y, h / 2)))
+    return out
+
+
+def build_blocks_scene(h_max: float = 0.10, seed: int = 0, length: float = 60.0,
+                       start_x: float = 3.0, robot: str = "dhav1w") -> str:
+    """Flat ground with scattered blocks over ``length`` m (CP 8.2 scattered blocks)."""
+    return _check_scene(f"{robot}_blocks_{int(round(h_max * 100))}cm",
+                        block_geoms(h_max, seed, start_x, start_x + length), robot)
+
+
+def step_down_geoms(height: float, n: int = 3, start_x: float = 1.0, run: float = STEP_DOWN_RUN,
+                    deck_back: float = 4.0, width: float = KERB_WIDTH) -> list[str]:
+    """A deck ``n * height`` tall from ``start_x - deck_back`` to ``start_x``, then ``n`` steps down,
+    each ``run`` m long, onto the ground. The robot spawns on the deck (see ``check_scene_spawn_dz``)."""
+    out = [_box("stepdown_deck", ((deck_back) / 2, width / 2, n * height / 2),
+                (start_x - deck_back / 2, 0.0, n * height / 2))]
+    for k in range(1, n):
+        top = (n - k) * height
+        out.append(_box(f"stepdown_{k}", (run / 2, width / 2, top / 2),
+                        (start_x + (k - 0.5) * run, 0.0, top / 2)))
+    return out
+
+
+def fast_obstacle_geoms(h_max: float, seed: int, x0: float, x1: float, width: float = 3.0,
+                        gap=(1.5, 3.0), prefix: str = "fastobs") -> list[str]:
+    """A straight fast-obstacle run (CP 8.2): one block across part of the lane every 1.5-3 m."""
+    rng = np.random.default_rng(seed)
+    out, x, i = [], x0, 0
+    while x < x1:
+        hx = float(rng.uniform(0.10, 0.25))
+        hy = float(rng.uniform(0.4, width / 2))
+        h = float(rng.uniform(0.25, 1.0)) * h_max
+        y = float(rng.uniform(-width / 2 + hy, width / 2 - hy)) if width / 2 > hy else 0.0
+        out.append(_box(f"{prefix}_{i}", (hx, hy, h / 2), (x, y, h / 2)))
+        x += float(rng.uniform(*gap))
+        i += 1
+    return out
+
+
+def slope_geoms(angle_deg: float, x0: float = 3.0, ramp_len: float = 6.0, plateau: float = 4.0,
+                width: float = 6.0, prefix: str = "slope") -> list[str]:
+    """Up ramp, plateau, down ramp (CP 8.2 pyramid slopes, one lane of it)."""
+    a = math.radians(angle_deg)
+    if not 0.0 < a < math.radians(45.0):
+        raise ValueError(f"slope angle must be in (0, 45) deg, got {angle_deg}")
+    t = 0.05                                   # half thickness of the ramp slabs
+    rise = ramp_len * math.sin(a)
+    run = ramp_len * math.cos(a)
+    out = []
+    for sgn, xs, nm in ((+1, x0, "up"), (-1, x0 + run + plateau, "down")):
+        # slab rotated about y so its top face runs from (xs, 0) up to (xs + run, rise) (or down)
+        ang = -sgn * a                          # MuJoCo: +rotation about y pitches the +x end down
+        q = (math.cos(ang / 2), 0.0, math.sin(ang / 2), 0.0)
+        cx = xs + run / 2 + sgn * t * math.sin(a)
+        cz = rise / 2 - t * math.cos(a)
+        out.append(_box(f"{prefix}_{nm}", (ramp_len / 2, width / 2, t), (cx, 0.0, cz), quat=q))
+    out.append(_box(f"{prefix}_top", (plateau / 2, width / 2, rise / 2), (x0 + run + plateau / 2, 0.0, rise / 2)))
+    return out
+
+
+def build_slope_scene(angle_deg: float = 10.0, robot: str = "dhav1w") -> str:
+    return _check_scene(f"{robot}_slope_{int(round(angle_deg))}deg", slope_geoms(angle_deg), robot)
+
+
+def build_obstacle_course_scene(h_kerb: float = 0.10, h_block: float = 0.093, h_step: float = 0.076,
+                                h_fast: float = 0.10, seed: int = 0, robot: str = "dhav1w") -> str:
+    """The obstacle course at c_x (CP 12.1): step-downs (spawn on the deck), 10 kerbs every 2.5 m,
+    a 24 m block field and a 24 m fast-obstacle run, then flat ground. About 90 m long."""
+    g = step_down_geoms(h_step, n=3, start_x=1.0)
+    g += kerb_row_geoms(h_kerb, 2.5, 10, 8.0, prefix="course_kerb")
+    g += block_geoms(h_block, seed, 36.0, 60.0, prefix="course_block")
+    g += fast_obstacle_geoms(h_fast, seed + 1, 63.0, 87.0, prefix="course_fast")
+    return _check_scene(f"{robot}_obstacle_course", g, robot)
+
+
+OBSTACLE_COURSE_END_X = 87.0
+CHECK_SCENE_DIR = ".check_scenes"   # generated check scenes: <assets>/<robot>/.check_scenes/ (git-ignored)
+
+
+def build_stress_scene(gamma: float = 1.0, seed: int = 101, length: float = 300.0,
+                       y_half: float = 2.6, robot: str = "dhav1w") -> str:
+    """Terrain.py's gamma course (origin/ultimate_test ``build_gamma_scene``), headless and static.
+
+    Same obstacle families, densities and height ceiling (4 cm at gamma 0 -> 10 cm at gamma 1), the
+    same rough heightfield (0.018 x gamma), laid out once along ``length`` m instead of being streamed
+    ahead of the robot with mocap bodies. Terrain.py's stiff solref/solimp on the obstacles is kept
+    (environment); the wheels keep the evaluator MJCF's own contact (their priority 1 wins anyway).
+    """
+    gamma = float(np.clip(gamma, 0.0, 1.0))
+    if gamma <= 0.005:
+        return build_flat_scene(robot=robot)
+    rng = np.random.default_rng(seed)
+    h_top = 0.040 + (0.10 - 0.040) * gamma
+    sol = ' solref="0.002 1" solimp="0.95 0.99 0.001 0.5 2"'
+    geoms: list[str] = []
+    idx = 0
+    x_start, x_end = 2.5, float(length)
+
+    def add(s: str) -> None:
+        nonlocal idx
+        geoms.append(s.replace("/>", sol + "/>", 1) if 'solref' not in s else s)
+        idx += 1
+
+    for px in np.arange(x_start + 4.0, x_end, 8.0 - 2.5 * gamma):      # plateaus with rounded curbs
+        hx, hy = float(rng.uniform(0.7, 1.4)), float(rng.uniform(0.9, 1.6))
+        h = float(rng.uniform(0.025, h_top))
+        py = float(rng.uniform(-0.9, 0.9))
+        add(_box(f"tr_obs_{idx}", (hx, hy, h / 2), (px, py, h / 2), "stone_sand"))
+        for ex in (px - hx, px + hx):
+            add(f'    <geom name="tr_obs_{idx}" type="cylinder" material="stone_sand" contype="1" conaffinity="1"'
+                f' size="{h / 2:.4f} {hy:.3f}" pos="{ex:.3f} {py:.3f} {h / 2:.4f}" quat="0.707107 0.707107 0 0"/>')
+    for sx in np.arange(x_start + 2.0, x_end, 5.5 - 2.0 * gamma):     # speed bumps
+        r = float(rng.uniform(0.30, 0.46))
+        h = float(rng.uniform(0.030, h_top))
+        w = float(rng.uniform(2.2, 3.2))
+        yc = float(rng.uniform(-0.35, 0.35))
+        yaw = math.radians(float(rng.uniform(-8.0, 8.0)))
+        c, s = math.cos(yaw / 2), math.sin(yaw / 2)
+        q = (c * 0.707107, c * 0.707107, -s * 0.707107, s * 0.707107)
+        add(f'    <geom name="tr_obs_{idx}" type="cylinder" material="speedbump_yellow" contype="1" conaffinity="1"'
+            f' size="{r:.3f} {w:.3f}" pos="{sx:.3f} {yc:.3f} {h - r:.4f}"'
+            f' quat="{q[0]:.5f} {q[1]:.5f} {q[2]:.5f} {q[3]:.5f}"/>')
+    for xb in np.arange(x_start, x_end, 1.4 - 0.5 * gamma):            # dense multi-scale obstacles
+        for _ in range(int(rng.integers(2, 4 + int(round(2.0 * gamma))))):
+            cx = float(xb + rng.uniform(-0.35, 0.35))
+            cy = float(rng.uniform(-y_half, y_half))
+            u = rng.random()
+            h = float(rng.uniform(0.025, h_top))
+            if u < 0.16:
+                add(_box(f"tr_obs_{idx}", (float(rng.uniform(0.40, 0.85)), float(rng.uniform(0.50, 1.10)), h / 2),
+                         (cx, cy, h / 2), "stone_light"))
+            elif u < 0.34:
+                r = float(rng.uniform(0.45, 1.05))
+                add(f'    <geom name="tr_obs_{idx}" type="sphere" material="bump_turf" contype="1" conaffinity="1"'
+                    f' size="{r:.3f}" pos="{cx:.3f} {cy:.3f} {h - r:.4f}"/>')
+            elif u < 0.50:
+                r = float(rng.uniform(0.09, 0.22))
+                add(f'    <geom name="tr_obs_{idx}" type="sphere" material="stone_dark" contype="1" conaffinity="1"'
+                    f' size="{r:.3f}" pos="{cx:.3f} {cy:.3f} {h - r:.4f}"/>')
+            elif u < 0.66:
+                rx, ry, rz = float(rng.uniform(0.12, 0.28)), float(rng.uniform(0.10, 0.24)), float(rng.uniform(0.06, 0.14))
+                add(f'    <geom name="tr_obs_{idx}" type="ellipsoid" material="stone_dark" contype="1" conaffinity="1"'
+                    f' size="{rx:.3f} {ry:.3f} {rz:.3f}" pos="{cx:.3f} {cy:.3f} {h - rz:.4f}"/>')
+            elif u < 0.82:
+                r = float(rng.uniform(0.035, max(0.035, h_top / 2)))
+                ln = float(rng.uniform(1.0, 2.0))
+                a = math.radians(float(rng.uniform(-35.0, 35.0)))
+                c, s = math.cos(a / 2), math.sin(a / 2)
+                add(f'    <geom name="tr_obs_{idx}" type="cylinder" material="wood_log" contype="1" conaffinity="1"'
+                    f' size="{r:.3f} {ln / 2:.3f}" pos="{cx:.3f} {cy:.3f} {r:.4f}"'
+                    f' quat="{c * 0.707107:.5f} {c * 0.707107:.5f} {-s * 0.707107:.5f} {s * 0.707107:.5f}"/>')
+            else:
+                add(_box(f"tr_obs_{idx}", (float(rng.uniform(0.20, 0.45)), float(rng.uniform(0.25, 0.55)), h / 2),
+                         (cx, cy, h / 2), "stone_light"))
+    rough = 0.018 * gamma
+    half_len = (x_end - x_start) / 2 + 2.0
+    assets = _STRESS_MATERIALS + (f'    <hfield name="rough_grass" file="../meshes/hfield_lrough03.png"'
+                                  f' size="{half_len:.1f} 15 {rough:.4f} 0.1"/>\n')
+    floor = ('    <geom name="floor" type="plane" size="0 0 0.05" material="grass" contype="1" conaffinity="1"/>\n'
+             f'    <geom name="rough_floor" type="hfield" hfield="rough_grass" material="grass"'
+             f' pos="{x_start + half_len:.1f} 0 0" contype="1" conaffinity="1"{sol}/>\n')
+    return _check_scene(f"{robot}_stress_g{int(round(gamma * 100))}", geoms, robot, floor=floor, extra_assets=assets)
+
+
+def _wheel_contact_params(robot: str = "dhav1w") -> tuple[int, tuple[float, float, float]]:
+    """condim and (slide, torsion, roll) friction of the robot's wheel collision geoms, read from the MJCF."""
+    d, n = ROBOTS[robot]
+    text = (d / n).read_text()
+    m = re.search(r'<geom name="FL_wheel_collision"[^>]*>', text)
+    if m is None:
+        return 6, (0.8, 0.02, 0.01)
+    tag = m.group(0)
+    cd = re.search(r'condim="(\d+)"', tag)
+    fr = re.search(r'friction="([^"]+)"', tag)
+    f = tuple(float(v) for v in fr.group(1).split()) if fr else (1.0, 0.005, 0.0001)
+    f = (f + (0.005, 0.0001))[:3]
+    return (int(cd.group(1)) if cd else 3), f  # type: ignore[return-value]
+
+
+def with_ground_friction(xml: str, mu: float, robot: str = "dhav1w") -> str:
+    """Set the sliding friction of the GROUND plane only (CP 12.1 D4 spot turns at mu 1.0 / 1.6).
+
+    The wheel geoms carry ``priority="1"``, so MuJoCo takes every wheel-ground contact parameter from
+    the wheel and a plain ground friction would be ignored. The floor gets ``priority="2"`` plus the
+    wheel's own condim and torsional / rolling friction, so only the sliding coefficient changes;
+    the robot MJCF is untouched. Obstacles keep their defaults (the wheel's 0.8 wins there).
+    """
+    condim, (_, tors, roll) = _wheel_contact_params(robot)
+    pat = re.compile(r'(<geom name="floor"[^>]*?)(/>)')
+    if not pat.search(xml):
+        raise ValueError("scene has no geom named 'floor'")
+    attrs = f' priority="2" condim="{condim}" friction="{mu:g} {tors:g} {roll:g}"'
+    return pat.sub(lambda m: m.group(1) + attrs + m.group(2), xml, count=1)
+
+
+def check_scene_xml(token: str, robot: str = "dhav1w") -> str:
+    """MJCF string for a check-scene token (see ``resolve_check_scene``)."""
+    base, _, mu = token.partition("@mu")
+    parts = base.split(":")
+    kind, a = parts[0], [float(v) for v in parts[1:]]
+    if kind == "flat":
+        xml = build_flat_scene(robot)
+    elif kind == "kerbs":
+        xml = build_kerb_rows_scene(*(a[:2] or [0.10, 2.5]), robot=robot)
+    elif kind == "blocks":
+        xml = build_blocks_scene(a[0] if a else 0.10, int(a[1]) if len(a) > 1 else 0, robot=robot)
+    elif kind == "stepdowns":
+        xml = _check_scene(f"{robot}_stepdowns", step_down_geoms(a[0] if a else 0.076, n=4), robot)
+    elif kind == "fastobs":
+        xml = _check_scene(f"{robot}_fastobs", fast_obstacle_geoms(a[0] if a else 0.10,
+                                                                   int(a[1]) if len(a) > 1 else 0, 3.0, 90.0), robot)
+    elif kind == "course":
+        hk, hb, hs, hf = (a + [0.10, 0.093, 0.076, 0.10][len(a):])[:4]
+        xml = build_obstacle_course_scene(hk, hb, hs, hf, int(a[4]) if len(a) > 4 else 0, robot=robot)
+    elif kind == "slope":
+        xml = build_slope_scene(a[0] if a else 10.0, robot=robot)
+    elif kind == "uneven":
+        xml = build_uneven_scene(noise_height=a[0] if a else 0.06, half_extent=30.0, spacing=0.8,
+                                 seed=int(a[1]) if len(a) > 1 else 3, robot=robot)
+    elif kind == "stress":
+        xml = build_stress_scene(a[0] if a else 1.0, int(a[1]) if len(a) > 1 else 101,
+                                 a[2] if len(a) > 2 else 300.0, robot=robot)
+    else:
+        raise ValueError(f"unknown check scene token {token!r}")
+    return with_ground_friction(xml, float(mu), robot) if mu else xml
+
+
+def check_scene_spawn_dz(token: str) -> float:
+    """Height of the surface the robot spawns on (the step-down decks), 0 elsewhere."""
+    parts = token.partition("@mu")[0].split(":")
+    if parts[0] == "stepdowns":
+        return 4 * (float(parts[1]) if len(parts) > 1 else 0.076)
+    if parts[0] == "course":
+        return 3 * (float(parts[3]) if len(parts) > 3 else 0.076)
+    return 0.0
+
+
+def resolve_check_scene(token: str, robot: str = "dhav1w") -> Path:
+    """Write the scene for ``token`` once (content-hashed name, atomic) and return its path.
+
+    Tokens: ``flat``, ``kerbs:<h>:<spacing>``, ``blocks:<h_max>:<seed>``, ``stepdowns:<h>``,
+    ``fastobs:<h_max>:<seed>``, ``course:<h_kerb>:<h_block>:<h_step>:<h_fast>:<seed>``,
+    ``slope:<deg>``, ``uneven:<h>:<seed>``, ``stress:<gamma>:<seed>:<length>``; any of them with
+    ``@mu<value>`` sets the ground's sliding friction (``with_ground_friction``). Heights in metres.
+    Written to ``<assets>/<robot>/.check_scenes/`` (git-ignored). Safe to call from parallel workers: the
+    file name is the content hash and the write is a rename.
+    """
+    import hashlib
+    import os
+
+    xml = check_scene_xml(token, robot)
+    xml_dir, robot_xml = ROBOTS[robot]
+    # A sibling of xmls/ at the same depth, so the robot's meshdir="../meshes/" still resolves; it keeps the
+    # generated scenes out of the tracked xmls/ folder (and out of git, via its own .gitignore).
+    out_dir = xml_dir.parent / CHECK_SCENE_DIR
+    xml = xml.replace(f'<include file="{robot_xml}"/>', f'<include file="../{xml_dir.name}/{robot_xml}"/>', 1)
+    out_dir.mkdir(parents=True, exist_ok=True)
+    ign = out_dir / ".gitignore"
+    if not ign.exists():
+        ign.write_text("*\n")
+    path = out_dir / f"scene_chk_{hashlib.sha1(xml.encode()).hexdigest()[:12]}.xml"
+    if not path.exists():
+        tmp = path.with_suffix(f".{os.getpid()}.tmp")
+        tmp.write_text(xml)
+        os.replace(tmp, path)
+    return path
 
 
 def write_scene(content: str, name: str, out_dir: Path | None = None,

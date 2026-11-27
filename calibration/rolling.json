@@ -1,0 +1,59 @@
+{
+  "c": 0.2127,
+  "v_roll_0kg": 3.1521,
+  "v_roll_10kg": 3.082,
+  "v_roll": 3.082,
+  "coast_down_rmse": 0.3473,
+  "kerb_reference": {
+    "outcome": "fall",
+    "peak_pitch_rate": 3.3412460581248187,
+    "max_tilt_deg": 179.99288251969315,
+    "x_end": 2.1518488746878948,
+    "speed_before_kerb": 1.882808464091804
+  },
+  "kerb_training": {
+    "outcome": "stall",
+    "peak_pitch_rate": 3.422846893095726,
+    "max_tilt_deg": 14.95338506512303,
+    "x_end": 2.6791531570951244,
+    "speed_before_kerb": 1.8849264589258339
+  },
+  "kerb_match": false,
+  "date": "2026-11-27T05:34:22",
+  "git_commit": "508dcc9295b3a3e7ba5a1b3a104d24e3fd5d8e5c-dirty",
+  "within_tolerance": false,
+  "tolerance_mps": 0.05,
+  "training_top": {
+    "0kg": 3.1737,
+    "10kg": 3.0606
+  },
+  "top_error": {
+    "0kg": 0.0216,
+    "10kg": -0.0215
+  },
+  "coast_down_rmse_per_payload": {
+    "0kg": 0.2951,
+    "10kg": 0.3473
+  },
+  "c_coast_only": 0.11235,
+  "settings": {
+    "payload_kg": [
+      0.0,
+      10.0
+    ],
+    "payload_com_z_above_trunk_top": 0.0,
+    "drive_s": 12.0,
+    "avg_s": 3.0,
+    "coast_s": 4.0,
+    "settle_s": 1.0,
+    "legs": "locked",
+    "wheel_ramp_rad_s2": 34.88372093023256,
+    "wheel_target_rad_s": 45.0,
+    "kerb": {
+      "height": 0.1,
+      "speed": 2.0,
+      "depth": 0.3
+    },
+    "quick": false
+  }
+}

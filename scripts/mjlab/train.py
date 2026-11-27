@@ -131,6 +131,14 @@ def _build_parity_parser() -> argparse.ArgumentParser:
                         help="Run directory to resume from (with --resume true).")
     parser.add_argument("--checkpoint", type=str, default=None,
                         help="Checkpoint file to resume from (with --resume true).")
+    parser.add_argument("--run_dir", type=str, default=None,
+                        help="Exact run folder (doomsday launcher). Every launch of the run, fresh or "
+                             "resumed, writes into this one folder, and the per-run files (MuJoCo "
+                             "ceiling, CG band, goal checks) live in it.")
+    parser.add_argument("--resume_checkpoint", type=str, default=None,
+                        help="With --run_dir: resume from this checkpoint file name inside the run "
+                             "folder (e.g. model_4200.pt). Restores networks, optimizer, iteration, "
+                             "curriculum, terrain rows and CG band; never a warm start.")
     parser.add_argument("--logger", type=str, default=None,
                         choices=["wandb", "tensorboard"],
                         help="Override the agent logger backend.")
@@ -299,7 +307,28 @@ def _apply_base_contact_termination(env_cfg, val: bool | None) -> None:
           "(--base_contact_termination)")
 
 
-def _launch(task_id: str, cfg) -> None:
+def _per_run_env(run_dir: "Path") -> None:
+    """Per-run file locations (CURRICULUM_PLAN 4.3, 9.1, 14: never a shared file). An inherited value that
+    points outside this run folder is replaced, with a warning."""
+    from pathlib import Path
+
+    run_dir = Path(run_dir).resolve()
+    want = {
+        "XT_RUN_DIR": run_dir,
+        "XT_CAP_CEILING_FILE": run_dir / "cap_ceiling.txt",
+        "XTERRA_CG_BAND": run_dir / "cg_band" / "current.json",
+        "XT_GOAL_DIR": run_dir / "_goal",
+    }
+    for k, v in want.items():
+        old = os.environ.get(k)
+        if old and Path(old).resolve() != v and not str(Path(old).resolve()).startswith(str(run_dir) + os.sep):
+            print(f"[WARN] {k}={old} is outside the run folder; using {v} (per-run files only)")
+            old = None
+        os.environ[k] = str(v) if not old else old
+    (run_dir / "cg_band").mkdir(parents=True, exist_ok=True)
+
+
+def _launch(task_id: str, cfg, run_dir: str | None = None) -> None:
     """mjlab's ``launch_training`` with the xTerra log-root convention.
 
     mjlab hardcodes ``logs/rsl_rl`` as the log root; xTerra runs go under
@@ -363,6 +392,10 @@ def _launch(task_id: str, cfg) -> None:
     if cfg.agent.run_name:
         log_dir_name += f"_{cfg.agent.run_name}"
     log_dir = log_root_path / log_dir_name
+    if run_dir:
+        log_dir = Path(run_dir).resolve()
+    log_dir.mkdir(parents=True, exist_ok=True)
+    _per_run_env(log_dir)
 
     selected_gpus, num_gpus = select_gpus(cfg.gpu_ids)
     if selected_gpus is None:
@@ -470,6 +503,30 @@ def _parity_main(argv: list[str]) -> None:
     # ---- flags whose implementation went with the HIM stack ----
     _reject_removed_flags(args)
 
+    # ---- doomsday: one fixed run folder, resume from a named checkpoint inside it ----
+    if args.resume_checkpoint and not args.run_dir:
+        raise SystemExit("[ERROR] --resume_checkpoint needs --run_dir")
+    import os  # (this function imports os again further down, which makes the name local)
+
+    if args.run_dir and not args.resume_checkpoint and not os.environ.get("XT_ALLOW_OVERWRITE"):
+        from pathlib import Path
+
+        old = sorted(Path(args.run_dir).glob("model_*.pt"))
+        if old:
+            raise SystemExit(f"[ERROR] {args.run_dir} already holds {len(old)} checkpoints: a fresh start would "
+                             "overwrite them. Resume (--resume_checkpoint, or scripts/train_doomsday.sh), use "
+                             "another --run_dir, or set XT_ALLOW_OVERWRITE=1.")
+    if args.run_dir and args.resume_checkpoint:
+        from pathlib import Path
+
+        rd = Path(args.run_dir).resolve()
+        ck = rd / args.resume_checkpoint
+        if not ck.is_file():
+            raise SystemExit(f"[ERROR] --resume_checkpoint: no such file {ck}")
+        agent_cfg.resume = True
+        agent_cfg.load_run = f"^{re.escape(rd.name)}$"
+        agent_cfg.load_checkpoint = f"^{re.escape(ck.name)}$"
+
     # Warm start: hand the donor checkpoint to the runner. Resolved to an
     # absolute path because run_train may chdir, and checked here so a typo
     # fails before the sim spins up rather than after.
@@ -488,7 +545,7 @@ def _parity_main(argv: list[str]) -> None:
         print(f"[INFO] warm start requested: {ws}")
 
     cfg = TrainConfig(env=env_cfg, agent=agent_cfg, gpu_ids=_parse_device(args))
-    _launch(args.task, cfg)
+    _launch(args.task, cfg, run_dir=args.run_dir)
 
 
 def _tyro_main() -> None:

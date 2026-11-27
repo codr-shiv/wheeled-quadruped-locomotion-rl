@@ -1,4 +1,10 @@
-"""Speed curriculum keyed on terrain difficulty."""
+"""CG band recalibration (D1, CP 9.1) and the legacy one-shot v2 curriculum terms.
+
+The doomsday curriculum lives in ``curriculum_machine.py``; from this file it uses only
+``cg_band_calibration`` / ``cg_band_step`` / ``BandCalibCfg`` (cg_implementation's rules, unchanged) and the
+band-table helpers the runner calls on save and resume (``band_table``, ``restore_band_table``).
+``speed_from_terrain_level`` and ``one_shot_*`` are v2 code kept only so older configs still import.
+"""
 
 from __future__ import annotations
 
@@ -50,6 +56,7 @@ def speed_from_terrain_level(
 # command curriculum, decided by gates on logged metrics, each with an        #
 # anti-stall timer, so one launch runs to the end without restarts.           #
 # =========================================================================== #
+import json  # noqa: E402
 import math  # noqa: E402
 import os  # noqa: E402
 from pathlib import Path  # noqa: E402
@@ -355,18 +362,119 @@ class BandCalibCfg:
     max_drop_2_m: float = 0.03
 
 
+BAND_CALIB_ATTR = "_xt_speed_band_calib"   # calibrator counters, rings, history: saved in every checkpoint
+BAND_TABLE_ATTR = "_xt_speed_band_table"   # the band table itself: saved in every checkpoint (CP 14)
+
+
+def band_file() -> Path | None:
+    """The run's own band file (CP 9.1: per run, never shared): $XTERRA_CG_BAND, else <run>/cg_band/current.json."""
+    p = os.environ.get("XTERRA_CG_BAND")
+    if p:
+        return Path(p)
+    rd = os.environ.get("XT_RUN_DIR")
+    return Path(rd) / "cg_band" / "current.json" if rd else None
+
+
+def band_table(env) -> dict | None:
+    """The env's current band table as plain lists (None before the band exists)."""
+    b = getattr(env, "_xt_cg_band", None)
+    if b is None:
+        return getattr(env, BAND_TABLE_ATTR, None)
+    return {"v": [float(x) for x in b.v], "h_lo": [float(x) for x in b.h_lo], "h_safe": [float(x) for x in b.h_safe],
+            "h_limit": [float(x) for x in b.h_limit], "version": int(getattr(env, "_xt_cg_band_version", 0))}
+
+
+def _write_band_file(table: dict, it: int | None = None) -> None:
+    p = band_file()
+    if p is None:
+        return
+    p.parent.mkdir(parents=True, exist_ok=True)
+    if it is not None:
+        (p.parent / f"table_{it}.json").write_text(json.dumps(table, indent=1))
+    tmp = p.with_suffix(".tmp")
+    tmp.write_text(json.dumps(table, indent=1))
+    tmp.replace(p)
+
+
+def restore_band_table(env, table: dict) -> None:
+    """Resume (CP 14): the checkpoint's band table goes into the env's band and over the run's current.json,
+    so file readers (cg_state.band, the actor's band poller) see the checkpoint's table, never a newer one
+    left by the abandoned iterations after the checkpoint."""
+    b = cgs.band(env)
+    b.set_table(table["v"], table["h_safe"], table["h_limit"], table.get("h_lo"))
+    env._xt_cg_band_version = int(table.get("version", 0))
+    setattr(env, BAND_TABLE_ATTR, dict(table))
+    try:
+        _write_band_file(dict(table))
+        p = band_file()
+        if p is not None:
+            env._xt_cg_band_src = (str(p), os.path.getmtime(p))
+    except OSError as e:
+        print(f"[band] current.json not rewritten on resume: {e}", flush=True)
+
+
 def _band_state(env, cfg: BandCalibCfg, nv: int) -> dict:
-    st = getattr(env, "_xt_band_calib", None)
+    st = getattr(env, BAND_CALIB_ATTR, None)
     nh = int(round((cfg.h_max - cfg.h_min) / cfg.h_step)) + 1
-    if st is None or st["ring"].shape[0] != env.num_envs:
-        st = {"steps": torch.zeros(nv, nh, device=env.device), "falls": torch.zeros(nv, nh, device=env.device),
-              "ring": torch.full((env.num_envs, cfg.window_steps), -1, dtype=torch.long, device=env.device),
-              "pos": 0, "step": -1, "last_iter": 0, "history": []}
-        env._xt_band_calib = st
+    dev = env.device
+    with torch.inference_mode(False):
+        if st is None or tuple(st["steps"].shape) != (nv, nh):
+            st = {"steps": torch.zeros(nv, nh, device=dev), "falls": torch.zeros(nv, nh, device=dev),
+                  "ring": torch.full((env.num_envs, cfg.window_steps), -1, dtype=torch.long, device=dev),
+                  "pos": 0, "step": -1, "last_iter": 0, "history": []}
+            setattr(env, BAND_CALIB_ATTR, st)
+        if st["ring"].shape != (env.num_envs, cfg.window_steps):   # --num_envs changed: only the ring restarts
+            st["ring"] = torch.full((env.num_envs, cfg.window_steps), -1, dtype=torch.long, device=dev)
+            st["pos"] = 0
+        for k in ("steps", "falls", "ring"):
+            if st[k].device != torch.device(dev):
+                st[k] = st[k].to(dev)
+        st["history"] = [h.cpu() if torch.is_tensor(h) else torch.tensor(h) for h in st["history"]]
     return st
 
 
+def _band_mode(env) -> str:
+    """D1 / CP 9.1: "off" in S1 (falls come from learning to stand), "on" in S2-S4, "frozen" in S5."""
+    from .xt_state import curr
+
+    stg = str(curr(env)["stage"])
+    if stg == "S1":
+        return "off"
+    return "frozen" if stg.startswith("S5") else "on"
+
+
+def cg_band_step(env, command_name: str = "twist", cfg: BandCalibCfg | None = None) -> None:
+    """Per-control-step evidence (once per step; called from the curriculum machine's step event, or from
+    the curriculum term when the step event is not wired)."""
+    cfg = cfg if isinstance(cfg, BandCalibCfg) else BandCalibCfg()
+    if _band_mode(env) != "on":
+        return
+    band = cgs.band(env)
+    v_grid = band.v
+    nv = v_grid.numel()
+    st = _band_state(env, cfg, nv)
+    nh = st["steps"].shape[1]
+    step = int(env.common_step_counter)
+    if st["step"] == step:
+        return
+    st["step"] = step
+    s = cgs.cg_state(env)
+    vx = s["v_b"][:, 0].abs()
+    vi = torch.clamp(torch.searchsorted(v_grid, vx.contiguous()), 0, nv - 1)
+    hi = torch.clamp(((s["h"] - cfg.h_min) / cfg.h_step).round().long(), 0, nh - 1)
+    cmd = env.command_manager.get_command(command_name)
+    moving = (cmd[:, :2].norm(dim=-1) > 0.3) & (env.episode_length_buf > 25)
+    cell = torch.where(moving, vi * nh + hi, torch.full_like(vi, -1))
+    st["ring"][:, st["pos"]] = cell
+    st["pos"] = (st["pos"] + 1) % cfg.window_steps
+    ok = cell >= 0
+    st["steps"].view(-1).index_add_(0, cell[ok], torch.ones(int(ok.sum()), device=env.device))
+
+
 def cg_band_calibration(env, env_ids, command_name: str = "twist", cfg: BandCalibCfg | None = None) -> dict:
+    """cg_implementation's band recalibration, rules unchanged (D1, RR 4.1), with the doomsday changes:
+    off in S1, frozen in S5, files in the run folder, state (counters, rings, history, table) saved in the
+    checkpoint through the ``_xt_speed`` prefix."""
     import json
 
     cfg = cfg if isinstance(cfg, BandCalibCfg) else BandCalibCfg()
@@ -374,54 +482,47 @@ def cg_band_calibration(env, env_ids, command_name: str = "twist", cfg: BandCali
     v_grid = band.v
     nv = v_grid.numel()
     st = _band_state(env, cfg, nv)
-    nh = st["steps"].shape[1]
     step = int(env.common_step_counter)
-    s = cgs.cg_state(env)
-    if st["step"] != step:  # once per control step
-        st["step"] = step
-        vx = s["v_b"][:, 0].abs()
-        vi = torch.clamp(torch.searchsorted(v_grid, vx.contiguous()), 0, nv - 1)
-        hi = torch.clamp(((s["h"] - cfg.h_min) / cfg.h_step).round().long(), 0, nh - 1)
-        cmd = env.command_manager.get_command(command_name)
-        moving = (cmd[:, :2].norm(dim=-1) > 0.3) & (env.episode_length_buf > 25)
-        cell = torch.where(moving, vi * nh + hi, torch.full_like(vi, -1))
-        st["ring"][:, st["pos"]] = cell
-        st["pos"] = (st["pos"] + 1) % cfg.window_steps
-        ok = cell >= 0
-        st["steps"].view(-1).index_add_(0, cell[ok], torch.ones(int(ok.sum()), device=env.device))
-    # falls among the envs resetting now (terminated = not a time-out)
-    if isinstance(env_ids, torch.Tensor) and env_ids.numel() > 0 and env.common_step_counter > 0:
-        fell = env_ids[env.termination_manager.terminated[env_ids]]
-        if fell.numel() > 0:
-            cells = st["ring"][fell].flatten()
-            cells = cells[cells >= 0]
-            if cells.numel() > 0:
-                st["falls"].view(-1).index_add_(0, cells, torch.ones(cells.numel(), device=env.device))
-            st["ring"][fell] = -1
-    out = {"version": float(getattr(env, "_xt_cg_band_version", 0))}
     it = step // max(1, cfg.steps_per_iter)
-    if it - st["last_iter"] >= cfg.every_iters:
-        st["last_iter"] = it
-        upd = _recalibrate(env, band, st, cfg)
-        if upd is not None:
-            path = os.environ.get("XTERRA_CG_BAND")
-            ver = int(getattr(env, "_xt_cg_band_version", 0)) + 1
-            table = {"v": [float(x) for x in band.v], "h_lo": upd[0], "h_safe": upd[1], "h_limit": upd[2],
-                     "version": ver, "iteration": it, "source": "training rollouts (cg_band_calibration)"}
-            band.set_table(table["v"], table["h_safe"], table["h_limit"], table["h_lo"])
-            env._xt_cg_band_version = ver
-            if path:
-                p = Path(path)
-                p.parent.mkdir(parents=True, exist_ok=True)
-                (p.parent / f"table_{it}.json").write_text(json.dumps(table, indent=1))
-                tmp = p.with_suffix(".tmp")
-                tmp.write_text(json.dumps(table, indent=1))
-                tmp.replace(p)
-                env._xt_cg_band_src = (path, os.path.getmtime(path))
-            print(f"[band] v{ver} at iteration {it}: h_safe {[round(x, 3) for x in table['h_safe']]} "
-                  f"h_lo {[round(x, 3) for x in table['h_lo']]}", flush=True)
-        st["steps"].zero_()
-        st["falls"].zero_()
+    mode = _band_mode(env)
+    if getattr(env, BAND_TABLE_ATTR, None) is None:
+        setattr(env, BAND_TABLE_ATTR, band_table(env))
+    out = {"version": float(getattr(env, "_xt_cg_band_version", 0)), "mode": {"off": 0.0, "on": 1.0, "frozen": 2.0}[mode]}
+    if mode == "off":
+        st["last_iter"] = it          # the first update comes every_iters after S2 starts
+    elif mode == "on":
+        if not getattr(env, "_xt_cm", {}) or not env._xt_cm.get("event_seen", False):
+            cg_band_step(env, command_name, cfg)
+        # falls among the envs resetting now (terminated = not a time-out)
+        if isinstance(env_ids, torch.Tensor) and env_ids.numel() > 0 and env.common_step_counter > 0:
+            fell = env_ids[env.termination_manager.terminated[env_ids]]
+            if fell.numel() > 0:
+                cells = st["ring"][fell].flatten()
+                cells = cells[cells >= 0]
+                if cells.numel() > 0:
+                    st["falls"].view(-1).index_add_(0, cells, torch.ones(cells.numel(), device=env.device))
+                st["ring"][fell] = -1
+        if it - st["last_iter"] >= cfg.every_iters:
+            st["last_iter"] = it
+            upd = _recalibrate(env, band, st, cfg)
+            if upd is not None:
+                ver = int(getattr(env, "_xt_cg_band_version", 0)) + 1
+                table = {"v": [float(x) for x in band.v], "h_lo": upd[0], "h_safe": upd[1], "h_limit": upd[2],
+                         "version": ver, "iteration": it, "source": "training rollouts (cg_band_calibration)"}
+                band.set_table(table["v"], table["h_safe"], table["h_limit"], table["h_lo"])
+                env._xt_cg_band_version = ver
+                setattr(env, BAND_TABLE_ATTR, dict(table))
+                try:
+                    _write_band_file(table, it)
+                    p = band_file()
+                    if p is not None:
+                        env._xt_cg_band_src = (str(p), os.path.getmtime(p))
+                except OSError as e:
+                    print(f"[band] table file not written: {e}", flush=True)
+                print(f"[band] v{ver} at iteration {it}: h_safe {[round(x, 3) for x in table['h_safe']]} "
+                      f"h_lo {[round(x, 3) for x in table['h_lo']]}", flush=True)
+            st["steps"].zero_()
+            st["falls"].zero_()
     lo, hs, hl = band(torch.tensor([2.0, 4.0, 6.0], device=env.device))
     out.update({"h_safe_2ms": hs[0], "h_safe_4ms": hs[1], "h_safe_6ms": hs[2], "h_limit_4ms": hl[1],
                 "h_lo_2ms": lo[0], "h_lo_6ms": lo[2], "evidence_steps": st["steps"].sum() / 1e6})
