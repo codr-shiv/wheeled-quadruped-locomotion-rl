@@ -82,3 +82,9 @@ Newest first. Each entry: iteration, what was seen (numbers), what was changed (
 - **rho promoted for the first time: 0.000 → 0.025 at iteration 1,837** (healthy streak 2). S1 can now progress.
 - MuJoCo at 1,800: top 3.18 m/s (0 kg), 3.14 (10 kg); falls 0; self-contact none; first checkpoint in `best_strict` and `best_no_kerbs`.
 - **Tooling fix (no training change):** the TensorBoard on :6006 was a leftover from the smoke test (scratchpad folder), so the real run's TensorBoard never started; and the goal-check charts in `scripts/tb_layout.py` still used v2 tag names (all "Matches (0)"). Sections 1-2 now use the `Goal/<key>` names `goal_watch.py` writes; TensorBoard restarted on `logs/doomsday`; the launcher now picks the next free port and says so instead of failing silently.
+
+### Check, iteration 1,961 (2026-11-27): no change
+- Alive, 12.7 s/it, S1. rho rising: 0.025 (1,837) → 0.050 → **0.075 (1,954)**, at the interlock's pace (2 healthy decisions + 3-decision pause per step). Standing drift 0.056 m/s, slow-band error 0.20 m/s, falls 0.3-0.4 %, forward top-band error 0.07-0.08 m/s. Action noise: legs 0.46, wheels 0.94 (cap 1.0).
+- MuJoCo (1,800): top 3.18 / 3.14 m/s (0 / 10 kg), falls 0, no self-contact.
+- Expected next: S1 reaches its 2,000-iteration limit with rho ≈ 0.1 < 0.5, so the run moves on to S2 and logs a flag (CP 10, by design); rho keeps rising in S2 (limit 0.8), and the robust-first lock holds c_x ≤ 2.0 until rho 0.5 or 60 decisions.
+- Watch: wheel noise near its 1.0 cap; the S1 → S2 transition (falls, c_x first promotions).
