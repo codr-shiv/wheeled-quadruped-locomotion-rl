@@ -835,3 +835,173 @@ class attitude_rate_excess_gated:
         gate = self._timer > 0.0
         env._xt_ride_gate = gate
         return attitude_rate_excess(env, deadband, asset_cfg) * gate.float()
+
+
+# --------------------------------------------------------------------------- #
+# Run C: smoothness, power, heave (DEPLOYABILITY_RESEARCH.md 11.16).
+# --------------------------------------------------------------------------- #
+# 16-d action layout (ActionManager): Pos_FL(hip, thigh, calf), Vel_FL(wheel), Pos_FR, Vel_FR, Pos_RL, Vel_RL,
+# Pos_RR, Vel_RR. Leg slots below; DHAV1W_ACTION_SCALE gives hip 0.125, thigh/calf 0.25. No-load speeds from
+# _LEG_VNL (named _LEG_ACT_* so the module-level _LEG_VNL dict used by soft_torque_limit is not shadowed).
+_LEG_ACT_IDX = (0, 1, 2, 4, 5, 6, 8, 9, 10, 12, 13, 14)
+_LEG_ACT_SCALE = (0.125, 0.25, 0.25) * 4
+_LEG_ACT_VNL = (_LEG_VNL["hip"], _LEG_VNL["thigh"], _LEG_VNL["calf"]) * 4
+
+
+def style_mask_value(vx_cmd: torch.Tensor, impact: torch.Tensor, vmax: float) -> torch.Tensor:
+    """1 where the organisers' style rules apply: |vx command| <= vmax (the wheels alone can do the speed;
+    deploy_audit.py's ``slow``) and no obstacle impact in progress. Run C2 (11.16b): run C's unmasked hinges
+    made the policy fold a blocked front leg slowly (C 500: 15/32 Terrain.py falls vs B 500's 2/32) and
+    give up the leg strokes that propel it above the wheel limit (10 kg top speed 5.12 -> 3.18 m/s at C 1000)."""
+    return ((vx_cmd.abs() <= vmax) & ~impact).float()
+
+
+def style_mask(env: "ManagerBasedRlEnv", vmax: float, command_name: str = "twist") -> torch.Tensor:
+    """See :func:`style_mask_value`. Impact = run-B ride gate (0.6 s after a wheel edge strike) or a stumble
+    window; both terms come earlier in the reward dict, so they hold this step's values."""
+    vx = env.command_manager.get_command(command_name)[:, 0]
+    imp = torch.zeros_like(vx, dtype=torch.bool)
+    g = getattr(env, "_xt_ride_gate", None)
+    if g is not None:
+        imp = imp | g
+    st = getattr(env, "_xt_stumble_active", None)
+    if st is not None:
+        imp = imp | st.any(dim=1)
+    return style_mask_value(vx, imp, vmax)
+
+
+def leg_target_rate_excess_value(action, prev_action, fresh, step_dt, frac: float = 0.5, power: float = 2.0):
+    """sum over leg slots of relu(|d target / dt| - frac * v_nl)^power, zero where ``fresh``."""
+    dev = action.device
+    idx = torch.as_tensor(_LEG_ACT_IDX, device=dev)
+    scale = torch.as_tensor(_LEG_ACT_SCALE, device=dev, dtype=action.dtype)
+    lim = frac * torch.as_tensor(_LEG_ACT_VNL, device=dev, dtype=action.dtype)
+    rate = (action[:, idx] - prev_action[:, idx]).abs() * scale / step_dt
+    ex = torch.clamp(rate - lim, min=0.0) ** power
+    return torch.where(fresh[:, None], torch.zeros_like(ex), ex).sum(dim=1)
+
+
+def leg_target_rate_excess(env: "ManagerBasedRlEnv", frac: float = 0.5, power: float = 2.0,
+                           style_vmax: float | None = None) -> torch.Tensor:
+    """Leg target-rate hinge at the P3O limit the audit checks (target rate <= frac x joint no-load speed).
+    Steady rolling (calf at 16-43 % of the limit) is untouched; the calf (half the hip/thigh speed) is what
+    exceeds it. Target change = action scale x action change; prev_action is zero right after a reset."""
+    am = env.action_manager
+    r = leg_target_rate_excess_value(am.action, am.prev_action, env.episode_length_buf <= 1,
+                                     env.step_dt, frac, power)
+    return r if style_vmax is None else r * style_mask(env, style_vmax)
+
+
+class leg_joint_acc_excess:
+    """sum over leg joints of relu(|q_dd| - frac * v_nl / dt)^2 with each joint's own v_nl (P3O 2309.15430,
+    the audit's 'smooth joints (acceleration)' check). Joint ids and limits are resolved by name."""
+
+    def __init__(self, cfg, env: "ManagerBasedRlEnv"):
+        asset = env.scene["robot"]
+        ids, names = asset.find_joints((".*_hip_joint", ".*_thigh_joint", ".*_calf_joint"))
+        self._ids = torch.as_tensor(ids, device=env.device)
+        vnl = [_LEG_VNL[next(k for k in _LEG_VNL if f"_{k}_" in n)] for n in names]
+        self._lim = cfg.params.get("frac", 0.5) * torch.as_tensor(vnl, device=env.device) / env.step_dt
+
+    def __call__(self, env, frac: float = 0.5, style_vmax: float | None = None):
+        qdd = env.scene["robot"].data.joint_acc[:, self._ids]
+        r = (torch.clamp(qdd.abs() - self._lim, min=0.0) ** 2).sum(dim=1)
+        return r if style_vmax is None else r * style_mask(env, style_vmax)
+
+
+def leg_positive_power(env: "ManagerBasedRlEnv", asset_cfg: SceneEntityCfg = _ROBOT,
+                       style_vmax: float | None = None) -> torch.Tensor:
+    """Positive mechanical leg power sum relu(q_dot * tau) in W (the energy the leg motors must supply).
+    Same fields as joint_power_abs; pass asset_cfg with the leg joints only (wheels excluded)."""
+    a = env.scene[asset_cfg.name]
+    p = a.data.joint_vel[:, asset_cfg.joint_ids] * a.data.qfrc_actuator[:, asset_cfg.joint_ids]
+    r = torch.clamp(p, min=0.0).sum(dim=1)
+    return r if style_vmax is None else r * style_mask(env, style_vmax)
+
+
+def heave_excess_value(h, prev_h, fresh, gate, dt: float, deadband: float, down_only: bool = False):
+    """relu(|dh/dt| - deadband)^2 * gate, zero where ``fresh``. ``down_only`` (run C2) charges only sinking
+    (dh/dt < 0): every C 500 fall began with a 5-8 cm drop in 0.2 s; rising is recovery or climbing."""
+    rate = torch.where(fresh, torch.zeros_like(h), (h - prev_h) / dt)
+    mag = torch.clamp(-rate, min=0.0) if down_only else rate.abs()
+    return torch.clamp(mag - deadband, min=0.0) ** 2 * gate.float()
+
+
+class heave_rate_excess_gated:
+    """Heave part of the ride term: relu(|d(h_above_terrain)/dt| - deadband)^2 while the run-B ride gate
+    (env._xt_ride_gate, 0.6 s after a wheel edge strike) is open. Height is measured ABOVE THE TERRAIN under the
+    robot (mean of the terrain ray-cast hits, as base_height_deadband does), so climbing onto a box is free;
+    only the bobbing of the body relative to the ground is penalised. Must come AFTER ride_attitude_rate in
+    the reward dict (it reads that term's gate for this step)."""
+
+    def __init__(self, cfg, env: "ManagerBasedRlEnv"):
+        self._prev = torch.zeros(env.num_envs, device=env.device)
+        self._dt = env.step_dt
+
+    def __call__(self, env, sensor_name: str = "terrain_scan", deadband: float = 0.15,
+                 asset_cfg: SceneEntityCfg = _ROBOT, down_only: bool = False):
+        z = env.scene[asset_cfg.name].data.root_link_pos_w[:, 2]
+        hits = env.scene[sensor_name].data.hit_pos_w[..., 2]
+        h = z - torch.nan_to_num(hits, nan=0.0).mean(dim=-1)
+        gate = getattr(env, "_xt_ride_gate", None)
+        if gate is None:
+            gate = torch.zeros_like(h, dtype=torch.bool)
+        out = heave_excess_value(h, self._prev, env.episode_length_buf <= 1, gate, self._dt, deadband, down_only)
+        self._prev = h.clone()
+        return out
+
+
+# --------------------------------------------------------------------------- #
+# Run G: the deployed IMU slow-down governor inside training (DEPLOYABILITY_RESEARCH.md 11.17).
+# --------------------------------------------------------------------------- #
+def governor_step(since: torch.Tensor, cap: torch.Tensor, haz: torch.Tensor, dt: float, v_safe: float,
+                  hold_s: float, rate: float) -> tuple[torch.Tensor, torch.Tensor]:
+    """One tick of ``scripts/export_deploy.py::GovernedPolicy``: a hazard resets the timer; while the timer is
+    under ``hold_s`` the forward cap is ``v_safe``, after that it rises by ``rate * dt`` per tick."""
+    since = torch.where(haz, torch.zeros_like(since), since + dt)
+    cap = torch.where(since < hold_s, torch.full_like(cap, v_safe), (cap + rate * dt).clamp_max(1e6))
+    return since, cap
+
+
+class governed_commands:
+    """Actor command observation with the deployed slow-down governor applied (run G).
+
+    The exported policy caps vx at ``v_safe`` whenever its observed |roll rate| or |pitch rate| exceeds
+    ``thr`` (held ``hold_s``, released at ``rate`` m/s^2). In training the actor never saw that capped command,
+    and nothing in the reward charged it for a trip: measured on B 500 in Terrain.py, the governor caps the
+    command 41-45 % of the time at full throttle (7-8 trips/min). Here the actor sees the capped command (each
+    history frame holds the cap of its step, as deployed) while every reward and the critic keep the driver's
+    command, so each trip costs the lost tracking reward and the policy is pushed to keep the body below
+    ``thr`` and to reaccelerate. The trigger reads the same IMU sensor as the actor's base_ang_vel with the same
+    U(-noise, noise) noise. State advances once per env step (guarded by ``common_step_counter``)."""
+
+    def __init__(self, cfg, env: "ManagerBasedRlEnv"):
+        n = env.num_envs
+        self._since = torch.full((n,), 1e6, device=env.device)
+        self._cap = torch.full((n,), 1e6, device=env.device)
+        self._last = -1
+        self._dt = env.step_dt
+
+    def reset(self, env_ids=None):
+        if env_ids is None:
+            env_ids = slice(None)
+        self._since[env_ids] = 1e6
+        self._cap[env_ids] = 1e6
+
+    def __call__(self, env, command_name: str = "twist", v_safe: float = 3.0, hold_s: float = 0.6,
+                 rate: float = 1.5, thr: float = 1.5, noise: float = 0.2, sensor_name: str = "robot/imu_ang_vel"):
+        from mjlab.envs import mdp as _mdp
+        cmd = env.command_manager.get_command(command_name).clone()
+        step = int(env.common_step_counter)
+        if step != self._last:
+            self._last = step
+            w = _mdp.builtin_sensor(env, sensor_name)[:, :2]
+            if noise > 0:
+                w = w + (torch.rand_like(w) * 2.0 - 1.0) * noise
+            haz = (w.abs() > thr).any(dim=1)
+            self._since, self._cap = governor_step(self._since, self._cap, haz, self._dt, v_safe, hold_s, rate)
+            env._xt_gov_capped = self._cap < 1e5
+            log = env.extras.setdefault("log", {})
+            log["Metrics/governor_capped_frac"] = float((self._cap < 1e5).float().mean())
+        cmd[:, 0] = torch.minimum(cmd[:, 0], self._cap)
+        return cmd

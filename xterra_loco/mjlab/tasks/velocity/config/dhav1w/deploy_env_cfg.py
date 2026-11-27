@@ -574,3 +574,107 @@ def dhav1w_deploy_ride_env_cfg(play: bool = False) -> ManagerBasedRlEnvCfg:
                 "force_min": 30.0, "tilt_deg": 45.0})
     assert list(cfg.rewards)[0] == "stumble_reflex", "the ride gate reads this step's stumble windows"
     return cfg
+
+
+# --------------------------------------------------------------------------- #
+# Run C: smoothness, low power, steady CG height (DEPLOYABILITY_RESEARCH.md 11.16).
+# --------------------------------------------------------------------------- #
+_env = __import__("os").environ
+# Calibrated in training mode (30 iterations warm-started from B 500, all four at -1; mean of iterations 20-29):
+# forward reward F = track_lin_vel_x_exp + progress = 1.198; raw sums 572 / 38083 / 71.5 / 0.00153; weight =
+# -share x F / raw with shares 0.05 / 0.02 / 0.04 / 0.04 (RUN_C_D_INSTRUCTIONS.md 1.4). Env vars override.
+SMOOTH_RATE_WEIGHT = float(_env.get("XT_SMOOTH_RATE_W", "-1.05e-4"))
+SMOOTH_ACC_WEIGHT = float(_env.get("XT_SMOOTH_ACC_W", "-6.3e-7"))
+LEG_POWER_WEIGHT = float(_env.get("XT_LEG_POWER_W", "-6.7e-4"))
+HEAVE_WEIGHT = float(_env.get("XT_HEAVE_W", "-31.3"))
+HEAVE_DEADBAND = 0.15   # m/s: steady-driving bobbing is ~0.5 cm at ~3 Hz (~0.1 m/s)
+
+
+def dhav1w_deploy_smooth_env_cfg(play: bool = False) -> ManagerBasedRlEnvCfg:
+    """``xTerra-Mjlab-Velocity-Dhav1w-Deploy-Smooth`` (run C): run B plus joint-specific target-rate and
+    acceleration hinges at the P3O limits, a positive leg-power penalty and heave damping in the impact window."""
+    cfg = dhav1w_deploy_ride_env_cfg(play=play)
+    legs = SceneEntityCfg("robot", joint_names=LEG_JOINT_NAMES)
+    R = cfg.rewards
+    R["smooth_target_rate"] = RewardTermCfg(func=dt.leg_target_rate_excess, weight=SMOOTH_RATE_WEIGHT,
+                                            params={"frac": 0.5, "power": 2.0})
+    R["smooth_joint_acc"] = RewardTermCfg(func=dt.leg_joint_acc_excess, weight=SMOOTH_ACC_WEIGHT,
+                                          params={"frac": 0.5})
+    R["leg_power_pos"] = RewardTermCfg(func=dt.leg_positive_power, weight=LEG_POWER_WEIGHT,
+                                       params={"asset_cfg": legs})
+    R["ride_heave"] = RewardTermCfg(func=dt.heave_rate_excess_gated, weight=HEAVE_WEIGHT,
+                                    params={"sensor_name": "terrain_scan", "deadband": HEAVE_DEADBAND})
+    names = list(R)
+    assert names[0] == "stumble_reflex" and names.index("ride_heave") > names.index("ride_attitude_rate")
+    return cfg
+
+
+# --------------------------------------------------------------------------- #
+# Run C2: run C's style terms only where the style rules apply (DEPLOYABILITY_RESEARCH.md 11.16b).
+# --------------------------------------------------------------------------- #
+def dhav1w_deploy_smooth2_env_cfg(play: bool = False) -> ManagerBasedRlEnvCfg:
+    """``xTerra-Mjlab-Velocity-Dhav1w-Deploy-Smooth2`` (run C2): run C with
+    * target-rate, joint-acceleration and positive-power penalties applied only where the organisers' style
+      rules apply: |vx cmd| <= WHEEL_ROLL_LIMIT (deploy_audit.py checks smoothness only when the wheels alone can
+      do the speed; above it heavy leg use is accepted if it reaches the command) and outside obstacle impacts
+      (0.6 s ride gate or stumble window), where a blocked leg must move fast;
+    * heave charged only when sinking.
+    Measured on run C (headless Terrain.py, 8 seeds x 4 schedules): C 500 15/32 falls vs B 500 2/32, all front
+    trips at 1.4-3.5 m/s that start with a 5-8 cm body drop; C 1000 10 kg top speed 3.18 vs 5.12 m/s.
+    Weights unchanged from run C, so the pressure inside the style regime is the same."""
+    cfg = dhav1w_deploy_smooth_env_cfg(play=play)
+    R = cfg.rewards
+    for k in ("smooth_target_rate", "smooth_joint_acc", "leg_power_pos"):
+        R[k].params["style_vmax"] = WHEEL_ROLL_LIMIT
+    R["ride_heave"].params["down_only"] = True
+    return cfg
+
+
+# --------------------------------------------------------------------------- #
+# Run G: run B with the deployed slow-down governor in the loop (DEPLOYABILITY_RESEARCH.md 11.17).
+# --------------------------------------------------------------------------- #
+# v_safe, hold_s, release m/s^2, gyro threshold rad/s. Hold 0.6 = the candidate chosen in the 24-seed governor
+# re-tune of B 500 (candidates/b500_gov_hold06: falls 2/72 vs 7/72 with hold 1.0, audit unchanged).
+GOV_PARAMS = tuple(float(v) for v in _env.get("XT_GOV", "3.0,0.6,1.5,1.5").split(","))
+
+
+def dhav1w_deploy_gov_env_cfg(play: bool = False) -> ManagerBasedRlEnvCfg:
+    """``xTerra-Mjlab-Velocity-Dhav1w-Deploy-Gov`` (run G): run B (``dhav1w_deploy_ride_env_cfg``) with the
+    actor's command observation passed through the deployed IMU governor (``dt.governed_commands``). Rewards
+    and the critic keep the driver's command. Nothing else changes: no reward, weight, terrain or posture edit."""
+    cfg = dhav1w_deploy_ride_env_cfg(play=play)
+    vs, hs, rt, th = GOV_PARAMS
+    old = cfg.observations["actor"].terms["command"]
+    cfg.observations["actor"].terms["command"] = dataclasses.replace(
+        old, func=dt.governed_commands,
+        params={"command_name": "twist", "v_safe": vs, "hold_s": hs, "rate": rt, "thr": th, "noise": 0.2})
+    return cfg
+
+
+# --------------------------------------------------------------------------- #
+# Run S: speed above 5.5 m/s on run B's env (DEPLOYABILITY_RESEARCH.md 11.18).
+# --------------------------------------------------------------------------- #
+SPEED5_CMD_MAX_X = 7.0   # curriculum ceiling, above the 6.5 m/s goal so it is never the binding limit
+SPEED5_FLOOR_X = 5.5     # = run B's fixed cap and the deployed clamp: demotion can never go below B
+
+
+def dhav1w_deploy_speed5_env_cfg(play: bool = False) -> ManagerBasedRlEnvCfg:
+    """``xTerra-Mjlab-Velocity-Dhav1w-Deploy-Speed5`` (run S): run B's env (``dhav1w_deploy_ride_env_cfg``)
+    with ONE change: the forward cap is no longer pinned at 5.5 m/s. It starts at 5.5 and moves by 0.25 m/s
+    under the Speed4 hysteresis rule (promote when the mean pooled top-band error of the last 3 check windows
+    is < 0.20, demote when > 0.30, hold between), floor 5.5, ceiling 7.0.
+
+    Measured before the run (B 500): at 5.5 m/s the calf is at 0.89-0.92 of its no-load speed and torque-
+    saturated 16-29 % of the time while the thigh sits at 0.39-0.45 and is never saturated; B's training never
+    commanded above 5.5. In this env B tracks the 5.5 cap with top-band error 0.149 and an untrained 6.0 with
+    0.208, on box and flat tiles alike, so the rule starts promoting and stops where tracking fails.
+    Rewards, weights, terrain, DR, lanes, the lateral-acceleration envelope and PPO settings are run B's."""
+    cfg = dhav1w_deploy_ride_env_cfg(play=play)
+    cl = cfg.curriculum.get("command_levels")
+    if cl is not None:
+        mx = dict(cl.params["maxima"])
+        mx["lin_vel_x"] = (mx["lin_vel_x"][0], SPEED5_CMD_MAX_X)
+        cl.params["maxima"] = mx
+        cl.params.update({"x_band_demote_err": BAND_DEMOTE_ERR, "x_band_min_windows": BAND_MIN_WINDOWS,
+                          "x_band_floor": SPEED5_FLOOR_X})
+    return cfg
