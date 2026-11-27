@@ -24,6 +24,7 @@
 #   NUM_ENVS        4096        DEVICE      cuda:0         TARGET   20000 (iteration ceiling; S5c ends the run)
 #   ROOT            logs/doomsday              RUN_NAME   doomsday     TASK   xTerra-Mjlab-Velocity-HighSpeed-Dhav1w-Doomsday
 #   NUMBA_LIB       /home/robotics/numba_lib (added to PYTHONPATH if present; XT_NUMBA=1 if numba imports)
+#   BEST_ROOT       best-model folders, outside logs/ (CP 12.2; default <repo>/best_models)
 #   GOAL=0          do not start the MuJoCo goal watcher (scripts/goal_watch.py watch <run>, CPU only)
 #   TB=1            start TensorBoard on TB_PORT (6006) with the custom-scalars layout
 #   AUTO_RESTART    crash restarts (3)        FOREGROUND=1  supervise in this terminal
@@ -259,6 +260,7 @@ if [[ "${GOAL:-1}" != 0 ]]; then
   if [[ -f "$REPO/scripts/goal_watch.py" ]]; then
     if ! pgrep -f "goal_watch.py watch $RUN_DIR" >/dev/null; then
       nohup setsid env CUDA_VISIBLE_DEVICES= OMP_NUM_THREADS=1 "$PY" scripts/goal_watch.py watch "$RUN_DIR" \
+        --best-root "${BEST_ROOT:-$REPO/best_models}" --workers "${GOAL_WORKERS:-12}" \
         >>"$RUN_DIR/goal_watch.log" 2>&1 &
       echo "[doomsday] MuJoCo goal watcher pid $! (CPU), log $RUN_DIR/goal_watch.log"
     else

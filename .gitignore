@@ -22,3 +22,6 @@ xterra_loco/mjlab/assets/dhav1w/xmls/scene_**
 
 # NOTE: submission/ is intentionally NOT ignored — your final.pt, deploy.yaml,
 # agent.yaml and MODEL_CARD.md must be committed. See README section 1.
+
+# best checkpoints picked by the MuJoCo goal watcher (CP 12.2), kept outside logs/
+best_models/

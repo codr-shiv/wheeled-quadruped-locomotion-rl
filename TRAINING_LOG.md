@@ -50,7 +50,12 @@ The v2 code from `cg_implementation` was ported as the base and rebuilt to the d
 
 ## 2. Launch
 
-_(filled in at launch)_
+- **2026-11-27 ~06:15 IST**, from scratch, commit `bc628b8` + launcher tweak below, on the workstation (A4000-class 16 GB).
+- Command: `TB=1 scripts/train_doomsday.sh` → `logs/doomsday/doomsday/` (4,096 robots, cuda:0, target 20,000 iterations; S5c ends the run earlier). Goal watcher on the CPU (12 workers) every 200 iterations; TensorBoard on :6006.
+- Restart any time with the same command: it resumes the newest checkpoint with the full curriculum state.
+- Launcher tweak before launch: the goal watcher gets `--best-root <repo>/best_models` so the best models live outside `logs/` (CP 12.2); `best_models/` is git-ignored.
+
+**Check schedule.** Every ~2 hours: falls, stage and dials, top-band error, per-lane speeds, action noise per group, predictor gates, reward budget, flight/diagonal share, goal-watch results. A change is made only when a problem holds across two checks.
 
 ---
 
