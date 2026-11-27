@@ -150,6 +150,7 @@ Any architecture change (widths, activation, obs layout, history length) must be
 
 - **Wheel rolling ceiling: about 3.44 m/s** (40 rad/s × 0.086 m). Beyond it only leg strokes add speed. 45 rad/s (3.87 m/s) is the no-load intercept and is not reachable.
 - **Wheel torque falls linearly with speed** (BLDC model). Little torque is left near the top of the range.
+- **Leg torque follows xTerra's measured o40 curve** (dyno, 2026-11-24; `xterra_loco/mjlab/assets/dhav1w/measured_curve.py`): hip/thigh `|tau| <= min(38.71, 53.34 - 0.9759 w - 0.04997 w^2)`, flat to 9.9 rad/s, zero at 24.3 rad/s; calf ×2 torque at ½ speed (77.42 N·m, zero at 12.15 rad/s). Braking uses the same curve (no braking data yet). `scripts/_actuator.py` applies it in every sim2sim tool, also to old checkpoints whose deploy.yaml still carries the linear 40 N·m / 19.03 rad/s descriptor; `--actuator-model dcmotor` reproduces the old law.
 - **Default stance gives base height 0.44049 m:**
 
   | Joint | Front | Rear |

@@ -598,6 +598,10 @@ def main() -> None:
     ap.add_argument("--seed", type=int, default=42, help="RNG seed.")
     ap.add_argument("--cog", action=argparse.BooleanOptionalAction, default=True,
                     help="Live centre-of-gravity marker + height-vs-time graph (default on).")
+    ap.add_argument("--rc", nargs="?", const="/dev/ttyUSB0", default=None, metavar="PORT",
+                    help="Drive with the FlySky CT6B via the ESP32 (default port /dev/ttyUSB0). "
+                         "Calibrate first: python scripts/rc_calibrate.py")
+    ap.add_argument("--rc-cal", default=None, help="RC calibration file (default ~/.config/xterra/rc_calibration.json).")
     args = ap.parse_args()
 
     gamma = float(np.clip(args.gamma, 0.0, 1.0))
@@ -726,6 +730,15 @@ def main() -> None:
     cmd_vel = np.array([0.0, 0.0, 0.0], dtype=np.float32)
     cmd_pose = bundle.default_pose_cmd.copy()
     heading_hold = drv.HeadingHold.from_deploy_cfg(bundle.deploy_cfg, stiffness=2.0)
+
+    rc_in, rc_state = None, None
+    if args.rc:
+        import _rc_input  # noqa: PLC0415  (optional: needs pyserial and a calibration file)
+
+        rc_in = _rc_input.RCInput(args.rc, args.rc_cal or _rc_input.DEFAULT_CAL)   # limits: _rc_input.LIMITS
+        print(f"[RC] FlySky on {args.rc}: limits vx {rc_in.limits['vx']} vy {rc_in.limits['vy']} wz {rc_in.limits['wz']}")
+        print("[RC] RIGHT stick up/down = vx, RIGHT stick left/right = vy, LEFT stick left/right = wz;"
+              " let go = stop. Keyboard speed keys are overridden while --rc is on.")
 
     key_q: queue.SimpleQueue[str] = queue.SimpleQueue()
 
@@ -941,6 +954,12 @@ def main() -> None:
                     _handle_key(key_q.get_nowait())
                 for tk in term_keys.poll_keys():
                     _handle_key(tk)
+                if rc_in is not None:
+                    rc_cmd = rc_in.command()
+                    cmd_vel[:] = (rc_cmd.vx, rc_cmd.vy, rc_cmd.wz)
+                    if rc_cmd.reason != rc_state:
+                        rc_state = rc_cmd.reason
+                        print(f"[RC] {rc_state}")
 
                 last_sim_time = data.time
 
@@ -1259,6 +1278,8 @@ def main() -> None:
         except KeyboardInterrupt:
             pass
         finally:
+            if rc_in is not None:
+                rc_in.close()
             viewer.close()
 
 
