@@ -359,6 +359,39 @@ Run: `OMP_NUM_THREADS=1 /home/robotics/miniconda3/envs/dhav/bin/python -m pytest
 
 ---
 
+### 14.1 Monitoring the run (for the agent or person watching it)
+
+**Where to look.** Run folder `logs/doomsday/doomsday/`: `launcher.log` (starts, resumes, exits), the newest `train_*.log` (one `[decision]` line every ~15 iterations, PPO block every iteration), `goal_watch.log` and `_goal/latest.json` (MuJoCo checks every 200 iterations), TensorBoard on :6006 (Custom Scalars tab). Record every check in `TRAINING_LOG.md` section 3, even "no change".
+
+**Quick status (copy-paste):**
+```bash
+cd logs/doomsday/doomsday; L=$(ls -t train_*.log | head -1)
+pgrep -af "mjlab/train.py" | grep -v pgrep            # alive?
+grep "Learning iteration" $L | tail -1; grep "Iteration time" $L | tail -1
+grep "\[decision\]" $L | tail -3                       # stage, c_x err, c_y, c_obs, rho, row, falls, blocked
+grep -E "standing/drift|slow/err|standing/pose_err|interlock/rho_streak|std_legs|std_wheels" $L | tail -6
+grep "\[goal\]" goal_watch.log | tail -2               # MuJoCo top speed, falls, self-contact
+```
+
+**What healthy looks like, and what to do when it isn't:**
+
+| Signal | Healthy | If not |
+| --- | --- | --- |
+| Process | one `scripts/mjlab/train.py` | relaunch the same launcher command: it resumes |
+| Iteration time | 11-13 s (4,096 robots) | check GPU throttling (README 8) |
+| **Standing drift** (`xt_mon/standing/drift`) | **≤ 0.15 m/s** | **known failure (fixed in `5c11bd0`):** a forward creep at zero command. If it comes back above 0.3 m/s over two checks, check in MuJoCo (`eval_policy_dhav1w.py --vx 0.0 0.3`); look for a term whose gate depends on the robot's own speed |
+| Slow-band error (`xt_mon/slow/err`) | ≤ 0.25 m/s | same as above; usually the same creep |
+| rho (`[decision]` line) | rises in S1 to 0.5 (+0.025 per 2 healthy decisions) | read `interlock/rho_streak` and which health test fails: falls ≤ 8 %, slow band, standing drift, zone 4 < 1 % |
+| Stage | S1 exits by about 2,000 iterations | at the time limit the run moves on and the log flags it; S1 stops the run only if the predictor gates failed |
+| Falls | < 8 % (S1-S4), never rising over two checks | look at which tile group and lane (`xt_mon/falls/*`) |
+| Forward top-band error | ≤ 14 % of target to promote | a cap stuck at hold for 80+ decisions is the S4 end condition, not a bug |
+| Action noise `Policy/std_legs`, `std_wheels` | flat or falling; caps 2.0 / 1.0 | a 15 % rise over 300 iterations pauses promotions automatically (CP 11) |
+| Predictor (`P2/*`, `p2_blend`) | blend 1.0 after the gates pass | `P2GatesNotMet` stops the run (exit 3): diagnose, don't force |
+| Per-lane speed (`xt_mon/lane_v/*`) | full-stick and dash rise with the cap | a 30 % drop over 300 iterations flags the run (v2's collapse alarm) |
+| MuJoCo (`[goal]`) | top speed rising, falls 0, self-contact False | the ceiling follows top speed + 0.3; kerbs and drift gate stage exits |
+
+**Changing anything.** One small change at a time, only when a problem holds across two checks; write it in `TRAINING_LOG.md` (iteration, evidence, file old → new, why, what to watch); add a test that fails without it; commit and push to `doomsday`; stop the run (supervisor first, then `train.py`), relaunch the launcher (it resumes), and check two decision windows later. Revert a change that makes falls, top-band error, MuJoCo speed or stage progress worse over two checks.
+
 ## 15. Rules for agents taking a work package
 
 - Read the CP and RR sections the package names, and this package, before writing code.

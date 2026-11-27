@@ -68,3 +68,11 @@ Newest first. Each entry: iteration, what was seen (numbers), what was changed (
 - **Problem: rho stuck at 0.000 for 116 decisions**, so S1 cannot exit (needs rho 0.5). Cause: every decision fails the CP 6.3 healthy test on standing drift **0.66 m/s** (limit 0.15) and slow-band error **0.40 m/s** (limit 0.25); standing pose error 0.375 rad.
 - **Confirmed in MuJoCo** (model_1600 exported with the wrapper): command 0 → 0.52 m/s forward; 0.3 → 0.67; 0.5 → 0.77; 1.0 → 1.13. A forward creep of about 0.5 m/s at low commands. Real behaviour, not a statistic bug.
 - No change made yet: needs a diagnosis of why standing still is not paid more than creeping (low_speed_linear and track_lin_vel_x both favour standing on paper). The user is moving the run to another PC; flagged before relaunch.
+
+### Change 1, at iteration 1,700 (2026-11-27): standing gate decided by the command
+- **Evidence:** standing drift 0.66 m/s and slow-band error 0.40 m/s on every decision, rho 0.000 for 116 decisions; MuJoCo at command 0 drives 0.52 m/s forward.
+- **Cause:** `gates.py` standing = [cmd < 0.1] & [|v| < 0.2]; `stance_hold` (about −16/s with the pose 0.375 rad off) applied only while standing, so creeping above 0.2 m/s escaped it for a loss of ~6/s tracking pay.
+- **Change:** `mdp/gates.py` standing = [cmd < 0.1] & not inside the stop profile & not turning (was: & [|v_xy| < 0.2]); `reward_weights.py` `still_speed` removed; RR 3.2 updated (v2.5 note). Test `test_creeping_at_zero_command` fails on the old gate, passes on the new. Commit `5c11bd0`.
+- **Resumed** from `model_1700.pt` with the full curriculum state.
+- **Watch:** standing drift → ≤ 0.15 m/s, slow-band error → ≤ 0.25, rho starts rising, S1 exits; falls and forward top-band error must not get worse.
+
