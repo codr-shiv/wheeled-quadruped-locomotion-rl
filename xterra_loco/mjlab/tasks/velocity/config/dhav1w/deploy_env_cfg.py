@@ -57,7 +57,7 @@ from mjlab.sensor import ContactMatch, ContactSensorCfg
 from mjlab.tasks.velocity import mdp as mjlab_mdp
 from mjlab.terrains import BoxFlatTerrainCfg, BoxRandomSpreadTerrainCfg, HfRandomUniformTerrainCfg, TerrainGeneratorCfg
 
-from xterra_loco.mjlab.assets.dhav1w.dhav1w_constants import FULL_COLLISION
+from xterra_loco.mjlab.assets.dhav1w.dhav1w_constants import STANCE_HEIGHT, WHEEL_ROLL_LIMIT
 from xterra_loco.mjlab.tasks.velocity.mdp import deploy_terms as dt
 from xterra_loco.mjlab.tasks.velocity.mdp import domain_randomization as xdr
 from xterra_loco.mjlab.tasks.velocity.mdp import go2_parity_rewards as gpr
@@ -72,8 +72,8 @@ from xterra_loco.mjlab.tasks.velocity.mdp.commands import (
 from .env_cfgs import LEG_JOINT_NAMES, PAYLOAD_ZERO_FRAC, POS_ACTION_TERMS, WHEEL_JOINT_NAMES
 from .phase1_env_cfg import dhav1w_phase1_env_cfg
 
-STANCE_HEIGHT_M = 0.44049  # README section 5 / INIT_STATE
-WHEEL_ROLL_LIMIT = 3.44    # README section 5: 40 rad/s x 0.086 m
+STANCE_HEIGHT_M = STANCE_HEIGHT   # dhav1w_constants (INIT_STATE stance, all wheels grounded)
+# WHEEL_ROLL_LIMIT (dhav1w_constants) = WHEEL_MAX_SPEED x DHAV1W_WHEEL_RADIUS = 3.44 m/s
 
 # Payload: trunk 7.312 kg; mass multiple e^(2 alpha). -1 kg -> -0.0735, +12 kg -> 0.4856.
 PAYLOAD_ALPHA = (-0.0735, 0.4856)
@@ -164,10 +164,7 @@ def _rewards() -> dict[str, RewardTermCfg]:
 def dhav1w_deploy_env_cfg(play: bool = False) -> ManagerBasedRlEnvCfg:
     cfg = dhav1w_phase1_env_cfg(play=play)
 
-    # ---- self-collision physics as in the evaluation MJCF ----
-    robot = cfg.scene.entities["robot"]
-    robot.collisions = tuple(dataclasses.replace(c, conaffinity=1) if c == FULL_COLLISION else c
-                             for c in robot.collisions)
+    # ---- self-collision physics as in the evaluation MJCF: dhav1w_constants.FULL_COLLISION has conaffinity 1 ----
     cfg.scene.sensors = (cfg.scene.sensors or ()) + (
         ContactSensorCfg(
             name="self_contact",
@@ -307,8 +304,6 @@ def dhav1w_deploy_step_env_cfg(play: bool = False) -> ManagerBasedRlEnvCfg:
 # --------------------------------------------------------------------------- #
 # Obstacle stage (DEPLOYABILITY_RESEARCH.md section 10).
 # --------------------------------------------------------------------------- #
-EVAL_WHEEL_SOLIMP = (0.9, 0.95, 0.001)
-
 _OBSTACLE_TERRAIN = TerrainGeneratorCfg(
     seed=42,
     size=(8.0, 8.0),
@@ -340,13 +335,8 @@ def dhav1w_deploy_obstacle_env_cfg(play: bool = False) -> ManagerBasedRlEnvCfg:
     * stepping reward made positive-only (Stage 2 finding: the legged_gym form was net negative).
     """
     cfg = dhav1w_deploy_step_env_cfg(play=play)
-    # Wheel contact stiffness as in the organisers' evaluation MJCF (dhav1w.xml, scene_flat.xml:
-    # wheel solimp 0.9 0.95 0.001) instead of the starter's training value (0.9 0.95 0.023), so
-    # obstacle impacts are as hard in training as in evaluation (user decision 2026-11-24).
-    robot = cfg.scene.entities["robot"]
-    robot.collisions = tuple(
-        dataclasses.replace(c, solimp={**(c.solimp or {}), r"^[FR][LR]_wheel_collision$": EVAL_WHEEL_SOLIMP})
-        if isinstance(c.solimp, dict) else c for c in robot.collisions)
+    # Wheel contact stiffness as in the evaluation MJCF (solimp width 0.001) now comes from
+    # dhav1w_constants.FULL_COLLISION (WHEEL_SOLIMP), so no per-task override is needed.
     gen = copy.deepcopy(_OBSTACLE_TERRAIN)
     if play:
         gen.num_rows, gen.border_width = 5, 10.0
@@ -680,245 +670,5 @@ def dhav1w_deploy_speed5_env_cfg(play: bool = False) -> ManagerBasedRlEnvCfg:
     return cfg
 
 
-# --------------------------------------------------------------------------- #
-# Stage 1 of section 12: fit the official XTerra leg curve (Akkaya et al. 2019 ADR on the blend factor).
-# --------------------------------------------------------------------------- #
-# Algorithm 1 settings: Table 15 of arXiv 1910.07113 (p_b 0.5, m 240); Delta 0.1 on alpha in [0, 1] (the approved
-# plan); t_lo / t_hi / track_min are success-rate bounds calibrated on B 500 at the nominal plant (section 12).
-HW_ADR_DIMS = {"xt_alpha": {"nominal": 0.0, "lim_lo": 0.0, "lim_hi": 1.0, "delta": 0.1}}
-HW_ADR = {
-    "p_b": float(_env.get("XT_ADR_PB", "0.5")),
-    "m": int(_env.get("XT_ADR_M", "240")),
-    # Phase 0 calibration (2026-11-28, outputs/runc/sanity/sto_a*.json): B 500 with SAMPLED actions (as in training
-    # rollouts and ADR evaluation), 1024 envs x 60 s in this env. Tracking minima = the 5th percentile of surviving
-    # episodes; with them B 500 succeeds in 0.854 of episodes at alpha 0 and 0.853 at alpha 1.
-    # t_hi = 0.95 x 0.854, t_lo = 0.80 x 0.854 (approved plan).
-    "t_lo": float(_env.get("XT_ADR_TLO", "0.68")),
-    "t_hi": float(_env.get("XT_ADR_THI", "0.81")),
-    "track_min": {"x": 0.24, "y": 0.81, "z": 0.66},
-}
-
-
-def dhav1w_deploy_hwcurve_env_cfg(play: bool = False) -> ManagerBasedRlEnvCfg:
-    """``xTerra-Mjlab-Velocity-Dhav1w-Deploy-HwCurve`` (section 12, stage 1): run B's env
-    (``dhav1w_deploy_ride_env_cfg``) on the official XTerra leg curve.
-
-    * Leg actuators -> ``XtCurveDcMotorActuatorCfg`` (same gains, effort, DC parameters, armature and delays;
-      motoring side blended onto the official curve by a per-robot alpha; braking side and wheels unchanged).
-    * ADR (Akkaya et al. 2019, ``mdp/adr.py``) on alpha: the range starts at the point 0 (the curve B 500 was
-      trained on) and only phi^H widens, by 0.1, when boundary robots succeed; at phi^H = 1 every robot drives the
-      official curve.
-    * ``soft_torque_limit`` measures available torque on the plant's own curve (``law="plant"``).
-    Rewards, weights, terrain, DR, lanes, the 5.5 m/s cap and PPO settings are run B's.
-    Play mode: alpha = XT_HW_ALPHA (default 1.0), no ADR."""
-    from xterra_loco.mjlab.assets.dhav1w import dhav1w_constants as C
-    from xterra_loco.mjlab.tasks.velocity.mdp import adr
-
-    cfg = dhav1w_deploy_ride_env_cfg(play=play)
-    robot = cfg.scene.entities["robot"]
-    art = robot.articulation
-    if art == C.DHAV1W_ARTICULATION_DELAYED:
-        robot.articulation = C.DHAV1W_ARTICULATION_XT_DELAYED
-    elif art == C.DHAV1W_ARTICULATION:
-        robot.articulation = C.DHAV1W_ARTICULATION_XT
-    else:
-        raise RuntimeError("unexpected robot articulation; refusing to guess the actuator swap")
-    cfg.rewards["soft_torque_limit"].params["law"] = _env.get("XT_SOFT_LAW", "plant")   # diagnosis E2b: "dc"
-    # Fix 2 (handover/AUTONOMOUS_RUN_REPORT.md): 30 % of payload draws are the problem statement's / Terrain.py's
-    # heavy corner payload (8-12 kg at +-7 / +-7 cm, 10-16 cm up), which the uniform DR box samples ~1 % of the time.
-    # Fix 3 candidate (handover/AUTONOMOUS_RUN_REPORT.md): an explicit cost for falls / self-collisions / trunk
-    # contact (``terminated``; time-outs excluded), XT_TERM_PEN reward units per event (dt-scaled weight).
-    pen = float(_env.get("XT_TERM_PEN", "0"))
-    if pen > 0:
-        cfg.rewards["termination_penalty"] = RewardTermCfg(
-            func=mjlab_mdp.is_terminated, weight=-pen / (cfg.sim.mujoco.timestep * cfg.decimation))
-    corner = float(_env.get("XT_CORNER_LANE", "0.3"))
-    if "base_inertia" in cfg.events and corner > 0:
-        bi = cfg.events["base_inertia"]
-        assert bi.func is xdr.pseudo_inertia_with_zero_frac
-        cfg.events["base_inertia"] = dataclasses.replace(
-            bi, func=xdr.pseudo_inertia_corner_lane, params={**bi.params, "corner_frac": corner})
-    if play:
-        a = float(_env.get("XT_HW_ALPHA", "1.0"))
-        dims = {"xt_alpha": {"nominal": a, "lim_lo": a, "lim_hi": a, "delta": 0.1}}
-        cfg.events["xt_adr_sample"] = EventTermCfg(func=adr.adr_sample, mode="reset", params={"dims": dims, "p_b": 0.0})
-        return cfg
-    dims = HW_ADR_DIMS
-    pin = _env.get("XT_HW_ALPHA_PIN")
-    if pin is not None:
-        # Fix 1 (handover/AUTONOMOUS_RUN_REPORT.md): after ADR reached alpha = 1 the boundary success fell only with
-        # the terrain level, not with alpha, so the remaining run trains on the official curve alone.
-        a = float(pin)
-        dims = {"xt_alpha": {"nominal": a, "lim_lo": a, "lim_hi": a, "delta": 0.1}}
-    cfg.events["xt_adr_sample"] = EventTermCfg(
-        func=adr.adr_sample, mode="reset",
-        params={"dims": dims, "p_b": HW_ADR["p_b"], "collapse_at_limit": ("xt_alpha",)})
-    cfg.curriculum["xt_adr"] = CurriculumTermCfg(
-        func=adr.adr_curriculum,
-        params={"dims": dims, "m": HW_ADR["m"], "t_lo": HW_ADR["t_lo"], "t_hi": HW_ADR["t_hi"],
-                "track_min": HW_ADR["track_min"]})
-    return cfg
-
-
-# --------------------------------------------------------------------------- #
-# Stage 2 of section 12: motor / body / sensor DR on the official leg curve (ADR, Akkaya et al. 2019).
-# --------------------------------------------------------------------------- #
-# Each dimension starts as the point at its nominal (calibrated) value and widens by Delta per ADR step up to its
-# limit. Limits: Terrain.py's own DR, extreme mode (xterra_ultimate_test/scripts/_ps_dr.py), plus motor noise
-# sized from the scatter of the organisers' torque-sensor sweep around the P50 line (handover/image.png: about
-# +-2-3 N.m on 25-38 N.m -> sigma limit 0.08). Wheel torsional / rolling friction: nominal = the evaluation MJCF
-# (dhav1w.xml wheel geoms: friction "0.8 0.02 0.01", condim 6), range = Terrain.py extreme.
-HWDR_DIMS = {
-    "xt_alpha": {"nominal": 1.0, "lim_lo": 1.0, "lim_hi": 1.0, "delta": 0.1},   # the plant: official curve
-    "kp_scale": {"nominal": 1.0, "lim_lo": 0.75, "lim_hi": 1.25, "delta": 0.05},
-    "kd_scale": {"nominal": 1.0, "lim_lo": 0.75, "lim_hi": 1.25, "delta": 0.05},
-    "effort_scale": {"nominal": 1.0, "lim_lo": 0.85, "lim_hi": 1.15, "delta": 0.03},
-    "motor_noise": {"nominal": 0.0, "lim_lo": 0.0, "lim_hi": 0.08, "delta": 0.016},
-    "link_mass_scale": {"nominal": 1.0, "lim_lo": 0.92, "lim_hi": 1.08, "delta": 0.016},
-    "joint_damping_scale": {"nominal": 1.0, "lim_lo": 0.85, "lim_hi": 1.15, "delta": 0.03},
-    "wheel_mu_spin": {"nominal": 0.02, "lim_lo": 0.003, "lim_hi": 0.05, "delta": 0.006},
-    "wheel_mu_roll": {"nominal": 0.01, "lim_lo": 0.001, "lim_hi": 0.025, "delta": 0.003},
-    "obs_noise_scale": {"nominal": 1.0, "lim_lo": 1.0, "lim_hi": 1.5, "delta": 0.1},
-}
-# Relative scoring (fix 1): boundary success / reference success on the same terrain level, 10 % reference
-# robots at the nominal plant; thresholds = the plan's 0.95 x / 0.80 x nominal.
-HWDR_ADR = {
-    "p_b": float(_env.get("XT_ADR_PB", "0.5")),
-    "m": int(_env.get("XT_ADR_M", "240")),
-    "t_lo": float(_env.get("XT_DR_TLO", "0.80")),
-    "t_hi": float(_env.get("XT_DR_THI", "0.95")),
-    "p_ref": float(_env.get("XT_ADR_PREF", "0.1")),
-    "track_min": {"x": 0.24, "y": 0.81, "z": 0.66},
-}
-
-
-def dhav1w_deploy_hwdr_env_cfg(play: bool = False) -> ManagerBasedRlEnvCfg:
-    """``xTerra-Mjlab-Velocity-Dhav1w-Deploy-HwDR`` (section 12, stage 2): the stage 1 env pinned to the official
-    leg curve (alpha = 1) with ADR over motor / body / sensor randomisation (``HWDR_DIMS``). The wheel collision
-    geoms get the evaluation MJCF's contact model (condim 6, torsional 0.02, rolling 0.01) so torsional / rolling
-    friction exist in training as they do in the evaluation; their values are ADR dimensions. Nominal PD gains,
-    effort limits, posture and I/O are unchanged; kp / kd / effort are scaled around them per robot."""
-    from xterra_loco.mjlab.tasks.velocity.mdp import adr
-
-    cfg = dhav1w_deploy_hwcurve_env_cfg(play=play)
-    robot = cfg.scene.entities["robot"]
-    wheel = r"^[FR][LR]_wheel_collision$"
-    new_cols = []
-    for c in robot.collisions:
-        if isinstance(c.condim, dict) and wheel in c.condim:
-            cd = dict(c.condim); cd[wheel] = 6
-            fr = dict(c.friction or {}); fr[wheel] = (0.6, 0.02, 0.01)
-            c = dataclasses.replace(c, condim=cd, friction=fr)
-        new_cols.append(c)
-    robot.collisions = tuple(new_cols)
-    # obs-noise scale: wrap the noisy actor terms (adds (s - 1) x their own U noise per robot)
-    for name, term in cfg.observations["actor"].terms.items():
-        nz = getattr(term, "noise", None)
-        if nz is not None and hasattr(nz, "n_min"):
-            cfg.observations["actor"].terms[name] = dataclasses.replace(
-                term, func=adr.obs_noise_scaled(term.func, float(nz.n_min), float(nz.n_max)))
-    if play:
-        dims = {k: {**v, "lim_lo": v["nominal"], "lim_hi": v["nominal"]} for k, v in HWDR_DIMS.items()}
-        cfg.events["xt_adr_sample"] = EventTermCfg(func=adr.adr_sample_dr, mode="reset", params={"dims": dims, "p_b": 0.0})
-        return cfg
-    cfg.events["xt_adr_sample"] = EventTermCfg(
-        func=adr.adr_sample_dr, mode="reset",
-        params={"dims": HWDR_DIMS, "p_b": HWDR_ADR["p_b"], "p_ref": HWDR_ADR["p_ref"]})
-    cfg.curriculum["xt_adr"] = CurriculumTermCfg(
-        func=adr.adr_curriculum,
-        params={"dims": HWDR_DIMS, "m": HWDR_ADR["m"], "t_lo": HWDR_ADR["t_lo"], "t_hi": HWDR_ADR["t_hi"],
-                "track_min": HWDR_ADR["track_min"], "relative": True})
-    return cfg
-
-
-# --------------------------------------------------------------------------- #
-# Stage 3 of section 12: forces in any direction at any point, wheels included (ADR).
-# --------------------------------------------------------------------------- #
-HWF_FORCE_DIMS = {
-    "push_offset": {"nominal": 0.0, "lim_lo": 0.0, "lim_hi": 1.0, "delta": 0.2},      # fraction of the trunk box
-    "push_vertical": {"nominal": 0.0, "lim_lo": 0.0, "lim_hi": 0.7, "delta": 0.14},   # sin(elevation) bound
-    "kick_force": {"nominal": 0.0, "lim_lo": 0.0, "lim_hi": 100.0, "delta": 20.0},    # N on a thigh/calf/wheel
-    "pull_force": {"nominal": 0.0, "lim_lo": 0.0, "lim_hi": 60.0, "delta": 12.0},     # N sustained on the base
-}
-STAGE2_RANGES_JSON = _env.get("XT_STAGE2_RANGES", "outputs/runc/stage2_final_ranges.json")
-
-
-def carried_dims(path: str) -> dict:
-    """Stage 2's achieved ADR ranges, frozen ("fixed": sampled, never moved) for the later stages."""
-    import json
-    rng = json.load(open(path))
-    out = {}
-    for k, v in HWDR_DIMS.items():
-        lo, hi = rng.get(k, [v["nominal"], v["nominal"]])
-        out[k] = {**v, "fixed": True, "init_lo": float(lo), "init_hi": float(hi)}
-    return out
-
-
-def dhav1w_deploy_hwforces_env_cfg(play: bool = False) -> ManagerBasedRlEnvCfg:
-    """``xTerra-Mjlab-Velocity-Dhav1w-Deploy-HwForces`` (section 12, stage 3): the stage 2 env with stage 2's
-    achieved DR ranges frozen, run B's base push replaced by ``forces.omni_forces`` (identical at nominal), and ADR
-    over the force dimensions (``HWF_FORCE_DIMS``) with stage 2's relative scoring."""
-    import os as _os
-
-    from xterra_loco.mjlab.tasks.velocity.mdp import adr, forces
-
-    cfg = dhav1w_deploy_hwdr_env_cfg(play=play)
-    carried = carried_dims(STAGE2_RANGES_JSON) if _os.path.exists(STAGE2_RANGES_JSON) else {
-        k: {**v, "fixed": True} for k, v in HWDR_DIMS.items()}
-    if play:
-        return cfg
-    pb = cfg.events.pop("push_base")
-    pp = pb.params
-    cfg.events["omni_forces"] = EventTermCfg(
-        func=forces.omni_forces, mode="step",
-        params={"push_force_range": pp["force_range"], "push_duration_s": pp["duration_s"],
-                "push_cooldown_s": pp["cooldown_s"], "push_lateral_frac": pp["lateral_frac"]})
-    dims = {**carried, **HWF_FORCE_DIMS}
-    cfg.events["xt_adr_sample"] = EventTermCfg(
-        func=adr.adr_sample_dr, mode="reset", params={"dims": dims, "p_b": HWDR_ADR["p_b"], "p_ref": HWDR_ADR["p_ref"]})
-    cfg.curriculum["xt_adr"] = CurriculumTermCfg(
-        func=adr.adr_curriculum,
-        params={"dims": dims, "m": HWDR_ADR["m"], "t_lo": HWDR_ADR["t_lo"], "t_hi": HWDR_ADR["t_hi"],
-                "track_min": HWDR_ADR["track_min"], "relative": True})
-    return cfg
-
-
-# --------------------------------------------------------------------------- #
-# Stage 4 of section 12: speed on the official curve, every earlier randomisation kept.
-# --------------------------------------------------------------------------- #
-STAGE3_RANGES_JSON = _env.get("XT_STAGE3_RANGES", "outputs/runc/stage3_final_ranges.json")
-
-
-def dhav1w_deploy_hwspeed_env_cfg(play: bool = False) -> ManagerBasedRlEnvCfg:
-    """``xTerra-Mjlab-Velocity-Dhav1w-Deploy-HwSpeed`` (section 12, stage 4): the stage 3 env with stage 2's DR
-    ranges and stage 3's force ranges frozen ("fixed" ADR dims: sampled, never moved), and the forward cap free to
-    rise 5.5 -> 7.0 m/s under run S's top-band rule (an ADR-style boundary test: robots commanded in the top band,
-    promote 0.25 m/s when the mean band error of 3 windows < 0.20, demote > 0.30, floor 5.5). Yaw range, turn lane
-    and lateral-acceleration envelope unchanged."""
-    import json
-    import os as _os
-
-    from xterra_loco.mjlab.tasks.velocity.mdp import adr
-
-    cfg = dhav1w_deploy_hwforces_env_cfg(play=play)
-    cl = cfg.curriculum.get("command_levels")
-    if cl is not None:
-        mx = dict(cl.params["maxima"])
-        mx["lin_vel_x"] = (mx["lin_vel_x"][0], SPEED5_CMD_MAX_X)
-        cl.params["maxima"] = mx
-        cl.params.update({"x_band_demote_err": BAND_DEMOTE_ERR, "x_band_min_windows": BAND_MIN_WINDOWS,
-                          "x_band_floor": SPEED5_FLOOR_X})
-    if play:
-        return cfg
-    dims = dict(cfg.events["xt_adr_sample"].params["dims"])
-    if _os.path.exists(STAGE3_RANGES_JSON):
-        rng = json.load(open(STAGE3_RANGES_JSON))
-        for k, v in HWF_FORCE_DIMS.items():
-            lo, hi = rng.get(k, [v["nominal"], v["nominal"]])
-            dims[k] = {**v, "fixed": True, "init_lo": float(lo), "init_hi": float(hi)}
-    else:
-        for k, v in HWF_FORCE_DIMS.items():
-            dims[k] = {**v, "fixed": True, "init_lo": v["lim_lo"], "init_hi": v["lim_hi"]}
-    cfg.events["xt_adr_sample"].params = {**cfg.events["xt_adr_sample"].params, "dims": dims, "p_b": 0.0, "p_ref": 0.0}
-    cfg.curriculum.pop("xt_adr", None)   # nothing left for ADR to move; the speed cap is the curriculum
-    return cfg
+# Section 12 (official leg curve, DR, forces, speed, latency) lives in e2e_env_cfg.py: the end-to-end
+# pipeline trains on the official curve from iteration 0, so the DC -> curve blend stages were retired.

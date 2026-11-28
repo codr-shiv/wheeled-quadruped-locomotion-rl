@@ -11,6 +11,8 @@ from dataclasses import asdict
 
 import torch
 
+from xterra_loco.mjlab.assets.dhav1w import dhav1w_constants as _C
+
 import mjlab.tasks  # noqa: F401
 import xterra_loco.mjlab.tasks  # noqa: F401
 from mjlab.envs import ManagerBasedRlEnv
@@ -46,7 +48,7 @@ def main():
     # per-joint torque limits (Nm): hip/thigh 40, calf 80 (gear-10 rating)
     jnames = list(robot.joint_names)
     tlim = torch.tensor(
-        [80.0 if "calf" in n else 40.0 for n in jnames], device=dev
+        [_C.EFFORT_KNEE if "calf" in n else _C.EFFORT_HIP for n in jnames], device=dev
     )
     print("# joints:", jnames)
     print("# torque limits:", [float(x) for x in tlim])
