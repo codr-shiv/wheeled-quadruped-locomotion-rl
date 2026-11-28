@@ -1046,3 +1046,233 @@ Outputs: `analysis/audit/obstacle_v9/`, `analysis/audit/ride_v10/`.
 - smoothness and power improved in the audit.
 
 **Known tension.** At 4–5 m/s the knee strokes run 1.4–2.2× the limit. Full compliance there may cost top speed unless the policy moves propulsion to the thigh. The hinge is soft, the 5.0 m/s floor is enforced at selection, and the trade-off will be measured, not assumed.
+
+## 12. Roadmap after B 500: hardware curve → motor/sensor DR → forces anywhere → speed (2026-11-28, proposal; nothing trained)
+
+Four stages, in this order. Each stage:
+- makes one change;
+- warm-starts from the previous stage's accepted best;
+- keeps every randomisation from earlier stages switched on;
+- is gated every 500 iterations under the user's IMPROVED / STALLED / DEGRADED rule.
+
+New difficulty is always introduced through one mechanism, described in 12.2, with an anchor lane of robots that never see it. Hardware: RTX 4090, run B took about 1.9 s per iteration with 4096 envs × 24 steps, so 1,000 iterations ≈ 32 min.
+
+### 12.1 What the official curve changes (measured from `handover/baselines/`, B 500 / candidate)
+
+**The curves** (joint side, motoring; DC = training law):
+
+| joint speed | hip/thigh DC → official | knee speed | knee DC → official |
+|---|---|---|---|
+| 0 rad/s | 40.0 → 38.7 N·m (−3 %) | 0 | 80.0 → 77.4 (−3 %) |
+| 4 | 31.6 → 38.7 (1.2×) | 2 | 63.2 → 77.4 (1.2×) |
+| 8 | 23.2 → 38.7 (1.7×) | 4 | 46.4 → 77.4 (1.7×) |
+| 12 | 14.8 → 34.4 (2.3×) | 6 | 29.6 → 68.9 (2.3×) |
+| 16 | 6.4 → 24.9 (3.9×) | 8.5 | 8.5 → 44.6 (5.2×) |
+| 19.0 / 24.3 | 0 / 16.8, 0 | 9.5 / 12.15 | 0 / 33.5, 0 |
+
+- The official curve is weaker only below 0.6 rad/s (hip/thigh) or 0.3 rad/s (knee), by at most 3 %.
+- Peak mechanical power is 419 W vs 190 W per joint. **This is not a small perturbation at speed.**
+
+**Where it matters:**
+- **Audit:** every scenario at ≤ 3 m/s, lateral, yaw and turn gives the same value under both laws.
+- **All 31 checks the candidate fails are in that low-speed regime**, so the curve neither causes nor fixes them.
+- Only fwd_4/5, top speed and push_moving_5mps change.
+
+**What changes at speed** (audit, candidate, DC → official):
+
+| scenario | vx (m/s) | leg power (W) |
+|---|---|---|
+| fwd_5mps | 4.76 → 4.72 | 245 → 276 |
+| top speed, 0 kg | 5.23 → 5.31 | 269 → 308 |
+| top speed, 10 kg | 5.12 → 5.09 | 301 → 358 |
+| push_moving_5mps | 4.31 → 4.66 | (better) |
+
+Speed probe at 5.5 m/s (DC → official):
+- calf speed p95: 0.89 → 1.04 of DC no-load at 0 kg, 0.92 → 1.12 at 10 kg;
+- calf power: 192 → 234 W at 0 kg, 195 → 263 W at 10 kg;
+- torque saturation: 16–29 % → 0–3 %.
+
+**Diagnosis: B 500 over-drives its legs on the real motor.**
+- It was trained on a motor that could not follow its knee targets, so it learned exaggerated targets.
+- On the official curve the joints follow them: +13–34 % leg power for ±0.1 m/s.
+- On hardware that means more violent leg motion (the PDF's "heavy leg use") and worse COT.
+- **This, not speed, is the first reason to fit the curve.**
+
+**The next wall:**
+- On the official curve the calf at 5.5 m/s already runs at 9.9–10.7 rad/s, which is 0.81–0.88 of the official no-load speed (12.15).
+- That is the same utilisation the DC calf had at about 5.0 m/s.
+- With today's gait the knee wall moves to roughly 6 m/s, not beyond, which agrees with the handover's 5.8–6.3 m/s estimate.
+
+**Terrain** (24 seeds × 3 schedules):
+- falls 3/72 on DC (2 + 0 + 1) vs 5/72 on the official curve (3 + 0 + 2);
+- mean full-throttle speed 3.51 vs 3.63 m/s;
+- **the seeds that fall are entirely different under the two laws.**
+
+At about 5 % fall probability, 72 runs cannot separate 3 from 5 (rough 95 % interval for 5/72 is 1–11). Fall gates therefore use 48 seeds per schedule, and continuous metrics lead (trips/min, time back to speed, minimum height).
+
+**Code that assumes the DC law:**
+1. `soft_torque_limit` reward (weight −5, 0.75 × available torque) uses hard-coded DC sat/v_nl (`mdp/deploy_terms.py:33`). Decision in 12.3.
+2. `deploy_audit.py` joint-speed, target-rate and joint-acceleration thresholds scale with the DC v_nl. Keep them: on the official curve they are stricter than necessary, so passing them is conservative.
+3. `deploy.yaml` actuator block (`mjlab_writer.py`): must still describe the DC law, so `Terrain.py`'s default stays unchanged. Phase 0 checks this.
+4. `Terrain.py` in `xterra_ultimate_test` still has only the DC law (no xterra2026 option). The evaluation-side law is still the open question.
+
+### 12.2 One mechanism for every new difficulty: anchored, edge-tested ADR
+
+The handover's Phase 1 compares a 100-iteration reference window (iterations 0–100) against later windows. That comparison is confounded:
+- **Terrain ramp.** A warm start (and also `--resume`: terrain levels are not in `_xt_speed*`) restarts every robot at terrain level 0. Robots climb at most one row per 20 s episode (≈ 42 iterations), so reaching the 10th row takes ≥ 400 iterations. The reference window is measured on easy terrain, and later windows on harder terrain, at the same time as `a` rises.
+- **Policy drift.** The policy keeps changing during fine-tuning independently of `a`.
+- **Diluted edge.** A fleet average over U(0, a_max) dilutes the edge that ADR (Akkaya et al. 1910.07113) is meant to test.
+
+**Fix: concurrent control instead of a historical reference.**
+- **Anchor lane:** 20 % of robots, re-drawn at each reset, always get the stage's difficulty parameter at 0 (`a = 0`, DR severity 0, no extra forces). This also guarantees the old dynamics stay in every batch.
+- **Edge bin:** robots with parameter in [p_max − 0.1, p_max].
+- **Advance p_max by 0.1** when, over the last 100 iterations, the edge bin vs the anchor lane shows:
+  - falls and self-collisions ≤ 1.3 × anchor + 0.02;
+  - each tracking term ≥ 0.95 × anchor;
+  - band error ≤ anchor + 0.03.
+
+  Otherwise hold. Minimum 100 iterations per level (≈ 3 min). If a level is held 400 iterations: stop, report, and propose rolling back to that level's start checkpoint with 0.05 steps.
+- **Persistence:** the state lives under `_xt_speed_*` so `--resume` keeps it. Logged per bin as `Curriculum/<stage>_pmax`, `.../edge_*`, `.../anchor_*`.
+- **Episode statistics per bin** are read in the curriculum term from the reward manager's episode sums and the termination flags of the resetting envs. This is the same pattern as `command_levels_tracking`.
+
+### 12.3 Stage 1: fit the official leg curve (task `Deploy-HwShift`, warm start `submission/final_weights.pt`)
+
+- **Actuator:** `XtBlendDcMotorActuator`, as specified in handover §6 Phase 0:
+  - motoring-side limit (1 − a)·DC + a·official, with the official curve scaled by force_limit / nominal;
+  - braking and wheels stay DC;
+  - `xt_alpha` is a `param_name`, updated in place, so the fused hip+knee group (same delay config) sees it.
+- **Sampling:** at every reset, a ~ U(0, a_max) for 80 % of robots and a = 0 for the anchor 20 %. 12.2 controls a_max. The forward cap stays fixed at 5.5. Rewards, terrain, DR, lanes and PPO are run B's (entropy 0.01; `XT_WARM_STD_SCALE` / `XT_ENTROPY_COEF` unset).
+- **Decision needed: `soft_torque_limit` under the blend.**
+  - **Option A, keep DC.** It is a strict "one change". But for an a = 1 robot at 8.5 rad/s it penalises everything above 6.4 N·m that the motor can legally give (44.6 N·m). It acts as a hidden power regulator that would also block Stage 4 speed.
+  - **Option B, recommended:** the soft limit follows each robot's blended curve. The PDF's derating rule is about the real motor (75 % of what it can give). The power concern is handled explicitly instead: a gate criterion now, and a calibrated power term later if the gate shows power rising.
+  - Phase 0 measures both on B 500 at a = 1: share of total reward, leg power.
+- **Phase 0 (no training):**
+  - unit tests: a = 0 is bit-identical to `dc_motor_clip`; a = 1 equals `scripts/_actuator.py` xterra2026 from one shared table; braking and wheels unchanged; in-place update reaches the fused tensor in a built env; `deploy.yaml` is identical to Ride's;
+  - flattened cfg diff vs `Deploy-Ride`;
+  - 1024-env sanity with B 500 at a_max = 0 and 1: falls, tracking, band error, per-joint torque-limit hit fraction, leg power;
+  - copy the gate tools into `outputs/runc/` with this PC's paths.
+- **Gates** (every 500 iterations and at a_max = 0.5 and 1.0): the handover gate under both laws, plus:
+  - **leg power** at fwd_5mps / top speed 0 kg / top speed 10 kg under the official curve must not exceed the candidate's 276 / 308 / 358 W. Target: back toward the DC figures (245 / 269 / 301 W) at equal or better speed;
+  - **calf speed p95** at 5.5 m/s under the official curve reported (over-drive indicator; 1.04 / 1.12 today).
+- **Acceptance:**
+  - **official curve:** falls ≤ candidate on the same 48 seeds; audit ≥ 276 with no lost check; flat top speed ≥ 5.33 m/s; trips/min not up; leg power as above;
+  - **DC law:** falls ≤ candidate, audit ≥ 276, no lost check.
+- **Length:** ~10 levels × 100–250 iterations + 300–500 consolidation ≈ 1,300–3,000 iterations ≈ 0.7–1.6 h.
+- **End distribution:** U(0, 1) plus anchor until the organisers say which curve their simulation uses. If hardware only: U(0.7, 1) with a 10 % anchor.
+
+### 12.4 Stage 2: motor and sensor randomisation (task `Deploy-HwDR`, warm start Stage 1 best)
+
+The gap between training and `Terrain.py`'s own DR (`xterra_ultimate_test/scripts/_ps_dr.py`, modes ps / extreme):
+
+| parameter | training now | Terrain.py ps / extreme | proposal (range at severity s = 1) |
+|---|---|---|---|
+| leg kp, kd | none | ±20 % / ±25 % | × U(0.75, 1.25), per robot, kp and kd independent |
+| effort (legs + wheels) | none | ±10 % / ±15 % | × U(0.85, 1.15); scales the blended curve too (force_limit / nominal) |
+| motor torque noise ("motor noise") | none | none | per-step multiplicative N(0, σ), σ = 5 %, plus ±0.5 N·m bias per episode. **Assumption until the organisers' sweep scatter (P5–P95) is known.** |
+| link mass / inertia | payload only | ±5 % / ±8 % | × U(0.92, 1.08) on robot links |
+| joint damping (legs, wheels) | none | ±10 % / ±15 % | × U(0.85, 1.15) |
+| wheel torsional / rolling friction | **none: training forces wheel condim 3** (`FULL_COLLISION`) | eval MJCF condim 6 (0.02 / 0.01); Terrain spin 0.003–0.05, roll 0.001–0.025 | condim 6 with Terrain's extreme ranges. Phase 0 first measures the cost per iteration and B's wheel top speed under it. |
+| observation noise | 1× | 1× / 1.5× | scale × U(1, 1.5) |
+| encoder bias | yes | 0.02 / 0.03 rad | widen to 0.03 if below |
+| actuation delay | 1–4 physics steps (5–20 ms) | 0–2 ms, +20 ms on 25 % | already covered; unchanged |
+
+- **One scalar severity s ∈ [0, 1]** scales every width above, the same idea as Terrain's gamma. It grows by 12.2 with a 20 % anchor at s = 0.
+- **Gates:** the Stage 1 gates, plus `Terrain.py` at gamma 1 in its extreme DR mode (48 seeds), plus the audit under the extremes (kp/kd 0.75 and 1.25, effort 0.85).
+- **Acceptance:** no regression vs Stage 1 at s = 0 (anchor bin, nominal audit); fewer falls than Stage 1 under the extreme DR.
+
+### 12.5 Stage 3: forces in any direction at any point, wheels included (task `Deploy-Forces`, warm start Stage 2 best)
+
+- **Today:**
+  - one event (`lateral_push_impulse`): base only, horizontal only, applied at the CoM (no torque);
+  - 50–300 N × 0.08–0.12 s every 4–8 s; 70 % lateral.
+  - `foot_impulse` (sphere-uniform direction on chosen bodies, CoM only) exists in `domain_randomization.py` but no deploy task uses it.
+- **Proposal: a new event that keeps the current push and adds three more channels.**
+  - **(a) Base, 3-D, off-CoM.** Direction uniform on the sphere (vertical included). Application point uniform on the trunk box; torque r × F is applied through `write_external_wrench_to_sim`, so roll, pitch and yaw kicks appear. Same 50–300 N × 0.08–0.12 s.
+  - **(b) Legs and wheels.** A random body among thigh / calf / wheel, sphere-uniform direction, 0–F_leg N, 0.05–0.2 s, off-CoM point on the body. Wheel kicks while rolling included. F_leg up to 100 N at s = 1 (static wheel load ≈ 56 N). **The magnitude needs the user's or the organisers' target.**
+  - **(c) Sustained base force:** 20–60 N for 1–3 s (drag or tether), any horizontal direction.
+- **Introduction:** the 12.2 ADR on a force-severity scalar with a 20 % anchor (only the old push).
+- **Interaction to watch:** the governor triggers on roll/pitch rate > 1.5 rad/s, and off-CoM pushes will trigger it more. Trips/min is gated.
+- **Audit (test-only additions to `deploy_audit.py`):**
+  - wheel kick sideways at 3 and 5 m/s;
+  - downward push on a corner;
+  - yaw-torque push;
+  - leg kick while standing with 10 kg.
+
+  Each scenario checks: no fall, no self-collision, back to command within N s.
+- **Acceptance:** the new scenarios pass; nothing lost elsewhere; Terrain falls not up.
+
+### 12.6 Stage 4: speed without losing yaw, stability or robustness (task `Deploy-HwSpeed`, warm start Stage 3 best; discuss before starting)
+
+- **Cap:** the Speed5 hysteresis cap curriculum, 5.5 → 7.0 m/s, promote < 0.20 over 3 windows, demote > 0.30, floor 5.5. Every Stage 1–3 randomisation stays on.
+- **If the organisers say hardware only:** band error is computed only from robots with a ≥ 0.7.
+- **Yaw protection:**
+  - turn-in-place lane (10 %) and lateral-acceleration envelope kept;
+  - **any lost audit check in yaw (μ 0.4 / 1 / 1.6), turn_3mps, sideways, push or stand is DEGRADED**, whatever the speed gain.
+- **Expected:** about 6 m/s flat with the current gait (12.1, knee at 0.81–0.88 of official no-load at 5.5 m/s).
+  - Going beyond means moving work from knee to thigh. The thigh is at 0.40–0.44 of DC no-load, about 0.33 of official.
+  - That is a reward change; measure first, propose separately.
+- **Speed probe** under the official curve, at 0 / 10 kg, at every gate.
+
+### 12.7 Open questions
+
+1. Organisers: which leg curve does the simulation evaluation use? It decides the end distribution of `a` (12.3) and Stage 4's band statistics.
+2. User: `soft_torque_limit` under the blend: A (DC) or B (blended, recommended)?
+3. Organisers: scatter of the torque-sensor sweep (P5–P95), to size the motor noise (12.4). The braking-side curve is still unpublished.
+4. User / organisers: target forces for legs and wheels (12.5b). The problem statement only specifies 250 N × 0.1 s on the base.
+
+### 12.8 Stage 1 Phase 0 results (2026-11-28 01:50; no training yet)
+
+The approved plan (Akkaya ADR, official curve as the plant, handover §1 rules) replaces 12.2's anchor lane: ADR follows the paper's Algorithm 1 (`mdp/adr.py`, p_b 0.5, m 240, range starts as a point at the calibrated value, boundary episodes also train the policy).
+
+**Built:**
+- `xterra_loco/actuator_curves.py`: the single curve table, shared by the test tools and training.
+- `assets/dhav1w/xt_curve_actuator.py`: blended motoring side, braking stays DC.
+- `mdp/adr.py`.
+- `soft_torque_limit(law="plant")`.
+- task `xTerra-Mjlab-Velocity-Dhav1w-Deploy-HwCurve`.
+- `tests/test_xt_curve.py`. All 85 tests pass, including bit-identity with mjlab's DC law at α = 0 and equality with the xterra2026 test model at α = 1.
+
+**Flattened cfg diff vs Deploy-Ride:** only the two leg actuator classes (every field equal), the ADR event and curriculum, and `soft_torque_limit` law = plant. `deploy.yaml` is identical to `submission/`'s, apart from the export-only governor and clamp blocks.
+
+**B 500, 1024 envs × 60 s, this env** (`outputs/runc/sanity/`):
+
+| | Ride | α = 0 | α = 1 | α = 1, sampled actions |
+|---|---|---|---|---|
+| falls / robot-min | 0.0098 | 0.0098 | 0.0068 | 0.0078 |
+| self-collisions / robot-min | 0.059 | 0.055 | 0.058 | 0.082 |
+| top-band rel. error | 0.150 | 0.155 | 0.153 | 0.202 |
+| x / y / yaw tracking kernel | 0.84 / 0.93 / 0.90 | same | 0.85 / 0.93 / 0.90 | 0.79 / – / – |
+| torque at limit (fraction) | 0.010 | 0.010 | 0.002 | – |
+| soft_torque_limit reward / step | −0.063 | −0.062 | −0.026 (plant law); −0.115 with the DC law | – |
+
+- α = 0 reproduces Ride (top-band error 0.150 vs 0.149 in the handover).
+- At α = 1 torque beyond the DC limit appears (0.010 vs 0.002), so the official curve reaches the physics through mjlab's fused actuator group.
+- **The DC-law soft limit would charge 4.5× more on the real motor**, for legal torque. This confirms `law = plant`.
+
+**ADR calibration** (sampled actions, as in training):
+- B 500 succeeds in 0.854 (α = 0) and 0.853 (α = 1) of episodes, with tracking minima x 0.24, y 0.81, yaw 0.66 (5th percentiles).
+- Therefore t_H = 0.81 and t_L = 0.68.
+- A first calibration on the mean policy (minima 0.35 / 0.85 / 0.75) gave only 0.57 with sampled actions and was discarded.
+
+**Smoke runs:**
+- About 1.93 s per iteration; no NaN-guard hits.
+- ADR holds α at 0 for ~40 iterations: until the first full 20 s episodes end, only early failures report.
+- It then widens 0.1 per buffer at boundary success 0.82–0.85 and reaches α = 1 by about iteration 90.
+- The checkpoint carries `_xt_speed_adr`, and `--resume` restores it.
+
+**So the shift itself is short.** B 500 already performs at the α = 1 boundary in training, and nearly the whole run is training on the official curve.
+
+**Current best on the official curve, 48 seeds** (`outputs/runc/best/`; candidate B 500 + hold 0.6):
+
+| measure | value |
+|---|---|
+| audit | 276/307 |
+| top speed, 0 / 10 kg | 5.33 / 5.15 m/s |
+| calf power at 5.5 m/s, 0 / 10 kg | 234 / 263 W |
+| calf speed p95 at 5.5 m/s, 0 / 10 kg | 1.04 / 1.12 of DC no-load |
+
+| Terrain schedule | falls | mean speed | trips / min | back to speed after a trip (median) |
+|---|---|---|---|---|
+| cruise55 | 4/48 | 3.55 m/s | 3.6 | 3.4 s |
+| stopgo | 0/48 | 2.36 m/s | – | – |
+| steer4 | 2/48 | 3.61 m/s | 0.6 | 1.8 s |
