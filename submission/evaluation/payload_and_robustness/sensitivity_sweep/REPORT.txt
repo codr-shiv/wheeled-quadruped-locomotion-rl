@@ -1,0 +1,21 @@
+condition      falls   rate          95% CI  cruise  steer  stopgo  trips/min(cruise)  verdict
+base           0/48    0.0% [ 0.0%, 7.4%]   3.82   3.81   2.48     6.0   
+delay20        2/48    4.2% [ 1.2%,14.0%]   3.55   3.76   2.46     6.7   no significant change
+delay40        4/48    8.3% [ 3.3%,19.6%]   3.09   3.37   2.38     3.7   no significant change
+delay60       45/48   93.8% [83.2%,97.9%]   2.56   2.76   2.38     3.5   SENSITIVE (worse)
+imu20          3/48    6.2% [ 2.1%,16.8%]   3.86   3.83   2.52     4.7   no significant change
+imu50          0/48    0.0% [ 0.0%, 7.4%]   3.79   3.84   2.48     3.0   no significant change
+imu100         5/48   10.4% [ 4.5%,22.2%]   3.55   3.86   2.46     1.8   no significant change
+enc030         0/48    0.0% [ 0.0%, 7.4%]   3.85   3.80   2.50     5.3   no significant change
+enc050         1/48    2.1% [ 0.4%,10.9%]   3.74   3.81   2.48     4.7   no significant change
+noise10        1/48    2.1% [ 0.4%,10.9%]   3.70   3.79   2.46     6.0   no significant change
+noise15        2/48    4.2% [ 1.2%,14.0%]   3.71   3.78   2.52     5.7   no significant change
+noise25        0/48    0.0% [ 0.0%, 7.4%]   3.53   3.70   2.47     6.1   no significant change
+eff085         0/48    0.0% [ 0.0%, 7.4%]   3.65   3.81   2.47     4.6   no significant change
+eff070         2/48    4.2% [ 1.2%,14.0%]   3.43   3.79   2.33     3.3   no significant change
+gains075       1/48    2.1% [ 0.4%,10.9%]   3.07   3.69   2.22     2.1   no significant change
+gains125       2/48    4.2% [ 1.2%,14.0%]   3.98   3.84   2.60     7.6   no significant change
+solref005      0/48    0.0% [ 0.0%, 7.4%]   3.82   3.81   2.47     5.9   no significant change
+solref020      0/48    0.0% [ 0.0%, 7.4%]   3.82   3.81   2.48     6.0   no significant change
+solimpsoft     0/48    0.0% [ 0.0%, 7.4%]   3.83   3.82   2.46     5.8   no significant change
+raw_nogov      1/48    2.1% [ 0.4%,10.9%]   3.93   3.90   2.49     2.2   no significant change

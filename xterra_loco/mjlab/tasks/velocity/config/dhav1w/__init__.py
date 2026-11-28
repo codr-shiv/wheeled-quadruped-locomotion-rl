@@ -40,7 +40,6 @@ from .deploy_env_cfg import (
     dhav1w_deploy_hwdr_env_cfg,
     dhav1w_deploy_hwforces_env_cfg,
     dhav1w_deploy_hwspeed_env_cfg,
-    dhav1w_deploy_hwlatency_env_cfg,
 )
 
 # Stage 1 of DEPLOYABILITY_RESEARCH.md: pass the organisers' deployability gate.
@@ -191,15 +190,6 @@ register_mjlab_task(
     task_id="xTerra-Mjlab-Velocity-Dhav1w-Deploy-HwSpeed",
     env_cfg=dhav1w_deploy_hwspeed_env_cfg(),
     play_env_cfg=dhav1w_deploy_hwspeed_env_cfg(play=True),
-    rl_cfg=dhav1w_phase1_ppo_runner_cfg(),
-    runner_cls=Dhav1wSymmetryRunner,
-)
-
-# Section 12 stage 5: sensor-to-actuation latency 0-40 ms (ADR on an observation delay).
-register_mjlab_task(
-    task_id="xTerra-Mjlab-Velocity-Dhav1w-Deploy-HwLatency",
-    env_cfg=dhav1w_deploy_hwlatency_env_cfg(),
-    play_env_cfg=dhav1w_deploy_hwlatency_env_cfg(play=True),
     rl_cfg=dhav1w_phase1_ppo_runner_cfg(),
     runner_cls=Dhav1wSymmetryRunner,
 )

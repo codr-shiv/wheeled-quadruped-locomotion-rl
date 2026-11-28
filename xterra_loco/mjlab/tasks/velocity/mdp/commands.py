@@ -293,8 +293,7 @@ class XTerraVelocityCommand(UniformVelocityCommand):
         sel &= ~self.is_standing_env[env_ids]
         sel &= ~self.is_lowspeed_env[env_ids]   # every lane is disjoint
         sel &= ~self.is_atcap_env[env_ids]
-        axes = tuple(getattr(self.cfg, "probe_axes", (0, 1, 2)))
-        axis = torch.tensor(axes, device=self.device)[torch.randint(0, len(axes), (n,), device=self.device)]
+        axis = torch.randint(0, 3, (n,), device=self.device)
         # Forward-only envs zero y and yaw, so only an x probe survives them.
         sel &= ~(self.is_forward_env[env_ids] & (axis != 0))
         # Heading envs' yaw command is overwritten every step by the heading
@@ -313,8 +312,6 @@ class XTerraVelocityCommand(UniformVelocityCommand):
         mag = lo + torch.rand_like(lo) * (hi - lo)
         # keep the forward lane's positive-x contract
         neg = (torch.rand_like(mag) < 0.5) & ~(self.is_forward_env[ids] & (ax == 0))
-        if getattr(self.cfg, "probe_positive_x", False):   # high-speed lane: forward x probes only
-            neg &= ax != 0
         mag = torch.where(neg, -mag, mag)
         self.vel_command_b[ids] = self.vel_command_b[ids].scatter(
             1, ax.unsqueeze(1), mag.unsqueeze(1)
@@ -397,10 +394,6 @@ class XTerraVelocityCommandCfg(UniformVelocityCommandCfg):
     """
     probe_gain: float = 1.2
     """Multiplicative reach of a probe command over the env's own cap."""
-    probe_axes: tuple = (0, 1, 2)
-    """Axes a probe may use (0 = x, 1 = y, 2 = yaw). (0,) = a forward-speed-only lane."""
-    probe_positive_x: bool = False
-    """Section 12 fix 9: x probes always forward (a high-speed lane), never reverse."""
     probe_abs: float = 0.5
     """Absolute reach (m/s or rad/s) of a probe over the cap. The tighter of
     ``probe_gain*cap`` and ``cap+probe_abs`` wins, and the axis max clips both."""

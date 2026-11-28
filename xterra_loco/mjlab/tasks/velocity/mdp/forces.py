@@ -61,10 +61,8 @@ class omni_forces:
         self._T = torch.zeros(n, len(self._bodies), 3, device=self._dev)
         # per channel: remaining active time, wait until next, active flag
         self._ch = {}
-        defaults = {"push": (4.0, 8.0), "kick": (3.0, 6.0), "pull": (6.0, 12.0)}   # = the __call__ defaults
         for c in ("push", "kick", "pull"):
-            cd = p.get(c + "_cooldown_s", defaults[c])
-            self._ch[c] = {"remain": z(), "wait": self._u(cd, n), "on": torch.zeros(n, dtype=torch.bool, device=self._dev)}
+            self._ch[c] = {"remain": z(), "wait": self._u(p[c + "_cooldown_s"], n), "on": torch.zeros(n, dtype=torch.bool, device=self._dev)}
         self._push_f = torch.zeros(n, 3, device=self._dev); self._push_t = torch.zeros(n, 3, device=self._dev)
         self._kick_f = torch.zeros(n, 3, device=self._dev); self._kick_b = torch.zeros(n, dtype=torch.long, device=self._dev)
         self._pull_f = torch.zeros(n, 3, device=self._dev)

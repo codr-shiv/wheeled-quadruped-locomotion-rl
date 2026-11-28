@@ -1,0 +1,138 @@
+================ GATE 500 (s2_v1) vs current best (outputs/runc/best_s1) ================
+REGRESSIONS:
+  cruise55 mean speed m/s                          3.939 ->     3.307  WORSE
+  steer4 falls (/48)                               3.000 ->     4.000  WORSE
+  steer4 trips / min                               0.517 ->     1.249  WORSE
+  stopgo mean speed m/s                            2.576 ->     2.316  WORSE
+  LOST fwd_2mps | no drift on idle axis wz: 0.013 -> 0.057
+  LOST lat_+1mps | no drift on idle axis vx: 0.017 -> 0.051
+  LOST yaw_+1_mu1 | smooth joints (acceleration): violation fraction: 0.015 -> 0.03
+  LOST yaw_+1_mu1.6 | torque <= 75% available (derating): violation fraction: 0.0 -> 0.03
+  LOST yaw_+1_mu1.6 | smooth joints (acceleration): violation fraction: 0.01 -> 0.03
+  LOST yaw_-1_mu1.6 | smooth joints (acceleration): violation fraction: 0.02 -> 0.03
+  LOST turn_3mps_0.8 | front wheels not behind hips: 0.005 -> 0.094
+  LOST turn_3mps_0.8 | tracks wz: 0.165 -> 0.26
+  audit turn_3mps_0.8 tracks wz (err)              0.165 ->     0.260  WORSE
+IMPROVEMENTS:
+  cruise55 falls (/48)                             3.000 ->     2.000  better
+  cruise55 trips / min                             6.902 ->     2.491  better
+  cruise55 back to speed after trip, median s      3.260 ->     2.340  better
+  steer4 mean speed m/s                            3.613 ->     3.907  better
+  stopgo trips / min                               2.417 ->     0.583  better
+  stopgo back to speed after trip, median s       11.099 ->     1.480  better
+  vx at cmd 4.0 / 0 kg                             3.730 ->     4.065  better
+  vx at cmd 4.0 / 10 kg                            3.804 ->     4.154  better
+  vx at cmd 5.0 / 0 kg                             4.708 ->     5.003  better
+  calf speed p95 / DC no-load at cmd 5.0 / 0 kg     0.912 ->     0.824  better
+  vx at cmd 5.0 / 10 kg                            4.785 ->     4.994  better
+  calf speed p95 / DC no-load at cmd 5.0 / 10 kg     1.016 ->     0.923  better
+  vx at cmd 5.5 / 0 kg                             5.226 ->     5.435  better
+  leg power W at cmd 5.5 / 0 kg                  312.254 ->   288.414  better
+  calf speed p95 / DC no-load at cmd 5.5 / 0 kg     1.075 ->     0.944  better
+  vx at cmd 5.5 / 10 kg                            5.194 ->     5.359  better
+  calf speed p95 / DC no-load at cmd 5.5 / 10 kg     1.176 ->     1.078  better
+  GAIN onset_step_2mps | smooth targets (rate): violation fraction: 0.0891 -> 0.0
+  GAIN fwd_2mps | smooth targets (rate): violation fraction: 0.095 -> 0.015
+  GAIN lat_+0.5mps | tracks vy: 0.219 -> 0.147
+  GAIN lat_-0.5mps | tracks vy: 0.213 -> 0.147
+  GAIN yaw_+1_mu1 | tracks wz: 0.203 -> 0.11
+  GAIN yaw_+1_mu1.6 | tracks wz: 0.244 -> 0.13
+  GAIN yaw_-1_mu1.6 | tracks wz: 0.26 -> 0.13
+  audit push_moving_1mps vx                        0.895 ->     1.006  better
+  audit push_moving_3mps vx                        2.706 ->     2.917  better
+  audit push_moving_5mps vx                        4.740 ->     4.930  better
+  audit turn_3mps_0.8 vx                           2.763 ->     3.021  better
+  audit top_speed_0kg vx                           5.220 ->     5.430  better
+  audit top_speed_0kg leg power W                313.859 ->   292.987  better
+  audit top_speed_10kg vx                          5.202 ->     5.339  better
+  audit fwd_5mps vx                                4.765 ->     4.993  better
+  audit onset_step_2mps tracks vx (err)            0.060 ->     0.011  better
+  audit fwd_1mps tracks vx (err)                   0.111 ->     0.012  better
+  audit fwd_2mps tracks vx (err)                   0.059 ->     0.014  better
+  audit fwd_3mps tracks vx (err)                   0.102 ->     0.034  better
+  audit lat_+0.5mps tracks vy (err)                0.219 ->     0.147  better
+  audit lat_-0.5mps tracks vy (err)                0.213 ->     0.147  better
+  audit yaw_+1_mu0.4 tracks wz (err)               0.136 ->     0.040  better
+  audit yaw_+1_mu1 tracks wz (err)                 0.203 ->     0.110  better
+  audit yaw_+1_mu1.6 tracks wz (err)               0.244 ->     0.130  better
+  audit yaw_-1_mu1.6 tracks wz (err)               0.260 ->     0.130  better
+  audit turn_3mps_0.8 tracks vx (err)              0.079 ->     0.007  better
+
+FULL TABLE (best -> new):
+Terrain.py, official curve (gamma 1):
+  cruise55 falls (/48)                             3.000 ->     2.000  better
+  cruise55 mean speed m/s                          3.939 ->     3.307  WORSE
+  cruise55 trips / min                             6.902 ->     2.491  better
+  cruise55 back to speed after trip, median s      3.260 ->     2.340  better
+  cruise55 min height m                            0.217 ->     0.214  same
+  steer4 falls (/48)                               3.000 ->     4.000  WORSE
+  steer4 mean speed m/s                            3.613 ->     3.907  better
+  steer4 trips / min                               0.517 ->     1.249  WORSE
+  steer4 back to speed after trip, median s        1.599 ->     1.762  same
+  steer4 min height m                              0.230 ->     0.211  same
+  stopgo falls (/48)                               0.000 ->     0.000  same
+  stopgo mean speed m/s                            2.576 ->     2.316  WORSE
+  stopgo trips / min                               2.417 ->     0.583  better
+  stopgo back to speed after trip, median s       11.099 ->     1.480  better
+  stopgo min height m                              0.188 ->     0.207  same
+Flat speed probe, official curve:
+  vx at cmd 4.0 / 0 kg                             3.730 ->     4.065  better
+  vx at cmd 4.0 / 10 kg                            3.804 ->     4.154  better
+  vx at cmd 5.0 / 0 kg                             4.708 ->     5.003  better
+  leg power W at cmd 5.0 / 0 kg                  222.900 ->   223.811  same
+  calf speed p95 / DC no-load at cmd 5.0 / 0 kg     0.912 ->     0.824  better
+  vx at cmd 5.0 / 10 kg                            4.785 ->     4.994  better
+  leg power W at cmd 5.0 / 10 kg                 286.452 ->   291.836  same
+  calf speed p95 / DC no-load at cmd 5.0 / 10 kg     1.016 ->     0.923  better
+  vx at cmd 5.5 / 0 kg                             5.226 ->     5.435  better
+  leg power W at cmd 5.5 / 0 kg                  312.254 ->   288.414  better
+  calf speed p95 / DC no-load at cmd 5.5 / 0 kg     1.075 ->     0.944  better
+  vx at cmd 5.5 / 10 kg                            5.194 ->     5.359  better
+  leg power W at cmd 5.5 / 10 kg                 357.612 ->   355.828  same
+  calf speed p95 / DC no-load at cmd 5.5 / 10 kg     1.176 ->     1.078  better
+Audit, official curve: 279/307 -> 278/307
+  GAIN onset_step_2mps | smooth targets (rate): violation fraction: 0.0891 -> 0.0
+  GAIN fwd_2mps | smooth targets (rate): violation fraction: 0.095 -> 0.015
+  LOST fwd_2mps | no drift on idle axis wz: 0.013 -> 0.057
+  GAIN lat_+0.5mps | tracks vy: 0.219 -> 0.147
+  GAIN lat_-0.5mps | tracks vy: 0.213 -> 0.147
+  LOST lat_+1mps | no drift on idle axis vx: 0.017 -> 0.051
+  LOST yaw_+1_mu1 | smooth joints (acceleration): violation fraction: 0.015 -> 0.03
+  GAIN yaw_+1_mu1 | tracks wz: 0.203 -> 0.11
+  LOST yaw_+1_mu1.6 | torque <= 75% available (derating): violation fraction: 0.0 -> 0.03
+  LOST yaw_+1_mu1.6 | smooth joints (acceleration): violation fraction: 0.01 -> 0.03
+  GAIN yaw_+1_mu1.6 | tracks wz: 0.244 -> 0.13
+  LOST yaw_-1_mu1.6 | smooth joints (acceleration): violation fraction: 0.02 -> 0.03
+  GAIN yaw_-1_mu1.6 | tracks wz: 0.26 -> 0.13
+  LOST turn_3mps_0.8 | front wheels not behind hips: 0.005 -> 0.094
+  LOST turn_3mps_0.8 | tracks wz: 0.165 -> 0.26
+  audit push_moving_1mps vx                        0.895 ->     1.006  better
+  audit push_moving_1mps leg power W               3.464 ->     3.379  same
+  audit push_moving_3mps vx                        2.706 ->     2.917  better
+  audit push_moving_3mps leg power W               8.659 ->     5.803  same
+  audit push_moving_5mps vx                        4.740 ->     4.930  better
+  audit push_moving_5mps leg power W             299.927 ->   307.370  same
+  audit turn_3mps_0.8 vx                           2.763 ->     3.021  better
+  audit turn_3mps_0.8 leg power W                 48.983 ->    50.756  same
+  audit top_speed_0kg vx                           5.220 ->     5.430  better
+  audit top_speed_0kg leg power W                313.859 ->   292.987  better
+  audit top_speed_10kg vx                          5.202 ->     5.339  better
+  audit top_speed_10kg leg power W               360.757 ->   357.152  same
+  audit fwd_5mps vx                                4.765 ->     4.993  better
+  audit fwd_5mps leg power W                     292.285 ->   296.604  same
+  audit onset_step_2mps tracks vx (err)            0.060 ->     0.011  better
+  audit fwd_1mps tracks vx (err)                   0.111 ->     0.012  better
+  audit fwd_2mps tracks vx (err)                   0.059 ->     0.014  better
+  audit fwd_3mps tracks vx (err)                   0.102 ->     0.034  better
+  audit lat_+0.5mps tracks vy (err)                0.219 ->     0.147  better
+  audit lat_-0.5mps tracks vy (err)                0.213 ->     0.147  better
+  audit lat_+1mps tracks vy (err)                  0.140 ->     0.145  same
+  audit yaw_+1_mu0.4 tracks wz (err)               0.136 ->     0.040  better
+  audit yaw_+1_mu1 tracks wz (err)                 0.203 ->     0.110  better
+  audit yaw_+1_mu1.6 tracks wz (err)               0.244 ->     0.130  better
+  audit yaw_-1_mu1.6 tracks wz (err)               0.260 ->     0.130  better
+  audit turn_3mps_0.8 tracks vx (err)              0.079 ->     0.007  better
+  audit turn_3mps_0.8 tracks wz (err)              0.165 ->     0.260  WORSE
+
+WATCH (official curve): cd ~/interiit/xterra_high_speed_challenge && ~/miniconda3/envs/dhav/bin/python outputs/runc/terrain_view_xt2026.py --model ~/interiit/xterra_high_speed_challenge/outputs/runc/mon/s2_v1/500/export/final.pt --gamma 1.0
+TERRAIN: cd ~/interiit/xterra_ultimate_test && ~/miniconda3/envs/dhav/bin/python scripts/Terrain.py --model ~/interiit/xterra_high_speed_challenge/outputs/runc/mon/s2_v1/500/export/final.pt --gamma 1.0

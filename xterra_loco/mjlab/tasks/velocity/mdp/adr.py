@@ -247,49 +247,6 @@ for _n in ("push_offset", "push_vertical", "kick_force", "pull_force"):
     APPLIERS[_n] = _force_applier(_n)
 
 
-def _apply_obs_delay(env, env_ids, v):
-    t = getattr(env, "_xt_adr_obs_delay", None)
-    if t is None or t.shape[0] != env.num_envs:
-        t = torch.zeros(env.num_envs, dtype=torch.long, device=env.device)
-        env._xt_adr_obs_delay = t
-    t[env_ids] = torch.round(v).long().clamp(min=0)
-
-
-APPLIERS["obs_delay_ticks"] = _apply_obs_delay
-OBS_DELAY_MAX = 2   # ticks (x 20 ms = 40 ms)
-
-
-def obs_delayed(func, name: str):
-    """Wrap an actor sensor term: the policy sees its value from k control ticks ago, k = ``env._xt_adr_obs_delay``
-    per robot (section 12 stage 5, sensor-to-actuation latency). History frames are built from the delayed values,
-    exactly as on hardware. The ring buffer advances once per env step (repeat calls in the same step overwrite
-    the newest slot) and is refilled with the current value at an episode start."""
-    attr = f"_xt_obsdelay_buf_{name}"
-
-    def wrapped(env, **kw):
-        cur = func(env, **kw)
-        kd = getattr(env, "_xt_adr_obs_delay", None)
-        buf = getattr(env, attr, None)
-        if buf is None or buf.shape[0] != cur.shape[0]:
-            buf = cur.unsqueeze(1).repeat(1, OBS_DELAY_MAX + 1, *([1] * (cur.dim() - 1))).clone()
-            setattr(env, attr, buf); setattr(env, attr + "_step", -1)
-        step = int(env.common_step_counter)
-        if getattr(env, attr + "_step") != step:
-            buf[:] = torch.roll(buf, 1, dims=1)
-            setattr(env, attr + "_step", step)
-        buf[:, 0] = cur
-        fresh = env.episode_length_buf <= 0
-        if fresh.any():
-            buf[fresh] = cur[fresh].unsqueeze(1)
-        if kd is None:
-            return cur
-        idx = kd.clamp(max=OBS_DELAY_MAX).view(-1, *([1] * cur.dim()))
-        idx = idx.expand(-1, 1, *cur.shape[1:])
-        return torch.gather(buf, 1, idx).squeeze(1)
-    wrapped.__name__ = f"obs_delayed_{getattr(func, '__name__', name)}"
-    return wrapped
-
-
 def obs_noise_scaled(func, n_min: float, n_max: float):
     """Wrap an actor observation term: add (s - 1) x U(n_min, n_max) per robot, s = ``env._xt_adr_obsnoise_env``
     (the ADR obs-noise scale), on top of the manager's own U(n_min, n_max). s = 1 adds nothing."""
@@ -457,7 +414,7 @@ class adr_sample:
         self._gen.manual_seed(random.randrange(2**31))
 
     def __call__(self, env, env_ids, dims: dict, p_b: float = 0.5, collapse_at_limit: tuple[str, ...] = (),
-                 p_ref: float = 0.0, ref_all_nominal: bool = False):
+                 p_ref: float = 0.0):
         if env_ids is None:
             env_ids = torch.arange(env.num_envs, device=env.device)
         st = _env_state(env, dims)
@@ -491,7 +448,7 @@ class adr_sample:
             on = bdim == i
             v = torch.where(on & (bside == 1), torch.full_like(v, hi), v)
             v = torch.where(on & (bside == 0), torch.full_like(v, lo), v)
-            if ref_all_nominal or not d.get("fixed"):   # reference robots at nominal (fix 6: also carried-over dims)
+            if not d.get("fixed"):   # reference robots: ADR-moved dims at nominal, carried-over ranges as everyone
                 v = torch.where(is_ref, torch.full_like(v, d["nominal"]), v)
             APPLIERS[name](env, env_ids, v)
 

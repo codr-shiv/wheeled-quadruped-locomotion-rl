@@ -908,25 +908,6 @@ def dhav1w_deploy_hwspeed_env_cfg(play: bool = False) -> ManagerBasedRlEnvCfg:
         cl.params["maxima"] = mx
         cl.params.update({"x_band_demote_err": BAND_DEMOTE_ERR, "x_band_min_windows": BAND_MIN_WINDOWS,
                           "x_band_floor": SPEED5_FLOOR_X})
-        # Fix 5 (handover/AUTONOMOUS_RUN_REPORT.md): the cap is judged on flat / rough tiles only. On box tiles
-        # (70 % of the grid) the obstacles, not the cap, limit tracking (nominal-DR band error 0.25 > 0.20).
-        cl.params["x_band_terrain"] = tuple(_env.get("XT_BAND_TERRAIN", "flat,random_rough").split(","))
-        # Fix 7: a FIXED forward cap (run A / B practice: cap = deployed clamp). Untrained above 5.5 the policies
-        # already reach 5.8-6.0 m/s at 6.0-6.5 commands on the official curve, so 6.5 is within reach; the promote
-        # rule (top-band error < 0.20 incl. acceleration ramps) kept the cap at 5.5.
-        fixed = _env.get("XT_SPEED_FIXED_CAP")
-        if fixed:
-            fx = float(fixed)
-            mx = dict(cl.params["maxima"]); mx["lin_vel_x"] = (mx["lin_vel_x"][0], fx); cl.params["maxima"] = mx
-            cl.params["x_band_floor"] = fx
-            if not play:
-                cfg.commands["twist"].ranges.lin_vel_x = (cfg.commands["twist"].ranges.lin_vel_x[0], fx)
-    # Fix 10 (stage 4 diagnosis): gated wide x-tracking kernel, XT_WIDE_KX="std,weight" (phase 1: "2.0,3.0").
-    wk = _env.get("XT_WIDE_KX")
-    if wk:
-        std, w = (float(x) for x in wk.split(","))
-        cfg.rewards["track_lin_vel_x_wide"] = RewardTermCfg(
-            func=dt.track_lin_vel_x_wide_gated, weight=w, params={"command_name": "twist", "std": std, "v0": 3.44})
     if play:
         return cfg
     dims = dict(cfg.events["xt_adr_sample"].params["dims"])
@@ -938,69 +919,6 @@ def dhav1w_deploy_hwspeed_env_cfg(play: bool = False) -> ManagerBasedRlEnvCfg:
     else:
         for k, v in HWF_FORCE_DIMS.items():
             dims[k] = {**v, "fixed": True, "init_lo": v["lim_lo"], "init_hi": v["lim_hi"]}
-    # Fix 6: 20 % reference robots with EVERY randomisation at nominal; the cap's top-band statistic is computed on
-    # them only (and on flat / rough tiles, fix 5): "can the policy track a higher command under normal conditions".
-    pref = float(_env.get("XT_SPEED_PREF", "0.2"))
-    cfg.events["xt_adr_sample"].params = {**cfg.events["xt_adr_sample"].params, "dims": dims, "p_b": 0.0,
-                                          "p_ref": pref, "ref_all_nominal": True}
-    if cl is not None and pref > 0:
-        cl.params["x_band_mask_attr"] = "_xt_adr_ref"
+    cfg.events["xt_adr_sample"].params = {**cfg.events["xt_adr_sample"].params, "dims": dims, "p_b": 0.0, "p_ref": 0.0}
     cfg.curriculum.pop("xt_adr", None)   # nothing left for ADR to move; the speed cap is the curriculum
-    # Fix 11 (stage 4): minimum front-wheel lateral gap, XT_WHEEL_GAP="d_min,weight" (negative weight added here).
-    wg = _env.get("XT_WHEEL_GAP")
-    if wg:
-        d_min, w = (float(x) for x in wg.split(","))
-        cfg.rewards["front_wheel_gap"] = RewardTermCfg(func=dt.front_wheel_gap, weight=-abs(w), params={"d_min": d_min})
-    # Stage 5 (actuator latency, user request): XT_ACT_LAG="max_lag,p_low,low_max" in 5 ms physics substeps.
-    # Leg delay buffers get capacity 8 (40 ms) and hold_prob 1 (no self-resampling); a reset event fixes each
-    # robot's lag per episode: p_low of robots in the base's own 5-20 ms band, the rest U(5 ms .. max_lag x 5 ms).
-    al = _env.get("XT_ACT_LAG")
-    if al:
-        mx, p_low, low_max = al.split(",")
-        robot = cfg.scene.entities["robot"]
-        acts = []
-        for a in robot.articulation.actuators:
-            if getattr(a, "delay_max_lag", 0) > 0:
-                a = dataclasses.replace(a, delay_min_lag=1, delay_max_lag=8, delay_hold_prob=1.0, delay_update_period=0)
-            acts.append(a)
-        robot.articulation = dataclasses.replace(robot.articulation, actuators=tuple(acts))
-        cfg.events["actuator_lag"] = EventTermCfg(func=dt.actuator_lag_reset, mode="reset",
-                                                  params={"max_lag": int(mx), "p_low": float(p_low), "low_max": int(low_max)})
-        cfg.curriculum["actuator_lag"] = CurriculumTermCfg(func=dt.actuator_lag_log, params={})
-    if _env.get("XT_TERRAIN_LOG", "0") == "1":   # fix 5 revised: per-terrain tracking in the training log
-        cfg.curriculum["terrain_tracking"] = CurriculumTermCfg(func=dt.terrain_tracking_log,
-                                                               params={"command_name": "twist"})
-    return cfg
-
-
-# --------------------------------------------------------------------------- #
-# Stage 5 of section 12: sensor-to-actuation latency 0-40 ms (ADR on an observation delay), every earlier
-# randomisation kept; added 2026-11-28 after the sensitivity sweep (falls 0 % at 20 ms, 8 % at 40 ms, 94 % at 60 ms).
-# --------------------------------------------------------------------------- #
-STAGE4_RANGES_JSON = _env.get("XT_STAGE4_RANGES", "")
-LATENCY_DIM = {"obs_delay_ticks": {"nominal": 0.0, "lim_lo": 0.0, "lim_hi": 2.0, "delta": 0.5}}
-_DELAY_TERMS = ("base_ang_vel", "projected_gravity", "joint_pos", "joint_vel")
-
-
-def dhav1w_deploy_hwlatency_env_cfg(play: bool = False) -> ManagerBasedRlEnvCfg:
-    """``xTerra-Mjlab-Velocity-Dhav1w-Deploy-HwLatency`` (stage 5): the stage 4 env (official curve, stage 2 DR
-    frozen, forces nominal, cap curriculum with fixes 5 / 6) plus a per-robot observation delay of 0-2 control
-    ticks (0-40 ms) on every sensor term (gyro, gravity, joint position, joint velocity), widened by ADR with
-    stage 2's relative scoring. Actions / commands are not delayed (the policy knows its own last action)."""
-    from xterra_loco.mjlab.tasks.velocity.mdp import adr
-
-    cfg = dhav1w_deploy_hwspeed_env_cfg(play=play)
-    for name in _DELAY_TERMS:
-        t = cfg.observations["actor"].terms[name]
-        cfg.observations["actor"].terms[name] = dataclasses.replace(t, func=adr.obs_delayed(t.func, name))
-    if play:
-        return cfg
-    ev = cfg.events["xt_adr_sample"]
-    dims = {**ev.params["dims"], **LATENCY_DIM}
-    cfg.events["xt_adr_sample"].params = {**ev.params, "dims": dims, "p_b": HWDR_ADR["p_b"], "p_ref": 0.2,
-                                          "ref_all_nominal": True}
-    cfg.curriculum["xt_adr"] = CurriculumTermCfg(
-        func=adr.adr_curriculum,
-        params={"dims": dims, "m": HWDR_ADR["m"], "t_lo": HWDR_ADR["t_lo"], "t_hi": HWDR_ADR["t_hi"],
-                "track_min": HWDR_ADR["track_min"], "relative": True})
     return cfg
