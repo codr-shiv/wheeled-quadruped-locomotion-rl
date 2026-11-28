@@ -388,8 +388,6 @@ def command_levels_tracking(
     x_band_demote_err: float | None = None,
     x_band_min_windows: int = 1,
     x_band_floor: float | None = None,
-    x_band_terrain: tuple[str, ...] | None = None,
-    x_band_mask_attr: str | None = None,
 ) -> dict[str, torch.Tensor]:
     """legged_gym command curriculum (``update_command_curriculum``).
 
@@ -426,22 +424,9 @@ def command_levels_tracking(
     if pool_band and x_band_from is not None and len(env_ids) > 0 and hasattr(term, "metrics"):
         met = term.metrics
         pool = st.setdefault("band_pool", [0.0, 0.0, 0.0])
-        ids = env_ids
-        if x_band_terrain:   # section 12 fix 5: judge the cap only where it is the binding limit (no obstacles)
-            names = list(env.scene.terrain.cfg.terrain_generator.sub_terrains.keys())
-            keep = [i for i, n in enumerate(names) if n in x_band_terrain]
-            ttype = env.scene.terrain.terrain_types[env_ids]
-            m = torch.zeros_like(ttype, dtype=torch.bool)
-            for i in keep:
-                m |= ttype == i
-            ids = env_ids[m]
-        if x_band_mask_attr:   # fix 6: only robots flagged in this env attribute (reference robots, nominal plant)
-            mk = getattr(env, x_band_mask_attr, None)
-            if mk is not None:
-                ids = ids[mk[ids]]
-        pool[0] += float(met["band_x_cnt"][ids].sum())
-        pool[1] += float(met["band_x_err"][ids].sum())
-        pool[2] += float(met["band_x_mag"][ids].sum())
+        pool[0] += float(met["band_x_cnt"][env_ids].sum())
+        pool[1] += float(met["band_x_err"][env_ids].sum())
+        pool[2] += float(met["band_x_mag"][env_ids].sum())
     if (len(env_ids) > 0 and env.common_step_counter - st["last_step"] >= env.max_episode_length
             and env.common_step_counter > 0):
         st["last_step"] = env.common_step_counter
@@ -747,114 +732,6 @@ def forward_progress_value(vx_body: torch.Tensor, vx_cmd: torch.Tensor, v_gate: 
     c = vx_cmd.clamp_min(max(v_gate, 1e-3))
     r = torch.minimum(vx_body.clamp_min(0.0), c) / c
     return torch.where(on, r, torch.zeros_like(r))
-
-
-def wide_x_kernel_value(vx_body: torch.Tensor, vx_cmd: torch.Tensor, std: float, v0: float) -> torch.Tensor:
-    """exp(-(vx_cmd - vx)^2 / std^2) for vx_cmd > v0, else 0. Section 12 stage 4 fix 10: a second, WIDE x-tracking
-    kernel (std 2 m/s) above the wheel limit. The narrow kernel (std 0.5) pays ~0 beyond 0.7 m/s of error and the
-    normalised progress term only 2/cmd per m/s, while stroking costs 0.5-1.0 per m/s, so rolling at the wheel limit
-    out-scored any speed between ~3.4 and ~4.3 m/s whenever the command was out of reach (handover/
-    AUTONOMOUS_RUN_REPORT.md, stage 4 diagnosis). This term's slope (~0.7 per m/s at weight 3) removes that valley;
-    it is bounded (<= weight) and constant at the command, so the optimum at reachable commands is unchanged."""
-    k = torch.exp(-torch.square(vx_cmd - vx_body) / std ** 2)
-    return torch.where(vx_cmd > v0, k, torch.zeros_like(k))
-
-
-def track_lin_vel_x_wide_gated(env, command_name: str, std: float = 2.0, v0: float = 3.44,
-                               asset_cfg: SceneEntityCfg = _ROBOT) -> torch.Tensor:
-    asset = env.scene[asset_cfg.name]
-    cmd = env.command_manager.get_command(command_name)
-    return wide_x_kernel_value(asset.data.root_link_lin_vel_b[:, 0], cmd[:, 0], std, v0)
-
-
-def front_wheel_gap_value(y_fl: torch.Tensor, y_fr: torch.Tensor, d_min: float) -> torch.Tensor:
-    """relu(d_min - |y_FL - y_FR|) / d_min: 0 while the front wheels are at least d_min apart laterally (body frame),
-    rising linearly to 1 when they touch the midline together."""
-    return torch.clamp(d_min - (y_fl - y_fr).abs(), min=0.0) / d_min
-
-
-def front_wheel_gap(env, d_min: float = 0.30, asset_cfg: SceneEntityCfg = _ROBOT) -> torch.Tensor:
-    """Stage 4 fix 11: minimum lateral gap between the front wheels (Humanoid-Gym's feet-distance term, Gu et al.
-    2024, arXiv 2404.05695, applied to the front wheel pair). Measured cause (handover report, stage 4): with fix 10
-    the faster policy's self-collisions are mostly FL-wheel against FR-wheel crossover steps (front wheels at
-    y = +0.044 / -0.048 m at contact vs +-0.198 nominal); its front gap is < 0.25 m 2.6x as often as best_s2's.
-    The existing self_clearance term only acts within 2 cm of contact; this one acts from 0.30 m (13 cm before
-    wheel contact). best_s2 spends < 2 % of the time below 0.30 m at 5.5 m/s."""
-    asset = env.scene[asset_cfg.name]
-    ids = getattr(env, "_xt_front_wheel_ids", None)
-    if ids is None:
-        ids = [asset.find_bodies("FL_wheel")[0][0], asset.find_bodies("FR_wheel")[0][0]]
-        env._xt_front_wheel_ids = ids
-    from mjlab.utils.lab_api.math import quat_apply_inverse
-    rel = asset.data.body_link_pos_w[:, ids] - asset.data.root_link_pos_w[:, None]
-    q = asset.data.root_link_quat_w
-    y_fl = quat_apply_inverse(q, rel[:, 0])[:, 1]
-    y_fr = quat_apply_inverse(q, rel[:, 1])[:, 1]
-    return front_wheel_gap_value(y_fl, y_fr, d_min)
-
-
-def sample_actuator_lags(n: int, max_lag: int, p_low: float, low_max: int, device, generator=None) -> torch.Tensor:
-    """Per-robot actuator lag in physics substeps for one episode: with probability p_low from the base's own band
-    U{1..low_max} (keeps the low-latency behaviour in training), else U{1..max_lag} (the stage's ceiling)."""
-    low = torch.randint(1, low_max + 1, (n,), device=device, generator=generator)
-    high = torch.randint(1, max_lag + 1, (n,), device=device, generator=generator)
-    pick_low = torch.rand(n, device=device, generator=generator) < p_low
-    return torch.where(pick_low, low, high)
-
-
-def actuator_lag_reset(env, env_ids, max_lag: int, p_low: float = 0.4, low_max: int = 4):
-    """Stage 5 (actuator latency): a reset event that fixes each robot's LEG actuator lag for the whole episode
-    (mjlab delay buffers built with delay_hold_prob = 1, so they never resample on their own; the scene, including
-    the buffers, is reset before reset events run). 1 substep = 5 ms; lag 8 = 40 ms."""
-    if env_ids is None:
-        env_ids = torch.arange(env.num_envs, device=env.device)
-    lags = sample_actuator_lags(len(env_ids), max_lag, p_low, low_max, env.device)
-    seen = set()
-    for act in env.scene["robot"]._actuators:
-        buf = getattr(act, "_delay_buffer", None)
-        if buf is None or id(buf) in seen:
-            continue
-        seen.add(id(buf))
-        buf.set_lags(lags, env_ids)
-    st = getattr(env, "_xt_act_lag", None)
-    if st is None or st.shape[0] != env.num_envs:
-        st = torch.zeros(env.num_envs, dtype=torch.long, device=env.device); env._xt_act_lag = st
-    st[env_ids] = lags
-
-
-def actuator_lag_log(env, env_ids) -> dict[str, torch.Tensor]:
-    """Curriculum-slot LOGGER: the fleet's actuator lag distribution (ms)."""
-    st = getattr(env, "_xt_act_lag", None)
-    if st is None:
-        return {}
-    ms = st.float() * env.physics_dt if hasattr(env, "physics_dt") else st.float() * 0.005
-    return {"lag_ms_mean": ms.mean(), "lag_ms_max": ms.max(), "share_ge_30ms": (ms >= 0.0299).float().mean()}
-
-
-def terrain_tracking_log(env, env_ids, command_name: str = "twist", v0: float = 3.44,
-                         groups: tuple[tuple[str, str], ...] = (("flat", "flat"), ("rough", "random_rough"),
-                                                                ("boxes", "boxes"))) -> dict[str, torch.Tensor]:
-    """Curriculum-slot LOGGER only (changes nothing): per terrain group, over robots commanded forward above the
-    wheel limit right now, the mean forward-speed shortfall (cmd - vx, m/s) and the mean speed ratio vx / cmd.
-    Fix 5 revised: box-tile tracking is watched every iteration instead of being excluded."""
-    robot = env.scene["robot"]
-    cmd = env.command_manager.get_command(command_name)[:, 0]
-    vx = robot.data.root_link_lin_vel_b[:, 0]
-    names = list(env.scene.terrain.cfg.terrain_generator.sub_terrains.keys())
-    tt = env.scene.terrain.terrain_types
-    fast = cmd > v0
-    out = {}
-    for label, prefix in groups:
-        ids = [i for i, n in enumerate(names) if n.startswith(prefix)]
-        m = fast.clone() & False
-        for i in ids:
-            m |= tt == i
-        m &= fast
-        n = m.sum()
-        out[f"{label}_shortfall"] = ((cmd - vx)[m].sum() / n.clamp_min(1)).detach()
-        out[f"{label}_ratio"] = ((vx / cmd.clamp_min(1e-3))[m].sum() / n.clamp_min(1)).detach()
-        out[f"{label}_n"] = n.float()
-    return out
 
 
 def track_lin_vel_x_progress(env, command_name: str, v_gate: float = 1.0,
