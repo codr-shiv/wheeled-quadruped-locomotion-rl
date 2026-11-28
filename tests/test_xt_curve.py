@@ -1,4 +1,4 @@
-"""Stage 1 of DEPLOYABILITY_RESEARCH.md section 12: the official XTerra leg curve in training, and ADR.
+"""The official XTerra leg curve (flipped braking) in training and in the test tools, and the ADR core.
 
 Run: python -m unittest tests/test_xt_curve.py
 """
@@ -15,26 +15,24 @@ import torch
 REPO = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO / "scripts"))
 
-from mjlab.actuator.dc_actuator import DcMotorActuator, dc_motor_clip  # noqa: E402
-
 import _actuator as test_act  # noqa: E402
 from xterra_loco import actuator_curves as xtc  # noqa: E402
-from xterra_loco.mjlab.assets.dhav1w.xt_curve_actuator import XtCurveDcMotorActuator, blended_limits  # noqa: E402
+from xterra_loco.mjlab.assets.dhav1w import dhav1w_constants as C  # noqa: E402
+from xterra_loco.mjlab.assets.dhav1w.xt_curve_actuator import XtCurveActuator, curve_limits  # noqa: E402
 from xterra_loco.mjlab.tasks.velocity.mdp import adr  # noqa: E402
 from xterra_loco.mjlab.tasks.velocity.mdp import deploy_terms as dt  # noqa: E402
 
 JOINTS = [f"{l}_{k}_joint" for l in ("FL", "FR", "RL", "RR") for k in ("hip", "thigh", "calf")]
-SAT = torch.tensor([80.0 if "calf" in j else 40.0 for j in JOINTS])
-VNL = torch.tensor([9.5157 if "calf" in j else 19.0315 for j in JOINTS])
-RATIO = torch.tensor([2.0 if "calf" in j else 1.0 for j in JOINTS])
+SAT = torch.tensor([C.EFFORT_KNEE if "calf" in j else C.EFFORT_HIP for j in JOINTS])
+VNL = torch.tensor([C.KNEE_NO_LOAD_SPEED if "calf" in j else C.HIP_NO_LOAD_SPEED for j in JOINTS])
+RATIO = torch.tensor([C.KNEE_REDUCTION if "calf" in j else 1.0 for j in JOINTS])
 
 
-def _params(n, alpha, force_scale=1.0):
+def _params(n, force_scale=1.0, noise=0.0):
     sh = (n, len(JOINTS))
     return {"saturation_effort": SAT.expand(sh).clone(), "velocity_limit_motor": VNL.expand(sh).clone(),
             "force_limit": (SAT * force_scale).expand(sh).clone(), "xt_nominal": SAT.expand(sh).clone(),
-            "xt_ratio": RATIO.expand(sh).clone(), "xt_alpha": torch.full(sh, float(alpha)),
-            "xt_noise": torch.zeros(sh)}
+            "xt_ratio": RATIO.expand(sh).clone(), "xt_noise": torch.full(sh, float(noise))}
 
 
 def _rand(n, seed=0):
@@ -43,6 +41,11 @@ def _rand(n, seed=0):
     vel[:5] = 0.0  # standstill rows
     tau = (torch.rand(n, len(JOINTS), generator=g) * 2 - 1) * 100.0
     return tau, vel
+
+
+def _cmd(tau, vel):
+    return type("C", (), {"position_target": tau / 40.0, "pos": torch.zeros_like(tau), "velocity_target": vel,
+                          "vel": vel, "effort_target": torch.zeros_like(tau)})()
 
 
 class TestCurveTable(unittest.TestCase):
@@ -63,28 +66,57 @@ class TestCurveTable(unittest.TestCase):
             np.testing.assert_allclose(a, b, rtol=0, atol=1e-9)
 
     def test_test_tools_use_the_shared_table(self):
-        self.assertIs(test_act.xt2026_motoring, xtc.motoring_np)
-        self.assertIs(test_act.XT2026_NOMINAL, xtc.NOMINAL)
+        # the test tools load the SAME file by path (Terrain.py workers shadow the xterra_loco package)
+        self.assertEqual(Path(test_act._xtc.__file__).resolve(), Path(xtc.__file__).resolve())
+        w = np.linspace(-30, 30, 121)
+        for r in (1.0, 2.0):
+            np.testing.assert_array_equal(test_act.xt2026_motoring(w, r), xtc.motoring_np(w, r))
+
+    def test_path_constants_equal_imported_constants(self):
+        c = xtc.constants()
+        for n in ("XT_PLATEAU", "XT_C0", "XT_C1", "XT_C2", "XT_ZERO_SPEED", "XT_BRAKING", "EFFORT_HIP", "EFFORT_KNEE",
+                  "KNEE_REDUCTION", "HIP_NO_LOAD_SPEED", "KNEE_NO_LOAD_SPEED", "WHEEL_NO_LOAD_SPEED", "STANCE_HEIGHT"):
+            self.assertEqual(getattr(c, n), getattr(C, n), n)
+
+    def test_coefficients_come_from_the_constants(self):
+        self.assertEqual(xtc.coeffs(), (C.XT_PLATEAU, C.XT_C0, C.XT_C1, C.XT_C2, C.XT_ZERO_SPEED))
+        self.assertEqual(xtc.nominal()["_calf_joint"], (C.KNEE_REDUCTION, C.EFFORT_KNEE))
+        self.assertEqual(xtc.nominal()["_hip_joint"], (1.0, C.EFFORT_HIP))
+        self.assertEqual(xtc.braking_mode(), "flipped")
 
 
-class TestBlendedLaw(unittest.TestCase):
-    def test_alpha0_bit_identical_to_dc_motor_clip(self):
-        tau, vel = _rand(4096)
-        for fs in (1.0, 0.85, 1.15):
-            p = _params(4096, 0.0, fs)
-            cmd = type("C", (), {"position_target": tau / 40.0, "pos": torch.zeros_like(tau), "velocity_target": vel,
-                                 "vel": vel, "effort_target": torch.zeros_like(tau)})()
-            p["stiffness"], p["damping"] = torch.full_like(tau, 40.0), torch.zeros_like(tau)
-            got = XtCurveDcMotorActuator.control_law(p, cmd)   # the actual training law
-            ref = DcMotorActuator.control_law(p, cmd)              # mjlab's DC law, same inputs
-            self.assertTrue(torch.equal(got, ref), f"force scale {fs}")
-            ref2 = dc_motor_clip(tau, p["saturation_effort"], p["velocity_limit_motor"], p["force_limit"], vel)
-            lo, hi = blended_limits(p, vel)
-            self.assertTrue(torch.equal(torch.clamp(tau, min=lo, max=hi), ref2))
+class TestTrainingLaw(unittest.TestCase):
+    """XtCurveActuator: |tau| <= tau_xt(|w|) x effort scale in all four quadrants, no DC law anywhere."""
 
-    def test_alpha1_matches_test_model_xterra2026(self):
-        tau, vel = _rand(2048, seed=1)
-        lo, hi = blended_limits(_params(2048, 1.0), vel)
+    def test_symmetric_in_all_quadrants(self):
+        _, vel = _rand(2048, seed=1)
+        lo, hi = curve_limits(_params(2048), vel)
+        ref = torch.tensor(xtc.motoring_np(vel.numpy(), RATIO.numpy()), dtype=torch.float32)
+        torch.testing.assert_close(hi, ref, atol=1e-4, rtol=0)
+        torch.testing.assert_close(lo, -ref, atol=1e-4, rtol=0)
+
+    def test_braking_is_flipped_curve_not_dc(self):
+        vel = torch.full((1, len(JOINTS)), 15.0)       # hip/thigh at 15 rad/s; knee at 15 rad/s is beyond 12.15
+        lo, hi = curve_limits(_params(1), vel)
+        exp = float(xtc.motoring_np(15.0, 1.0))         # ~27.8 N.m
+        self.assertAlmostEqual(float(hi[0, 0]), exp, places=3)
+        self.assertAlmostEqual(float(lo[0, 0]), -exp, places=3)   # DC braking would allow -40
+        self.assertEqual(float(hi[0, 2]), 0.0)                    # knee past its zero-torque speed
+        self.assertEqual(float(lo[0, 2]), 0.0)
+
+    def test_control_law_clamps_pd_to_the_curve(self):
+        tau, vel = _rand(4096, seed=2)
+        p = _params(4096)
+        p["stiffness"], p["damping"] = torch.full_like(tau, 40.0), torch.zeros_like(tau)
+        from mjlab.actuator.pd_actuator import pd_torque
+        cmd = _cmd(tau, vel)
+        got = XtCurveActuator.control_law(p, cmd)
+        lo, hi = curve_limits(p, vel)
+        self.assertTrue(torch.equal(got, torch.clamp(pd_torque(p["stiffness"], p["damping"], cmd), min=lo, max=hi)))
+
+    def test_matches_test_model_xterra2026(self):
+        _, vel = _rand(2048, seed=3)
+        lo, hi = curve_limits(_params(2048), vel)
         args = argparse.Namespace(actuator_model="xterra2026", actuator_report=False)
         model = test_act.ActuatorModel(JOINTS, SAT.numpy(), None, args)
         for i in range(0, 2048, 97):
@@ -92,43 +124,53 @@ class TestBlendedLaw(unittest.TestCase):
             np.testing.assert_allclose(hi[i].numpy(), rhi, atol=2e-4)
             np.testing.assert_allclose(lo[i].numpy(), rlo, atol=2e-4)
 
-    def test_braking_side_unchanged_any_alpha(self):
-        _, vel = _rand(1024, seed=2)
-        dlo, dhi = blended_limits(_params(1024, 0.0), vel)
-        for a in (0.3, 0.7, 1.0):
-            lo, hi = blended_limits(_params(1024, a), vel)
-            pos, neg = vel > 0, vel < 0
-            self.assertTrue(torch.equal(lo[pos], dlo[pos]))   # moving forward: negative torque brakes
-            self.assertTrue(torch.equal(hi[neg], dhi[neg]))   # moving backward: positive torque brakes
+    def test_dcbrake_test_law_keeps_dc_braking(self):
+        args = argparse.Namespace(actuator_model="xterra2026_dcbrake", actuator_report=False)
+        model = test_act.ActuatorModel(JOINTS, SAT.numpy(), None, args)
+        lo, hi = model.limits(np.full(len(JOINTS), 15.0))
+        self.assertAlmostEqual(hi[0], float(xtc.motoring_np(15.0, 1.0)), places=6)
+        self.assertAlmostEqual(lo[0], -C.EFFORT_HIP, places=6)
 
-    def test_blend_is_linear_in_alpha(self):
-        _, vel = _rand(512, seed=3)
-        _, h0 = blended_limits(_params(512, 0.0), vel)
-        _, h1 = blended_limits(_params(512, 1.0), vel)
-        _, hh = blended_limits(_params(512, 0.5), vel)
-        m = vel >= 0
-        torch.testing.assert_close(hh[m], 0.5 * (h0[m] + h1[m]), atol=1e-4, rtol=0)
-
-    def test_effort_scale_scales_the_official_curve(self):
+    def test_effort_scale_scales_the_curve(self):
         vel = torch.full((1, len(JOINTS)), 6.0)
-        _, h = blended_limits(_params(1, 1.0, 1.1), vel)
-        np.testing.assert_allclose(h[0].numpy(), (xtc.motoring_np(6.0, RATIO.numpy()) * 1.1), rtol=1e-5)
+        _, h = curve_limits(_params(1, 1.1), vel)
+        np.testing.assert_allclose(h[0].numpy(), xtc.motoring_np(6.0, RATIO.numpy()) * 1.1, rtol=1e-5)
+
+    def test_motor_noise_zero_is_identity_and_stays_on_curve(self):
+        tau, vel = _rand(1024, seed=4)
+        p = _params(1024)
+        p["stiffness"], p["damping"] = torch.full_like(tau, 40.0), torch.zeros_like(tau)
+        a = XtCurveActuator.control_law(p, _cmd(tau, vel))
+        b = XtCurveActuator.control_law(p, _cmd(tau, vel))
+        self.assertTrue(torch.equal(a, b))
+        p["xt_noise"] = torch.full_like(tau, 0.08)
+        lo, hi = curve_limits(p, vel)
+        n = XtCurveActuator.control_law(p, _cmd(tau, vel))
+        self.assertTrue(bool(((n >= lo - 1e-6) & (n <= hi + 1e-6)).all()))
+
+    def test_constants_articulation_uses_the_curve(self):
+        for art in (C.DHAV1W_ARTICULATION_XT, C.DHAV1W_ARTICULATION_XT_DELAYED):
+            legs = [a for a in art.actuators if any("wheel" not in e for e in a.target_names_expr)]
+            self.assertTrue(all(type(a).__name__ == "XtCurveActuatorCfg" for a in legs))
 
 
 class TestSoftTorqueLimitPlant(unittest.TestCase):
-    def test_alpha0_equals_dc_available_torque(self):
-        tau, dq = _rand(2048, seed=4)
-        a0 = dt.plant_available_torque(SAT, VNL, RATIO, torch.zeros(2048, 1), tau, dq)
-        ref = dt.available_torque(SAT, VNL, tau, dq)
-        torch.testing.assert_close(a0, ref, atol=1e-4, rtol=0)
-
-    def test_alpha1_knee_at_speed(self):
+    def test_knee_at_speed_and_braking(self):
         dq = torch.zeros(1, len(JOINTS))
-        dq[0, 2] = 8.5                                  # FL calf, motoring forward
+        dq[0, 2] = 8.5                                  # FL calf
         tau = torch.zeros(1, len(JOINTS))
         tau[0, 2] = 30.0
-        a1 = dt.plant_available_torque(SAT, VNL, RATIO, torch.ones(1, 1), tau, dq)
+        a1 = dt.plant_available_torque(SAT, RATIO, tau, dq)
         self.assertAlmostEqual(float(a1[0, 2]), float(xtc.motoring_np(8.5, 2.0)), places=3)  # 44.6 N.m
+        tau[0, 2] = -30.0                               # braking: the same (flipped) curve
+        a2 = dt.plant_available_torque(SAT, RATIO, tau, dq)
+        self.assertAlmostEqual(float(a2[0, 2]), float(xtc.motoring_np(8.5, 2.0)), places=3)
+
+    def test_effort_scale(self):
+        tau, dq = _rand(64, seed=5)
+        a = dt.plant_available_torque(SAT, RATIO, tau, dq, torch.full((64, 1), 0.85))
+        b = dt.plant_available_torque(SAT, RATIO, tau, dq)
+        torch.testing.assert_close(a, 0.85 * b, atol=1e-4, rtol=0)
 
 
 class TestAdrCore(unittest.TestCase):

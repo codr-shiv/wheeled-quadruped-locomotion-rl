@@ -48,7 +48,12 @@ class AnchoredPPO(PPO):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self.anchor_beta = float(os.environ.get("XT_ANCHOR_BETA", "0"))
-        self._anchor_ckpt = os.environ.get("XT_ANCHOR_CKPT", "submission/final_weights.pt")
+        # No default: the reference must be named explicitly (train/run_pipeline.py sets the previous stage's
+        # selected checkpoint). A silent default once pointed at whatever submission/ held at the time.
+        self._anchor_ckpt = os.environ.get("XT_ANCHOR_CKPT", "")
+        if self.anchor_beta > 0 and not (self._anchor_ckpt and os.path.isfile(self._anchor_ckpt)):
+            raise SystemExit(f"[ERROR] AnchoredPPO: XT_ANCHOR_BETA={self.anchor_beta} needs XT_ANCHOR_CKPT set to an "
+                             f"existing checkpoint (got {self._anchor_ckpt!r})")
         self._ref = None
         self._anchor_sum, self._anchor_n = 0.0, 0
         if self.anchor_beta > 0:   # before any forward pass: the actor holds no graph tensors yet, so it deep-copies

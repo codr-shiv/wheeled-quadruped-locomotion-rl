@@ -335,14 +335,6 @@ twist_command:
   ang_vel_z:
   - -1.5
   - 1.5
-slowdown_governor:
-  in_policy: true
-  v_safe: 3.0
-  hold_s: 0.6
-  release_mps2: 1.5
-  gyro_thr_rad_s: 1.5
-  signal: max(|roll rate|, |pitch rate|) of base_ang_vel
-  fallback: final_nogov.pt
 command_clamp:
   in_policy: true
   lin_vel_x:
