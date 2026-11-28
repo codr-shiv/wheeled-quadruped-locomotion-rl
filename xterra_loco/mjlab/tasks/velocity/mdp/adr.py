@@ -121,21 +121,13 @@ def entropy(st: dict) -> float:
 # --------------------------------------------------------------------------- #
 # Dimension appliers: write a sampled value (one per env) into the simulation.
 # --------------------------------------------------------------------------- #
-def _apply_xt_alpha(env: "ManagerBasedRlEnv", env_ids: torch.Tensor, values: torch.Tensor) -> None:
-    from xterra_loco.mjlab.assets.dhav1w.xt_curve_actuator import XtCurveDcMotorActuator
-
-    acts = [a for a in env.scene["robot"]._actuators if isinstance(a, XtCurveDcMotorActuator)]
-    if not acts:
-        raise RuntimeError("ADR dimension xt_alpha needs XtCurveDcMotorActuator leg actuators")
-    for a in acts:
-        a.set_alpha(env_ids, values)
-    env._xt_adr_alpha_env[env_ids] = values  # per-env copy for the soft-torque-limit reward and logging
-
-
 def _leg_acts(env):
-    from xterra_loco.mjlab.assets.dhav1w.xt_curve_actuator import XtCurveDcMotorActuator
+    from xterra_loco.mjlab.assets.dhav1w.xt_curve_actuator import XtCurveActuator
 
-    return [a for a in env.scene["robot"]._actuators if isinstance(a, XtCurveDcMotorActuator)]
+    acts = [a for a in env.scene["robot"]._actuators if isinstance(a, XtCurveActuator)]
+    if not acts:
+        raise RuntimeError("leg DR needs XtCurveActuator leg actuators (official XTerra curve)")
+    return acts
 
 
 def _col(v):
@@ -223,7 +215,6 @@ def _per_env(env, attr, fill):
 
 
 APPLIERS: dict[str, Callable] = {
-    "xt_alpha": _apply_xt_alpha,
     "kp_scale": _apply_kp,
     "kd_scale": _apply_kd,
     "effort_scale": _apply_effort,
@@ -245,6 +236,48 @@ def _force_applier(name):
 
 for _n in ("push_offset", "push_vertical", "kick_force", "pull_force"):
     APPLIERS[_n] = _force_applier(_n)
+
+
+def _apply_loop_latency(env, env_ids, v):
+    """Total sensor-to-actuation latency (ms) per robot; split into sensor ticks / actuator lag by
+    ``deploy_terms.loop_latency_reset`` (which must run after the ADR sample event)."""
+    _per_env(env, "_xt_adr_latency_ms", 20.0)[env_ids] = v
+
+
+APPLIERS["loop_latency_ms"] = _apply_loop_latency
+OBS_DELAY_MAX = 2   # ring-buffer depth in policy ticks (S5 uses at most 1 tick = 20 ms of the 40 ms budget)
+
+
+def obs_delayed(func, name: str):
+    """Wrap an actor sensor term: the policy sees its value from k control ticks ago, k = ``env._xt_obs_delay_ticks``
+    per robot (stage S5, sensor side of the loop latency). History frames are built from the delayed values, as on
+    hardware. The ring buffer advances once per env step (repeat calls in the same step overwrite the newest slot)
+    and is refilled with the current value at an episode start. Actions / commands are not delayed."""
+    attr = f"_xt_obsdelay_buf_{name}"
+
+    def wrapped(env, **kw):
+        cur = func(env, **kw)
+        kd = getattr(env, "_xt_obs_delay_ticks", None)
+        buf = getattr(env, attr, None)
+        if buf is None or buf.shape[0] != cur.shape[0]:
+            buf = cur.unsqueeze(1).repeat(1, OBS_DELAY_MAX + 1, *([1] * (cur.dim() - 1))).clone()
+            setattr(env, attr, buf)
+            setattr(env, attr + "_step", -1)
+        step = int(env.common_step_counter)
+        if getattr(env, attr + "_step") != step:
+            buf[:] = torch.roll(buf, 1, dims=1)
+            setattr(env, attr + "_step", step)
+        buf[:, 0] = cur
+        fresh = env.episode_length_buf <= 0
+        if fresh.any():
+            buf[fresh] = cur[fresh].unsqueeze(1)
+        if kd is None:
+            return cur
+        idx = kd.clamp(min=0, max=OBS_DELAY_MAX).view(-1, *([1] * cur.dim()))
+        idx = idx.expand(-1, 1, *cur.shape[1:])
+        return torch.gather(buf, 1, idx).squeeze(1)
+    wrapped.__name__ = f"obs_delayed_{getattr(func, '__name__', name)}"
+    return wrapped
 
 
 def obs_noise_scaled(func, n_min: float, n_max: float):
@@ -299,7 +332,6 @@ def _env_state(env, dims: dict) -> dict:
         n = env.num_envs
         env._xt_adr_bnd_dim = torch.full((n,), -1, dtype=torch.long, device=env.device)
         env._xt_adr_bnd_side = torch.zeros(n, dtype=torch.long, device=env.device)  # 0 = lo, 1 = hi
-        env._xt_adr_alpha_env = torch.zeros(n, device=env.device)
         env._xt_adr_ref = torch.zeros(n, dtype=torch.bool, device=env.device)
         env._xt_adr_level = torch.zeros(n, dtype=torch.long, device=env.device)
     return st
@@ -405,8 +437,7 @@ def adr_curriculum(env: "ManagerBasedRlEnv", env_ids: torch.Tensor, dims: dict, 
 class adr_sample:
     """Reset event: draw every ADR dimension for the resetting robots (U(phi^L, phi^H)); with probability p_b pin
     one movable (dimension, side) to its boundary (Algorithm 1). ``collapse_at_limit``: dimensions listed there are
-    sampled AT phi^H once phi^H reaches its limit (stage 1: once alpha_max = 1 every robot drives the official
-    curve; if performance then drops, ADR narrows phi^H and sampling widens again)."""
+    sampled AT phi^H once phi^H reaches its limit."""
 
     def __init__(self, cfg, env: "ManagerBasedRlEnv"):
         self._dims = cfg.params["dims"]
@@ -414,7 +445,7 @@ class adr_sample:
         self._gen.manual_seed(random.randrange(2**31))
 
     def __call__(self, env, env_ids, dims: dict, p_b: float = 0.5, collapse_at_limit: tuple[str, ...] = (),
-                 p_ref: float = 0.0):
+                 p_ref: float = 0.0, ref_all_nominal: bool = False):
         if env_ids is None:
             env_ids = torch.arange(env.num_envs, device=env.device)
         st = _env_state(env, dims)
@@ -448,7 +479,9 @@ class adr_sample:
             on = bdim == i
             v = torch.where(on & (bside == 1), torch.full_like(v, hi), v)
             v = torch.where(on & (bside == 0), torch.full_like(v, lo), v)
-            if not d.get("fixed"):   # reference robots: ADR-moved dims at nominal, carried-over ranges as everyone
+            # reference robots: ADR-moved dims at nominal; carried-over ("fixed") ranges as everyone, unless
+            # ref_all_nominal (probe tools: every randomisation at nominal)
+            if ref_all_nominal or not d.get("fixed"):
                 v = torch.where(is_ref, torch.full_like(v, d["nominal"]), v)
             APPLIERS[name](env, env_ids, v)
 

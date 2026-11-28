@@ -25,6 +25,8 @@ os.environ.setdefault("MPLBACKEND", "Agg")  # headless: save figures, never show
 
 import numpy as np
 
+from xterra_loco.mjlab.assets.dhav1w.dhav1w_constants import INIT_BASE_Z as _C_INIT_Z
+
 _SCRIPT_DIR = Path(__file__).resolve().parent
 sys.path.insert(0, str(_SCRIPT_DIR))
 
@@ -71,7 +73,7 @@ class PolicyRuntime:
     ang_vel_scale: float = drv.ANG_VEL_SCALE
     joint_vel_scale: float = drv.JOINT_VEL_SCALE
     default_joint_pos: np.ndarray = None
-    spawn_z: float = 0.42
+    spawn_z: float = _C_INIT_Z   # dhav1w_constants INIT_STATE pos z
     spawn_yaw: float = 0.0          # spawn heading about world-z [rad]
     # 6-D-command policies (60-d one-step obs): the base-pose command
     # (height, pitch, roll) held constant for the whole battery.
@@ -180,7 +182,7 @@ def build_runtime(
         if deploy_cfg else True
 
     policy_dt = float(deploy_cfg.get("policy_dt", drv.POLICY_DT)) if deploy_cfg else drv.POLICY_DT
-    spawn_z = float(deploy_cfg["init_pos_z"]) if (deploy_cfg and "init_pos_z" in deploy_cfg) else 0.42
+    spawn_z = float(deploy_cfg["init_pos_z"]) if (deploy_cfg and "init_pos_z" in deploy_cfg) else _C_INIT_Z
 
     rt = PolicyRuntime(
         label=label, kind="", per_joint_scale=layout["per_joint_scale"],

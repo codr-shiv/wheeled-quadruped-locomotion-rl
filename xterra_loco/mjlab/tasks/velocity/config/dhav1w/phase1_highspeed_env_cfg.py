@@ -52,7 +52,7 @@ from .phase1_env_cfg import _PHASE1_DROP_M, dhav1w_phase1_env_cfg
 # --- default stance -------------------------------------------------------
 _HIP_ABDUCTION = 0.0
 
-_STANCE_HEIGHT_M = 0.44049  # hip 0.0; 0.43844 at +-0.0175, 0.43689 at 0.03
+from xterra_loco.mjlab.assets.dhav1w.dhav1w_constants import STANCE_HEIGHT as _STANCE_HEIGHT_M  # noqa: E402
 
 _EPISODE_LENGTH_S = 14.0
 """Episode length.

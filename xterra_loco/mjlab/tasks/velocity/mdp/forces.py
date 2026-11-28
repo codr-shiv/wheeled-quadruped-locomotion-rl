@@ -16,6 +16,13 @@ overwrite each other's ``xfrc_applied``. Channels (per robot, independent timers
 
 ADR writes the per-robot values into ``env._xt_force_<name>`` (``adr.APPLIERS``); with every value at its nominal
 this event reproduces run B's base push distribution.
+
+``schedule="single"`` (E2E stage S4, the default there): ONE disturbance timer per robot at the validated push
+cadence (every 4-8 s after the previous disturbance ended). Each event is one of push / kick / pull with weights
+``channel_weights`` among the channels enabled for that robot (kick / pull only when their ADR force > 0). The
+earlier stage 3 ran the three channels on independent timers (~3x the disturbance density) and the policy became
+defensive (turn yaw 0.24 -> 0.38, obstacle speed -16 %); the single schedule keeps the density of run B's pushes
+while the location and direction can be anything. ``schedule="independent"`` is the old behaviour.
 """
 
 from __future__ import annotations
@@ -61,8 +68,13 @@ class omni_forces:
         self._T = torch.zeros(n, len(self._bodies), 3, device=self._dev)
         # per channel: remaining active time, wait until next, active flag
         self._ch = {}
+        defaults = {"push": (4.0, 8.0), "kick": (3.0, 6.0), "pull": (6.0, 12.0)}   # = the __call__ defaults
         for c in ("push", "kick", "pull"):
-            self._ch[c] = {"remain": z(), "wait": self._u(p[c + "_cooldown_s"], n), "on": torch.zeros(n, dtype=torch.bool, device=self._dev)}
+            cd = p.get(c + "_cooldown_s", defaults[c])
+            self._ch[c] = {"remain": z(), "wait": self._u(cd, n), "on": torch.zeros(n, dtype=torch.bool, device=self._dev)}
+        self._single = p.get("schedule", "independent") == "single"
+        if self._single:   # one master timer at the push cadence; per-channel timers unused
+            self._master_wait = self._u(p.get("push_cooldown_s", defaults["push"]), n)
         self._push_f = torch.zeros(n, 3, device=self._dev); self._push_t = torch.zeros(n, 3, device=self._dev)
         self._kick_f = torch.zeros(n, 3, device=self._dev); self._kick_b = torch.zeros(n, dtype=torch.long, device=self._dev)
         self._pull_f = torch.zeros(n, 3, device=self._dev)
@@ -84,12 +96,17 @@ class omni_forces:
 
     def __call__(self, env, env_ids, push_force_range=(50.0, 300.0), push_duration_s=(0.08, 0.12),
                  push_cooldown_s=(4.0, 8.0), push_lateral_frac=0.7, kick_duration_s=(0.05, 0.2),
-                 kick_cooldown_s=(3.0, 6.0), pull_duration_s=(1.0, 3.0), pull_cooldown_s=(6.0, 12.0)):
+                 kick_cooldown_s=(3.0, 6.0), pull_duration_s=(1.0, 3.0), pull_cooldown_s=(6.0, 12.0),
+                 schedule="independent", channel_weights=(0.5, 0.25, 0.25)):
         del env_ids
         dev = self._dev
         quat = self._asset.data.root_link_quat_w
+        if self._single:
+            go_push, go_kick, go_pull = self._single_schedule(env, push_cooldown_s, channel_weights)
+        else:
+            go_push = go_kick = go_pull = None
         # ---- push (run B's base push + ADR offset / vertical) ----
-        done, go = self._tick("push", push_cooldown_s)
+        done, go = self._tick("push", push_cooldown_s) if go_push is None else (None, go_push)
         if go.any():
             ids = go.nonzero().squeeze(-1); m = len(ids)
             q = quat[ids]
@@ -109,9 +126,12 @@ class omni_forces:
             self._ch["push"]["remain"][ids] = self._u(push_duration_s, m)
             self._ch["push"]["on"][ids] = True
         # ---- kick on a leg body ----
-        done_k, go = self._tick("kick", kick_cooldown_s)
         kf = per_env(env, "kick_force")
-        go = go & (kf > 0)
+        if go_kick is None:
+            done_k, go = self._tick("kick", kick_cooldown_s)
+            go = go & (kf > 0)
+        else:
+            go = go_kick
         if go.any():
             ids = go.nonzero().squeeze(-1); m = len(ids)
             d = torch.randn(m, 3, device=dev); d = d / d.norm(dim=-1, keepdim=True).clamp_min(1e-6)
@@ -120,10 +140,13 @@ class omni_forces:
             self._ch["kick"]["remain"][ids] = self._u(kick_duration_s, m)
             self._ch["kick"]["on"][ids] = True
         # ---- sustained pull on the base ----
-        self._tick("pull", pull_cooldown_s)
         pf = per_env(env, "pull_force")
         st = self._ch["pull"]
-        go = (~st["on"]) & (st["wait"] <= 0) & (pf > 0)
+        if go_pull is None:
+            self._tick("pull", pull_cooldown_s)
+            go = (~st["on"]) & (st["wait"] <= 0) & (pf > 0)
+        else:
+            go = go_pull
         if go.any():
             ids = go.nonzero().squeeze(-1); m = len(ids)
             a = torch.rand(m, device=dev) * 2 * torch.pi
@@ -142,6 +165,25 @@ class omni_forces:
             ids = kon.nonzero().squeeze(-1)
             self._F[ids, 1 + self._kick_b[ids]] += self._kick_f[ids]
         self._asset.write_external_wrench_to_sim(self._F, self._T, env_ids=None, body_ids=self._bodies)
+
+    def _single_schedule(self, env, cooldown, weights):
+        """Master timer: count down active channels; when none is active, wait the cooldown, then fire ONE channel
+        chosen among those enabled for the robot (push always; kick / pull when their ADR force > 0)."""
+        for c in self._ch.values():
+            c["remain"][c["on"]] -= self._dt
+            ended = c["on"] & (c["remain"] <= 0)
+            if ended.any():
+                c["on"][ended] = False
+                self._master_wait[ended] = self._u(cooldown, int(ended.sum()))
+        busy = self._ch["push"]["on"] | self._ch["kick"]["on"] | self._ch["pull"]["on"]
+        self._master_wait = torch.where(busy, self._master_wait, self._master_wait - self._dt)
+        go = (~busy) & (self._master_wait <= 0)
+        n = go.shape[0]
+        w = torch.tensor(weights, device=self._dev).unsqueeze(0).repeat(n, 1)
+        w[:, 1] *= (per_env(env, "kick_force") > 0).float()
+        w[:, 2] *= (per_env(env, "pull_force") > 0).float()
+        pick = torch.multinomial(w / w.sum(-1, keepdim=True), 1).squeeze(-1)
+        return go & (pick == 0), go & (pick == 1), go & (pick == 2)
 
     def reset(self, env_ids=None):
         if env_ids is None:

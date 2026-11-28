@@ -44,13 +44,15 @@ from _actuator import add_actuator_args  # noqa: E402
 from _contacts import ContactProbe  # noqa: E402
 
 G = 9.81
-NOMINAL_H = 0.44049  # README section 5 / INIT_STATE: base height at the calibrated stance
+from xterra_loco.mjlab.assets.dhav1w import dhav1w_constants as _C  # noqa: E402  (single source of truth)
+
+NOMINAL_H = _C.STANCE_HEIGHT  # base height at the calibrated stance
 HIP, THIGH, CALF, WHEEL = [0, 4, 8, 12], [1, 5, 9, 13], [2, 6, 10, 14], [3, 7, 11, 15]
 LEGS = sorted(HIP + THIGH + CALF)
 LEG_NAMES = ("FL", "FR", "RL", "RR")
 # No-load speed per leg joint (dhav1w_constants: hip/thigh 19.0315, calf 9.51575 rad/s).
-V_NL_LEG = np.array([19.0315, 19.0315, 9.51575] * 4)
-WHEEL_ROLL_LIMIT = 3.44  # README section 5: 40 rad/s x 0.086 m
+V_NL_LEG = np.array([_C.HIP_NO_LOAD_SPEED, _C.HIP_NO_LOAD_SPEED, _C.KNEE_NO_LOAD_SPEED] * 4)
+WHEEL_ROLL_LIMIT = _C.WHEEL_ROLL_LIMIT  # WHEEL_MAX_SPEED x DHAV1W_WHEEL_RADIUS
 
 # --------------------------------------------------------------------------- #
 # Thresholds, each with its source.

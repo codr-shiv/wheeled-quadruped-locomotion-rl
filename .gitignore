@@ -4,8 +4,14 @@ __pycache__/
 build/
 dist/
 
-# training runs: checkpoints, tensorboard events, params/
-logs/
+# training runs: raw checkpoints and tensorboard events stay local (logs/him_rsl_rl is ~75 GB).
+# The guideline folders logs/pipeline (curated per-stage params, console logs, tfevents, selected
+# checkpoints), logs/gates and logs/eval ARE tracked (endterm guidelines section 2).
+logs/*
+!logs/pipeline/
+!logs/gates/
+!logs/eval/
+!logs/README.md
 
 # evaluation output: runs.csv, summary.csv, figures
 analysis/
@@ -20,5 +26,5 @@ MUJOCO_LOG.TXT
 # generated terrain scenes (rebuilt by scripts/_scene_builder.py)
 xterra_loco/mjlab/assets/dhav1w/xmls/scene_**
 
-# NOTE: submission/ is intentionally NOT ignored — your final.pt, deploy.yaml,
+# NOTE: final.pt / deploy.yaml at the repo root and submission/ are intentionally NOT ignored — your final.pt, deploy.yaml,
 # agent.yaml and MODEL_CARD.md must be committed. See README section 1.
