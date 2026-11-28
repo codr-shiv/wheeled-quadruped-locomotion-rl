@@ -252,7 +252,7 @@ observations:
   params:
     command_name: twist
 - name: base_ang_vel
-  func: builtin_sensor
+  func: obs_noise_scaled_builtin_sensor
   scale: 0.25
   clip:
   - -100.0
@@ -264,7 +264,7 @@ observations:
   params:
     sensor_name: robot/imu_ang_vel
 - name: projected_gravity
-  func: projected_gravity
+  func: obs_noise_scaled_projected_gravity
   clip:
   - -100.0
   - 100.0
@@ -273,7 +273,7 @@ observations:
     n_min: -0.05
     n_max: 0.05
 - name: joint_pos_rel
-  func: joint_pos_rel_without_wheel
+  func: obs_noise_scaled_joint_pos_rel_without_wheel
   clip:
   - -100.0
   - 100.0
@@ -284,7 +284,7 @@ observations:
   params:
     biased: true
 - name: joint_vel_rel
-  func: joint_vel_rel
+  func: obs_noise_scaled_joint_vel_rel
   scale: 0.05
   clip:
   - -100.0
@@ -338,7 +338,7 @@ twist_command:
 slowdown_governor:
   in_policy: true
   v_safe: 3.0
-  hold_s: 1.0
+  hold_s: 0.6
   release_mps2: 1.5
   gyro_thr_rad_s: 1.5
   signal: max(|roll rate|, |pitch rate|) of base_ang_vel

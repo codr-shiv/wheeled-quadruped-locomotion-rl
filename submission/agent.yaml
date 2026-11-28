@@ -1,6 +1,6 @@
 seed: 42
 num_steps_per_env: 24
-max_iterations: 2501
+max_iterations: 3001
 obs_groups:
   actor: !!python/tuple
   - actor
@@ -8,7 +8,7 @@ obs_groups:
   - critic
 save_interval: 100
 experiment_name: mjlab/dhav1w/deploy
-run_name: deploy_ride_v10
+run_name: s2_v1
 logger: tensorboard
 wandb_project: mjlab
 wandb_tags: !!python/tuple []
@@ -66,4 +66,4 @@ algorithm:
   normalize_advantage_per_mini_batch: false
   optimizer: adam
   share_cnn_encoders: false
-  class_name: PPO
+  class_name: xterra_loco.mjlab.rl.anchored_ppo:AnchoredPPO
