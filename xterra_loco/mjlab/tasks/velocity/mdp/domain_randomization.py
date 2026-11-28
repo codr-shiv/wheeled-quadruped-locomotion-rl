@@ -216,3 +216,46 @@ class foot_impulse:
         )
         self._active[trigger_ids] = True
         self._interval_time_left[trigger_ids] = self._sample_cooldown(n)
+
+
+def pseudo_inertia_corner_lane(
+    env: "ManagerBasedRlEnv",
+    env_ids: torch.Tensor | None,
+    corner_frac: float = 0.3,
+    corner_alpha_range: tuple[float, float] = (0.343, 0.454),
+    corner_txy_range: tuple[float, float] = (0.035, 0.045),
+    corner_tz_range: tuple[float, float] = (0.05, 0.10),
+    **base_params,
+) -> None:
+    """``pseudo_inertia_with_zero_frac`` (unchanged for every env), then a ``corner_frac`` share of the PAYLOAD envs
+    (not the fixed zero set) is re-drawn as the problem statement's / Terrain.py's case: 8-12 kg at a random +-7 cm
+    corner, 10-16 cm up (on the 8.08 kg trunk: alpha 0.343-0.454, COM shift 3.5-4.5 cm in x and y with random
+    signs, 5-10 cm in z). Section 12, fix 2 in handover/AUTONOMOUS_RUN_REPORT.md: Terrain.py ablation showed this
+    payload is the one ingredient behind the fragile checkpoints' falls, and the uniform DR box samples it ~1 %."""
+    pseudo_inertia_with_zero_frac(env, env_ids, **base_params)
+    if env_ids is None:
+        env_ids = torch.arange(env.num_envs, device=env.device, dtype=torch.int)
+    n = env_ids.numel()
+    n_zero = round(n * base_params.get("zero_frac", 0.0)) if base_params.get("fixed_zero", False) else 0
+    cand = env_ids[n_zero:]
+    if cand.numel() == 0 or corner_frac <= 0:
+        return
+    pick = cand[torch.rand(cand.numel(), device=cand.device) < corner_frac]
+    if pick.numel() == 0:
+        return
+    sx = torch.randint(0, 2, (pick.numel(),), device=pick.device)
+    sy = torch.randint(0, 2, (pick.numel(),), device=pick.device)
+    lo, hi = corner_txy_range
+    for i in (0, 1):
+        for j in (0, 1):
+            ids = pick[(sx == i) & (sy == j)]
+            if ids.numel() == 0:
+                continue
+            t1 = (lo, hi) if i else (-hi, -lo)
+            t2 = (lo, hi) if j else (-hi, -lo)
+            pseudo_inertia(env, ids, alpha_range=corner_alpha_range, t1_range=t1, t2_range=t2,
+                           t3_range=corner_tz_range, asset_cfg=base_params.get("asset_cfg", _DEFAULT_ASSET_CFG))
+
+
+pseudo_inertia_corner_lane.model_fields = getattr(pseudo_inertia_with_zero_frac, "model_fields", ())  # type: ignore[attr-defined]
+pseudo_inertia_corner_lane.recompute = getattr(pseudo_inertia_with_zero_frac, "recompute", RecomputeLevel.none)  # type: ignore[attr-defined]

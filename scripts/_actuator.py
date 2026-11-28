@@ -42,16 +42,13 @@ _FALLBACK_DC = {
 # Official XTerra leg-actuator curve (o40, G = 10; organisers' torque-sensor sweep, P50 fit, posted 2026-11-27):
 # motoring side tau(w) = min(38.71, 53.34 - 0.9759 w - 0.04997 w^2), 0 <= w <= 24.3 rad/s, for hip and thigh;
 # the knee (2:1 after the actuator) has 2x the torque at half the speed. The braking side is not measured yet,
-# so braking keeps the DC law's limit (full effort cap). TEST-ONLY model: training still uses mjlab's DC law.
-XT2026_PLATEAU, XT2026_C0, XT2026_C1, XT2026_C2 = 38.71, 53.34, 0.9759, 0.04997
-XT2026_NOMINAL = {"_hip_joint": (1.0, 40.0), "_thigh_joint": (1.0, 40.0), "_calf_joint": (2.0, 80.0)}
+# so braking keeps the DC law's limit (full effort cap). The table lives in xterra_loco/actuator_curves.py, shared
+# with the training actuator (xterra_loco/mjlab/assets/dhav1w/xt_curve_actuator.py).
+from xterra_loco import actuator_curves as _xtc
 
-
-def xt2026_motoring(w, ratio):
-    """Joint-side motoring torque limit at joint speed |w| >= 0 for gear ratio 1 (hip/thigh) or 2 (knee)."""
-    m = np.abs(np.asarray(w, dtype=np.float64)) * ratio          # motor-side speed of the 40 N.m unit
-    t = np.minimum(XT2026_PLATEAU, XT2026_C0 - XT2026_C1 * m - XT2026_C2 * m * m)
-    return np.clip(t, 0.0, None) * ratio
+XT2026_PLATEAU, XT2026_C0, XT2026_C1, XT2026_C2 = _xtc.PLATEAU, _xtc.C0, _xtc.C1, _xtc.C2
+XT2026_NOMINAL = _xtc.NOMINAL
+xt2026_motoring = _xtc.motoring_np
 
 
 def add_actuator_args(parser: argparse.ArgumentParser) -> None:
