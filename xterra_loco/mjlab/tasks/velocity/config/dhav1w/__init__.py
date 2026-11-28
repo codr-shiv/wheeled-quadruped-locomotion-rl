@@ -36,6 +36,11 @@ from .deploy_env_cfg import (
     dhav1w_deploy_gov_env_cfg,
     dhav1w_deploy_speed5_env_cfg,
     dhav1w_deploy_step_env_cfg,
+    dhav1w_deploy_hwcurve_env_cfg,
+    dhav1w_deploy_hwdr_env_cfg,
+    dhav1w_deploy_hwforces_env_cfg,
+    dhav1w_deploy_hwspeed_env_cfg,
+    dhav1w_deploy_hwlatency_env_cfg,
 )
 
 # Stage 1 of DEPLOYABILITY_RESEARCH.md: pass the organisers' deployability gate.
@@ -150,6 +155,51 @@ register_mjlab_task(
     task_id="xTerra-Mjlab-Velocity-Dhav1w-Deploy-Speed5",
     env_cfg=dhav1w_deploy_speed5_env_cfg(),
     play_env_cfg=dhav1w_deploy_speed5_env_cfg(play=True),
+    rl_cfg=dhav1w_phase1_ppo_runner_cfg(),
+    runner_cls=Dhav1wSymmetryRunner,
+)
+
+# Section 12 stage 1: run B's env on the official XTerra leg curve, paced by ADR (Akkaya et al. 2019).
+register_mjlab_task(
+    task_id="xTerra-Mjlab-Velocity-Dhav1w-Deploy-HwCurve",
+    env_cfg=dhav1w_deploy_hwcurve_env_cfg(),
+    play_env_cfg=dhav1w_deploy_hwcurve_env_cfg(play=True),
+    rl_cfg=dhav1w_phase1_ppo_runner_cfg(),
+    runner_cls=Dhav1wSymmetryRunner,
+)
+
+# Section 12 stage 2: motor / body / sensor DR on the official leg curve (ADR).
+register_mjlab_task(
+    task_id="xTerra-Mjlab-Velocity-Dhav1w-Deploy-HwDR",
+    env_cfg=dhav1w_deploy_hwdr_env_cfg(),
+    play_env_cfg=dhav1w_deploy_hwdr_env_cfg(play=True),
+    rl_cfg=dhav1w_phase1_ppo_runner_cfg(),
+    runner_cls=Dhav1wSymmetryRunner,
+)
+
+# Section 12 stage 3: forces in any direction at any point, wheels included (ADR), stage 2 DR kept.
+register_mjlab_task(
+    task_id="xTerra-Mjlab-Velocity-Dhav1w-Deploy-HwForces",
+    env_cfg=dhav1w_deploy_hwforces_env_cfg(),
+    play_env_cfg=dhav1w_deploy_hwforces_env_cfg(play=True),
+    rl_cfg=dhav1w_phase1_ppo_runner_cfg(),
+    runner_cls=Dhav1wSymmetryRunner,
+)
+
+# Section 12 stage 4: speed (cap 5.5 -> 7.0, run S rule) with every earlier randomisation frozen in.
+register_mjlab_task(
+    task_id="xTerra-Mjlab-Velocity-Dhav1w-Deploy-HwSpeed",
+    env_cfg=dhav1w_deploy_hwspeed_env_cfg(),
+    play_env_cfg=dhav1w_deploy_hwspeed_env_cfg(play=True),
+    rl_cfg=dhav1w_phase1_ppo_runner_cfg(),
+    runner_cls=Dhav1wSymmetryRunner,
+)
+
+# Section 12 stage 5: sensor-to-actuation latency 0-40 ms (ADR on an observation delay).
+register_mjlab_task(
+    task_id="xTerra-Mjlab-Velocity-Dhav1w-Deploy-HwLatency",
+    env_cfg=dhav1w_deploy_hwlatency_env_cfg(),
+    play_env_cfg=dhav1w_deploy_hwlatency_env_cfg(play=True),
     rl_cfg=dhav1w_phase1_ppo_runner_cfg(),
     runner_cls=Dhav1wSymmetryRunner,
 )

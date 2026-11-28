@@ -178,6 +178,33 @@ def get_dhav1w_robot_cfg(delayed: bool = False) -> EntityCfg:
     )
 
 
+# Official XTerra leg curve (xterra_loco/actuator_curves.py): the same hip/thigh and knee actuators, field for
+# field, with the motoring side blendable onto the measured curve per robot (xt_curve_actuator.py). Gains, effort,
+# DC parameters, armature and delays are unchanged; wheels stay DcMotorActuatorCfg.
+from .xt_curve_actuator import XtCurveDcMotorActuatorCfg  # noqa: E402
+
+
+def _as_xt_curve(cfg: DcMotorActuatorCfg) -> XtCurveDcMotorActuatorCfg:
+    import dataclasses
+
+    return XtCurveDcMotorActuatorCfg(**{f.name: getattr(cfg, f.name) for f in dataclasses.fields(cfg)})
+
+
+DHAV1W_HIP_XT_CFG = _as_xt_curve(DHAV1W_HIP_ACTUATOR_CFG)
+DHAV1W_KNEE_XT_CFG = _as_xt_curve(DHAV1W_KNEE_ACTUATOR_CFG)
+DHAV1W_HIP_XT_DELAYED_CFG = _as_xt_curve(DHAV1W_HIP_DELAYED_CFG)
+DHAV1W_KNEE_XT_DELAYED_CFG = _as_xt_curve(DHAV1W_KNEE_DELAYED_CFG)
+
+DHAV1W_ARTICULATION_XT = EntityArticulationInfoCfg(
+    actuators=(DHAV1W_HIP_XT_CFG, DHAV1W_KNEE_XT_CFG, DHAV1W_WHEEL_ACTUATOR_CFG),
+    soft_joint_pos_limit_factor=0.9,
+)
+DHAV1W_ARTICULATION_XT_DELAYED = EntityArticulationInfoCfg(
+    actuators=(DHAV1W_HIP_XT_DELAYED_CFG, DHAV1W_KNEE_XT_DELAYED_CFG, DHAV1W_WHEEL_ACTUATOR_CFG),
+    soft_joint_pos_limit_factor=0.9,
+)
+
+
 DHAV1W_ACTION_SCALE: dict[str, float] = {
     ".*_hip_joint": 0.125,
     ".*_thigh_joint": 0.25,

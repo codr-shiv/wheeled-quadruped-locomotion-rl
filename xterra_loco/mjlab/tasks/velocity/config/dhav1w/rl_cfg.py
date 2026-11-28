@@ -85,6 +85,9 @@ _PPO_CFG = RslRlPpoAlgorithmCfg(
     desired_kl=0.01,
     max_grad_norm=1.0,
 )
+# Fix 4 (handover/AUTONOMOUS_RUN_REPORT.md): XT_ANCHOR_BETA > 0 switches to PPO with a KL-to-reference anchor.
+if float(__import__("os").environ.get("XT_ANCHOR_BETA", "0")) > 0:
+    _PPO_CFG.class_name = "xterra_loco.mjlab.rl.anchored_ppo:AnchoredPPO"
 
 _CRITIC_CFG = RslRlModelCfg(
     hidden_dims=(512, 256, 128),

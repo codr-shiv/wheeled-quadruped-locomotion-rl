@@ -129,6 +129,9 @@ class Scenario:
     kind: str = "move"            # stand | onset | move | top | push | rough
     cmd_ref: tuple = (0.0, 0.0, 0.0)
     extra: dict = field(default_factory=dict)
+    # General external forces (section 12 stage 3, test-only, --forces): ((t, dur, body, (fx, fy, fz) in the base
+    # frame, (px, py, pz) application point in the base frame or None for the body CoM), ...)
+    forces: tuple = ()
 
 
 def battery():
@@ -155,6 +158,53 @@ def battery():
                           pushes=((4.0, +1), (7.0, -1)), kind="push", cmd_ref=(v, 0.0, 0.0)))
     S.append(Scenario("rough10cm_2mps", 10.0, ramp(2.0), (3.0, 10.0), payload=P10_CORNER,
                       terrain="uneven:0.1", kind="rough", cmd_ref=(2.0, 0.0, 0.0)))
+    return S
+
+
+def _ramp_then_step(v_hi, v_lo, t_up=1.0, t_ramp=2.0, t_step=7.0):
+    def f(t):
+        if t < t_up:
+            return (0.0, 0.0, 0.0)
+        if t < t_step:
+            return (min(v_hi, v_hi * (t - t_up) / t_ramp), 0.0, 0.0)
+        return (v_lo, 0.0, 0.0)
+    return f
+
+
+def brake_battery():
+    """Hard command drops at speed (--brake): 5.5 -> 3.0 (what the IMU governor does after a trip), -> 1.5
+    (Terrain.py stopgo), -> 0. 'onset' metrics: peak nose-down / tilt and wheel lift in the brake window."""
+    S = []
+    for lo in (3.0, 1.5, 0.0):
+        S.append(Scenario(f"brake_5.5to{lo:g}_10kg", 10.0, _ramp_then_step(5.5, lo), (4.0, 7.0), kind="onset",
+                          cmd_ref=(5.5, 0.0, 0.0), extra={"accel": (1.0, 3.5), "brake": (7.0, 9.0)}))
+    return S
+
+
+def force_battery():
+    """Section 12 stage 3 (forces anywhere): pushes with sign 0 only mark the times for the push-recovery metric.
+    XT_FORCE_SCALE (env) multiplies every force, for the survivable-magnitude sweep (outputs/runc/force_sweep.sh)."""
+    import os as _os
+
+    k = float(_os.environ.get("XT_FORCE_SCALE", "1.0"))
+    S = []
+    for v in (3.0, 5.0):
+        S.append(Scenario(f"kick_wheel_{v:g}mps", 10.0, ramp(v), (2.5, 10.0), payload=P10_CORNER,
+                          pushes=((4.0, 0), (7.0, 0)), kind="push", cmd_ref=(v, 0.0, 0.0),
+                          forces=((4.0, 0.15, "FL_wheel", (0.0, 100.0 * k, 0.0), None),
+                                  (7.0, 0.15, "RR_wheel", (0.0, -100.0 * k, 0.0), None))))
+    S.append(Scenario("push_corner_down_10kg", 9.0, steps(), (1.0, 9.0), payload=P10_CORNER,
+                      pushes=((3.0, 0), (6.0, 0)), kind="push",
+                      forces=((3.0, 0.10, "base", (0.0, 75.0 * k, -238.0 * k), (0.17, 0.09, 0.05)),
+                              (6.0, 0.10, "base", (0.0, -75.0 * k, -238.0 * k), (-0.17, -0.09, 0.05)))))
+    S.append(Scenario("push_yaw_3mps", 10.0, ramp(3.0), (2.5, 10.0), payload=P10_CORNER,
+                      pushes=((4.0, 0), (7.0, 0)), kind="push", cmd_ref=(3.0, 0.0, 0.0),
+                      forces=((4.0, 0.10, "base", (0.0, 250.0 * k, 0.0), (0.17, 0.0, 0.0)),
+                              (7.0, 0.10, "base", (0.0, 250.0 * k, 0.0), (-0.17, 0.0, 0.0)))))
+    S.append(Scenario("kick_leg_stand_10kg", 9.0, steps(), (1.0, 9.0), payload=P10_CORNER,
+                      pushes=((3.0, 0), (6.0, 0)), kind="push",
+                      forces=((3.0, 0.15, "FR_calf_link", (100.0 * k, 0.0, 0.0), None),
+                              (6.0, 0.15, "RL_thigh_link", (0.0, -100.0 * k, 0.0), None))))
     return S
 
 
@@ -248,6 +298,8 @@ def run_scenario(sc: Scenario, policy: str, deploy_cfg, actuator_args) -> dict:
     rbound = model.geom_rbound[pairs]
     wheel_set = set(wheel_gids)
     thigh_bodies = [mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_BODY, f"{L}_thigh_link") for L in LEG_NAMES]
+    force_bodies = {b: mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_BODY, b) for b in {f[2] for f in sc.forces}}
+    assert all(v >= 0 for v in force_bodies.values()), f"unknown force body in {sc.name}: {force_bodies}"
     fromto = np.zeros(6)
     scratch = mujoco.MjData(model)
 
@@ -275,6 +327,17 @@ def run_scenario(sc: Scenario, policy: str, deploy_cfg, actuator_args) -> dict:
             if tp <= d.time < tp + PUSH_S:
                 R = d.xmat[base].reshape(3, 3)
                 d.xfrc_applied[base, :3] = R @ np.array([0.0, sgn * PUSH_N, 0.0])
+        for (tf, dur, bname, fb, pb) in sc.forces:
+            bid = force_bodies[bname]
+            if bid != base:
+                d.xfrc_applied[bid, :] = 0.0
+            if tf <= d.time < tf + dur:
+                R = d.xmat[base].reshape(3, 3)
+                F = R @ np.asarray(fb, dtype=float)
+                d.xfrc_applied[bid, :3] += F
+                if pb is not None:   # off-CoM point on the trunk -> torque r x F about the body CoM
+                    r = R @ np.asarray(pb, dtype=float) + d.xpos[bid] - d.xipos[bid]
+                    d.xfrc_applied[bid, 3:] += np.cross(r, F)
 
     state = {"fell": False, "t_fall": None}
 
@@ -547,7 +610,7 @@ def checks_for(sc: Scenario, m: dict) -> list[dict]:
 # --------------------------------------------------------------------------- #
 def _worker(job):
     name, policy, deploy_cfg, act_model = job
-    sc = next(s for s in battery() if s.name == name)  # commands are closures: rebuild, don't pickle
+    sc = next(s for s in battery() + force_battery() + brake_battery() if s.name == name)  # closures: rebuild
     ns = argparse.Namespace(actuator_model=act_model, actuator_report=False)
     try:
         return sc.name, run_scenario(sc, policy, deploy_cfg, ns), None
@@ -591,11 +654,15 @@ def main():
     ap.add_argument("--out", default=None)
     ap.add_argument("--workers", type=int, default=6)
     ap.add_argument("--only", nargs="*", default=None, help="Run only scenarios whose name contains one of these strings.")
+    ap.add_argument("--brake", action="store_true", help="Also run hard-braking scenarios at 5.5 m/s (brake_battery).")
+    ap.add_argument("--forces", action="store_true",
+                    help="Also run the section-12 stage-3 force scenarios (wheel / leg kicks, off-CoM and vertical pushes).")
     add_actuator_args(ap)
     a = ap.parse_args()
     out = Path(a.out) if a.out else _SCRIPT_DIR.parent / "analysis" / "audit" / Path(a.policy).resolve().parent.name / Path(a.policy).stem
     out.mkdir(parents=True, exist_ok=True)
-    scen = [s for s in battery() if not a.only or any(o in s.name for o in a.only)]
+    scen = [s for s in battery() + (force_battery() if a.forces else []) + (brake_battery() if a.brake else [])
+            if not a.only or any(o in s.name for o in a.only)]
     jobs = [(s.name, a.policy, a.deploy_cfg, a.actuator_model) for s in scen]
     t0 = time.perf_counter()
     results, errors = {}, {}
