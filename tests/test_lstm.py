@@ -145,5 +145,19 @@ class TestConfig(unittest.TestCase):
         self.assertNotEqual(P["experiment"], base["experiment"])                                    # own log bucket
 
 
+class TestParallelConfigs(unittest.TestCase):
+    def test_a_b_differ_only_in_seed_bucket_workers(self):
+        import yaml
+        base = yaml.safe_load(open(REPO / "configs" / "pipeline_lstm.yaml"))
+        a = yaml.safe_load(open(REPO / "configs" / "pipeline_lstm_a.yaml"))
+        b = yaml.safe_load(open(REPO / "configs" / "pipeline_lstm_b.yaml"))
+        self.assertNotEqual(a["seed"], b["seed"])
+        self.assertNotEqual(a["experiment"], b["experiment"])
+        self.assertLessEqual(a["gates"]["workers"] + b["gates"]["workers"], 64)
+        for P in (a, b):
+            for k in ("stages", "reward", "lstm", "policy", "command", "adr", "dr_dims", "force_dims", "latency"):
+                self.assertEqual(P[k], base[k], k)
+
+
 if __name__ == "__main__":
     unittest.main()

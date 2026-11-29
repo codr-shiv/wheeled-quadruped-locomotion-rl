@@ -79,44 +79,66 @@ Delete the timing run afterwards if you like: `logs/him_rsl_rl/mjlab/e2e_lstm/` 
 
 ---
 
-## 4. Launch the full run (systemd: survives logout and reboot)
+## 4. Launch: two parallel runs on the 2 x L40S server (recommended)
 
+There are two **independent** LSTM runs, one per GPU. They are identical except for the seed, so you get two candidate
+policies in the same ~26–32 h and keep the better one on fresh seeds (§7).
+
+| | run A | run B |
+|---|---|---|
+| GPU | 0 | 1 |
+| seed | 42 | 43 |
+| config | `configs/pipeline_lstm_a.yaml` | `configs/pipeline_lstm_b.yaml` |
+| CPU workers (gates / final eval / in-gate) | 16 / 8 / 4 | 16 / 8 / 4 |
+| TensorBoard | :6006 | :6007 |
+| systemd unit | `xt-lstm-a` | `xt-lstm-b` |
+
+**Use two separate clones**, so each run has its own `logs/pipeline/`, `final.pt` and STOP file:
+```bash
+cd ~ && git clone -b lstm_exp https://github.com/team-8914/xterra_high_speed_challenge.git xt_lstm_A
+cd ~ && git clone -b lstm_exp https://github.com/team-8914/xterra_high_speed_challenge.git xt_lstm_B
+```
+Set up the conda env once (§3, run `pip install -e .` in `xt_lstm_A`). Clone B does not need its own install: its
+launcher puts clone B first on PYTHONPATH, so it always runs its own code.
+
+**Start both** (once; they restart by themselves after a reboot):
 ```bash
 conda activate dhav
-cd /path/to/xterra_high_speed_challenge
-loginctl enable-linger $USER                # once: keeps user services running after logout / at boot
-PY=$(command -v python)
-systemd-run --user --unit=xt-lstm --collect -p KillMode=control-group -p Restart=on-failure -p RestartSec=60 \
-  -p MemoryMax=56G -p WorkingDirectory=$PWD \
-  -E XT_E2E_CONFIG=$PWD/configs/pipeline_lstm.yaml -E XT_ULTIMATE_TEST=$XT_ULTIMATE_TEST -E PY=$PY \
-  $PY train/run_pipeline.py run
+loginctl enable-linger $USER
+export XT_ULTIMATE_TEST=/path/to/xterra_ultimate_test
+cd ~/xt_lstm_A && bash train/launch_lstm_server.sh A
+cd ~/xt_lstm_B && bash train/launch_lstm_server.sh B
 ```
-- **Always set `XT_E2E_CONFIG=.../pipeline_lstm.yaml`.** Without it the pipeline trains the MLP (`configs/pipeline.yaml`).
-- Do not use `train/launch.sh` here. It installs the MLP services (`xt-e2e`) without the LSTM config.
-- Pipeline state and logs go to `logs/pipeline/` in this checkout.
-- **After a reboot:** `systemd-run` units are not restarted at boot. Run the same command again; it resumes from `logs/pipeline/state.json` and the last checkpoint.
+Each launcher installs and starts three persistent user services: the pipeline, TensorBoard sync and TensorBoard
+(port 6006 for A, 6007 for B). Each one pins its GPU (`CUDA_VISIBLE_DEVICES`), sets its config, the Terrain.py path
+and PYTHONPATH, auto-restarts on failure, and starts again at boot. Then you can log out and let them run.
 
-### TensorBoard (optional)
+**Check they started** (after ~2 min):
 ```bash
-systemd-run --user --unit=xt-lstm-tbsync --collect -p Restart=on-failure -p WorkingDirectory=$PWD \
-  $PY train/eval/tb_sync.py --loop 120
-systemd-run --user --unit=xt-lstm-tb --collect -p Restart=on-failure \
-  $(dirname $PY)/tensorboard --logdir $PWD/logs/tensorboard --host 0.0.0.0 --port 6006
+systemctl --user status xt-lstm-a xt-lstm-b --no-pager | grep -E "Active|xt-lstm"
+nvidia-smi                       # one python process on each GPU
+tail -3 ~/xt_lstm_A/logs/pipeline/pipeline.log ~/xt_lstm_B/logs/pipeline/pipeline.log
 ```
-Open `http://<machine>:6006` → CUSTOM SCALARS. It shows one chart per important curve, including `heading_err/abs_err_deg` (the heading-hold error, should go DOWN).
 
----
+### 4b. A single run instead
+```bash
+cd ~/xt_lstm_A && bash train/launch_lstm_server.sh ONE      # GPU 0, configs/pipeline_lstm.yaml (32 / 16 / 8 workers)
+```
+
+**Rules for either setup:**
+- **Never use `train/launch.sh` on this server.** It starts the MLP services (`xt-e2e`) with the MLP config.
+- **Do not edit code or configs while a run is going.** Each stage re-reads them, so an edit makes the run unreproducible.
 
 ## 5. Watch, stop, resume
 
 | what | command |
 |---|---|
-| progress | `python train/run_pipeline.py status` (with `XT_E2E_CONFIG` exported) or `tail -f logs/pipeline/pipeline.log` |
+| progress | `tail -f ~/xt_lstm_A/logs/pipeline/pipeline.log` (or B), or in a clone: `XT_E2E_CONFIG=$PWD/configs/pipeline_lstm_a.yaml python train/run_pipeline.py status` |
 | live training log | `tail -f logs/pipeline/S0/train.log` (current stage folder) |
-| service log | `journalctl --user -u xt-lstm -f` |
-| clean stop | `touch logs/pipeline/STOP` (stops after the current checkpoint) |
-| resume | `rm logs/pipeline/STOP`, then the §4 launch command again |
-| hard stop | `systemctl --user stop xt-lstm` (KillMode stops the trainer and gate workers too) |
+| service log | `journalctl --user -u xt-lstm-a -f` (or `xt-lstm-b`, `xt-lstm`) |
+| clean stop | `touch ~/xt_lstm_A/logs/pipeline/STOP` (per clone; stops after the current checkpoint) |
+| resume | `rm <clone>/logs/pipeline/STOP`, then rerun `bash train/launch_lstm_server.sh A` (or B) in that clone |
+| hard stop | `systemctl --user stop xt-lstm-a` (KillMode stops the trainer and gate workers too; it restarts at boot unless you also `systemctl --user disable xt-lstm-a`) |
 
 **What to expect:**
 - **S0** (≤ 9000 iterations) learns to stand, roll and hold heading, with no fall penalty.
@@ -173,6 +195,8 @@ python train/run_pipeline.py run
   python runners/policy.py final.pt
   python -m pytest -q tests/test_lstm.py
   ```
+- **Picking between run A and run B:** both `final` steps evaluate on the same fresh seeds (300–395 and 400–495). Compare the "Terrain.py ... fresh seeds" table in `~/xt_lstm_A/logs/eval/EVALUATION.md` and `~/xt_lstm_B/logs/eval/EVALUATION.md`. Choose fewer falls first (non-overlapping 95 % intervals), then speed, then the audit count. Submit that clone's `final.pt`, `deploy.yaml` and `submission/`.
+- **Disk:** each run writes ~75 GB of raw checkpoints to `logs/him_rsl_rl/`. Two runs need ~150 GB of the 247 GB free; delete `logs/him_rsl_rl/` of the losing run afterwards.
 - **Copy back** `final.pt`, `deploy.yaml`, `submission/` and `logs/pipeline/` + `logs/eval/` to compare with the MLP run. Leave `logs/him_rsl_rl/` (raw checkpoints, ~75 GB).
 - **Before submitting an LSTM `final.pt`:** confirm with xTerra that their hidden evaluator accepts a stateful TorchScript policy.
 
