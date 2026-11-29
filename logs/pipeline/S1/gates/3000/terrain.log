@@ -1,0 +1,36 @@
+/home/team8914/interiit/xterra_ultimate_test/scripts/_ps_dr.py:116: UserWarning: 'torch.load' received a zip file that looks like a TorchScript archive dispatching to 'torch.jit.load' (call 'torch.jit.load' directly to silence this warning)
+  ckpt = torch.load(pp, map_location="cpu", weights_only=False)
+/home/team8914/interiit/xterra_ultimate_test/scripts/_ps_dr.py:116: UserWarning: 'torch.load' received a zip file that looks like a TorchScript archive dispatching to 'torch.jit.load' (call 'torch.jit.load' directly to silence this warning)
+  ckpt = torch.load(pp, map_location="cpu", weights_only=False)
+/home/team8914/interiit/xterra_ultimate_test/scripts/_ps_dr.py:116: UserWarning: 'torch.load' received a zip file that looks like a TorchScript archive dispatching to 'torch.jit.load' (call 'torch.jit.load' directly to silence this warning)
+  ckpt = torch.load(pp, map_location="cpu", weights_only=False)
+/home/team8914/interiit/xterra_ultimate_test/scripts/_ps_dr.py:116: UserWarning: 'torch.load' received a zip file that looks like a TorchScript archive dispatching to 'torch.jit.load' (call 'torch.jit.load' directly to silence this warning)
+  ckpt = torch.load(pp, map_location="cpu", weights_only=False)
+/home/team8914/interiit/xterra_ultimate_test/scripts/_ps_dr.py:116: UserWarning: 'torch.load' received a zip file that looks like a TorchScript archive dispatching to 'torch.jit.load' (call 'torch.jit.load' directly to silence this warning)
+  ckpt = torch.load(pp, map_location="cpu", weights_only=False)
+/home/team8914/interiit/xterra_ultimate_test/scripts/_ps_dr.py:116: UserWarning: 'torch.load' received a zip file that looks like a TorchScript archive dispatching to 'torch.jit.load' (call 'torch.jit.load' directly to silence this warning)
+  ckpt = torch.load(pp, map_location="cpu", weights_only=False)
+/home/team8914/interiit/xterra_ultimate_test/scripts/_ps_dr.py:116: UserWarning: 'torch.load' received a zip file that looks like a TorchScript archive dispatching to 'torch.jit.load' (call 'torch.jit.load' directly to silence this warning)
+  ckpt = torch.load(pp, map_location="cpu", weights_only=False)
+/home/team8914/interiit/xterra_ultimate_test/scripts/_ps_dr.py:116: UserWarning: 'torch.load' received a zip file that looks like a TorchScript archive dispatching to 'torch.jit.load' (call 'torch.jit.load' directly to silence this warning)
+  ckpt = torch.load(pp, map_location="cpu", weights_only=False)
+/home/team8914/interiit/xterra_ultimate_test/scripts/_ps_dr.py:116: UserWarning: 'torch.load' received a zip file that looks like a TorchScript archive dispatching to 'torch.jit.load' (call 'torch.jit.load' directly to silence this warning)
+  ckpt = torch.load(pp, map_location="cpu", weights_only=False)
+/home/team8914/interiit/xterra_ultimate_test/scripts/_ps_dr.py:116: UserWarning: 'torch.load' received a zip file that looks like a TorchScript archive dispatching to 'torch.jit.load' (call 'torch.jit.load' directly to silence this warning)
+  ckpt = torch.load(pp, map_location="cpu", weights_only=False)
+/home/team8914/interiit/xterra_ultimate_test/scripts/_ps_dr.py:116: UserWarning: 'torch.load' received a zip file that looks like a TorchScript archive dispatching to 'torch.jit.load' (call 'torch.jit.load' directly to silence this warning)
+  ckpt = torch.load(pp, map_location="cpu", weights_only=False)
+/home/team8914/interiit/xterra_ultimate_test/scripts/_ps_dr.py:116: UserWarning: 'torch.load' received a zip file that looks like a TorchScript archive dispatching to 'torch.jit.load' (call 'torch.jit.load' directly to silence this warning)
+  ckpt = torch.load(pp, map_location="cpu", weights_only=False)
+
+== cruise55
+model                                                        falls  trips  rec_med  unrec  v_mean  dist  hdips  hmin
+_speed_challenge/logs/pipeline/S1/gates/3000/export/final.pt 17/24    33    3.40s    17   3.82   161    154 0.128
+
+== stopgo
+model                                                        falls  trips  rec_med  unrec  v_mean  dist  hdips  hmin
+_speed_challenge/logs/pipeline/S1/gates/3000/export/final.pt 11/24    18    3.46s     9   2.75   127    112 0.164
+
+== steer4
+model                                                        falls  trips  rec_med  unrec  v_mean  dist  hdips  hmin
+_speed_challenge/logs/pipeline/S1/gates/3000/export/final.pt  3/24     9    1.07s     2   3.83   218    104 0.211

@@ -1,0 +1,36 @@
+/home/team8914/interiit/xterra_high_speed_challenge/.cache/terrain_ref/6f3d298a7e3c/scripts/_ps_dr.py:116: UserWarning: 'torch.load' received a zip file that looks like a TorchScript archive dispatching to 'torch.jit.load' (call 'torch.jit.load' directly to silence this warning)
+  ckpt = torch.load(pp, map_location="cpu", weights_only=False)
+/home/team8914/interiit/xterra_high_speed_challenge/.cache/terrain_ref/6f3d298a7e3c/scripts/_ps_dr.py:116: UserWarning: 'torch.load' received a zip file that looks like a TorchScript archive dispatching to 'torch.jit.load' (call 'torch.jit.load' directly to silence this warning)
+  ckpt = torch.load(pp, map_location="cpu", weights_only=False)
+/home/team8914/interiit/xterra_high_speed_challenge/.cache/terrain_ref/6f3d298a7e3c/scripts/_ps_dr.py:116: UserWarning: 'torch.load' received a zip file that looks like a TorchScript archive dispatching to 'torch.jit.load' (call 'torch.jit.load' directly to silence this warning)
+  ckpt = torch.load(pp, map_location="cpu", weights_only=False)
+/home/team8914/interiit/xterra_high_speed_challenge/.cache/terrain_ref/6f3d298a7e3c/scripts/_ps_dr.py:116: UserWarning: 'torch.load' received a zip file that looks like a TorchScript archive dispatching to 'torch.jit.load' (call 'torch.jit.load' directly to silence this warning)
+  ckpt = torch.load(pp, map_location="cpu", weights_only=False)
+/home/team8914/interiit/xterra_high_speed_challenge/.cache/terrain_ref/6f3d298a7e3c/scripts/_ps_dr.py:116: UserWarning: 'torch.load' received a zip file that looks like a TorchScript archive dispatching to 'torch.jit.load' (call 'torch.jit.load' directly to silence this warning)
+  ckpt = torch.load(pp, map_location="cpu", weights_only=False)
+/home/team8914/interiit/xterra_high_speed_challenge/.cache/terrain_ref/6f3d298a7e3c/scripts/_ps_dr.py:116: UserWarning: 'torch.load' received a zip file that looks like a TorchScript archive dispatching to 'torch.jit.load' (call 'torch.jit.load' directly to silence this warning)
+  ckpt = torch.load(pp, map_location="cpu", weights_only=False)
+/home/team8914/interiit/xterra_high_speed_challenge/.cache/terrain_ref/6f3d298a7e3c/scripts/_ps_dr.py:116: UserWarning: 'torch.load' received a zip file that looks like a TorchScript archive dispatching to 'torch.jit.load' (call 'torch.jit.load' directly to silence this warning)
+  ckpt = torch.load(pp, map_location="cpu", weights_only=False)
+/home/team8914/interiit/xterra_high_speed_challenge/.cache/terrain_ref/6f3d298a7e3c/scripts/_ps_dr.py:116: UserWarning: 'torch.load' received a zip file that looks like a TorchScript archive dispatching to 'torch.jit.load' (call 'torch.jit.load' directly to silence this warning)
+  ckpt = torch.load(pp, map_location="cpu", weights_only=False)
+/home/team8914/interiit/xterra_high_speed_challenge/.cache/terrain_ref/6f3d298a7e3c/scripts/_ps_dr.py:116: UserWarning: 'torch.load' received a zip file that looks like a TorchScript archive dispatching to 'torch.jit.load' (call 'torch.jit.load' directly to silence this warning)
+  ckpt = torch.load(pp, map_location="cpu", weights_only=False)
+/home/team8914/interiit/xterra_high_speed_challenge/.cache/terrain_ref/6f3d298a7e3c/scripts/_ps_dr.py:116: UserWarning: 'torch.load' received a zip file that looks like a TorchScript archive dispatching to 'torch.jit.load' (call 'torch.jit.load' directly to silence this warning)
+  ckpt = torch.load(pp, map_location="cpu", weights_only=False)
+/home/team8914/interiit/xterra_high_speed_challenge/.cache/terrain_ref/6f3d298a7e3c/scripts/_ps_dr.py:116: UserWarning: 'torch.load' received a zip file that looks like a TorchScript archive dispatching to 'torch.jit.load' (call 'torch.jit.load' directly to silence this warning)
+  ckpt = torch.load(pp, map_location="cpu", weights_only=False)
+/home/team8914/interiit/xterra_high_speed_challenge/.cache/terrain_ref/6f3d298a7e3c/scripts/_ps_dr.py:116: UserWarning: 'torch.load' received a zip file that looks like a TorchScript archive dispatching to 'torch.jit.load' (call 'torch.jit.load' directly to silence this warning)
+  ckpt = torch.load(pp, map_location="cpu", weights_only=False)
+
+== cruise55
+model                                                        falls  trips  rec_med  unrec  v_mean  dist  hdips  hmin
+_speed_challenge/logs/pipeline/S1/gates/6000/export/final.pt 19/24    37    1.89s    19   3.98   149    201 0.170
+
+== stopgo
+model                                                        falls  trips  rec_med  unrec  v_mean  dist  hdips  hmin
+_speed_challenge/logs/pipeline/S1/gates/6000/export/final.pt 11/24    21    1.48s     9   2.97   133    153 0.175
+
+== steer4
+model                                                        falls  trips  rec_med  unrec  v_mean  dist  hdips  hmin
+_speed_challenge/logs/pipeline/S1/gates/6000/export/final.pt  9/24     8    1.08s     7   3.89   196    150 0.158

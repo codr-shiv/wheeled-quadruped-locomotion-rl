@@ -20,3 +20,28 @@
 2026-11-29 16:03:36 [S0] selection: 1 gate(s) excluded for audit self-contact / falls
 2026-11-29 16:23:33 [S0] SELECTED iteration 6000: 53/288 falls on 96 seeds, cruise 3.14 m/s; cap 3.4399999999999995
 2026-11-29 16:23:33 [S1] start: task xTerra-Mjlab-Velocity-Dhav1w-E2E-S1, 8000 iterations (min 5000), warm /home/team8914/interiit/xterra_high_speed_challenge/logs/pipeline/S0/selected/model_6000.pt, anchor off, cap -
+2026-11-29 16:38:39 [S1] end: HARD FAILURE: value loss 2.56 > 5.0x median 0.448 with std 1.369 -> 1.738
+2026-11-29 16:39:40 [S1] start: task xTerra-Mjlab-Velocity-Dhav1w-E2E-S1, 8000 iterations (min 5000), warm /home/team8914/interiit/xterra_high_speed_challenge/logs/pipeline/S0/selected/model_6000.pt, anchor off, cap -
+2026-11-29 16:46:47 [S1] gate 500: falls 18/72 cruise 3.69 audit 258/307 -> IMPROVED (flat 0)
+2026-11-29 16:59:58 [S1] end: HARD FAILURE: value loss 5.34 > 5.0x median 0.499 with std 1.369 -> 1.758
+2026-11-29 17:06:31 [S1] SELECTED iteration 500: 97/288 falls on 96 seeds, cruise 3.67 m/s; cap 4.1899999999999995
+2026-11-29 17:06:32 [S2] start: task xTerra-Mjlab-Velocity-Dhav1w-E2E-S2, 3000 iterations (min 1500), warm /home/team8914/interiit/xterra_high_speed_challenge/logs/pipeline/S1/selected/model_500.pt, anchor on, cap 4.1899999999999995
+2026-11-29 17:20:02 [recovery] S1 was ended twice by a FALSE collapse alarm (value loss rises when the -250 fall penalty appears; falls stayed low). Detector fixed (robust median + real degradation required). Premature S1 selection and S2 start archived in logs/pipeline/_aborted_20261129_S1_false_alarm; S1 resumes from its last checkpoint.
+2026-11-29 17:20:08 [S1] start: task xTerra-Mjlab-Velocity-Dhav1w-E2E-S1, 8000 iterations (min 5000), warm /home/team8914/interiit/xterra_high_speed_challenge/logs/pipeline/S0/selected/model_6000.pt, anchor off, cap -
+2026-11-29 17:27:18 [S1] gate 1000: falls 42/72 cruise 3.66 audit 259/307 -> no gain (flat 0)
+2026-11-29 17:42:46 [S1] gate 1500: falls 61/72 cruise 3.43 audit 262/307 -> no gain (flat 0)
+2026-11-29 17:59:22 [S1] gate 2000: falls 56/72 cruise 3.29 audit 272/307 -> no gain (flat 0)
+2026-11-29 18:16:06 [S1] gate 2500: falls 50/72 cruise 3.69 audit 275/307 -> no gain (flat 0)
+2026-11-29 18:32:58 [S1] gate 3000: falls 31/72 cruise 3.82 audit 279/307 -> no gain (flat 0)
+2026-11-29 18:48:58 [S1] gate 3500: falls 47/72 cruise 3.44 audit 284/307 -> no gain (flat 0)
+2026-11-29 19:05:07 [S1] gate 4000: falls 42/72 cruise 3.97 audit 278/307 -> no gain (flat 0)
+2026-11-29 19:20:23 [S1] gate 4500: falls 0/0 cruise 0.00 audit 278/307 -> IMPROVED (flat 0)
+2026-11-29 19:37:07 [recovery] S1 gate 4500 was INVALID: the shared ~/interiit/xterra_ultimate_test worktree was switched to constrained_test at 19:11, Terrain.py vanished, the screen ran 0 episodes and was counted as '0/0 falls -> IMPROVED'. Fix: gates use Terrain.py pinned at gates.terrain_ref=6f3d298 (git archive to .cache/terrain_ref, same commit as every earlier gate); 0-run gates are invalid (retried 3x, never improved/selected). Orchestrator stopped after model_5000 and restarted; S1 resumes from model_5000, gate 4500 is re-run. Training config unchanged.
+2026-11-29 19:37:07 [S1] start: task xTerra-Mjlab-Velocity-Dhav1w-E2E-S1, 8000 iterations (min 5000), warm /home/team8914/interiit/xterra_high_speed_challenge/logs/pipeline/S0/selected/model_6000.pt, anchor off, cap -
+2026-11-29 19:40:09 [S1] gate 4500: falls 63/72 cruise 3.61 audit 278/307 -> no gain (flat 0)
+2026-11-29 19:43:40 [S1] gate 5000: falls 39/72 cruise 3.64 audit 278/307 -> no gain (flat 0)
+2026-11-29 19:56:42 [S1] gate 5500: falls 65/72 cruise 3.34 audit 270/307 -> no gain (flat 0)
+2026-11-29 20:10:26 [decision] User 2026-11-29 20:10: end S1 at 6000 (configs/pipeline.yaml S1 iterations 8000 -> 6000). Cap plateaued at 4.44 since ~1250, gates 4000-5500 no gain. Orchestrator restarted after model_6000; S1 ends on 'iteration cap', gate 6000 and 96-seed selection follow, then S2 with the cap frozen at 4.44.
+2026-11-29 20:10:26 [S1] start: task xTerra-Mjlab-Velocity-Dhav1w-E2E-S1, 6000 iterations (min 5000), warm /home/team8914/interiit/xterra_high_speed_challenge/logs/pipeline/S0/selected/model_6000.pt, anchor off, cap -
+2026-11-29 20:13:48 [S1] end: iteration cap
+2026-11-29 20:13:48 [S1] selection: 2 gate(s) excluded for audit self-contact / falls

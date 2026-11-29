@@ -21,6 +21,9 @@ logs/pipeline/*/selection/exp_*/
 logs/pipeline/final/exp_*/
 logs/pipeline/state.json.*
 logs/pipeline/state.tmp
+logs/pipeline/_aborted_*/*/train.log
+logs/pipeline/_aborted_*/*/gates/*/export/
+logs/pipeline/_aborted_*/*/selection/exp_*/
 
 # evaluation output: runs.csv, summary.csv, figures
 analysis/
@@ -37,3 +40,6 @@ xterra_loco/mjlab/assets/dhav1w/xmls/scene_**
 
 # NOTE: final.pt / deploy.yaml at the repo root and submission/ are intentionally NOT ignored — your final.pt, deploy.yaml,
 # agent.yaml and MODEL_CARD.md must be committed. See README section 1.
+
+# pinned evaluator snapshot (git archive of gates.terrain_ref)
+.cache/

@@ -57,10 +57,27 @@ class TestOrchestratorRules(unittest.TestCase):
         self.assertAlmostEqual(hi, 0.0302, places=3)
 
     def test_improved_falls_first(self):
-        self.assertTrue(rp.improved({"falls": 2, "cruise_v": 3.0}, {"falls": 3, "cruise_v": 4.0}))
-        self.assertFalse(rp.improved({"falls": 3, "cruise_v": 3.9}, {"falls": 2, "cruise_v": 3.0}))
-        self.assertTrue(rp.improved({"falls": 2, "cruise_v": 3.2}, {"falls": 2, "cruise_v": 3.0}))
-        self.assertFalse(rp.improved({"falls": 2, "cruise_v": 3.01}, {"falls": 2, "cruise_v": 3.0}))
+        R = {"runs": 72}
+        self.assertTrue(rp.improved({**R, "falls": 2, "cruise_v": 3.0}, {**R, "falls": 3, "cruise_v": 4.0}))
+        self.assertFalse(rp.improved({**R, "falls": 3, "cruise_v": 3.9}, {**R, "falls": 2, "cruise_v": 3.0}))
+        self.assertTrue(rp.improved({**R, "falls": 2, "cruise_v": 3.2}, {**R, "falls": 2, "cruise_v": 3.0}))
+        self.assertFalse(rp.improved({**R, "falls": 2, "cruise_v": 3.01}, {**R, "falls": 2, "cruise_v": 3.0}))
+
+    def test_zero_run_gate_is_invalid(self):
+        # 2026-11-29 S1 gate 4500: Terrain.py missing -> 0 runs, logged as "falls 0/0 -> IMPROVED"
+        bad = {"falls": 0, "runs": 0, "cruise_v": 0.0}
+        self.assertFalse(rp.gate_valid(bad))
+        self.assertFalse(rp.gate_valid({"falls": 0, "runs": 0, "invalid": True}))
+        self.assertTrue(rp.gate_valid({"falls": 40, "runs": 72}))
+        self.assertFalse(rp.improved(bad, {"falls": 42, "runs": 72, "cruise_v": 3.9}))
+        self.assertFalse(rp.improved(bad, None))
+
+    def test_terrain_ref_pinned(self):
+        P = rp.load_cfg()
+        d = rp.terrain_ref_dir(P)
+        self.assertTrue((d / "scripts" / "Terrain.py").exists())
+        self.assertTrue((d / "scripts" / "_ps_dr.py").exists())
+        self.assertNotIn("xterra_ultimate_test", str(d))
 
     def test_held_since(self):
         self.assertEqual(rp.held_since([(100, False), (200, True), (300, True)]), 200)
@@ -78,7 +95,15 @@ class TestOrchestratorRules(unittest.TestCase):
         P = rp.load_cfg()
         vl = [0.5] * 400 + [6.9] * 50
         std = [1.5] * 400 + [2.2] * 50
-        self.assertIn("value loss", rp.hard_failure(vl, std, [100.0] * 450, P))
+        # value-loss blow-up + std rise WITHOUT degradation (S1 2026-11-29: fall penalty appears) -> not a collapse
+        self.assertIsNone(rp.hard_failure(vl, std, [100.0] * 450, P, [0.02] * 450))
+        # ... with falls doubling -> collapse
+        self.assertIn("falls doubled", rp.hard_failure(vl, std, [100.0] * 450, P, [0.02] * 400 + [0.08] * 50))
+        # a few rare falls from a ~0 early rate (S1 2026-11-29) are not "doubled"
+        self.assertIsNone(rp.hard_failure(vl, std, [100.0] * 450, P, [0.0] * 400 + [0.03] * 50))
+        # spiky value loss (rare large rewards): median stays low -> not a collapse even with degradation
+        spiky = [0.5, 0.5, 0.5, 0.5, 12.0] * 90
+        self.assertIsNone(rp.hard_failure(spiky, std, [100.0] * 450, P, [0.02] * 400 + [0.08] * 50))
         self.assertIsNone(rp.hard_failure([0.5] * 450, [1.5] * 450, [100.0] * 450, P))
         rew = [100.0] * 1000 + [10.0] * 60
         self.assertIn("mean reward", rp.hard_failure([0.5] * 1060, [1.5] * 1060, rew, P))

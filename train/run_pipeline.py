@@ -80,7 +80,14 @@ def gate_score(g: dict) -> tuple:
     return (g.get("falls", 1e9), -g.get("cruise_v", 0.0))
 
 
+def gate_valid(g: dict) -> bool:
+    """A gate counts only if its Terrain.py screen actually ran (a broken evaluator gives 0 runs = "0 falls")."""
+    return int(g.get("runs", 0)) > 0 and not g.get("invalid")
+
+
 def improved(new: dict, best: dict | None, speed_tol: float = 0.02) -> bool:
+    if not gate_valid(new):
+        return False
     if best is None:
         return True
     if new["falls"] < best["falls"]:
@@ -130,23 +137,43 @@ def held_since(history: list[tuple[int, bool]]) -> int | None:
     return start
 
 
-def hard_failure(vl: list[float], std: list[float], rew: list[float], P: dict) -> str | None:
-    """The collapse signature seen in phase 1b (value loss x13, std 1.58 -> 2.24, reward 112 -> 12)."""
+def _med(x: list[float]) -> float:
+    x = sorted(x)
+    return x[len(x) // 2] if x else float("nan")
+
+
+def hard_failure(vl: list[float], std: list[float], rew: list[float], P: dict,
+                 falls: list[float] | None = None) -> str | None:
+    """A training COLLAPSE, as in phase 1b of the earlier run (value loss x13, std 1.58 -> 2.24, reward 112 -> 12,
+    falls doubling). Two independent signatures:
+      * the critic blows up (recent MEDIAN value loss > k x the stage median, robust to the rare large rewards such as
+        the -250 fall penalty, which make the value loss spiky) together with rising action noise AND real degradation
+        (falls per window >= 2x AND +0.05 over the stage's early level, or reward < 50 % of the stage peak);
+      * the reward collapses on its own (< 50 % of the stage peak after >= 1000 iterations).
+    2026-11-29: the first version compared the recent MEAN with the median and needed no degradation; it stopped S1
+    twice on the expected value-loss rise when the fall penalty appears, while falls stayed low."""
     h = P["gates"]["hard_failure"]
     if any(not math.isfinite(x) for x in vl[-50:] + rew[-50:]):
         return "non-finite loss / reward"
+    peak = max((sum(rew[i:i + 50]) / 50 for i in range(0, max(1, len(rew) - 50), 25)), default=0.0) \
+        if len(rew) >= 100 else 0.0
+    rew_now = sum(rew[-50:]) / max(1, len(rew[-50:]))
+    reward_collapsed = peak > 0 and rew_now < (1 - h["reward_drop"]) * peak
+    falls_up = False
+    if falls and len(falls) >= 300:
+        early = sum(falls[50:250]) / 200
+        # relative AND absolute: from a near-zero early rate, a few rare falls must not count as "doubled"
+        falls_up = sum(falls[-50:]) / 50 >= max(2.0 * early, early + 0.05)
     if len(vl) >= 300:
-        med = sorted(vl)[len(vl) // 2]
-        recent = sum(vl[-50:]) / 50
+        med, recent = _med(vl), _med(vl[-50:])
         s0 = sum(std[:100]) / max(1, len(std[:100]))
         s1 = sum(std[-50:]) / max(1, len(std[-50:]))
-        if med > 0 and recent > h["value_loss_x_median"] * med and s1 > s0 * (1 + h["std_rise"]):
-            return f"value loss {recent:.3g} > {h['value_loss_x_median']}x median {med:.3g} with std {s0:.3f} -> {s1:.3f}"
-    if len(rew) >= 1000:
-        peak = max(sum(rew[i:i + 50]) / 50 for i in range(0, len(rew) - 50, 25))
-        recent = sum(rew[-50:]) / 50
-        if peak > 0 and recent < (1 - h["reward_drop"]) * peak:
-            return f"mean reward {recent:.3g} < {1 - h['reward_drop']:.0%} of the stage peak {peak:.3g}"
+        if med > 0 and recent > h["value_loss_x_median"] * med and s1 > s0 * (1 + h["std_rise"]) \
+                and (falls_up or reward_collapsed):
+            return (f"value loss median {recent:.3g} > {h['value_loss_x_median']}x stage median {med:.3g}, std "
+                    f"{s0:.3f} -> {s1:.3f}, and {'falls doubled' if falls_up else 'reward collapsed'}")
+    if len(rew) >= 1000 and reward_collapsed:
+        return f"mean reward {rew_now:.3g} < {1 - h['reward_drop']:.0%} of the stage peak {peak:.3g}"
     return None
 
 
@@ -324,12 +351,32 @@ def _run(cmd: list[str], out: Path, env: dict | None = None) -> int:
 
 def terrain(models: list[Path], out: Path, seeds: int, seed0: int, P: dict, law: str = "xterra2026",
             extra_env: dict | None = None, sweep: bool = False) -> list[dict]:
-    env = {**os.environ, "OMP_NUM_THREADS": "1", "XT_ACT_LAW": law, **(extra_env or {})}
+    env = {**os.environ, "OMP_NUM_THREADS": "1", "XT_ACT_LAW": law, "XT_ULTIMATE_TEST": str(terrain_ref_dir(P)),
+           **(extra_env or {})}
     tool = EVAL / ("terrain_headless_sweep.py" if sweep else "terrain_headless.py")
     _run([PY, str(tool), "--models", *map(str, models), "--scen", *P["gates"]["scenarios"], "--seeds", str(seeds),
           "--seed0", str(seed0), "--workers", str(P["gates"]["workers"]), "--out", str(out)],
          out.with_suffix(".log"), env)
     return json.load(open(out)) if out.exists() else []
+
+
+def terrain_ref_dir(P: dict) -> Path:
+    """The organisers' Terrain.py repo pinned at gates.terrain_ref, extracted read-only from this repo's git objects
+    (`git archive`, nothing checked out). The shared ~/interiit/xterra_ultimate_test worktree can be switched to
+    another branch at any time (2026-11-29 19:11 it was, and every gate after that found no Terrain.py)."""
+    ref = str(P["gates"].get("terrain_ref", "")).strip()
+    if not ref:
+        return Path(os.environ.get("XT_ULTIMATE_TEST", str(Path.home() / "interiit" / "xterra_ultimate_test")))
+    sha = subprocess.check_output(["git", "rev-parse", "--short=12", ref + "^{commit}"], cwd=REPO, text=True).strip()
+    d = REPO / ".cache" / "terrain_ref" / sha
+    if not (d / "scripts" / "Terrain.py").exists():
+        tmp = d.with_name(sha + ".tmp")
+        shutil.rmtree(tmp, ignore_errors=True)
+        tmp.mkdir(parents=True)
+        arc = subprocess.run(["git", "archive", sha], cwd=REPO, check=True, capture_output=True).stdout
+        subprocess.run(["tar", "-x", "-C", str(tmp)], input=arc, check=True)
+        tmp.rename(d)
+    return d
 
 
 def summarize_terrain(rows: list[dict], model: str | None = None) -> dict:
@@ -356,7 +403,10 @@ def export(ckpt: Path, out: Path, vx_max: float | None = None) -> Path:
 def gate(P: dict, stage: str, ckpt: Path, n: int, seeds: int) -> dict:
     G = PIPE / stage / "gates" / str(n)
     if (G / "gate.json").exists():
-        return json.load(open(G / "gate.json"))
+        g = json.load(open(G / "gate.json"))
+        if gate_valid(g):
+            return g
+        (G / "gate.json").rename(G / f"gate.invalid.{int(time.time())}.json")   # kept, re-run below
     pol = export(ckpt, G / "export")
     env1 = {**os.environ, "OMP_NUM_THREADS": "1"}
     _run([PY, "scripts/deploy_audit.py", "--policy", str(pol), "--workers", "3", "--actuator-model", "xterra2026",
@@ -364,6 +414,8 @@ def gate(P: dict, stage: str, ckpt: Path, n: int, seeds: int) -> dict:
     _run([PY, str(EVAL / "speed_probe.py"), str(pol), "--cmds", "4.0", "5.0", "5.5", "--payloads", "0", "10",
           "--workers", "3", "--actuator-model", "xterra2026", "--out", str(G / "speedprobe.json")], G / "probe.log", env1)
     g = summarize_terrain(terrain([pol], G / "terrain.json", seeds, P["gates"]["select_seed0"], P))
+    if g["runs"] == 0:
+        raise RuntimeError(f"gate {stage}/{n}: Terrain.py screen produced 0 runs (see {G / 'terrain.log'})")
     g.update({"stage": stage, "iter": n, "ckpt": str(ckpt), "seeds": seeds})
     try:
         a = json.load(open(G / "audit" / "audit.json"))
@@ -403,7 +455,7 @@ def audit_flags(g: dict) -> tuple[int, int]:
 def select(P: dict, st: dict, stage: str, gates: list[dict]) -> dict:
     """Top 3 gated checkpoints -> 96 seeds (200-295) -> fewest falls, then faster cruise. Checkpoints whose audit
     shows self-contact or a fall are used only if no clean checkpoint exists (organisers' deployability gate)."""
-    gates = list({g["iter"]: g for g in gates}.values())     # one record per checkpoint
+    gates = [g for g in {g["iter"]: g for g in gates}.values() if gate_valid(g)]   # one valid record per checkpoint
     clean = [g for g in gates if audit_flags(g) == (0, 0)]
     pool = clean or gates
     if len(clean) < len(gates):
@@ -509,7 +561,9 @@ def run_stage(P: dict, st: dict, name: str, cap_override: float | None = None, i
                      env, PIPE / tag / "train.log")
     else:
         tr = Trainer(train_cmd(P, name, max_iter, run_name, warm=warm), env, PIPE / tag / "train.log")
-    gates: list[dict] = list({g["iter"]: g for g in s.get("gates", [])}.values())   # dedupe old records
+    gates: list[dict] = [g for g in {g["iter"]: g for g in s.get("gates", [])}.values() if gate_valid(g)]
+    s["gates"] = gates   # dedupe old records; invalid ones (0 Terrain runs) are dropped and re-gated
+    gate_fail: dict[int, int] = {}
     hist: list[tuple[int, bool]] = []
     flat = 0
     best_gate = min(gates, key=gate_score) if gates else None
@@ -556,6 +610,14 @@ def run_stage(P: dict, st: dict, name: str, cap_override: float | None = None, i
             done_g = gate_thread._res.pop("g")   # type: ignore[attr-defined]
             if done_g["iter"] in [x["iter"] for x in gates]:
                 done_g = None
+        if gate_thread is not None and not gate_thread.is_alive() and getattr(gate_thread, "_res", {}).get("err"):
+            fn, msg = gate_thread._res.pop("err")   # type: ignore[attr-defined]
+            gate_fail[fn] = gate_fail.get(fn, 0) + 1
+            log(st, f"[{tag}] gate {fn} FAILED ({gate_fail[fn]}/3): {msg}")
+            if gate_fail[fn] >= 3:   # give up on this checkpoint: recorded invalid, never selected, never "improved"
+                gates.append({"iter": fn, "stage": tag, "invalid": True, "falls": 0, "runs": 0, "cruise_v": 0.0,
+                              "error": msg})
+                s["gates"] = gates
         if done_g is not None:
             g = done_g
             gates.append(g)
@@ -570,7 +632,10 @@ def run_stage(P: dict, st: dict, name: str, cap_override: float | None = None, i
             res = {}
 
             def _g(n=n, path=path, res=res):
-                res["g"] = gate(P, tag, path, n, P["gates"]["screen_seeds"])
+                try:
+                    res["g"] = gate(P, tag, path, n, P["gates"]["screen_seeds"])
+                except Exception as e:  # noqa: BLE001
+                    res["err"] = (n, str(e))
             gate_thread = threading.Thread(target=_g, daemon=True)
             gate_thread.start()
             gate_thread._res = res   # type: ignore[attr-defined]  (same dict the thread fills)
@@ -578,7 +643,10 @@ def run_stage(P: dict, st: dict, name: str, cap_override: float | None = None, i
         # ---- hard failure (tensorboard read every 5 min) ----
         polls += 1
         why = hard_failure(tb_series(dirs, "Loss/value"), tb_series(dirs, "Policy/mean_std"),
-                           tb_series(dirs, "Train/mean_reward"), P) if it >= 300 and polls % 5 == 0 else None
+                           tb_series(dirs, "Train/mean_reward"), P,
+                           [a + b for a, b in zip(tb_series(dirs, "Episode_Termination/fell_over"),
+                                                  tb_series(dirs, "Episode_Termination/base_contact"))]) \
+            if it >= 300 and polls % 5 == 0 else None
         if why:
             end_reason = f"HARD FAILURE: {why}"
             break
@@ -669,7 +737,7 @@ def apply_s4_guard(P: dict, st: dict) -> None:
     if ok:
         log(st, f"[S4] guard passed ({why})")
         return
-    passing = [g for g in s4.get("gates", []) if s4_guard(ref, g)[0]]
+    passing = [g for g in s4.get("gates", []) if gate_valid(g) and s4_guard(ref, g)[0]]
     if passing:
         def width(g):
             r = adr_ranges(curriculum_of(Path(g["ckpt"])).get("_xt_speed_adr"))
