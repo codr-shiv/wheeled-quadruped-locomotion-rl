@@ -11,7 +11,7 @@
 seed: 42
 num_envs: 4096
 experiment: mjlab/dhav1w/e2e
-total_iterations: 35000
+total_iterations: 33000   # sum of stage caps (S1 cut 8000 -> 6000 on 2026-11-29)
 save_interval: 100
 
 reward:
@@ -93,7 +93,9 @@ stages:
   # held at +-1.5 (command.fixed_axes), so waiting for it would only run S0 to its cap (decision 2026-11-29).
   - {name: S0, task: xTerra-Mjlab-Velocity-Dhav1w-E2E-S0, iterations: 9000, min: 6000, warm: null, anchor: false,
      exit: command_ranges_at_max_1000, exit_axes: [lin_vel_x, lin_vel_y]}
-  - {name: S1, task: xTerra-Mjlab-Velocity-Dhav1w-E2E-S1, iterations: 8000, min: 5000, warm: S0, anchor: false,
+  # S1 cut to 6000 (user decision 2026-11-29 20:08): the cap plateaued at 4.44 from ~1250 (band error 0.21-0.27 vs
+  # the 0.20 promote bar) and gates 4000-5500 gained nothing; the 2000 iterations go unused rather than to S1.
+  - {name: S1, task: xTerra-Mjlab-Velocity-Dhav1w-E2E-S1, iterations: 6000, min: 5000, warm: S0, anchor: false,
      exit: cap_at_max_1500}
   - {name: S2, task: xTerra-Mjlab-Velocity-Dhav1w-E2E-S2, iterations: 3000, min: 1500, warm: S1, anchor: true,
      exit: gates_flat_2}
@@ -117,3 +119,6 @@ gates:
   scenarios: [cruise55, stopgo, steer4]
   actuator_laws: [xterra2026, xterra2026_dcbrake, auto]   # training law first; auto = organisers' DC default
   hard_failure: {value_loss_x_median: 5.0, std_rise: 0.25, reward_drop: 0.5}
+  # Organisers' Terrain.py repo (ultimate_test branch) pinned to the commit every gate since iteration 0 used;
+  # extracted read-only to .cache/terrain_ref/<sha> (train/run_pipeline.py terrain_ref_dir).
+  terrain_ref: 6f3d298

@@ -1,0 +1,9 @@
+9357ccaa84f852e7ff03f5b0d6bcbf26d1592dff
+ M logs/pipeline/pipeline.log
+ M logs/pipeline/state.json
+ M tests/test_pipeline.py
+ M train/run_pipeline.py
+?? logs/pipeline/S1/gates/
+?? logs/pipeline/S1/provenance/20261129_163940/
+?? logs/pipeline/S1/provenance/20261129_172007/
+?? logs/pipeline/_aborted_20261129_S1_false_alarm/
