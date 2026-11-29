@@ -12,6 +12,15 @@ logs/*
 !logs/gates/
 !logs/eval/
 !logs/README.md
+# bulky duplicates inside the tracked logs/pipeline (kept on disk, not in git): raw console logs (each stage keeps a
+# gzipped copy in runs/<run>/console.log.gz), per-gate / per-selection exports (re-creatable from the checkpoint),
+# the orchestrator's state backups and per-stage training-run copies of checkpoints other than the selected one.
+logs/pipeline/*/train.log
+logs/pipeline/*/gates/*/export/
+logs/pipeline/*/selection/exp_*/
+logs/pipeline/final/exp_*/
+logs/pipeline/state.json.*
+logs/pipeline/state.tmp
 
 # evaluation output: runs.csv, summary.csv, figures
 analysis/

@@ -112,12 +112,14 @@ def cmd_ranges(xt: dict) -> dict | None:
     return st.get("ranges")
 
 
-def ranges_at_max(r: dict | None, P: dict, x_max: float) -> bool:
+def ranges_at_max(r: dict | None, P: dict, x_max: float,
+                  axes: tuple[str, ...] = ("lin_vel_x", "lin_vel_y", "ang_vel_z")) -> bool:
+    """The command curriculum's upper ranges reached the targets on ``axes`` (stage config ``exit_axes``)."""
     if not r:
         return False
     c = P["command"]
-    return (r["lin_vel_x"][1] >= x_max - 1e-6 and r["lin_vel_y"][1] >= c["max_y"] - 1e-6
-            and r["ang_vel_z"][1] >= c["max_yaw"] - 1e-6)
+    target = {"lin_vel_x": x_max, "lin_vel_y": c["max_y"], "ang_vel_z": c["max_yaw"]}
+    return all(r[a][1] >= target[a] - 1e-6 for a in axes)
 
 
 def held_since(history: list[tuple[int, bool]]) -> int | None:
@@ -151,15 +153,44 @@ def hard_failure(vl: list[float], std: list[float], rew: list[float], P: dict) -
 # --------------------------------------------------------------------------- #
 # State, logging.
 # --------------------------------------------------------------------------- #
+def state_path() -> Path:
+    return PIPE / "state.json"      # derived at call time, so redirecting PIPE (tests, dry run) redirects the state
+
+
 def load_state() -> dict:
-    return json.load(open(STATE_PATH)) if STATE_PATH.exists() else {"stages": {}, "events": []}
+    for p in (state_path(), state_path().with_suffix(".json.bak")):
+        if p.exists() and p.stat().st_size > 0:
+            try:
+                return json.load(open(p))
+            except ValueError:
+                print(f"[WARN] {p} is unreadable (crash?); trying the backup", flush=True)
+    if state_path().exists():
+        raise SystemExit("state.json unreadable and no good backup: rebuild it (see docs/handover) before resuming")
+    return {"stages": {}, "events": []}
 
 
 def save_state(st: dict) -> None:
     PIPE.mkdir(parents=True, exist_ok=True)
-    tmp = STATE_PATH.with_suffix(".tmp")
-    json.dump(st, open(tmp, "w"), indent=1)
-    tmp.replace(STATE_PATH)
+    # crash-safe: fsync the new file before the atomic rename (a crash on 2026-11-29 left a zero-filled state.json
+    # because the rename reached disk before the data), and keep the previous good copy as state.json.bak
+    path = state_path()
+    tmp = path.with_suffix(".tmp")
+    with open(tmp, "w") as f:
+        json.dump(st, f, indent=1)
+        f.flush()
+        os.fsync(f.fileno())
+    if path.exists() and path.stat().st_size > 0:
+        try:
+            json.load(open(path))
+            shutil.copy2(path, path.with_suffix(".json.bak"))
+        except ValueError:
+            pass
+    tmp.replace(path)
+    dfd = os.open(str(path.parent), os.O_RDONLY)
+    try:
+        os.fsync(dfd)
+    finally:
+        os.close(dfd)
 
 
 def log(st: dict, msg: str) -> None:
@@ -180,8 +211,31 @@ def wheel_roll_limit() -> float:
     return float(WHEEL_ROLL_LIMIT)
 
 
+def base_stage(tag: str) -> str:
+    """Stage name of a run tag: S6 runs its cap steps as tags like 'S6_5.75'."""
+    return tag.split("_", 1)[0]
+
+
+def record_provenance(d: Path) -> None:
+    """Exactly what this (re)start of a stage ran with: the pipeline config, the git commit and the uncommitted code
+    diff. Every (re)start gets its own timestamped copy, so changes made during the run stay reproducible."""
+    stamp = time.strftime("%Y%m%d_%H%M%S")
+    p = d / "provenance" / stamp
+    p.mkdir(parents=True, exist_ok=True)
+    shutil.copy2(CONFIG_PATH, p / "pipeline.yaml")
+    git = lambda *a: subprocess.run(["git", *a], cwd=REPO, capture_output=True, text=True).stdout  # noqa: E731
+    (p / "git_head.txt").write_text(git("rev-parse", "HEAD") + git("status", "--short"))
+    import tarfile
+
+    with tarfile.open(p / "code_snapshot.tar.gz", "w:gz") as tf:   # tracked AND new files, exactly as run
+        for sub in ("xterra_loco", "scripts", "train", "configs", "runners", "tests"):
+            tf.add(REPO / sub, arcname=sub,
+                   filter=lambda ti: None if "__pycache__" in ti.name or ti.name.endswith((".pyc", ".xml")) and
+                   "scene_" in ti.name else ti)
+
+
 def stage_spec(P: dict, name: str) -> dict:
-    return next(s for s in P["stages"] if s["name"] == name)
+    return next(s for s in P["stages"] if s["name"] == base_stage(name))
 
 
 def selected_ckpt(st: dict, name: str) -> Path | None:
@@ -294,6 +348,8 @@ def export(ckpt: Path, out: Path, vx_max: float | None = None) -> Path:
     if vx_max is not None:
         cmd += ["--vx-max", str(vx_max)]
     _run(cmd, out.parent / f"{out.name}.export.log", {**os.environ, "OMP_NUM_THREADS": "1"})
+    if not (out / "final.pt").exists():
+        raise RuntimeError(f"export of {ckpt} produced no final.pt (see {out.parent / (out.name + '.export.log')})")
     return out / "final.pt"
 
 
@@ -314,11 +370,13 @@ def gate(P: dict, stage: str, ckpt: Path, n: int, seeds: int) -> dict:
         g["audit_pass"] = sum(c["pass"] for c in a["checks"])
         g["audit_total"] = len(a["checks"])
         g["audit_failed"] = sorted(f"{c['scenario']}|{c['rule']}" for c in a["checks"] if not c["pass"])
+        g["audit_self_contact"] = sum(1 for r in a["results"].values() if r.get("self_contact_ticks"))
+        g["audit_falls"] = sum(1 for r in a["results"].values() if r.get("fell"))
         turn = [c["value"] for c in a["checks"] if c["rule"] == "tracks wz" and c["scenario"].startswith("turn")]
         g["turn_yaw_err"] = float(turn[0]) if turn else None
     except Exception as e:  # noqa: BLE001
         g["audit_error"] = str(e)
-    k = [s["name"] for s in P["stages"]].index(stage)
+    k = [s["name"] for s in P["stages"]].index(base_stage(stage))
     if k >= 5:   # latency: 40 ms total as actuator delay, and as 20 ms sensor + 20 ms actuator
         lat = summarize_terrain(terrain([pol], G / "lat40.json", max(8, seeds // 3), P["gates"]["select_seed0"], P,
                                         extra_env={"XT_ACT_DELAY_MS": "40"}, sweep=True))
@@ -330,9 +388,28 @@ def gate(P: dict, stage: str, ckpt: Path, n: int, seeds: int) -> dict:
     return g
 
 
+def audit_flags(g: dict) -> tuple[int, int]:
+    """(scenarios with self-contact, scenarios with a fall) in the gate's deployability audit (organisers' gate:
+    no self-collision, no fall). Older gate records are read back from their audit.json."""
+    if "audit_self_contact" in g and "audit_falls" in g:
+        return int(g["audit_self_contact"]), int(g["audit_falls"])
+    try:
+        r = json.load(open(PIPE / g["stage"] / "gates" / str(g["iter"]) / "audit" / "audit.json"))["results"]
+    except Exception:  # noqa: BLE001
+        return 0, 0
+    return (sum(1 for v in r.values() if v.get("self_contact_ticks")), sum(1 for v in r.values() if v.get("fell")))
+
+
 def select(P: dict, st: dict, stage: str, gates: list[dict]) -> dict:
-    """Top 3 gated checkpoints -> 96 seeds (200-295) -> fewest falls, then faster cruise."""
-    top = sorted(gates, key=gate_score)[:3]
+    """Top 3 gated checkpoints -> 96 seeds (200-295) -> fewest falls, then faster cruise. Checkpoints whose audit
+    shows self-contact or a fall are used only if no clean checkpoint exists (organisers' deployability gate)."""
+    gates = list({g["iter"]: g for g in gates}.values())     # one record per checkpoint
+    clean = [g for g in gates if audit_flags(g) == (0, 0)]
+    pool = clean or gates
+    if len(clean) < len(gates):
+        log(st, f"[{stage}] selection: {len(gates) - len(clean)} gate(s) excluded for audit self-contact / falls"
+                + ("" if clean else " -- none clean, using all"))
+    top = sorted(pool, key=gate_score)[:3]
     out = PIPE / stage / "selection"
     pols = [export(Path(g["ckpt"]), out / f"exp_{g['iter']}") for g in top]
     rows = terrain(pols, out / "terrain96.json", P["gates"]["select_seeds"], P["gates"]["select_seed0"], P)
@@ -351,6 +428,9 @@ def freeze(P: dict, st: dict, stage: str, ckpt: Path) -> None:
     (sdir / "selected").mkdir(parents=True, exist_ok=True)
     dst = sdir / "selected" / ckpt.name
     shutil.copy2(ckpt, dst)
+    # the export reads <checkpoint dir>/params/deploy.yaml (+ agent.yaml): keep the run's params with the copy
+    if (ckpt.parent / "params").is_dir():
+        shutil.copytree(ckpt.parent / "params", sdir / "selected" / "params", dirs_exist_ok=True)
     xt = curriculum_of(ckpt)
     r = cmd_ranges(xt)
     cap = float(r["lin_vel_x"][1]) if r else None
@@ -415,6 +495,7 @@ def run_stage(P: dict, st: dict, name: str, cap_override: float | None = None, i
     (PIPE / tag).mkdir(parents=True, exist_ok=True)
     rec = {k: v for k, v in env.items() if k.startswith(("XT_", "PYTORCH", "OMP"))} | {"seed": P["seed"]}
     json.dump(rec, open(PIPE / tag / "stage_env.json", "w"), indent=1)
+    record_provenance(PIPE / tag)
     warm = selected_ckpt(st, spec["warm"]) if spec.get("warm") else None
     s.update({"status": "running", "run_name": run_name, "max_iter": max_iter})
     log(st, f"[{tag}] start: task {spec['task']}, {max_iter} iterations (min {min_iter}), warm {warm}, "
@@ -428,7 +509,7 @@ def run_stage(P: dict, st: dict, name: str, cap_override: float | None = None, i
                      env, PIPE / tag / "train.log")
     else:
         tr = Trainer(train_cmd(P, name, max_iter, run_name, warm=warm), env, PIPE / tag / "train.log")
-    gates: list[dict] = list(s.get("gates", []))
+    gates: list[dict] = list({g["iter"]: g for g in s.get("gates", [])}.values())   # dedupe old records
     hist: list[tuple[int, bool]] = []
     flat = 0
     best_gate = min(gates, key=gate_score) if gates else None
@@ -451,9 +532,11 @@ def run_stage(P: dict, st: dict, name: str, cap_override: float | None = None, i
             xt = curriculum_of(ck[it])
             ex = spec["exit"]
             if ex.startswith("command_ranges_at_max"):
-                ok = ranges_at_max(cmd_ranges(xt), P, wheel_roll_limit())
+                ok = ranges_at_max(cmd_ranges(xt), P, wheel_roll_limit(),
+                                   tuple(spec.get("exit_axes", ("lin_vel_x", "lin_vel_y", "ang_vel_z"))))
             elif ex.startswith("cap_at_max"):
-                ok = ranges_at_max(cmd_ranges(xt), P, float(P["command"]["speed_cap"]))
+                ok = ranges_at_max(cmd_ranges(xt), P, float(P["command"]["speed_cap"]),
+                                   tuple(spec.get("exit_axes", ("lin_vel_x", "lin_vel_y", "ang_vel_z"))))
             elif ex.startswith("adr_complete"):
                 ok = adr_complete(xt.get("_xt_speed_adr"))
             else:
@@ -463,8 +546,25 @@ def run_stage(P: dict, st: dict, name: str, cap_override: float | None = None, i
             s["curriculum_done"] = ok
         # ---- gates (CPU, one at a time, while training continues) ----
         for n in sorted(ck):
-            if n % every == 0 and n > 0 and n not in [g["iter"] for g in gates] and n not in [p[0] for p in pending]:
+            running = getattr(gate_thread, "_iter", None) if gate_thread is not None and gate_thread.is_alive() else None
+            if n % every == 0 and n > 0 and n not in [g["iter"] for g in gates] and n not in [p[0] for p in pending] \
+                    and n != running:
                 pending.append((n, ck[n]))
+        # collect a finished gate BEFORE starting the next one (else its result is dropped); never record twice
+        done_g = None
+        if gate_thread is not None and not gate_thread.is_alive() and getattr(gate_thread, "_res", {}).get("g"):
+            done_g = gate_thread._res.pop("g")   # type: ignore[attr-defined]
+            if done_g["iter"] in [x["iter"] for x in gates]:
+                done_g = None
+        if done_g is not None:
+            g = done_g
+            gates.append(g)
+            s["gates"] = gates
+            imp = improved(g, best_gate)
+            best_gate = g if imp else best_gate
+            flat = 0 if imp else flat + (1 if s.get("curriculum_done") else 0)
+            log(st, f"[{tag}] gate {g['iter']}: falls {g['falls']}/{g['runs']} cruise {g['cruise_v']:.2f} "
+                    f"audit {g.get('audit_pass', '?')}/{g.get('audit_total', '?')} -> {'IMPROVED' if imp else 'no gain'} (flat {flat})")
         if (gate_thread is None or not gate_thread.is_alive()) and pending:
             n, path = pending.pop(0)
             res = {}
@@ -474,15 +574,7 @@ def run_stage(P: dict, st: dict, name: str, cap_override: float | None = None, i
             gate_thread = threading.Thread(target=_g, daemon=True)
             gate_thread.start()
             gate_thread._res = res   # type: ignore[attr-defined]  (same dict the thread fills)
-        if gate_thread is not None and not gate_thread.is_alive() and getattr(gate_thread, "_res", {}).get("g"):
-            g = gate_thread._res.pop("g")   # type: ignore[attr-defined]
-            gates.append(g)
-            s["gates"] = gates
-            imp = improved(g, best_gate)
-            best_gate = g if imp else best_gate
-            flat = 0 if imp else flat + (1 if s.get("curriculum_done") else 0)
-            log(st, f"[{tag}] gate {g['iter']}: falls {g['falls']}/{g['runs']} cruise {g['cruise_v']:.2f} "
-                    f"audit {g.get('audit_pass', '?')}/{g.get('audit_total', '?')} -> {'IMPROVED' if imp else 'no gain'} (flat {flat})")
+            gate_thread._iter = n    # type: ignore[attr-defined]  (not re-queued while it runs)
         # ---- hard failure (tensorboard read every 5 min) ----
         polls += 1
         why = hard_failure(tb_series(dirs, "Loss/value"), tb_series(dirs, "Policy/mean_std"),
@@ -691,12 +783,14 @@ def evaluate_final(P: dict, st: dict, pol: Path, fresh: dict) -> None:
     E.mkdir(parents=True, exist_ok=True)
     env1 = {**os.environ, "OMP_NUM_THREADS": "1"}
     for law in ("xterra2026", "auto"):
-        _run([PY, "scripts/deploy_audit.py", "--policy", str(pol), "--workers", "6", "--actuator-model", law,
+        _run([PY, "scripts/deploy_audit.py", "--policy", str(pol), "--workers", str(P["gates"].get("eval_workers", 6)),
+              "--actuator-model", law,
               "--out", str(E / f"audit_{law}")], E / f"audit_{law}.log", env1)
     cap = float(st["stages"].get("S6", {}).get("cap") or st["stages"]["S1"].get("cap") or P["command"]["speed_cap"]) \
         if st["final"]["pick"] == "S6" else float(st["stages"]["S1"].get("cap") or P["command"]["speed_cap"])
     _run([PY, str(EVAL / "speed_probe.py"), str(pol), "--cmds", "3.0", "4.0", "5.0", str(cap), "--payloads", "0", "10",
-          "--workers", "6", "--actuator-model", "xterra2026", "--out", str(E / "speed_probe.json")], E / "speed_probe.log", env1)
+          "--workers", str(P["gates"].get("eval_workers", 6)), "--actuator-model", "xterra2026",
+          "--out", str(E / "speed_probe.json")], E / "speed_probe.log", env1)
     lat = {}
     for ms in (0, 20, 40, 60):
         rows = terrain([pol], E / f"latency_act{ms}ms.json", int(P["gates"].get("latency_seeds", 48)), 300, P,
@@ -795,6 +889,9 @@ def main() -> int:
         return 0
     if a.cmd == "final":
         final(P, st)
+        return 0
+    if st.get("final"):   # the boot-time service re-enters `run`: nothing left to do once final.pt is exported
+        print(f"[run] pipeline already finished ({st['final'].get('pick')}); nothing to do", flush=True)
         return 0
     for s in P["stages"]:
         if s["name"] == "S6":

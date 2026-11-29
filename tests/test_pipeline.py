@@ -92,6 +92,56 @@ class TestOrchestratorRules(unittest.TestCase):
         self.assertFalse(rp.s6_accepts(P, ref, {"falls": 3, "runs": 144, "audit_failed": [], "lat40_falls": 5})[0])
 
 
+class TestStageTags(unittest.TestCase):
+    def test_s6_cap_step_tags_resolve(self):
+        P = rp.load_cfg()
+        self.assertEqual(rp.base_stage("S6_5.75"), "S6")
+        self.assertEqual(rp.stage_spec(P, "S6_6.0")["name"], "S6")
+        self.assertEqual(rp.stage_spec(P, "S3")["name"], "S3")
+
+
+class TestFreezeKeepsParams(unittest.TestCase):
+    def test_selected_copy_has_params(self):
+        import tempfile
+        import torch as _t
+        with tempfile.TemporaryDirectory() as d:
+            d = Path(d)
+            run = d / "run"; (run / "params").mkdir(parents=True)
+            (run / "params" / "deploy.yaml").write_text("x: 1\n")
+            ck = run / "model_100.pt"
+            _t.save({"xt_curriculum": {"_xt_speed_deploy_curr": {"ranges": {"lin_vel_x": [-1.5, 5.5]}}}}, ck)
+            old = rp.PIPE
+            rp.PIPE = d / "pipe"
+            try:
+                P = rp.load_cfg()
+                st = {"stages": {"S1": {}}, "events": []}
+                rp.freeze(P, st, "S1", ck)
+                self.assertTrue((d / "pipe" / "S1" / "selected" / "params" / "deploy.yaml").exists())
+                self.assertEqual(st["stages"]["S1"]["cap"], 5.5)
+            finally:
+                rp.PIPE = old
+
+
+class TestSelectionPrefersClean(unittest.TestCase):
+    def test_audit_flags_and_pool(self):
+        self.assertEqual(rp.audit_flags({"audit_self_contact": 1, "audit_falls": 0}), (1, 0))
+        gates = [{"iter": 500, "falls": 1, "runs": 72, "cruise_v": 3.0, "audit_self_contact": 1, "audit_falls": 0},
+                 {"iter": 1000, "falls": 3, "runs": 72, "cruise_v": 3.0, "audit_self_contact": 0, "audit_falls": 0}]
+        clean = [g for g in gates if rp.audit_flags(g) == (0, 0)]
+        self.assertEqual([g["iter"] for g in clean], [1000])
+
+
+class TestExitAxes(unittest.TestCase):
+    def test_s0_exit_ignores_yaw(self):
+        P = rp.load_cfg()
+        r = {"lin_vel_x": [-1.5, 3.44], "lin_vel_y": [-1.0, 1.0], "ang_vel_z": [-1.0, 1.0]}
+        self.assertFalse(rp.ranges_at_max(r, P, 3.44))                                  # all axes: yaw blocks
+        spec = rp.stage_spec(P, "S0")
+        self.assertEqual(spec["exit_axes"], ["lin_vel_x", "lin_vel_y"])
+        self.assertTrue(rp.ranges_at_max(r, P, 3.44, tuple(spec["exit_axes"])))      # S0: forward + sideways
+        self.assertNotIn("exit_axes", rp.stage_spec(P, "S1"))                           # S1 still checks all three
+
+
 class TestS4Guard(unittest.TestCase):
     def test_guard(self):
         ref = {"falls": 2, "runs": 72, "cruise_v": 3.8, "turn_yaw_err": 0.24}

@@ -458,6 +458,23 @@ if __name__ == "__main__":
     unittest.main()
 
 
+class TestFixedAxes(unittest.TestCase):
+    def test_restored_narrow_yaw_is_widened(self):
+        from types import SimpleNamespace as NS
+        ranges = NS(lin_vel_x=(-1.0, 3.44), lin_vel_y=(-1.0, 1.0), ang_vel_z=(-1.0, 1.0))
+        term = NS(cfg=NS(ranges=ranges))
+        st = {"last_step": 5, "ranges": {"lin_vel_x": [-1.0, 3.44], "lin_vel_y": [-1.0, 1.0], "ang_vel_z": [-1.0, 1.0]}}
+        env = NS(command_manager=NS(get_term=lambda n: term), reward_manager=NS(), max_episode_length_s=20.0,
+                 max_episode_length=1000, common_step_counter=0, _xt_speed_deploy_curr=st)
+        mx = {"lin_vel_x": (-1.5, 5.5), "lin_vel_y": (-1.0, 1.0), "ang_vel_z": (-1.5, 1.5)}
+        dt.command_levels_tracking(env, torch.zeros(0, dtype=torch.long), "twist", "a", "b", mx,
+                                   {"lin_vel_x": 0.5, "lin_vel_y": 0.25, "ang_vel_z": 0.25},
+                                   fixed_axes=("lin_vel_y", "ang_vel_z"))
+        self.assertEqual(tuple(ranges.ang_vel_z), (-1.5, 1.5))
+        self.assertEqual(st["ranges"]["ang_vel_z"], [-1.5, 1.5])
+        self.assertEqual(tuple(ranges.lin_vel_x), (-1.0, 3.44))      # forward keeps its curriculum
+
+
 class TestSpeed3(unittest.TestCase):
     """Section 11.11: the turn-in-place lane (the exported governor was removed on 2026-11-29)."""
 

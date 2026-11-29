@@ -1,0 +1,22 @@
+2026-11-29 11:04:04 [S0] start: task xTerra-Mjlab-Velocity-Dhav1w-E2E-S0, 9000 iterations (min 6000), warm None, anchor off, cap -
+2026-11-29 11:41:26 [S0] gate 500: falls 68/72 cruise 2.38 audit 258/307 -> IMPROVED (flat 0)
+2026-11-29 12:04:49 [S0] gate 1500: falls 37/72 cruise 3.04 audit 262/307 -> IMPROVED (flat 0)
+2026-11-29 12:09:56 [S0] gate 1000: falls 47/72 cruise 2.92 audit 258/307 -> no gain (flat 0)
+2026-11-29 12:10:42 [S0] start: task xTerra-Mjlab-Velocity-Dhav1w-E2E-S0, 9000 iterations (min 6000), warm None, anchor off, cap -
+2026-11-29 12:20:52 [S0] gate 2000: falls 32/72 cruise 3.06 audit 264/307 -> IMPROVED (flat 0)
+2026-11-29 12:21:59 [S0] gate 2000: falls 32/72 cruise 3.06 audit 264/307 -> no gain (flat 0)
+2026-11-29 12:30:46 [S0] start: task xTerra-Mjlab-Velocity-Dhav1w-E2E-S0, 9000 iterations (min 6000), warm None, anchor off, cap -
+2026-11-29 12:36:57 [S0] gate 2500: falls 68/72 cruise 3.00 audit 277/307 -> no gain (flat 0)
+2026-11-29 12:53:35 [S0] gate 3000: falls 36/72 cruise 3.18 audit 265/307 -> no gain (flat 0)
+2026-11-29 13:09:16 [S0] gate 3500: falls 32/72 cruise 3.18 audit 277/307 -> IMPROVED (flat 0)
+2026-11-29 14:55 [recovery] state.json zero-filled by the 13:20 system crash (kernel soft lockup after an iwlwifi hang); rebuilt from run dirs, gate.json files and pipeline.log
+2026-11-29 14:51:08 [S0] start: task xTerra-Mjlab-Velocity-Dhav1w-E2E-S0, 9000 iterations (min 6000), warm None, anchor off, cap -
+2026-11-29 14:57:29 [S0] gate 4000: falls 56/72 cruise 2.99 audit 261/307 -> no gain (flat 0)
+2026-11-29 15:08:00 [S0] start: task xTerra-Mjlab-Velocity-Dhav1w-E2E-S0, 9000 iterations (min 6000), warm None, anchor off, cap -
+2026-11-29 15:15:21 [S0] gate 4500: falls 34/72 cruise 3.14 audit 276/307 -> no gain (flat 1)
+2026-11-29 15:31:13 [S0] gate 5000: falls 26/72 cruise 3.18 audit 277/307 -> IMPROVED (flat 0)
+2026-11-29 15:48:09 [S0] gate 5500: falls 20/72 cruise 3.20 audit 284/307 -> IMPROVED (flat 0)
+2026-11-29 16:03:36 [S0] end: exit criterion command_ranges_at_max_1000 held since 4400
+2026-11-29 16:03:36 [S0] selection: 1 gate(s) excluded for audit self-contact / falls
+2026-11-29 16:23:33 [S0] SELECTED iteration 6000: 53/288 falls on 96 seeds, cruise 3.14 m/s; cap 3.4399999999999995
+2026-11-29 16:23:33 [S1] start: task xTerra-Mjlab-Velocity-Dhav1w-E2E-S1, 8000 iterations (min 5000), warm ~/interiit/xterra_high_speed_challenge/logs/pipeline/S0/selected/model_6000.pt, anchor off, cap -
