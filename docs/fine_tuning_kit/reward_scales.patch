@@ -1,0 +1,72 @@
+--- a/xterra_loco/mjlab/tasks/velocity/config/dhav1w/deploy_env_cfg.py
++++ b/xterra_loco/mjlab/tasks/velocity/config/dhav1w/deploy_env_cfg.py
+@@ -557,6 +557,61 @@
+ RIDE_WEIGHT = float(__import__("os").environ.get("XT_RIDE_WEIGHT", "-2.462"))
+ 
+ 
++# --------------------------------------------------------------------------- #
++# Reward search (docs/FINE_TUNING_RUNBOOK.md): one multiplier per reward group.
++# XT_REWARD_SCALES=<file.json>, e.g. {"G3": 2.0}. Unset or {} = run B's weights exactly.
++# Tracking (anchor) and the constraint terms are never scaled. Every Ride term is in exactly one tuple.
++# --------------------------------------------------------------------------- #
++REWARD_GROUPS = {
++    "G1": ("lin_vel_z_l2", "ang_vel_xy_l2", "flat_orientation_l2", "upward", "nose_down_rate",
++           "ride_attitude_rate", "cg_circle", "cg_rate"),
++    "G2": ("joint_pos_penalty", "joint_deviation_hip", "joint_mirror", "stand_still"),
++    "G3": ("feet_air_time_step", "feet_air_time_variance", "diagonal_pair_gait", "stroke_headroom",
++           "stumble_reflex"),
++    "G4": ("joint_torques_l2", "joint_acc_l2", "joint_acc_wheel_l2", "joint_power", "action_rate_l2",
++           "smoothness_legs", "contact_forces"),
++}
++REWARD_ANCHOR = ("track_lin_vel_x_exp", "track_lin_vel_x_progress", "track_lin_vel_y_exp", "track_ang_vel_z_exp")
++REWARD_FIXED = ("base_height", "cg_outside", "joint_pos_limits", "soft_torque_limit", "undesired_contacts",
++                "self_clearance")
++_SCALES_SHOWN: set = set()
++
++
++def apply_reward_scales(rewards: dict, scales: dict) -> dict:
++    """Copy of ``rewards`` with every term of each named group multiplied by its factor (order kept)."""
++    out = dict(rewards)
++    for group, factor in scales.items():
++        if group not in REWARD_GROUPS:
++            raise ValueError(f"XT_REWARD_SCALES: unknown group {group!r}; allowed {sorted(REWARD_GROUPS)}")
++        factor = float(factor)
++        if not math.isfinite(factor) or factor <= 0.0:
++            raise ValueError(f"XT_REWARD_SCALES: factor for {group} must be finite and > 0, got {factor}")
++        for name in REWARD_GROUPS[group]:
++            if name not in out:
++                raise KeyError(f"XT_REWARD_SCALES: term {name!r} of {group} is not in this task's rewards")
++            out[name] = dataclasses.replace(out[name], weight=out[name].weight * factor)
++    return out
++
++
++def reward_scales_from_env(rewards: dict) -> dict:
++    """Apply XT_REWARD_SCALES (path to a JSON object) if it is set; print the resulting weights once."""
++    path = __import__("os").environ.get("XT_REWARD_SCALES", "").strip()
++    if not path:
++        return rewards
++    import json
++    with open(path) as f:
++        scales = json.load(f)
++    if not isinstance(scales, dict):
++        raise ValueError(f"XT_REWARD_SCALES: {path} must hold a JSON object such as {{\"G3\": 2.0}}")
++    out = apply_reward_scales(rewards, scales)
++    if path not in _SCALES_SHOWN:
++        _SCALES_SHOWN.add(path)
++        print(f"[XT_REWARD_SCALES] {path}: {scales}")
++        for name, term in out.items():
++            print(f"[XT_REWARD_SCALES]   {name:28s} {term.weight:+.6g}")
++    return out
++
++
+ def dhav1w_deploy_ride_env_cfg(play: bool = False) -> ManagerBasedRlEnvCfg:
+     """``xTerra-Mjlab-Velocity-Dhav1w-Deploy-Ride`` (run B): run A plus the roll/pitch-rate excess penalty.
+     Height already has a +-5 cm deadband (the suspension travel); leg-pose penalties are masked in stumble
+@@ -573,6 +628,7 @@
+         params={"deadband": RIDE_DEADBAND, "hold_s": 0.6, "sensor_name": "wheels_edge_contact",
+                 "force_min": 30.0, "tilt_deg": 45.0})
+     assert list(cfg.rewards)[0] == "stumble_reflex", "the ride gate reads this step's stumble windows"
++    cfg.rewards = reward_scales_from_env(cfg.rewards)
+     return cfg
+ 
+ 

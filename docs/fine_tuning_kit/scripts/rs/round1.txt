@@ -1,0 +1,12 @@
+# Round 1 (docs/FINE_TUNING_RUNBOOK.md, section 6). One line = one 500-iteration fine-tune from B 500, then its gate.
+# Priority order: if the time budget (section 4.5) says not everything fits, delete lines from the BOTTOM.
+# CAND  SCALES                          SEED
+CTRL    scripts/rs/scales/CTRL.json     1
+CTRL2   scripts/rs/scales/CTRL.json     2
+R1-5    scripts/rs/scales/G3x2.json     1
+R1-1    scripts/rs/scales/G1x2.json     1
+R1-6    scripts/rs/scales/G3x0.5.json   1
+R1-2    scripts/rs/scales/G1x0.5.json   1
+R1-7    scripts/rs/scales/G4x0.5.json   1
+R1-3    scripts/rs/scales/G2x2.json     1
+R1-4    scripts/rs/scales/G2x0.5.json   1

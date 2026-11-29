@@ -1,0 +1,14 @@
+[hs] task      : xTerra-Mjlab-Velocity-HighSpeed-Dhav1w-Phase1
+[hs] envs      : 4096 on cuda:0
+[hs] iterations: 30  (absolute total, not additional)
+[hs] run        : mjlab/dhav1w/highspeed/hs_scratch_20261125_025753
+[hs] stdout    : /home/akshat-sinha/Research/robotics/xTerra_challenge/xterra_high_speed_challenge/logs/him_rsl_rl/mjlab/dhav1w/highspeed/hs_scratch_20261125_025753.stdout.log
+[hs] tensorboard: tensorboard --logdir /home/akshat-sinha/Research/robotics/xTerra_challenge/xterra_high_speed_challenge/logs/him_rsl_rl/mjlab/dhav1w/highspeed
+Traceback (most recent call last):
+  File "/home/akshat-sinha/Research/robotics/xTerra_challenge/xterra_high_speed_challenge/scripts/mjlab/train.py", line 519, in <module>
+    _parity_main(argv)
+    ~~~~~~~~~~~~^^^^^^
+  File "/home/akshat-sinha/Research/robotics/xTerra_challenge/xterra_high_speed_challenge/scripts/mjlab/train.py", line 389, in _parity_main
+    import mjlab.tasks  # noqa: F401 — register built-in MJLab tasks
+    ^^^^^^^^^^^^^^^^^^
+ModuleNotFoundError: No module named 'mjlab'
