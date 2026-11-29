@@ -38,6 +38,10 @@ These gates test the 10 kg corner payload and 250 N shoves, which S0 does not tr
 
   Flipped braking costs best_s2 about 8× the falls.
 
+**17:22 update:**
+- S0 ended at 6000; selected model_6000 (53/288 falls on 96 seeds).
+- S1 was cut short twice by a false collapse alarm (fall-penalty value-loss rise). The detector is fixed, S1's premature selection and S2 are archived, and S1 resumed at 17:20 from iteration 900 (cap 4.19 → 5.5) toward its min 5000.
+
 ### Decisions and changes since the plan was approved (all reproducible from `configs/pipeline.yaml` + code)
 1. **Fall penalty:** −250 per fall **from S1 on; none in S0** (learn to stand and roll first). The penalty sweep was stopped as moot.
 2. **Yaw fix:** S0's curriculum never widened yaw past ±1.0. **From S1 on, vy ±1 and yaw ±1.5 are held fixed** (`command.fixed_axes`), as in best_s2's lineage.
@@ -218,6 +222,7 @@ Every 500 iterations, run on CPU while the GPU keeps training; ≤ 14 workers, `
 - `deploy_audit.py` (22 scenarios, ~300 checks).
 - `speed_probe` / clamp sweep at 0 and 10 kg.
 - Terrain.py gamma 1 headless: cruise55 / stopgo / steer4, 24 seeds (48 at stage gates).
+  Terrain.py is pinned to the organisers' `ultimate_test` commit `6f3d298` (`gates.terrain_ref`, extracted to `.cache/terrain_ref/`); a gate with 0 runs is invalid and never selected.
 - Stage-specific: force sweep ×2–×6 (S4+), latency sweep 0/20/40/60 ms actuator + obs (S5+).
 - Verdict lines lead with regressions.
 

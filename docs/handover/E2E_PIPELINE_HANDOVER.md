@@ -30,6 +30,14 @@ Repository: `~/interiit/xterra_high_speed_challenge`. Python: `~/miniconda3/envs
 > - **Dry final rerun `xt-e2e-dryfinal2` PASSED end to end (11:30):** fresh-seed decision vs best_s2, export of `final.pt` / `deploy.yaml` / `submission/` (incl. MODEL_CARD, agent.yaml, final_weights), audit under both laws, speed probe, latency sweep 0/20/40/60 ms, starter eval and EVALUATION.md. Every orchestrator path is now exercised. 114 tests pass.
 > - TensorBoard shows only the `IMPORTANT` curves (`train/eval/tb_sync.py`); NaN points are skipped (e.g. band_x_rel_err before the cap reaches 3.44).
 
+> **UPDATE 2026-11-29 17:22: S1 FALSE-ALARM RECOVERY.**
+> - S0 ended at 6000 (16:03), selected model_6000 (53/288 falls on 96 seeds; gate 1500 excluded for self-contact).
+> - **What went wrong:** S1 started 16:23. The collapse detector stopped it twice (16:38, 17:00) on the expected value-loss rise when the -250 fall penalty appears (value loss spikes in windows with a fall; falls stayed ~0.01-0.06 per window, reward ~90). The orchestrator then selected S1 iteration 500 with the cap at only 4.19 and started S2.
+> - **Fix:** `hard_failure` now compares the recent MEDIAN value loss with the stage median and requires real degradation (falls >= 2x AND +0.05 per window, or reward < 50 % of peak). Replayed on the S0 and S1 data it no longer fires.
+> - **Undone:** S1 selection, S1 freeze and S2 are archived in `logs/pipeline/_aborted_20261129_S1_false_alarm/`; the S2 run dir is renamed `*_ABORTED-premature-S2`. S1 resumed 17:20 from model_900 (cap 4.19, terrain 5.88) toward its min 5000.
+> - **Watch:** S1 falls rose 0.009 -> 0.058 per window near iteration 1000 as the cap passed 4 m/s.
+> - Branch `fine_tuning` (the same commit as scratch_run) is now pushed with upstream.
+
 > **UPDATE 2026-11-29 ~15:20 (user-approved): S0 exit rule.**
 > - S0's early exit checks only forward and sideways ranges (`exit_axes: [lin_vel_x, lin_vel_y]` in configs/pipeline.yaml). Yaw never widens in S0 and is fixed at +-1.5 from S1, so S0 now ends at its `min` 6000 instead of the 9000 cap.
 > - **Provenance:** every stage (re)start writes `logs/pipeline/<stage>/provenance/<time>/`: pipeline.yaml, git HEAD + status, and `code_snapshot.tar.gz` of xterra_loco / scripts / train / configs / runners / tests.
@@ -433,6 +441,33 @@ Base for all stages: `dhav1w_deploy_ride_env_cfg` (run B's env: obstacle grid 10
 - **Gates and Terrain runs** must stay ≤ 12 workers while training. `deploy_audit.py` has a scene-file race with parallel audits; don't run two audits at once on the same scene.
 - **Safety check:** `rm` with a shell-variable path is blocked by the harness safety check. Use literal paths or `"${O:?}"`.
 - **The command curriculum** checks once per episode (1000 steps ≈ 42 iterations at 24 steps). Short smoke runs show `ranges None`.
+- **The evaluator is pinned (since 2026-11-29 19:37).** `~/interiit/xterra_ultimate_test` is a git worktree of this repo
+  that anyone can switch branches in. At 19:11 it was switched to `constrained_test`, `Terrain.py` vanished, and S1 gate 4500
+  ran 0 episodes, logged as "falls 0/0 -> IMPROVED". The fix lives in `train/run_pipeline.py`:
+  - `terrain_ref_dir()` extracts `gates.terrain_ref` (`6f3d298`, the commit every earlier gate used) with `git archive` into `.cache/terrain_ref/<sha>`;
+  - `gate_valid()` means a 0-run gate is never "improved" or selected (retried 3x, then recorded `invalid`);
+  - the cached invalid `gate.json` is renamed `gate.invalid.<ts>.json` and the gate is re-run;
+  - tests: `test_zero_run_gate_is_invalid`, `test_terrain_ref_pinned`.
+
+  The orchestrator was restarted after `model_5000` (S1 resumed from it; training config unchanged; provenance
+  `logs/pipeline/S1/provenance/20261129_193707/`). For manual viewing use
+  `XT_ULTIMATE_TEST=$PWD/.cache/terrain_ref/6f3d298a7e3c` in front of `train/eval/terrain_view_xt2026.py` and the other eval tools.
+- **S1 diagnosis (19:33):**
+
+  | policy (24 seeds x 3 scenarios, pinned Terrain.py) | falls | cruise |
+  |---|---|---|
+  | S1 `model_4000`, clamped to 3.44 m/s | 16/72 | 3.34 m/s |
+  | S0 `model_6000` | 12/72 | 3.16 m/s |
+  | S1 `model_4500` at its cap of 4.44 | 63/72 | 3.61 m/s |
+
+  So the S1 policy did not degrade; the falls come from the 3.44-4.44 m/s band (stroking above the wheel limit), plus
+  disturbances not trained before S3/S4. The S1 cap has stalled at 4.44 since ~iteration 1250 (band error 0.21-0.27 vs the
+  0.20 promote bar), so S1 runs to its 8000 cap. Decide at the end of the run which forward clamp to export, from fresh-seed data.
+- **S1 cut to 6000 (user decision 2026-11-29 20:10).** The cap plateaued at 4.44 m/s and gates 4000-5500 brought no gain.
+  `configs/pipeline.yaml` S1 `iterations: 8000 -> 6000`; the orchestrator was restarted after `model_6000` (provenance
+  `logs/pipeline/S1/provenance/20261129_201026/`). S2-S5 therefore train at cap 4.44.
+  **Open decision before S6:** S6 jumps the cap straight to 5.75 and then 6.0 (`command.s6_caps`), a step of more than 1.3 m/s
+  from 4.44. Test smaller steps offline and agree them with the user before S6 starts.
 - **The organisers' `deploy.yaml` actuator block** still describes the DC law (contract for their Terrain.py default). The training law is recorded under `actuator.leg_curve`.
 
 ---
