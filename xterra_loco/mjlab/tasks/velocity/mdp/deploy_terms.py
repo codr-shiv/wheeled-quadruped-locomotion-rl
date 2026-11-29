@@ -1036,21 +1036,6 @@ class governed_commands:
 # --------------------------------------------------------------------------- #
 # End-to-end pipeline additions (configs/pipeline.yaml, docs: train/README.md).
 # --------------------------------------------------------------------------- #
-FALL_TERMS = ("fell_over", "base_contact")
-
-
-def fall_event(env: "ManagerBasedRlEnv", term_names: tuple[str, ...] = FALL_TERMS) -> torch.Tensor:
-    """1.0 on the step an episode ends in a FALL (70 deg tilt or trunk contact), else 0. Time-outs, self-collision,
-    off-grid and NaN resets are not falls. mjlab computes terminations before rewards, so the flag is this step's.
-    Used with weight = -penalty / step_dt, so one fall costs exactly ``penalty`` reward units (user: -250)."""
-    tm = env.termination_manager
-    out = torch.zeros(env.num_envs, dtype=torch.bool, device=env.device)
-    for t in term_names:
-        if t in tm.active_terms:
-            out |= tm.get_term(t)
-    return out.float()
-
-
 def wide_x_kernel_value(vx_body: torch.Tensor, vx_cmd: torch.Tensor, std: float, v0: float) -> torch.Tensor:
     """exp(-(vx_cmd - vx)^2 / std^2) for vx_cmd > v0, else 0 (stage S6, "fix 10" of the earlier run). The narrow
     kernel (std 0.5) pays ~0 beyond 0.7 m/s of error and normalised progress only 2/cmd per m/s, while stroking

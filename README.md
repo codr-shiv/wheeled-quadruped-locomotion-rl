@@ -13,7 +13,7 @@ robot notes, leaderboard) is kept at [docs/ORGANISERS_README.md](docs/ORGANISERS
 
 | path | contents |
 |---|---|
-| `final.pt` | latest policy: TorchScript (command clamp + lateral-acceleration envelope + actor), stateless, no governor |
+| `final.pt` | latest policy: TorchScript (IMU slow-down governor + command clamp + lateral-acceleration envelope + actor); `final_nogov.pt` = the same without the governor |
 | `deploy.yaml` | the policy's contract (observation layout, action scales, gains, clips, actuator), read beside `final.pt` |
 | `runners/` | `policy.py` = the architecture (MLP 360 -> 512 -> 256 -> 128 -> 16, ELU) and loader; `run_policy.py` = the 50 Hz inference loop and observation builder |
 | `train/` | `run_pipeline.py` (the whole training, iteration 0 -> final.pt), `launch.sh` (systemd unit), `eval/` (gate and evaluation tools) |
@@ -54,8 +54,8 @@ only. About 35,000 iterations in seven stages; every stage warm-starts from the 
 
 | stage | adds | iterations (cap / min) |
 |---|---|---|
-| S0 foundation | from scratch: official leg curve, obstacle grid with terrain curriculum, payload, pushes, per-wheel friction 0.3-1.6, commands widened up to the 3.44 m/s wheel limit; **no fall penalty** (learn to stand and roll first) | 9000 / 6000 |
-| S1 speed | forward cap 3.44 -> 5.5 m/s (hysteresis), friction 0.15-1.6; **fall penalty -250 per fall from here on**, when the legs start to stroke | 8000 / 5000 |
+| S0 foundation | from scratch: official leg curve, obstacle grid with terrain curriculum, payload, pushes, per-wheel friction 0.3-1.6, commands widened up to the 3.44 m/s wheel limit | 9000 / 6000 |
+| S1 speed | forward cap 3.44 -> 5.5 m/s (hysteresis), friction 0.15-1.6 | 8000 / 5000 |
 | S2 payload | 10 kg corner-payload lane (30 %), KL anchor to S1 | 3000 / 1500 |
 | S3 motor / sensor DR | ADR: PD gains, effort, motor noise, link mass, damping, wheel spin / roll friction, sensor noise | 3500 / 1500 |
 | S4 forces anywhere | ADR: pushes at any point of the trunk in any direction, leg / wheel kicks, sustained pulls | 3000 / 1500 |

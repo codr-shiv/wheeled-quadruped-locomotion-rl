@@ -9,5 +9,6 @@
   - Returns the 16 joint targets: leg positions = default + scale x action; wheel velocities = scale x action,
     clipped to deploy.yaml's limits.
 
-`final.pt` is stateless (no governor). The command clamp inside it ignores commands outside the trained range, which
+`final.pt` contains the IMU slow-down governor, which is stateful: `PolicyRunner.reset()` clears it
+(`reset_state(1)`). `final_nogov.pt` is the stateless fallback without it. The command clamp inside both ignores commands outside the trained range, which
 the organisers allow.

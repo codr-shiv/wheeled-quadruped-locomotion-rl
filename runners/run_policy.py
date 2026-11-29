@@ -53,6 +53,8 @@ class PolicyRunner:
     def reset(self) -> None:
         self.last_action[:] = 0.0
         self.hist.clear()
+        if hasattr(self.policy, "reset_state"):   # governed final.pt: clear the slow-down cap and timers
+            self.policy.reset_state(1)
 
     def _frame_terms(self, cmd, gyro, gravity, q, dq) -> dict[str, np.ndarray]:
         jp = np.asarray(q, np.float32) - self.default

@@ -4,15 +4,16 @@
 2. Robot and motor model: official leg curve from iteration 0, flipped braking, DC wheel; constants as the single
    source of truth.
 3. Training setup: PPO, symmetry, privileged critic, 6-frame history; the seven-stage pipeline (configs/pipeline.yaml).
-4. Reward: the best_s2 reward set; the fall penalty (-250 per fall) from S1 on, none in S0 so the robot first
-   learns to stand and roll; the centre-of-gravity bound (novelty).
+4. Reward: the best_s2 reward set, with no explicit fall / termination penalty (a fixed one degraded yaw and power
+   in the earlier lineage); the centre-of-gravity bound (novelty).
 5. Sim-to-real measures:
    - per-wheel friction;
    - payload with the corner lane;
    - ADR over gains, effort, motor noise, mass, damping, wheel spin / roll friction and sensor noise;
    - forces anywhere;
    - 0-40 ms loop latency;
-   - no governor.
+   - the IMU slow-down governor in the export (3.0 m/s cap for 0.6 s after a roll / pitch-rate jolt > 1.5 rad/s),
+     never in training; `final_nogov.pt` as the fallback.
 
    Each measure is mapped to the sim-to-real gap review.
 6. Evaluation:

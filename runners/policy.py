@@ -6,8 +6,10 @@ Architecture (stock rsl-rl actor, unchanged from the organisers' starter):
     MLP     360 -> 512 -> 256 -> 128 -> 16, ELU between layers, no output activation
     output  16 = FL, FR, RL, RR x (hip, thigh, calf position targets; wheel velocity target), at 50 Hz
 
-``final.pt`` at the repository root is TorchScript: a command clamp to the trained range (plus a lateral-acceleration
-envelope |wz| <= lat_acc / |vx|) wrapped around this actor. It is stateless; there is no governor.
+``final.pt`` at the repository root is TorchScript: the IMU slow-down governor (deploy.yaml ``slowdown_governor``) and
+a command clamp to the trained range (plus a lateral-acceleration envelope |wz| <= lat_acc / |vx|) wrapped around this
+actor. The governor is stateful: call ``reset_state(batch)`` at the start of a run (``PolicyRunner.reset`` does).
+``final_nogov.pt`` is the same policy without the governor (stateless).
 ``load_policy`` accepts either that TorchScript file or a raw training checkpoint (``model_N.pt`` with
 ``actor_state_dict``), which it rebuilds with :class:`DhavActor`.
 """

@@ -1,8 +1,8 @@
 """End-to-end pipeline tasks ``xTerra-Mjlab-Velocity-Dhav1w-E2E-S0 .. S6`` (one run from iteration 0 to final.pt).
 
-Every stage is the SAME task family with the SAME reward set as baselines/best_s2 (s2_v1), plus, from S1 on, the fall
-penalty (S0 learns to stand and roll without it), on the official XTerra leg curve with flipped braking from
-iteration 0. Stages only open difficulty:
+Every stage is the SAME task family with the SAME reward set as baselines/best_s2 (s2_v1), with no explicit fall /
+termination penalty (as in that lineage), on the official XTerra leg curve with flipped braking from iteration 0.
+Stages only open difficulty:
 
   S0 foundation   commands from +-1 m/s up to the wheel limit (3.44), run A's obstacle grid under the terrain
                   curriculum, payload box, base pushes, per-wheel friction 0.3-1.6
@@ -119,21 +119,6 @@ def _base(play: bool, P: dict) -> ManagerBasedRlEnvCfg:
     return cfg
 
 
-def fall_penalty_for(P: dict, stage: str) -> float:
-    """Reward units per fall in ``stage``: 0 before ``reward.fall_penalty_from`` (S0 learns to stand and roll first),
-    ``reward.fall_penalty`` from then on."""
-    start = P["reward"].get("fall_penalty_from", STAGES[0])
-    return float(P["reward"]["fall_penalty"]) if STAGES.index(stage) >= STAGES.index(start) else 0.0
-
-
-def _add_fall_penalty(cfg: ManagerBasedRlEnvCfg, P: dict, stage: str) -> None:
-    """Exactly ``fall_penalty_for(P, stage)`` reward units per fall (weights are per second, x step_dt); no term at 0."""
-    pen = fall_penalty_for(P, stage)
-    if pen > 0:
-        step_dt = cfg.sim.mujoco.timestep * cfg.decimation
-        cfg.rewards["fall_penalty"] = RewardTermCfg(func=dt.fall_event, weight=-pen / step_dt, params={})
-
-
 def _frozen_cap(P: dict) -> float:
     return float(os.environ.get("XT_E2E_CAP", P["command"]["speed_cap"]))
 
@@ -161,7 +146,6 @@ def e2e_env_cfg(stage: str, play: bool = False) -> ManagerBasedRlEnvCfg:
     P = load_pipeline_cfg()
     k = STAGES.index(stage)
     cfg = _base(play, P)
-    _add_fall_penalty(cfg, P, stage)
     if k == 0:
         return cfg
     # ---- S1: speed above the wheel limit ----

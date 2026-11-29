@@ -11,7 +11,7 @@ Settings: configs/pipeline.yaml. Stages S0..S6 = tasks xTerra-Mjlab-Velocity-Dha
 Per stage:
   1. launch scripts/mjlab/train.py (warm start from the previous stage's SELECTED checkpoint, curriculum and terrain
      levels carried, KL anchor to it from S2 on); crash -> resume (5 tries);
-  2. every gates.every iterations a gate on CPU while the GPU trains: export (clamp only), deploy audit, speed probe,
+  2. every gates.every iterations a gate on CPU while the GPU trains: export (governor + clamp), deploy audit, speed probe,
      headless Terrain.py (official curve, flipped braking); S4+ force check, S5+ latency check;
   3. the stage ends at the first of: exit criterion held (configs: exit), 2 consecutive gates without improvement
      after the curriculum / ADR finished, the iteration cap; never before ``min``; a hard failure (value-loss blow-up
@@ -120,6 +120,60 @@ def ranges_at_max(r: dict | None, P: dict, x_max: float) -> bool:
             and r["ang_vel_z"][1] >= c["max_yaw"] - 1e-6)
 
 
+def adr_progress(adr_state: dict | None) -> float:
+    """Mean opened fraction of every ADR-moved side (nominal -> limit); 1.0 = every range at its limits."""
+    if not adr_state:
+        return 0.0
+    fr = []
+    for d in adr_state["dims"].values():
+        if d.get("fixed"):
+            continue
+        nom = d.get("nominal", d["lim_lo"])
+        if d["lim_lo"] < nom:
+            fr.append((nom - d["lo"]) / (nom - d["lim_lo"]))
+        if d["lim_hi"] > nom:
+            fr.append((d["hi"] - nom) / (d["lim_hi"] - nom))
+    return float(sum(fr) / len(fr)) if fr else 0.0
+
+
+def cmd_progress(r: dict | None, P: dict, x_max: float) -> float:
+    """Command-curriculum progress: the least-opened axis as a fraction of its target (1.0 = ranges_at_max)."""
+    if not r:
+        return 0.0
+    c = P["command"]
+    return float(min(1.0, r["lin_vel_x"][1] / x_max, r["lin_vel_y"][1] / c["max_y"], r["ang_vel_z"][1] / c["max_yaw"]))
+
+
+def stage_progress(P: dict, spec: dict, xt: dict) -> tuple[bool, float]:
+    """(exit criterion holds, curriculum progress in [0, 1]) of a checkpoint's curriculum state for this stage.
+    Stages without a curriculum (exit gates_flat_2 / cap_steps) are always complete."""
+    ex = spec["exit"]
+    if ex.startswith("command_ranges_at_max"):
+        x_max = wheel_roll_limit()
+    elif ex.startswith("cap_at_max"):
+        x_max = float(P["command"]["speed_cap"])
+    elif ex.startswith("adr_complete"):
+        a = xt.get("_xt_speed_adr")
+        return adr_complete(a), (1.0 if adr_complete(a) else adr_progress(a))
+    else:
+        return True, 1.0
+    r = cmd_ranges(xt)
+    ok = ranges_at_max(r, P, x_max)
+    return ok, (1.0 if ok else cmd_progress(r, P, x_max))
+
+
+def eligible(gates: list[dict], tol: float = 1e-6) -> list[dict]:
+    """Gates at the stage's furthest curriculum / ADR progress. Selecting among all gates would favour early
+    checkpoints (a lower trained cap is exported with a lower clamp and falls less; narrower DR / latency ranges are
+    invisible to Terrain.py), so the frozen cap and carried ranges would shrink. best_s2 itself (s2_v1 700) was
+    chosen after its ADR reached the full limits (~650)."""
+    gates = [g for g in gates if g.get("valid", True)]
+    if not gates:
+        return gates
+    top = max(g.get("progress", 1.0) for g in gates)
+    return [g for g in gates if g.get("progress", 1.0) >= top - tol]
+
+
 def held_since(history: list[tuple[int, bool]]) -> int | None:
     """First iteration of the current unbroken run of True at the end of [(iter, flag)], else None."""
     start = None
@@ -180,8 +234,13 @@ def wheel_roll_limit() -> float:
     return float(WHEEL_ROLL_LIMIT)
 
 
+def base_stage(tag: str) -> str:
+    """Stage name of a run tag: S6's cap steps run as tags ``S6_5.75`` / ``S6_6.0`` of stage ``S6``."""
+    return tag.split("_", 1)[0]
+
+
 def stage_spec(P: dict, name: str) -> dict:
-    return next(s for s in P["stages"] if s["name"] == name)
+    return next(s for s in P["stages"] if s["name"] == base_stage(name))
 
 
 def selected_ckpt(st: dict, name: str) -> Path | None:
@@ -289,10 +348,27 @@ def summarize_terrain(rows: list[dict], model: str | None = None) -> dict:
             "cruise_v": t.get("cruise55", {}).get("v_mean", 0.0), "per_scen": t}
 
 
-def export(ckpt: Path, out: Path, vx_max: float | None = None) -> Path:
+def slowdown_arg(P: dict) -> str:
+    """``--slowdown`` value for scripts/export_deploy.py from ``governor`` in the config ("" = no governor)."""
+    g = P.get("governor") or {}
+    if not g.get("enabled"):
+        return ""
+    return ",".join(str(float(g[k])) for k in ("v_safe", "hold_s", "release_mps2", "gyro_thr"))
+
+
+def nogov(pol: Path) -> Path:
+    """The ungoverned twin of an export (clamp + actor); the export itself when no governor was applied."""
+    p = pol.parent / "final_nogov.pt"
+    return p if p.exists() else pol
+
+
+def export(ckpt: Path, out: Path, vx_max: float | None = None, slowdown: str = "") -> Path:
+    """final.pt = governor (if ``slowdown``) + command clamp + lateral-acceleration envelope + actor."""
     cmd = [PY, "scripts/export_deploy.py", str(ckpt), "--out", str(out), "--lat-acc", "2.943"]
     if vx_max is not None:
         cmd += ["--vx-max", str(vx_max)]
+    if slowdown:
+        cmd += ["--slowdown", slowdown]
     _run(cmd, out.parent / f"{out.name}.export.log", {**os.environ, "OMP_NUM_THREADS": "1"})
     return out / "final.pt"
 
@@ -301,14 +377,18 @@ def gate(P: dict, stage: str, ckpt: Path, n: int, seeds: int) -> dict:
     G = PIPE / stage / "gates" / str(n)
     if (G / "gate.json").exists():
         return json.load(open(G / "gate.json"))
-    pol = export(ckpt, G / "export")
+    pol = export(ckpt, G / "export", slowdown=slowdown_arg(P))   # governed: judged as it ships
     env1 = {**os.environ, "OMP_NUM_THREADS": "1"}
     _run([PY, "scripts/deploy_audit.py", "--policy", str(pol), "--workers", "3", "--actuator-model", "xterra2026",
           "--out", str(G / "audit")], G / "audit.log", env1)
-    _run([PY, str(EVAL / "speed_probe.py"), str(pol), "--cmds", "4.0", "5.0", "5.5", "--payloads", "0", "10",
+    # flat-ground speed / joint use on the ungoverned twin (as in the earlier lineage's gates)
+    _run([PY, str(EVAL / "speed_probe.py"), str(nogov(pol)), "--cmds", "4.0", "5.0", "5.5", "--payloads", "0", "10",
           "--workers", "3", "--actuator-model", "xterra2026", "--out", str(G / "speedprobe.json")], G / "probe.log", env1)
     g = summarize_terrain(terrain([pol], G / "terrain.json", seeds, P["gates"]["select_seed0"], P))
     g.update({"stage": stage, "iter": n, "ckpt": str(ckpt), "seeds": seeds})
+    # A failed export or Terrain run yields 0 falls / 0 runs, which would read as the best gate: never use it.
+    g["valid"] = bool(pol.exists() and g["runs"] > 0)
+    g["curriculum_done"], g["progress"] = stage_progress(P, stage_spec(P, stage), curriculum_of(ckpt))
     try:
         a = json.load(open(G / "audit" / "audit.json"))
         g["audit_pass"] = sum(c["pass"] for c in a["checks"])
@@ -318,7 +398,7 @@ def gate(P: dict, stage: str, ckpt: Path, n: int, seeds: int) -> dict:
         g["turn_yaw_err"] = float(turn[0]) if turn else None
     except Exception as e:  # noqa: BLE001
         g["audit_error"] = str(e)
-    k = [s["name"] for s in P["stages"]].index(stage)
+    k = [s["name"] for s in P["stages"]].index(base_stage(stage))
     if k >= 5:   # latency: 40 ms total as actuator delay, and as 20 ms sensor + 20 ms actuator
         lat = summarize_terrain(terrain([pol], G / "lat40.json", max(8, seeds // 3), P["gates"]["select_seed0"], P,
                                         extra_env={"XT_ACT_DELAY_MS": "40"}, sweep=True))
@@ -331,10 +411,11 @@ def gate(P: dict, stage: str, ckpt: Path, n: int, seeds: int) -> dict:
 
 
 def select(P: dict, st: dict, stage: str, gates: list[dict]) -> dict:
-    """Top 3 gated checkpoints -> 96 seeds (200-295) -> fewest falls, then faster cruise."""
-    top = sorted(gates, key=gate_score)[:3]
+    """Top 3 gated checkpoints at the stage's furthest curriculum progress (``eligible``) -> 96 seeds (200-295)
+    -> fewest falls, then faster cruise."""
+    top = sorted(eligible(gates), key=gate_score)[:3]
     out = PIPE / stage / "selection"
-    pols = [export(Path(g["ckpt"]), out / f"exp_{g['iter']}") for g in top]
+    pols = [export(Path(g["ckpt"]), out / f"exp_{g['iter']}", slowdown=slowdown_arg(P)) for g in top]
     rows = terrain(pols, out / "terrain96.json", P["gates"]["select_seeds"], P["gates"]["select_seed0"], P)
     res = []
     for g, pol in zip(top, pols):
@@ -448,16 +529,7 @@ def run_stage(P: dict, st: dict, name: str, cap_override: float | None = None, i
         it = max(ck) if ck else 0
         # ---- curriculum / ADR state of the newest checkpoint -> exit criterion ----
         if ck:
-            xt = curriculum_of(ck[it])
-            ex = spec["exit"]
-            if ex.startswith("command_ranges_at_max"):
-                ok = ranges_at_max(cmd_ranges(xt), P, wheel_roll_limit())
-            elif ex.startswith("cap_at_max"):
-                ok = ranges_at_max(cmd_ranges(xt), P, float(P["command"]["speed_cap"]))
-            elif ex.startswith("adr_complete"):
-                ok = adr_complete(xt.get("_xt_speed_adr"))
-            else:
-                ok = True
+            ok, _ = stage_progress(P, spec, curriculum_of(ck[it]))
             if not hist or hist[-1][0] != it:
                 hist.append((it, ok))
             s["curriculum_done"] = ok
@@ -478,11 +550,16 @@ def run_stage(P: dict, st: dict, name: str, cap_override: float | None = None, i
             g = gate_thread._res.pop("g")   # type: ignore[attr-defined]
             gates.append(g)
             s["gates"] = gates
-            imp = improved(g, best_gate)
-            best_gate = g if imp else best_gate
-            flat = 0 if imp else flat + (1 if s.get("curriculum_done") else 0)
-            log(st, f"[{tag}] gate {g['iter']}: falls {g['falls']}/{g['runs']} cruise {g['cruise_v']:.2f} "
-                    f"audit {g.get('audit_pass', '?')}/{g.get('audit_total', '?')} -> {'IMPROVED' if imp else 'no gain'} (flat {flat})")
+            if not g.get("valid", True):
+                log(st, f"[{tag}] gate {g['iter']}: INVALID (no exported policy or no Terrain runs; see "
+                        f"{PIPE / tag / 'gates' / str(g['iter'])}); excluded from improvement and selection")
+            else:
+                imp = improved(g, best_gate)
+                best_gate = g if imp else best_gate
+                flat = 0 if imp else flat + (1 if s.get("curriculum_done") else 0)
+                log(st, f"[{tag}] gate {g['iter']}: falls {g['falls']}/{g['runs']} cruise {g['cruise_v']:.2f} "
+                        f"audit {g.get('audit_pass', '?')}/{g.get('audit_total', '?')} -> "
+                        f"{'IMPROVED' if imp else 'no gain'} (flat {flat})")
         # ---- hard failure (tensorboard read every 5 min) ----
         polls += 1
         why = hard_failure(tb_series(dirs, "Loss/value"), tb_series(dirs, "Policy/mean_std"),
@@ -646,7 +723,8 @@ def final(P: dict, st: dict) -> None:
     if st["stages"].get("S6", {}).get("accepted_tag"):
         cands["S6"] = Path(st["stages"]["S6"]["selected"])
     out = PIPE / "final"
-    pols = {k: export(v, out / f"exp_{k}", st["stages"][k].get("cap")) for k, v in cands.items()}
+    pols = {k: export(v, out / f"exp_{k}", st["stages"][k].get("cap"), slowdown=slowdown_arg(P))
+            for k, v in cands.items()}
     base = REPO / "baselines" / "best_s2"
     pols["best_s2_gov"] = base / "final.pt"
     pols["best_s2_nogov"] = base / "final_nogov.pt"
@@ -667,9 +745,10 @@ def final(P: dict, st: dict) -> None:
     src = out / f"exp_{pick}"
     sub = EXPORT_ROOT / "submission"
     sub.mkdir(parents=True, exist_ok=True)
-    for f in ("final.pt", "deploy.yaml"):
-        shutil.copy2(src / f, EXPORT_ROOT / f)
-        shutil.copy2(src / f, sub / f)
+    for f in ("final.pt", "final_nogov.pt", "deploy.yaml"):   # final_nogov.pt: the governor-free fallback
+        if (src / f).exists():
+            shutil.copy2(src / f, EXPORT_ROOT / f)
+            shutil.copy2(src / f, sub / f)
     shutil.copy2(cands[pick], sub / "final_weights.pt")
     tag = "S5" if pick == "S5" else st["stages"]["S6"]["accepted_tag"]
     for d in st["stages"][tag].get("run_dirs", [])[:1]:
@@ -695,7 +774,7 @@ def evaluate_final(P: dict, st: dict, pol: Path, fresh: dict) -> None:
               "--out", str(E / f"audit_{law}")], E / f"audit_{law}.log", env1)
     cap = float(st["stages"].get("S6", {}).get("cap") or st["stages"]["S1"].get("cap") or P["command"]["speed_cap"]) \
         if st["final"]["pick"] == "S6" else float(st["stages"]["S1"].get("cap") or P["command"]["speed_cap"])
-    _run([PY, str(EVAL / "speed_probe.py"), str(pol), "--cmds", "3.0", "4.0", "5.0", str(cap), "--payloads", "0", "10",
+    _run([PY, str(EVAL / "speed_probe.py"), str(nogov(pol)), "--cmds", "3.0", "4.0", "5.0", str(cap), "--payloads", "0", "10",
           "--workers", "6", "--actuator-model", "xterra2026", "--out", str(E / "speed_probe.json")], E / "speed_probe.log", env1)
     lat = {}
     for ms in (0, 20, 40, 60):
@@ -747,8 +826,12 @@ def write_reports(P: dict, st: dict, pol: Path, fresh: dict, lat: dict) -> None:
             f"(`train/run_pipeline.py`, `configs/pipeline.yaml`), trained from iteration 0, seed {P['seed']}.",
             "- Architecture: MLP 360 -> 512 -> 256 -> 128 -> 16 (ELU), `runners/policy.py`; 50 Hz; 6 x 60 history, "
             "term-major, oldest first.",
-            "- `final.pt`: TorchScript, command clamp to the trained range + lateral-acceleration envelope + actor. "
-            "Stateless, no governor.",
+            ("- `final.pt`: TorchScript, IMU slow-down governor (" + slowdown_arg(P) + " = v_safe, hold_s, release, "
+             "gyro threshold; export only, never in training) + command clamp to the trained range + "
+             "lateral-acceleration envelope + actor. Stateful (`reset_state(batch)`); `final_nogov.pt` = the same "
+             "without the governor." if slowdown_arg(P) else
+             "- `final.pt`: TorchScript, command clamp to the trained range + lateral-acceleration envelope + actor. "
+             "Stateless, no governor."),
             "- Leg motor model: official XTerra curve, braking = the curve flipped; wheels DC law (dhav1w_constants.py).",
             "- Stages and every per-stage decision: `logs/pipeline/pipeline.log`; evaluation: `logs/eval/EVALUATION.md`.",
             f"- Deployability audit: {npass}/{ntot} checks (training law), {npass_dc}/{ntot_dc} (DC default).",
@@ -758,6 +841,19 @@ def write_reports(P: dict, st: dict, pol: Path, fresh: dict, lat: dict) -> None:
 
 
 # --------------------------------------------------------------------------- #
+def preflight(P: dict) -> None:
+    """Refuse to start (before iteration 0) if a gate could only produce empty results: the Terrain.py tools resolve
+    the organisers' repo from XT_ULTIMATE_TEST (default ~/interiit/xterra_ultimate_test); without it every gate would
+    read 0 falls / 0 runs and selection would be meaningless. Also the best_s2 bar used by ``final``."""
+    ut = Path(os.environ.get("XT_ULTIMATE_TEST", str(Path.home() / "interiit" / "xterra_ultimate_test")))
+    need = {"organisers' Terrain.py (set XT_ULTIMATE_TEST)": ut / "scripts" / "Terrain.py",
+            "best_s2 governed bar": REPO / "baselines" / "best_s2" / "final.pt",
+            "best_s2 raw bar": REPO / "baselines" / "best_s2" / "final_nogov.pt"}
+    missing = [f"{k}: {v}" for k, v in need.items() if not v.exists()]
+    if missing:
+        raise SystemExit("[preflight] missing, not starting:\n  " + "\n  ".join(missing))
+
+
 def cmd_plan(P: dict) -> None:
     st = {"stages": {s["name"]: {"selected": f"<{s['name']} selected>", "cap": P["command"]["speed_cap"]}
                      for s in P["stages"]}}
@@ -793,6 +889,7 @@ def main() -> int:
         g = gate(P, a.args[0], Path(a.args[1]), int(Path(a.args[1]).stem.split("_")[1]), P["gates"]["stage_seeds"])
         print(json.dumps(g, indent=1))
         return 0
+    preflight(P)
     if a.cmd == "final":
         final(P, st)
         return 0

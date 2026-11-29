@@ -61,10 +61,9 @@ class TestStagesUseTheConstants(unittest.TestCase):
             self.assertEqual(robot.articulation.soft_joint_pos_limit_factor, C.SOFT_JOINT_POS_LIMIT_FACTOR)
             self.assertAlmostEqual(cfg.rewards["base_height"].params["target_height"], C.STANCE_HEIGHT)
             self.assertAlmostEqual(cfg.rewards["soft_torque_limit"].params["law"] == "plant", True)
-            if s == "S0":   # learns to stand and roll first: no fall penalty
-                self.assertNotIn("fall_penalty", cfg.rewards)
-            else:           # exactly -250 reward units per fall from S1 on
-                self.assertAlmostEqual(cfg.rewards["fall_penalty"].weight * cfg.sim.mujoco.timestep * cfg.decimation, -250.0)
+            # no explicit fall / termination penalty in any stage (as in the best_s2 lineage)
+            self.assertNotIn("fall_penalty", cfg.rewards, s)
+            self.assertNotIn("termination_penalty", cfg.rewards, s)
 
     def test_action_scales_and_wheel_clip(self):
         for s, cfg in self.cfgs.items():

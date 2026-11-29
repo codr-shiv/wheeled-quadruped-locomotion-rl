@@ -15,12 +15,9 @@ total_iterations: 35000
 save_interval: 100
 
 reward:
-  # User decision 2026-11-29: an explicit price on a fall (70 deg tilt or trunk contact), in reward units per event,
-  # from fall_penalty_from on. S0 trains without it: the robot first learns to stand and roll while falls are frequent
-  # (a large rare penalty would dominate the reward and the critic then); from S1, when the legs start to stroke above
-  # the wheel limit and risk starts to pay, every fall costs 250.
-  fall_penalty: 250.0
-  fall_penalty_from: S1
+  # No explicit fall / termination penalty in any stage (user decision 2026-11-29, as in the constrained_test lineage
+  # that produced best_s2): a fall or self-collision costs only the lost future reward. The earlier fixed termination
+  # penalty (v4, -60) degraded yaw / power without reducing falls; rare large rewards also inflate the value loss.
   # Centre-of-gravity bound (the novelty; README "Novelty"): COM ground projection vs the 4-wheel axle rectangle.
   cg: {r_circle: 0.07, out_scale: 0.05, w_circle: -1.0, w_rate: -1.0, w_outside: -10.0}
   # Stage S6 only ("fix 10" of the earlier run): wide forward-tracking kernel above the wheel limit.
@@ -47,6 +44,13 @@ friction:
 
 corner_lane: 0.3        # S2+: 30 % of payload draws = 8-12 kg at a +-7 / +-7 cm corner, 10-16 cm up
 anchor_beta: 0.1        # S2+: KL-to-reference anchor to the previous stage's selected checkpoint
+
+# IMU slow-down governor, EXPORT ONLY (scripts/export_deploy.py --slowdown; never in the training loop: run G showed an
+# in-loop governor drops top speed 5.23 -> 3.34). best_s2's deployed setting: when |roll rate| or |pitch rate| of the
+# newest gyro frame > gyro_thr rad/s, cap vx at v_safe for hold_s after the last trigger, then release at release_mps2.
+# Evidence: v6 2000 at 5 m/s, obstacle falls 10/20 -> 0/20; hold 1.0 -> 0.6 s: falls 7 -> 2 of 72 (TRAINING_GUIDE 4.6,
+# 4.7). Gates, selection and final judge the governed export (what ships); final_nogov.pt is kept as the fallback.
+governor: {enabled: true, v_safe: 3.0, hold_s: 0.6, release_mps2: 1.5, gyro_thr: 1.5}
 
 adr:                    # Akkaya et al. 2019, Algorithm 1, relative scoring vs reference robots on the same level
   p_b: 0.5

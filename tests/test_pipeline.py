@@ -1,4 +1,4 @@
-"""Pure parts of the end-to-end pipeline: orchestrator rules, latency split, fall penalty, forces schedule, config.
+"""Pure parts of the end-to-end pipeline: orchestrator rules, latency split, wide kernel, forces schedule, config.
 Run: python -m unittest tests/test_pipeline.py"""
 
 import sys
@@ -16,6 +16,16 @@ from xterra_loco.mjlab.tasks.velocity.mdp import deploy_terms as dt  # noqa: E40
 
 
 class TestConfig(unittest.TestCase):
+    def test_governor_is_best_s2_setting_export_only(self):
+        P = rp.load_cfg()
+        self.assertEqual(rp.slowdown_arg(P), "3.0,0.6,1.5,1.5")   # best_s2's deployed governor
+        self.assertEqual(rp.slowdown_arg({"governor": {"enabled": False}}), "")
+        self.assertEqual(rp.slowdown_arg({}), "")
+        from xterra_loco.mjlab.tasks.velocity.config.dhav1w.e2e_env_cfg import e2e_env_cfg
+        for s in ("S0", "S5"):   # never in the training loop (run G)
+            cfg = e2e_env_cfg(s)
+            self.assertFalse(any("governed" in str(getattr(t, "func", "")) for t in cfg.observations["actor"].terms.values()))
+
     def test_budget_and_stage_chain(self):
         P = rp.load_cfg()
         self.assertEqual(sum(int(s["iterations"]) for s in P["stages"]), P["total_iterations"])
@@ -27,10 +37,7 @@ class TestConfig(unittest.TestCase):
                 self.assertLess(names.index(s["warm"]), names.index(s["name"]))
         self.assertFalse(stage(P, "S0")["anchor"] or stage(P, "S1")["anchor"])
         self.assertTrue(all(stage(P, n)["anchor"] for n in names[2:]))
-        self.assertEqual(P["reward"]["fall_penalty"], 250.0)
-        self.assertEqual(P["reward"]["fall_penalty_from"], "S1")
-        from xterra_loco.mjlab.tasks.velocity.config.dhav1w.e2e_env_cfg import fall_penalty_for
-        self.assertEqual([fall_penalty_for(P, s) for s in names], [0.0] + [250.0] * 6)
+        self.assertNotIn("fall_penalty", P["reward"])
         self.assertEqual(P["latency"]["dim"]["lim_hi"], 40.0)
         self.assertLessEqual(P["gates"]["workers"], 14)
 
@@ -55,6 +62,28 @@ class TestOrchestratorRules(unittest.TestCase):
         lo, hi = rp.wilson(3, 288)
         self.assertAlmostEqual(lo, 0.0036, places=3)
         self.assertAlmostEqual(hi, 0.0302, places=3)
+
+    def test_selection_only_at_furthest_curriculum(self):
+        P = rp.load_cfg()
+        S0, S1, S3, S2 = (rp.stage_spec(P, n) for n in ("S0", "S1", "S3", "S2"))
+        full = {"lin_vel_x": [-1.5, 3.44], "lin_vel_y": [-1, 1], "ang_vel_z": [-1.5, 1.5]}
+        half = {"lin_vel_x": [-1.5, 2.0], "lin_vel_y": [-1, 1], "ang_vel_z": [-1.5, 1.5]}
+        self.assertEqual(rp.stage_progress(P, S0, {"_xt_speed_deploy_curr": {"ranges": full}}), (True, 1.0))
+        ok, p = rp.stage_progress(P, S0, {"_xt_speed_deploy_curr": {"ranges": half}})
+        self.assertFalse(ok); self.assertAlmostEqual(p, 2.0 / 3.44)
+        s1 = {"_xt_speed_deploy_curr": {"ranges": {**full, "lin_vel_x": [-1.5, 5.0]}}}
+        self.assertAlmostEqual(rp.stage_progress(P, S1, s1)[1], 5.0 / 5.5)
+        adr_half = {"dims": {"kp": {"nominal": 1.0, "lim_lo": 0.75, "lim_hi": 1.25, "lo": 0.875, "hi": 1.25},
+                             "noise": {"nominal": 1.0, "lim_lo": 1.0, "lim_hi": 1.5, "lo": 1.0, "hi": 1.25},
+                             "frozen": {"fixed": True, "nominal": 0, "lim_lo": 0, "lim_hi": 1, "lo": 0, "hi": 0}}}
+        self.assertAlmostEqual(rp.adr_progress(adr_half), (0.5 + 1.0 + 0.5) / 3)
+        self.assertEqual(rp.stage_progress(P, S2, {}), (True, 1.0))   # no curriculum: always complete
+        self.assertFalse(rp.stage_progress(P, S3, {"_xt_speed_adr": adr_half})[0])
+        gates = [{"iter": 500, "falls": 0, "progress": 0.6}, {"iter": 1000, "falls": 3, "progress": 1.0},
+                 {"iter": 1500, "falls": 5, "progress": 1.0}]
+        self.assertEqual([g["iter"] for g in rp.eligible(gates)], [1000, 1500])   # the 0-fall early gate is out
+        self.assertEqual(rp.base_stage("S6_5.75"), "S6")
+        self.assertEqual(rp.stage_spec(P, "S6_6.0")["name"], "S6")
 
     def test_improved_falls_first(self):
         self.assertTrue(rp.improved({"falls": 2, "cruise_v": 3.0}, {"falls": 3, "cruise_v": 4.0}))
@@ -125,19 +154,7 @@ class TestLatencySplit(unittest.TestCase):
         self.assertEqual(lag.tolist(), [4, 8])
 
 
-class TestFallPenaltyAndWideKernel(unittest.TestCase):
-    def test_fall_event_only_falls(self):
-        class TM:
-            active_terms = ["time_out", "fell_over", "base_contact", "self_collision"]
-
-            def get_term(self, n):
-                return {"time_out": torch.tensor([1, 0, 0, 0]), "fell_over": torch.tensor([0, 1, 0, 0]),
-                        "base_contact": torch.tensor([0, 0, 1, 0]),
-                        "self_collision": torch.tensor([0, 0, 0, 1])}[n].bool()
-
-        env = type("E", (), {"termination_manager": TM(), "num_envs": 4, "device": "cpu"})()
-        self.assertEqual(dt.fall_event(env).tolist(), [0.0, 1.0, 1.0, 0.0])
-
+class TestWideKernel(unittest.TestCase):
     def test_wide_kernel_gated(self):
         v = dt.wide_x_kernel_value(torch.tensor([3.0, 4.0, 5.5]), torch.tensor([3.0, 5.5, 5.5]), 2.0, 3.44)
         self.assertEqual(float(v[0]), 0.0)

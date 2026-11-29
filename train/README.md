@@ -22,7 +22,8 @@ documented paths):
    From S2 on, a KL-to-reference anchor (beta 0.1) to that checkpoint makes drift away from tested behaviour cost
    something; this stopped the checkpoint-to-checkpoint swings of the earlier run.
 2. Every 500 iterations, a gate runs on CPU (<= 12 workers) while the GPU trains:
-   - export (clamp only);
+   - export as it ships: IMU slow-down governor + clamp (`governor` in the config; export only, never in training),
+     plus `final_nogov.pt` for the speed probe;
    - deployability audit (~300 checks);
    - speed probe at 0 / 10 kg;
    - headless Terrain.py, gamma 1: 10 kg corner payload, ~10 cm obstacles, 250 N shoves, per-wheel friction;
@@ -47,6 +48,14 @@ documented paths):
 
 S0 has a pilot check at iteration 1000: if the command ranges are not widening or the episode length is not rising,
 the pipeline pauses for diagnosis instead of burning compute.
+
+## On an HPC cluster (SLURM)
+
+`train/slurm_pipeline.sh` replaces `launch.sh` (no systemd on HPC). Each job queues its own successor and resumes
+from `logs/pipeline/state.json`, so wall-time limits don't matter; the chain ends at `final` or when the pipeline
+pauses or fails. The organisers' `xterra_ultimate_test` folder is needed by the gates (never modify it):
+
+    cd <repo> && XT_ULTIMATE_TEST=/abs/path/xterra_ultimate_test sbatch train/slurm_pipeline.sh
 
 ## Operating rules
 

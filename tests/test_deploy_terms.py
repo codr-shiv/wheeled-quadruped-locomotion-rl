@@ -458,8 +458,45 @@ if __name__ == "__main__":
     unittest.main()
 
 
-class TestSpeed3(unittest.TestCase):
-    """Section 11.11: the turn-in-place lane (the exported governor was removed on 2026-11-29)."""
+class TestSpeed3AndGovernor(unittest.TestCase):
+    """Section 11.11: exported IMU slow-down governor and the turn-in-place lane."""
+
+    def _gov(self):
+        import sys
+        from pathlib import Path
+        sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
+        from export_deploy import GovernedPolicy
+
+        class Echo(torch.nn.Module):
+            def forward(self, x):
+                return x[:, :18]
+        return torch.jit.script(GovernedPolicy(Echo(), 3.0, 1.0, 1.5, 1.5, 0.02, 0.25))
+
+    def test_governor_trigger_hold_release_and_history(self):
+        g = self._gov()
+        calm = torch.zeros(1, 360); calm[0, 0:18:3] = 5.0
+        self.assertTrue(torch.equal(g(calm), calm[:, :18]))          # idle: unchanged
+        hit = calm.clone(); hit[0, 18 + 16] = 2.0 * 0.25            # newest pitch rate 2 rad/s
+        out = g(hit)[0]
+        self.assertAlmostEqual(float(out[15]), 3.0, places=5)        # newest frame capped
+        self.assertAlmostEqual(float(out[12]), 5.0, places=5)        # older frame: applied 5.0 then
+        for _ in range(49):
+            out = g(calm)[0]
+        self.assertAlmostEqual(float(out[15]), 3.0, places=5)        # still holding at 0.98 s
+        for _ in range(11):
+            out = g(calm)[0]
+        self.assertGreater(float(out[15]), 3.0); self.assertLess(float(out[15]), 3.4)  # releasing at 1.5 m/s^2
+        self.assertTrue(torch.all(out[0:18:3][:-1] <= out[0:18:3][1:] + 1e-6))      # history = applied ramp
+        slow = calm.clone(); slow[0, 0:18:3] = -1.0; slow[0, 18 + 15] = 1.0
+        self.assertAlmostEqual(float(g(slow)[0, 15]), -1.0, places=5)   # reverse never capped
+
+    def test_governor_batch_resize(self):
+        g = self._gov()
+        x = torch.zeros(4, 360); x[:, 0:18:3] = 5.0; x[1, 18 + 15] = 0.5
+        out = g(x)
+        self.assertAlmostEqual(float(out[1, 15]), 3.0, places=5)
+        self.assertAlmostEqual(float(out[0, 15]), 5.0, places=5)
+        self.assertEqual(tuple(g(torch.zeros(1, 360)).shape), (1, 18))
 
     def test_speed3_cfg(self):
         from xterra_loco.mjlab.tasks.velocity.config.dhav1w.deploy_env_cfg import dhav1w_deploy_speed3_env_cfg
@@ -564,6 +601,31 @@ class TestRunC2StyleMask(unittest.TestCase):
 
 class TestRunGGovernorInLoop(unittest.TestCase):
     """Section 11.17 run G: the training-side governor equals the exported GovernedPolicy tick for tick."""
+
+    def test_governor_step_matches_export(self):
+        import sys
+        from pathlib import Path
+        sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
+        from export_deploy import GovernedPolicy
+
+        class Echo(torch.nn.Module):
+            def forward(self, x):
+                return x[:, :18]
+        vs, hs, rt, th, dtt = 3.0, 0.6, 1.5, 1.5, 0.02
+        g = torch.jit.script(GovernedPolicy(Echo(), vs, hs, rt, th, dtt, 0.25))
+        gen = torch.Generator().manual_seed(3)
+        B, T = 6, 400
+        gyro = (torch.rand(T, B, 2, generator=gen) * 2 - 1) * 1.0
+        gyro[torch.rand(T, B, generator=gen) < 0.03] *= 3.0          # sparse jolts above 1.5 rad/s
+        since = torch.full((B,), 1e6); cap = torch.full((B,), 1e6)
+        for t in range(T):
+            obs = torch.zeros(B, 360); obs[:, 0:18:3] = 5.5
+            obs[:, 18 + 15:18 + 17] = gyro[t] * 0.25                # newest roll/pitch frame, scaled
+            exp = g(obs)[:, 15]
+            haz = (gyro[t].abs() > th).any(dim=1)
+            since, cap = dt.governor_step(since, cap, haz, dtt, vs, hs, rt)
+            got = torch.minimum(torch.full((B,), 5.5), cap)
+            self.assertTrue(torch.allclose(got, exp, atol=1e-4), f"tick {t}: {got} vs {exp}")
 
     def test_run_g_cfg(self):
         from xterra_loco.mjlab.tasks.velocity.config.dhav1w import deploy_env_cfg as dc
