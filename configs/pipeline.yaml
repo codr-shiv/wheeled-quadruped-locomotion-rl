@@ -37,6 +37,11 @@ command:
   # top-band error over 3 windows, demote > 0.30, never below the wheel limit). From S2 on, the cap is frozen at the
   # value S1 reached (XT_E2E_CAP, set by the orchestrator).
   speed_cap: 5.5
+  # From S1 on, vy and yaw are held at their full ranges (vy +-max_y, yaw +-max_yaw), as best_s2's lineage did from
+  # run A on; only forward speed keeps a curriculum. In S0 the legged_gym rule did not widen yaw past +-1.0 (yaw
+  # tracking ~0.58 of its weight on obstacle terrain vs the 0.8 bar), so it would never have trained 1.0-1.5 rad/s.
+  fixed_axes_from: S1
+  fixed_axes: [lin_vel_y, ang_vel_z]
   band: {promote_err: 0.20, demote_err: 0.30, min_windows: 3, fine_step: 0.25, min_steps: 500}
   # S6 cap steps, each only after a passing gate.
   s6_caps: [5.75, 6.0]
@@ -83,8 +88,11 @@ latency:                # S5: total sensor-to-actuation latency per robot per ep
 
 stages:
   # iterations: the stage's cap; min: never ends earlier; exit: what ends it early (train/run_pipeline.py)
+  # S0 ends early when forward (3.44) and sideways (1.0) ranges are at target for 1000 iterations, never before
+  # `min`. Yaw is NOT part of S0's exit: the legged_gym rule does not widen it on this terrain, and from S1 on it is
+  # held at +-1.5 (command.fixed_axes), so waiting for it would only run S0 to its cap (decision 2026-11-29).
   - {name: S0, task: xTerra-Mjlab-Velocity-Dhav1w-E2E-S0, iterations: 9000, min: 6000, warm: null, anchor: false,
-     exit: command_ranges_at_max_1000}
+     exit: command_ranges_at_max_1000, exit_axes: [lin_vel_x, lin_vel_y]}
   - {name: S1, task: xTerra-Mjlab-Velocity-Dhav1w-E2E-S1, iterations: 8000, min: 5000, warm: S0, anchor: false,
      exit: cap_at_max_1500}
   - {name: S2, task: xTerra-Mjlab-Velocity-Dhav1w-E2E-S2, iterations: 3000, min: 1500, warm: S1, anchor: true,

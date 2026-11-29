@@ -384,6 +384,7 @@ def command_levels_tracking(
     x_band_demote_err: float | None = None,
     x_band_min_windows: int = 1,
     x_band_floor: float | None = None,
+    fixed_axes: tuple[str, ...] = (),
 ) -> dict[str, torch.Tensor]:
     """legged_gym command curriculum (``update_command_curriculum``).
 
@@ -417,6 +418,13 @@ def command_levels_tracking(
                 setattr(cfg.ranges, a, tuple(v))
             st["last_step"] = -1  # step counter restarts at 0 after a resume
         env._xt_deploy_ranges_src = st
+    # Axes held at their maxima (E2E S1+: vy +-1, yaw +-1.5 as in best_s2's lineage from run A on). Applied after any
+    # restored state too, so a carried-over curriculum that never widened yaw cannot keep it narrow.
+    for a in fixed_axes:
+        if tuple(getattr(cfg.ranges, a)) != tuple(maxima[a]):
+            setattr(cfg.ranges, a, tuple(maxima[a]))
+            if "ranges" in st:
+                st["ranges"][a] = list(maxima[a])
     if pool_band and x_band_from is not None and len(env_ids) > 0 and hasattr(term, "metrics"):
         met = term.metrics
         pool = st.setdefault("band_pool", [0.0, 0.0, 0.0])

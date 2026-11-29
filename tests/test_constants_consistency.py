@@ -66,6 +66,16 @@ class TestStagesUseTheConstants(unittest.TestCase):
             else:           # exactly -250 reward units per fall from S1 on
                 self.assertAlmostEqual(cfg.rewards["fall_penalty"].weight * cfg.sim.mujoco.timestep * cfg.decimation, -250.0)
 
+    def test_vy_yaw_full_from_s1(self):
+        for s, cfg in self.cfgs.items():
+            cl = cfg.curriculum["command_levels"]
+            r = cfg.commands["twist"].ranges
+            if s == "S0":
+                self.assertEqual(tuple(cl.params.get("fixed_axes", ())), ())
+            else:
+                self.assertEqual(tuple(cl.params["fixed_axes"]), ("lin_vel_y", "ang_vel_z"))
+                self.assertEqual((tuple(r.lin_vel_y), tuple(r.ang_vel_z)), ((-1.0, 1.0), (-1.5, 1.5)))
+
     def test_action_scales_and_wheel_clip(self):
         for s, cfg in self.cfgs.items():
             for name, term in cfg.actions.items():

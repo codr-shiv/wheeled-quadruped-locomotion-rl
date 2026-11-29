@@ -62,6 +62,10 @@ only. About 35,000 iterations in seven stages; every stage warm-starts from the 
 | S5 latency | ADR: total sensor-to-actuation latency 20 -> 40 ms (sensor ticks + leg and wheel actuator lag) | 5000 / 2000 |
 | S6 speed polish | wide forward-tracking kernel, cap 5.75 / 6.0, kept only if it passes the gates | 3500 / 1000 |
 
+S0 ends early once forward (3.44) and sideways (1.0) command ranges have held their targets for 1000 iterations, never
+before 6000; from S1 on, vy and yaw are held at +-1 / +-1.5. Every stage (re)start records the exact config, git commit
+and a code snapshot in `logs/pipeline/<stage>/provenance/`, so `train/run_pipeline.py run` reproduces the run.
+
 Gates every 500 iterations (export, deployability audit, speed probe, headless Terrain.py on the official curve) run on
 CPU while the GPU trains; each stage's checkpoint is chosen on 96 Terrain.py seeds; the final choice is made on fresh
 seeds 300-395 and 400-495 against `baselines/best_s2`. Details: [train/README.md](train/README.md).

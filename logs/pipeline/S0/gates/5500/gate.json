@@ -1,0 +1,72 @@
+{
+ "falls": 20,
+ "runs": 72,
+ "falls_ci": [
+  0.18760146005322942,
+  0.3904665131962801
+ ],
+ "cruise_v": 3.2047631818479805,
+ "per_scen": {
+  "cruise55": {
+   "n": 24,
+   "falls": 6,
+   "v_mean": 3.2047631818479805,
+   "trips_per_min": 0.9906131895643403,
+   "rec_med": 1.3320000000000007,
+   "unrecovered": 7,
+   "h_min": 0.1822556058600786
+  },
+  "steer4": {
+   "n": 24,
+   "falls": 10,
+   "v_mean": 3.3189443451912672,
+   "trips_per_min": 0.4905054495155441,
+   "rec_med": 1.4959999999999996,
+   "unrecovered": 7,
+   "h_min": 0.16697087876181052
+  },
+  "stopgo": {
+   "n": 24,
+   "falls": 4,
+   "v_mean": 2.4565939198863687,
+   "trips_per_min": 0.7523078148555717,
+   "rec_med": 1.6599999999999966,
+   "unrecovered": 4,
+   "h_min": 0.18667273078886915
+  }
+ },
+ "stage": "S0",
+ "iter": 5500,
+ "ckpt": "/home/team8914/interiit/xterra_high_speed_challenge/logs/him_rsl_rl/mjlab/e2e/dhav1w/2026-11-29_15-08-02_e2e_S0_r4/model_5500.pt",
+ "seeds": 24,
+ "audit_pass": 284,
+ "audit_total": 307,
+ "audit_failed": [
+  "fwd_5mps|reaches the commanded speed (justifies leg use)",
+  "lat_+0.5mps|smooth joints (acceleration): violation fraction",
+  "lat_+0.5mps|smooth targets (rate): violation fraction",
+  "lat_+0.5mps|tracks vy",
+  "lat_+1mps|joint speed <= 75% no-load: violation fraction",
+  "lat_+1mps|no large contact forces: violation fraction",
+  "lat_+1mps|smooth joints (acceleration): violation fraction",
+  "lat_+1mps|smooth targets (rate): violation fraction",
+  "lat_-0.5mps|smooth joints (acceleration): violation fraction",
+  "lat_-0.5mps|smooth targets (rate): violation fraction",
+  "lat_-0.5mps|tracks vy",
+  "onset_step_2mps|no wheel lift at command step (accel)",
+  "top_speed_0kg|top speed >= 5 m/s",
+  "turn_3mps_0.8|hips near 0",
+  "turn_3mps_0.8|legs quiet when wheels suffice (wheel lift)",
+  "turn_3mps_0.8|no drift on idle axis vy",
+  "turn_3mps_0.8|smooth joints (acceleration): violation fraction",
+  "turn_3mps_0.8|smooth targets (rate): violation fraction",
+  "turn_3mps_0.8|tracks wz",
+  "yaw_+1_mu0.4|smooth targets (rate): violation fraction",
+  "yaw_+1_mu1.6|smooth targets (rate): violation fraction",
+  "yaw_+1_mu1|smooth targets (rate): violation fraction",
+  "yaw_-1_mu1.6|smooth targets (rate): violation fraction"
+ ],
+ "audit_self_contact": 0,
+ "audit_falls": 0,
+ "turn_yaw_err": 0.286
+}
