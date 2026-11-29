@@ -364,10 +364,11 @@ def gate(P: dict, stage: str, ckpt: Path, n: int, seeds: int) -> dict:
         return json.load(open(G / "gate.json"))
     pol = export(ckpt, G / "export")
     env1 = {**os.environ, "OMP_NUM_THREADS": "1"}
-    _run([PY, "scripts/deploy_audit.py", "--policy", str(pol), "--workers", "3", "--actuator-model", "xterra2026",
+    gw = str(P["gates"].get("gate_eval_workers", 3))   # audit / speed-probe workers inside a gate
+    _run([PY, "scripts/deploy_audit.py", "--policy", str(pol), "--workers", gw, "--actuator-model", "xterra2026",
           "--out", str(G / "audit")], G / "audit.log", env1)
     _run([PY, str(EVAL / "speed_probe.py"), str(pol), "--cmds", "4.0", "5.0", "5.5", "--payloads", "0", "10",
-          "--workers", "3", "--actuator-model", "xterra2026", "--out", str(G / "speedprobe.json")], G / "probe.log", env1)
+          "--workers", gw, "--actuator-model", "xterra2026", "--out", str(G / "speedprobe.json")], G / "probe.log", env1)
     g = summarize_terrain(terrain([pol], G / "terrain.json", seeds, P["gates"]["select_seed0"], P))
     g.update({"stage": stage, "iter": n, "ckpt": str(ckpt), "seeds": seeds})
     try:

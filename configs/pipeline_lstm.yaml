@@ -119,7 +119,12 @@ stages:
 
 gates:
   every: 500                    # export + audit + speed probe + Terrain.py screen, on CPU while training runs
-  workers: 12                   # <= 14 simulation workers in total (PC froze at 50)
+  # L40S server (2 x L40S, 96 threads, 251 GB RAM): 32 Terrain.py workers for gates / selection, 16 for the final
+  # audit and speed probe. On the 32-thread dev PC keep 12 / 6 (50 workers froze it). If a SECOND run shares this
+  # server, halve both so the two together stay under ~64.
+  workers: 32
+  eval_workers: 16
+  gate_eval_workers: 8          # audit / speed probe inside each gate (dev PC: 3)
   screen_seeds: 24              # seeds 200.. ; 48 at stage-end gates
   stage_seeds: 48
   select_seeds: 96              # stage-end selection among the top 3 screened checkpoints (seeds 200-295)

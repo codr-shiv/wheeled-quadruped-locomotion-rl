@@ -73,7 +73,7 @@ python scripts/mjlab/train.py --task xTerra-Mjlab-Velocity-Dhav1w-E2E-S0 --num_e
   --experiment_name mjlab/dhav1w/e2e_lstm_timing --run_name timing --logger tensorboard --headless --seed 42 \
   | grep "Iteration time"
 ```
-The total is about `35000 × <iteration time>` of training, plus ~6 h of gates. The RTX 4090 MLP took ~2.0 s per iteration; expect the LSTM at ~1.3–2× that. If the machine has fewer than 16 cores, set `gates.workers` in `configs/pipeline_lstm.yaml` to (cores − 4) before launching.
+The total is about `35000 × <iteration time>` of training, plus ~6 h of gates. The RTX 4090 MLP took ~2.0 s per iteration; expect the LSTM at ~1.3–2× that. `configs/pipeline_lstm.yaml` is set for the 96-thread L40S server: `gates.workers: 32`, `eval_workers: 16`, `gate_eval_workers: 8`. On a smaller machine, lower them so the total stays ≤ cores − 4 (the 32-thread dev PC uses 12 / 6 / 3). If two runs share the server, halve them.
 
 Delete the timing run afterwards if you like: `logs/him_rsl_rl/mjlab/e2e_lstm/` (or wherever `timing` landed).
 
