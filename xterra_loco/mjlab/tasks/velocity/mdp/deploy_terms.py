@@ -1151,3 +1151,80 @@ def loop_latency_log(env, env_ids) -> dict[str, torch.Tensor]:
     ms = lag.float() * SUBSTEP_MS + ob.float() * OBS_TICK_MS
     return {"total_ms_mean": ms.mean(), "total_ms_max": ms.max(), "share_ge_30ms": (ms >= 30.0).float().mean(),
             "obs_delay_share": (ob > 0).float().mean()}
+
+
+# --------------------------------------------------------------------------- #
+# LSTM experiment (docs/LSTM_HEADING_HOLD.md): in-policy heading hold.
+# --------------------------------------------------------------------------- #
+def wrap_angle(a: torch.Tensor) -> torch.Tensor:
+    return torch.atan2(torch.sin(a), torch.cos(a))
+
+
+def yaw_from_quat(q: torch.Tensor) -> torch.Tensor:
+    """Yaw of (w, x, y, z) quaternions."""
+    w, x, y, z = q.unbind(-1)
+    return torch.atan2(2.0 * (w * z + x * y), 1.0 - 2.0 * (y * y + z * z))
+
+
+def heading_hold_value(yaw, yaw_ref, hold, sigma: float) -> torch.Tensor:
+    """exp(-e^2 / sigma^2) while holding (yaw command ~0), e = wrap(yaw - yaw_ref); 0 otherwise."""
+    e = wrap_angle(yaw - yaw_ref)
+    return torch.exp(-torch.square(e) / sigma ** 2) * hold.float()
+
+
+class heading_hold:
+    """Reward for keeping the heading the robot had when the yaw command went to zero.
+
+    The reference yaw is latched when a hold starts: the yaw command drops below ``wz_eps``, or an episode starts with a
+    zero yaw command. It is released while a yaw command is given. The TRUE yaw is privileged: it is used only here, in
+    the reward, never as an observation. The policy must estimate its heading drift from the gyro, which an LSTM with a
+    persistent hidden state can integrate. ``env._xt_heading_err`` (rad) is exposed for logging and evaluation."""
+
+    def __init__(self, cfg, env: "ManagerBasedRlEnv"):
+        n = env.num_envs
+        self._ref = torch.zeros(n, device=env.device)
+        self._holding = torch.zeros(n, dtype=torch.bool, device=env.device)
+
+    def __call__(self, env, command_name: str, sigma: float = 0.1, wz_eps: float = 0.05,
+                 asset_cfg: SceneEntityCfg = _ROBOT) -> torch.Tensor:
+        asset = env.scene[asset_cfg.name]
+        yaw = yaw_from_quat(asset.data.root_link_quat_w)
+        wz = env.command_manager.get_command(command_name)[:, 2]
+        hold = wz.abs() < wz_eps
+        fresh = env.episode_length_buf <= 1
+        start = hold & (~self._holding | fresh)
+        self._ref = torch.where(start, yaw, self._ref)
+        self._holding = hold
+        env._xt_heading_err = torch.where(hold, wrap_angle(yaw - self._ref), torch.zeros_like(yaw))
+        return heading_hold_value(yaw, self._ref, hold, sigma)
+
+
+def heading_err_log(env, env_ids) -> dict[str, torch.Tensor]:
+    """Curriculum-slot LOGGER: mean |heading error| (deg) over robots currently holding heading."""
+    e = getattr(env, "_xt_heading_err", None)
+    if e is None:
+        return {}
+    on = e != 0
+    return {"abs_err_deg": (e.abs()[on].mean() if on.any() else torch.tensor(0.0, device=e.device)) * 57.29578}
+
+
+def gyro_bias_reset(env, env_ids, bias_max: float = 0.003):
+    """Reset event: a constant per-episode bias U(-b, b) rad/s on each gyro axis of the ACTOR's angular-velocity input
+    (IMU drift the integrated heading estimate must cope with). The critic sees the true value."""
+    t = getattr(env, "_xt_gyro_bias", None)
+    if t is None or t.shape[0] != env.num_envs:
+        t = torch.zeros(env.num_envs, 3, device=env.device)
+        env._xt_gyro_bias = t
+    if env_ids is None:
+        env_ids = torch.arange(env.num_envs, device=env.device)
+    t[env_ids] = (torch.rand(len(env_ids), 3, device=env.device) * 2 - 1) * bias_max
+
+
+def gyro_biased(func):
+    """Wrap the actor's base_ang_vel term: + env._xt_gyro_bias (rad/s, before the term's scale)."""
+    def wrapped(env, **kw):
+        out = func(env, **kw)
+        b = getattr(env, "_xt_gyro_bias", None)
+        return out if b is None else out + b
+    wrapped.__name__ = f"gyro_biased_{getattr(func, '__name__', 'term')}"
+    return wrapped

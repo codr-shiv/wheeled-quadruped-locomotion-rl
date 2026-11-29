@@ -197,3 +197,37 @@ class Dhav1wSymmetryRunner(Dhav1wVelocityRunner):
         train_cfg = dict(train_cfg)
         train_cfg["algorithm"] = {**train_cfg["algorithm"], "symmetry_cfg": dict(_SYMMETRY_CFG)}
         super().__init__(env, train_cfg, log_dir, device, **kwargs)
+
+
+# --- LSTM experiment (docs/LSTM_HEADING_HOLD.md) ------------------------------
+# Actor: ShadowLSTMModel = rsl_rl RNNModel (LSTM, persistent hidden state, reset only on episode end) + MLP head, fed a
+# 1-frame 60-d observation; it also carries the mirrored and reference shadow states. Critic: the same MLP on the
+# privileged observation. PPO: AnchoredPPO in EVERY stage, because it hosts the shadow symmetry surrogate (the anchor
+# term itself is off while XT_ANCHOR_BETA is unset, i.e. S0 / S1). rsl_rl's own symmetry extension is not attached
+# (it raises for recurrent actors).
+LSTM_HIDDEN = 256
+LSTM_LAYERS = 1
+LSTM_HEAD = (256, 128)
+
+
+def dhav1w_lstm_ppo_runner_cfg() -> RslRlOnPolicyRunnerCfg:
+    import copy as _copy
+
+    cfg = dhav1w_phase1_ppo_runner_cfg()
+    cfg.actor = RslRlModelCfg(
+        class_name="xterra_loco.mjlab.rl.shadow_lstm:ShadowLSTMModel",
+        hidden_dims=LSTM_HEAD,
+        activation="elu",
+        obs_normalization=False,
+        rnn_type="lstm",
+        rnn_hidden_dim=LSTM_HIDDEN,
+        rnn_num_layers=LSTM_LAYERS,
+        distribution_cfg=_copy.deepcopy(cfg.actor.distribution_cfg),
+    )
+    cfg.algorithm = _copy.deepcopy(cfg.algorithm)
+    cfg.algorithm.class_name = "xterra_loco.mjlab.rl.anchored_ppo:AnchoredPPO"
+    return cfg
+
+
+class Dhav1wLstmRunner(Dhav1wVelocityRunner):
+    """Deploy-contract runner for the LSTM actor; symmetry comes from the shadow states, not rsl_rl's extension."""

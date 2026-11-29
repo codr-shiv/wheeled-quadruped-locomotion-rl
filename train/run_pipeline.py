@@ -42,6 +42,9 @@ from pathlib import Path
 import yaml
 
 REPO = Path(__file__).resolve().parents[1]
+# The installed ``xterra_loco`` package (pip -e) points at ONE checkout. A second checkout (git worktree, e.g. the
+# lstm_exp branch) must make every subprocess import ITS OWN code: put this repo first on PYTHONPATH.
+os.environ["PYTHONPATH"] = str(REPO) + (os.pathsep + os.environ["PYTHONPATH"] if os.environ.get("PYTHONPATH") else "")
 PY = os.environ.get("PY", sys.executable)
 # Overridable only for the orchestrator dry run (tiny config, separate output dir and run names).
 CONFIG_PATH = Path(os.environ.get("XT_E2E_CONFIG", str(REPO / "configs" / "pipeline.yaml")))
@@ -344,7 +347,9 @@ def summarize_terrain(rows: list[dict], model: str | None = None) -> dict:
 
 
 def export(ckpt: Path, out: Path, vx_max: float | None = None) -> Path:
-    cmd = [PY, "scripts/export_deploy.py", str(ckpt), "--out", str(out), "--lat-acc", "2.943"]
+    # policy.arch "lstm" (configs/pipeline_lstm.yaml): stateful TorchScript (docs/LSTM_HEADING_HOLD.md)
+    tool = "scripts/export_lstm.py" if load_cfg().get("policy", {}).get("arch", "mlp") == "lstm" else "scripts/export_deploy.py"
+    cmd = [PY, tool, str(ckpt), "--out", str(out), "--lat-acc", "2.943"]
     if vx_max is not None:
         cmd += ["--vx-max", str(vx_max)]
     _run(cmd, out.parent / f"{out.name}.export.log", {**os.environ, "OMP_NUM_THREADS": "1"})

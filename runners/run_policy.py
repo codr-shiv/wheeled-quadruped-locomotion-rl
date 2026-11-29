@@ -49,10 +49,17 @@ class PolicyRunner:
         self.raw_clip = float(self.dep.get("raw_action_clip", 100.0))
         self.last_action = np.zeros(ACTION_DIM, dtype=np.float32)
         self.hist: dict[str, deque] = {}
+        self.history = int(self.dep.get("history_size", HISTORY))
+        # Stateful policies (LSTM, docs/LSTM_HEADING_HOLD.md): memory persists across steps; reset ONCE per run.
+        self.stateful = bool(self.dep.get("stateful", False)) or hasattr(self.policy, "reset_state")
+        self.reset()
 
     def reset(self) -> None:
+        """Call once when the robot starts (never between control steps)."""
         self.last_action[:] = 0.0
         self.hist.clear()
+        if getattr(self, "stateful", False):
+            self.policy.reset_state(1)
 
     def _frame_terms(self, cmd, gyro, gravity, q, dq) -> dict[str, np.ndarray]:
         jp = np.asarray(q, np.float32) - self.default
@@ -72,7 +79,7 @@ class PolicyRunner:
         """One 50 Hz step -> 16 joint targets (legs: positions, wheels: velocities), in action_joint_order."""
         frame = self._frame_terms(cmd, gyro, gravity, q, dq)
         for name, v in frame.items():
-            h = self.hist.setdefault(name, deque([v] * HISTORY, maxlen=HISTORY))   # backfill on the first step
+            h = self.hist.setdefault(name, deque([v] * self.history, maxlen=self.history))   # backfill on the first step
             h.append(v)
         obs = np.concatenate([np.concatenate(list(self.hist[n])) for n, _ in self.terms])[None].astype(np.float32)
         with torch.inference_mode():

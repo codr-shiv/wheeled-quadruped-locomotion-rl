@@ -150,6 +150,37 @@ def _add_fall_penalty(cfg: ManagerBasedRlEnvCfg, P: dict, stage: str) -> None:
         cfg.rewards["fall_penalty"] = RewardTermCfg(func=dt.fall_event, weight=-pen / step_dt, params={})
 
 
+def policy_arch(P: dict) -> str:
+    return str(P.get("policy", {}).get("arch", "mlp"))
+
+
+def _apply_arch(cfg: ManagerBasedRlEnvCfg, P: dict, play: bool) -> None:
+    """LSTM experiment (docs/LSTM_HEADING_HOLD.md), every stage from S0:
+    * actor input = ONE frame (60-d): the LSTM's persistent hidden state holds the history;
+    * heading lane off: no yaw command computed from the true heading outside the policy, so the policy itself must
+      hold heading while the yaw command is zero;
+    * heading-hold reward (true yaw used ONLY in the reward; the policy never observes yaw);
+    * per-episode gyro bias on the actor's angular-velocity input (IMU drift);
+    * heading-error logger."""
+    if policy_arch(P) != "lstm":
+        return
+    L = P["lstm"]
+    cfg.observations["actor"].history_length = 1
+    twist = cfg.commands["twist"]
+    twist.heading_command = False
+    twist.ranges.heading = None
+    hh = P["reward"]["heading_hold"]
+    cfg.rewards["heading_hold"] = RewardTermCfg(
+        func=dt.heading_hold, weight=float(hh["weight"]),
+        params={"command_name": "twist", "sigma": float(hh["sigma"]), "wz_eps": float(hh["wz_eps"])})
+    t = cfg.observations["actor"].terms["base_ang_vel"]
+    cfg.observations["actor"].terms["base_ang_vel"] = dataclasses.replace(t, func=dt.gyro_biased(t.func))
+    if not play:
+        cfg.events["gyro_bias"] = EventTermCfg(func=dt.gyro_bias_reset, mode="reset",
+                                               params={"bias_max": float(L["gyro_bias_max"])})
+        cfg.curriculum["heading_err"] = CurriculumTermCfg(func=dt.heading_err_log, params={})
+
+
 def _frozen_cap(P: dict) -> float:
     return float(os.environ.get("XT_E2E_CAP", P["command"]["speed_cap"]))
 
@@ -178,6 +209,7 @@ def e2e_env_cfg(stage: str, play: bool = False) -> ManagerBasedRlEnvCfg:
     k = STAGES.index(stage)
     cfg = _base(play, P)
     _add_fall_penalty(cfg, P, stage)
+    _apply_arch(cfg, P, play)
     _fix_axes(cfg, P, stage, play)
     if k == 0:
         return cfg
