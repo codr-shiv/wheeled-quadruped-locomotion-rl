@@ -85,9 +85,10 @@ def mirror_actions(actions: torch.Tensor) -> torch.Tensor:
 def data_augmentation_func(env=None, obs=None, actions=None):
     """rsl_rl ``Symmetry`` callback: returns ([orig; mirrored] obs, [orig; mirrored] actions).
 
-    Only the actor group is mirrored. The critic group is duplicated unchanged, so
-    this supports ``use_mirror_loss`` (which evaluates only the actor), not
-    ``use_data_augmentation`` (which would also need the 414-d critic mirrored)."""
+    Only the actor group is mirrored; the critic group is duplicated unchanged. Used with
+    ``use_data_augmentation=True`` (rl_cfg ``_SYMMETRY_CFG``, every Deploy / E2E task): the mirrored actor
+    samples reuse the original advantages (the task is left/right symmetric), and the critic simply sees its
+    original observation twice, which leaves its targets unbiased. A mirrored critic would only add data."""
     del env
     out_obs = out_act = None
     if obs is not None:

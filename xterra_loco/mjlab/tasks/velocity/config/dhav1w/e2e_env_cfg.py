@@ -97,6 +97,22 @@ def _set_cap(cfg: ManagerBasedRlEnvCfg, P: dict, cap: float, play: bool, curricu
             setattr(cfg.commands["twist"].ranges, a, v)
 
 
+def _fix_axes(cfg: ManagerBasedRlEnvCfg, P: dict, stage: str, play: bool) -> None:
+    """From ``command.fixed_axes_from`` on: hold ``command.fixed_axes`` (vy, yaw) at their full ranges."""
+    c = P["command"]
+    start = c.get("fixed_axes_from")
+    if not start or STAGES.index(stage) < STAGES.index(start):
+        return
+    full = {"lin_vel_y": (-c["max_y"], c["max_y"]), "ang_vel_z": (-c["max_yaw"], c["max_yaw"])}
+    axes = tuple(c.get("fixed_axes", ()))
+    cl = cfg.curriculum.get("command_levels")
+    if cl is not None:
+        cl.params["fixed_axes"] = axes
+    if not play:
+        for a in axes:
+            setattr(cfg.commands["twist"].ranges, a, full[a])
+
+
 def _base(play: bool, P: dict) -> ManagerBasedRlEnvCfg:
     """S0: best_s2's env family (run B's terrain / terms / lanes) on the official curve, from scratch."""
     cfg = dhav1w_deploy_ride_env_cfg(play=play)
@@ -162,6 +178,7 @@ def e2e_env_cfg(stage: str, play: bool = False) -> ManagerBasedRlEnvCfg:
     k = STAGES.index(stage)
     cfg = _base(play, P)
     _add_fall_penalty(cfg, P, stage)
+    _fix_axes(cfg, P, stage, play)
     if k == 0:
         return cfg
     # ---- S1: speed above the wheel limit ----

@@ -67,3 +67,4 @@ the pipeline pauses for diagnosis instead of burning compute.
 | `shove_test.py`, `reward_breakdown.py` | in-sim shove test; counterfactual reward test |
 | `terrain_selfcol_video.py`, `terrain_view_xt2026.py` | real Terrain.py self-contacts; watch a policy on the official curve |
 | `sens_report.py` | sensitivity sweep table with Wilson intervals |
+| `tb_sync.py` | TensorBoard view: all stages as ONE continuous run, gate results (falls, speeds, top speed 0 / 10 kg, yaw, CoT, CG offset) as curves, one chart per curve (CUSTOM SCALARS tab). Units `xt-e2e-tbsync` (sync every 2 min) and `xt-e2e-tb` (port 6006, logdir `logs/tensorboard`) |

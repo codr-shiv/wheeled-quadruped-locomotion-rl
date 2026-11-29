@@ -276,7 +276,7 @@ class XTerraOnPolicyRunner(MjlabOnPolicyRunner):
         t.terrain_levels[:] = st["levels"].to(t.terrain_levels.device, t.terrain_levels.dtype)
         t.terrain_types[:] = st["types"].to(t.terrain_types.device, t.terrain_types.dtype)
         t.env_origins[:] = t.terrain_origins[t.terrain_levels, t.terrain_types]
-        print(f"[INFO] warm start: terrain levels carried (mean {t.terrain_levels.float().mean():.2f})")
+        print(f"[INFO] terrain levels restored (mean {t.terrain_levels.float().mean():.2f})")
 
     # ----------------------------------------------------------- checkpoint
     def save(self, path: str, infos=None) -> None:
@@ -308,4 +308,6 @@ class XTerraOnPolicyRunner(MjlabOnPolicyRunner):
         xt = loaded.get("xt_curriculum") or {}
         if xt:
             self._restore_curriculum(xt)
+        # a crash / restart resume also keeps the terrain rows reached (no ~400-iteration re-climb)
+        self._restore_terrain(loaded.get("xt_terrain"))
         return infos
