@@ -45,10 +45,6 @@ actions:
     - 0.25
     - 0.25
     use_default_offset: true
-    clip:
-      FL_hip_joint:
-      - -0.419
-      - 0.419
   Vel_FL:
     kind: velocity
     joint_names:
@@ -71,10 +67,6 @@ actions:
     - 0.25
     - 0.25
     use_default_offset: true
-    clip:
-      FR_hip_joint:
-      - -0.419
-      - 0.419
   Vel_FR:
     kind: velocity
     joint_names:
@@ -97,10 +89,6 @@ actions:
     - 0.25
     - 0.25
     use_default_offset: true
-    clip:
-      RL_hip_joint:
-      - -0.419
-      - 0.419
   Vel_RL:
     kind: velocity
     joint_names:
@@ -123,10 +111,6 @@ actions:
     - 0.25
     - 0.25
     use_default_offset: true
-    clip:
-      RR_hip_joint:
-      - -0.419
-      - 0.419
   Vel_RR:
     kind: velocity
     joint_names:
@@ -261,14 +245,14 @@ actuator:
   - 45.0
 observations:
 - name: velocity_commands
-  func: nan_safe_generated_commands
+  func: generated_commands
   clip:
   - -100.0
   - 100.0
   params:
     command_name: twist
 - name: base_ang_vel
-  func: nan_safe_biased_gyro_shared
+  func: obs_noise_scaled_builtin_sensor
   scale: 0.25
   clip:
   - -100.0
@@ -279,11 +263,8 @@ observations:
     n_max: 0.2
   params:
     sensor_name: robot/imu_ang_vel
-    command_name: twist
-    gyro_bias: 0.01
-    e_max: 0.5
 - name: projected_gravity
-  func: nan_safe_projected_gravity
+  func: obs_noise_scaled_projected_gravity
   clip:
   - -100.0
   - 100.0
@@ -292,7 +273,7 @@ observations:
     n_min: -0.05
     n_max: 0.05
 - name: joint_pos_rel
-  func: nan_safe_joint_pos_heading_slots
+  func: obs_noise_scaled_joint_pos_rel_without_wheel
   clip:
   - -100.0
   - 100.0
@@ -302,12 +283,8 @@ observations:
     n_max: 0.01
   params:
     biased: true
-    command_name: twist
-    gyro_bias: 0.01
-    e_max: 0.5
-    k_slot: 2.0
 - name: joint_vel_rel
-  func: nan_safe_joint_vel_rel
+  func: obs_noise_scaled_joint_vel_rel
   scale: 0.05
   clip:
   - -100.0
@@ -317,12 +294,12 @@ observations:
     n_min: -0.5
     n_max: 0.5
 - name: last_action
-  func: nan_safe_last_action
+  func: last_action
   clip:
   - -100.0
   - 100.0
 - name: pose_commands
-  func: nan_safe_generated_commands
+  func: generated_commands
   clip:
   - -100.0
   - 100.0
@@ -331,8 +308,8 @@ observations:
 policy_dt: 0.02
 decimation: 4
 sim_dt: 0.005
-history_size: 50
-history_length: 49
+history_size: 6
+history_length: 5
 history_layout: term_major_oldest_first
 history_backfill_first_frame: true
 num_one_step_obs: 60
@@ -340,81 +317,33 @@ raw_action_clip: 100.0
 pose_command:
   nominal_height: 0.44049
   height_range:
-  - -0.3
-  - 0.05
+  - 0.0
+  - 0.0
   pitch_range:
-  - -0.3
-  - 0.3
+  - 0.0
+  - 0.0
   roll_range:
-  - -0.2
-  - 0.2
+  - 0.0
+  - 0.0
 twist_command:
   lin_vel_x:
-  - -2.0
-  - 6.650000000000001
+  - -1.5
+  - 5.5
   lin_vel_y:
-  - -0.5
-  - 0.5
+  - -1.0
+  - 1.0
   ang_vel_z:
-  - -4.0
-  - 4.0
-stateful_wrapper:
-  kind: cg_command_shaper_and_heading_slots
-  vx_clip:
-  - -2.0
-  - 7.0
-  vy_clip:
-  - -0.5
-  - 0.5
-  vx_rise_mps2: 3.0
-  vx_fall_mps2: 6.0
-  wz_clip: min(2.000, max(0.3, 3.0 / |vx|))
-  heading_slot_gain: 2.0
-  heading_e_max_rad: 0.5
-  cg_band_v:
-  - 0.75
-  - 1.25
-  - 1.75
-  - 2.25
-  - 2.75
-  - 3.25
-  - 3.75
-  - 4.25
-  - 4.75
-  - 5.25
-  - 5.75
-  - 6.25
-  - 6.75
-  cg_band_h_safe:
-  - 0.5121
-  - 0.4861
-  - 0.4861
-  - 0.4861
-  - 0.4861
-  - 0.4794
-  - 0.4794
-  - 0.4794
-  - 0.4794
-  - 0.4794
-  - 0.4794
-  - 0.4794
-  - 0.4794
-  cg_band_h_limit:
-  - 0.5789
-  - 0.5542
-  - 0.5402
-  - 0.5241
-  - 0.5241
-  - 0.5212
-  - 0.5212
-  - 0.5212
-  - 0.5212
-  - 0.5212
-  - 0.5212
-  - 0.5212
-  - 0.5212
-  note: final.pt clamps and slew-limits the forward command, clamps the turn rate, writes the heading
-    error into the wheel slots of joint_pos, and contains the CG actor (physics wrapper with joint torques,
-    wheel forces, mass, centre of pressure and leg odometry computed by formulas from the same inputs;
-    CG predictor for CG height, friction and residuals; derived CG, tip and band features). Hip abduction
-    is clipped to +-0.419 rad by the per-joint clip above (policy side, not a joint limit).
+  - -1.5
+  - 1.5
+command_clamp:
+  in_policy: true
+  lin_vel_x:
+  - -1.5
+  - 5.5
+  lin_vel_y:
+  - -1.0
+  - 1.0
+  ang_vel_z:
+  - -1.5
+  - 1.5
+  lat_acc_max: 2.943

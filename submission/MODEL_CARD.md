@@ -1,131 +1,129 @@
-# Model card: DHAV-Hy high-speed locomotion (CG policy, iteration 34,900)
+# Model card: DHAV-Hy high-speed locomotion on the official XTerra leg curve (Stage 2, iteration 700)
 
-A velocity-tracking policy for the DHAV-Hy wheeled quadruped. It drives on the wheels and adds leg
-strokes above the wheels' rolling limit (about 3.44 m/s). It handles forward, backward, sideways and
-turning commands. Iteration 34,900 of the from-scratch run `cg_scratch`
-(`2026-11-18_11-15-33_cg_scratch/model_34900.pt`), trained under the problem-statement
-randomisation. It replaces iteration 11,000: it is 0.6 m/s faster on flat ground and strafes twice
-as well, with no falls and no self-collision in any test below.
+An omnidirectional velocity-tracking policy for DHAV-Hy, trained on the organisers' **official XTerra leg-actuator
+curve**. It drives up to 5.3 m/s on flat ground, carries the 10 kg corner payload, crosses ~10 cm obstacles, and
+recovers from 250 N lateral pushes.
+
+It was chosen over a faster candidate (+7–10 %, same fall rate) for three reasons:
+- it passes the smoothness and self-clearance checks that candidate fails;
+- it is more robust to actuator latency;
+- the organisers' gate scores stability, smoothness and self-collision before speed.
+
+The full record of every stage, test and rejected change is in `training_logs/RUN_REPORT.md`.
 
 ## Overview
 
-- **Task:** `xTerra-Mjlab-Velocity-HighSpeed-Dhav1w-TwoFold-CG-Scratch`, trained from iteration 0.
-- **Robot:** DHAV-Hy, 16 DoF: 12 leg joints (FL/FR/RL/RR × hip/thigh/calf) and 4 driven wheels.
-  22.914 kg.
-- **Algorithm:** `rsl_rl` PPO (`CgPPO`). The critic is an MLP with privileged inputs; the actor is
-  blind.
-- **Actor:**
-  - **Layer A, physics wrapper (no learned parameters).** It computes from the observation history:
-    - joint torques, from the PD law and the DC-motor torque–speed curve;
-    - leg forward kinematics;
-    - wheel contact forces, from contact-Jacobian statics;
-    - centre of pressure, leg odometry, and CG height from a moment balance.
-  - **Layer B, CG predictor P2 (1-D CNN over 50 frames).** It predicts residual velocity, CG height,
-    wheel contact and friction μ. It is trained with a supervised loss; its gradients do not reach
-    the policy.
-  - **Layer C, derived quantities:** tip-over ratios, load transfer and the speed-dependent CG band.
-  - **Recurrent part and head:** an LSTM over the newest 6 frames, then an MLP head
-    (512-256-128, ELU).
-- **Control:** 50 Hz. Leg joints take position targets and wheels take velocity targets. Action
-  scales: hip 0.125 rad, thigh and calf 0.25 rad, wheel 5.0 rad/s. Hip targets are clipped to
-  ±0.419 rad, as in training.
-- **Physical model:** the URDF/MJCF, masses, inertias, actuator limits, torque curves, PD gains,
-  action scales, joint limits and wheel speed limits are as supplied. None was changed.
+- **Task:** `xTerra-Mjlab-Velocity-Dhav1w-Deploy-HwDR`
+  (`xterra_loco/mjlab/tasks/velocity/config/dhav1w/deploy_env_cfg.py`; ADR in `mdp/adr.py`;
+  official-curve actuator in `xterra_loco/mjlab/assets/dhav1w/xt_curve_actuator.py`)
+- **Robot:** DHAV-Hy wheeled quadruped, 16 DoF: 12 leg joints (FL/FR/RL/RR × hip/thigh/calf) + 4 driven wheels.
+- **Algorithm:** `rsl_rl` PPO with symmetry augmentation (`Dhav1wSymmetryRunner`).
+  - Actor and critic MLP `[512, 256, 128]`, ELU: the stock architecture, unchanged.
+  - Plus a KL-to-reference anchor in the PPO loss (`xterra_loco/mjlab/rl/anchored_ppo.py`, β 0.1). It is a training loss only; the exported actor is the stock MLP.
+- **Control:** 50 Hz. Leg joints take position targets, wheels take velocity targets.
 
 ## Interfaces
 
-**Actor observation: 3,000 dims.** A 50-frame history, **term-major**: each term holds its own 50
-frames contiguously, oldest first. On the first step every frame is filled with the current frame.
-Each frame is 60 dims:
+Unchanged from the starter contract:
+- actor observation 360 dims (6-frame history, term-major, oldest first);
+- action 16 dims (FL, FR, RL, RR; hip, thigh, calf, wheel);
+- privileged critic for training only.
 
-| Term | Dims |
-|---|---|
-| velocity command (vx, vy, wz) | 3 |
-| base angular velocity (IMU) | 3 |
-| projected gravity | 3 |
-| joint position − default (wheel slots carry the heading error) | 16 |
-| joint velocity | 16 |
-| last action | 16 |
-| pose command | 3 |
+`deploy.yaml` is the machine-readable contract. Its actuator block lists the DC-motor parameters (joint-side
+saturation 40 / 80 / 14 N·m, no-load speeds 19.03 / 9.52 / 45 rad/s) the training plant is built from.
+The motoring side of the leg joints follows the official curve:
+- τ(ω) = min(38.71, 53.34 − 0.9759 ω − 0.04997 ω²) N·m at the motor, 0 ≤ ω ≤ 24.3 rad/s;
+- the knee has a 2:1 ratio;
+- braking keeps the DC law.
 
-**Action: 16 dims**, interleaved per leg: `[FL_hip, FL_thigh, FL_calf, FL_wheel, FR_…, RL_…, RR_…]`.
+`final.pt` is TorchScript: the raw actor (deterministic mean) behind one stateless wrapper.
+- **Command clamp:** vx [−1.5, 5.5] m/s, vy [−1, 1] m/s, wz [−1.5, 1.5] rad/s, |wz| ≤ 2.943 / |vx|. It is applied to all 6 command frames. 5.5 m/s is the trained cap.
+- **No slow-down governor.** The submitted `final.pt` carries no IMU governor and keeps no state between calls. Its actor weights are bit-identical to `final_weights.pt` (`actor_state_dict`, `s2_v1` iteration 700).
 
-**`final.pt`** (TorchScript, needs no code from this repository) wraps the actor in a stateful
-command shaper and heading hold:
+`final_weights.pt` is the raw checkpoint.
 
-| Wrapper | Setting |
-|---|---|
-| Forward clamp | **−2.0 … +7.0 m/s** |
-| Forward slew | rise ≤ 3 m/s², fall ≤ 6 m/s² |
-| Lateral clamp | **±0.5 m/s** |
-| Turn-rate clamp | `min(2.0, max(0.3, 3.0 / |vx|))` rad/s; the 2 rad/s cap keeps spot turns free of self-collision (see below) |
-| Heading hold | integrated gyro vs integrated yaw command; the error (±0.5 rad) is written into the wheel slots of `joint_pos`, gain 2.0 |
+**Governor note.** Development used an optional IMU slow-down governor wrapper: if |roll rate| or |pitch rate| > 1.5 rad/s, cap vx at 3.0 m/s for 0.6 s, then release at 1.5 m/s². This submission does not include it. Unless a line below says "no governor", the numbers in the Evaluation section were measured with that governor in the loop. The governor is idle in calm driving. On the gamma-1 course, removing it caused no significant change: 1 / 48 falls, against 0 / 48 for the baseline (`evaluation/payload_and_robustness/sensitivity_sweep/REPORT.txt`, row `raw_nogov`).
 
-The training command range reached was −2 … +6.65 m/s forward, ±0.5 m/s lateral and ±4 rad/s yaw;
-`deploy.yaml` lists it under `twist_command`, and the clamps above under `stateful_wrapper`.
-Commands outside the clamps are held at the clamp, so the robot does not fall. `deploy.yaml` must
-sit next to `final.pt`. **`final_weights.pt`** is the raw checkpoint (actor, critic, P2),
-byte-identical to `model_34900.pt`.
+## Training (curves and logs in `training_logs/`)
 
-## Results (MuJoCo, xTerra's sim2sim driver, the `final.pt` in this folder)
-
-10 kg payloads sit at +14 cm. "Speed" is the mean forward speed over the last 3 s.
-
-| Scenario | Fell | Speed | Notes |
+| stage | run | what changed | result |
 |---|---|---|---|
-| Flat, 10 m/s command, no payload | no | **6.07 m/s** (peak 6.25) | clamped to 7 |
-| Flat, 10 m/s command, 10 kg | no | 5.06 m/s | |
-| Rough (dr_s2), 7 m/s, 10 kg | no | 2.84 m/s (peak 4.18) | 36.7 m in 12 s |
-| PS gauntlet, 7 m/s, 10 kg | no | 3.77 m/s (peak 4.75) | 54.5 m in 15 s, pitch 21° |
-| 10 cm step, 6 m/s, 10 kg | no | | stops at the step |
-| 250 N × 0.1 s side push at a 7 m/s command, 10 kg | no | 5.03 m/s | |
-| Spin on the spot, 4 rad/s command (0 and 10 kg) | no | | 2.00 rad/s (clamped), 0 self-collision |
-| 3 m/s with 1 rad/s turn | no | 2.64 m/s | 1.01 rad/s |
-| 10 m/s with 2 rad/s turn, 10 kg | no | 4.82 m/s | 0.43 rad/s (turn clamp 3 / |vx|) |
-| Backward, −5 m/s command, 10 kg | no | −2.05 m/s | clamped to −2 |
-| Lateral 2 m/s command, 10 kg | no | | clamped to 0.5; reaches **0.52 m/s** |
+| 1. fit the official leg curve | `s1_v5a`, iteration 700 | Plant switched to the official curve. Corner-payload lane: 30 % of payload draws are 8–12 kg at the ±7 cm corner. KL anchor to the previous policy (β 0.1). Warm start from run B 500. | falls 11 vs 16 / 288 (−30 %); obstacle speed +11 % |
+| 2. domain randomisation | `s2_v1`, **iteration 700 = this model** | Automatic domain randomisation (Akkaya et al. 2019) over kp, kd, effort, motor noise, link mass, joint damping, wheel friction, observation noise. Terrain-invariant scoring with 10 % nominal reference robots. Anchor to Stage 1. | falls 5 vs 11 / 288; standstill yaw error −60 % |
 
-Self-collision: zero contact steps in every scenario above.
+- Both stages: 4096 envs, 24 steps per env, ~2.1 s per iteration.
+- PPO: LR 1e-3 adaptive-KL, 5 epochs, 8 minibatches, γ 0.99, λ 0.95, entropy 0.01, clip 0.2.
+- Selection: 96-seed Terrain.py run-off of checkpoints (`training_logs/gates/`).
+- Later stages were tried and rejected, so they are not in this model; the report gives the evidence for each:
+  - forces anywhere (regressed turns and obstacle speed);
+  - speed (faster, but lost smoothness and self-clearance checks);
+  - actuator latency (no improvement yet).
+- Stack: mjlab 1.5.3, MuJoCo 3.10.1, MuJoCo-Warp 3.10.0.3, rsl-rl-lib 5.4.0, PyTorch 2.13.0, Python 3.12.
 
-**Turn-rate cap:** spot turns without the cap gave self-collision with no payload at 2.5 rad/s
-(0.2 % of steps), 3 rad/s (3.7 %) and 4 rad/s (1.4 %), and none at 2.0 rad/s. Hence the 2 rad/s cap.
+## Evaluation (details and raw files in `evaluation/`, summary in `evaluation/EVALUATION.md`)
 
-**Compared with the previous submission, 11,000** (same 18-scenario battery, each with its own
-wrapper; both 0 falls and 0 self-collision):
+- **Starter eval** (`scripts/eval_hs_dhav1w.sh`, flat, 31 commands):
+  - 31 / 31 runs without a fall;
+  - vx error RMS 0.079 m/s, yaw error RMS 0.066, `track_lin_exp` 0.90;
+  - mean CoT 1.26.
+- **Speed and cost of transport** (flat, official curve, mean speed / CoT = P / (m g v)):
 
-| | 11,000 | **34,900** |
+  | command | 0 kg | 10 kg corner payload |
+  |---|---|---|
+  | 4.0 m/s | 3.93 m/s / 0.47 | 3.97 m/s / 0.37 |
+  | 5.0 m/s | 4.89 m/s / 0.48 | 4.90 m/s / 0.38 |
+  | 5.5 m/s (full throttle) | 5.34 m/s / 0.51 | 5.23 m/s / 0.41 |
+
+- **Push recovery** (deploy audit, 250 N lateral push while driving):
+  - recovered at 1 / 3 / 5 m/s in 0.02 / 0.22 / 0.32 s, no fall.
+  - Force sweep with the 10 kg corner payload (wheel kicks, off-centre yaw pushes, corner-down pushes, leg kicks): no falls at 2× the base forces (200 N wheel kicks, 500 N yaw push); falls from 3×.
+- **Payload and obstacles** (Terrain.py gamma 1: 10 kg corner payload, ~10 cm obstacles, 250 N shoves, per-wheel friction changes; official curve; cruise 5.5 / steer 4 / stop-go):
+  - 3 / 288 falls on fresh seeds 300–395, 4 / 288 on fresh seeds 400–495;
+  - pooled 7 / 576 (1.2 %);
+  - obstacle cruise 3.7 m/s, steer 3.8 m/s, stop-go 2.4–2.5 m/s.
+- **Robustness sweep** (48 runs per condition): no significant change for:
+  - encoder bias up to ±0.05 rad;
+  - sensor noise up to 2.5×;
+  - IMU low-pass up to 100 ms;
+  - effort down to 0.70×;
+  - PD gains 0.75–1.25×;
+  - contact stiffness changes.
+
+  Loop latency is the only sensitive axis: 60 ms.
+- **Actuator latency** (Terrain.py, 144 runs per cell):
+
+  | delay | 0 ms | 20 ms | 40 ms | 60 ms |
+  |---|---|---|---|---|
+  | falls | 2.1 % | 2.8 % | 15.3 % | 85 % |
+
+- **Deployability audit:** 283 / 307 checks pass.
+
+## Known limitations
+
+- **Top speed 5.3 m/s.** Above the 3.44 m/s wheel limit the legs supply the extra speed. The rear knees run near the official curve's zero-torque speed, which caps this gait. The clamp is 5.5 m/s; at a 6.0 m/s command with 10 kg the policy slows down, so the clamp is kept at 5.5.
+- **Actuator latency ≥ 40 ms** raises falls on the gamma-1 course (15 % at 40 ms, 85 % at 60 ms).
+- **Organiser-relevant audit items** still failing: turn-while-moving yaw error 0.243 rad/s at 3 m/s; nosedive at a 2 m/s step command 0.113 rad.
+- **Obstacles about as tall as the wheel radius (8.6 cm)** are absorbed only after contact (blind, proprioceptive policy).
+- **Not hardware-validated.** Simulation only.
+
+## Artifacts
+
+| File | Purpose | SHA256 |
 |---|---|---|
-| Flat, no payload | 5.43 m/s | **6.07 m/s** |
-| Flat, 10 kg | 5.00 | 5.06 |
-| Strafe 0.5 m/s (0 / 10 kg) | 0.26 / 0.40 | **0.52 / 0.52** |
-| 6 m/s with 0.5 rad/s turn | 4.89 | **5.40** |
-| Rough ground, 7 m/s, 10 kg | **3.58 / 3.62** | 2.84 / 2.81 |
-| PS gauntlet, 7 m/s, 10 kg | **4.33** (58.7 m) | 3.77 (54.5 m) |
+| `final.pt` | TorchScript: command clamp + actor (no governor, stateless) | `d0ad5c570f9bbd9c8228e9e8954e5530d3d9192dc4f5b2c2a36001517432799d` |
+| `final_weights.pt` | raw checkpoint, `s2_v1` iteration 700 | `f1e8c118dc3981c775ae4ac049232bf925f603fe397d814babbc3babb6bfb357` |
+| `deploy.yaml` | action / observation / gain contract | `1f3c33aa78015394eec14672065ed79240d42d191c3c26f8255be9df02ed09cf` |
+| `agent.yaml` | runner config | `3c87188f21f94016994baa30c9b5791e2439470abdd2ab9c4c1f50364462d811` |
 
-**Interactive tests** (`Terrain.py`):
-- **Flat (gamma 0):** cruising at about 4.9 m/s with heading held to ±0.2°.
-- **Gamma 1** (rough ground, 10 kg corner payload, uneven wheel friction, 0.87× motor effort):
-  4.7–5.6 m/s, heading within ±1°, no falls through four 250 N shoves.
+## Reproducing
 
-## Limitations
-
-- **Top speed is about 6.1 m/s on flat ground** under the 7 m/s clamp; the goal is 6.8 m/s.
-- **Rough ground with a payload:** slower than 11,000 (about 2.8 vs 3.6 m/s over the last 3 s on the
-  rough scenes, and 4 m less in the 15 s gauntlet).
-- **It does not climb a 10 cm full-width step.** It stops in front of it without falling.
-- **Not yet tested here:** the 10 kg **corner**-payload (±7, ±7, +14 cm) curb and box-field test
-  that selected 11,000.
-- **Wheel contact differs between training and evaluation.** Training uses `condim` 3 with friction
-  0.6, randomised; the evaluation MJCF uses `condim` 6 with 0.01 rolling friction.
+```bash
+python scripts/export_final.py --check submission/final.pt
+scripts/eval_hs_dhav1w.sh submission/final.pt
+python scripts/deploy_audit.py --policy submission/final.pt --actuator-model xterra2026
+python scripts/export_deploy.py <s2_v1 run>/model_700.pt --out <dir> --vx-max 5.5 --lat-acc 2.943   # rebuilds this final.pt and deploy.yaml exactly
+```
 
 ## Provenance
 
-- **Run folder:** `logs/him_rsl_rl/mjlab/cg/highspeed/2026-11-18_11-15-33_cg_scratch/` on branch
-  `privileged_predictor`. `deploy.yaml` comes from `params/deploy_model_34900.yaml`, plus the
-  wrapper block.
-- **Export:**
-
-  ```
-  python scripts/export_cg.py <run>/model_34900.pt --out submission --vx-max 7 --vx-min -2 --vy-max 0.5 --wz-max 2
-  ```
-- **Previous submission:** iteration 11,000, commit 225cab1 in this repository.
+Config and code: this repository. Robot description (MJCF / STL / URDF) and leg-actuator curve: xTerra Robotics.

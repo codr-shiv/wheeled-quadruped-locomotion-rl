@@ -17,9 +17,181 @@ from mjlab.tasks.registry import register_mjlab_task
 
 from .phase1_highspeed_env_cfg import dhav1w_phase1_highspeed_env_cfg
 from .rl_cfg import (
+    Dhav1wSymmetryRunner,
     Dhav1wVelocityRunner,
     dhav1w_phase1_ppo_runner_cfg,
-    dhav1w_baseline_e2_runner_cfg,
+)
+
+from .deploy_env_cfg import (
+    dhav1w_deploy_env_cfg,
+    dhav1w_deploy_obstacle_env_cfg,
+    dhav1w_deploy_speed_env_cfg,
+    dhav1w_deploy_speed2_env_cfg,
+    dhav1w_deploy_speed3_env_cfg,
+    dhav1w_deploy_speed4_env_cfg,
+    dhav1w_deploy_obstacle_fast_env_cfg,
+    dhav1w_deploy_ride_env_cfg,
+    dhav1w_deploy_smooth_env_cfg,
+    dhav1w_deploy_smooth2_env_cfg,
+    dhav1w_deploy_gov_env_cfg,
+    dhav1w_deploy_speed5_env_cfg,
+    dhav1w_deploy_step_env_cfg,
+    dhav1w_deploy_hwcurve_env_cfg,
+    dhav1w_deploy_hwdr_env_cfg,
+    dhav1w_deploy_hwforces_env_cfg,
+    dhav1w_deploy_hwspeed_env_cfg,
+)
+
+# Stage 1 of DEPLOYABILITY_RESEARCH.md: pass the organisers' deployability gate.
+register_mjlab_task(
+    task_id="xTerra-Mjlab-Velocity-Dhav1w-Deploy",
+    env_cfg=dhav1w_deploy_env_cfg(),
+    play_env_cfg=dhav1w_deploy_env_cfg(play=True),
+    rl_cfg=dhav1w_phase1_ppo_runner_cfg(),
+    runner_cls=Dhav1wVelocityRunner,
+)
+
+# Stage 2: structured stepping for sideways and turning (DEPLOYABILITY_RESEARCH.md section 7).
+register_mjlab_task(
+    task_id="xTerra-Mjlab-Velocity-Dhav1w-Deploy-Step",
+    env_cfg=dhav1w_deploy_step_env_cfg(),
+    play_env_cfg=dhav1w_deploy_step_env_cfg(play=True),
+    rl_cfg=dhav1w_phase1_ppo_runner_cfg(),
+    runner_cls=Dhav1wSymmetryRunner,
+)
+
+# Obstacle stage: discrete boxes, self-clearance margin (DEPLOYABILITY_RESEARCH.md section 10).
+register_mjlab_task(
+    task_id="xTerra-Mjlab-Velocity-Dhav1w-Deploy-Obstacle",
+    env_cfg=dhav1w_deploy_obstacle_env_cfg(),
+    play_env_cfg=dhav1w_deploy_obstacle_env_cfg(play=True),
+    rl_cfg=dhav1w_phase1_ppo_runner_cfg(),
+    runner_cls=Dhav1wSymmetryRunner,
+)
+
+# Speed stage: >= 5 m/s with the professor's CG guard (DEPLOYABILITY_RESEARCH.md section 11).
+register_mjlab_task(
+    task_id="xTerra-Mjlab-Velocity-Dhav1w-Deploy-Speed",
+    env_cfg=dhav1w_deploy_speed_env_cfg(),
+    play_env_cfg=dhav1w_deploy_speed_env_cfg(play=True),
+    rl_cfg=dhav1w_phase1_ppo_runner_cfg(),
+    runner_cls=Dhav1wSymmetryRunner,
+)
+
+# Speed stage v6: progress reward, lateral-acceleration envelope, pooled curriculum (section 11.7).
+register_mjlab_task(
+    task_id="xTerra-Mjlab-Velocity-Dhav1w-Deploy-Speed2",
+    env_cfg=dhav1w_deploy_speed2_env_cfg(),
+    play_env_cfg=dhav1w_deploy_speed2_env_cfg(play=True),
+    rl_cfg=dhav1w_phase1_ppo_runner_cfg(),
+    runner_cls=Dhav1wSymmetryRunner,
+)
+
+register_mjlab_task(
+    task_id="xTerra-Mjlab-Velocity-Dhav1w-Deploy-Speed3",
+    env_cfg=dhav1w_deploy_speed3_env_cfg(),
+    play_env_cfg=dhav1w_deploy_speed3_env_cfg(play=True),
+    rl_cfg=dhav1w_phase1_ppo_runner_cfg(),
+    runner_cls=Dhav1wSymmetryRunner,
+)
+
+# Speed stage v8: Speed3 + curriculum hysteresis (demote above 0.30, floor 5.0; section 11.12).
+register_mjlab_task(
+    task_id="xTerra-Mjlab-Velocity-Dhav1w-Deploy-Speed4",
+    env_cfg=dhav1w_deploy_speed4_env_cfg(),
+    play_env_cfg=dhav1w_deploy_speed4_env_cfg(play=True),
+    rl_cfg=dhav1w_phase1_ppo_runner_cfg(),
+    runner_cls=Dhav1wSymmetryRunner,
+)
+
+# Run A (section 11.13): obstacle exposure at speed + per-wheel friction changes, cap 5.5.
+register_mjlab_task(
+    task_id="xTerra-Mjlab-Velocity-Dhav1w-Deploy-ObstacleFast",
+    env_cfg=dhav1w_deploy_obstacle_fast_env_cfg(),
+    play_env_cfg=dhav1w_deploy_obstacle_fast_env_cfg(play=True),
+    rl_cfg=dhav1w_phase1_ppo_runner_cfg(),
+    runner_cls=Dhav1wSymmetryRunner,
+)
+
+# Run B (section 11.14): run A + ride-quality (roll/pitch-rate excess) term.
+register_mjlab_task(
+    task_id="xTerra-Mjlab-Velocity-Dhav1w-Deploy-Ride",
+    env_cfg=dhav1w_deploy_ride_env_cfg(),
+    play_env_cfg=dhav1w_deploy_ride_env_cfg(play=True),
+    rl_cfg=dhav1w_phase1_ppo_runner_cfg(),
+    runner_cls=Dhav1wSymmetryRunner,
+)
+
+# Run C (section 11.16): run B + smoothness hinges, positive leg power, heave damping.
+register_mjlab_task(
+    task_id="xTerra-Mjlab-Velocity-Dhav1w-Deploy-Smooth",
+    env_cfg=dhav1w_deploy_smooth_env_cfg(),
+    play_env_cfg=dhav1w_deploy_smooth_env_cfg(play=True),
+    rl_cfg=dhav1w_phase1_ppo_runner_cfg(),
+    runner_cls=Dhav1wSymmetryRunner,
+)
+
+# Run C2 (section 11.16b): run C's style terms only at <= wheel-limit commands and outside impacts; heave down-only.
+register_mjlab_task(
+    task_id="xTerra-Mjlab-Velocity-Dhav1w-Deploy-Smooth2",
+    env_cfg=dhav1w_deploy_smooth2_env_cfg(),
+    play_env_cfg=dhav1w_deploy_smooth2_env_cfg(play=True),
+    rl_cfg=dhav1w_phase1_ppo_runner_cfg(),
+    runner_cls=Dhav1wSymmetryRunner,
+)
+
+# Run G (section 11.17): run B with the deployed IMU slow-down governor applied to the actor's command input.
+register_mjlab_task(
+    task_id="xTerra-Mjlab-Velocity-Dhav1w-Deploy-Gov",
+    env_cfg=dhav1w_deploy_gov_env_cfg(),
+    play_env_cfg=dhav1w_deploy_gov_env_cfg(play=True),
+    rl_cfg=dhav1w_phase1_ppo_runner_cfg(),
+    runner_cls=Dhav1wSymmetryRunner,
+)
+
+# Run S (section 11.18): run B's env with the forward cap free to rise 5.5 -> 7.0 under curriculum hysteresis.
+register_mjlab_task(
+    task_id="xTerra-Mjlab-Velocity-Dhav1w-Deploy-Speed5",
+    env_cfg=dhav1w_deploy_speed5_env_cfg(),
+    play_env_cfg=dhav1w_deploy_speed5_env_cfg(play=True),
+    rl_cfg=dhav1w_phase1_ppo_runner_cfg(),
+    runner_cls=Dhav1wSymmetryRunner,
+)
+
+# Section 12 stage 1: run B's env on the official XTerra leg curve, paced by ADR (Akkaya et al. 2019).
+register_mjlab_task(
+    task_id="xTerra-Mjlab-Velocity-Dhav1w-Deploy-HwCurve",
+    env_cfg=dhav1w_deploy_hwcurve_env_cfg(),
+    play_env_cfg=dhav1w_deploy_hwcurve_env_cfg(play=True),
+    rl_cfg=dhav1w_phase1_ppo_runner_cfg(),
+    runner_cls=Dhav1wSymmetryRunner,
+)
+
+# Section 12 stage 2: motor / body / sensor DR on the official leg curve (ADR).
+register_mjlab_task(
+    task_id="xTerra-Mjlab-Velocity-Dhav1w-Deploy-HwDR",
+    env_cfg=dhav1w_deploy_hwdr_env_cfg(),
+    play_env_cfg=dhav1w_deploy_hwdr_env_cfg(play=True),
+    rl_cfg=dhav1w_phase1_ppo_runner_cfg(),
+    runner_cls=Dhav1wSymmetryRunner,
+)
+
+# Section 12 stage 3: forces in any direction at any point, wheels included (ADR), stage 2 DR kept.
+register_mjlab_task(
+    task_id="xTerra-Mjlab-Velocity-Dhav1w-Deploy-HwForces",
+    env_cfg=dhav1w_deploy_hwforces_env_cfg(),
+    play_env_cfg=dhav1w_deploy_hwforces_env_cfg(play=True),
+    rl_cfg=dhav1w_phase1_ppo_runner_cfg(),
+    runner_cls=Dhav1wSymmetryRunner,
+)
+
+# Section 12 stage 4: speed (cap 5.5 -> 7.0, run S rule) with every earlier randomisation frozen in.
+register_mjlab_task(
+    task_id="xTerra-Mjlab-Velocity-Dhav1w-Deploy-HwSpeed",
+    env_cfg=dhav1w_deploy_hwspeed_env_cfg(),
+    play_env_cfg=dhav1w_deploy_hwspeed_env_cfg(play=True),
+    rl_cfg=dhav1w_phase1_ppo_runner_cfg(),
+    runner_cls=Dhav1wSymmetryRunner,
 )
 
 register_mjlab_task(
@@ -27,151 +199,5 @@ register_mjlab_task(
     env_cfg=dhav1w_phase1_highspeed_env_cfg(),
     play_env_cfg=dhav1w_phase1_highspeed_env_cfg(play=True),
     rl_cfg=dhav1w_phase1_ppo_runner_cfg(),
-    runner_cls=Dhav1wVelocityRunner,
-)
-
-# Two-fold curriculum + shared environment fixes (same policy contract).
-from .highspeed_twofold_env_cfg import dhav1w_highspeed_twofold_env_cfg  # noqa: E402
-
-register_mjlab_task(
-    task_id="xTerra-Mjlab-Velocity-HighSpeed-Dhav1w-TwoFold",
-    env_cfg=dhav1w_highspeed_twofold_env_cfg(),
-    play_env_cfg=dhav1w_highspeed_twofold_env_cfg(play=True),
-    rl_cfg=dhav1w_phase1_ppo_runner_cfg(),
-    runner_cls=Dhav1wVelocityRunner,
-)
-
-# Skate: TwoFold + Bjelonic leg utility + Chamorro position goal (same policy contract).
-from .highspeed_twofold_env_cfg import dhav1w_highspeed_twofold_skate_env_cfg  # noqa: E402
-from .rl_cfg import dhav1w_skate_ppo_runner_cfg  # noqa: E402
-
-register_mjlab_task(
-    task_id="xTerra-Mjlab-Velocity-HighSpeed-Dhav1w-TwoFold-Skate",
-    env_cfg=dhav1w_highspeed_twofold_skate_env_cfg(),
-    play_env_cfg=dhav1w_highspeed_twofold_skate_env_cfg(play=True),
-    rl_cfg=dhav1w_skate_ppo_runner_cfg(),
-    runner_cls=Dhav1wVelocityRunner,
-)
-
-# Skate10: fine-tune of run 14's 10,100 -- 10 m/s, knee clearance, turning stages
-# to 4 rad/s, learned heading hold, estimator, left/right mirror (Finetune10Cfg).
-from .highspeed_twofold_env_cfg import dhav1w_highspeed_twofold_skate10_env_cfg  # noqa: E402
-from .rl_cfg import dhav1w_skate10_ppo_runner_cfg  # noqa: E402
-
-register_mjlab_task(
-    task_id="xTerra-Mjlab-Velocity-HighSpeed-Dhav1w-TwoFold-Skate10",
-    env_cfg=dhav1w_highspeed_twofold_skate10_env_cfg(),
-    play_env_cfg=dhav1w_highspeed_twofold_skate10_env_cfg(play=True),
-    rl_cfg=dhav1w_skate10_ppo_runner_cfg(),
-    runner_cls=Dhav1wVelocityRunner,
-)
-
-# Skate10P: Skate10 + 50-frame CNN predictor (velocity, payload/COM, contact,
-# friction) feeding the actor head; LSTM keeps the newest 6 frames.
-from .highspeed_twofold_env_cfg import dhav1w_highspeed_twofold_skate10p_env_cfg  # noqa: E402
-from .rl_cfg import dhav1w_skate10p_ppo_runner_cfg  # noqa: E402
-
-register_mjlab_task(
-    task_id="xTerra-Mjlab-Velocity-HighSpeed-Dhav1w-TwoFold-Skate10P",
-    env_cfg=dhav1w_highspeed_twofold_skate10p_env_cfg(),
-    play_env_cfg=dhav1w_highspeed_twofold_skate10p_env_cfg(play=True),
-    rl_cfg=dhav1w_skate10p_ppo_runner_cfg(),
-    runner_cls=Dhav1wVelocityRunner,
-)
-
-# Fresh start (branch privileged_predictor): Skate10P from scratch.
-from .highspeed_twofold_env_cfg import dhav1w_highspeed_twofold_skate10p_scratch_env_cfg  # noqa: E402
-from .rl_cfg import dhav1w_skate10p_scratch_ppo_runner_cfg  # noqa: E402
-
-register_mjlab_task(
-    task_id="xTerra-Mjlab-Velocity-HighSpeed-Dhav1w-TwoFold-Skate10P-Scratch",
-    env_cfg=dhav1w_highspeed_twofold_skate10p_scratch_env_cfg(),
-    play_env_cfg=dhav1w_highspeed_twofold_skate10p_scratch_env_cfg(play=True),
-    rl_cfg=dhav1w_skate10p_scratch_ppo_runner_cfg(),
-    runner_cls=Dhav1wVelocityRunner,
-)
-
-# CG task (CG_IMPLEMENTATION_PLAN.md): Skate10P + physics wrapper + CG predictor P2,
-# CG band rewards, hip clip, staged training (CgPPO). Continues from models/final_weights.pt.
-from .highspeed_twofold_env_cfg import dhav1w_highspeed_twofold_cg_env_cfg  # noqa: E402
-from .rl_cfg import dhav1w_cg_ppo_runner_cfg  # noqa: E402
-
-register_mjlab_task(
-    task_id="xTerra-Mjlab-Velocity-HighSpeed-Dhav1w-TwoFold-CG",
-    env_cfg=dhav1w_highspeed_twofold_cg_env_cfg(),
-    play_env_cfg=dhav1w_highspeed_twofold_cg_env_cfg(play=True),
-    rl_cfg=dhav1w_cg_ppo_runner_cfg(),
-    runner_cls=Dhav1wVelocityRunner,
-)
-
-# CG task FROM SCRATCH (branch privileged_predictor): FreshStartCfg + CgCfg, iteration 0.
-from .highspeed_twofold_env_cfg import dhav1w_highspeed_twofold_cg_scratch_env_cfg  # noqa: E402
-from .rl_cfg import dhav1w_cg_scratch_ppo_runner_cfg  # noqa: E402
-
-register_mjlab_task(
-    task_id="xTerra-Mjlab-Velocity-HighSpeed-Dhav1w-TwoFold-CG-Scratch",
-    env_cfg=dhav1w_highspeed_twofold_cg_scratch_env_cfg(),
-    play_env_cfg=dhav1w_highspeed_twofold_cg_scratch_env_cfg(play=True),
-    rl_cfg=dhav1w_cg_scratch_ppo_runner_cfg(),
-    runner_cls=Dhav1wVelocityRunner,
-)
-
-from .atros_rl_cfg import dhav1w_atros_runner_cfg, dhav1w_atros_e2_runner_cfg
-from .e2_env_cfg import dhav1w_e2_env_cfg
-
-register_mjlab_task(
-    task_id="xTerra-Mjlab-Velocity-ATRos-Dhav1w-E1",
-    env_cfg=dhav1w_phase1_highspeed_env_cfg(),
-    play_env_cfg=dhav1w_phase1_highspeed_env_cfg(play=True),
-    rl_cfg=dhav1w_atros_runner_cfg(),
-    runner_cls=Dhav1wVelocityRunner,
-)
-
-# ---- Experiment 2 (E2): 5 m/s competition target ----
-register_mjlab_task(
-    task_id="xTerra-Mjlab-Velocity-Baseline-Dhav1w-E2",
-    env_cfg=dhav1w_e2_env_cfg(),
-    play_env_cfg=dhav1w_e2_env_cfg(play=True),
-    rl_cfg=dhav1w_baseline_e2_runner_cfg(),
-    runner_cls=Dhav1wVelocityRunner,
-)
-
-from .r1_env_cfg import dhav1w_e2_r1_env_cfg, dhav1w_r1_runner_cfg
-
-# ---- R1: single best-guess run on top of Baseline-E2 (plan/single_run.md) ----
-register_mjlab_task(
-    task_id="xTerra-Mjlab-Velocity-Baseline-Dhav1w-E2-R1",
-    env_cfg=dhav1w_e2_r1_env_cfg(),
-    play_env_cfg=dhav1w_e2_r1_env_cfg(play=True),
-    rl_cfg=dhav1w_r1_runner_cfg(),
-    runner_cls=Dhav1wVelocityRunner,
-)
-
-# R1b: R1 without mirror augmentation (diagnosis of the R1 collapse)
-register_mjlab_task(
-    task_id="xTerra-Mjlab-Velocity-Baseline-Dhav1w-E2-R1b",
-    env_cfg=dhav1w_e2_r1_env_cfg(),
-    play_env_cfg=dhav1w_e2_r1_env_cfg(play=True),
-    rl_cfg=dhav1w_r1_runner_cfg(symmetry=False),
-    runner_cls=Dhav1wVelocityRunner,
-)
-
-from .b0_env_cfg import B0Runner, dhav1w_b0_env_cfg, dhav1w_b0_runner_cfg
-
-# ---- B0 (MASTER_PLAN.md): B1 = PS-complete rolling baseline, G2 = + gait ----
-for _stage in ("B1", "G2"):
-    register_mjlab_task(
-        task_id=f"xTerra-Mjlab-Velocity-Dhav1w-B0-{_stage}",
-        env_cfg=dhav1w_b0_env_cfg(stage=_stage),
-        play_env_cfg=dhav1w_b0_env_cfg(stage=_stage, play=True),
-        rl_cfg=dhav1w_b0_runner_cfg(stage=_stage),
-        runner_cls=B0Runner,
-    )
-
-register_mjlab_task(
-    task_id="xTerra-Mjlab-Velocity-ATRos-Dhav1w-E2",
-    env_cfg=dhav1w_e2_env_cfg(),
-    play_env_cfg=dhav1w_e2_env_cfg(play=True),
-    rl_cfg=dhav1w_atros_e2_runner_cfg(),
     runner_cls=Dhav1wVelocityRunner,
 )

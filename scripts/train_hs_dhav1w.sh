@@ -6,8 +6,9 @@
 #   NUM_ENVS=1024 MAX_ITER=25000 scripts/train_hs_dhav1w.sh
 #   scripts/train_hs_dhav1w.sh --seed 7         # extra args pass through
 #
-# Task (default): xTerra-Mjlab-Velocity-HighSpeed-Dhav1w-TwoFold-Skate, which
-# trains robustness first, then speed (see CLAUDE.md). TASK=... to change it.
+# Task: xTerra-Mjlab-Velocity-HighSpeed-Dhav1w-Phase1. Forward command ramps
+# 0.5 -> 1.0 m/s via the per-env speed curriculum -- a deliberate starting
+# baseline, not the target. Raise it in stages.
 #
 # ROLLING tops out at WHEEL_MAX_SPEED 40 rad/s x r 0.086 m = 3.44 m/s, where
 # the wheel's available torque exactly cancels its own losses. That caps the
@@ -21,12 +22,7 @@ cd "$REPO"
 
 # Override with PY=... if your interpreter is not on PATH.
 PY="${PY:-python}"
-TASK="${TASK:-xTerra-Mjlab-Velocity-HighSpeed-Dhav1w-TwoFold-Skate}"
-# Actor history encoder: mlp | gru | lstm (all 360-d in, 16-d out). On the
-# skate task, 300 iterations each at 4096 envs, seed 1, MLP / GRU / LSTM ended at
-# reward 13.4 / 13.9 / 14.7, tracking error 0.47 / 0.47 / 0.44 m/s and falls
-# 16 / 17 / 15 %. LSTM is the default; it is ~1.5x slower per iteration than MLP.
-ACTOR_ARCH="${ACTOR_ARCH:-lstm}"
+TASK="${TASK:-xTerra-Mjlab-Velocity-HighSpeed-Dhav1w-Phase1}"
 DEVICE="${DEVICE:-cuda:0}"
 # 1536 sits at ~89% of the laptop RTX 3060's 6 GB with terrain + the full
 # sensor set; 2048 OOMs in warp's graph creation. warp and torch contend for
@@ -59,12 +55,10 @@ ARGS=(
   # crashes after the checkpoint loads, leaving an empty run dir.
   --logger tensorboard
   --headless
-  --actor_arch "$ACTOR_ARCH"
   "$@"
 )
 
 echo "[hs] task      : $TASK"
-echo "[hs] actor     : $ACTOR_ARCH"
 echo "[hs] envs      : $NUM_ENVS on $DEVICE"
 echo "[hs] iterations: $MAX_ITER  (absolute total, not additional)"
 echo "[hs] run        : $EXPERIMENT/$RUN_NAME"

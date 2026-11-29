@@ -2,162 +2,97 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
-## Non-negotiable rules
+## What this is
 
-1. **Never change the URDF/MJCF files or any physical constraint we were given**: masses, inertias, actuator limits and torque curves, PD gains, action scales, joint limits, wheel speed limits. The README calls these "characterisations, not hyperparameters".
-2. **Policy inputs and outputs are fixed.** The actor takes 360-d (6 × 60-d frames) and outputs 16-d. Never change the dimensions or their order.
-3. **Submissions must follow the docs exactly.** See "Submission contract" below and README §1.
-4. **Git (from `AGENTS.md`):**
-   - Never `git commit` without asking first, and never push.
-   - Keep the user's personal identity out of commits, branch names, code and docs. Use team-generic metadata (`team-8914`) and technical branch names.
-   - Everything here is Inter IIT work and stays in private repos. Never add a public remote and never publish anything.
+An RL locomotion stack for the DHAV-Hy (code name DHAV-1W) wheeled quadruped, built for the xTerra Robotics high-speed challenge at Inter IIT Tech Meet 15.0. It runs on MuJoCo through mjlab 1.5.3 (MuJoCo-Warp on GPU) with `rsl_rl` PPO. The goal is a **blind** velocity-tracking policy that drives as fast as it can without falling or self-colliding. The problem statement is `xTerra Robotics.pdf`. The full design and run history is in `DEPLOYABILITY_RESEARCH.md` (numbered sections that the task docstrings cite) and `handover/TRAINING_GUIDE.md`.
 
 ## Commands
 
-The conda env is `dhav`. If `python` is not on PATH, use `/home/robotics/miniconda3/envs/dhav/bin/python`, or set `PY=...` for the shell scripts.
+The environment is the conda env `dhav` (`pip install -e .` then `pip install -r requirements.txt`; install torch from the PyTorch index for your CUDA version).
 
 ```bash
-# Train. Defaults: TASK=...-TwoFold-Skate, ACTOR_ARCH=lstm (mlp/gru also work), NUM_ENVS=1536 (use 4096 on the A4000), MAX_ITER=20000, nohup background.
-scripts/train_hs_dhav1w.sh
-TASK=xTerra-Mjlab-Velocity-HighSpeed-Dhav1w-TwoFold FOREGROUND=1 scripts/train_hs_dhav1w.sh
-scripts/train_hs_dhav1w.sh --warm_start logs/.../model_N.pt   # weights only; curriculum restarts
-scripts/train_hs_dhav1w.sh --resume true ...                  # same run: optimizer, iteration, curriculum state
-
-# Evaluate. Reads the run's own deploy.yaml. The default forward sweep stops at 3 m/s; append --vx ... to go higher.
-scripts/eval_hs_dhav1w.sh <ckpt.pt>              # VIEWER=1 for live view, TERRAIN=1 for the terrain battery
-python scripts/mjlab/eval_speed_sweep.py <TASK_ID> <ckpt.pt> --device cuda:0   # pinned-vx sweep (defaults to cuda:1)
-
-# GRU/LSTM checkpoints (model_N.pt with rnn.* weights) load in export_final.py, sim2sim and eval_policy too.
-# Single MuJoCo rollout / video. --analyze is required: _rollout needs probes that are only built under it.
-python scripts/sim2sim_mujoco_dhav1w.py ... --analyze --analyze-dir <out>
-
-# Analyse a run
+# Train. The wrapper defaults to the starter task; pass TASK=... for the Deploy family.
+TASK=xTerra-Mjlab-Velocity-Dhav1w-Deploy-HwDR FOREGROUND=1 scripts/train_hs_dhav1w.sh
+python scripts/mjlab/train.py --task <task-id> --num_envs 4096 --headless --logger tensorboard \
+    --warm_start submission/final_weights.pt   # weights only: fresh optimizer, iteration 0, fresh curriculum
+#   --resume / --load_run / --checkpoint continue the same run, with its optimizer and curriculum state
 tensorboard --logdir logs/
-python scripts/mjlab/plot_training_curves.py <run_dir> [<run_dir> ...]
-python scripts/deep_analysis.py <run_dir> --stdout-log <file>.stdout.log   # writes analysis/deep/<run>/
 
-# Tests: stdlib unittest, CPU only, no simulator. pytest is not installed.
-PYTHONPATH=. python -m unittest tests.test_twofold_curriculum tests.test_skate_rewards -v
-PYTHONPATH=. python -m unittest tests.test_twofold_curriculum.<Class>.<test_name>
-
-# Submission
-python scripts/export_final.py <run>/model_N.pt
+# Export a checkpoint to the submission format
+python scripts/export_final.py logs/.../model_N.pt          # stock export to submission/
 python scripts/export_final.py --check submission/final.pt
+python scripts/export_deploy.py <ckpt.pt> --out <dir> --lat-acc 2.943 --slowdown 3.0,0.6,1.5,1.5   # Deploy family: command clamp + IMU governor
+
+# Evaluate
+scripts/eval_hs_dhav1w.sh <policy.pt>                       # organisers' command sweep -> analysis/hs_dhav1w/
+python scripts/deploy_audit.py --policy <policy.pt> --workers 6 --out analysis/audit/<name>   # ~300-check deployability gate
+
+# Tests (CPU, no simulator for the first two)
+python -m unittest tests/test_deploy_terms.py tests/test_deploy_audit.py tests/test_xt_curve.py
+python -m unittest tests.test_deploy_terms.TestHeightDeadband      # a single test class
 ```
 
-Run output goes to `logs/him_rsl_rl/<experiment>/<run>/`, with stdout at `logs/him_rsl_rl/<experiment>/<run_name>.stdout.log`. `logs/`, `analysis/`, `outputs/` and `videos/` are gitignored. `submission/` is committed on purpose.
+There is no linter config beyond a stray `.ruff_cache`. Run CPU-side scripts with `OMP_NUM_THREADS=1` and keep to about 14 simulation workers. More caused a freeze once.
 
 ## Architecture
 
-### Training stack
-- **Call chain:** `scripts/train_hs_dhav1w.sh` → `scripts/mjlab/train.py` → `Dhav1wVelocityRunner` (`config/dhav1w/rl_cfg.py`) → `XTerraOnPolicyRunner` (`xterra_loco/mjlab/rl/runner.py`) → mjlab's runner → rsl_rl PPO.
-- **Startup check:** the runner asserts the interleaved deploy contract at startup (joint order, action layout), so a drift between the MJCF and the config fails fast.
-- **Checkpoint saves:**
-  - Any env attribute named `_xt_speed*` is persisted for `--resume`. Curriculum state must use that prefix to survive a resume.
-  - `params/deploy.yaml` is rewritten at every save, and pinned per checkpoint as `params/deploy_model_N.yaml`. `export_final.py` prefers the pinned copy, because the curriculum widens the command range during training.
+**Task registry.** `xterra_loco/mjlab/tasks/velocity/config/dhav1w/__init__.py` registers each task ID with mjlab. Each ID pairs an env-cfg factory with the shared PPO cfg and a runner class. The tasks form a lineage, each one building on the last:
+- the starter: `HighSpeed-Dhav1w-Phase1` (`phase1_highspeed_env_cfg.py`, built on `phase1_env_cfg.py`);
+- Phase A, on the DC motor law: `Deploy` → `Deploy-Step` → `Deploy-Obstacle` → `Deploy-Speed*` → `Deploy-ObstacleFast` (run A) → `Deploy-Ride` (run B);
+- Phase B, on the official leg curve: `Deploy-HwCurve` → `Deploy-HwDR` (the current submission) → `Deploy-HwForces` → `Deploy-HwSpeed`.
 
-### Tasks
-Tasks are registered in `xterra_loco/mjlab/tasks/velocity/config/dhav1w/__init__.py`. Paths below are relative to `xterra_loco/mjlab/tasks/velocity/`.
+All Deploy-family factories live in `deploy_env_cfg.py`. Each one copies its parent's cfg and changes only what its docstring lists. Their reward terms live in `mdp/deploy_terms.py`. The older `mdp/rewards.py` and `mdp/go2_parity_rewards.py` serve the starter and phase1 tasks.
 
-- **`xTerra-Mjlab-Velocity-HighSpeed-Dhav1w-Phase1`:** built by `phase1_highspeed_env_cfg.py`, which is a thin override of `phase1_env_cfg.py`. It changes the speed ceiling, terrain, stance height and divergence guard. Reward terms, observations, payload DR and the H-Inf adversary come from phase1. Its curriculum is the stock simple one.
-- **`xTerra-Mjlab-Velocity-HighSpeed-Dhav1w-TwoFold`:** the current work on this branch. Built by `highspeed_twofold_env_cfg.py` on top of Phase1, so the policy contract is unchanged.
-  - **Single tuning file:** `config/dhav1w/twofold_curriculum_cfg.py`. Edit values there only. It holds two configs:
-    - `TwoFoldCurriculumCfg`, the curriculum.
-    - `CommonFixesCfg`, curriculum-agnostic environment fixes, each with an ablation flag.
-  - **Fold 1, `mdp/twofold_curriculum.py`:**
-    - Per-axis caps with a banded gate. The top band must track, and the slow band and standing must not regress.
-    - Consecutive passes are required to expand, and the cap retreats on failure.
-    - Yaw is capped by speed (rollover limit).
-    - The file also holds `terrain_levels_tracking`.
-    - State lives in `env._xt_speed_twofold`. Register the curriculum term **before** `terrain_levels`. Don't name state `_xt_speed_stdk_*`, because `rewards._percmd_err2` reads that prefix as a kernel width.
-  - **Fold 2, `mdp/twofold_commands.py`:**
-    - Commands ramp toward a target at a randomized acceleration, with an ACS leash to the measured speed.
-    - Lanes: dash from standing, delayed yaw, and lateral fading with speed. Heading control is off.
-    - Gate statistics count only settled steps, measured against the target.
-  - **Fold 3:** robustness level `rho` widens the payload COM band, push force and friction, but only while the speed gate is healthy.
-  - **Supporting modules:**
-    - `mdp/common_fix_rewards.py`: speed-gated anti-lift terms above about 2.5–3.4 m/s command, progress capped to the command, cost of transport (CoT), yaw linear tracking, self-collision count.
-    - `mdp/disturbances.py`: 0.1 s horizontal push impulse.
-    - `mdp/nan_guard.py`: replaces non-finite observations and resets the affected env as a timeout. Without it, a single NaN kills the run inside rsl_rl's `check_nan`.
-- **`xTerra-Mjlab-Velocity-HighSpeed-Dhav1w-TwoFold-Skate`:** TwoFold plus leg-propulsion and obstacle rewards. Built by `dhav1w_highspeed_twofold_skate_env_cfg` in `highspeed_twofold_env_cfg.py`.
-  - **Values:** `SkateCfg` in `twofold_curriculum_cfg.py`, each term with an on/off flag.
-  - **Terms:** in `mdp/skate_rewards.py`, rewards only:
+**MDP pieces** (`tasks/velocity/mdp/`):
+- `commands.py` and `curriculums.py`: per-env speed curriculum with promotion and demotion hysteresis. State is kept on env attributes prefixed `_xt_speed`.
+- `adr.py`: automatic domain randomisation. It widens a range only when performance at its edge passes a threshold. It paces the DC → official-curve blend, motor/sensor DR and forces.
+- `domain_randomization.py`, `forces.py`, `terminations.py`, `self_clearance.py`, `nan_guard.py`: DR, pushes, terminations, the self-clearance margin, and a guard that resets an env with non-finite observations.
+- `symmetry_dhav1w.py`: left/right mirror maps used by `Dhav1wSymmetryRunner`.
 
-    | Term(s) | Source | What it does |
-    |---|---|---|
-    | `leg_utility_swing`, `neighbor_swing` | Bjelonic 2010.06322 | Leg utility ellipse around the default-stance axle position; neighbouring-legs rule |
-    | `segment_position_goal`, `position_stall` | Chamorro 2402.06143 | Position goal = command integrated over each segment in the world frame |
-    | `stance_leg_push` | Ours | Rearward stance sweep, only for commands past about 3 m/s |
+**Runner** (`xterra_loco/mjlab/rl/runner.py`): stock rsl_rl actor-critic with an MLP of 512-256-128 and ELU. It adds three things:
+- it writes `params/deploy.yaml` at startup;
+- it carries the `_xt_speed*` curriculum state through save and load;
+- it handles `--warm_start`, passed in through the `XTERRA_WARM_START` env var.
 
-  - **Supporting changes:** stall relaxation on `wheel_air_dwell`, hip deviation speed-gated, friction top capped at 1.25.
-  - **Robustness before speed:** `SkateCfg.robust_first` makes `rho` (COM, push, friction) rise to the problem-statement values at ≤ 2 m/s, and holds `cap_x` at 2.0 until speed unlocks. Unlock comes at `rho ≥ 0.8`, or after 60 decisions held at the lock (about 900 iterations), whichever is first; it latches, so speed can't stall overnight. Payload mass is −1 to +12 kg from the start.
-  - **Density, CoT and stability terms:** `position_progress`, `touchdown_slip`, CoT eased while skating is being learned, and a speed-scaled `ang_vel_xy`. `stance_leg_push` is gated by wheel speed. Details are in plan doc §8.4.
-  - **Skate-practice lane:** 10% of moving envs get leashed 3.6–4.5 m/s straight-line targets from iteration 0, and are excluded from every gate (marked as probe envs). They practise strokes alongside robustness training. Their speed is logged as `Curriculum/twofold/skate_vx`.
-  - **Run-1 fixes (plan §8.5):**
-    - terrain held at row ≤ 5 until speed unlocks;
-    - `rho_step` 0.025;
-    - smoothness penalties × 0.5;
-    - `touchdown_slip` counts only strides with ≥ 0.05 s of air, at 2–3 m/s and above;
-    - new `stride_air_time` (legged_gym feet air time) for the skating regime.
-  - **`diagonal_stroke`:** pays a diagonal pair airborne together for commands above 3.0–3.6 m/s.
-  - **Best policy:** the runner saves `<run>/best/model_best.pt`, `params/deploy.yaml`, `agent.yaml` and `best_info.yaml`. It picks the highest `cap_x` with `rho ≥ 0.8` and top-speed falls ≤ 8%. Export from there.
-  - **Dashboard:** `python scripts/tb_dashboard.py <logdir>` adds a Custom Scalars tab with only the key curves.
-  - **No free-wheel stage:** above 45 rad/s the wheel motor can only brake (`dc_motor_clip`), so skating means sweeping the grounded hub back. Never disable or alter the wheel actuators for a training stage.
-  - **Reasoning:** plan doc §8.
-  - **Tests:** `tests/test_skate_rewards.py`.
-- **Plan doc vs code:** `HIGH_SPEED_LOCOMOTION_IMPLEMENTATION_PLAN.md` is the design spec. §8 is the final, reviewed version; where §1–7 disagree with it, §8 wins. Some file names in §1–7 differ from the real ones, so trust the code. Reward functions live in:
-  - `mdp/rewards.py`, for example `mechanical_power_pos`
-  - `mdp/go2_parity_rewards.py`, for example `directional_progress`, `*_when_stalled`
-  - `mdp/common_fix_rewards.py`
+`anchored_ppo.py` adds a KL-style penalty toward a frozen reference policy. It is a training loss only and does not change the exported actor. `rl_cfg.py` holds the PPO hyperparameters and runner classes.
 
-### Observation / action contract
-- **Actor obs (360-d):** term-major and oldest-first. Each term's 6 frames are contiguous. A wrong order raises no error; the policy just behaves like noise.
-- **One-step terms (60-d):**
+**Env-var switches:**
 
-  | Term | Dims |
-  |---|---|
-  | `cmd` | 3 |
-  | `ang_vel` | 3 |
-  | `gravity` | 3 |
-  | `joint_pos` (wheels zeroed) | 16 |
-  | `joint_vel` | 16 |
-  | `last_action` | 16 |
-  | `pose_cmd` | 3 |
+| Variable | Default | Effect |
+|---|---|---|
+| `XT_ANCHOR_BETA` | 0 = off | strength of the anchor penalty |
+| `XT_ANCHOR_CKPT` | `submission/final_weights.pt` | reference policy for the anchor |
+| `XT_WARM_STD_SCALE` | unset | scales the warm-started action std |
+| `XT_ACTOR_HISTORY_LEN` | 6 | actor history length |
+| `XT_FORCE_SCALE` | 1.0 | push size in `deploy_audit.py` |
+| `XT_ACT_LAW=xterra2026` | unset | swaps in the official curve in the test tools |
 
-- **Critic:** 414-d, privileged. Privileged info (terrain etc.) may only go to the critic, because the actor is blind.
-- **Action (16-d):** interleaved per leg as `[FL_hip, FL_thigh, FL_calf, FL_wheel, FR_…, RL_…, RR_…]`.
-  - Legs are PD position targets: scale 0.125 rad for hip, 0.25 rad for thigh and calf.
-  - Wheels are velocity targets: scale 5.0 rad/s.
-- **Reference:** the `scripts/sim2sim_mujoco_dhav1w.py` docstring is the canonical wire-format reference.
+**Actuators.** Training uses mjlab's `DcMotorActuator`. Phase B tasks use `assets/dhav1w/xt_curve_actuator.py` (`XtCurveDcMotorActuator`). On the motoring side it blends the DC law with the official XTerra leg curve, `tau = min(38.71, 53.34 − 0.9759ω − 0.04997ω²)`, where the knee gets 2× the torque at ½ the speed. Braking and the wheels stay on the DC law. The curve table shared by training and the test tools is `xterra_loco/actuator_curves.py`. `scripts/_actuator.py` is the matching model on the evaluation side.
 
-## Submission contract
+**Sim2sim and evaluation side** (`scripts/`):
+- `sim2sim_mujoco_dhav1w.py` is plain MuJoCo, outside mjlab. Its module docstring defines the obs/action contract.
+- `eval_policy_dhav1w.py` builds on it, and `deploy_audit.py` builds on that.
+- The `_*.py` files are helpers for scenes, contacts, analytics and the chase cam.
+- These scripts replay a policy through its own `deploy.yaml`.
+- Generated scene files (`xmls/scene_*`) are rewritten on every run. Two audits running at once corrupt each other's `scene_flat.xml`, so give `deploy_audit.py` its own time slot.
 
-`submission/` holds the following, all from the **same run**:
-- `final.pt`: TorchScript actor. The organisers do not import our code.
-- `final_weights.pt`
-- `deploy.yaml`
-- `agent.yaml`
-- `MODEL_CARD.md`
+**The deploy contract.** `xterra_loco/deploy/mjlab_writer.py` writes `deploy.yaml`, which records joint order, action scales, PD gains, clips, `default_joint_pos` and the observation layout.
 
-Before any push:
-1. Open `deploy.yaml` and confirm the velocity limits, joint order, action scales and PD gains match training.
-2. Run `export_final.py --check`.
-3. Run `scripts/eval_hs_dhav1w.sh submission/final.pt`.
+## Hard constraints
 
-Any architecture change (widths, activation, obs layout, history length) must be committed together with the checkpoint it produced. `export_final.py` only knows the stock MLP.
+- **Actor I/O is fixed: 360 inputs (6 frames × 60-d) and 16 outputs.** The observation is *term-major*: each term holds its own frames contiguously, oldest first. The command term (vx, vy, wz) comes first, and `export_deploy.py` relies on that. A wrong ordering raises no error, and the policy just behaves like noise. Joint order is FL, FR, RL, RR, each hip, thigh, calf, wheel.
+- **Never modify the URDF/MJCF, masses, PD gains, action scales, torque or velocity limits, the stance (`INIT_STATE`) or the posture.** These are hardware characterisations, not hyperparameters. The wheel's joint damping in `dhav1w_constants.py` must stay consistent with `xmls/dhav1w.xml`.
+- **Submission contract.** `submission/` holds `final.pt` (TorchScript, deterministic mean), `final_weights.pt`, `deploy.yaml`, `agent.yaml` and `MODEL_CARD.md`, all from the same run. The architecture in the committed code must match the weights at every commit. Before pushing, check the velocity limits and the command clamp in `deploy.yaml`, and confirm that `scripts/eval_hs_dhav1w.sh submission/final.pt` runs in a clean checkout.
+- `--warm_start` needs identical obs and action widths, and loading is strict. Anything scheduled on the iteration count restarts from zero.
+- Pure rolling tops out at 40 rad/s × 0.086 m = 3.44 m/s. Speed above that has to come from leg strokes. Under the DC law the knee is the limit at about 5.2–5.5 m/s.
 
-## Physics that shapes design
+## Working rules
 
-- **Wheel rolling ceiling: about 3.44 m/s** (40 rad/s × 0.086 m). Beyond it only leg strokes add speed. 45 rad/s (3.87 m/s) is the no-load intercept and is not reachable.
-- **Wheel torque falls linearly with speed** (BLDC model). Little torque is left near the top of the range.
-- **Default stance gives base height 0.44049 m:**
-
-  | Joint | Front | Rear |
-  |---|---|---|
-  | hip | 0.0 | 0.0 |
-  | thigh | 0.65 | 0.87 |
-  | calf | −1.44 | −1.37528 |
-
-  The hardware dash starts from this pose with at least 10 kg of payload, so the zero-command posture must match `default_joint_pos`.
-- **Scored envelope:** payload COM ±7 cm in xy and +14 cm in z, 250 N × 0.1 s lateral push, about 10 cm obstacles. 70° pitch or roll counts as a fall. Self-collision is counted.
-- **Wheel action std is capped at 4.0** in `rl_cfg.py`. Without the cap, wheel std runs away while leg std collapses. Read `Policy/std_legs` and `Policy/std_wheels` separately.
+These rules come from the user and from `handover/HANDOVER.md`:
+- Commit or push only when asked. Do not commit `candidates/`.
+- Discuss reward or curriculum changes before starting a training run, and start a run only on the user's go. Run training as a `systemd-run --user` unit so it survives the session.
+- Never stop another job on the GPU. Queue behind it.
+- Gate every 500 iterations: export, audit, then the Terrain.py stress test. Judge each gate against the current best on what the user sees driving: falls, cruise and top speed, speed recovery, push recovery and turn tracking. The audit check count is supporting evidence only. Lead with regressions, and give a verdict of IMPROVED, STALLED or DEGRADED. Two stalls in a row means stop and discuss. A degrade means stop, diagnose and fix.
+- Never pick a checkpoint by training reward. Judge falls on fresh seeds that were never used for selection.
+- The Terrain.py stress tools in `handover/tools/` expect to sit in `outputs/runc/` and need the organisers' repo at `~/xterra_ultimate_test`. Several hard-code paths from another PC, as does `watch.sh`, so fix those first. Terrain.py silently falls back to its own `submission/final.pt` when `--model` does not resolve, so always pass an absolute path.
+- `logs/`, `analysis/`, `outputs/` and `MUJOCO_LOG.TXT` are git-ignored.

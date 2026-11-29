@@ -1,0 +1,19 @@
+N=  100 seeds=24 falls   5 (best  5 on same seeds) [1/3/1] cruise v 3.66 audit 280/307 yaw .4/1/1.6/turn 0.125/0.211/0.235/0.199 P@5.5 272W vx@5.5 5.12
+N=  200 seeds=24 falls   3 (best  5 on same seeds) [1/2/0] cruise v 3.69 audit 279/307 yaw .4/1/1.6/turn 0.144/0.227/0.253/0.168 P@5.5 309W vx@5.5 5.39
+N=  300 seeds=24 falls   1 (best  5 on same seeds) [1/0/0] cruise v 3.78 audit 280/307 yaw .4/1/1.6/turn 0.138/0.204/0.243/0.167 P@5.5 301W vx@5.5 5.24
+N=  400 seeds=24 falls   7 (best  5 on same seeds) [4/3/0] cruise v 3.75 audit 281/307 yaw .4/1/1.6/turn 0.139/0.195/0.226/0.135 P@5.5 267W vx@5.5 5.12
+N=  500 seeds=48 falls   7 (best  6 on same seeds) [4/2/1] cruise v 3.95 audit 280/307 yaw .4/1/1.6/turn 0.146/0.240/0.250/0.154 P@5.5 310W vx@5.5 5.39
+N=500 GATE written: outputs/runc/mon/s1_v5a/gate_500.txt
+N=  600 seeds=24 falls   3 (best  5 on same seeds) [1/2/0] cruise v 3.99 audit 281/307 yaw .4/1/1.6/turn 0.142/0.268/0.278/0.134 P@5.5 294W vx@5.5 5.19
+N=  700 seeds=24 falls   1 (best  5 on same seeds) [0/1/0] cruise v 3.97 audit 279/307 yaw .4/1/1.6/turn 0.136/0.203/0.244/0.165 P@5.5 312W vx@5.5 5.23
+N=  800 seeds=24 falls   3 (best  5 on same seeds) [1/2/0] cruise v 3.74 audit 280/307 yaw .4/1/1.6/turn 0.165/0.253/0.284/0.158 P@5.5 288W vx@5.5 5.01
+N=  900 seeds=24 falls   3 (best  5 on same seeds) [3/0/0] cruise v 3.89 audit 276/307 yaw .4/1/1.6/turn 0.164/0.246/0.291/0.110 P@5.5 330W vx@5.5 5.29
+N= 1000 seeds=48 falls  10 (best  6 on same seeds) [3/4/3] cruise v 3.65 audit 285/307 yaw .4/1/1.6/turn 0.151/0.245/0.285/0.193 P@5.5 290W vx@5.5 5.17
+N=1000 GATE written: outputs/runc/mon/s1_v5a/gate_1000.txt
+N= 1100 seeds=24 falls   3 (best  5 on same seeds) [0/3/0] cruise v 3.98 audit 280/307 yaw .4/1/1.6/turn 0.178/0.272/0.305/0.109 P@5.5 312W vx@5.5 5.18
+N= 1200 seeds=24 falls   2 (best  5 on same seeds) [1/1/0] cruise v 3.95 audit 283/307 yaw .4/1/1.6/turn 0.148/0.218/0.263/0.134 P@5.5 297W vx@5.5 5.16
+N= 1300 seeds=24 falls   3 (best  5 on same seeds) [0/3/0] cruise v 3.92 audit 284/307 yaw .4/1/1.6/turn 0.147/0.227/0.266/0.181 P@5.5 277W vx@5.5 5.00
+N= 1400 seeds=24 falls   6 (best  5 on same seeds) [1/2/3] cruise v 4.00 audit 276/307 yaw .4/1/1.6/turn 0.150/0.235/0.283/0.140 P@5.5 303W vx@5.5 5.13
+N= 1500 seeds=48 falls   6 (best  6 on same seeds) [2/3/1] cruise v 3.90 audit 283/307 yaw .4/1/1.6/turn 0.115/0.206/0.254/0.198 P@5.5 302W vx@5.5 5.14
+N=1500 GATE written: outputs/runc/mon/s1_v5a/gate_1500.txt
+N= 1600 seeds=24 falls   1 (best  5 on same seeds) [1/0/0] cruise v 3.98 audit 279/307 yaw .4/1/1.6/turn 0.148/0.248/0.275/0.160 P@5.5 333W vx@5.5 5.29

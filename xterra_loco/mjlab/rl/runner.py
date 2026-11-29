@@ -23,8 +23,8 @@ Only three things are added on top of the stock runner:
 
 from __future__ import annotations
 
+import math
 import os
-import shutil
 
 import torch
 from rsl_rl.env import VecEnv
@@ -79,12 +79,11 @@ class XTerraOnPolicyRunner(MjlabOnPolicyRunner):
         if log_dir is not None:
             try:
                 _tc = train_cfg if isinstance(train_cfg, dict) else vars(train_cfg)
-                self._raw_action_clip = _tc.get("clip_actions")
                 dump_deploy_descriptor(
                     self.env.unwrapped,
                     log_dir,
                     num_one_step_obs=self._num_one_step_obs(),
-                    raw_action_clip=self._raw_action_clip,
+                    raw_action_clip=_tc.get("clip_actions"),
                 )
             except Exception as e:  # noqa: BLE001
                 print(f"[WARN] deploy.yaml not written: {e}")
@@ -94,16 +93,6 @@ class XTerraOnPolicyRunner(MjlabOnPolicyRunner):
         warm = os.environ.get(_WARM_START_ENV)
         if warm:
             self.warm_start(warm)
-
-        # ``XTERRA_PREDICTOR_INIT=<ckpt>``: plug a trained 50-frame predictor
-        # (rl/predictor.py, e.g. from the frozen-policy warm-up) into this
-        # actor, whatever else is loaded. Used by the from-scratch run.
-        pinit = os.environ.get("XTERRA_PREDICTOR_INIT")
-        if pinit:
-            actor = self.alg.get_policy()
-            if not hasattr(actor, "load_predictor_from"):
-                raise SystemExit("[ERROR] XTERRA_PREDICTOR_INIT needs a PredictorWindowRNNModel actor")
-            actor.load_predictor_from(pinit)
 
     # ----------------------------------------------------------- warm start
     def warm_start(self, path: str) -> None:
@@ -151,38 +140,33 @@ class XTerraOnPolicyRunner(MjlabOnPolicyRunner):
             "[INFO] warm start: actor + critic transferred; optimizer, "
             "iteration counter and curriculum start fresh"
         )
-        self._raise_leg_std_after_warm_start()
 
-    def _raise_leg_std_after_warm_start(self) -> None:
-        """Floor the 12 LEG action stds at ``$XTERRA_WARM_START_LEG_STD``.
-
-        A converged donor has a small leg std, so a warm-started run that must
-        discover new leg behaviour barely explores it. Only raises (never
-        lowers) the leg dims; the 4 wheel dims keep the donor's std. Unset =
-        no-op, so plain warm starts are unchanged.
-        """
-        floor = os.environ.get("XTERRA_WARM_START_LEG_STD")
-        if not floor:
-            return
-        dist = getattr(self.alg.actor, "distribution", None)
-        param = getattr(dist, "std_param", None)
-        if param is None:
-            raise SystemExit(
-                "[ERROR] XTERRA_WARM_START_LEG_STD needs a 'scalar' std_param "
-                "Gaussian actor; this actor has none."
-            )
-        wheel = {3, 7, 11, 15}  # per-leg interleaved order: hip, thigh, calf, wheel
-        legs = torch.tensor(
-            [i for i in range(param.shape[0]) if i not in wheel], device=param.device
-        )
-        with torch.no_grad():
-            before = param[legs].clone()
-            param[legs] = torch.clamp(param[legs], min=float(floor))
-        print(
-            f"[INFO] warm start: leg std floored at {float(floor)} "
-            f"(mean {before.mean().item():.3f} -> {param[legs].mean().item():.3f}); "
-            f"wheel std kept at {param[sorted(wheel)].detach().cpu().tolist()}"
-        )
+        # Optional exploration-noise scale for fine-tunes (run G, DEPLOYABILITY_RESEARCH.md 11.17): with B 500's
+        # learned std the training rollouts shake the body enough to keep the in-loop governor capped 99.7 % of
+        # the time, against 36.6 % for the mean policy (= deployment). XT_WARM_STD_SCALE multiplies every
+        # ``std_param`` of the donated actor; unset = unchanged.
+        scale = os.environ.get("XT_WARM_STD_SCALE")
+        if scale:
+            k = float(scale)
+            n = 0
+            with torch.no_grad():
+                seen = set()
+                for mod in (getattr(self.alg, "actor", None), getattr(self.alg, "policy", None)):
+                    if mod is None:
+                        continue
+                    for pname, prm in mod.named_parameters():
+                        if id(prm) in seen:
+                            continue
+                        if pname.endswith("std_param") or pname.endswith("std") or pname.endswith("log_std"):
+                            seen.add(id(prm))
+                            if pname.endswith("log_std"):
+                                prm.add_(math.log(k))
+                            else:
+                                prm.mul_(k)
+                            n += 1
+                            print(f"[INFO] warm start: {pname} x{k} -> {prm.detach().cpu().numpy().round(3)}")
+            if n == 0:
+                raise SystemExit("[ERROR] XT_WARM_STD_SCALE set but no std parameter found on the actor")
 
     # ------------------------------------------------------------------ obs
     def _num_one_step_obs(self) -> int:
@@ -254,153 +238,15 @@ class XTerraOnPolicyRunner(MjlabOnPolicyRunner):
                 f"{skipped}"
             )
 
-    # -------------------------------------------------------- deploy.yaml
-    def _refresh_deploy_descriptor(self, ckpt_path: str) -> None:
-        """Rewrite ``params/deploy.yaml`` at every save and keep a per-checkpoint copy.
-
-        A curriculum widens the command ranges during training, but deploy.yaml
-        was written once, at construction, with the STARTING range, and the
-        controller clamps operator input to that envelope. Refreshing it here
-        records the range trained so far; ``params/deploy_<model_N>.yaml``
-        pins it to its checkpoint, and ``scripts/export_final.py`` prefers that
-        copy.
-        """
-        log_dir = os.path.dirname(ckpt_path)
-        if not log_dir:
-            return
-        try:
-            dump_deploy_descriptor(
-                self.env.unwrapped,
-                log_dir,
-                num_one_step_obs=self._num_one_step_obs(),
-                raw_action_clip=getattr(self, "_raw_action_clip", None),
-            )
-            stem = os.path.splitext(os.path.basename(ckpt_path))[0]
-            src = os.path.join(log_dir, "params", "deploy.yaml")
-            if os.path.isfile(src):
-                shutil.copy2(src, os.path.join(log_dir, "params", f"deploy_{stem}.yaml"))
-        except Exception as e:  # noqa: BLE001
-            print(f"[WARN] deploy.yaml not refreshed: {e}")
-
     # ----------------------------------------------------------- checkpoint
-    def _remap_optimizer(self, path: str) -> None:
-        """Carry the checkpoint's Adam statistics over BY PARAMETER NAME.
-
-        Used when the networks gained inputs since the checkpoint (Skate10 from
-        10,100). A brand-new Adam's first step moves every weight by ~lr
-        (m/sqrt(v) = sign(g)), which wrecked the converged 10,100 policy in one
-        update (MuJoCo: 5.9 -> 0.7 m/s). Here unchanged parameters keep their
-        moments and step count; a widened weight keeps them on its old columns
-        and gets m = 0, v = per-row mean of the old v on the new ones; brand-new
-        parameters (the estimator) start with no state (Adam initialises it).
-        """
-        ck = torch.load(path, map_location="cpu", weights_only=False)
-        osd = ck.get("optimizer_state_dict")
-        if not osd:
-            print("[WARN] no optimizer state in checkpoint; Adam starts fresh")
-            return
-        # Parameter names only: a state dict also holds buffers (e.g. the predictor's running
-        # statistics), which have no Adam state. Every parameter of the checkpoint still exists
-        # in the new model (networks only gain inputs / modules), so the new model's parameter
-        # names identify them; state-dict order filtered to parameters = parameters() order.
-        act_p = {n for n, _ in self.alg._raw_actor.named_parameters()}
-        cri_p = {n for n, _ in self.alg._raw_critic.named_parameters()}
-        old_names = [k for k in ck["actor_state_dict"].keys() if k in act_p] + \
-                    [f"critic::{k}" for k in ck["critic_state_dict"].keys() if k in cri_p]
-        old_ids = osd["param_groups"][0]["params"]
-        if len(old_ids) != len(old_names):
-            print(f"[WARN] optimizer has {len(old_ids)} params, checkpoint {len(old_names)} tensors; Adam starts fresh")
-            return
-        old_state = {n: osd["state"].get(i) for n, i in zip(old_names, old_ids)}
-        alg = self.alg
-        new_named = [(n, p) for n, p in alg._raw_actor.named_parameters()] + \
-                    [(f"critic::{n}", p) for n, p in alg._raw_critic.named_parameters()]
-        opt = alg.optimizer
-        new_params = [p for g in opt.param_groups for p in g["params"]]
-        if len(new_params) != len(new_named) or any(a is not b for a, b in zip(new_params, (p for _, p in new_named))):
-            print("[WARN] optimizer parameter order differs from actor+critic; Adam starts fresh")
-            return
-        kept, widened, fresh = 0, 0, 0
-        for name, p in new_named:
-            s = old_state.get(name)
-            if s is None or "exp_avg" not in s:
-                fresh += 1
-                continue
-            ea, eas = s["exp_avg"].to(p.device), s["exp_avg_sq"].to(p.device)
-            if ea.shape == p.shape:
-                kept += 1
-            elif ea.dim() == 2 and ea.shape[0] == p.shape[0] and ea.shape[1] < p.shape[1]:
-                n_old = ea.shape[1]
-                ea = torch.cat([ea, ea.new_zeros(p.shape[0], p.shape[1] - n_old)], dim=1)
-                fill = eas.mean(dim=1, keepdim=True).expand(-1, p.shape[1] - n_old)
-                eas = torch.cat([eas, fill], dim=1)
-                widened += 1
-            else:
-                fresh += 1
-                continue
-            opt.state[p] = {"step": s["step"].clone() if torch.is_tensor(s["step"]) else torch.tensor(float(s["step"])),
-                            "exp_avg": ea.clone(), "exp_avg_sq": eas.clone()}
-        # The adaptive learning rate the checkpoint had settled at (10,100:
-        # 7.6e-5), not the cfg's 1e-3, as a plain resume would have.
-        lr = float(osd["param_groups"][0].get("lr", alg.learning_rate))
-        alg.learning_rate = lr
-        for g in opt.param_groups:
-            g["lr"] = lr
-        print(f"[INFO] resume: Adam state carried over by name (kept {kept}, widened {widened}, "
-              f"fresh {fresh}); learning rate {alg.learning_rate:g}")
-
     def save(self, path: str, infos=None) -> None:
         super().save(path, infos)
-        self._refresh_deploy_descriptor(path)
         xt = self._curriculum_state()
-        if xt:
-            ckpt = torch.load(path, map_location="cpu", weights_only=False)
-            ckpt["xt_curriculum"] = xt
-            torch.save(ckpt, path)
-        self._update_best(path)
-
-    # ------------------------------------------------------- best policy
-    # A checkpoint qualifies once the policy is robust (rho >= BEST_MIN_RHO) and
-    # top-speed falls are at most BEST_MAX_FALLS; the best is the highest forward
-    # cap reached, ties broken by fewer falls. Unattended runs then need no
-    # manual search: export <run>/best/model_best.pt.
-    BEST_MIN_RHO = 0.8
-    BEST_MAX_FALLS = 0.08
-
-    def _update_best(self, ckpt_path: str) -> None:
-        try:
-            st = getattr(self.env.unwrapped, "_xt_speed_twofold", None)
-            if not st or not st.get("log"):
-                return
-            cap, rho = float(st["cap_x"]), float(st["rho"])
-            falls = float(st["log"].get("hi_falls", 1.0))
-            if rho < self.BEST_MIN_RHO or falls > self.BEST_MAX_FALLS:
-                return
-            prev = getattr(self, "_xt_best", None)
-            if prev is not None and (cap, -falls) <= (prev["cap_x"], -prev["hi_falls"]):
-                return
-            run_dir = os.path.dirname(ckpt_path)
-            stem = os.path.splitext(os.path.basename(ckpt_path))[0]
-            best = os.path.join(run_dir, "best")
-            os.makedirs(os.path.join(best, "params"), exist_ok=True)
-            shutil.copy2(ckpt_path, os.path.join(best, "model_best.pt"))
-            for src, dst in (
-                (os.path.join(run_dir, "params", f"deploy_{stem}.yaml"), "deploy.yaml"),
-                (os.path.join(run_dir, "params", "agent.yaml"), "agent.yaml"),
-            ):
-                if os.path.isfile(src):
-                    shutil.copy2(src, os.path.join(best, "params", dst))
-            info = {
-                "checkpoint": stem, "cap_x": cap, "rho": rho, "hi_falls": falls,
-                "hi_err": float(st["log"].get("hi_err", float("nan"))),
-            }
-            with open(os.path.join(best, "best_info.yaml"), "w") as f:
-                for k, v in info.items():
-                    f.write(f"{k}: {v}\n")
-            self._xt_best = info
-            print(f"[BEST] {stem}: cap_x {cap:.2f} m/s, rho {rho:.2f}, top-speed falls {falls:.3f}")
-        except Exception as e:  # noqa: BLE001
-            print(f"[WARN] best policy not updated: {e}")
+        if not xt:
+            return
+        ckpt = torch.load(path, map_location="cpu", weights_only=False)
+        ckpt["xt_curriculum"] = xt
+        torch.save(ckpt, path)
 
     def load(
         self,
@@ -409,24 +255,7 @@ class XTerraOnPolicyRunner(MjlabOnPolicyRunner):
         strict: bool = True,
         map_location: str | None = None,
     ) -> dict:
-        # ``XTERRA_RESUME_FRESH_OPTIMIZER=1``: a resume (weights, iteration,
-        # curriculum) whose networks gained inputs since the checkpoint (Skate10
-        # from 10,100): the Adam state no longer matches the parameter shapes,
-        # so it starts fresh while everything else continues.
-        remap = load_cfg is None and bool(os.environ.get("XTERRA_RESUME_FRESH_OPTIMIZER"))
-        if remap:
-            load_cfg = {"actor": True, "critic": True, "optimizer": False, "iteration": True, "rnd": True}
         infos = super().load(path, load_cfg, strict, map_location)
-        if remap:
-            self._remap_optimizer(path)
-        elif load_cfg is None or load_cfg.get("optimizer", True):
-            # A resume continues at the learning rate the run had adapted to
-            # (rsl_rl does not save it and would restart the adaptive schedule
-            # at the cfg's 1e-3).
-            groups = getattr(self.alg.optimizer, "param_groups", None)
-            if groups:
-                self.alg.learning_rate = float(groups[0]["lr"])
-                print(f"[INFO] resume: learning rate {self.alg.learning_rate:g} (from the checkpoint)")
         # Only a true resume restores the curriculum; a policy-only warm start
         # (``iteration`` off) must start the ramp from the cfg floor.
         if load_cfg is not None and not load_cfg.get("iteration", True):

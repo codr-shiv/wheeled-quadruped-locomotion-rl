@@ -77,7 +77,9 @@ def _make_safe(func: Callable, group: str, name: str) -> Callable:
             out = torch.nan_to_num(out, nan=0.0, posinf=100.0, neginf=-100.0)
         return out
 
-    nan_safe_obs.__name__ = f"nan_safe_{getattr(func, '__name__', name)}"
+    # Keep the original name so deploy.yaml (mjlab_writer records term.func.__name__)
+    # is identical with or without the guard.
+    nan_safe_obs.__name__ = getattr(func, "__name__", name)
     nan_safe_obs.__wrapped__ = func
     return nan_safe_obs
 

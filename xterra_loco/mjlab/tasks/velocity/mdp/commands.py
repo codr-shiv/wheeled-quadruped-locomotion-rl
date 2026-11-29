@@ -441,3 +441,126 @@ def upgrade_twist_command_cfg(env_cfg) -> None:
     env_cfg.commands["twist"] = XTerraVelocityCommandCfg(
         **{f.name: getattr(old, f.name) for f in _dc.fields(old)}
     )
+
+
+# --------------------------------------------------------------------------- #
+# Command ramp (DEPLOYABILITY_RESEARCH.md section 11.6).
+# --------------------------------------------------------------------------- #
+def ramp_toward(current: torch.Tensor, target: torch.Tensor, rate: torch.Tensor, dt: float) -> torch.Tensor:
+    """Move ``current`` toward ``target`` by at most ``rate * dt`` per call (elementwise)."""
+    step = (rate * dt).clamp_min(0.0)
+    return current + torch.clamp(target - current, -step, step)
+
+
+def lat_acc_clip(vx: torch.Tensor, wz: torch.Tensor, a_max: float) -> torch.Tensor:
+    """Lateral-acceleration command envelope |wz| <= a_max / |vx| (friction circle a <= mu g and
+    static rollover a <= g t / h; DEPLOYABILITY_RESEARCH.md section 11.7). a_max <= 0 disables."""
+    if a_max <= 0.0:
+        return wz
+    lim = a_max / vx.abs().clamp_min(1e-3)
+    return torch.maximum(torch.minimum(wz, lim), -lim)
+
+
+class DeployRampVelocityCommand(XTerraVelocityCommand):
+    """``XTerraVelocityCommand`` whose linear command (vx, vy) ramps to each newly sampled
+    value over ``ramp_time_s`` (KAIST Hound, arXiv 2312.17507: from rest the command ramps up
+    over the first second; "without the ramp the robot learns to stand still").
+
+    ``rel_step_envs`` of the envs keep instantaneous step commands at every resample, so a
+    sudden joystick change stays in the training distribution. At an episode start the
+    ramp begins from 0 (the robot is at rest); otherwise from the previous command. Yaw,
+    heading control, standing envs and every lane (at-cap, probe) are unchanged: the lanes
+    set the ramp's target."""
+
+    def __init__(self, cfg: "DeployRampVelocityCommandCfg", env: ManagerBasedRlEnv):
+        super().__init__(cfg, env)
+        n = self.num_envs
+        self._ramp_target = torch.zeros(n, 2, device=self.device)
+        self._ramp_rate = torch.zeros(n, 2, device=self.device)
+        self._ramp_on = torch.zeros(n, dtype=torch.bool, device=self.device)
+
+    def _resample_command(self, env_ids: torch.Tensor) -> None:
+        prev = self.vel_command_b[env_ids, :2].clone()
+        fresh = self._env.episode_length_buf[env_ids] <= 1
+        prev[fresh] = 0.0
+        super()._resample_command(env_ids)
+        self._turn_lane(env_ids)
+        target = self.vel_command_b[env_ids, :2].clone()
+        on = torch.rand(env_ids.numel(), device=self.device) >= float(self.cfg.rel_step_envs)
+        on &= ~self.is_world_env[env_ids] & ~self.is_standing_env[env_ids]
+        self._ramp_target[env_ids] = target
+        self._ramp_rate[env_ids] = (target - prev).abs() / max(float(self.cfg.ramp_time_s), 1e-6)
+        self._ramp_on[env_ids] = on
+        start = torch.where(on[:, None], prev, target)
+        self.vel_command_b[env_ids, :2] = start
+        self._apply_lat_acc(env_ids)
+
+    def _turn_lane(self, env_ids: torch.Tensor) -> None:
+        """Turn-in-place rehearsal lane (section 11.11): ``rel_turn_envs`` of the free envs
+        (not standing, heading, at-cap, probe or world-frame) get vx = vy = 0 and
+        |wz| ~ U[turn_wz_min, yaw cap], so the turn-in-place skill keeps a fixed share of
+        samples while the forward envelope trains at 5-6 m/s."""
+        frac = float(getattr(self.cfg, "rel_turn_envs", 0.0))
+        if frac <= 0.0 or env_ids.numel() == 0:
+            return
+        sel = torch.rand(env_ids.numel(), device=self.device) <= frac
+        sel &= ~self.is_standing_env[env_ids] & ~self.is_heading_env[env_ids] & ~self.is_world_env[env_ids]
+        sel &= ~self.is_atcap_env[env_ids] & ~self.is_probe_env[env_ids]
+        ids = env_ids[sel]
+        if ids.numel() == 0:
+            return
+        wz_cap = self._axis_caps()[2][ids]
+        lo = torch.minimum(torch.full_like(wz_cap, float(self.cfg.turn_wz_min)), wz_cap)
+        mag = lo + torch.rand_like(wz_cap) * (wz_cap - lo)
+        sign = torch.where(torch.rand_like(mag) < 0.5, -1.0, 1.0)
+        self.vel_command_b[ids, 0] = 0.0
+        self.vel_command_b[ids, 1] = 0.0
+        self.vel_command_b[ids, 2] = sign * mag
+        self.vel_command_w[ids] = self.vel_command_b[ids]
+
+    def _apply_lat_acc(self, env_ids: torch.Tensor | None = None) -> None:
+        a = float(getattr(self.cfg, "lat_acc_max", 0.0))
+        if a <= 0.0:
+            return
+        c = self.vel_command_b if env_ids is None else self.vel_command_b[env_ids]
+        wz = lat_acc_clip(c[:, 0], c[:, 2], a)
+        if env_ids is None:
+            self.vel_command_b[:, 2] = wz
+        else:
+            self.vel_command_b[env_ids, 2] = wz
+
+    def _update_command(self) -> None:
+        super()._update_command()
+        ids = (self._ramp_on & ~self.is_standing_env).nonzero(as_tuple=False).flatten()
+        if ids.numel() > 0:
+            self.vel_command_b[ids, :2] = ramp_toward(
+                self.vel_command_b[ids, :2], self._ramp_target[ids], self._ramp_rate[ids], self._env.step_dt)
+        self._apply_lat_acc()  # after heading control and the ramp: every env obeys the envelope
+
+
+@dataclass(kw_only=True)
+class DeployRampVelocityCommandCfg(XTerraVelocityCommandCfg):
+    ramp_time_s: float = 1.0
+    """Seconds for the linear command to reach a newly sampled value (Hound: 1 s)."""
+    rel_step_envs: float = 0.2
+    """Fraction of envs (per resample) keeping instantaneous step commands."""
+    lat_acc_max: float = 0.0
+    """Lateral-acceleration envelope |wz| <= lat_acc_max / |vx| in m/s^2 (0 = off; section 11.7)."""
+    rel_turn_envs: float = 0.0
+    """Fraction of free envs per resample commanded to turn in place (section 11.11; 0 = off)."""
+    turn_wz_min: float = 0.5
+    """Lower edge of |wz| in the turn-in-place lane (rad/s); the upper edge is the yaw cap."""
+
+    def build(self, env: ManagerBasedRlEnv) -> DeployRampVelocityCommand:
+        return DeployRampVelocityCommand(self, env)
+
+
+def upgrade_to_ramp_command_cfg(env_cfg, ramp_time_s: float = 1.0, rel_step_envs: float = 0.2,
+                                lat_acc_max: float = 0.0) -> None:
+    """Swap the twist command for :class:`DeployRampVelocityCommandCfg`, keeping every field."""
+    import dataclasses as _dc
+
+    old = env_cfg.commands["twist"]
+    fields = {f.name: getattr(old, f.name) for f in _dc.fields(old)}
+    env_cfg.commands["twist"] = DeployRampVelocityCommandCfg(
+        **fields, ramp_time_s=ramp_time_s, rel_step_envs=rel_step_envs, lat_acc_max=lat_acc_max)

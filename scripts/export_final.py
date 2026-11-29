@@ -116,25 +116,12 @@ def main() -> int:
     ap.add_argument("--check", action="store_true",
                     help="verify an existing final.pt instead of converting")
     ap.add_argument("--out", type=Path, default=Path("submission/final.pt"))
-    ap.add_argument("--lin-vel-x-max", type=float, default=None,
-                    help="forward speed [m/s] to declare in deploy.yaml's "
-                         "twist_command.lin_vel_x (the highest command the full "
-                         "test battery passed at). deploy.yaml is written when "
-                         "training STARTS, so without this it keeps the "
-                         "curriculum's starting box (e.g. +0.5) and the policy is "
-                         "commanded at that speed. Required unless --keep-deploy-range.")
-    ap.add_argument("--keep-deploy-range", action="store_true",
-                    help="copy deploy.yaml's twist_command unchanged")
     a = ap.parse_args()
 
     if a.check:
         return check(a.checkpoint)
     if not a.checkpoint.is_file():
         raise SystemExit(f"[ERROR] no such checkpoint: {a.checkpoint}")
-    if a.lin_vel_x_max is None and not a.keep_deploy_range:
-        raise SystemExit(
-            "[ERROR] pass --lin-vel-x-max <validated m/s> (or --keep-deploy-range). "
-            "deploy.yaml records the curriculum's STARTING forward range.")
 
     ckpt = torch.load(a.checkpoint, map_location="cpu", weights_only=False)
     if not (isinstance(ckpt, dict) and "actor_state_dict" in ckpt):
@@ -148,21 +135,7 @@ def main() -> int:
     run_dir = a.checkpoint.parent
     activation = _activation(run_dir)
     net, dims = build_stock_actor(ckpt, activation)
-    sd = ckpt["actor_state_dict"]
-    if any(k.startswith("rnn.") for k in sd):
-        # --actor_arch gru/lstm: a stateless GRU/LSTM over the 6-frame window
-        # feeds the MLP head (xterra_loco/mjlab/rl/window_rnn.py).
-        if any(k.startswith("obs_normalizer.") for k in sd):
-            raise SystemExit("[ERROR] obs_normalization with a window RNN actor is not supported here")
-        from xterra_loco.mjlab.rl.window_rnn import TorchWindowRNNActor, rnn_from_state_dict
-        rnn = rnn_from_state_dict(sd)
-        net = TorchWindowRNNActor(rnn, net).eval()
-        kind = "LSTM" if isinstance(rnn, nn.LSTM) else "GRU"
-        dims = [360] + dims[1:]
-        print(f"[INFO] actor 360 -> {kind}({rnn.hidden_size}) over 6 frames -> "
-              f"head {' -> '.join(map(str, dims[1:]))}  {activation}")
-    else:
-        print(f"[INFO] actor {' -> '.join(map(str, dims))}  {activation}")
+    print(f"[INFO] actor {' -> '.join(map(str, dims))}  {activation}")
 
     ts = torch.jit.script(net)
     obs = torch.randn(4, dims[0])
@@ -180,14 +153,8 @@ def main() -> int:
     shutil.copy2(a.checkpoint, weights)
     print(f"[INFO] wrote {weights}")
 
-    # A curriculum widens the trained command range, so prefer the deploy.yaml
-    # the runner pinned to THIS checkpoint (params/deploy_<model_N>.yaml).
-    pinned = run_dir / "params" / f"deploy_{a.checkpoint.stem}.yaml"
     for name in ("deploy.yaml", "agent.yaml"):
-        cands = (run_dir / "params" / name, run_dir / name)
-        if name == "deploy.yaml":
-            cands = (pinned,) + cands
-        for cand in cands:
+        for cand in (run_dir / "params" / name, run_dir / name):
             if cand.exists():
                 shutil.copy2(cand, a.out.parent / name)
                 print(f"[INFO] copied {name}")
@@ -195,15 +162,6 @@ def main() -> int:
         else:
             print(f"[WARN] no {name} found next to the checkpoint -- "
                   "we need it to replay your policy")
-    deploy = a.out.parent / "deploy.yaml"
-    if a.lin_vel_x_max is not None and deploy.exists():
-        import yaml
-        d = yaml.safe_load(deploy.read_text())
-        tw = d.setdefault("twist_command", {})
-        lo = float((tw.get("lin_vel_x") or [-0.5, 0.5])[0])
-        tw["lin_vel_x"] = [lo, float(a.lin_vel_x_max)]
-        deploy.write_text(yaml.safe_dump(d, sort_keys=False))
-        print(f"[INFO] deploy.yaml twist_command.lin_vel_x = {tw['lin_vel_x']}")
     print("\nCommit submission/ and push. Verify with:\n"
           f"  python scripts/export_final.py --check {a.out}")
     return 0

@@ -39,13 +39,26 @@ _FALLBACK_DC = {
 }
 
 
+# Official XTerra leg-actuator curve (o40, G = 10; organisers' torque-sensor sweep, P50 fit, posted 2026-11-27):
+# motoring side tau(w) = min(38.71, 53.34 - 0.9759 w - 0.04997 w^2), 0 <= w <= 24.3 rad/s, for hip and thigh;
+# the knee (2:1 after the actuator) has 2x the torque at half the speed. The braking side is not measured yet,
+# so braking keeps the DC law's limit (full effort cap). The table lives in xterra_loco/actuator_curves.py, shared
+# with the training actuator (xterra_loco/mjlab/assets/dhav1w/xt_curve_actuator.py).
+from xterra_loco import actuator_curves as _xtc
+
+XT2026_PLATEAU, XT2026_C0, XT2026_C1, XT2026_C2 = _xtc.PLATEAU, _xtc.C0, _xtc.C1, _xtc.C2
+XT2026_NOMINAL = _xtc.NOMINAL
+xt2026_motoring = _xtc.motoring_np
+
+
 def add_actuator_args(parser: argparse.ArgumentParser) -> None:
     parser.add_argument(
-        "--actuator-model", choices=("auto", "dcmotor", "ideal"), default="auto",
+        "--actuator-model", choices=("auto", "dcmotor", "ideal", "xterra2026"), default="auto",
         help="Torque limit law. 'auto' (default) uses the DC motor torque-speed "
              "curve whenever the checkpoint or the fallback table defines one, "
              "else the flat effort cap. 'ideal' forces the flat cap, which is "
-             "what runs before 2026-07-23 used -- pass it to reproduce them.")
+             "what runs before 2026-07-23 used -- pass it to reproduce them. 'xterra2026' "
+             "uses the organisers' measured leg curve (motoring side; braking = DC law) for tests.")
     parser.add_argument(
         "--actuator-report", action="store_true",
         help="Print the resolved per-joint torque-speed parameters and exit "
@@ -86,6 +99,18 @@ class ActuatorModel:
                     break
 
         self.active = np.isfinite(self.sat) & np.isfinite(self.v_nl)
+        # Official measured leg curve (test-only): per-joint gear ratio and the scale of this joint's effort
+        # cap against the nominal 40 / 80 N.m (Terrain.py's DR scales the effort; the curve scales with it).
+        self.law = getattr(args, "actuator_model", "auto")
+        self.xt_ratio = np.full(n, np.nan)
+        self.xt_scale = np.ones(n)
+        if self.law == "xterra2026":
+            for i, jn in enumerate(self.names):
+                for key, (ratio, nominal) in XT2026_NOMINAL.items():
+                    if key in jn:
+                        self.xt_ratio[i] = ratio
+                        self.xt_scale[i] = float(self.effort[i]) / nominal
+                        self.source[i] = "xterra2026"
         # Corner speed where the sloped curve meets the continuous cap.
         with np.errstate(invalid="ignore", divide="ignore"):
             self.v_corner = np.where(
@@ -107,6 +132,16 @@ class ActuatorModel:
             bot = self.sat[a] * (-1.0 - v_c / self.v_nl[a])
             hi[a] = np.minimum(top, self.effort[a])
             lo[a] = np.maximum(bot, -self.effort[a])
+        if self.law == "xterra2026":
+            leg = np.isfinite(self.xt_ratio)
+            mot = xt2026_motoring(dq[leg], self.xt_ratio[leg]) * self.xt_scale[leg]
+            pos = dq[leg] >= 0.0
+            # motoring direction gets the measured curve; the braking direction keeps the DC-law limit
+            hi[leg] = np.where(pos, mot, hi[leg])
+            lo[leg] = np.where(~pos, -mot, lo[leg])
+            # at standstill both directions are motoring
+            z = dq[leg] == 0.0
+            lo[leg] = np.where(z, -mot, lo[leg])
         return lo, hi
 
     def clip(self, tau_desired, dq):
