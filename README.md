@@ -14,47 +14,36 @@ Read `xTerra Robotics.pdf` in this repo for the full problem statement.
 
 ## Leaderboard
 
-_Updated 2026-11-21 · 23 teams · 23 evaluated._
+_Updated 2026-11-29 · 23 teams · 23 evaluated._
 
 **xTerra baseline** is the organisers' reference policy, shown for scale. It is not an entrant: it takes no rank and is not counted in the totals above.
 
-### Ranked
-
-No fall and no self-collision in any evaluation scenario.
-
-| Team | Fell | Self-collision | Max vx (m/s) |
+| Team | Falls | Self-contact | Max vx (m/s) |
 | --- | :-: | :-: | --: |
-| 6522 | no | no | 8.59 |
-| IIT_8511 | no | no | 8.34 |
-| 7669 | no | no | 8.20 |
-| 1960 | no | no | 7.86 |
-| 4389 | no | no | 7.66 |
-| 7114 | no | no | 7.65 |
-| 5624 | no | no | 7.42 |
-| 5709 | no | no | 7.28 |
-| 2259 | no | no | 7.04 |
-| 9786 | no | no | 6.90 |
-| 2792 | no | no | 6.90 |
-| 6621 | no | no | 6.84 |
-| 7882 | no | no | 6.56 |
-| 7532 | no | no | 6.52 |
-| 9309 | no | no | 6.38 |
-| 2152 | no | no | 6.11 |
-| 3089 | no | no | 5.67 |
-| xTerra baseline | no | no | 5.54 |
-| 8914 | no | no | 5.41 |
-| IIT_2477 | no | no | 5.07 |
-| 6739 | no | no | 5.03 |
-
-### Not ranked
-
-Fell or self-collided in at least one evaluation scenario. The speed reached is still shown.
-
-| Team | Fell | Self-collision | Max vx (m/s) |
-| --- | :-: | :-: | --: |
-| 9984 | yes | no | 5.81 |
-| 3962 | yes | no | 5.58 |
-| 4860 | yes | yes | 3.12 |
+| xTerra baseline | 2 | 2 | 5.37 |
+| 6621 | 5 | 3 | 3.13 |
+| 3962 | 12 | 6 | 5.74 |
+| 7669 | 5 | 6 | 4.87 |
+| 7114 | 5 | 4 | 8.26 |
+| 9309 | 4 | 4 | 6.15 |
+| 4389 | 0 | 0 | 5.98 |
+| 6739 | 3 | 1 | 6.17 |
+| 1960 | 2 | 2 | 8.37 |
+| IIT_8511 | 0 | 0 | 8.48 |
+| 7532 | 6 | 7 | 7.31 |
+| 9786 | 0 | 0 | 5.81 |
+| IIT_2477 | 5 | 6 | 5.67 |
+| 4860 | 1 | 1 | 3.21 |
+| 5624 | 3 | 4 | 6.45 |
+| 7882 | 5 | 7 | 6.83 |
+| 5709 | 5 | 10 | 5.41 |
+| 2152 | 2 | 4 | 7.18 |
+| 8914 | 0 | 0 | 5.86 |
+| 2792 | 2 | 3 | 8.37 |
+| 3089 | 2 | 0 | 5.00 |
+| 9984 | 10 | 4 | 5.21 |
+| 2259 | 7 | 3 | 7.76 |
+| 6522 | 5 | 4 | 6.75 |
 
 ---
 
