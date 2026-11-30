@@ -127,3 +127,17 @@ fresh seeds (300-395, 400-495) in `final`.
    reproducibility notes (REPRODUCIBILITY.md; the S0-S2 pinned-screen selections; S0 6000 vs 5500 tie), incidents.
 5. EVALUATION.md label: the latency "0 ms" row is zero delay (Terrain.py default is 1 ms); fix the label in
    `evaluate_final` for any regeneration.
+
+## 2026-11-30 ~12:42: organisers' guideline (Discord, relayed by the user): mean_action_std in training must go under 0.3
+- Ours: S0 1.00 -> 1.34, S1 1.45, S2 1.54, S3 1.40, **S4 (final.pt's stage) 1.58**; speed branches rising (D 2.15).
+  Per dimension (S4 winner): hip 1.10-1.12, thigh 0.84-1.04, calf 0.93-0.96, **wheel 3.28-3.33**. Cause: entropy_coef
+  0.01 rewards noise and nothing anneals it. final.pt itself is deterministic (mean action), but the guideline reads sigma
+  as convergence / smoothness and we fail it 5x.
+- Proposed (needs the user's go): convergence stage S_conv after S6: entropy_coef 0, std annealed geometrically to
+  <= 0.25 per dimension over ~500 iterations then held, KL anchor to the start checkpoint, gated like every stage
+  (288-run falls, audit / smoothness, top speed, self-contacts); config-driven, then `final` re-run. Offline branch first.
+- 2026-11-30 ~12:48 (user: build it first): convergence branch `branch_conv_final` built (AnchoredPPO XT_STD_ANNEAL
+  "0.25,500": every std entry geometric to 0.25 over 500 iterations, held and frozen; XT_ENTROPY_COEF 0;
+  train/branches/launch_conv.sh: final.pt's policy = S4 checkpoint 1500 in its own S4 env, cap 4.19, anchored to
+  itself, 1000 iterations). Queued to take the first GPU slot D / D+C frees (xt-branch-queue), E the second;
+  evaluated at cap 4.19 against final.pt's own 9/288 (xt-branch-conv-E-eval). Test test_std_anneal_schedule.

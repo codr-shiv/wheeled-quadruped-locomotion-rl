@@ -55,6 +55,25 @@ _WARM_START_LOAD_CFG = {
 _CURRICULUM_PREFIXES = ("_xt_speed",)
 
 
+def pad_critic_input(donor: dict, target: dict, first: str = "mlp.0.weight") -> tuple[dict, int]:
+    """Warm start into a critic with MORE inputs (privileged terms appended LAST to the critic group, e.g. the COM
+    height of stage S4Z, 2026-11-30). If the only difference between the donor's and the target's critic state is
+    the first layer's input width (target wider), return the donor state with the new input columns zero-initialised
+    and the number of new columns: the value function is unchanged on the old inputs and the new input starts with no
+    effect. Otherwise return the donor state unchanged and 0 (the strict load then reports any real mismatch)."""
+    if set(donor) != set(target) or first not in donor:
+        return donor, 0
+    for k in donor:
+        if k != first and tuple(donor[k].shape) != tuple(target[k].shape):
+            return donor, 0
+    d, t = donor[first], target[first]
+    if d.dim() != 2 or t.dim() != 2 or d.shape[0] != t.shape[0] or t.shape[1] <= d.shape[1]:
+        return donor, 0
+    w = torch.zeros(tuple(t.shape), dtype=d.dtype)
+    w[:, : d.shape[1]] = d.detach().cpu()
+    return {**donor, first: w}, int(t.shape[1] - d.shape[1])
+
+
 class XTerraOnPolicyRunner(MjlabOnPolicyRunner):
     """Stock actor-critic runner + deploy descriptor + curriculum persistence."""
 
@@ -117,7 +136,15 @@ class XTerraOnPolicyRunner(MjlabOnPolicyRunner):
 
         print(f"[INFO] warm start from {path}")
         try:
-            self.load(path, load_cfg=dict(_WARM_START_LOAD_CFG), strict=True)
+            donor = torch.load(path, map_location="cpu", weights_only=False)
+            crit, n_new = pad_critic_input(donor.get("critic_state_dict", {}), self.alg._raw_critic.state_dict())
+            if n_new:
+                d_in = donor["critic_state_dict"]["mlp.0.weight"].shape[1]
+                print(f"[INFO] warm start: critic input {d_in} -> {d_in + n_new}, {n_new} new column(s) "
+                      "zero-initialised (privileged input appended last; donor value function unchanged)")
+                self.alg.load({**donor, "critic_state_dict": crit}, dict(_WARM_START_LOAD_CFG), True)
+            else:
+                self.load(path, load_cfg=dict(_WARM_START_LOAD_CFG), strict=True)
         except (RuntimeError, KeyError) as e:
             raise SystemExit(
                 f"[ERROR] --warm_start: {path} does not fit this task's "

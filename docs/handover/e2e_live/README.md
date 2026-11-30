@@ -1,5 +1,9 @@
 # Handover: the live end-to-end training run (branch `scratch_run`)
 
+> **NEW AGENT? Read [AGENT_CONTEXT.md](AGENT_CONTEXT.md) first.** It is the living, always-current summary (state,
+> what is running, rules, open decisions, event log) and is updated after every event. The files below are the detail.
+
+
 Updated 2026-11-29 23:05 IST for the next agent, which is to see the run through to `final.pt`. Start here, then read
 in this order:
 
@@ -15,7 +19,10 @@ in this order:
 | 8 | [INCIDENTS.md](INCIDENTS.md) | What went wrong, cause, fix, recovery |
 | 9 | [TENSORBOARD.md](TENSORBOARD.md) | How the curves are built and read; the user's open complaint |
 | 10 | [COMMANDS.md](COMMANDS.md) | Copy-paste commands: watch, stop, resume, gate, probes, ablations |
-| 11 | [scripts/](scripts/) | `fall_anatomy.py`, `stage_curves.py` |
+| 10b | [FINDINGS_2026-11-30.md](FINDINGS_2026-11-30.md) | All of 30 Nov's findings in one place (result, evaluation, bugs, speed, std, fine_tuning branch) |
+| 10c | [SPEED_RESEARCH.md](SPEED_RESEARCH.md) | How to reach best_s2's 5.8-6 m/s under flipped braking: measurement, gait cause, literature, ranked branches |
+| 11 | [FINE_TUNING_COMPAT.md](FINE_TUNING_COMPAT.md) | Review of the `fine_tuning` branch: conflicts and what to fix before fine-tuning |
+| 12 | [scripts/](scripts/) | `fall_anatomy.py`, `stage_curves.py` |
 
 Background: [`../E2E_PIPELINE_HANDOVER.md`](../E2E_PIPELINE_HANDOVER.md) (pipeline design, file-by-file changes, novelty),
 [`../../TRAINING_PLAN.md`](../../TRAINING_PLAN.md) (the approved plan). Where they disagree, this folder is newer.
