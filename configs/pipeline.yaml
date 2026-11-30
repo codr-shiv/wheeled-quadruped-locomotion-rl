@@ -37,7 +37,7 @@ reward:
   # Vertical CG bound from S0: COM height above ground 0 in [lo, hi], linear over the 5 cm band, quadratic beyond;
   # rate = |dh/dt|. Weights PROVISIONAL (plan 9.1: the S4Z screen was not finished in run 1; the rate stays below
   # the bound's weight).
-  cg_height: {lo: 0.25, lo_quad: 0.20, hi: 0.48, hi_quad: 0.53, w_bound: -10.0, w_rate: -1.0}
+  cg_height: {lo: 0.25, lo_quad: 0.20, hi: 0.48, hi_quad: 0.53, w_bound: -10.0, w_rate: 0.0}   # w_rate REMOVED on lstm_scratch_withoutcg (was -1.0)
   wide_x_kernel: {std: 2.0, weight: 3.0, from: S1}       # forward kernel std 2 above the wheel limit
   thigh_drive: {weight: 3.0, cap: 0.6, from: S1}         # branch I's thigh-led stroke, learned early
   slope:                                                  # active on slope tiles only (plan 4.7)
@@ -46,7 +46,7 @@ reward:
     slip_lateral: -1.0      # downhill speed while vy is commanded (screen 0.5 / 1 / 2)
     slip_from: S1
   drift:                                                  # gated until yaw is learned (plan 4.8)
-    heading: -1.0           # |psi - psi_ref| while |wz_cmd| < 0.05 (screen 0.5 / 1 / 2)
+    heading: 0.0            # REMOVED on branch lstm_scratch_withoutcg (was -1.0: heading hold)
     lateral: -0.5           # sideways creep off the latched line, m/s (screen 0.25 / 0.5 / 1)
     unlock: {threshold: 0.8, hold_iters: 500}
     force_at: S2            # not unlocked by the end of S1 -> forced on at S2's start, logged as [decision]

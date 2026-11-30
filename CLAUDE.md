@@ -10,6 +10,11 @@ per step, 16-d output (12 leg position targets, 4 wheel velocity targets). Built
 policy comes from one scripted pipeline (`train/run_pipeline.py`, started by `train/launch.sh`), from iteration 0 to
 `final.pt`.
 
+> **Branch `lstm_scratch_withoutcg`:** identical to `lstm_scratch` except two reward terms are removed in
+> `configs/pipeline.yaml` (weight 0, so the builder leaves them out): `heading_drift` (heading hold) and
+> `com_height_rate` (COM-height rate). `lateral_drift` (still gated by the yaw unlock), the vertical CG bound
+> `com_height_bound` and the COM-height critic input stay. Run it with the same commands (`docs/RUN_GUIDE.md`).
+
 **State (2026-11-30, branch `lstm_scratch`):**
 - Curriculum v2 (`docs/handover/e2e_live/CURRICULUM_V2_PLAN.md`) is implemented and smoke-tested on the build PC.
 - The full run has not started; it will run on another GPU. There is no `final.pt` yet.

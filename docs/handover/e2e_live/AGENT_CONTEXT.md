@@ -3,6 +3,11 @@
 **Last updated: 2026-11-30 (evening) IST**, by the Claude Code session that built curriculum v2 on branch
 `lstm_scratch` (build PC `/home/robotics/xterra_high_speed_challenge`, RTX A4000 16 GB, 20 cores, 23 GB RAM).
 
+> **Branch `lstm_scratch_withoutcg`:** identical to `lstm_scratch` except two reward terms are removed in
+> `configs/pipeline.yaml` (weight 0, so the builder leaves them out): `heading_drift` (heading hold) and
+> `com_height_rate` (COM-height rate). `lateral_drift` (still gated by the yaw unlock), the vertical CG bound
+> `com_height_bound` and the COM-height critic input stay. Run it with the same commands (`docs/RUN_GUIDE.md`).
+
 ## 0. CURRENT STATE: curriculum v2 (stateful LSTM), branch `lstm_scratch`
 
 - **Plan:** `CURRICULUM_V2_PLAN.md` (this folder).

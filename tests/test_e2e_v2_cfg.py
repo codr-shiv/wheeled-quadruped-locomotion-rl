@@ -76,8 +76,8 @@ def test_s1_plus_commands(cfgs):
 
 # --------------------------------------------------------------------------- rewards
 S1_ONLY = ("thigh_drive", "track_lin_vel_x_wide", "fall_penalty", "slope_slip_lateral")
-FROM_S0 = ("com_height_bound", "com_height_rate", "heading_drift", "lateral_drift", "slope_hold_drift",
-           "cg_circle", "cg_rate", "cg_outside")
+FROM_S0 = ("com_height_bound", "lateral_drift", "slope_hold_drift", "cg_circle", "cg_rate", "cg_outside")
+REMOVED = ("heading_drift", "com_height_rate")   # branch lstm_scratch_withoutcg: weight 0 in configs/pipeline.yaml
 
 
 def test_s0_reward_set(cfgs):
@@ -94,11 +94,11 @@ def test_rewards_from_s0_present_everywhere(cfgs):
             assert k in cfg.rewards, (s, k)
         r = cfg.rewards
         assert r["com_height_bound"].weight == pytest.approx(-abs(P["reward"]["cg_height"]["w_bound"]))
-        assert r["com_height_rate"].weight == pytest.approx(-abs(P["reward"]["cg_height"]["w_rate"]))
-        assert r["heading_drift"].weight == pytest.approx(-1.0)
+        for k in REMOVED:
+            assert k not in r, (s, k)
         assert r["lateral_drift"].weight == pytest.approx(-0.5)
         assert r["slope_hold_drift"].weight == pytest.approx(-2.0)
-        assert r["heading_drift"].func is sd.heading_drift and r["lateral_drift"].func is sd.lateral_drift
+        assert r["lateral_drift"].func is sd.lateral_drift
 
 
 def test_s1_plus_rewards(cfgs):
@@ -159,7 +159,7 @@ def test_drift_unlock_curriculum(cfgs):
     for s, cfg in cfgs.items():
         du = cfg.curriculum["drift_unlock"]
         assert du.func is sd.drift_unlock
-        assert du.params["terms"] == ("heading_drift", "lateral_drift"), s
+        assert du.params["terms"] == ("lateral_drift",), s
         assert du.params["max_yaw"] == P["command"]["max_yaw"]
         assert du.params["hold_iters"] == 500 and du.params["threshold"] == pytest.approx(0.8)
         assert du.params["steps_per_iter"] == P["policy"]["num_steps_per_env"]
