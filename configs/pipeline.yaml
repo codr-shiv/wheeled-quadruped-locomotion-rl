@@ -43,8 +43,10 @@ command:
   fixed_axes_from: S1
   fixed_axes: [lin_vel_y, ang_vel_z]
   band: {promote_err: 0.20, demote_err: 0.30, min_windows: 3, fine_step: 0.25, min_steps: 500}
-  # S6 cap steps, each only after a passing gate.
-  s6_caps: [5.75, 6.0]
+  # S6: raise the forward cap in `step` m/s steps from the cap S1 reached, up to `max`, `iters` iterations each;
+  # each step is kept only if its gate passes against S5 (s6_accepts), and the first rejected step ends S6.
+  # User decision 2026-11-29 20:30: replaces the 5.75 -> 6.0 jumps (S1 stalled at 4.44, a 1.3 m/s jump would fail).
+  s6_steps: {step: 0.25, max: 6.0, iters: 500}
 
 friction:
   s0: [0.3, 1.6]        # per wheel, re-sampled every 2.5-4 s
@@ -85,6 +87,11 @@ latency:                # S5: total sensor-to-actuation latency per robot per ep
   dim: {nominal: 20.0, lim_lo: 20.0, lim_hi: 40.0, delta: 5.0}   # ms; <= 20 = the constants' 5-20 ms leg band
   p_nominal: 0.3        # of non-boundary robots kept in the nominal band (with the reference robots ~40 %)
   obs_prob: 0.5         # chance a latency > 25 ms spends one 20 ms tick on the sensor side
+  # P3 (user 2026-11-30 02:20): S5 runs as fixed latency steps instead of one ADR stage: ceiling 25, 30, 35, 40 ms (total
+  # 5-40 ms covers every published range, cliff at >= 60 ms); `iters` each, warm-started from the last accepted step;
+  # a step is kept only if vs the previous one (S4 winner first) 0 ms falls are not significantly worse, 0 ms cruise
+  # drops <= max_cruise_drop and 40 ms falls are not higher (run_pipeline.s5_accepts); the first rejected step ends S5.
+  steps: {ceilings: [25, 30, 35, 40], iters: 500, max_cruise_drop: 0.03}
 
 stages:
   # iterations: the stage's cap; min: never ends earlier; exit: what ends it early (train/run_pipeline.py)
@@ -108,9 +115,16 @@ stages:
   - {name: S6, task: xTerra-Mjlab-Velocity-Dhav1w-E2E-S6, iterations: 3500, min: 1000, warm: S5, anchor: true,
      exit: cap_steps, optional: true}
 
+final:
+  # Forward clamps evaluated at `final` below each candidate's trained cap (plus the other candidate's cap), on the
+  # fresh seeds; the fastest variant whose fall rate is <= best_s2 raw's ships (run_pipeline.final_pick).
+  # A safety net: falls at gamma 1 are mainly caused by the 10 kg corner payload (docs/handover/e2e_live/
+  # S1_FALLS_DIAGNOSIS.md, correction 21:15), so a lower clamp ships only if it is measurably safer on fresh seeds.
+  vx_clamps: [3.44, 3.8]
+
 gates:
   every: 500                    # export + audit + speed probe + Terrain.py screen, on CPU while training runs
-  workers: 12                   # <= 14 simulation workers in total (PC froze at 50)
+  workers: 8                    # was 12; PC crashed twice 2026-11-30 (01:23, 01:29) at 12 gate + 6 re-score workers + GPU training (user: reduce)
   screen_seeds: 24              # seeds 200.. ; 48 at stage-end gates
   stage_seeds: 48
   select_seeds: 96              # stage-end selection among the top 3 screened checkpoints (seeds 200-295)
@@ -119,6 +133,33 @@ gates:
   scenarios: [cruise55, stopgo, steer4]
   actuator_laws: [xterra2026, xterra2026_dcbrake, auto]   # training law first; auto = organisers' DC default
   hard_failure: {value_loss_x_median: 5.0, std_rise: 0.25, reward_drop: 0.5}
-  # Organisers' Terrain.py repo (ultimate_test branch) pinned to the commit every gate since iteration 0 used;
+  # Selection (S1+) skips a checkpoint whose flat 0 kg speed at the top command is below min_top_speed_0kg (it stopped
+  # stroking; S2 model_1000 on 2026-11-29: 3.06 m/s vs 4.36 / 4.18 at 900 / 1100). Terrain.py always carries 10 kg.
+  # null = the wheel rolling limit from dhav1w_constants (WHEEL_ROLL_LIMIT).
+  min_top_speed_0kg: null
+  # Team-written Terrain.py repo (ultimate_test branch) pinned to the commit every gate since iteration 0 used;
   # extracted read-only to .cache/terrain_ref/<sha> (train/run_pipeline.py terrain_ref_dir).
   terrain_ref: 6f3d298
+  # The run reads Terrain.py only from this in-repo copy of terrain_ref (byte-identical, checked by
+  # tests/test_pipeline.py::test_vendored_evaluator_matches_pin); nothing outside the repository (2026-11-29 22:40).
+  terrain_dir: third_party/xterra_ultimate_test
+  # Which Terrain.py screen chooses checkpoints (gates, stage selection, final): 'pinned' (as vendored: 10 kg always at
+  # +7/+7/+14 cm, fixed friction pattern) or 'broad' (train/eval/terrain_broad.py: same evaluator, payload corner cycles
+  # through all four +-7/+-7 cm corners by seed, per-wheel friction ~ U(mu_lo, mu_hi) incl. every shift; deterministic
+  # per seed). Drafted 2026-11-29 23:40 after the user noted Terrain.py is our own tool, not the organisers'.
+  # User 2026-11-30 00:25: no retraining in any case. S0-S2 were chosen by the pinned screen and stay as run (recorded
+  # here so one command reproduces the run as it happened); the broad screen chooses from S3 on (S3's gates re-run on
+  # it at the restart that loads this). The S0-S2 re-score (analysis/broad_rescore/) is reported, not acted on.
+  screen: {S0: pinned, S1: pinned, S2: pinned, default: broad}
+  broad: {payload_kg: 10.0, corner_xy: 0.07, payload_dz: 0.14, mu_lo: 0.25, mu_hi: 1.25}
+  # S6 step acceptance also runs train/eval/selfcol_probe.py (GPU, between S6 sub-stages): same-side front-rear
+  # wheel self-contacts must not rise beyond Poisson noise vs the S5 winner (user decision 2026-11-29 22:40).
+  selfcol: {num_envs: 1024, steps: 1000, seed: 7}
+  # P2 (user 2026-11-30 01:30): latency stage. Gate latency screens (40 ms; 20 + 20 ms) on screen_seeds seeds (was 8);
+  # the selection of each stage in select_stages also runs its candidates and the previous stage's winner at select_ms
+  # on the 96 selection seeds and drops candidates significantly worse there (run_pipeline.latency_selection).
+  latency: {screen_seeds: 24, select_ms: 40, select_stages: [S5]}
+  # P1 (user 2026-11-29 23:20): an S6 step is accepted only if its flat top speed at its own cap beats the previous
+  # accepted step's (the S5 winner at S1's cap for the first step) by more than min_gain m/s at EVERY payload; otherwise
+  # the step bought risk and no speed. Probe: train/eval/speed_probe.py on the step's export clamped at its cap.
+  s6_speed_progress: {min_gain: 0.0, payloads: [0, 10]}

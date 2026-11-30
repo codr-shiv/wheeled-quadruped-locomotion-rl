@@ -243,6 +243,17 @@ actuator:
   - 19.0315
   - 9.51575
   - 45.0
+  leg_curve:
+    source: official XTerra o40 P50 fit (docs/handover/image.png)
+    tau_hip_thigh: min(38.71, 53.34 - 0.9759 w - 0.04997 w^2), 0 <= |w| <= 24.3
+    knee: 2 x tau(2 w)
+    braking: flipped
+    coeffs:
+      plateau: 38.71
+      c0: 53.34
+      c1: 0.9759
+      c2: 0.04997
+      zero_speed: 24.3
 observations:
 - name: velocity_commands
   func: generated_commands
@@ -328,7 +339,7 @@ pose_command:
 twist_command:
   lin_vel_x:
   - -1.5
-  - 5.5
+  - 4.19
   lin_vel_y:
   - -1.0
   - 1.0
@@ -339,7 +350,7 @@ command_clamp:
   in_policy: true
   lin_vel_x:
   - -1.5
-  - 5.5
+  - 4.19
   lin_vel_y:
   - -1.0
   - 1.0
