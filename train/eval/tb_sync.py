@@ -27,7 +27,7 @@ REPO = Path(__file__).resolve().parents[2]
 PIPE = REPO / "logs" / "pipeline"
 OUT = REPO / "logs" / "tensorboard" / "pipeline"
 CURSOR = OUT / "_cursor.json"
-STAGES = ("S0", "S1", "S2", "S3", "S4", "S5", "S6")
+STAGES = ("S0", "S1", "S2", "S3", "S4", "S4S", "S4V", "S4F", "S4C", "S5", "S6")   # pipeline order; S4S..S4C (slopes, speed, fine-tune, std; 2026-11-30) follow S4, S5 / S6 are archived
 SKIP = ("/std/dim_", "/time", "Perf/collection_time", "Perf/learning_time")
 
 HINT = {
@@ -41,7 +41,7 @@ HINT = {
     "Curriculum/command_levels/band_x_level_err": "DOWN, < 0.20", "Curriculum/command_levels/x_demotions": "FLAT",
     "Curriculum/terrain_levels/mean": "UP then plateau", "Curriculum/terrain_levels/max": "UP",
     "Metrics/twist/error_vel_xy": "DOWN", "Metrics/twist/error_vel_yaw": "DOWN",
-    "Pipeline/stage": "stage index 0..6", "Perf/total_fps": "flat",
+    "Pipeline/stage": "stage index (S0..S4 = 0..4, S4S 5, S4V 6, S4F 7, S4C 8)", "Perf/total_fps": "flat",
     "Gate/terrain_falls_total": "DOWN (best_s2 raw flipped-braking bar: 31/288 = 10.8 %)",
     "Gate/terrain_fall_rate": "DOWN", "Gate/audit_pass": "UP (best_s2: 283/307)",
     "Gate/turn_3mps_yaw_err": "DOWN (best_s2 0.243)",

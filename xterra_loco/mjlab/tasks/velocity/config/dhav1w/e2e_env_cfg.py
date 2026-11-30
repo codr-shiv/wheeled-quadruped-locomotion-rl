@@ -22,6 +22,7 @@ from __future__ import annotations
 
 import dataclasses
 import json
+import math
 import os
 from pathlib import Path
 
@@ -41,8 +42,10 @@ _REPO = Path(__file__).resolve().parents[6]
 CONFIG_PATH = Path(os.environ.get("XT_E2E_CONFIG", _REPO / "configs" / "pipeline.yaml"))
 _DELAY_TERMS = ("base_ang_vel", "projected_gravity", "joint_pos", "joint_vel")
 STAGES = ("S0", "S1", "S2", "S3", "S4", "S5", "S6")
-# Stages built on top of an index stage (no index logic of their own). S4Z (user 2026-11-30): S4 + vertical CG bound.
-EXTRA_STAGES = ("S4Z",)
+# Stages built on top of S4 without index logic of their own (docs/handover/e2e_live/SLOPE_PLAN.md):
+# S4S = S4 + slopes (2026-11-30).
+EXTRA_STAGES = ("S4S", "S4T", "S4V")
+BASE_OF = {"S4S": "S4", "S4T": "S4", "S4V": "S4"}
 
 
 def load_pipeline_cfg(path: Path | str | None = None) -> dict:
@@ -160,7 +163,7 @@ def fall_penalty_for(P: dict, stage: str) -> float:
     """Reward units per fall in ``stage``: 0 before ``reward.fall_penalty_from`` (S0 learns to stand and roll first),
     ``reward.fall_penalty`` from then on."""
     start = P["reward"].get("fall_penalty_from", STAGES[0])
-    stage = "S4" if stage == "S4Z" else stage   # S4Z is built on S4
+    stage = BASE_OF.get(stage, stage)
     return float(P["reward"]["fall_penalty"]) if STAGES.index(stage) >= STAGES.index(start) else 0.0
 
 
@@ -206,30 +209,144 @@ def _adr_events(cfg: ManagerBasedRlEnvCfg, P: dict, dims: dict, play: bool, movi
         cfg.curriculum.pop("xt_adr", None)
 
 
-def _add_cg_height(cfg: ManagerBasedRlEnvCfg, P: dict) -> None:
-    """S4Z (user 2026-11-30): vertical CG bound. Rewards `com_height_bound` (0 inside [lo, hi], linear to 1 over the
-    band, quadratic beyond) and `com_height_rate` (|dh/dt|, m/s), weights from reward.cg_height; the COM height above
-    the ground is appended LAST to the critic group (privileged; the actor and the deploy contract are unchanged).
-    Zero weights keep the terms out of the reward (the critic input stays)."""
-    from mjlab.managers.observation_manager import ObservationTermCfg
+def _add_slopes(cfg: ManagerBasedRlEnvCfg, P: dict, play: bool, block: str = "slope") -> None:
+    """S4S (SLOPE_PLAN.md 4-6): S4's environment plus
+    * terrain: S4's columns (flat, rough, 4 box columns) re-weighted and two smooth pyramid-slope columns appended
+      (up = inverted pyramid, the robot starts at the bottom; down = pyramid, it starts on top), slope 0 -> max_deg
+      along the curriculum rows; no stairs, no obstacles on slopes;
+    * rewards, only where the terrain-scan plane fit detects a slope (gate): posture terms x (1 - r * gate), vertical
+      velocity along the slope normal, `slope_hold` (zero command -> no roll-back), optional CG-guard factor k;
+    * wheel friction raised to tan(tile slope) + margin on slope tiles.
+    Network inputs are unchanged (warm start from S4)."""
+    import copy
 
-    g = P["reward"]["cg_height"]
-    prm = {"lo": float(g["lo"]), "lo_quad": float(g["lo_quad"]), "hi": float(g["hi"]), "hi_quad": float(g["hi_quad"]),
-           "sensor_name": "terrain_scan"}
-    if float(g["w_bound"]) != 0.0:
-        cfg.rewards["com_height_bound"] = RewardTermCfg(func=dt.com_height_guard, weight=-abs(float(g["w_bound"])),
-                                                        params={**prm, "component": "bound"})
-    if float(g["w_rate"]) != 0.0:
-        cfg.rewards["com_height_rate"] = RewardTermCfg(func=dt.com_height_guard, weight=-abs(float(g["w_rate"])),
-                                                       params={**prm, "component": "rate"})
-    cfg.observations["critic"].terms["com_height"] = ObservationTermCfg(
-        func=dt.com_height_obs, params={"sensor_name": "terrain_scan"})
+    from mjlab.terrains import HfPyramidSlopedTerrainCfg
+
+    S = P[block]
+    gate = {"lo_deg": float(S["gate"]["lo_deg"]), "hi_deg": float(S["gate"]["hi_deg"]),
+            "rms_max": float(S["gate"]["rms_max"])}
+    if S.get("tilt"):   # S4T: S4's terrain unchanged; inclines come from tilted gravity (sustained, any length)
+        _add_slope_terms(cfg, S, gate, play, cols=())
+        if not play:
+            T = S["tilt"]
+            cfg.events["tilt_gravity"] = EventTermCfg(
+                func=dt.tilt_gravity, mode="reset",
+                params={"share": float(T["share"]), "max_deg": float(T["max_deg"]), "margin": float(S["friction_margin"])})
+        return
+    g = copy.deepcopy(cfg.scene.terrain.terrain_generator)
+    for name, share in S["terrain"]["shares"].items():
+        g.sub_terrains[name] = dataclasses.replace(g.sub_terrains[name], proportion=float(share))
+    tan = math.tan(math.radians(float(S["terrain"]["max_deg"])))
+    for name, inv in (("slope_up", True), ("slope_down", False)):
+        g.sub_terrains[name] = HfPyramidSlopedTerrainCfg(
+            proportion=float(S["terrain"]["slope_share"]) / 2.0, slope_range=(0.0, tan),
+            platform_width=float(S["terrain"]["platform_m"]), inverted=inv,
+            horizontal_scale=float(S["terrain"]["horizontal_scale"]))
+    cfg.scene.terrain.terrain_generator = g
+    _add_slope_terms(cfg, S, gate, play, cols=tuple(i for i, n in enumerate(g.sub_terrains) if n.startswith("slope")))
+
+
+def _add_slope_terms(cfg: ManagerBasedRlEnvCfg, S: dict, gate: dict, play: bool, cols: tuple) -> None:
+    """Slope-only reward / command / curriculum / friction changes (S4S pyramids and S4T tilted gravity)."""
+    if play:
+        return
+    if float(S.get("row_mix", 0.0)) > 0.0 and "terrain_levels" in cfg.curriculum:   # F1
+        cl = cfg.curriculum["terrain_levels"]
+        cfg.curriculum["terrain_levels"] = dataclasses.replace(
+            cl, func=dt.terrain_levels_slope_mix,
+            params={**cl.params, "frac": float(S["row_mix"]), "cols": cols})
+    if float(S.get("incline_spawn", 0.0)) > 0.0:   # robots start ON the incline (SLOPE_ROOT_CAUSE.md section 6)
+        cfg.events["incline_spawn"] = EventTermCfg(func=dt.spawn_on_slope, mode="reset",
+                                                   params={"frac": float(S["incline_spawn"]), "margin": 0.6})
+        if "terrain_levels" in cfg.curriculum:
+            cl = cfg.curriculum["terrain_levels"]
+            cfg.curriculum["terrain_levels"] = dataclasses.replace(cl, func=dt.terrain_levels_incline_aware)
+    if float(S.get("slope_standing", 0.0)) > 0.0:   # F3
+        tw = cfg.commands["twist"]
+        tw.slope_standing = float(S["slope_standing"])
+        tw.slope_cols = cols
+    if float(S.get("track_widen", 0.0)) > 0.0:   # F2
+        t = cfg.rewards["track_lin_vel_x_exp"]
+        cfg.rewards["track_lin_vel_x_exp"] = RewardTermCfg(
+            func=dt.track_lin_vel_x_slope_widened, weight=t.weight,
+            params={**t.params, "widen": float(S["track_widen"]), "gate": gate})
+    r = float(S["relax_r"])
+    for name in S["relax_terms"]:
+        t = cfg.rewards[name]
+        cfg.rewards[name] = RewardTermCfg(func=dt.slope_scaled, weight=t.weight,
+                                          params={**t.params, "inner": t.func, "r": r, "gate": gate})
+    if S.get("normal_vz", True):   # change 2 (off only for the terrain-only control of the screen)
+        t = cfg.rewards["lin_vel_z_l2"]
+        cfg.rewards["lin_vel_z_l2"] = RewardTermCfg(func=dt.lin_vel_z_slope_l2, weight=t.weight,
+                                                    params={**t.params, "gate": gate})
+    if "stand_hold" in S:   # S4T: one ungated zero-command rule on all terrain (SLOPE_ROOT_CAUSE.md section 11)
+        h = S["stand_hold"]
+        cfg.rewards["stand_hold"] = RewardTermCfg(func=dt.stand_hold, weight=-abs(float(h["weight"])),
+                                                  params={"command_name": "twist", "cmd_thr": float(h["cmd_thr"]),
+                                                          "yaw_coef": float(h["yaw_coef"]), "cap": float(h["cap"])})
+        w = S.get("stand_wheel", {})
+        if float(w.get("weight", 0.0)) > 0:   # zero command => zero wheel target (SLOPE_ROOT_CAUSE.md section 12)
+            cfg.rewards["stand_wheel"] = RewardTermCfg(func=dt.stand_wheel_hold, weight=-abs(float(w["weight"])),
+                                                       params={"command_name": "twist", "cmd_thr": float(h["cmd_thr"]),
+                                                               "cap": float(w.get("cap", 10.0))})
+    else:   # S4S as it ran: slope-gated hold
+        cfg.rewards["slope_hold"] = RewardTermCfg(func=dt.slope_hold, weight=-abs(float(S["hold"]["weight"])),
+                                                  params={"command_name": "twist", "cmd_thr": float(S["hold"]["cmd_thr"]),
+                                                          "cap": float(S["hold"]["cap"]), "gate": gate})
+    if S.get("cg_contact", False):   # horizontal CG guard on contact points, projected along gravity (all terrain)
+        for name in ("cg_circle", "cg_rate", "cg_outside"):
+            t = cfg.rewards[name]
+            cfg.rewards[name] = dataclasses.replace(t, params={**t.params, "contact": True, "gate": gate})
+    k = float(S.get("cg_k", 1.0))
+    if k != 1.0:   # add-on 1 (SLOPE_PLAN.md 7.2): horizontal CG guard x k on slopes
+        for name in ("cg_circle", "cg_outside"):
+            t = cfg.rewards[name]
+            cfg.rewards[name] = RewardTermCfg(func=dt.slope_scaled, weight=t.weight,
+                                              params={**t.params, "inner": t.func, "k": k, "gate": gate})
+    ev = cfg.events["wheel_friction"]
+    cfg.events["wheel_friction"] = dataclasses.replace(
+        ev, func=dt.slope_friction, params={**ev.params, "margin": float(S["friction_margin"])})
+
+
+def _add_speed(cfg: ManagerBasedRlEnvCfg, P: dict, play: bool) -> None:
+    """S4V (SLOPE_PLAN.md 10): S4S's environment plus branch G's speed recipe (the forward cap comes from XT_E2E_CAP =
+    the stage's `cap`, set by the orchestrator): adaptive command scheduling, S6's wide forward-tracking kernel above
+    the wheel limit; the same-side front-rear clearance floor on the existing self_clearance term; optionally a light
+    thigh-stroke term (speed.thigh_drive.weight > 0)."""
+    V = P["speed"]
+    w = P["reward"]["wide_x_kernel"]
+    cfg.rewards["track_lin_vel_x_wide"] = RewardTermCfg(
+        func=dt.track_lin_vel_x_wide_gated, weight=float(w["weight"]),
+        params={"command_name": "twist", "std": float(w["std"]), "v0": C.WHEEL_ROLL_LIMIT})
+    if play:
+        return
+    acs = V["acs"]
+    tw = cfg.commands["twist"]
+    tw.acs_delta = float(acs["delta"])
+    tw.acs_floor = float(C.WHEEL_ROLL_LIMIT) if acs.get("floor") == "wheel_limit" else float(acs.get("floor", 0.0))
+    ss = V.get("same_side")
+    if ss:
+        t = cfg.rewards["self_clearance"]
+        cfg.rewards["self_clearance"] = dataclasses.replace(t, params={**t.params, "same_side": dict(ss)})
+    td = V.get("thigh_drive") or {}
+    if float(td.get("weight", 0.0)) > 0.0:
+        cfg.rewards["thigh_drive"] = RewardTermCfg(
+            func=dt.thigh_drive, weight=abs(float(td["weight"])),
+            params={"cap": float(td["cap"]), "gate_v": float(C.WHEEL_ROLL_LIMIT)})
 
 
 def e2e_env_cfg(stage: str, play: bool = False) -> ManagerBasedRlEnvCfg:
-    if stage == "S4Z":   # S4's environment (forces ADR carries on) + the vertical CG bound
+    if stage == "S4T":   # S4's environment + tilted-gravity inclines (SLOPE_ROOT_CAUSE.md 10-11)
         cfg = e2e_env_cfg("S4", play=play)
-        _add_cg_height(cfg, phase_overlay(load_pipeline_cfg()))
+        _add_slopes(cfg, phase_overlay(load_pipeline_cfg()), play, block="slope_tilt")
+        return cfg
+    if stage == "S4V":
+        cfg = e2e_env_cfg("S4T", play=play)
+        _add_speed(cfg, phase_overlay(load_pipeline_cfg()), play)
+        return cfg
+    if stage == "S4S":
+        cfg = e2e_env_cfg("S4", play=play)
+        _add_slopes(cfg, phase_overlay(load_pipeline_cfg()), play)
         return cfg
     assert stage in STAGES, stage
     P = phase_overlay(load_pipeline_cfg())
@@ -335,4 +452,4 @@ def e2e_stage_builder(stage: str):
     return build
 
 
-__all__ = ["e2e_env_cfg", "e2e_stage_builder", "load_pipeline_cfg", "STAGES", "EXTRA_STAGES"]
+__all__ = ["e2e_env_cfg", "e2e_stage_builder", "load_pipeline_cfg", "STAGES", "EXTRA_STAGES", "BASE_OF"]
