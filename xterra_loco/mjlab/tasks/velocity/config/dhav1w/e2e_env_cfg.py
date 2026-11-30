@@ -269,6 +269,10 @@ def e2e_env_cfg(stage: str, play: bool = False) -> ManagerBasedRlEnvCfg:
     cfg.rewards["track_lin_vel_x_wide"] = RewardTermCfg(
         func=dt.track_lin_vel_x_wide_gated, weight=float(w["weight"]),
         params={"command_name": "twist", "std": float(w["std"]), "v0": C.WHEEL_ROLL_LIMIT})
+    kh = P["reward"].get("knee_headroom")   # speed-push plan B; absent in the run's config -> S6 unchanged
+    if kh:
+        cfg.rewards["knee_headroom"] = RewardTermCfg(func=dt.knee_headroom, weight=-abs(float(kh["weight"])),
+                                                     params={"frac": float(kh["frac"])})
     return cfg
 
 
