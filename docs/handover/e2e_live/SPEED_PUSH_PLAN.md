@@ -64,3 +64,25 @@
 - Phase 0 addition: joint-speed / torque headroom at top speed for the current policy -> estimate of the reachable max.
 - Order: Phase 0 -> S6 fix (Phase 1/2) -> S7 -> final. Cost ~1 h per S7 step (+ final ~2 h).
 - Reproducibility: S7 is a new stage in configs/pipeline.yaml after S6; S0-S6 stay as run; one command runs to final.
+
+## Phase 0 results (2026-11-30 ~11:30; no training)
+1. Speed ceiling = the KNEE: at 4.57 m/s (S6_4.44, speed probe) rear calves p95 joint speed = 1.00 of their limit
+   (official knee 2tau(2w): zero torque at ~12 rad/s), front 0.86-0.89; thighs 0.29-0.35; hips < 0.1; wheels torque-saturated.
+2. Front-rear wheel contact mechanism (train/eval/ww_probe.py, logs/pipeline/S6/ww_probe/): in the 4 steps (0.08 s)
+   before contact the same-side gap closes 0.54 -> 0.16 m: FRONT thigh swings back (5-7.5 rad/s) with a fast KNEE
+   EXTENSION (13 rad/s, S5 winner 8) = stance push-off; REAR thigh swings forward (6-7 rad/s) = swing; hips ~0. A
+   timing/reach effect of the diagonal trot at long strides.
+3. S6's selfcol check was unlike-for-like: reference probed at its cap 4.19, step at 4.44. Same env, both at 4.44:
+   S5 winner 17 vs S6_4.44 26 first wheel-wheel contacts = within noise (s6_accepts -> 'ok').
+4. But S6_4.44 is less stable: 288-run selection 42/288 vs the S5 winner 9/288 (S6's falls check uses the 72-run gate,
+   15/72 vs 5/72, too coarse). Terrain.py cruise (12 seeds): S6_4.44 3 wheel-wheel contacts, 2 falls; S5 winner none.
+5. Hip-calf self-contact (< 1 mm, knee flexion) in nearly every Terrain.py cruise run for best_s2 (11/12), final.pt
+   (12/12) and S6_4.44 (9/12 first contacts); no falls; audit (flat) never sees it. Report item, not a speed blocker.
+
+## Revised plan
+- A (orchestration): selfcol reference probed at the step's cap; S6 falls judged on the 288-run selection (as P3).
+- B (training, offline branch first): knee-speed headroom penalty (calf |dq| above ~80 % of its curve's zero-torque
+  speed) to move stroke power to the thighs -> compact, higher-frequency stroke; targets the speed ceiling and the
+  wheel reach together (unlike fix 11, which penalised the gap itself, too late). Branch: S5 winner, cap 4.44,
+  1000 iterations; judged on ww_probe like-for-like, 288-run falls, top speed, knee use. ~1.5-2 h.
+- If B works: A + B into S6's config, re-run S6 -> S7 (to 7.5) -> final via the pipeline (S0-S5 unchanged).
