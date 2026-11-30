@@ -110,8 +110,104 @@ class XTerraOnPolicyRunner(MjlabOnPolicyRunner):
         # Warm start AFTER deploy.yaml: the descriptor must describe THIS run's
         # env, not the one the donor checkpoint came from.
         warm = os.environ.get(_WARM_START_ENV)
+        self._donor_weights = None
+        self._donor_vl = None
         if warm:
             self.warm_start(warm)
+        self._init_reward_schedule(warm_start=bool(warm))
+
+    # ------------------------------------------------------ reward schedule
+    def _init_reward_schedule(self, warm_start: bool) -> None:
+        """Critic warm-up + weight ramp (plan 4.9; xterra_loco/mjlab/rl/reward_schedule.py). Active when the
+        pipeline config has ``training.critic_warmup`` (E2E tasks); otherwise the runner behaves as before."""
+        from xterra_loco.mjlab.rl import reward_schedule as RS
+
+        self._rs = None
+        uenv = getattr(self.env, "unwrapped", self.env)
+        try:
+            from xterra_loco.mjlab.tasks.velocity.config.dhav1w.e2e_env_cfg import load_pipeline_cfg
+
+            wcfg = (load_pipeline_cfg().get("training") or {}).get("critic_warmup")
+        except Exception:  # noqa: BLE001
+            wcfg = None
+        if not wcfg or not hasattr(uenv, "reward_manager"):
+            return
+        rm = uenv.reward_manager
+        full = {n: float(rm.get_term_cfg(n).weight) for n in rm.active_terms}
+        cl = getattr(uenv.cfg, "curriculum", None) or {}
+        du = cl.get("drift_unlock") if isinstance(cl, dict) else None
+        gated = tuple(du.params.get("terms", ())) if du is not None else ()
+        sched = RS.RewardSchedule(cfg=RS.WarmupCfg.from_dict(wcfg), full=full, gated=gated)
+        self._rs = sched
+        unlocked = int(getattr(uenv, RS.UNLOCK_ATTR, -1)) >= 0
+        if os.environ.get("XT_FORCE_DRIFT_UNLOCK", "0") == "1" and not unlocked:
+            # plan 4.8: not unlocked by the end of S1 -> forced on at S2's start (the orchestrator logs a [decision])
+            setattr(uenv, RS.UNLOCK_ATTR, 0)
+            print("[INFO] drift terms: unlock FORCED at this stage start (XT_FORCE_DRIFT_UNLOCK=1)")
+        elif warm_start and unlocked:
+            sched.released = [k for k in gated if k in full]   # unlocked in an earlier stage: no new event
+        if warm_start:
+            ev = sched.stage_start(self._donor_weights)
+            if ev is not None and self._donor_vl is not None:
+                ev.ref_vl = float(self._donor_vl)
+            # an unlock at this stage's start (forced, or carried but not yet released) uses the donor's value loss
+            ev = sched.check_unlock(int(getattr(uenv, RS.UNLOCK_ATTR, -1)) >= 0)
+            if ev is not None and self._donor_vl is not None:
+                ev.ref_vl = float(self._donor_vl)
+        for line in sched.log:
+            print(line)
+        sched.log.clear()
+        self._apply_reward_weights()
+        setattr(uenv, RS.STATE_ATTR, sched.to_dict())
+        self.alg.xt_hooks = self
+
+    def _apply_reward_weights(self) -> None:
+        if self._rs is None:
+            return
+        rm = getattr(self.env, "unwrapped", self.env).reward_manager
+        full = self._rs.full
+        cur = self._rs.weights()
+        for n in full:
+            rm.get_term_cfg(n).weight = float(cur.get(n, full[n]))
+
+    def pre_update(self, alg) -> None:
+        from xterra_loco.mjlab.rl import reward_schedule as RS
+
+        if self._rs is None:
+            return
+        uenv = getattr(self.env, "unwrapped", self.env)
+        ev = self._rs.check_unlock(int(getattr(uenv, RS.UNLOCK_ATTR, -1)) >= 0)
+        if ev is not None:
+            self._apply_reward_weights()
+        alg._critic_only = self._rs.in_warmup()
+
+    def post_update(self, alg, out: dict) -> None:
+        from xterra_loco.mjlab.rl import reward_schedule as RS
+
+        if self._rs is None:
+            return
+        rs = self._rs
+        it = rs.it
+        warm = 1.0 if alg._critic_only else 0.0
+        rs.after_update(float(out.get("value", float("nan"))))
+        self._apply_reward_weights()
+        for line in rs.log:
+            print(line)
+        rs.log.clear()
+        uenv = getattr(self.env, "unwrapped", self.env)
+        setattr(uenv, RS.STATE_ATTR, rs.to_dict())
+        w = getattr(self.logger, "writer", None)
+        if w is not None:
+            w.add_scalar("Train/critic_warmup", warm, it)
+            for k, v in rs.scales().items():
+                w.add_scalar(f"Train/new_term_scale/{k}", v, it)
+            ref = rs.ref_value_loss()
+            if ref is not None:
+                w.add_scalar("Train/value_loss_ref", ref, it)
+            w.add_scalar("Train/drift_unlocked", 1.0 if int(getattr(uenv, RS.UNLOCK_ATTR, -1)) >= 0 else 0.0, it)
+            for m, tag in ((getattr(alg, "actor", None), "actor"),):
+                if m is not None and getattr(m, "n_resets", 0):
+                    w.add_scalar("Train/rnn_zero_state_frac", m.n_zeroed / max(1, m.n_resets), it)
 
     # ----------------------------------------------------------- warm start
     def warm_start(self, path: str) -> None:
@@ -137,6 +233,8 @@ class XTerraOnPolicyRunner(MjlabOnPolicyRunner):
         print(f"[INFO] warm start from {path}")
         try:
             donor = torch.load(path, map_location="cpu", weights_only=False)
+            self._donor_weights = donor.get("xt_reward_weights")
+            self._donor_vl = donor.get("xt_value_loss")
             crit, n_new = pad_critic_input(donor.get("critic_state_dict", {}), self.alg._raw_critic.state_dict())
             if n_new:
                 d_in = donor["critic_state_dict"]["mlp.0.weight"].shape[1]
@@ -300,19 +398,29 @@ class XTerraOnPolicyRunner(MjlabOnPolicyRunner):
                   f"{None if t.terrain_origins is None else tuple(t.terrain_origins.shape[:2])}, "
                   f"envs {st['levels'].shape[0]} vs {uenv.num_envs})")
             return
-        t.terrain_levels[:] = st["levels"].to(t.terrain_levels.device, t.terrain_levels.dtype)
-        t.terrain_types[:] = st["types"].to(t.terrain_types.device, t.terrain_types.dtype)
+        # Columns (sub-terrain types) are assigned by robot index from THIS stage's proportions (e.g. the slope share
+        # grows from 15 % in S0 to 20 % from S1): keep them, carry the level only where the column type is unchanged,
+        # and start robots that moved to a different column at level 0.
+        lv = st["levels"].to(t.terrain_levels.device, t.terrain_levels.dtype)
+        same = st["types"].to(t.terrain_types.device, t.terrain_types.dtype) == t.terrain_types
+        t.terrain_levels[:] = torch.where(same, lv, torch.zeros_like(lv))
         t.env_origins[:] = t.terrain_origins[t.terrain_levels, t.terrain_types]
-        print(f"[INFO] terrain levels restored (mean {t.terrain_levels.float().mean():.2f})")
+        print(f"[INFO] terrain levels restored (mean {t.terrain_levels.float().mean():.2f}; "
+              f"{int((~same).sum())} robots on a changed column start at level 0)")
 
     # ----------------------------------------------------------- checkpoint
     def save(self, path: str, infos=None) -> None:
         super().save(path, infos)
         xt = self._curriculum_state()
         terr = self._terrain_state()
-        if not xt and terr is None:
+        rs = getattr(self, "_rs", None)
+        if not xt and terr is None and rs is None:
             return
         ckpt = torch.load(path, map_location="cpu", weights_only=False)
+        if rs is not None:
+            rm = getattr(self.env, "unwrapped", self.env).reward_manager
+            ckpt["xt_reward_weights"] = {n: float(rm.get_term_cfg(n).weight) for n in rm.active_terms}
+            ckpt["xt_value_loss"] = rs.ref_value_loss()
         if xt:
             ckpt["xt_curriculum"] = xt
         if terr is not None:
@@ -337,4 +445,11 @@ class XTerraOnPolicyRunner(MjlabOnPolicyRunner):
             self._restore_curriculum(xt)
         # a crash / restart resume also keeps the terrain rows reached (no ~400-iteration re-climb)
         self._restore_terrain(loaded.get("xt_terrain"))
+        rs = getattr(self, "_rs", None)
+        if rs is not None:
+            from xterra_loco.mjlab.rl import reward_schedule as RS
+
+            rs.load_dict(xt.get(RS.STATE_ATTR))
+            self._apply_reward_weights()
+            print(f"[INFO] reward schedule restored at iteration {rs.it} ({len(rs.events)} open event(s))")
         return infos

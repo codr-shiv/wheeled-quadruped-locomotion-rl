@@ -1,5 +1,4 @@
 """P3 (user 2026-11-30 02:20): S5 as fixed latency steps. Orchestrator logic with stubbed stages; S5 env with a ceiling."""
-from legacy_stages import legacy  # noqa: E402  (S5 / S6 set aside 2026-11-30)
 import json
 import os
 import sys
@@ -14,7 +13,7 @@ import run_pipeline as rp  # noqa: E402
 
 class TestP3(unittest.TestCase):
     def test_config(self):
-        P = legacy(rp.load_cfg())
+        P = rp.load_cfg()
         L = P["latency"]["steps"]
         self.assertEqual(L["ceilings"], [25, 30, 35, 40])
         self.assertLessEqual(L["iters"] * len(L["ceilings"]), int(rp.stage_spec(P, "S5")["iterations"]))
@@ -30,7 +29,7 @@ class TestP3(unittest.TestCase):
         self.assertEqual(rp.end_gate_points({100: Path("a")}, 500, 500, step=True), [])  # cap not reached: no gate
 
     def test_s5_accepts(self):
-        P = legacy(rp.load_cfg())
+        P = rp.load_cfg()
         prev = {"falls0": 24, "runs0": 288, "cruise0": 3.90, "lat_falls": 40, "lat_runs": 288}
         ok = {"falls0": 26, "runs0": 288, "cruise0": 3.85, "lat_falls": 30, "lat_runs": 288}
         self.assertTrue(rp.s5_accepts(P, prev, ok)[0])
@@ -40,15 +39,15 @@ class TestP3(unittest.TestCase):
         self.assertTrue(rp.s5_accepts(P, prev, {**ok, "lat_falls": 40})[0])             # equal is kept
 
     def test_stage_env_ceiling(self):
-        P = legacy(rp.load_cfg())
+        P = rp.load_cfg()
         st = {"stages": {"S1": {"cap": 4.19}, "S4": {"selected": __file__}}}
         env = rp.stage_env(P, st, "S5", lat_ceil=30.0, check=False)
         self.assertEqual(env["XT_E2E_LAT_CEIL"], "30")
         self.assertNotIn("XT_E2E_LAT_CEIL", rp.stage_env(P, st, "S5", check=False))
 
     def test_run_s5_chain(self):
-        """Steps 25 and 30 accepted, 35 rejected: S5 = step 30, latency [20, 30] carried to S6, 40 never run."""
-        P = legacy(rp.load_cfg())
+        """Steps 25 and 30 accepted, 35 rejected: S5 = step 30, latency [20, 30] carried to S7, 40 never run."""
+        P = rp.load_cfg()
         P["stages"] = [dict(s) for s in P["stages"]]
         ran = []
         results = {"S5_25": (22, 3.92, 30), "S5_30": (23, 3.90, 25), "S5_35": (25, 3.70, 20)}   # 35: cruise -5 %
@@ -88,35 +87,14 @@ class TestP3(unittest.TestCase):
         self.assertEqual(carried, {"kp_scale": [0.75, 1.25], "loop_latency_ms": [20.0, 30.0]})
         self.assertEqual(rp.stage_spec(P, "S5")["warm"], "S4")              # spec restored
 
-    def test_s6_reference_when_s5_kept_no_step(self):
-        """S5 = the S4 checkpoint (no step accepted): S6's reference is that checkpoint gated as S5, with lat40."""
-        P = legacy(rp.load_cfg())
-        calls = []
-        old = (rp.gate, rp.log, rp.save_state)
-        try:
-            rp.gate = lambda P_, stage, ck, n, seeds: calls.append((stage, str(ck), n)) or {
-                "falls": 9, "runs": 72, "cruise_v": 3.9, "lat40_falls": 40, "lat40_runs": 72, "lat20_20_falls": 50,
-                "lat20_20_runs": 72}
-            rp.log = lambda st, m: None
-            rp.save_state = lambda st: None
-            st = {"stages": {"S5": {"accepted_tag": "S4", "selected": "/x/S4/model_1500.pt", "selected_iter": 1500}}}
-            g = rp.s6_reference(P, st)
-            self.assertEqual(calls, [("S5", "/x/S4/model_1500.pt", 1500)])
-            self.assertEqual(g["lat40_falls"], 40)
-            self.assertIs(st["stages"]["S5"]["winner_gate"], g)
-            rp.s6_reference(P, st)                                   # cached: not gated twice
-            self.assertEqual(len(calls), 1)
-        finally:
-            rp.gate, rp.log, rp.save_state = old
-
     def test_run_dirs_ignore_aborted(self):
         with tempfile.TemporaryDirectory() as d:
             old = rp.TB_ROOT
             try:
                 rp.TB_ROOT = Path(d)
-                for name in ("2026_e2e_S6_4.44", "2026_e2e_S6_4.44_r1_ABORTED-cap4.19", "2026_e2e_S6_4.69"):
+                for name in ("2026_e2e_S5_25", "2026_e2e_S5_25_r1_ABORTED-x", "2026_e2e_S5_30"):
                     (Path(d) / name / "params").mkdir(parents=True)
-                self.assertEqual([p.name for p in rp.run_dirs("e2e_S6_4.44")], ["2026_e2e_S6_4.44"])
+                self.assertEqual([p.name for p in rp.run_dirs("e2e_S5_25")], ["2026_e2e_S5_25"])
             finally:
                 rp.TB_ROOT = old
 

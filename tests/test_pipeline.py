@@ -1,7 +1,6 @@
-"""Pure parts of the end-to-end pipeline: orchestrator rules, latency split, fall penalty, forces schedule, config.
-Run: python -m unittest tests/test_pipeline.py"""
+"""Pure parts of the curriculum-v2 pipeline: orchestrator rules, selection, latency split, fall penalty, config.
+Run: python -m pytest -q tests/test_pipeline.py"""
 
-from legacy_stages import legacy  # noqa: E402  (S5 / S6 set aside 2026-11-30)
 import sys
 import unittest
 from pathlib import Path
@@ -18,12 +17,12 @@ from xterra_loco.mjlab.tasks.velocity.mdp import deploy_terms as dt  # noqa: E40
 
 class TestConfig(unittest.TestCase):
     def test_budget_and_stage_chain(self):
-        P = rp.load_cfg()   # user 2026-11-30: S0..S4 + S4Z (vertical CG bound); S5 / S6 set aside, final off
+        P = rp.load_cfg()   # curriculum v2: S0..S5 + S7 (std convergence, last), final on
         self.assertEqual(sum(int(s["iterations"]) for s in P["stages"]), P["total_iterations"])
         names = [s["name"] for s in P["stages"]]
-        self.assertEqual(names, ["S0", "S1", "S2", "S3", "S4", "S4Z"])
-        self.assertEqual(stage(P, "S4Z")["warm"], "S4")
-        self.assertFalse(P["final"]["enabled"])
+        self.assertEqual(names, ["S0", "S1", "S2", "S3", "S4", "S5", "S7"])
+        self.assertEqual(names[-1], "S7")                    # the std convergence is the LAST training step
+        self.assertTrue(P["final"]["enabled"])
         for s in P["stages"]:
             self.assertLessEqual(int(s["min"]), int(s["iterations"]))
             if s["warm"]:
@@ -33,13 +32,32 @@ class TestConfig(unittest.TestCase):
         self.assertEqual(P["reward"]["fall_penalty"], 250.0)
         self.assertEqual(P["reward"]["fall_penalty_from"], "S1")
         from xterra_loco.mjlab.tasks.velocity.config.dhav1w.e2e_env_cfg import fall_penalty_for
-        self.assertEqual([fall_penalty_for(P, s) for s in names], [0.0] + [250.0] * 5)
+        self.assertEqual([fall_penalty_for(P, s) for s in names], [0.0] + [250.0] * 6)
         self.assertEqual(P["latency"]["dim"]["lim_hi"], 40.0)
-        self.assertLessEqual(P["gates"]["workers"], 14)
+        self.assertLessEqual(P["gates"]["workers"], 10)
+        self.assertEqual(P["command"]["speed_cap"], 7.0)    # user 2026-11-30: train up to 7 m/s
+        self.assertEqual(P["gates"]["target_speed"], 5.5)   # ... at least 5.5 delivered
+        self.assertEqual(P["policy"]["history"], 1)
+        self.assertLess(P["convergence"]["std_target"], P["convergence"]["max_std"])
+        self.assertLessEqual(P["convergence"]["max_std"], 0.3)
+
+    def test_s7_env_is_the_convergence(self):
+        P = rp.load_cfg()
+        env = rp.stage_env(P, {"stages": {}}, "S7", check=False)
+        self.assertEqual(env["XT_ENTROPY_COEF"], "0")
+        self.assertEqual(env["XT_STD_ANNEAL"], "0.25,1000")
+        self.assertEqual(env["XT_ANCHOR_SCALE"], "current")
+        self.assertEqual(env["XT_ANCHOR_BETA"], "0.3")
+        self.assertEqual(env["XT_ACT_PERTURB"], "1")
+        for st_ in ("S0", "S1", "S2", "S3", "S4", "S5"):   # nothing before S7 sets the anneal / entropy 0
+            e = rp.stage_env(P, {"stages": {}}, st_, check=False)
+            self.assertNotIn("XT_STD_ANNEAL", e)
+            self.assertNotIn("XT_ENTROPY_COEF", e)
+            self.assertNotIn("XT_E2E_CAP", e)                # no forward-cap freeze in v2
 
     def test_plan_env_never_leaks_legacy_vars(self):
         import os
-        P = legacy(rp.load_cfg())
+        P = rp.load_cfg()
         os.environ["XT_TERM_PEN"] = "60"
         try:
             env = rp.stage_env(P, {"stages": {}}, "S3", check=False)
@@ -75,25 +93,17 @@ class TestOrchestratorRules(unittest.TestCase):
         self.assertFalse(rp.improved(bad, {"falls": 42, "runs": 72, "cruise_v": 3.9}))
         self.assertFalse(rp.improved(bad, None))
 
-    def test_s6_cap_steps(self):
-        P = legacy(rp.load_cfg())
-        caps = rp.s6_cap_steps(P, 4.4399999999999995)       # S1 stalled at 4.44 (2026-11-29)
-        self.assertEqual(caps, [4.69, 4.94, 5.19, 5.44, 5.69, 5.94])
-        self.assertLessEqual(len(caps) * P["command"]["s6_steps"]["iters"], rp.stage_spec(P, "S6")["iterations"])
-        self.assertEqual(rp.s6_cap_steps(P, 5.5), [5.75, 6.0])   # the original plan if S1 had reached 5.5
-        self.assertEqual(rp.base_stage("S6_4.69"), "S6")
-
     def test_corner_lane_per_stage(self):
         from xterra_loco.mjlab.tasks.velocity.config.dhav1w import e2e_env_cfg as E
-        self.assertEqual([E.corner_lane_for({"corner_lane": 0.3}, s) for s in ("S2", "S6")], [0.3, 0.3])
+        self.assertEqual([E.corner_lane_for({"corner_lane": 0.3}, s) for s in ("S1", "S2", "S7")], [0.0, 0.3, 0.3])
         m = {"corner_lane": {"S2": 0.3, "S3": 0.6}}
-        self.assertEqual([E.corner_lane_for(m, s) for s in ("S1", "S2", "S3", "S4", "S6")], [0.0, 0.3, 0.6, 0.6, 0.6])
-        P = legacy(rp.load_cfg())
+        self.assertEqual([E.corner_lane_for(m, s) for s in ("S1", "S2", "S3", "S4", "S7")], [0.0, 0.3, 0.6, 0.6, 0.6])
+        P = rp.load_cfg()
         self.assertEqual(E.corner_lane_for(P, "S2"), 0.3)    # the running S2 keeps its value whatever S3+ gets
 
     def test_gave_up_speed_guard(self):
         import json, tempfile
-        P = legacy(rp.load_cfg())
+        P = rp.load_cfg()
         with tempfile.TemporaryDirectory() as d:
             old = rp.PIPE
             rp.PIPE = Path(d)
@@ -107,45 +117,13 @@ class TestOrchestratorRules(unittest.TestCase):
                 self.assertTrue(rp.gave_up_speed(P, "S2", mk("S2", 1000, 3.06)))     # S2 model_1000, 2026-11-29
                 self.assertFalse(rp.gave_up_speed(P, "S2", mk("S2", 1100, 4.18)))
                 self.assertFalse(rp.gave_up_speed(P, "S0", mk("S0", 500, 3.2)))      # S0: cap is the wheel limit
-                self.assertTrue(rp.gave_up_speed(P, "S6_4.69", mk("S6_4.69", 500, 3.0)))
+                self.assertTrue(rp.gave_up_speed(P, "S5_25", mk("S5_25", 500, 3.0)))
                 self.assertFalse(rp.gave_up_speed(P, "S2", {"stage": "S2", "iter": 7}))   # no probe: not excluded
             finally:
                 rp.PIPE = old
 
-    def test_gave_up_speed_real_s2_gates(self):
-        P = legacy(rp.load_cfg())
-        g = {n: {"stage": "S2", "iter": n} for n in (500, 1000, 1500)}
-        if not all((rp.PIPE / "S2" / "gates" / str(n) / "speedprobe.json").exists() for n in g):
-            self.skipTest("live S2 gate records not present")
-        self.assertTrue(rp.gave_up_speed(P, "S2", g[1000]))
-        self.assertFalse(rp.gave_up_speed(P, "S2", g[500]))
-        self.assertFalse(rp.gave_up_speed(P, "S2", g[1500]))
-
-    def test_final_variants_clamps(self):
-        P = {"final": {"vx_clamps": [3.44, 3.8]}}
-        v = rp.final_variants(P, {"S5": 4.1899999999999995, "S6": 5.19})
-        self.assertEqual(sorted(v), ["S5@3.44", "S5@3.80", "S5@4.19", "S6@3.44", "S6@3.80", "S6@4.19", "S6@5.19"])
-        self.assertEqual(v["S6@4.19"], ("S6", 4.19))
-        self.assertEqual(sorted(rp.final_variants(P, {"S5": 3.6})), ["S5@3.44", "S5@3.60"])   # never above the cap
-        self.assertEqual(rp.final_variants({}, {"S5": None}), {"S5@cap": ("S5", None)})
-        self.assertEqual(sorted(rp.final_variants(legacy(rp.load_cfg()), {"S5": 4.19})), ["S5@3.44", "S5@3.80", "S5@4.19"])
-
-    def test_final_pick_fastest_meeting_bar(self):
-        r = lambda f, v: {"falls": f, "runs": 576, "cruise_v": v}  # noqa: E731
-        variants = {"S5@3.44": 0, "S5@4.19": 0, "S6@4.19": 0, "S6@5.19": 0}
-        res = {"best_s2_nogov": r(62, 3.52), "S5@3.44": r(40, 3.30), "S5@4.19": r(90, 3.60),
-               "S6@4.19": r(60, 3.62), "S6@5.19": r(120, 3.90)}
-        self.assertEqual(rp.final_pick(res, variants), ("S6@4.19", "meets the bar"))
-        res["S6@4.19"] = r(70, 3.62)
-        self.assertEqual(rp.final_pick(res, variants)[0], "S5@3.44")
-        res = {"best_s2_nogov": r(10, 3.5), "S5@3.44": r(40, 3.3), "S5@4.19": r(90, 3.6), "S6@4.19": r(40, 3.5),
-               "S6@5.19": r(0, 0.0) | {"runs": 0}}
-        k, why = rp.final_pick(res, variants)
-        self.assertEqual(k, "S6@4.19")                       # fewest falls, then fastest; 0-run variant ignored
-        self.assertIn("BAR NOT MET", why)
-
     def test_terrain_ref_pinned(self):
-        P = legacy(rp.load_cfg())
+        P = rp.load_cfg()
         d = rp.terrain_ref_dir(P).resolve()
         self.assertTrue((d / "scripts" / "Terrain.py").exists())
         self.assertTrue((d / "scripts" / "_ps_dr.py").exists())
@@ -157,7 +135,7 @@ class TestOrchestratorRules(unittest.TestCase):
         paths (scripts/, xterra_loco/mjlab/assets/dhav1w/); a file of the pin may be absent only if REMOVED.txt lists it
         (unused by every Terrain.py run, traced with strace 2026-11-29 23:35), and the files Terrain.py needs exist."""
         import io, subprocess, tarfile
-        P = legacy(rp.load_cfg())
+        P = rp.load_cfg()
         ref, d = str(P["gates"]["terrain_ref"]), rp.terrain_ref_dir(P)
         try:
             arc = subprocess.run(["git", "archive", ref, "scripts", "xterra_loco/mjlab/assets/dhav1w"], cwd=REPO,
@@ -204,7 +182,7 @@ class TestOrchestratorRules(unittest.TestCase):
         self.assertEqual(rp.adr_ranges(st)["a"], [0.8, 1.2])
 
     def test_hard_failure_signature(self):
-        P = legacy(rp.load_cfg())
+        P = rp.load_cfg()
         vl = [0.5] * 400 + [6.9] * 50
         std = [1.5] * 400 + [2.2] * 50
         # value-loss blow-up + std rise WITHOUT degradation (S1 2026-11-29: fall penalty appears) -> not a collapse
@@ -219,44 +197,6 @@ class TestOrchestratorRules(unittest.TestCase):
         self.assertIsNone(rp.hard_failure([0.5] * 450, [1.5] * 450, [100.0] * 450, P))
         rew = [100.0] * 1000 + [10.0] * 60
         self.assertIn("mean reward", rp.hard_failure([0.5] * 1060, [1.5] * 1060, rew, P))
-
-    def test_s6_acceptance(self):
-        P = legacy(rp.load_cfg())
-        ref = {"falls": 3, "runs": 144, "audit_failed": ["a|x"], "lat40_falls": 2}
-        self.assertTrue(rp.s6_accepts(P, ref, {"falls": 3, "runs": 144, "audit_failed": ["a|x"], "lat40_falls": 2})[0])
-        self.assertFalse(rp.s6_accepts(P, ref, {"falls": 3, "runs": 144, "audit_failed": ["turn|self-clearance"],
-                                                "lat40_falls": 2})[0])
-        self.assertFalse(rp.s6_accepts(P, ref, {"falls": 3, "runs": 144, "audit_failed": [], "lat40_falls": 5})[0])
-
-    def test_s6_wheel_wheel_selfcol(self):
-        P = legacy(rp.load_cfg())
-        ref = {"falls": 3, "runs": 144, "audit_failed": [], "lat40_falls": 2, "ww_events": 7}
-        ok = {**ref, "ww_events": 12}                 # 7 + 2 sqrt(8) + 2 = 14.66: within noise
-        bad = {**ref, "ww_events": 15}
-        self.assertTrue(rp.s6_accepts(P, ref, ok)[0])
-        acc, why = rp.s6_accepts(P, ref, bad)
-        self.assertFalse(acc)
-        self.assertIn("wheel", why)
-        self.assertTrue(rp.s6_accepts(P, {k: v for k, v in ref.items() if k != "ww_events"}, bad)[0])  # no probe
-        self.assertFalse(rp.ww_worse(0, 4))           # 0 + 2 + 2 = 4: not worse at 4
-        self.assertTrue(rp.ww_worse(0, 5))
-
-    def test_s6_speed_progress(self):
-        """P1: a step must beat the previous accepted step's flat top speed at 0 and 10 kg; missing probe rejects."""
-        P = legacy(rp.load_cfg())
-        self.assertEqual(P["gates"]["s6_speed_progress"]["payloads"], [0, 10])
-        ref = {"falls": 3, "runs": 144, "audit_failed": [], "lat40_falls": 2}
-        prev = {"0": 4.20, "10": 4.10}
-        self.assertTrue(rp.s6_accepts(P, ref, {**ref, "top_speed": {"0": 4.45, "10": 4.30}}, prev)[0])
-        acc, why = rp.s6_accepts(P, ref, {**ref, "top_speed": {"0": 4.45, "10": 4.05}}, prev)
-        self.assertFalse(acc)
-        self.assertIn("10 kg", why)
-        self.assertFalse(rp.s6_accepts(P, ref, {**ref, "top_speed": {"0": 4.20, "10": 4.30}}, prev)[0])  # equal != gain
-        self.assertFalse(rp.s6_accepts(P, ref, {**ref, "top_speed": {"error": "x"}}, prev)[0])
-        self.assertFalse(rp.s6_accepts(P, ref, ref, prev)[0])                     # no probe at all
-        self.assertTrue(rp.s6_accepts(P, ref, ref)[0])                            # no reference: P1 not judged
-        P2 = {**P, "gates": {**P["gates"], "s6_speed_progress": {"min_gain": 0.3, "payloads": [0, 10]}}}
-        self.assertFalse(rp.s6_accepts(P2, ref, {**ref, "top_speed": {"0": 4.45, "10": 4.30}}, prev)[0])
 
     def test_selfcol_probe_kinds(self):
         import ast
@@ -274,10 +214,10 @@ class TestOrchestratorRules(unittest.TestCase):
 
 
 class TestStageTags(unittest.TestCase):
-    def test_s6_cap_step_tags_resolve(self):
-        P = legacy(rp.load_cfg())
-        self.assertEqual(rp.base_stage("S6_5.75"), "S6")
-        self.assertEqual(rp.stage_spec(P, "S6_6.0")["name"], "S6")
+    def test_latency_step_tags_resolve(self):
+        P = rp.load_cfg()
+        self.assertEqual(rp.base_stage("S5_25"), "S5")
+        self.assertEqual(rp.stage_spec(P, "S5_40")["name"], "S5")
         self.assertEqual(rp.stage_spec(P, "S3")["name"], "S3")
 
 
@@ -294,7 +234,7 @@ class TestFreezeKeepsParams(unittest.TestCase):
             old = rp.PIPE
             rp.PIPE = d / "pipe"
             try:
-                P = legacy(rp.load_cfg())
+                P = rp.load_cfg()
                 st = {"stages": {"S1": {}}, "events": []}
                 rp.freeze(P, st, "S1", ck)
                 self.assertTrue((d / "pipe" / "S1" / "selected" / "params" / "deploy.yaml").exists())
@@ -314,13 +254,13 @@ class TestSelectionPrefersClean(unittest.TestCase):
 
 class TestExitAxes(unittest.TestCase):
     def test_s0_exit_ignores_yaw(self):
-        P = legacy(rp.load_cfg())
+        P = rp.load_cfg()
         r = {"lin_vel_x": [-1.5, 3.44], "lin_vel_y": [-1.0, 1.0], "ang_vel_z": [-1.0, 1.0]}
         self.assertFalse(rp.ranges_at_max(r, P, 3.44))                                  # all axes: yaw blocks
         spec = rp.stage_spec(P, "S0")
         self.assertEqual(spec["exit_axes"], ["lin_vel_x", "lin_vel_y"])
         self.assertTrue(rp.ranges_at_max(r, P, 3.44, tuple(spec["exit_axes"])))      # S0: forward + sideways
-        self.assertNotIn("exit_axes", rp.stage_spec(P, "S1"))                           # S1 still checks all three
+        self.assertEqual(rp.stage_spec(P, "S1")["exit"], "top_speed_held_1500")
 
 
 class TestS4Guard(unittest.TestCase):
@@ -392,28 +332,68 @@ class TestObsDelay(unittest.TestCase):
         self.assertEqual(outs[3], [3.0, 2.0])
 
 
-if __name__ == "__main__":
-    unittest.main()
-
-
 class TestRunnersAndLayout(unittest.TestCase):
-    def test_root_and_submission_final_identical(self):
+    def test_root_and_submission_final_identical_when_shipped(self):
         a, b = REPO / "final.pt", REPO / "submission" / "final.pt"
-        self.assertTrue(a.exists(), "final.pt must be at the repository root (endterm guidelines 1.1)")
+        if not a.exists():
+            self.skipTest("final.pt is written only by `run_pipeline.py final` (fresh run, nothing shipped yet)")
         self.assertEqual(a.read_bytes(), b.read_bytes())
         self.assertEqual((REPO / "deploy.yaml").read_bytes(), (REPO / "submission" / "deploy.yaml").read_bytes())
-
-    def test_runner_rebuilds_the_actor_of_the_checkpoint(self):
-        sys.path.insert(0, str(REPO))
-        from runners.policy import load_policy
-
-        base = REPO / "baselines" / "best_s2"
-        raw = load_policy(base / "final_weights.pt")
-        ts = load_policy(base / "final_nogov.pt")
-        g = torch.Generator().manual_seed(0)
-        x = (torch.rand(16, 360, generator=g) * 2 - 1) * 0.9   # commands inside the trained range: clamp inactive
-        torch.testing.assert_close(raw(x), ts(x), atol=1e-5, rtol=0)
 
     def test_guideline_folders_exist(self):
         for p in ("runners", "train", "configs", "logs", "report", "presentation", "README.md"):
             self.assertTrue((REPO / p).exists(), p)
+
+    def test_no_run1_artifacts(self):
+        """Branch lstm_scratch starts from scratch: no run-1 MLP training files or baselines."""
+        for p in ("baselines", "logs/pipeline/S4", "tests/legacy_stages.py", "train/branches", "train/adopt_check.py"):
+            self.assertFalse((REPO / p).exists(), p)
+
+
+class TestSelectionV2(unittest.TestCase):
+    def test_top_speeds_and_target(self):
+        P = rp.load_cfg()
+        rows = [{"v_cmd": 5.5, "kg": 0.0, "vx_mean": 5.3}, {"v_cmd": 7.0, "kg": 0.0, "vx_mean": 5.9},
+                {"v_cmd": 7.0, "kg": 10.0, "vx_mean": 5.6}, {"v_cmd": 5.5, "kg": 10.0, "vx_mean": 5.2}]
+        sp = rp.top_speeds(rows, 7.0)
+        self.assertEqual(sp, {0.0: 5.9, 10.0: 5.6})
+        self.assertTrue(rp.meets_target(P, sp))
+        self.assertFalse(rp.meets_target(P, {0.0: 5.9, 10.0: 5.4}))
+        self.assertFalse(rp.meets_target(P, {0.0: 5.9}))                       # 10 kg missing
+
+    def test_pick_safe_then_target_then_speed(self):
+        P = rp.load_cfg()
+        r = lambda it, f, top, met, sl=0, v=3.5: {"iter": it, "sel_falls": f, "sel_runs": 288, "sel_cruise_v": v,  # noqa
+                                                  "top_speed": top, "meets_target": met, "slope_falls": sl}
+        res = [r(1, 10, 5.2, False), r(2, 12, 5.7, True), r(3, 40, 6.3, True)]
+        self.assertEqual(rp.pick_candidate(P, "S2", res)["iter"], 2)           # 3 is significantly worse in falls
+        res = [r(1, 10, 5.2, False), r(2, 11, 5.6, True, sl=3), r(4, 12, 5.8, True, sl=1)]
+        self.assertEqual(rp.pick_candidate(P, "S3", res)["iter"], 4)           # fewer slope falls first
+        self.assertEqual(rp.pick_candidate(P, "S0", res)["iter"], 1)           # S0: fewest falls
+        lat = [dict(x, sel_lat_falls=0, sel_lat_runs=288) for x in res]
+        self.assertEqual(rp.pick_candidate(P, "S5_25", lat, lat=True)["iter"], 4)
+
+    def test_top_band_exit(self):
+        P = rp.load_cfg()
+        self.assertTrue(rp.top_band_ok({"_xt_speed_deploy_curr": {"band_x_rel_err": 0.15}}, P))
+        self.assertFalse(rp.top_band_ok({"_xt_speed_deploy_curr": {"band_x_rel_err": 0.35}}, P))
+        self.assertFalse(rp.top_band_ok({"_xt_speed_deploy_curr": {"band_x_rel_err": float("nan")}}, P))
+        self.assertFalse(rp.top_band_ok({}, P))
+
+    def test_final_accepts(self):
+        P = rp.load_cfg()
+        ref = {"falls": 20, "runs": 576, "slope_falls": 2, "slope_runs": 80, "lat40_falls": 10, "lat40_runs": 288}
+        ok = {**ref, "mean_std": 0.25}
+        self.assertTrue(rp.final_accepts(P, ref, ok)[0])
+        self.assertFalse(rp.final_accepts(P, ref, {**ok, "mean_std": 0.31})[0])
+        self.assertFalse(rp.final_accepts(P, ref, {**ok, "mean_std": None})[0])
+        self.assertFalse(rp.final_accepts(P, ref, {**ok, "falls": 60})[0])
+        self.assertFalse(rp.final_accepts(P, ref, {**ok, "slope_falls": 20})[0])
+
+    def test_speed_stage(self):
+        P = rp.load_cfg()
+        self.assertEqual([rp.speed_stage(P, s) for s in ("S0", "S1", "S5_30", "S7")], [False, True, True, True])
+
+
+if __name__ == "__main__":
+    unittest.main()

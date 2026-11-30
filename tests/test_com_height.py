@@ -85,33 +85,26 @@ class TestCriticPad(unittest.TestCase):
 
 
 class TestStage(unittest.TestCase):
-    def test_s4z_env(self):
+    def test_cg_height_from_s0_in_every_stage(self):
+        """Curriculum v2: the vertical CG bound and the COM-height critic input are part of every stage from S0."""
         from xterra_loco.mjlab.tasks.velocity.config.dhav1w import e2e_env_cfg as E
         old = E.CONFIG_PATH
         try:
             E.CONFIG_PATH = REPO / "configs/pipeline.yaml"
-            s4, s4z = E.e2e_env_cfg("S4"), E.e2e_env_cfg("S4Z")
+            cfgs = {s: E.e2e_env_cfg(s) for s in E.STAGES}
         finally:
             E.CONFIG_PATH = old
         P = rp.load_cfg()
         g = P["reward"]["cg_height"]
-        self.assertEqual(set(s4z.rewards) - set(s4.rewards), {"com_height_bound", "com_height_rate"})
-        self.assertEqual(s4z.rewards["com_height_bound"].weight, -abs(g["w_bound"]))
         self.assertLess(abs(g["w_rate"]), abs(g["w_bound"]))     # user: rate weight below the bound's
-        self.assertEqual(list(s4z.observations["critic"].terms)[-1], "com_height")   # appended LAST
-        self.assertEqual(list(s4z.observations["critic"].terms)[:-1], list(s4.observations["critic"].terms))
-        self.assertEqual(list(s4z.observations["actor"].terms), list(s4.observations["actor"].terms))
-        self.assertEqual(set(s4z.events), set(s4.events))       # S4's forces / ADR unchanged
+        for s, c in cfgs.items():
+            self.assertEqual(c.rewards["com_height_bound"].weight, -abs(g["w_bound"]), s)
+            self.assertEqual(c.rewards["com_height_rate"].weight, -abs(g["w_rate"]), s)
+            self.assertEqual(list(c.observations["critic"].terms)[-1], "com_height", s)   # appended LAST
+            self.assertNotIn("com_height", c.observations["actor"].terms)               # privileged only
 
-    def test_s4z_stage_env(self):
-        P = rp.load_cfg()
-        st = {"stages": {"S1": {"cap": 4.19}, "S4": {"selected": str(S4_WINNER)}}}
-        e = rp.stage_env(P, st, "S4Z", check=False)
-        self.assertEqual(e["XT_E2E_CAP"], "4.19")
-        self.assertEqual(e["XT_E2E_CARRIED"], str(rp.PIPE / "S4" / "carried_ranges.json"))
-        self.assertEqual((e["XT_ANCHOR_BETA"], e["XT_ANCHOR_CKPT"]), (str(P["anchor_beta"]), str(S4_WINNER)))
-        self.assertEqual(e["XT_CARRY_CURRICULUM"], "1")
-        self.assertNotIn("S4Z", rp.LATENCY_STAGES)               # no 40 ms latency gates for S4Z
+    def test_no_s4z_stage(self):
+        self.assertNotIn("S4Z", [s["name"] for s in rp.load_cfg()["stages"]])
 
 
 if __name__ == "__main__":

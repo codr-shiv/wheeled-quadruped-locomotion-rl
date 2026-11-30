@@ -358,6 +358,8 @@ def rollout(model, data, rt: PolicyRuntime, idx: ModelIndex, cmd_vel, duration: 
                 else np.asarray(cmd_pose, dtype=np.float32))
 
     mujoco.mj_resetData(model, data)
+    if hasattr(rt.policy, "reset_state"):   # stateful LSTM: every rollout starts at power-on (h = c = 0)
+        rt.policy.reset_state(1)
     data.qpos[idx.floating_base_qadr + 2] = rt.spawn_z + spawn_dz
     # Spawn heading (yaw about world-z). The velocity command is body-frame, so
     # rotating the spawn aims a command at a world-fixed terrain feature

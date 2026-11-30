@@ -1,5 +1,10 @@
 # Handover: the live end-to-end training run (branch `scratch_run`)
 
+> **Branch `lstm_scratch` (2026-11-30 evening): curriculum v2.** Start with `CURRICULUM_V2_PLAN.md`, then
+> `AGENT_CONTEXT.md` section 0, `docs/RUN_GUIDE.md` (exact commands) and `CLAUDE.md`. Everything else in this folder
+> describes run 1 (360-d MLP, S6 speed branches) and is history.
+
+
 > **NEW AGENT? Read [AGENT_CONTEXT.md](AGENT_CONTEXT.md) first.** It is the living, always-current summary (state,
 > what is running, rules, open decisions, event log) and is updated after every event. The files below are the detail.
 

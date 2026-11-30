@@ -35,6 +35,9 @@ _INSERT = _HOOK + (
     "                loss = loss + self.anchor_beta * _anc\n"
     "                self._anchor_sum += float(_anc.detach())\n"
     "                self._anchor_n += 1\n"
+    "            # [critic warm-up] value function only (actor frozen, see AnchoredPPO.update)\n"
+    "            if self._critic_only:\n"
+    "                loss = self.value_loss_coef * value_loss\n"
 )
 assert textwrap.indent(_HOOK.strip(), " " * 12) + "\n" in textwrap.indent(_SRC, " " * 4), "rsl_rl PPO.update changed"
 _SRC = textwrap.indent(_SRC, " " * 4).replace(_HOOK, _INSERT)
@@ -56,6 +59,10 @@ class AnchoredPPO(PPO):
                              f"existing checkpoint (got {self._anchor_ckpt!r})")
         self._ref = None
         self._anchor_sum, self._anchor_n = 0.0, 0
+        # Critic warm-up (plan section 4.9): while True, update() trains the value function only. Set per iteration by
+        # the runner's reward schedule (xterra_loco/mjlab/rl/runner.py, `xt_hooks`).
+        self._critic_only = False
+        self.xt_hooks = None
         # Convergence v2 (docs/handover/e2e_live/STD_CONVERGENCE.md). All default OFF = the behaviour every earlier run
         # used. XT_ANCHOR_SCALE: "ref" (default) divides the mean gap by the REFERENCE std; "current" by the actor's
         # CURRENT std (the anchor then keeps pace with PPO's ~1/sigma^2 pull on the mean while the std is annealed;
@@ -92,15 +99,21 @@ class AnchoredPPO(PPO):
             return None
         if self._ref is None:
             self._build_ref()
-        mu = self.actor.output_mean[:n]
+        recurrent = bool(getattr(self.actor, "is_recurrent", False))
+        mu = self.actor.output_mean if recurrent else self.actor.output_mean[:n]
         with torch.no_grad():
-            obs = batch.observations[:n]
-            self._ref(obs, stochastic_output=True)
+            if recurrent:
+                # Same trajectories, same masks and the same stored hidden state (h, c at each segment start) as the
+                # actor's own forward pass in this mini-batch (plan section 3: "the reference with the same h, c").
+                self._ref(batch.observations, masks=batch.masks, hidden_state=batch.hidden_states[0],
+                          stochastic_output=True)
+            else:
+                self._ref(batch.observations[:n], stochastic_output=True)
             mu_ref = self._ref.output_mean
             if self.anchor_scale == "ref":
                 sd = self._ref.output_std.clamp_min(1e-3)
             elif self.anchor_scale == "current":
-                sd = self.actor.output_std[:n].detach().clamp_min(1e-3)
+                sd = (self.actor.output_std if recurrent else self.actor.output_std[:n]).detach().clamp_min(1e-3)
             else:
                 sd = torch.full_like(mu_ref, float(self.anchor_scale))
         return torch.mean(torch.square((mu - mu_ref) / sd))
@@ -158,7 +171,51 @@ class AnchoredPPO(PPO):
                 return a + torch.randn_like(a) * self._perturb_sigma
         return a
 
+    def process_env_step(self, obs, rewards, dones, extras):
+        """Stateful memory: draw ONCE which done environments start from h = c = 0 (zero_frac of the resets) and give
+        the same mask to actor and critic; every other done environment keeps its memory (stateful_rnn.py)."""
+        frac = getattr(self.actor, "zero_frac", None)
+        if frac is not None and getattr(self.actor, "keep_state", False):
+            from xterra_loco.mjlab.rl.stateful_rnn import draw_zero_mask
+
+            mask = draw_zero_mask(dones, float(frac))
+            for m in (self.actor, self.critic):
+                if hasattr(m, "set_zero_mask"):
+                    m.set_zero_mask(mask)
+        return super().process_env_step(obs, rewards, dones, extras)
+
     def update(self):
+        hooks = self.xt_hooks
+        if hooks is not None:
+            hooks.pre_update(self)
+        if self._critic_only:
+            out = self._critic_only_update()
+        else:
+            out = self._update_inner()
+        if hooks is not None:
+            hooks.post_update(self, out)
+        return out
+
+    def _critic_only_update(self):
+        """Critic warm-up: actor parameters frozen (no gradient, so Adam leaves them alone), no learning-rate
+        adaptation (the KL is ~0 by construction and would push the rate up), no std schedule step."""
+        actor = getattr(self, "_raw_actor", self.actor)
+        flags = [(p, p.requires_grad) for p in actor.parameters()]
+        kl = self.desired_kl
+        try:
+            for p, _ in flags:
+                p.requires_grad_(False)
+            self.desired_kl = None
+            self._anchor_sum, self._anchor_n = 0.0, 0
+            out = _anchored_update(self)
+        finally:
+            for p, f in flags:
+                p.requires_grad_(f)
+            self.desired_kl = kl
+        out["critic_warmup"] = 1.0
+        return out
+
+    def _update_inner(self):
         self._anchor_sum, self._anchor_n = 0.0, 0
         if self.std_timing == "after" and os.environ.get("XT_STD_ANNEAL", ""):
             if getattr(self, "_std0", None) is None:   # freeze the std for the first update at its start value

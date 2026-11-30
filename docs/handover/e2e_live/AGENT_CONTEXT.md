@@ -1,14 +1,58 @@
 # AGENT CONTEXT: read this first (living file, updated after every event)
 
-**Last updated: 2026-11-30 18:11 IST** by the Claude Code session that ran the E2E pipeline (29-30 Nov) and the
-30 Nov afternoon speed / std work. **If you are a new agent (e.g. after a context or usage-limit reset), this file is
-the complete state: read it top to bottom, then act from section 7.** Deeper detail: SPEED_RESEARCH.md (speed),
-STD_CONVERGENCE.md (action std), FINDINGS_2026-11-30.md (morning findings), README.md (index of this folder),
-CLAUDE.md at the repo root (rules, commands, architecture). Keep this file current after EVERY event, decision or
-result, and bump "Last updated" (user's standing request, 12:50 and 15:10: "if the limit resets, your entire context
-should be in that"). The user may switch agents at any time.
+**Last updated: 2026-11-30 (evening) IST**, by the Claude Code session that built curriculum v2 on branch
+`lstm_scratch` (build PC `/home/robotics/xterra_high_speed_challenge`, RTX A4000 16 GB, 20 cores, 23 GB RAM).
+
+## 0. CURRENT STATE: curriculum v2 (stateful LSTM), branch `lstm_scratch`
+
+- **Plan:** `CURRICULUM_V2_PLAN.md` (this folder).
+- **Exact commands:** `docs/RUN_GUIDE.md`.
+- **Rules and architecture:** `CLAUDE.md` at the repo root.
+- **What exists now:** the full v2 implementation (see CLAUDE.md "Architecture"). It is built, unit-tested (247
+  passed, 1 skipped) and smoke-tested on the build PC. It is **NOT committed**: the user asks before commits.
+- **The full run** will run on a different GPU with `train/launch.sh` (one script: preflight + systemd unit `xt-e2e`).
+  Nothing has been launched for the full run.
+- **User decisions 2026-11-30 (this session):**
+  - stop the `abl_cg` ablation (done: its processes were killed, `logs/pipeline_abl_cg` was deleted);
+  - build in this folder;
+  - the LSTM takes a **60-d single frame** (memory replaces the 6-frame stack);
+  - remove every run-1 training file and fallback (`logs/pipeline`, `logs/eval`, `logs/him_rsl_rl`, `baselines/`,
+    `submission/`, root `final.pt` / `deploy.yaml`, `train/branches`, `adopt`, legacy tests): **start from scratch**;
+  - **train up to 7 m/s, at least 5.5 m/s delivered with full stability and the 10 kg payload**;
+  - the final run is done through a single script;
+  - all smoke tests on this PC, the real run elsewhere.
+- **Deviations from the plan text, with reasons:**
+  - Forward cap 7.0 from S1 (user), not 5.5. Optional S6 dropped (S1 already trains to 7). The convergence stage is
+    named S7 as in the plan.
+  - Symmetry augmentation is off: rsl_rl raises for recurrent models.
+  - Critic warm-up: new terms stay at their old weight (0) during the critic-only phase, then ramp.
+  - The old S4Z stage is gone; the vertical CG bound is in every stage from S0.
+- **Pipeline-review fixes** (`docs/handover/e2e_live/` pasted error): the LSTM architecture lives in
+  `runners/policy.py`; README / `runners/README` / `export_final.py` describe the LSTM; `final.pt` works stateless-style
+  at any batch size and has `reset_state(B)`; our sim2sim / eval wrappers call `reset_state(1)` per rollout. The
+  vendored `_ps_dr.py` is untouched by rule; it works because forward() manages the state.
+- **Benchmark (build PC):** 12.6–15.7 s/it at 4096 envs × 64 steps; simulation ~13 s, learning ~2 s; the GPU throttles
+  at 95 °C. Stage caps total 28 000 iterations, which is too long here; re-benchmark on the run GPU.
+- **Open decisions for the user:**
+  - iteration budget vs time: each v2 iteration carries 2.7× the samples of a run-1 iteration;
+  - slope / drift weight screens (plan 9.3);
+  - vertical-CG weights (provisional: −10 / −1);
+
+### Event log (v2)
+- 2026-11-30 ~19:00: user stopped `abl_cg` (S0 gate 5500) and chose to build here.
+- 2026-11-30 ~19:00–21:00: v2 implemented; tests 247 passed; LSTM S0 training smoke (512 envs) OK; benchmark at 4096
+  envs; full-pipeline smoke run (`train/smoke_run.py`) started.
+- 2026-11-30 19:17–20:56: **smoke run PASSED end to end** (S0 -> S1 -> S2 -> S3 -> S4 -> S5_25 / S5_40 -> S7 ->
+  final -> export -> evaluation): every gate probe wrote output, stage-start critic warm-up + ramp ran in S1, forced
+  drift unlock in S2, S4 guard fallback exercised, S7 std 0.25, final accepted S7, `final.pt` passed `--check`. Fixed
+  on the way: export self-check inputs (a random lateral command above the clamp), stale 4.19 cap in
+  com_height / track probes, forced-unlock warm-up reference value loss, S0 at-cap lane off, unlock off-by-one.
+- 2026-11-30 ~21:00: user asked to commit + push `lstm_scratch`, and to create `lstm_scratch_withoutcg` (heading_drift
+  and com_height_rate removed, config only).
 
 ---
+
+# RUN 1 (scratch_run, 29–30 Nov): history only below this line
 
 ## 1. Project in brief
 - Team 8914, xTerra high-speed challenge (Inter IIT Tech Meet 15). One blind PPO policy for the DHAV-Hy / Dhav1w

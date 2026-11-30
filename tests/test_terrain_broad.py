@@ -1,6 +1,5 @@
 """Broad-DR selection screen (train/eval/terrain_broad.py): per-seed determinism, corner coverage, patch scope.
 No MuJoCo needed: Terrain.py is replaced by a stand-in module."""
-from legacy_stages import legacy  # noqa: E402  (S5 / S6 set aside 2026-11-30)
 import dataclasses as dc
 import sys
 import unittest
@@ -98,8 +97,8 @@ class TestPipelineScreen(unittest.TestCase):
     def test_screen_switch(self):
         sys.path.insert(0, str(REPO / "train"))
         import run_pipeline as rp
-        P = legacy(rp.load_cfg())
-        self.assertEqual(P["gates"]["screen"], {"S0": "pinned", "S1": "pinned", "S2": "pinned", "default": "broad"})
+        P = rp.load_cfg()
+        self.assertEqual(P["gates"]["screen"], {"default": "broad"})
         P1 = {**P, "gates": {**P["gates"], "screen": "pinned"}}
         tool, extra = rp.screen_tool(P1)
         self.assertEqual((tool.name, extra), ("terrain_headless.py", []))
@@ -118,7 +117,7 @@ class TestScreenMap(unittest.TestCase):
     def test_per_stage_screen(self):
         sys.path.insert(0, str(REPO / "train"))
         import run_pipeline as rp
-        P = legacy(rp.load_cfg())
+        P = rp.load_cfg()
         m = {**P, "gates": {**P["gates"], "screen": {"S0": "pinned", "S1": "pinned", "S2": "pinned", "default": "broad"}}}
         self.assertEqual([rp.screen_of(m, s) for s in ("S0", "S2", "S3", "S6_4.44", "final")],
                          ["pinned", "pinned", "broad", "broad", "broad"])
@@ -134,7 +133,7 @@ class TestGateScreen(unittest.TestCase):
         import json, tempfile
         sys.path.insert(0, str(REPO / "train"))
         import run_pipeline as rp
-        P = legacy(rp.load_cfg())
+        P = rp.load_cfg()
         P = {**P, "gates": {**P["gates"], "screen": "pinned"}}
         old_pipe, old_export = rp.PIPE, rp.export
         with tempfile.TemporaryDirectory() as d:
@@ -172,8 +171,8 @@ class TestLatencySelection(unittest.TestCase):
         import tempfile
         sys.path.insert(0, str(REPO / "train"))
         import run_pipeline as rp
-        P = legacy(rp.load_cfg())
-        self.assertEqual(P["gates"]["latency"], {"screen_seeds": 24, "select_ms": 40, "select_stages": ["S5"]})
+        P = rp.load_cfg()
+        self.assertEqual(P["gates"]["latency"], {"screen_seeds": 24, "select_ms": 40, "select_stages": ["S5", "S7"]})
         self.assertEqual(rp.lat_screen_seeds(P, 24), 24)
         self.assertEqual(rp.lat_screen_seeds({"gates": {}}, 24), 8)                 # pre-P2 default
         st = {"stages": {"S4": {"selected": "/x/S4/model_2000.pt"}}}

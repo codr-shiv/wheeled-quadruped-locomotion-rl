@@ -24,6 +24,8 @@ _lb = TR.pdr.load_policy_bundle
 
 def _load(*a, **k):
     b = _lb(*a, **k)
+    if hasattr(b.module, "reset_state"):   # stateful LSTM final.pt: power-on
+        b.module.reset_state(1)
     b.actuator_args.actuator_model = "xterra2026"
     print("[terrain_view_xt2026] actuator law: official XTerra leg curve (xterra2026)")
     return b

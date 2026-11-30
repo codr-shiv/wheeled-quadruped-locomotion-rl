@@ -27,7 +27,7 @@ REPO = Path(__file__).resolve().parents[2]
 PIPE = REPO / "logs" / "pipeline"
 OUT = REPO / "logs" / "tensorboard" / "pipeline"
 CURSOR = OUT / "_cursor.json"
-STAGES = ("S0", "S1", "S2", "S3", "S4", "S5", "S6")
+STAGES = ("S0", "S1", "S2", "S3", "S4", "S5", "S7")
 SKIP = ("/std/dim_", "/time", "Perf/collection_time", "Perf/learning_time")
 
 HINT = {

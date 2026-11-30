@@ -8,10 +8,11 @@ Per checkpoint: fraction of robot-steps with COM height above the ground (terrai
 [lo_quad, hi_quad]; min / p0.1 / p1 / p50 / p99 / p99.9 / max height; mean and p99 |dh/dt| (m/s); mean penalty values;
 falls per 1000 robot-steps; tracking error (as track_probe). Robots are counted from 50 steps after a reset.
 
-usage: XT_E2E_CONFIG=configs/pipeline.yaml XT_E2E_CAP=4.19 XT_E2E_CARRIED=logs/pipeline/S4/carried_ranges.json \
+usage: XT_E2E_CONFIG=configs/pipeline.yaml XT_E2E_CARRIED=logs/pipeline/S4/carried_ranges.json \
        com_height_probe.py --ckpt A.pt --out a.json [--task xTerra-Mjlab-Velocity-Dhav1w-E2E-S4Z --num-envs 1024
        --steps 1500 --seed 7]
 """
+from pathlib import Path
 import argparse, json, os
 from dataclasses import asdict
 
@@ -33,7 +34,13 @@ from mjlab.rl import RslRlVecEnvWrapper  # noqa: E402
 from mjlab.tasks.registry import load_env_cfg, load_rl_cfg, load_runner_cls  # noqa: E402
 
 torch.manual_seed(a.seed)
-CAP = float(os.environ.get("XT_E2E_CAP", "4.19"))
+def _cfg_cap() -> float:   # curriculum v2: the forward range is the config's speed_cap from S1 on (no freeze)
+    import yaml
+    path = os.environ.get("XT_E2E_CONFIG") or str(Path(__file__).resolve().parents[2] / "configs" / "pipeline.yaml")
+    return float(yaml.safe_load(open(path))["command"]["speed_cap"])
+
+
+CAP = float(os.environ.get("XT_E2E_CAP") or _cfg_cap())
 from xterra_loco.mjlab.assets.dhav1w.dhav1w_constants import WHEEL_ROLL_LIMIT as WL  # noqa: E402
 BANDS = [(-1.5, 0.0), (0.0, 1.0), (1.0, 2.0), (2.0, 3.0), (3.0, WL), (WL, CAP + 1e-6)]   # last band: above the wheel limit
 

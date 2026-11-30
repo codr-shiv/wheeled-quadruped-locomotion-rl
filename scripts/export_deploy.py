@@ -1,34 +1,38 @@
-"""Export a Deploy-family checkpoint with a command clamp to the trained range (no governor: final.pt = clamp + actor).
+"""Export a curriculum-v2 checkpoint as the deployable ``final.pt``: stateful LSTM + command clamp (no governor).
 
-The PDF allows commands outside the trained range to be ignored, and the Terrain.py
-stress test showed every out-of-range command (5-9 m/s, 3 m/s sideways) ending in a
-fall. This wraps the stock export (``scripts/export_final.py``) so the policy itself
-clamps the velocity command it sees to the trained range. The command term is the
-first term of the term-major actor observation (6 frames x 3, oldest first), so the
-contract (360-d in, 16-d out) is unchanged. ``deploy.yaml``'s ``twist_command`` is
-rewritten to the trained range (the run's file records the curriculum's start).
+The PDF allows commands outside the trained range to be ignored, and Terrain.py showed out-of-range commands ending
+in falls, so the policy clamps the velocity command it sees (the first 3 inputs of the 60-d frame) to the trained
+range, plus the lateral-acceleration envelope |wz| <= lat_acc / |vx|. Architecture and memory contract:
+runners/policy.py (``StatefulLSTMPolicy``). deploy.yaml's ``twist_command`` is rewritten to the trained range and a
+``policy_state`` block documents the stateful contract.
 
-    python scripts/export_deploy.py <run>/model_N.pt --out outputs/exports/<name>
+    python scripts/export_deploy.py <run>/model_N.pt --out <dir> [--vx-max 7.0] [--lat-acc 2.943]
+
+Writes <dir>/final.pt (clamped), final_unclamped.pt, final_weights.pt (the raw checkpoint), deploy.yaml, agent.yaml.
 """
 from __future__ import annotations
 
 import argparse
 import shutil
-import subprocess
 import sys
 from pathlib import Path
 
 import torch
 import yaml
 
+REPO = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(REPO))
+from runners.policy import ACTION_DIM, OBS_DIM, StatefulLSTMPolicy, is_lstm_checkpoint  # noqa: E402
 from xterra_loco.mjlab.assets.dhav1w.dhav1w_constants import WHEEL_ROLL_LIMIT  # noqa: E402
 
-TRAINED = {"lin_vel_x": (-1.5, WHEEL_ROLL_LIMIT), "lin_vel_y": (-1.0, 1.0), "ang_vel_z": (-1.5, 1.5)}
-ONE_STEP, HISTORY = 60, 6
+
+def trained_box(vx_max: float, min_x: float = -1.5, max_y: float = 1.0, max_yaw: float = 1.5) -> dict:
+    return {"lin_vel_x": (float(min_x), float(vx_max)), "lin_vel_y": (-float(max_y), float(max_y)),
+            "ang_vel_z": (-float(max_yaw), float(max_yaw))}
 
 
 def checkpoint_vx_cap(path: Path):
-    """Forward cap the speed curriculum had reached when ``path`` was saved (None if absent)."""
+    """Forward cap the command curriculum had reached when ``path`` was saved (None if absent)."""
     try:
         ck = torch.load(str(path), map_location="cpu", weights_only=False)
         return float(ck["xt_curriculum"]["_xt_speed_deploy_curr"]["ranges"]["lin_vel_x"][1])
@@ -36,26 +40,29 @@ def checkpoint_vx_cap(path: Path):
         return None
 
 
-class ClampedPolicy(torch.nn.Module):
-    """Clamp each history frame's (vx, vy, wz) to the trained box, then (lat_acc > 0) to the
-    lateral-acceleration envelope |wz| <= lat_acc / |vx| (DEPLOYABILITY_RESEARCH.md 11.7)."""
+def _pipeline_command() -> dict:
+    try:
+        from xterra_loco.mjlab.tasks.velocity.config.dhav1w.e2e_env_cfg import load_pipeline_cfg
 
-    def __init__(self, policy: torch.nn.Module, lo: torch.Tensor, hi: torch.Tensor, lat_acc: float = 0.0):
-        super().__init__()
-        self.policy = policy
-        self.register_buffer("lo", lo)
-        self.register_buffer("hi", hi)
-        self.register_buffer("lat_acc", torch.tensor(float(lat_acc)))
+        return load_pipeline_cfg()["command"]
+    except Exception:  # noqa: BLE001
+        return {"min_x": -1.5, "max_y": 1.0, "max_yaw": 1.5}
 
-    def forward(self, obs: torch.Tensor) -> torch.Tensor:
-        n = self.lo.shape[0]
-        cmd = torch.maximum(torch.minimum(obs[:, :n], self.hi), self.lo)
-        if float(self.lat_acc) > 0.0:
-            c = cmd.reshape(cmd.shape[0], -1, 3)
-            lim = self.lat_acc / c[:, :, 0].abs().clamp_min(1e-3)
-            wz = torch.maximum(torch.minimum(c[:, :, 2], lim), -lim)
-            cmd = torch.stack([c[:, :, 0], c[:, :, 1], wz], dim=2).reshape(cmd.shape[0], n)
-        return self.policy(torch.cat([cmd, obs[:, n:]], dim=1))
+
+POLICY_STATE_DOC = {
+    "type": "lstm",
+    "stateful": True,
+    "input": "one 60-d frame per 50 Hz step (history_size 1)",
+    "state_shape": "h, c: (1, B, 256)",
+    "power_on": "h = c = 0 (the module starts zeroed when loaded)",
+    "reset": "never reset during operation, not even between episodes (trained so: 93 % of training resets keep the "
+             "memory, 7 % start from zeros); a call with a new batch size re-creates zeros for that batch",
+    "api": {"forward(obs)": "(B, 60) -> (B, 16), state kept inside the module",
+            "reset_state(B)": "zeros for B robots (optional, power-on)",
+            "step(obs, h, c)": "-> (action, h, c), pure",
+            "get_state()": "-> (h, c)"},
+    "deploy_runner": "runners/run_policy.py: zeros at power-on, 1 s stand-still command before the dash",
+}
 
 
 def main() -> int:
@@ -63,56 +70,66 @@ def main() -> int:
     ap.add_argument("checkpoint", type=Path)
     ap.add_argument("--out", type=Path, required=True)
     ap.add_argument("--vx-max", type=float, default=None,
-                    help="forward clamp. Default: the checkpoint's own curriculum cap (xt_curriculum ranges) "
-                         "if saved, else 3.44 (Deploy/Step/Obstacle stages). Never above the trained cap.")
+                    help="forward clamp. Default: the checkpoint's own forward range (xt_curriculum), else the wheel "
+                         "limit. Never above the trained range.")
     ap.add_argument("--lat-acc", type=float, default=0.0,
-                    help="lateral-acceleration envelope |wz| <= lat_acc/|vx| in m/s^2 (0 = off; Speed2: 2.943)")
+                    help="lateral-acceleration envelope |wz| <= lat_acc/|vx| in m/s^2 (0 = off; pipeline: 2.943)")
     a = ap.parse_args()
+    ck = torch.load(str(a.checkpoint), map_location="cpu", weights_only=False)
+    if not is_lstm_checkpoint(ck):
+        raise SystemExit(f"[ERROR] {a.checkpoint}: not an LSTM checkpoint of this branch")
     cur_cap = checkpoint_vx_cap(a.checkpoint)
-    vx_max = a.vx_max if a.vx_max is not None else (cur_cap if cur_cap is not None else TRAINED["lin_vel_x"][1])
+    vx_max = a.vx_max if a.vx_max is not None else (cur_cap if cur_cap is not None else WHEEL_ROLL_LIMIT)
     if cur_cap is not None and vx_max > cur_cap + 1e-6:
-        print(f"[export] WARNING: --vx-max {vx_max} is above the checkpoint's trained cap {cur_cap}")
-    print(f"[export] forward clamp {vx_max} m/s (checkpoint curriculum cap: {cur_cap})")
-    TRAINED["lin_vel_x"] = (TRAINED["lin_vel_x"][0], float(vx_max))
+        print(f"[export] WARNING: --vx-max {vx_max} is above the checkpoint's trained range {cur_cap}")
+    c = _pipeline_command()
+    box = trained_box(vx_max, c.get("min_x", -1.5), c.get("max_y", 1.0), c.get("max_yaw", 1.5))
+    print(f"[export] forward clamp {vx_max} m/s (checkpoint range: {cur_cap}); box {box}")
     a.out.mkdir(parents=True, exist_ok=True)
-    raw = a.out / "final_unclamped.pt"
-    here = Path(__file__).resolve().parent
-    subprocess.run([sys.executable, str(here / "export_final.py"), str(a.checkpoint), "--out", str(raw)], check=True)
+    raw = StatefulLSTMPolicy.from_actor_state_dict(ck["actor_state_dict"])
+    raw_ts = torch.jit.script(raw)
+    raw_ts.save(str(a.out / "final_unclamped.pt"))
+    pol = StatefulLSTMPolicy.from_actor_state_dict(ck["actor_state_dict"])
+    lo = [box["lin_vel_x"][0], box["lin_vel_y"][0], box["ang_vel_z"][0]]
+    hi = [box["lin_vel_x"][1], box["lin_vel_y"][1], box["ang_vel_z"][1]]
+    pol.set_command_clamp(lo, hi, a.lat_acc)
+    ts = torch.jit.script(pol)
+    # in-range commands (|vx| small, so the envelope does not bind either) must be untouched
+    x = torch.randn(20, 3, OBS_DIM) * 0.3
+    x[:, :, :3] = x[:, :, :3].clamp(-0.5, 0.5)   # commands strictly inside the box (and |vx wz| far below lat_acc)
+    with torch.inference_mode():
+        ts.reset_state(3)
+        raw_ts.reset_state(3)
+        err = max(float((ts(x[i]) - raw_ts(x[i])).abs().max()) for i in range(20))
+    assert err < 1e-6, f"clamp changed in-range output by {err}"
+    ts.reset_state(1)
+    ts.save(str(a.out / "final.pt"))
+    shutil.copy2(a.checkpoint, a.out / "final_weights.pt")
     src_params = a.checkpoint.parent / "params"
     if src_params.is_dir():
         shutil.copytree(src_params, a.out / "params", dirs_exist_ok=True)
     dep_path = a.out / "deploy.yaml"
     dep = yaml.safe_load(open(dep_path if dep_path.exists() else a.out / "params" / "deploy.yaml"))
-    assert dep.get("num_one_step_obs") == ONE_STEP and dep.get("history_size") == HISTORY, "unexpected obs layout"
-    assert dep.get("history_layout") == "term_major_oldest_first", dep.get("history_layout")
-    lo = torch.tensor([TRAINED["lin_vel_x"][0], TRAINED["lin_vel_y"][0], TRAINED["ang_vel_z"][0]] * HISTORY)
-    hi = torch.tensor([TRAINED["lin_vel_x"][1], TRAINED["lin_vel_y"][1], TRAINED["ang_vel_z"][1]] * HISTORY)
-    pol = torch.jit.load(str(raw), map_location="cpu")
-    wrapped = torch.jit.script(ClampedPolicy(pol, lo, hi, a.lat_acc))
-    x = torch.randn(4, ONE_STEP * HISTORY)
-    assert torch.allclose(wrapped(x.clamp(-0.9, 0.9)), pol(x.clamp(-0.9, 0.9)), atol=1e-6), "clamp changed in-range output"
-    big = x.clone(); big[:, :18] *= 20
-    if a.lat_acc <= 0:
-        assert torch.allclose(wrapped(big), pol(torch.cat([big[:, :18].clamp(lo, hi), big[:, 18:]], 1)), atol=1e-6)
-    else:  # slow frames (|vx| <= lat_acc / 1.5) are untouched by the envelope
-        assert torch.allclose(wrapped(x.clamp(-0.9, 0.9)), pol(x.clamp(-0.9, 0.9)), atol=1e-6)
-    wrapped.save(str(a.out / "final.pt"))
-    dep["twist_command"] = {k: list(v) for k, v in TRAINED.items()}
-    dep["command_clamp"] = {"in_policy": True, **{k: list(v) for k, v in TRAINED.items()},
+    assert dep.get("num_one_step_obs") == OBS_DIM and int(dep.get("history_size", 0)) == 1, (
+        f"unexpected obs layout {dep.get('num_one_step_obs')} x {dep.get('history_size')}: expected {OBS_DIM} x 1")
+    dep["twist_command"] = {k: list(v) for k, v in box.items()}
+    dep["command_clamp"] = {"in_policy": True, **{k: list(v) for k, v in box.items()},
                             **({"lat_acc_max": float(a.lat_acc)} if a.lat_acc > 0 else {})}
-    dep.pop("slowdown_governor", None)   # no governor in this pipeline (user decision 2026-11-29)
-    # The leg torque law the policy was trained on (the DC "actuator" block above stays the organisers' contract).
+    dep["policy_state"] = POLICY_STATE_DOC
+    dep.pop("slowdown_governor", None)   # no governor in this pipeline
     from xterra_loco import actuator_curves as xtc
     pl, c0, c1, c2, z = xtc.coeffs()
     dep.setdefault("actuator", {})["leg_curve"] = {
-        "source": "official XTerra o40 P50 fit (docs/handover/image.png)",
+        "source": "official XTerra o40 P50 fit",
         "tau_hip_thigh": f"min({pl}, {c0} - {c1} w - {c2} w^2), 0 <= |w| <= {z}",
         "knee": "2 x tau(2 w)", "braking": xtc.braking_mode(),
         "coeffs": {"plateau": pl, "c0": c0, "c1": c1, "c2": c2, "zero_speed": z}}
     yaml.safe_dump(dep, open(dep_path, "w"), sort_keys=False)
     if (a.out / "params").is_dir():
         shutil.copy(dep_path, a.out / "params" / "deploy.yaml")
-    print(f"[OK] clamped policy -> {a.out / 'final.pt'}  (trained range {TRAINED})")
+        if (a.out / "params" / "agent.yaml").exists():
+            shutil.copy(a.out / "params" / "agent.yaml", a.out / "agent.yaml")
+    print(f"[OK] stateful LSTM policy -> {a.out / 'final.pt'} (obs {OBS_DIM} -> {ACTION_DIM}, trained range {box})")
     return 0
 
 

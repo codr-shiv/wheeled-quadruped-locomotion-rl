@@ -1,74 +1,62 @@
 # DHAV-Hy high-speed locomotion: team 8914
 
 One blind (proprioception-only) RL policy for xTerra's DHAV-Hy wheeled-legged quadruped, trained end to end from
-iteration 0 by a single scripted pipeline. It runs at 50 Hz: 360-d input (6 x 60 history of joint states and IMU),
-16-d output (12 leg position targets, 4 wheel velocity targets). The organisers' starter README (submission contract,
-robot notes, leaderboard) is kept at [docs/ORGANISERS_README.md](docs/ORGANISERS_README.md).
+iteration 0 by a single scripted pipeline (curriculum v2, branch `lstm_scratch`). It is a **stateful LSTM** policy at
+50 Hz: one 60-d observation frame per step (joint states, IMU, command, last action), 16-d output (12 leg position
+targets, 4 wheel velocity targets). The organisers' starter README (submission contract, robot notes, leaderboard) is
+kept at [docs/ORGANISERS_README.md](docs/ORGANISERS_README.md).
 
-> **Status (2026-11-29): repository prepared, pipeline not yet run.** `final.pt` at the root is, until the pipeline
-> finishes, the previous best policy `baselines/best_s2` **without** its governor (clamp + actor), trained on the
-> older braking law. It is replaced by `train/run_pipeline.py final`.
+> **Status (2026-11-30): built and smoke-tested, full run not started.** The run starts from scratch; there is no
+> `final.pt` until `train/run_pipeline.py final` writes it. How to run: [docs/RUN_GUIDE.md](docs/RUN_GUIDE.md).
 
 ## Repository layout (endterm guidelines, section 2)
 
 | path | contents |
 |---|---|
-| `final.pt` | latest policy: TorchScript (command clamp + lateral-acceleration envelope + actor), stateless, no governor |
-| `deploy.yaml` | the policy's contract (observation layout, action scales, gains, clips, actuator), read beside `final.pt` |
-| `runners/` | `policy.py` = the architecture (MLP 360 -> 512 -> 256 -> 128 -> 16, ELU) and loader; `run_policy.py` = the 50 Hz inference loop and observation builder |
-| `train/` | `run_pipeline.py` (the whole training, iteration 0 -> final.pt), `launch.sh` (systemd unit), `eval/` (gate and evaluation tools) |
-| `configs/` | `pipeline.yaml`: every stage, curriculum, domain randomisation, ADR range, latency, force, reward parameter and seed |
+| `final.pt` | written by `final`: TorchScript stateful LSTM (command clamp + lateral-acceleration envelope + LSTM actor), no governor |
+| `deploy.yaml` | the policy's contract (60-d observation, `history_size: 1`, action scales, gains, clips, actuator, `policy_state`) |
+| `runners/` | `policy.py` = the architecture (`StatefulLSTMPolicy`: LSTM 60 -> 256 -> MLP 512 -> 256 -> 128 -> 16, ELU) and loader; `run_policy.py` = the 50 Hz inference loop (memory zero at power-on, 1 s stand-still) |
+| `train/` | `launch.sh` (THE start script: preflight + systemd service), `run_pipeline.py` (the whole training, iteration 0 -> final.pt), `smoke_run.py`, `eval/` (gate and evaluation tools) |
+| `configs/` | `pipeline.yaml`: the only training config (policy, stages, rewards, commands, slopes, DR / ADR, latency, forces, gates) |
 | `xterra_loco/` | environment, reward, curriculum and DR code (the organisers' package, extended); robot constants in `xterra_loco/mjlab/assets/dhav1w/dhav1w_constants.py` |
-| `logs/` | `pipeline/<stage>/` (resolved params, stage environment, console log, tensorboard events, selected checkpoint, ADR ranges), `gates/`, `eval/` (speed, CoT, push recovery, payload, latency) |
-| `report/team8914_technical_report.pdf` | technical report (draft outline in `report/`) |
-| `presentation/team8914_novelty_presentation.pdf` | novelty presentation (outline in `presentation/`) |
-| `submission/` | the organisers' documented copy: `final.pt`, `final_weights.pt`, `deploy.yaml`, `agent.yaml`, `MODEL_CARD.md` |
-| `baselines/best_s2/` | the previous best policy and its evaluations, the bar the new run must meet |
-| `docs/` | research log, handover, training guide of the earlier lineage |
+| `logs/` | `pipeline/<stage>/` (resolved params, stage environment, console log, tensorboard events, selected checkpoint, ADR ranges, gates), `eval/` (speed, CoT, push recovery, payload, latency) |
+| `report/`, `presentation/` | technical report and novelty presentation |
+| `submission/` | written by `final`: `final.pt`, `final_weights.pt`, `deploy.yaml`, `agent.yaml`, `MODEL_CARD.md` |
+| `docs/` | `RUN_GUIDE.md` (exact commands), `handover/e2e_live/` (plan, state, research log) |
 
-## Setup
+## Setup and training
 
-```bash
-conda create -n dhav -c conda-forge python=3.12 && conda activate dhav
-pip install -e .
-pip install -r requirements.txt          # torch from the PyTorch index for your CUDA version
-python -c "import mjlab, torch, mujoco, xterra_loco; print('ok')"
-python -m pytest -q tests/               # ~110 CPU tests, all must pass
-```
-
-Evaluation with the team's Terrain.py (our own stress test, not an organiser script) needs nothing outside this repository: it is vendored unmodified at
-`third_party/xterra_ultimate_test/` (commit `6f3d298`; see its README), and every tool defaults to it.
-
-## Training: one command
+Exact commands, step by step: [docs/RUN_GUIDE.md](docs/RUN_GUIDE.md). In short:
 
 ```bash
-python train/run_pipeline.py plan        # print every stage's resolved command and environment (no run)
-train/launch.sh                          # run the whole pipeline as the systemd user unit xt-e2e
-python train/run_pipeline.py status      # progress; full log in logs/pipeline/pipeline.log
-touch logs/pipeline/STOP                 # clean stop after the current checkpoint; `train/launch.sh` resumes
+pip install -r requirements.txt && pip install -e .     # conda env "dhav", Python 3.12
+OMP_NUM_THREADS=1 python -m pytest -q tests/             # all must pass
+train/launch.sh --check-only                             # preflight only
+train/launch.sh                                          # preflight + start the whole run (systemd unit xt-e2e)
 ```
 
-Seed 42, 4096 environments, 24 steps per environment per iteration, PPO (lr 1e-3 adaptive KL 0.01, 5 epochs,
-8 minibatches, gamma 0.99, lambda 0.95, entropy 0.01, clip 0.2), symmetry augmentation, privileged critic for training
-only. About 35,000 iterations in seven stages; every stage warm-starts from the previous stage's selected checkpoint:
+Seed 42, 4096 environments, 64 steps per environment per iteration (1.28 s, the LSTM's truncated-BPTT window), PPO
+(lr 1e-3 adaptive KL 0.01, 5 epochs, 16 minibatches, gamma 0.99, lambda 0.95, entropy 0.01, clip 0.2), privileged
+LSTM critic for training only. The memory is stateful: it is kept across episode ends (7 % of resets start from zero),
+exactly as on the robot, where it is never cleared after power-on. Stages (each warm-starts from the previous stage's
+selected checkpoint; a critic warm-up + weight ramp runs whenever a reward term is added or unlocked):
 
 | stage | adds | iterations (cap / min) |
 |---|---|---|
-| S0 foundation | from scratch: official leg curve, obstacle grid with terrain curriculum, payload, pushes, per-wheel friction 0.3-1.6, commands widened up to the 3.44 m/s wheel limit; **no fall penalty** (learn to stand and roll first) | 9000 / 6000 |
-| S1 speed | forward cap 3.44 -> 5.5 m/s (hysteresis), friction 0.15-1.6; **fall penalty -250 per fall from here on**, when the legs start to stroke | 8000 / 5000 |
+| S0 foundation | from scratch: official leg curve, obstacle grid + 15 % slope tiles (<= 15 deg), CG bound (horizontal and vertical), heading / lateral drift (unlocked once yaw is learned), payload, pushes, friction 0.3-1.6, commands widened to the 3.44 m/s wheel limit; no fall penalty | 9000 / 6000 |
+| S1 speed | forward -1.5 .. 7.0 m/s from the start with adaptive command scheduling and a 20 % at-cap lane, thigh-led stroke reward, wide forward kernel, fall penalty -250, slopes 20 % <= 25 deg with a slope command mix, friction 0.15-1.6 | 6000 / 5000 |
 | S2 payload | 10 kg corner-payload lane (30 %), KL anchor to S1 | 3000 / 1500 |
 | S3 motor / sensor DR | ADR: PD gains, effort, motor noise, link mass, damping, wheel spin / roll friction, sensor noise | 3500 / 1500 |
 | S4 forces anywhere | ADR: pushes at any point of the trunk in any direction, leg / wheel kicks, sustained pulls | 3000 / 1500 |
-| S5 latency | ADR: total sensor-to-actuation latency 20 -> 40 ms (sensor ticks + leg and wheel actuator lag) | 5000 / 2000 |
-| S6 speed polish | wide forward-tracking kernel, cap 5.75 / 6.0, kept only if it passes the gates | 3500 / 1000 |
+| S5 latency | total loop latency in fixed steps 25 / 30 / 35 / 40 ms; the first rejected step ends it | 2000 / 500 |
+| S7 std convergence | mean action std annealed to 0.25 (organisers: < 0.3), entropy 0, anchor to S5; always LAST | 1500 / 1000 |
 
-S0 ends early once forward (3.44) and sideways (1.0) command ranges have held their targets for 1000 iterations, never
-before 6000; from S1 on, vy and yaw are held at +-1 / +-1.5. Every stage (re)start records the exact config, git commit
-and a code snapshot in `logs/pipeline/<stage>/provenance/`, so `train/run_pipeline.py run` reproduces the run.
-
-Gates every 500 iterations (export, deployability audit, speed probe, headless Terrain.py on the official curve) run on
-CPU while the GPU trains; each stage's checkpoint is chosen on 96 Terrain.py seeds; the final choice is made on fresh
-seeds 300-395 and 400-495 against `baselines/best_s2`. Details: [train/README.md](train/README.md).
+Gates every 500 iterations (export, deployability audit, flat speed probe to 7 m/s at 0 / 10 kg, slope screen,
+sustained torque, COM height, broad Terrain.py screen) run on CPU while the GPU trains. Selection: no self-contact,
+falls not significantly worse (Wilson, 288 runs), then the speed target (>= 5.5 m/s delivered at 0 and 10 kg), slope
+falls, top speed. `final` compares S7 with S5 on fresh seeds 300-495 and ships S7 only if its std < 0.3 and it is not
+significantly worse. Every stage (re)start records the config, git commit and a code snapshot in
+`logs/pipeline/<stage>/provenance/`.
 
 ## Robot and motor model (all values in `dhav1w_constants.py`)
 
@@ -81,7 +69,7 @@ seeds 300-395 and 400-495 against `baselines/best_s2`. Details: [train/README.md
 ## Evaluation
 
 ```bash
-python runners/policy.py final.pt                       # loads, 360 -> 16
+python runners/policy.py final.pt                       # loads, 60 -> 16, stateful (reset_state / batch change checked)
 python scripts/export_final.py --check final.pt
 scripts/eval_hs_dhav1w.sh final.pt                      # organisers' starter evaluation
 python scripts/deploy_audit.py --policy final.pt --actuator-model xterra2026 --out analysis/audit/final
@@ -89,8 +77,12 @@ XT_ACT_LAW=xterra2026 python train/eval/terrain_headless.py --models $PWD/final.
     --seeds 96 --seed0 300 --workers 12 --out analysis/terrain_final.json
 ```
 
-`--actuator-model xterra2026` = the training law (flipped braking); `xterra2026_dcbrake` = the law best_s2 was
-trained on; `auto` = the organisers' DC default.
+`--actuator-model xterra2026` = the training law (flipped braking); `auto` = the organisers' DC default.
+
+`final.pt` keeps its LSTM state inside the module: zero when loaded, carried across calls, never reset by itself (the
+policy was trained to run with a kept memory across episodes). An evaluator that calls it like a stateless `obs ->
+action` module works at any batch size; `reset_state(B)` and `step(obs, h, c)` are there for callers that manage the
+state (details: `runners/README.md`).
 
 ## Novelty: the centre-of-gravity bound on the stroking gait
 
@@ -98,8 +90,9 @@ Above the 3.44 m/s wheel limit the extra speed comes from leg strokes on driven 
 controller does. Strokes need leg freedom, which lets the body's mass swing off its support. Three reward terms bound
 the whole-robot COM ground projection against the four-wheel axle rectangle: quadratic outside a 7 cm circle around
 its centre, linear in the offset rate, and a large penalty outside the rectangle. In the earlier lineage this cut the
-COM offset at a 5 m/s command from 29.6 to 4.5 cm. Formulation and evidence:
-`xterra_loco/mjlab/tasks/velocity/mdp/deploy_terms.py` (`cg_guard`) and the technical report.
+COM offset at a 5 m/s command from 29.6 to 4.5 cm. Curriculum v2 adds the vertical bound (COM height above ground
+kept in 25-48 cm, plus its rate) from S0. Formulation and evidence:
+`xterra_loco/mjlab/tasks/velocity/mdp/deploy_terms.py` (`cg_guard`, `com_height_guard`) and the technical report.
 
 ## Sources and licences
 

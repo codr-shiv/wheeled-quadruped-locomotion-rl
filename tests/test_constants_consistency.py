@@ -41,7 +41,7 @@ class TestStagesUseTheConstants(unittest.TestCase):
                 self.assertEqual(a.effort_limit, C.EFFORT_KNEE if knee else C.EFFORT_HIP)
                 self.assertEqual(a.velocity_limit, C.KNEE_NO_LOAD_SPEED if knee else C.HIP_NO_LOAD_SPEED)
                 self.assertEqual(a.armature, C.ARMATURE_LEG)
-                if s in ("S5", "S6"):   # latency stages: capacity 8 substeps (40 ms), lag held per episode
+                if s in ("S5", "S7"):   # latency stages: capacity 8 substeps (40 ms), lag held per episode
                     self.assertEqual((a.delay_min_lag, a.delay_max_lag, a.delay_hold_prob), (1, 8, 1.0))
                 else:
                     self.assertEqual((a.delay_min_lag, a.delay_max_lag),
@@ -73,7 +73,8 @@ class TestStagesUseTheConstants(unittest.TestCase):
             if s == "S0":
                 self.assertEqual(tuple(cl.params.get("fixed_axes", ())), ())
             else:
-                self.assertEqual(tuple(cl.params["fixed_axes"]), ("lin_vel_y", "ang_vel_z"))
+                # v2: from S1 all three axes are held at their full ranges (forward -1.5 .. command.speed_cap)
+                self.assertEqual(tuple(cl.params["fixed_axes"]), ("lin_vel_x", "lin_vel_y", "ang_vel_z"))
                 self.assertEqual((tuple(r.lin_vel_y), tuple(r.ang_vel_z)), ((-1.0, 1.0), (-1.5, 1.5)))
 
     def test_action_scales_and_wheel_clip(self):

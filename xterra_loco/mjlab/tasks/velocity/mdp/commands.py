@@ -199,6 +199,8 @@ class XTerraVelocityCommand(UniformVelocityCommand):
         self.probe_axis = torch.zeros(
             self.num_envs, dtype=torch.long, device=self.device
         )
+        # Bumped at every resample: the heading-drift latch (mdp/slope_drift_terms.py) re-latches on it.
+        self.resample_count = torch.zeros(self.num_envs, dtype=torch.long, device=self.device)
         if float(getattr(cfg, "rel_probe_envs", 0.0)) > 0.0 and cfg.init_velocity_prob:
             # Desync: the probe (and the per-env rescale) rewrite vel_command_b
             # after super()._resample_command seeded the root velocity in sim.
@@ -232,6 +234,7 @@ class XTerraVelocityCommand(UniformVelocityCommand):
         super()._resample_command(env_ids)
         if env_ids.numel() == 0:
             return
+        self.resample_count[env_ids] += 1
         caps = self._axis_caps()
         n = env_ids.numel()
 
@@ -487,6 +490,7 @@ class DeployRampVelocityCommand(XTerraVelocityCommand):
         prev[fresh] = 0.0
         super()._resample_command(env_ids)
         self._turn_lane(env_ids)
+        self._slope_mix(env_ids)
         self._acs_clip(env_ids)
         target = self.vel_command_b[env_ids, :2].clone()
         on = torch.rand(env_ids.numel(), device=self.device) >= float(self.cfg.rel_step_envs)
@@ -511,6 +515,37 @@ class DeployRampVelocityCommand(XTerraVelocityCommand):
         ceil = torch.clamp(vx, min=float(getattr(self.cfg, "acs_floor", 0.0))) + d
         self.vel_command_b[env_ids, 0] = torch.minimum(self.vel_command_b[env_ids, 0], ceil)
         self.vel_command_w[env_ids, 0] = self.vel_command_b[env_ids, 0]
+
+    def _slope_mix(self, env_ids: torch.Tensor) -> None:
+        """Curriculum v2 (plan section 6): robots on a slope column draw their command from ``slope_mix`` =
+        (top speed along the fall line: vx = forward cap, lateral traverse: vy = +-max, standstill, yaw = +-max) with
+        the given probabilities (normalised), instead of the general lanes. The ACS clip still applies afterwards, so
+        "top speed" means the highest command the robot may get from its current speed. Off when ``slope_mix`` is
+        None."""
+        mix = getattr(self.cfg, "slope_mix", None)
+        if not mix or env_ids.numel() == 0:
+            return
+        from xterra_loco.mjlab.tasks.velocity.mdp.slope_drift_terms import slope_env_mask
+
+        on = slope_env_mask(self._env)[env_ids] & ~self.is_world_env[env_ids]
+        ids = env_ids[on]
+        if ids.numel() == 0:
+            return
+        p = torch.tensor([float(x) for x in mix], device=self.device).clamp_min(0.0)
+        cat = torch.multinomial(p / p.sum(), ids.numel(), replacement=True)
+        caps = self._axis_caps()
+        sign = torch.where(torch.rand(ids.numel(), device=self.device) < 0.5, -1.0, 1.0)
+        c = torch.zeros(ids.numel(), 3, device=self.device)
+        c[:, 0] = torch.where(cat == 0, caps[0][ids], c[:, 0])
+        c[:, 1] = torch.where(cat == 1, sign * caps[1][ids], c[:, 1])
+        c[:, 2] = torch.where(cat == 3, sign * caps[2][ids], c[:, 2])
+        self.vel_command_b[ids] = c
+        self.vel_command_w[ids] = c
+        self.is_heading_env[ids] = False
+        self.is_standing_env[ids] = cat == 2
+        self.is_atcap_env[ids] = cat == 0
+        self.is_probe_env[ids] = False
+        self.is_lowspeed_env[ids] = False
 
     def _turn_lane(self, env_ids: torch.Tensor) -> None:
         """Turn-in-place rehearsal lane (section 11.11): ``rel_turn_envs`` of the free envs
@@ -571,6 +606,8 @@ class DeployRampVelocityCommandCfg(XTerraVelocityCommandCfg):
     """Adaptive command scheduling: max forward command above the current forward speed (m/s; 0 = off)."""
     acs_floor: float = 0.0
     """ACS ceiling never below acs_floor + acs_delta (m/s; e.g. the wheel limit)."""
+    slope_mix: tuple[float, ...] | None = None
+    """Slope-column command mix (fall-line top speed, lateral traverse, standstill, yaw); None = off."""
 
     def build(self, env: ManagerBasedRlEnv) -> DeployRampVelocityCommand:
         return DeployRampVelocityCommand(self, env)

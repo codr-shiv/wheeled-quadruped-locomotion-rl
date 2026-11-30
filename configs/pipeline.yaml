@@ -1,88 +1,83 @@
-# End-to-end training pipeline: ONE run from iteration 0 to final.pt (train/run_pipeline.py).
+# Curriculum v2 (branch lstm_scratch): ONE run from iteration 0 to final.pt (train/run_pipeline.py).
 #
-# Every stage setting lives here; the env (xterra_loco/.../config/dhav1w/e2e_env_cfg.py) and the orchestrator read
-# this file, and the orchestrator records the resolved environment of every stage in logs/pipeline/<stage>/.
-# Robot constants (gains, efforts, speeds, stance, collision, motor curve) are NOT here: they come only from
-# xterra_loco/mjlab/assets/dhav1w/dhav1w_constants.py.
-#
-# Sources for every value: docs/DEPLOYABILITY_RESEARCH.md, docs/handover/TRAINING_GUIDE.md,
-# docs/handover/AUTONOMOUS_RUN_REPORT.md (the earlier lineage that produced baselines/best_s2).
+# Plan: docs/handover/e2e_live/CURRICULUM_V2_PLAN.md. How to run it: docs/RUN_GUIDE.md.
+# Every stage setting lives here; the env (xterra_loco/.../config/dhav1w/e2e_env_cfg.py), the policy config
+# (rl_cfg.dhav1w_e2e_lstm_runner_cfg) and the orchestrator read this file, and the orchestrator records the resolved
+# environment of every stage in logs/pipeline/<stage>/. Robot constants (gains, efforts, speeds, stance, collision,
+# motor curve) are NOT here: they come only from xterra_loco/mjlab/assets/dhav1w/dhav1w_constants.py.
 
 seed: 42
-num_envs: 4096
+num_envs: 4096          # every run (controls included) uses the same fleet; lower only if the GPU cannot fit 4096
 experiment: mjlab/dhav1w/e2e
-total_iterations: 26000   # sum of stage caps (S1 cut 8000 -> 6000 on 2026-11-29; 2026-11-30: S5 + S6 (8500) out, S4Z 1500 in)
+total_iterations: 28000 # sum of the stage caps below (informational)
 save_interval: 100
 
-reward:
-  # User decision 2026-11-29: an explicit price on a fall (70 deg tilt or trunk contact), in reward units per event,
-  # from fall_penalty_from on. S0 trains without it: the robot first learns to stand and roll while falls are frequent
-  # (a large rare penalty would dominate the reward and the critic then); from S1, when the legs start to stroke above
-  # the wheel limit and risk starts to pay, every fall costs 250.
-  fall_penalty: 250.0
-  fall_penalty_from: S1
-  # Centre-of-gravity bound (the novelty; README "Novelty"): COM ground projection vs the 4-wheel axle rectangle.
-  cg: {r_circle: 0.07, out_scale: 0.05, w_circle: -1.0, w_rate: -1.0, w_outside: -10.0}
-  # Vertical CG bound (user 2026-11-30; stage S4Z): COM height above the ground (terrain scan). 0 in [lo, hi], linear
-  # to 1 over the 5 cm band (lo_quad..lo, hi..hi_quad), 1 + quadratic beyond; rate = |dh/dt| (m/s), weight below the
-  # bound's. COM at stance 0.354 m (FK). Weights: PROVISIONAL until the 300-iteration screen (branch_cgz_*) picks them.
-  cg_height: {lo: 0.25, lo_quad: 0.20, hi: 0.48, hi_quad: 0.53, w_bound: -10.0, w_rate: -1.0}
-  # Stage S6 only ("fix 10" of the earlier run): wide forward-tracking kernel above the wheel limit.
-  wide_x_kernel: {std: 2.0, weight: 3.0}
+# ---- policy: stateful LSTM (plan section 3) -------------------------------------------------------------------
+policy:
+  history: 1                # actor input = ONE 60-d frame per step (the memory replaces the 6-frame stack)
+  rnn_type: lstm
+  rnn_hidden: 256
+  rnn_layers: 1
+  mlp: [512, 256, 128]      # ELU, after the LSTM; critic has the same shape on the privileged group (415-d)
+  keep_state: true          # memory never cleared at an episode end (training AND deployment)
+  zero_frac: 0.07           # 7 % of resets start from h = c = 0 (power-on state stays in distribution)
+  num_steps_per_env: 64     # 1.28 s rollouts = the truncated-BPTT window
+  num_mini_batches: 16      # 4096 x 64 / 16 = 16384 transitions per mini-batch (same size as 24 x 8)
 
+training:
+  # Critic warm-up + weight ramp at every stage start that adds / re-weights a term and at every unlock (plan 4.9).
+  critic_warmup: {iters: 50, max_iters: 150, value_loss_ratio: 1.5, ramp_iters: 200}
+
+# ---- rewards (the base set is best_s2's, built in deploy_env_cfg.py; plan section 4 lists all of them) -----------
+reward:
+  fall_penalty: 250.0       # reward units per fall (70 deg tilt or trunk contact), from fall_penalty_from on
+  fall_penalty_from: S1
+  # Horizontal CG bound (the novelty): COM ground projection vs the 4-wheel axle rectangle.
+  cg: {r_circle: 0.07, out_scale: 0.05, w_circle: -1.0, w_rate: -1.0, w_outside: -10.0}
+  # Vertical CG bound from S0: COM height above ground 0 in [lo, hi], linear over the 5 cm band, quadratic beyond;
+  # rate = |dh/dt|. Weights PROVISIONAL (plan 9.1: the S4Z screen was not finished in run 1; the rate stays below
+  # the bound's weight).
+  cg_height: {lo: 0.25, lo_quad: 0.20, hi: 0.48, hi_quad: 0.53, w_bound: -10.0, w_rate: -1.0}
+  wide_x_kernel: {std: 2.0, weight: 3.0, from: S1}       # forward kernel std 2 above the wheel limit
+  thigh_drive: {weight: 3.0, cap: 0.6, from: S1}         # branch I's thigh-led stroke, learned early
+  slope:                                                  # active on slope tiles only (plan 4.7)
+    hold_drift: -2.0        # |v_body_xy| at standstill on a slope (screen 1 / 2 / 4)
+    hold_from: S0
+    slip_lateral: -1.0      # downhill speed while vy is commanded (screen 0.5 / 1 / 2)
+    slip_from: S1
+  drift:                                                  # gated until yaw is learned (plan 4.8)
+    heading: -1.0           # |psi - psi_ref| while |wz_cmd| < 0.05 (screen 0.5 / 1 / 2)
+    lateral: -0.5           # sideways creep off the latched line, m/s (screen 0.25 / 0.5 / 1)
+    unlock: {threshold: 0.8, hold_iters: 500}
+    force_at: S2            # not unlocked by the end of S1 -> forced on at S2's start, logged as [decision]
+
+# ---- commands (plan section 5; user 2026-11-30: train up to 7 m/s, at least 5.5 m/s delivered) -----------------
 command:
-  # S0 starts here and widens with legged_gym's rule (tracking > 0.8 x weight) to the wheel limit
-  # (dhav1w_constants.WHEEL_ROLL_LIMIT = 3.44 m/s), vy +-1, yaw +-1.5.
+  # S0 starts here and widens with legged_gym's rule (tracking > 0.8 x weight) to the wheel limit 3.44 m/s.
   start: {lin_vel_x: [-1.0, 1.0], lin_vel_y: [-0.5, 0.5], ang_vel_z: [-1.0, 1.0]}
   min_x: -1.5
   max_y: 1.0
   max_yaw: 1.5
-  # S1: forward cap from the wheel limit to speed_cap in 0.25 m/s steps, hysteresis (promote < 0.20 mean pooled
-  # top-band error over 3 windows, demote > 0.30, never below the wheel limit). From S2 on, the cap is frozen at the
-  # value S1 reached (XT_E2E_CAP, set by the orchestrator).
-  speed_cap: 5.5
-  # From S1 on, vy and yaw are held at their full ranges (vy +-max_y, yaw +-max_yaw), as best_s2's lineage did from
-  # run A on; only forward speed keeps a curriculum. In S0 the legged_gym rule did not widen yaw past +-1.0 (yaw
-  # tracking ~0.58 of its weight on obstacle terrain vs the 0.8 bar), so it would never have trained 1.0-1.5 rad/s.
-  fixed_axes_from: S1
-  fixed_axes: [lin_vel_y, ang_vel_z]
-  band: {promote_err: 0.20, demote_err: 0.30, min_windows: 3, fine_step: 0.25, min_steps: 500}
-  # S6: raise the forward cap in `step` m/s steps from the cap S1 reached, up to `max`, `iters` iterations each;
-  # each step is kept only if its gate passes against S5 (s6_accepts), and the first rejected step ends S6.
-  # User decision 2026-11-29 20:30: replaces the 5.75 -> 6.0 jumps (S1 stalled at 4.44, a 1.3 m/s jump would fail).
-  s6_steps: {step: 0.25, max: 6.0, iters: 500}
+  speed_cap: 7.0            # forward range -1.5 .. 7.0 from speed_from on, kept through S2-S7 (no freeze)
+  speed_from: S1
+  fixed_axes: [lin_vel_x, lin_vel_y, ang_vel_z]   # from speed_from on: all three held at their full ranges
+  acs: {delta: 1.0, floor: wheel_limit}            # new forward command <= current speed + 1.0, ceiling >= 4.44
+  atcap_lane: {share: 0.2, band_frac: 0.1}         # 20 % of draws at [0.9, 1] x the forward cap
+  slope_mix: {from: S1, top_speed: 0.30, lateral: 0.25, standstill: 0.25, yaw: 0.20}
+  band: {promote_err: 0.20, demote_err: 0.30, min_windows: 3, fine_step: 0.25, min_steps: 500}   # S0 only
 
-# S6 mode (speed push, 2026-11-30, docs/handover/e2e_live/SPEED_RESEARCH.md). 'steps' = command.s6_steps, the run as it
-# happened (S6_4.44 rejected). 'fixed' = s6_fixed: one fixed forward cap, consecutive phases, each warm-started from the
-# previous phase's frozen checkpoint (S5 winner first), with its own config overlay (XT_E2E_PHASE) and KL anchor
-# (`anchor` stage's selected checkpoint, `anchor_beta`); `take_last` freezes the phase's last checkpoint without
-# selection (it only prepares the next phase). The last phase is judged like an S6 step (s6_accepts vs the S5 winner:
-# falls, 40 ms latency, audit, wheel contacts at the same cap, flat top speed) and `final` then compares it with the S5
-# winner on fresh seeds. Switching s6_mode to 'fixed' is a user decision, logged as [decision]; it re-runs S6 + final.
-# 2026-11-30 16:15 (user): s6_mode fixed = S5 winner -> S6_G (first 600 iterations of branch G) -> S6_I (branch I).
-# The two phases were trained offline with exactly these configs and adopted (`run_pipeline.py adopt`, configs
-# proven identical); a fresh `run` trains them. The steps run (S6_4.44 rejected) is archived in
-# logs/pipeline/_superseded_20261130_s6_steps_mode/.
-s6_mode: fixed
-s6_fixed:
-  cap: 5.5
-  phases:
-    # branch G (offline 13:56): cap 5.5, ACS, anchor 0.3 to the S5 winner; 601 iterations -> model_600 (= G model_600)
-    - {tag: S6_G, iters: 601, anchor: S5, anchor_beta: 0.3, take_last: true,
-       overlay: {command: {acs: {delta: 1.0, floor: wheel_limit}}}}
-    # branch I (offline 14:52): from S6_G's model_600, + thigh_drive (thigh-led stroke), anchor 0.1 to the S5 winner
-    - {tag: S6_I, iters: 700, anchor: S5, anchor_beta: 0.1,
-       overlay: {command: {acs: {delta: 1.0, floor: wheel_limit}}, reward: {thigh_drive: {weight: 3.0, cap: 0.6}}}}
-  # Alternative if branch H wins (offline 14:21): phases: [{tag: S6_H, iters: 1000, anchor: S5, anchor_beta: 0.1}]
+terrain:
+  # Slope columns (pyramid + inverted), robots assigned by index (a fixed share in every PPO batch).
+  slopes: {S0: {share: 0.15, max_deg: 15.0}, S1: {share: 0.20, max_deg: 25.0}}
 
 friction:
-  s0: [0.3, 1.6]        # per wheel, re-sampled every 2.5-4 s
-  s1_plus: [0.15, 1.6]  # Terrain.py gamma 1 per-wheel 0.15-1.25 plus the 1.6 yaw test
+  s0: [0.3, 1.6]            # per wheel, re-sampled every 2.5-4 s
+  s1_plus: [0.15, 1.6]
 
-corner_lane: 0.3        # S2+: 30 % of payload draws = 8-12 kg at a +-7 / +-7 cm corner, 10-16 cm up
-anchor_beta: 0.1        # S2+: KL-to-reference anchor to the previous stage's selected checkpoint
+corner_lane: 0.3            # S2+: 30 % of payload draws = 8-12 kg at a +-7 / +-7 cm corner, 10-16 cm up
+anchor_beta: 0.1            # S2-S5: KL-to-reference anchor to the previous stage's selected checkpoint
 
-adr:                    # Akkaya et al. 2019, Algorithm 1, relative scoring vs reference robots on the same level
+adr:                        # Akkaya et al. 2019, Algorithm 1, relative scoring vs reference robots on the same level
   p_b: 0.5
   m: 240
   t_lo: 0.80
@@ -90,7 +85,7 @@ adr:                    # Akkaya et al. 2019, Algorithm 1, relative scoring vs r
   p_ref: 0.1
   track_min: {x: 0.24, y: 0.81, z: 0.66}
 
-dr_dims:                # S3 (motor / body / sensor). Limits = Terrain.py extreme DR (xterra_ultimate_test _ps_dr.py)
+dr_dims:                    # S3 (motor / body / sensor). Limits = Terrain.py extreme DR
   kp_scale: {nominal: 1.0, lim_lo: 0.75, lim_hi: 1.25, delta: 0.05}
   kd_scale: {nominal: 1.0, lim_lo: 0.75, lim_hi: 1.25, delta: 0.05}
   effort_scale: {nominal: 1.0, lim_lo: 0.85, lim_hi: 1.15, delta: 0.03}
@@ -101,95 +96,79 @@ dr_dims:                # S3 (motor / body / sensor). Limits = Terrain.py extrem
   wheel_mu_roll: {nominal: 0.01, lim_lo: 0.001, lim_hi: 0.025, delta: 0.003}
   obs_noise_scale: {nominal: 1.0, lim_lo: 1.0, lim_hi: 1.5, delta: 0.1}
 
-force_dims:             # S4: forces at any point, any direction (trunk box point, vertical, leg / wheel kicks, pulls)
+force_dims:                 # S4: forces at any point, any direction
   push_offset: {nominal: 0.0, lim_lo: 0.0, lim_hi: 1.0, delta: 0.2}
   push_vertical: {nominal: 0.0, lim_lo: 0.0, lim_hi: 0.7, delta: 0.14}
   kick_force: {nominal: 0.0, lim_lo: 0.0, lim_hi: 100.0, delta: 20.0}
   pull_force: {nominal: 0.0, lim_lo: 0.0, lim_hi: 60.0, delta: 12.0}
 forces:
-  schedule: single              # one disturbance per event at run B's push cadence (4-8 s)
-  channel_weights: [0.5, 0.25, 0.25]   # push / kick / pull among the channels enabled for the robot
+  schedule: single
+  channel_weights: [0.5, 0.25, 0.25]
 
-latency:                # S5: total sensor-to-actuation latency per robot per episode
-  dim: {nominal: 20.0, lim_lo: 20.0, lim_hi: 40.0, delta: 5.0}   # ms; <= 20 = the constants' 5-20 ms leg band
-  p_nominal: 0.3        # of non-boundary robots kept in the nominal band (with the reference robots ~40 %)
-  obs_prob: 0.5         # chance a latency > 25 ms spends one 20 ms tick on the sensor side
-  # P3 (user 2026-11-30 02:20): S5 runs as fixed latency steps instead of one ADR stage: ceiling 25, 30, 35, 40 ms (total
-  # 5-40 ms covers every published range, cliff at >= 60 ms); `iters` each, warm-started from the last accepted step;
-  # a step is kept only if vs the previous one (S4 winner first) 0 ms falls are not significantly worse, 0 ms cruise
-  # drops <= max_cruise_drop and 40 ms falls are not higher (run_pipeline.s5_accepts); the first rejected step ends S5.
+latency:                    # S5: total sensor-to-actuation latency per robot per episode
+  dim: {nominal: 20.0, lim_lo: 20.0, lim_hi: 40.0, delta: 5.0}
+  p_nominal: 0.3
+  obs_prob: 0.5
+  # fixed steps (ceilings), each warm-started from the last accepted one; the first rejected step ends S5
   steps: {ceilings: [25, 30, 35, 40], iters: 500, max_cruise_drop: 0.03}
+
+convergence:                # S7 (LAST training step; organisers: mean action std < 0.3), plan section 7
+  std_target: 0.25
+  anneal_iters: 1000
+  entropy_coef: 0.0
+  anchor_scale: current
+  std_timing: after
+  act_perturb: 1.0
+  anchor_beta: 0.3          # KL anchor to S7's own start (the S5 winner)
+  max_std: 0.3              # acceptance: mean action std of the exported actor below this
 
 stages:
   # iterations: the stage's cap; min: never ends earlier; exit: what ends it early (train/run_pipeline.py)
-  # S0 ends early when forward (3.44) and sideways (1.0) ranges are at target for 1000 iterations, never before
-  # `min`. Yaw is NOT part of S0's exit: the legged_gym rule does not widen it on this terrain, and from S1 on it is
-  # held at +-1.5 (command.fixed_axes), so waiting for it would only run S0 to its cap (decision 2026-11-29).
   - {name: S0, task: xTerra-Mjlab-Velocity-Dhav1w-E2E-S0, iterations: 9000, min: 6000, warm: null, anchor: false,
      exit: command_ranges_at_max_1000, exit_axes: [lin_vel_x, lin_vel_y]}
-  # S1 cut to 6000 (user decision 2026-11-29 20:08): the cap plateaued at 4.44 from ~1250 (band error 0.21-0.27 vs
-  # the 0.20 promote bar) and gates 4000-5500 gained nothing; the 2000 iterations go unused rather than to S1.
   - {name: S1, task: xTerra-Mjlab-Velocity-Dhav1w-E2E-S1, iterations: 6000, min: 5000, warm: S0, anchor: false,
-     exit: cap_at_max_1500}
+     exit: top_speed_held_1500}
   - {name: S2, task: xTerra-Mjlab-Velocity-Dhav1w-E2E-S2, iterations: 3000, min: 1500, warm: S1, anchor: true,
      exit: gates_flat_2}
   - {name: S3, task: xTerra-Mjlab-Velocity-Dhav1w-E2E-S3, iterations: 3500, min: 1500, warm: S2, anchor: true,
      exit: adr_complete_500}
   - {name: S4, task: xTerra-Mjlab-Velocity-Dhav1w-E2E-S4, iterations: 3000, min: 1500, warm: S3, anchor: true,
      exit: adr_complete_500}
-  # User 2026-11-30 ~16:50: S5 (latency), S6 and the G / I runs are set aside for now (state archived in
-  # logs/pipeline/_superseded_20261130_s5_s6_GI/; their code and config blocks stay). S4Z continues from S4 with the
-  # vertical CG bound; speed stages are added after it later. iterations / min: PROVISIONAL until the screen.
-  - {name: S4Z, task: xTerra-Mjlab-Velocity-Dhav1w-E2E-S4Z, iterations: 1500, min: 500, warm: S4, anchor: true,
-     exit: gates_flat_2}
+  - {name: S5, task: xTerra-Mjlab-Velocity-Dhav1w-E2E-S5, iterations: 2000, min: 500, warm: S4, anchor: true,
+     exit: latency_steps}
+  - {name: S7, task: xTerra-Mjlab-Velocity-Dhav1w-E2E-S7, iterations: 1500, min: 1000, warm: S5, anchor: true,
+     exit: convergence}
 
 final:
-  # Off until the speed stages exist again (user 2026-11-30): `run` ends after the last stage.
-  enabled: false
-  # Forward clamps evaluated at `final` below each candidate's trained cap (plus the other candidate's cap), on the
-  # fresh seeds; the fastest variant whose fall rate is <= best_s2 raw's ships (run_pipeline.final_pick).
-  # A safety net: falls at gamma 1 are mainly caused by the 10 kg corner payload (docs/handover/e2e_live/
-  # S1_FALLS_DIAGNOSIS.md, correction 21:15), so a lower clamp ships only if it is measurably safer on fresh seeds.
-  vx_clamps: [3.44, 3.8]
+  enabled: true
+  # The S7 winner ships if its mean action std < convergence.max_std and its broad + slope falls on fresh seeds are not
+  # significantly worse than the S5 winner's (Wilson, 288 runs). Otherwise the run stops with a report (no silent
+  # fallback). Forward clamp = the trained cap.
+  compare: [S5, S7]
 
 gates:
-  every: 500                    # export + audit + speed probe + Terrain.py screen, on CPU while training runs
-  workers: 8                    # was 12; PC crashed twice 2026-11-30 (01:23, 01:29) at 12 gate + 6 re-score workers + GPU training (user: reduce)
-  screen_seeds: 24              # seeds 200.. ; 48 at stage-end gates
+  every: 500                # export + audit + probes + Terrain.py screen, on CPU while training runs
+  workers: 8                # scale to the PC: <= cores - 4, never more than 10
+  screen_seeds: 24          # seeds 200.. (72 runs); the stage-end selection uses 96 (288 runs)
   stage_seeds: 48
-  select_seeds: 96              # stage-end selection among the top 3 screened checkpoints (seeds 200-295)
+  select_seeds: 96
   select_seed0: 200
-  fresh_seed0: [300, 400]       # reserved for the final decision only
+  fresh_seed0: [300, 400]   # reserved for the final decision only
   scenarios: [cruise55, stopgo, steer4]
-  actuator_laws: [xterra2026, xterra2026_dcbrake, auto]   # training law first; auto = organisers' DC default
+  actuator_laws: [xterra2026, xterra2026_dcbrake, auto]   # training law first
   hard_failure: {value_loss_x_median: 5.0, std_rise: 0.25, reward_drop: 0.5}
-  # Selection (S1+) skips a checkpoint whose flat 0 kg speed at the top command is below min_top_speed_0kg (it stopped
-  # stroking; S2 model_1000 on 2026-11-29: 3.06 m/s vs 4.36 / 4.18 at 900 / 1100). Terrain.py always carries 10 kg.
-  # null = the wheel rolling limit from dhav1w_constants (WHEEL_ROLL_LIMIT).
+  # Speed target (user 2026-11-30): from S1 on, selection prefers checkpoints whose flat top speed at the top command
+  # reaches target_speed at every payload in target_payloads; none -> the fastest that passes the safety rules,
+  # reported as a miss. min_top_speed_0kg skips checkpoints that stopped stroking (null = the wheel limit).
+  target_speed: 5.5
+  target_payloads: [0, 10]
+  top_cmd: 7.0
   min_top_speed_0kg: null
-  # Team-written Terrain.py repo (ultimate_test branch) pinned to the commit every gate since iteration 0 used;
-  # extracted read-only to .cache/terrain_ref/<sha> (train/run_pipeline.py terrain_ref_dir).
   terrain_ref: 6f3d298
-  # The run reads Terrain.py only from this in-repo copy of terrain_ref (byte-identical, checked by
-  # tests/test_pipeline.py::test_vendored_evaluator_matches_pin); nothing outside the repository (2026-11-29 22:40).
   terrain_dir: third_party/xterra_ultimate_test
-  # Which Terrain.py screen chooses checkpoints (gates, stage selection, final): 'pinned' (as vendored: 10 kg always at
-  # +7/+7/+14 cm, fixed friction pattern) or 'broad' (train/eval/terrain_broad.py: same evaluator, payload corner cycles
-  # through all four +-7/+-7 cm corners by seed, per-wheel friction ~ U(mu_lo, mu_hi) incl. every shift; deterministic
-  # per seed). Drafted 2026-11-29 23:40 after the user noted Terrain.py is our own tool, not the organisers'.
-  # User 2026-11-30 00:25: no retraining in any case. S0-S2 were chosen by the pinned screen and stay as run (recorded
-  # here so one command reproduces the run as it happened); the broad screen chooses from S3 on (S3's gates re-run on
-  # it at the restart that loads this). The S0-S2 re-score (analysis/broad_rescore/) is reported, not acted on.
-  screen: {S0: pinned, S1: pinned, S2: pinned, default: broad}
+  screen: {default: broad}
   broad: {payload_kg: 10.0, corner_xy: 0.07, payload_dz: 0.14, mu_lo: 0.25, mu_hi: 1.25}
-  # S6 step acceptance also runs train/eval/selfcol_probe.py (GPU, between S6 sub-stages): same-side front-rear
-  # wheel self-contacts must not rise beyond Poisson noise vs the S5 winner (user decision 2026-11-29 22:40).
   selfcol: {num_envs: 1024, steps: 1000, seed: 7}
-  # P2 (user 2026-11-30 01:30): latency stage. Gate latency screens (40 ms; 20 + 20 ms) on screen_seeds seeds (was 8);
-  # the selection of each stage in select_stages also runs its candidates and the previous stage's winner at select_ms
-  # on the 96 selection seeds and drops candidates significantly worse there (run_pipeline.latency_selection).
-  latency: {screen_seeds: 24, select_ms: 40, select_stages: [S5]}
-  # P1 (user 2026-11-29 23:20): an S6 step is accepted only if its flat top speed at its own cap beats the previous
-  # accepted step's (the S5 winner at S1's cap for the first step) by more than min_gain m/s at EVERY payload; otherwise
-  # the step bought risk and no speed. Probe: train/eval/speed_probe.py on the step's export clamped at its cap.
-  s6_speed_progress: {min_gain: 0.0, payloads: [0, 10]}
+  latency: {screen_seeds: 24, select_ms: 40, select_stages: [S5, S7]}
+  # Slope screen (plan 8): 15 / 25 deg ramps x {vx 5.5, standstill, vy +1, yaw +1.5}
+  slope: {angles: [15, 25], seeds: 4, vx: 5.5}

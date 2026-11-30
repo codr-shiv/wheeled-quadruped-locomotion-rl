@@ -8,9 +8,10 @@ with the same task, seed, fleet and command ranges, one process per checkpoint (
 Per checkpoint: mean |v_xy - cmd_xy| and |w_z - cmd_wz| over moving robots (skipping the first 1 s and 0.5 s after
 each command resample), binned by commanded forward speed; falls per 1000 robot-steps. Commands: vx U(-1.5, CAP), vy U(-1, 1), wz U(-1.5, 1.5) (the S1+ ranges), resampled as in training.
 
-usage: XT_E2E_CONFIG=configs/pipeline.yaml XT_E2E_CAP=4.19 track_probe.py --ckpt A.pt --out a.json
+usage: XT_E2E_CONFIG=configs/pipeline.yaml track_probe.py --ckpt A.pt --out a.json
        [--task xTerra-Mjlab-Velocity-Dhav1w-E2E-S2 --num-envs 1024 --steps 1500 --seed 7]
 """
+from pathlib import Path
 import argparse, json, os
 from dataclasses import asdict
 
@@ -32,7 +33,13 @@ from mjlab.rl import RslRlVecEnvWrapper  # noqa: E402
 from mjlab.tasks.registry import load_env_cfg, load_rl_cfg, load_runner_cls  # noqa: E402
 
 torch.manual_seed(a.seed)
-CAP = float(os.environ.get("XT_E2E_CAP", "4.19"))
+def _cfg_cap() -> float:   # curriculum v2: the forward range is the config's speed_cap from S1 on (no freeze)
+    import yaml
+    path = os.environ.get("XT_E2E_CONFIG") or str(Path(__file__).resolve().parents[2] / "configs" / "pipeline.yaml")
+    return float(yaml.safe_load(open(path))["command"]["speed_cap"])
+
+
+CAP = float(os.environ.get("XT_E2E_CAP") or _cfg_cap())
 from xterra_loco.mjlab.assets.dhav1w.dhav1w_constants import WHEEL_ROLL_LIMIT as WL  # noqa: E402
 BANDS = [(-1.5, 0.0), (0.0, 1.0), (1.0, 2.0), (2.0, 3.0), (3.0, WL), (WL, CAP + 1e-6)]   # last band: above the wheel limit
 
