@@ -1,9 +1,10 @@
-# Model card (interim, 2026-11-29)
+# Model card
 
-Until `train/run_pipeline.py` finishes, `final.pt` (here and at the repository root) is the previous best policy,
-`baselines/best_s2` (Stage 2, iteration 700; full card in `baselines/best_s2/MODEL_CARD.md`), exported as
-**command clamp + actor only**: the IMU slow-down governor was removed (user decision 2026-11-29). It was trained on
-the official leg curve with the DC law's braking limit; the new pipeline trains with the flipped-curve braking from
-iteration 0 and replaces this file, the weights, `deploy.yaml`, `agent.yaml` and this card.
-
-Contract: 360-d observation (6 x 60, term-major, oldest first) -> 16 joint targets at 50 Hz; `deploy.yaml`.
+- Policy: stage S5 of the end-to-end pipeline (`train/run_pipeline.py`, `configs/pipeline.yaml`), trained from iteration 0, seed 42.
+- Forward command clamp: 4.19 m/s, the fastest clamp whose fresh-seed Terrain.py fall rate is no worse than best_s2 raw (`logs/pipeline/final/decision.json`).
+- Architecture: MLP 360 -> 512 -> 256 -> 128 -> 16 (ELU), `runners/policy.py`; 50 Hz; 6 x 60 history, term-major, oldest first.
+- `final.pt`: TorchScript, command clamp to the trained range + lateral-acceleration envelope + actor. Stateless, no governor.
+- Leg motor model: official XTerra curve, braking = the curve flipped; wheels DC law (dhav1w_constants.py).
+- Stages and every per-stage decision: `logs/pipeline/pipeline.log`; evaluation: `logs/eval/EVALUATION.md`.
+- Deployability audit: 281/307 checks (training law), 281/307 (DC default).
+- Not hardware-validated (simulation only).

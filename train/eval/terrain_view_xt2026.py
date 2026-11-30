@@ -11,7 +11,7 @@ import sys
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[2]
-UT = Path(os.environ.get("XT_ULTIMATE_TEST", str(Path.home() / "interiit" / "xterra_ultimate_test")))  # organisers' Terrain.py repo (read-only)
+UT = Path(os.environ.get("XT_ULTIMATE_TEST", str(Path(__file__).resolve().parents[2] / "third_party" / "xterra_ultimate_test")))  # organisers' Terrain.py, vendored in this repo (unmodified, commit 6f3d298)
 sys.path.insert(0, str(UT / "scripts"))
 import Terrain as TR  # noqa: E402
 

@@ -1,0 +1,196 @@
+{
+ "candidates": [
+  {
+   "falls": 9,
+   "runs": 72,
+   "falls_ci": [
+    0.06717708293105555,
+    0.22081262192749168
+   ],
+   "cruise_v": 3.7749338927763616,
+   "per_scen": {
+    "cruise55": {
+     "n": 24,
+     "falls": 7,
+     "v_mean": 3.7749338927763616,
+     "trips_per_min": 2.608920333440087,
+     "rec_med": 2.6600000000000037,
+     "unrecovered": 8,
+     "h_min": 0.22113111899958385
+    },
+    "steer4": {
+     "n": 24,
+     "falls": 0,
+     "v_mean": 3.9540922568615913,
+     "trips_per_min": 1.000250062515629,
+     "rec_med": 1.5,
+     "unrecovered": 0,
+     "h_min": 0.17192052031466087
+    },
+    "stopgo": {
+     "n": 24,
+     "falls": 2,
+     "v_mean": 2.7300601109034126,
+     "trips_per_min": 0.8077435683418371,
+     "rec_med": 2.4200000000000017,
+     "unrecovered": 4,
+     "h_min": 0.2672153211310949
+    }
+   },
+   "stage": "S5_25",
+   "iter": 499,
+   "ckpt": "/home/team8914/interiit/xterra_high_speed_challenge/logs/him_rsl_rl/mjlab/e2e/dhav1w/2026-11-30_03-22-14_e2e_S5_25/model_499.pt",
+   "seeds": 24,
+   "screen": "broad",
+   "audit_pass": 281,
+   "audit_total": 307,
+   "audit_failed": [
+    "lat_+0.5mps|smooth joints (acceleration): violation fraction",
+    "lat_+0.5mps|smooth targets (rate): violation fraction",
+    "lat_+0.5mps|tracks vy",
+    "lat_+1mps|joint speed <= 75% no-load: violation fraction",
+    "lat_+1mps|no drift on idle axis vx",
+    "lat_+1mps|no large contact forces: violation fraction",
+    "lat_+1mps|smooth joints (acceleration): violation fraction",
+    "lat_+1mps|smooth targets (rate): violation fraction",
+    "lat_+1mps|torque <= 75% available (derating): violation fraction",
+    "lat_-0.5mps|smooth joints (acceleration): violation fraction",
+    "lat_-0.5mps|smooth targets (rate): violation fraction",
+    "lat_-0.5mps|tracks vy",
+    "onset_step_2mps|no nosedive (accel)",
+    "onset_step_2mps|no wheel lift at command step (accel)",
+    "stand_10kg|no drift at zero command (speed)",
+    "top_speed_0kg|top speed >= 5 m/s",
+    "turn_3mps_0.8|legs quiet when wheels suffice (wheel lift)",
+    "turn_3mps_0.8|smooth joints (acceleration): violation fraction",
+    "turn_3mps_0.8|smooth targets (rate): violation fraction",
+    "turn_3mps_0.8|tracks wz",
+    "yaw_+1_mu0.4|smooth targets (rate): violation fraction",
+    "yaw_+1_mu1.6|hips near 0",
+    "yaw_+1_mu1.6|smooth targets (rate): violation fraction",
+    "yaw_+1_mu1|smooth targets (rate): violation fraction",
+    "yaw_-1_mu1.6|hips near 0",
+    "yaw_-1_mu1.6|smooth targets (rate): violation fraction"
+   ],
+   "audit_self_contact": 0,
+   "audit_falls": 0,
+   "turn_yaw_err": 0.21,
+   "lat40_falls": 42,
+   "lat40_runs": 72,
+   "lat20_20_falls": 51,
+   "lat20_20_runs": 72,
+   "sel_falls": 26,
+   "sel_runs": 288,
+   "sel_ci": [
+    0.06235201809567117,
+    0.12899013463375467
+   ],
+   "sel_cruise_v": 3.8013941966876317,
+   "sel_lat_falls": 185,
+   "sel_lat_runs": 288,
+   "sel_lat_ms": 40,
+   "lat_worse": false
+  }
+ ],
+ "winner": {
+  "falls": 9,
+  "runs": 72,
+  "falls_ci": [
+   0.06717708293105555,
+   0.22081262192749168
+  ],
+  "cruise_v": 3.7749338927763616,
+  "per_scen": {
+   "cruise55": {
+    "n": 24,
+    "falls": 7,
+    "v_mean": 3.7749338927763616,
+    "trips_per_min": 2.608920333440087,
+    "rec_med": 2.6600000000000037,
+    "unrecovered": 8,
+    "h_min": 0.22113111899958385
+   },
+   "steer4": {
+    "n": 24,
+    "falls": 0,
+    "v_mean": 3.9540922568615913,
+    "trips_per_min": 1.000250062515629,
+    "rec_med": 1.5,
+    "unrecovered": 0,
+    "h_min": 0.17192052031466087
+   },
+   "stopgo": {
+    "n": 24,
+    "falls": 2,
+    "v_mean": 2.7300601109034126,
+    "trips_per_min": 0.8077435683418371,
+    "rec_med": 2.4200000000000017,
+    "unrecovered": 4,
+    "h_min": 0.2672153211310949
+   }
+  },
+  "stage": "S5_25",
+  "iter": 499,
+  "ckpt": "/home/team8914/interiit/xterra_high_speed_challenge/logs/him_rsl_rl/mjlab/e2e/dhav1w/2026-11-30_03-22-14_e2e_S5_25/model_499.pt",
+  "seeds": 24,
+  "screen": "broad",
+  "audit_pass": 281,
+  "audit_total": 307,
+  "audit_failed": [
+   "lat_+0.5mps|smooth joints (acceleration): violation fraction",
+   "lat_+0.5mps|smooth targets (rate): violation fraction",
+   "lat_+0.5mps|tracks vy",
+   "lat_+1mps|joint speed <= 75% no-load: violation fraction",
+   "lat_+1mps|no drift on idle axis vx",
+   "lat_+1mps|no large contact forces: violation fraction",
+   "lat_+1mps|smooth joints (acceleration): violation fraction",
+   "lat_+1mps|smooth targets (rate): violation fraction",
+   "lat_+1mps|torque <= 75% available (derating): violation fraction",
+   "lat_-0.5mps|smooth joints (acceleration): violation fraction",
+   "lat_-0.5mps|smooth targets (rate): violation fraction",
+   "lat_-0.5mps|tracks vy",
+   "onset_step_2mps|no nosedive (accel)",
+   "onset_step_2mps|no wheel lift at command step (accel)",
+   "stand_10kg|no drift at zero command (speed)",
+   "top_speed_0kg|top speed >= 5 m/s",
+   "turn_3mps_0.8|legs quiet when wheels suffice (wheel lift)",
+   "turn_3mps_0.8|smooth joints (acceleration): violation fraction",
+   "turn_3mps_0.8|smooth targets (rate): violation fraction",
+   "turn_3mps_0.8|tracks wz",
+   "yaw_+1_mu0.4|smooth targets (rate): violation fraction",
+   "yaw_+1_mu1.6|hips near 0",
+   "yaw_+1_mu1.6|smooth targets (rate): violation fraction",
+   "yaw_+1_mu1|smooth targets (rate): violation fraction",
+   "yaw_-1_mu1.6|hips near 0",
+   "yaw_-1_mu1.6|smooth targets (rate): violation fraction"
+  ],
+  "audit_self_contact": 0,
+  "audit_falls": 0,
+  "turn_yaw_err": 0.21,
+  "lat40_falls": 42,
+  "lat40_runs": 72,
+  "lat20_20_falls": 51,
+  "lat20_20_runs": 72,
+  "sel_falls": 26,
+  "sel_runs": 288,
+  "sel_ci": [
+   0.06235201809567117,
+   0.12899013463375467
+  ],
+  "sel_cruise_v": 3.8013941966876317,
+  "sel_lat_falls": 185,
+  "sel_lat_runs": 288,
+  "sel_lat_ms": 40,
+  "lat_worse": false
+ },
+ "latency_reference": {
+  "stage": "S4",
+  "ms": 40,
+  "falls": 157,
+  "runs": 288,
+  "ckpt": "/home/team8914/interiit/xterra_high_speed_challenge/logs/pipeline/S4/selected/model_1500.pt",
+  "falls0": 9,
+  "runs0": 288,
+  "cruise0": 3.9289380141125334
+ }
+}

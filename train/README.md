@@ -59,7 +59,7 @@ the pipeline pauses for diagnosis instead of burning compute.
 
 | tool | use |
 |---|---|
-| `terrain_headless.py` | the organisers' Terrain.py, headless and scripted (`--scen cruise55 stopgo steer4`); `XT_ACT_LAW` picks the motor law |
+| `terrain_headless.py` | the team's Terrain.py (our own stress test, not an organiser script), headless and scripted (`--scen cruise55 stopgo steer4`); `XT_ACT_LAW` picks the motor law |
 | `terrain_headless_sweep.py` | the same plus sensitivity knobs: `XT_ACT_DELAY_MS`, `XT_OBS_DELAY_TICKS`, `XT_KP_SCALE`, `XT_EFFORT_SCALE`, `XT_IMU_TAU`, `XT_SOLREF`, ... |
 | `speed_probe.py` | flat-ground speed, joint speed / torque use, at 0 / 10 kg |
 | `gate_report.py` | gate vs reference report; `terrain_stats` |

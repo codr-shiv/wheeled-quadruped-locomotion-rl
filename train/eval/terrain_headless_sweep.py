@@ -12,7 +12,7 @@ import argparse, io, json, math, os, sys, contextlib
 from pathlib import Path
 import multiprocessing as mp
 
-UT = Path(os.environ.get("XT_ULTIMATE_TEST", str(Path.home() / "interiit" / "xterra_ultimate_test")))  # organisers' Terrain.py repo (read-only)
+UT = Path(os.environ.get("XT_ULTIMATE_TEST", str(Path(__file__).resolve().parents[2] / "third_party" / "xterra_ultimate_test")))  # organisers' Terrain.py, vendored in this repo (unmodified, commit 6f3d298)
 KEY = {"UP": 265, "DOWN": 264, "Q": 81, "E": 69, "SPACE": 32, **{str(i): 48 + i for i in range(10)}}
 
 

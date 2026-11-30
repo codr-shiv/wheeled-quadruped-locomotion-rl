@@ -72,12 +72,121 @@ class TestOrchestratorRules(unittest.TestCase):
         self.assertFalse(rp.improved(bad, {"falls": 42, "runs": 72, "cruise_v": 3.9}))
         self.assertFalse(rp.improved(bad, None))
 
+    def test_s6_cap_steps(self):
+        P = rp.load_cfg()
+        caps = rp.s6_cap_steps(P, 4.4399999999999995)       # S1 stalled at 4.44 (2026-11-29)
+        self.assertEqual(caps, [4.69, 4.94, 5.19, 5.44, 5.69, 5.94])
+        self.assertLessEqual(len(caps) * P["command"]["s6_steps"]["iters"], rp.stage_spec(P, "S6")["iterations"])
+        self.assertEqual(rp.s6_cap_steps(P, 5.5), [5.75, 6.0])   # the original plan if S1 had reached 5.5
+        self.assertEqual(rp.base_stage("S6_4.69"), "S6")
+
+    def test_corner_lane_per_stage(self):
+        from xterra_loco.mjlab.tasks.velocity.config.dhav1w import e2e_env_cfg as E
+        self.assertEqual([E.corner_lane_for({"corner_lane": 0.3}, s) for s in ("S2", "S6")], [0.3, 0.3])
+        m = {"corner_lane": {"S2": 0.3, "S3": 0.6}}
+        self.assertEqual([E.corner_lane_for(m, s) for s in ("S1", "S2", "S3", "S4", "S6")], [0.0, 0.3, 0.6, 0.6, 0.6])
+        P = rp.load_cfg()
+        self.assertEqual(E.corner_lane_for(P, "S2"), 0.3)    # the running S2 keeps its value whatever S3+ gets
+
+    def test_gave_up_speed_guard(self):
+        import json, tempfile
+        P = rp.load_cfg()
+        with tempfile.TemporaryDirectory() as d:
+            old = rp.PIPE
+            rp.PIPE = Path(d)
+            try:
+                def mk(stage, n, v0):
+                    G = rp.PIPE / stage / "gates" / str(n)
+                    G.mkdir(parents=True)
+                    json.dump([{"v_cmd": 4.0, "kg": 0.0, "vx_mean": 3.9}, {"v_cmd": 5.5, "kg": 0.0, "vx_mean": v0},
+                               {"v_cmd": 5.5, "kg": 10.0, "vx_mean": 4.2}], open(G / "speedprobe.json", "w"))
+                    return {"stage": stage, "iter": n}
+                self.assertTrue(rp.gave_up_speed(P, "S2", mk("S2", 1000, 3.06)))     # S2 model_1000, 2026-11-29
+                self.assertFalse(rp.gave_up_speed(P, "S2", mk("S2", 1100, 4.18)))
+                self.assertFalse(rp.gave_up_speed(P, "S0", mk("S0", 500, 3.2)))      # S0: cap is the wheel limit
+                self.assertTrue(rp.gave_up_speed(P, "S6_4.69", mk("S6_4.69", 500, 3.0)))
+                self.assertFalse(rp.gave_up_speed(P, "S2", {"stage": "S2", "iter": 7}))   # no probe: not excluded
+            finally:
+                rp.PIPE = old
+
+    def test_gave_up_speed_real_s2_gates(self):
+        P = rp.load_cfg()
+        g = {n: {"stage": "S2", "iter": n} for n in (500, 1000, 1500)}
+        if not all((rp.PIPE / "S2" / "gates" / str(n) / "speedprobe.json").exists() for n in g):
+            self.skipTest("live S2 gate records not present")
+        self.assertTrue(rp.gave_up_speed(P, "S2", g[1000]))
+        self.assertFalse(rp.gave_up_speed(P, "S2", g[500]))
+        self.assertFalse(rp.gave_up_speed(P, "S2", g[1500]))
+
+    def test_final_variants_clamps(self):
+        P = {"final": {"vx_clamps": [3.44, 3.8]}}
+        v = rp.final_variants(P, {"S5": 4.1899999999999995, "S6": 5.19})
+        self.assertEqual(sorted(v), ["S5@3.44", "S5@3.80", "S5@4.19", "S6@3.44", "S6@3.80", "S6@4.19", "S6@5.19"])
+        self.assertEqual(v["S6@4.19"], ("S6", 4.19))
+        self.assertEqual(sorted(rp.final_variants(P, {"S5": 3.6})), ["S5@3.44", "S5@3.60"])   # never above the cap
+        self.assertEqual(rp.final_variants({}, {"S5": None}), {"S5@cap": ("S5", None)})
+        self.assertEqual(sorted(rp.final_variants(rp.load_cfg(), {"S5": 4.19})), ["S5@3.44", "S5@3.80", "S5@4.19"])
+
+    def test_final_pick_fastest_meeting_bar(self):
+        r = lambda f, v: {"falls": f, "runs": 576, "cruise_v": v}  # noqa: E731
+        variants = {"S5@3.44": 0, "S5@4.19": 0, "S6@4.19": 0, "S6@5.19": 0}
+        res = {"best_s2_nogov": r(62, 3.52), "S5@3.44": r(40, 3.30), "S5@4.19": r(90, 3.60),
+               "S6@4.19": r(60, 3.62), "S6@5.19": r(120, 3.90)}
+        self.assertEqual(rp.final_pick(res, variants), ("S6@4.19", "meets the bar"))
+        res["S6@4.19"] = r(70, 3.62)
+        self.assertEqual(rp.final_pick(res, variants)[0], "S5@3.44")
+        res = {"best_s2_nogov": r(10, 3.5), "S5@3.44": r(40, 3.3), "S5@4.19": r(90, 3.6), "S6@4.19": r(40, 3.5),
+               "S6@5.19": r(0, 0.0) | {"runs": 0}}
+        k, why = rp.final_pick(res, variants)
+        self.assertEqual(k, "S6@4.19")                       # fewest falls, then fastest; 0-run variant ignored
+        self.assertIn("BAR NOT MET", why)
+
     def test_terrain_ref_pinned(self):
         P = rp.load_cfg()
-        d = rp.terrain_ref_dir(P)
+        d = rp.terrain_ref_dir(P).resolve()
         self.assertTrue((d / "scripts" / "Terrain.py").exists())
         self.assertTrue((d / "scripts" / "_ps_dr.py").exists())
-        self.assertNotIn("xterra_ultimate_test", str(d))
+        self.assertTrue(d.is_relative_to(REPO.resolve()), f"evaluator must live inside the repository, got {d}")
+        self.assertEqual((d / "PINNED_COMMIT").read_text().strip(), str(P["gates"]["terrain_ref"]))
+
+    def test_vendored_evaluator_matches_pin(self):
+        """Every file of third_party/xterra_ultimate_test is byte-identical to `git archive <terrain_ref>` of the same
+        paths (scripts/, xterra_loco/mjlab/assets/dhav1w/); a file of the pin may be absent only if REMOVED.txt lists it
+        (unused by every Terrain.py run, traced with strace 2026-11-29 23:35), and the files Terrain.py needs exist."""
+        import io, subprocess, tarfile
+        P = rp.load_cfg()
+        ref, d = str(P["gates"]["terrain_ref"]), rp.terrain_ref_dir(P)
+        try:
+            arc = subprocess.run(["git", "archive", ref, "scripts", "xterra_loco/mjlab/assets/dhav1w"], cwd=REPO,
+                                 check=True, capture_output=True).stdout
+        except (subprocess.CalledProcessError, FileNotFoundError):
+            self.skipTest(f"commit {ref} not available (shallow clone?)")
+        removed = set((d / "REMOVED.txt").read_text().split()) if (d / "REMOVED.txt").exists() else set()
+        for need in ("scripts/Terrain.py", "scripts/_ps_dr.py", "scripts/_scene_builder.py", "scripts/_actuator.py",
+                     "xterra_loco/mjlab/assets/dhav1w/xmls/dhav1w.xml", "xterra_loco/mjlab/assets/dhav1w/LICENSE",
+                     "xterra_loco/mjlab/assets/dhav1w/meshes/hfield_lrough03.png"):
+            self.assertNotIn(need, removed)
+        n = 0
+        with tarfile.open(fileobj=io.BytesIO(arc)) as t:
+            for m in t.getmembers():
+                if not m.isfile():
+                    continue
+                n += 1
+                f = d / m.name
+                if m.name in removed:
+                    self.assertFalse(f.exists(), f"{m.name} is listed in REMOVED.txt but present")
+                    continue
+                self.assertTrue(f.exists(), f"missing vendored file {m.name}")
+                self.assertEqual(f.read_bytes(), t.extractfile(m).read(), f"vendored file differs: {m.name}")
+        self.assertGreater(n, 40)
+
+    def test_eval_tools_default_to_repo(self):
+        """No tool falls back to a path outside the repository when XT_ULTIMATE_TEST is unset."""
+        import re
+        for f in sorted((REPO / "train" / "eval").glob("*.py")) + [REPO / "train" / "run_pipeline.py"]:
+            src = f.read_text()
+            self.assertNotRegex(src, r"Path\.home\(\)", f"{f.name} reads from the home directory")
+            self.assertIsNone(re.search(r"\.cache/terrain_ref", src), f"{f.name} reads the old .cache extract")
 
     def test_held_since(self):
         self.assertEqual(rp.held_since([(100, False), (200, True), (300, True)]), 200)
@@ -115,6 +224,50 @@ class TestOrchestratorRules(unittest.TestCase):
         self.assertFalse(rp.s6_accepts(P, ref, {"falls": 3, "runs": 144, "audit_failed": ["turn|self-clearance"],
                                                 "lat40_falls": 2})[0])
         self.assertFalse(rp.s6_accepts(P, ref, {"falls": 3, "runs": 144, "audit_failed": [], "lat40_falls": 5})[0])
+
+    def test_s6_wheel_wheel_selfcol(self):
+        P = rp.load_cfg()
+        ref = {"falls": 3, "runs": 144, "audit_failed": [], "lat40_falls": 2, "ww_events": 7}
+        ok = {**ref, "ww_events": 12}                 # 7 + 2 sqrt(8) + 2 = 14.66: within noise
+        bad = {**ref, "ww_events": 15}
+        self.assertTrue(rp.s6_accepts(P, ref, ok)[0])
+        acc, why = rp.s6_accepts(P, ref, bad)
+        self.assertFalse(acc)
+        self.assertIn("wheel", why)
+        self.assertTrue(rp.s6_accepts(P, {k: v for k, v in ref.items() if k != "ww_events"}, bad)[0])  # no probe
+        self.assertFalse(rp.ww_worse(0, 4))           # 0 + 2 + 2 = 4: not worse at 4
+        self.assertTrue(rp.ww_worse(0, 5))
+
+    def test_s6_speed_progress(self):
+        """P1: a step must beat the previous accepted step's flat top speed at 0 and 10 kg; missing probe rejects."""
+        P = rp.load_cfg()
+        self.assertEqual(P["gates"]["s6_speed_progress"]["payloads"], [0, 10])
+        ref = {"falls": 3, "runs": 144, "audit_failed": [], "lat40_falls": 2}
+        prev = {"0": 4.20, "10": 4.10}
+        self.assertTrue(rp.s6_accepts(P, ref, {**ref, "top_speed": {"0": 4.45, "10": 4.30}}, prev)[0])
+        acc, why = rp.s6_accepts(P, ref, {**ref, "top_speed": {"0": 4.45, "10": 4.05}}, prev)
+        self.assertFalse(acc)
+        self.assertIn("10 kg", why)
+        self.assertFalse(rp.s6_accepts(P, ref, {**ref, "top_speed": {"0": 4.20, "10": 4.30}}, prev)[0])  # equal != gain
+        self.assertFalse(rp.s6_accepts(P, ref, {**ref, "top_speed": {"error": "x"}}, prev)[0])
+        self.assertFalse(rp.s6_accepts(P, ref, ref, prev)[0])                     # no probe at all
+        self.assertTrue(rp.s6_accepts(P, ref, ref)[0])                            # no reference: P1 not judged
+        P2 = {**P, "gates": {**P["gates"], "s6_speed_progress": {"min_gain": 0.3, "payloads": [0, 10]}}}
+        self.assertFalse(rp.s6_accepts(P2, ref, {**ref, "top_speed": {"0": 4.45, "10": 4.30}}, prev)[0])
+
+    def test_selfcol_probe_kinds(self):
+        import ast
+        src = (REPO / "train" / "eval" / "selfcol_probe.py").read_text()
+        tree = ast.parse(src)
+        fn = next(n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name == "kind")
+        ns: dict = {}
+        exec(compile(ast.Module(body=[fn], type_ignores=[]), "kind", "exec"), ns)
+        k = ns["kind"]
+        self.assertEqual(k({"pairs": [("FL_calf", "FL_hip")]}), "calf_hip")
+        self.assertEqual(k({"pairs": [("FR_wheel", "RR_wheel")]}), "wheel_wheel_same_side")
+        self.assertEqual(k({"pairs": [("FL_wheel", "RR_wheel")]}), "other")          # cross wheels
+        self.assertEqual(k({"pairs": [("FL_thigh", "base")]}), "thigh_trunk")
+        self.assertEqual(k({"pairs": []}), "other")
 
 
 class TestStageTags(unittest.TestCase):
