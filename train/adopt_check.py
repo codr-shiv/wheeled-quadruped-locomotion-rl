@@ -19,7 +19,9 @@ from dataclasses import asdict
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[1]
-IGNORE = ("num_envs:", "run_name:", "max_iterations:")
+IGNORE = ("num_envs:", "run_name:", "max_iterations:",
+          # command fields added 2026-11-30 (SLOPE_ROOT_CAUSE.md F3) at their inert defaults: off in every run before
+          "slope_standing: 0.0", "slope_cols: !!python/tuple []", "slope_cols: []")
 
 
 def _lines(p: Path) -> list[str]:

@@ -18,11 +18,11 @@ from xterra_loco.mjlab.tasks.velocity.mdp import deploy_terms as dt  # noqa: E40
 
 class TestConfig(unittest.TestCase):
     def test_budget_and_stage_chain(self):
-        P = rp.load_cfg()   # user 2026-11-30: S0..S4 + S4Z (vertical CG bound); S5 / S6 set aside, final off
+        P = rp.load_cfg()   # user 2026-11-30: S0..S4 + S4S slopes (S5 / S6 set aside), final off
         self.assertEqual(sum(int(s["iterations"]) for s in P["stages"]), P["total_iterations"])
         names = [s["name"] for s in P["stages"]]
-        self.assertEqual(names, ["S0", "S1", "S2", "S3", "S4", "S4Z"])
-        self.assertEqual(stage(P, "S4Z")["warm"], "S4")
+        self.assertEqual(names, ["S0", "S1", "S2", "S3", "S4", "S4S", "S4T", "S4V"])
+        self.assertEqual(stage(P, "S4S")["warm"], "S4")
         self.assertFalse(P["final"]["enabled"])
         for s in P["stages"]:
             self.assertLessEqual(int(s["min"]), int(s["iterations"]))
@@ -33,7 +33,7 @@ class TestConfig(unittest.TestCase):
         self.assertEqual(P["reward"]["fall_penalty"], 250.0)
         self.assertEqual(P["reward"]["fall_penalty_from"], "S1")
         from xterra_loco.mjlab.tasks.velocity.config.dhav1w.e2e_env_cfg import fall_penalty_for
-        self.assertEqual([fall_penalty_for(P, s) for s in names], [0.0] + [250.0] * 5)
+        self.assertEqual([fall_penalty_for(P, s) for s in names], [0.0] + [250.0] * 7)
         self.assertEqual(P["latency"]["dim"]["lim_hi"], 40.0)
         self.assertLessEqual(P["gates"]["workers"], 14)
 

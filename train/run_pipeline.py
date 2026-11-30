@@ -55,7 +55,7 @@ STATE_PATH = PIPE / "state.json"
 STOP = PIPE / "STOP"
 EVAL = REPO / "train" / "eval"
 TB_ROOT = REPO / "logs" / "him_rsl_rl"
-# Stages whose policies trained total loop latency (gates add the 40 ms checks). By name, not by position: S4Z
+# Stages whose policies trained total loop latency (gates add the 40 ms checks). By name, not by position: any
 # (vertical CG bound, 2026-11-30) sits at index 5 of the stage list and never trained latency.
 LATENCY_STAGES = ("S5", "S6")
 LEGACY_ENV = ("XT_WARM_STD_SCALE", "XT_ENTROPY_COEF", "XT_GOV", "XT_TERM_PEN", "XT_HW_ALPHA_PIN", "XT_SOFT_LAW",
@@ -86,8 +86,9 @@ def gate_screen(g: dict) -> str:
 
 
 def gate_score(g: dict) -> tuple:
-    """Lower is better: (falls, -cruise speed). Falls first (organisers: stability gate before speed)."""
-    return (g.get("falls", 1e9), -g.get("cruise_v", 0.0))
+    """Lower is better: (falls, -cruise speed). Falls first (organisers: stability gate before speed). In slope stages
+    (gates.slope_stages) the slope battery's falls count too (absent elsewhere: 0)."""
+    return (g.get("falls", 1e9) + g.get("slope_falls", 0), -g.get("cruise_v", 0.0))
 
 
 def gate_valid(g: dict) -> bool:
@@ -100,9 +101,10 @@ def improved(new: dict, best: dict | None, speed_tol: float = 0.02) -> bool:
         return False
     if best is None:
         return True
-    if new["falls"] < best["falls"]:
+    fn, fb = new["falls"] + new.get("slope_falls", 0), best["falls"] + best.get("slope_falls", 0)
+    if fn < fb:
         return True
-    return new["falls"] == best["falls"] and new.get("cruise_v", 0.0) > best.get("cruise_v", 0.0) * (1 + speed_tol)
+    return fn == fb and new.get("cruise_v", 0.0) > best.get("cruise_v", 0.0) * (1 + speed_tol)
 
 
 def adr_complete(adr_state: dict | None) -> bool:
@@ -294,11 +296,14 @@ def stage_env(P: dict, st: dict, name: str, extra_cap: float | None = None, chec
             assert warm is not None and warm.exists(), f"{name}: warm-start stage {spec['warm']} has no selected checkpoint"
         env["XT_CARRY_CURRICULUM"] = "1"
     if spec.get("anchor"):
-        env["XT_ANCHOR_BETA"] = str(P["anchor_beta"])
+        env["XT_ANCHOR_BETA"] = str(spec.get("anchor_beta", P["anchor_beta"]))
         env["XT_ANCHOR_CKPT"] = str(warm)
     k = [s["name"] for s in P["stages"]].index(name)
-    if k >= 2:   # forward cap frozen at what S1 reached (S6 steps raise it explicitly)
+    if k >= 2:   # forward cap frozen at what S1 reached (S6 steps raise it explicitly; S4V: `cap_from`)
         cap = extra_cap if extra_cap is not None else st["stages"].get("S1", {}).get("cap")
+        if extra_cap is None and spec.get("cap_from"):
+            sec, key = spec["cap_from"].split(".")
+            cap = float(P[sec][key])
         if cap is None:
             assert not check, f"{name}: S1 has no reached forward cap recorded"
             cap = P["command"]["speed_cap"]
@@ -451,6 +456,61 @@ def export(ckpt: Path, out: Path, vx_max: float | None = None) -> Path:
     return out / "final.pt"
 
 
+def slope_gate(P: dict, pol: Path, G: Path) -> dict:
+    """Slope battery (scripts/deploy_audit.py --slopes: 15-33 deg, 0 / 10 kg; tilted gravity, deterministic) on a
+    gate's export, summarised by train/eval/slope_summary.py: falls, self-contact scenarios, 7.1 targets met,
+    hold roll-back at 25 / 30 deg (0 kg)."""
+    env1 = {**os.environ, "OMP_NUM_THREADS": "1"}
+    _run([PY, "scripts/deploy_audit.py", "--policy", str(pol), "--slopes", "--workers", str(P["gates"]["workers"]),
+          "--actuator-model", "xterra2026", "--out", str(G / "slope")], G / "slope.log", env1)
+    sys.path.insert(0, str(EVAL))
+    import slope_summary
+    rows, tot = slope_summary.summarize(str(G / "slope" / "audit.json"))
+    hold = {f"slope_hold_{d:g}": rows.get((d, "0kg"), {}).get("hold") for d in (25.0, 30.0)}
+    return {"slope_falls": tot["falls"], "slope_runs": tot["scenarios"], "slope_selfc": tot["selfc"],
+            "slope_targets_met": tot["targets_met"], "slope_targets": tot["targets"], **hold}
+
+
+def same_side_gap(audit: dict) -> float:
+    """Minimum same-side front-rear clearance (FL-RL / FR-RR collision geoms, mj_geomDistance; capped at 5 cm) over
+    the audit's scenarios (SLOPE_PLAN.md 10.3: >= 4 cm required in S4V)."""
+    vals = [float(r["min_same_side_clear_m"]) for r in audit.get("results", {}).values()
+            if r.get("min_same_side_clear_m") is not None]
+    return min(vals) if vals else float("nan")
+
+
+def apply_accept(P: dict, st: dict, name: str, ref_name: str) -> None:
+    """Record whether stage `name`'s winner is accepted over `ref_name`'s (s4v_accepts); `final` uses the accepted one."""
+    def info(stage):
+        s = st["stages"][stage]
+        g = json.load(open(PIPE / stage / "gates" / str(s["selected_iter"]) / "gate.json"))
+        return {**g, **(s.get("winner") or {})}, top_speed_0kg(g)
+    new, new_top = info(name)
+    ref, ref_top = info(ref_name)
+    ok, why = s4v_accepts(P, ref, new, ref_top, new_top)
+    st["stages"][name]["accepted"] = ok
+    log(st, f"[{name}] {'ACCEPTED' if ok else 'REJECTED'} vs {ref_name}: {why}")
+    save_state(st)
+
+
+def s4v_accepts(P: dict, ref: dict, new: dict, ref_top: float | None, new_top: float | None) -> tuple[bool, str]:
+    """S4V vs S4S's winner (SLOPE_PLAN.md 10.3): 96-seed falls not significantly worse (Wilson), slope-battery falls
+    not higher than the reference + 2, same-side gap lower bound >= the floor, flat top speed (0 kg) higher by
+    >= 0.1 m/s."""
+    lo_new, _ = wilson(new["sel_falls"], new["sel_runs"])
+    _, hi_ref = wilson(ref["sel_falls"], ref["sel_runs"])
+    if lo_new > hi_ref:
+        return False, f"falls significantly worse: {new['sel_falls']}/{new['sel_runs']} vs {ref['sel_falls']}/{ref['sel_runs']}"
+    if new.get("slope_falls", 0) > ref.get("slope_falls", 0) + 2:
+        return False, f"slope falls {new.get('slope_falls')} vs {ref.get('slope_falls')}"
+    floor = float(P["speed"]["same_side"]["floor"])
+    if not (new.get("same_side_gap_min", 1.0) >= floor):
+        return False, f"same-side gap {new.get('same_side_gap_min')} < {floor}"
+    if ref_top is not None and (new_top is None or new_top < ref_top + 0.1):
+        return False, f"top speed {new_top} not above {ref_top} + 0.1"
+    return True, "ok"
+
+
 def gate(P: dict, stage: str, ckpt: Path, n: int, seeds: int) -> dict:
     G = PIPE / stage / "gates" / str(n)
     screen = screen_of(P, stage)
@@ -472,9 +532,12 @@ def gate(P: dict, stage: str, ckpt: Path, n: int, seeds: int) -> dict:
     if not reuse:   # audit and speed probe do not depend on the Terrain.py screen
         _run([PY, "scripts/deploy_audit.py", "--policy", str(pol), "--workers", "3", "--actuator-model", "xterra2026",
               "--out", str(G / "audit")], G / "audit.log", env1)
-        _run([PY, str(EVAL / "speed_probe.py"), str(pol), "--cmds", "4.0", "5.0", "5.5", "--payloads", "0", "10",
+        cmds = [f"{c:g}" for c in (P["gates"].get("speed_cmds") or {}).get(base_stage(stage), [4.0, 5.0, 5.5])]
+        _run([PY, str(EVAL / "speed_probe.py"), str(pol), "--cmds", *cmds, "--payloads", "0", "10",
               "--workers", "3", "--actuator-model", "xterra2026", "--out", str(G / "speedprobe.json")], G / "probe.log", env1)
     g = summarize_terrain(terrain([pol], G / "terrain.json", seeds, P["gates"]["select_seed0"], P, stage=stage))
+    if base_stage(stage) in P["gates"].get("slope_stages", []):   # SLOPE_PLAN.md 7.1: slope battery on the export
+        g.update(slope_gate(P, pol, G))
     if g["runs"] == 0:
         raise RuntimeError(f"gate {stage}/{n}: Terrain.py screen produced 0 runs (see {G / 'terrain.log'})")
     g.update({"stage": stage, "iter": n, "ckpt": str(ckpt), "seeds": seeds, "screen": screen})
@@ -485,6 +548,7 @@ def gate(P: dict, stage: str, ckpt: Path, n: int, seeds: int) -> dict:
         g["audit_failed"] = sorted(f"{c['scenario']}|{c['rule']}" for c in a["checks"] if not c["pass"])
         g["audit_self_contact"] = sum(1 for r in a["results"].values() if r.get("self_contact_ticks"))
         g["audit_falls"] = sum(1 for r in a["results"].values() if r.get("fell"))
+        g["same_side_gap_min"] = same_side_gap(a)
         turn = [c["value"] for c in a["checks"] if c["rule"] == "tracks wz" and c["scenario"].startswith("turn")]
         g["turn_yaw_err"] = float(turn[0]) if turn else None
     except Exception as e:  # noqa: BLE001
@@ -573,8 +637,8 @@ def select(P: dict, st: dict, stage: str, gates: list[dict], lat_ref: str | None
             f"{r['iter']}: {r['sel_falls']}/{r['sel_runs']} at 0 ms + {r['sel_lat_falls']}/{r['sel_lat_runs']} at "
             f"{lat_ref['ms']} ms" for r in res) + f"; {lat_ref['stage']} winner at {lat_ref['ms']} ms: "
             f"{lat_ref['falls']}/{lat_ref['runs']}")
-    else:
-        best = min(res, key=lambda r: (r["sel_falls"], -r["sel_cruise_v"]))
+    else:   # slope stages: + the gate's slope-battery falls (deterministic, the same scenarios for every candidate)
+        best = min(res, key=lambda r: (r["sel_falls"] + r.get("slope_falls", 0), -r["sel_cruise_v"]))
     json.dump({"candidates": res, "winner": best, "latency_reference": lat_ref}, open(out / "selection.json", "w"), indent=1)
     return best
 
@@ -1579,12 +1643,18 @@ def main() -> int:
         print(f"[run] pipeline already finished ({st['final'].get('pick')}); nothing to do", flush=True)
         return 0
     for s in P["stages"]:
+        if s.get("hold"):   # a stage whose values are not chosen yet (its screen runs first): stop cleanly before it
+            log(st, f"[run] stopping before {s['name']}: hold is set in configs/pipeline.yaml (values not chosen yet)")
+            save_state(st)
+            return 0
         if s["name"] == "S6":
             run_s6(P, st)
         elif s["name"] == "S5":
             run_s5(P, st)
         else:
             res = run_stage(P, st, s["name"])
+            if s.get("accept_vs") and "accepted" not in res:
+                apply_accept(P, st, s["name"], s["accept_vs"])
             if s["name"] == "S4" and not res.get("guard_checked"):
                 apply_s4_guard(P, st)
                 res["guard_checked"] = True
