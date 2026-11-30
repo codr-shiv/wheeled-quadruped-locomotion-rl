@@ -1,6 +1,7 @@
 """Pure parts of the end-to-end pipeline: orchestrator rules, latency split, fall penalty, forces schedule, config.
 Run: python -m unittest tests/test_pipeline.py"""
 
+from legacy_stages import legacy  # noqa: E402  (S5 / S6 set aside 2026-11-30)
 import sys
 import unittest
 from pathlib import Path
@@ -17,10 +18,12 @@ from xterra_loco.mjlab.tasks.velocity.mdp import deploy_terms as dt  # noqa: E40
 
 class TestConfig(unittest.TestCase):
     def test_budget_and_stage_chain(self):
-        P = rp.load_cfg()
+        P = rp.load_cfg()   # user 2026-11-30: S0..S4 + S4Z (vertical CG bound); S5 / S6 set aside, final off
         self.assertEqual(sum(int(s["iterations"]) for s in P["stages"]), P["total_iterations"])
         names = [s["name"] for s in P["stages"]]
-        self.assertEqual(names, ["S0", "S1", "S2", "S3", "S4", "S5", "S6"])
+        self.assertEqual(names, ["S0", "S1", "S2", "S3", "S4", "S4Z"])
+        self.assertEqual(stage(P, "S4Z")["warm"], "S4")
+        self.assertFalse(P["final"]["enabled"])
         for s in P["stages"]:
             self.assertLessEqual(int(s["min"]), int(s["iterations"]))
             if s["warm"]:
@@ -30,13 +33,13 @@ class TestConfig(unittest.TestCase):
         self.assertEqual(P["reward"]["fall_penalty"], 250.0)
         self.assertEqual(P["reward"]["fall_penalty_from"], "S1")
         from xterra_loco.mjlab.tasks.velocity.config.dhav1w.e2e_env_cfg import fall_penalty_for
-        self.assertEqual([fall_penalty_for(P, s) for s in names], [0.0] + [250.0] * 6)
+        self.assertEqual([fall_penalty_for(P, s) for s in names], [0.0] + [250.0] * 5)
         self.assertEqual(P["latency"]["dim"]["lim_hi"], 40.0)
         self.assertLessEqual(P["gates"]["workers"], 14)
 
     def test_plan_env_never_leaks_legacy_vars(self):
         import os
-        P = rp.load_cfg()
+        P = legacy(rp.load_cfg())
         os.environ["XT_TERM_PEN"] = "60"
         try:
             env = rp.stage_env(P, {"stages": {}}, "S3", check=False)
@@ -73,7 +76,7 @@ class TestOrchestratorRules(unittest.TestCase):
         self.assertFalse(rp.improved(bad, None))
 
     def test_s6_cap_steps(self):
-        P = rp.load_cfg()
+        P = legacy(rp.load_cfg())
         caps = rp.s6_cap_steps(P, 4.4399999999999995)       # S1 stalled at 4.44 (2026-11-29)
         self.assertEqual(caps, [4.69, 4.94, 5.19, 5.44, 5.69, 5.94])
         self.assertLessEqual(len(caps) * P["command"]["s6_steps"]["iters"], rp.stage_spec(P, "S6")["iterations"])
@@ -85,12 +88,12 @@ class TestOrchestratorRules(unittest.TestCase):
         self.assertEqual([E.corner_lane_for({"corner_lane": 0.3}, s) for s in ("S2", "S6")], [0.3, 0.3])
         m = {"corner_lane": {"S2": 0.3, "S3": 0.6}}
         self.assertEqual([E.corner_lane_for(m, s) for s in ("S1", "S2", "S3", "S4", "S6")], [0.0, 0.3, 0.6, 0.6, 0.6])
-        P = rp.load_cfg()
+        P = legacy(rp.load_cfg())
         self.assertEqual(E.corner_lane_for(P, "S2"), 0.3)    # the running S2 keeps its value whatever S3+ gets
 
     def test_gave_up_speed_guard(self):
         import json, tempfile
-        P = rp.load_cfg()
+        P = legacy(rp.load_cfg())
         with tempfile.TemporaryDirectory() as d:
             old = rp.PIPE
             rp.PIPE = Path(d)
@@ -110,7 +113,7 @@ class TestOrchestratorRules(unittest.TestCase):
                 rp.PIPE = old
 
     def test_gave_up_speed_real_s2_gates(self):
-        P = rp.load_cfg()
+        P = legacy(rp.load_cfg())
         g = {n: {"stage": "S2", "iter": n} for n in (500, 1000, 1500)}
         if not all((rp.PIPE / "S2" / "gates" / str(n) / "speedprobe.json").exists() for n in g):
             self.skipTest("live S2 gate records not present")
@@ -125,7 +128,7 @@ class TestOrchestratorRules(unittest.TestCase):
         self.assertEqual(v["S6@4.19"], ("S6", 4.19))
         self.assertEqual(sorted(rp.final_variants(P, {"S5": 3.6})), ["S5@3.44", "S5@3.60"])   # never above the cap
         self.assertEqual(rp.final_variants({}, {"S5": None}), {"S5@cap": ("S5", None)})
-        self.assertEqual(sorted(rp.final_variants(rp.load_cfg(), {"S5": 4.19})), ["S5@3.44", "S5@3.80", "S5@4.19"])
+        self.assertEqual(sorted(rp.final_variants(legacy(rp.load_cfg()), {"S5": 4.19})), ["S5@3.44", "S5@3.80", "S5@4.19"])
 
     def test_final_pick_fastest_meeting_bar(self):
         r = lambda f, v: {"falls": f, "runs": 576, "cruise_v": v}  # noqa: E731
@@ -142,7 +145,7 @@ class TestOrchestratorRules(unittest.TestCase):
         self.assertIn("BAR NOT MET", why)
 
     def test_terrain_ref_pinned(self):
-        P = rp.load_cfg()
+        P = legacy(rp.load_cfg())
         d = rp.terrain_ref_dir(P).resolve()
         self.assertTrue((d / "scripts" / "Terrain.py").exists())
         self.assertTrue((d / "scripts" / "_ps_dr.py").exists())
@@ -154,7 +157,7 @@ class TestOrchestratorRules(unittest.TestCase):
         paths (scripts/, xterra_loco/mjlab/assets/dhav1w/); a file of the pin may be absent only if REMOVED.txt lists it
         (unused by every Terrain.py run, traced with strace 2026-11-29 23:35), and the files Terrain.py needs exist."""
         import io, subprocess, tarfile
-        P = rp.load_cfg()
+        P = legacy(rp.load_cfg())
         ref, d = str(P["gates"]["terrain_ref"]), rp.terrain_ref_dir(P)
         try:
             arc = subprocess.run(["git", "archive", ref, "scripts", "xterra_loco/mjlab/assets/dhav1w"], cwd=REPO,
@@ -201,7 +204,7 @@ class TestOrchestratorRules(unittest.TestCase):
         self.assertEqual(rp.adr_ranges(st)["a"], [0.8, 1.2])
 
     def test_hard_failure_signature(self):
-        P = rp.load_cfg()
+        P = legacy(rp.load_cfg())
         vl = [0.5] * 400 + [6.9] * 50
         std = [1.5] * 400 + [2.2] * 50
         # value-loss blow-up + std rise WITHOUT degradation (S1 2026-11-29: fall penalty appears) -> not a collapse
@@ -218,7 +221,7 @@ class TestOrchestratorRules(unittest.TestCase):
         self.assertIn("mean reward", rp.hard_failure([0.5] * 1060, [1.5] * 1060, rew, P))
 
     def test_s6_acceptance(self):
-        P = rp.load_cfg()
+        P = legacy(rp.load_cfg())
         ref = {"falls": 3, "runs": 144, "audit_failed": ["a|x"], "lat40_falls": 2}
         self.assertTrue(rp.s6_accepts(P, ref, {"falls": 3, "runs": 144, "audit_failed": ["a|x"], "lat40_falls": 2})[0])
         self.assertFalse(rp.s6_accepts(P, ref, {"falls": 3, "runs": 144, "audit_failed": ["turn|self-clearance"],
@@ -226,7 +229,7 @@ class TestOrchestratorRules(unittest.TestCase):
         self.assertFalse(rp.s6_accepts(P, ref, {"falls": 3, "runs": 144, "audit_failed": [], "lat40_falls": 5})[0])
 
     def test_s6_wheel_wheel_selfcol(self):
-        P = rp.load_cfg()
+        P = legacy(rp.load_cfg())
         ref = {"falls": 3, "runs": 144, "audit_failed": [], "lat40_falls": 2, "ww_events": 7}
         ok = {**ref, "ww_events": 12}                 # 7 + 2 sqrt(8) + 2 = 14.66: within noise
         bad = {**ref, "ww_events": 15}
@@ -240,7 +243,7 @@ class TestOrchestratorRules(unittest.TestCase):
 
     def test_s6_speed_progress(self):
         """P1: a step must beat the previous accepted step's flat top speed at 0 and 10 kg; missing probe rejects."""
-        P = rp.load_cfg()
+        P = legacy(rp.load_cfg())
         self.assertEqual(P["gates"]["s6_speed_progress"]["payloads"], [0, 10])
         ref = {"falls": 3, "runs": 144, "audit_failed": [], "lat40_falls": 2}
         prev = {"0": 4.20, "10": 4.10}
@@ -272,7 +275,7 @@ class TestOrchestratorRules(unittest.TestCase):
 
 class TestStageTags(unittest.TestCase):
     def test_s6_cap_step_tags_resolve(self):
-        P = rp.load_cfg()
+        P = legacy(rp.load_cfg())
         self.assertEqual(rp.base_stage("S6_5.75"), "S6")
         self.assertEqual(rp.stage_spec(P, "S6_6.0")["name"], "S6")
         self.assertEqual(rp.stage_spec(P, "S3")["name"], "S3")
@@ -291,7 +294,7 @@ class TestFreezeKeepsParams(unittest.TestCase):
             old = rp.PIPE
             rp.PIPE = d / "pipe"
             try:
-                P = rp.load_cfg()
+                P = legacy(rp.load_cfg())
                 st = {"stages": {"S1": {}}, "events": []}
                 rp.freeze(P, st, "S1", ck)
                 self.assertTrue((d / "pipe" / "S1" / "selected" / "params" / "deploy.yaml").exists())
@@ -311,7 +314,7 @@ class TestSelectionPrefersClean(unittest.TestCase):
 
 class TestExitAxes(unittest.TestCase):
     def test_s0_exit_ignores_yaw(self):
-        P = rp.load_cfg()
+        P = legacy(rp.load_cfg())
         r = {"lin_vel_x": [-1.5, 3.44], "lin_vel_y": [-1.0, 1.0], "ang_vel_z": [-1.0, 1.0]}
         self.assertFalse(rp.ranges_at_max(r, P, 3.44))                                  # all axes: yaw blocks
         spec = rp.stage_spec(P, "S0")

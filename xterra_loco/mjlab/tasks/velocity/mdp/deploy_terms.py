@@ -77,18 +77,24 @@ def contact_force_excess_value(force_mag: torch.Tensor, threshold: float) -> tor
 KNEE_ZERO_SPEED = _C.XT_ZERO_SPEED / _C.KNEE_REDUCTION   # official knee curve 2 tau(2 w): zero torque at ~12.15 rad/s
 
 
-def knee_headroom_value(dq_knee: torch.Tensor, frac: float) -> torch.Tensor:
-    """sum over knees of relu(|dq| / w0_knee - frac)^2. Speed-push plan B (2026-11-30, SPEED_PUSH_PLAN.md): at top speed
-    the rear knees run at p95 = 1.00 of their zero-torque speed while the thighs use ~30 % of theirs, and the front
-    knee's fast extension at push-off (13 rad/s) throws the front wheel back into the same-side rear wheel. Penalising
-    knee speed above `frac` of its limit asks for a thigh-driven, more compact stroke."""
-    return torch.square(torch.clamp(dq_knee.abs() / KNEE_ZERO_SPEED - frac, min=0.0)).sum(dim=-1)
+THIGH_ZERO_SPEED = _C.XT_ZERO_SPEED   # official hip / thigh curve: zero torque at ~24.3 rad/s
 
 
-def knee_headroom(env: "ManagerBasedRlEnv", frac: float = 0.8,
-                  asset_cfg: SceneEntityCfg = SceneEntityCfg("robot", joint_names=(".*_calf_joint",))) -> torch.Tensor:
+def thigh_drive_value(dq_thigh: torch.Tensor, cap: float) -> torch.Tensor:
+    """mean over thighs of min(|dq| / w0_thigh, cap). Speed-push branch I (2026-11-30, SPEED_RESEARCH.md): G and H
+    plateau at ~5.0 m/s with the rear knee at its zero-torque speed, a short fast stride (3.6-3.9 Hz, thigh amplitude
+    0.22-0.26 rad) and thighs at ~30 % of their speed; best_s2 reaches 5.87 m/s with a long thigh-led stroke (3.2 Hz,
+    0.35 rad, thigh p95 0.54). A positive, bounded incentive for thigh swing speed asks for a thigh-led stroke without
+    taking thrust away from the knee (knee penalties B / B2 removed thrust and the policy stopped stroking)."""
+    return torch.clamp(dq_thigh.abs() / THIGH_ZERO_SPEED, max=cap).mean(dim=-1)
+
+
+def thigh_drive(env: "ManagerBasedRlEnv", cap: float = 0.6, gate_v: float = WHEEL_ROLL_LIMIT, command_name: str = "twist",
+                asset_cfg: SceneEntityCfg = SceneEntityCfg("robot", joint_names=(".*_thigh_joint",))) -> torch.Tensor:
+    """Paid only while the forward command is above `gate_v` (the wheel limit: the leg-stroking regime)."""
     asset = env.scene[asset_cfg.name]
-    return knee_headroom_value(asset.data.joint_vel[:, asset_cfg.joint_ids], frac)
+    v = thigh_drive_value(asset.data.joint_vel[:, asset_cfg.joint_ids], cap)
+    return v * (env.command_manager.get_command(command_name)[:, 0] > float(gate_v)).float()
 
 
 def upward_value(gravity_z: torch.Tensor) -> torch.Tensor:
@@ -737,6 +743,52 @@ class cg_guard:
         self._prev = off.detach().clone()
         env._xt_cg_off = off
         return {"quad": quad, "rate": rate, "outside": outside}[component]
+
+
+def com_height_bound_value(h: torch.Tensor, lo: float, lo_quad: float, hi: float, hi_quad: float) -> torch.Tensor:
+    """Vertical CG bound (user 2026-11-30, stage S4Z). 0 inside [lo, hi]; linear (lo - h) / (lo - lo_quad) between
+    lo_quad and lo, reaching 1 at lo_quad; below lo_quad 1 + ((lo_quad - h) / (lo - lo_quad))^2 (continuous, then
+    quadratic). Mirrored above hi with hi_quad. Default band (configs/pipeline.yaml reward.cg_height): 0.25 / 0.20 and
+    0.48 / 0.53 m."""
+    bl, bh = lo - lo_quad, hi_quad - hi
+    low = torch.clamp(lo - h, min=0.0, max=bl) / bl + torch.square(torch.clamp(lo_quad - h, min=0.0) / bl)
+    high = torch.clamp(h - hi, min=0.0, max=bh) / bh + torch.square(torch.clamp(h - hi_quad, min=0.0) / bh)
+    return low + high
+
+
+def com_height_above_ground(env: "ManagerBasedRlEnv", sensor_name: str = "terrain_scan") -> torch.Tensor:
+    """Whole-robot COM height above the ground under the robot [N]: subtree COM z of the root body minus the mean of
+    the terrain ray-scan hits (the same ground estimate as base_height_deadband). Uniform gravity: COM = CG."""
+    a = env.scene["robot"]
+    z = a.data.data.subtree_com[:, a.indexing.root_body_id][:, 2]
+    hits = env.scene[sensor_name].data.hit_pos_w[..., 2]
+    return z - torch.nan_to_num(hits, nan=0.0).mean(dim=-1)
+
+
+def com_height_obs(env: "ManagerBasedRlEnv", sensor_name: str = "terrain_scan") -> torch.Tensor:
+    """Critic input (privileged): COM height above the ground, [N, 1]."""
+    return com_height_above_ground(env, sensor_name).unsqueeze(-1)
+
+
+class com_height_guard:
+    """Vertical CG bound (user 2026-11-30, stage S4Z), the vertical twin of cg_guard. component 'bound':
+    com_height_bound_value; 'rate': |h - h_prev| / step_dt (m/s), 0 on an episode's first step."""
+
+    def __init__(self, cfg, env: "ManagerBasedRlEnv"):
+        self._prev = None
+        self._dt = env.step_dt
+
+    def __call__(self, env, component: str, lo: float = 0.25, lo_quad: float = 0.20, hi: float = 0.48,
+                 hi_quad: float = 0.53, sensor_name: str = "terrain_scan"):
+        h = com_height_above_ground(env, sensor_name)
+        if component == "bound":
+            return com_height_bound_value(h, lo, lo_quad, hi, hi_quad)
+        prev = self._prev if self._prev is not None and self._prev.shape == h.shape else h
+        rate = (h - prev).abs() / self._dt
+        rate = torch.where(env.episode_length_buf <= 1, torch.zeros_like(rate), rate)
+        self._prev = h.detach().clone()
+        env._xt_com_h = h
+        return rate
 
 
 def speed_track_scale_value(vx_cmd: torch.Tensor, v0: float, k: float) -> torch.Tensor:
