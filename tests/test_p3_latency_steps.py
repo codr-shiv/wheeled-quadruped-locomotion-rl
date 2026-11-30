@@ -134,6 +134,23 @@ class TestP3(unittest.TestCase):
         dt.raise_to_floor(r, {}, None)
         self.assertEqual(r.lin_vel_x, (-1.5, 4.44))
 
+    def test_knee_headroom_only_when_configured(self):
+        """Plan B's knee term is in the S6 env only with a config that enables it; the run's config has none."""
+        import torch
+        from xterra_loco.mjlab.tasks.velocity.config.dhav1w import e2e_env_cfg as E
+        from xterra_loco.mjlab.tasks.velocity.mdp import deploy_terms as dt
+        self.assertAlmostEqual(dt.KNEE_ZERO_SPEED, 24.3 / 2.0, places=3)
+        self.assertAlmostEqual(float(dt.knee_headroom_value(torch.tensor([[12.15, 0.0, 6.0, -11.0]]), 0.8)), 0.04 + (11.0 / 12.15 - 0.8) ** 2, places=4)
+        old = E.CONFIG_PATH                      # read once at import (each trainer is a fresh process)
+        try:
+            E.CONFIG_PATH = REPO / "configs" / "pipeline.yaml"
+            self.assertNotIn("knee_headroom", E.e2e_env_cfg("S6").rewards)
+            E.CONFIG_PATH = REPO / "configs" / "branches" / "s6_knee_headroom.yaml"
+            r = E.e2e_env_cfg("S6").rewards["knee_headroom"]
+            self.assertEqual((r.weight, r.params["frac"]), (-50.0, 0.8))
+        finally:
+            E.CONFIG_PATH = old
+
     def test_s5_env_with_ceiling(self):
         """The S5 env reads XT_E2E_LAT_CEIL: latency fixed at [lim_lo, ceiling], no ADR curriculum."""
         from xterra_loco.mjlab.tasks.velocity.config.dhav1w import e2e_env_cfg as E
