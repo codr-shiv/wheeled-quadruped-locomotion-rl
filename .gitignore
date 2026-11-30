@@ -37,9 +37,18 @@ MUJOCO_LOG.TXT
 
 # generated terrain scenes (rebuilt by scripts/_scene_builder.py)
 xterra_loco/mjlab/assets/dhav1w/xmls/scene_**
+# ... and the ones Terrain.py writes into the vendored evaluator (per worker: scene_terrain_gamma_hl<pid>.xml)
+third_party/xterra_ultimate_test/xterra_loco/mjlab/assets/dhav1w/xmls/scene_*
 
 # NOTE: final.pt / deploy.yaml at the repo root and submission/ are intentionally NOT ignored — your final.pt, deploy.yaml,
 # agent.yaml and MODEL_CARD.md must be committed. See README section 1.
 
 # pinned evaluator snapshot (git archive of gates.terrain_ref)
 .cache/
+# 2026-11-30: archived (aborted) runs keep their logs and records, not their checkpoints (not part of the lineage)
+logs/pipeline/_aborted_*/**/model_*.pt
+# P1 top-speed probe exports are re-generated from the checkpoint (like the gate exports)
+logs/pipeline/*/topspeed*/export/
+logs/pipeline/_aborted_*/**/export/
+logs/pipeline/_aborted_*/**/selection/exp_*/
+logs/pipeline/_aborted_*/**/train.log

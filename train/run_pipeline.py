@@ -75,6 +75,11 @@ def wilson(k: int, n: int, z: float = 1.96) -> tuple[float, float]:
     return (max(0.0, c - h), min(1.0, c + h))
 
 
+def gate_screen(g: dict) -> str:
+    """Which Terrain.py screen produced a gate record (gates.screen); records before 2026-11-29 23:45 are 'pinned'."""
+    return str(g.get("screen", "pinned"))
+
+
 def gate_score(g: dict) -> tuple:
     """Lower is better: (falls, -cruise speed). Falls first (organisers: stability gate before speed)."""
     return (g.get("falls", 1e9), -g.get("cruise_v", 0.0))
@@ -270,7 +275,8 @@ def selected_ckpt(st: dict, name: str) -> Path | None:
     return Path(s["selected"]) if s.get("selected") else None
 
 
-def stage_env(P: dict, st: dict, name: str, extra_cap: float | None = None, check: bool = True) -> dict:
+def stage_env(P: dict, st: dict, name: str, extra_cap: float | None = None, check: bool = True,
+              lat_ceil: float | None = None) -> dict:
     spec = stage_spec(P, name)
     env = {k: v for k, v in os.environ.items() if k not in LEGACY_ENV}
     env.update({"OMP_NUM_THREADS": env.get("OMP_NUM_THREADS", "8"), "XT_E2E_CONFIG": str(CONFIG_PATH),
@@ -294,6 +300,8 @@ def stage_env(P: dict, st: dict, name: str, extra_cap: float | None = None, chec
         env["XT_E2E_CAP"] = str(cap)
     if k >= 4:   # ADR ranges reached by the earlier stages, frozen
         env["XT_E2E_CARRIED"] = str(PIPE / spec["warm"] / "carried_ranges.json")
+    if lat_ceil is not None:   # P3: one S5 latency step (e2e_env_cfg reads it only in S5)
+        env["XT_E2E_LAT_CEIL"] = f"{float(lat_ceil):g}"
     return env
 
 
@@ -312,8 +320,22 @@ def train_cmd(P: dict, name: str, max_iter: int, run_name: str, warm: Path | Non
 
 
 def run_dirs(run_name: str) -> list[Path]:
-    return sorted((p for p in TB_ROOT.rglob(f"*_{run_name}*") if p.is_dir() and (p / "params").exists()),
+    """Run dirs of one stage tag. Archived dirs (name contains ABORTED) never count: 2026-11-30 05:04 an archived
+    S6_4.44 dir (`..._e2e_S6_4.44_ABORTED-cap4.19`) still matched the glob and the re-run resumed from it."""
+    return sorted((p for p in TB_ROOT.rglob(f"*_{run_name}*")
+                   if p.is_dir() and (p / "params").exists() and "ABORTED" not in p.name),
                   key=lambda p: p.stat().st_mtime)
+
+
+def end_gate_points(ck: dict[int, Path], every: int, max_iter: int, step: bool) -> list[int]:
+    """Checkpoints gated at a stage's end: every multiple of `every`; for a step stage (S5 latency / S6 cap steps,
+    `iters` given) also the last checkpoint once the cap is reached. A fresh 500-iteration run saves model_499.pt, not
+    model_500.pt (INCIDENTS 9), so without this a 500-iteration step had no gate and paused the pipeline (found
+    2026-11-30 02:35 while building P3; S6 would have hit it)."""
+    pts = [n for n in sorted(ck) if n % every == 0 and n > 0]
+    if step and ck and max(ck) >= max_iter - 1 and max(ck) not in pts:
+        pts.append(max(ck))
+    return pts
 
 
 def checkpoints(dirs: list[Path]) -> dict[int, Path]:
@@ -350,32 +372,54 @@ def _run(cmd: list[str], out: Path, env: dict | None = None) -> int:
 
 
 def terrain(models: list[Path], out: Path, seeds: int, seed0: int, P: dict, law: str = "xterra2026",
-            extra_env: dict | None = None, sweep: bool = False) -> list[dict]:
+            extra_env: dict | None = None, sweep: bool = False, stage: str = "final") -> list[dict]:
     env = {**os.environ, "OMP_NUM_THREADS": "1", "XT_ACT_LAW": law, "XT_ULTIMATE_TEST": str(terrain_ref_dir(P)),
            **(extra_env or {})}
-    tool = EVAL / ("terrain_headless_sweep.py" if sweep else "terrain_headless.py")
+    tool, extra = screen_tool(P, sweep, stage)
     _run([PY, str(tool), "--models", *map(str, models), "--scen", *P["gates"]["scenarios"], "--seeds", str(seeds),
-          "--seed0", str(seed0), "--workers", str(P["gates"]["workers"]), "--out", str(out)],
+          "--seed0", str(seed0), "--workers", str(P["gates"]["workers"]), "--out", str(out), *extra],
          out.with_suffix(".log"), env)
     return json.load(open(out)) if out.exists() else []
 
 
+def screen_of(P: dict, stage: str) -> str:
+    """Screen that chooses checkpoints in `stage` ('S0'..'S6', S6 cap-step tags, or 'final'). gates.screen is one value
+    for the whole run, or a map {stage: screen, default: screen} (user 2026-11-30 00:20: if an earlier stage's winner
+    differs under the broad screen, the config records which screen chose each stage, so one command still reproduces
+    the run as it happened)."""
+    v = P["gates"].get("screen", "pinned")
+    if isinstance(v, dict):
+        b = stage if stage == "final" else base_stage(stage)
+        v = v.get(b, v.get("default", "pinned"))
+    return str(v)
+
+
+def screen_tool(P: dict, sweep: bool = False, stage: str = "final") -> tuple[Path, list[str]]:
+    """The one Terrain.py screen used by every gate, selection and the final decision (gates.screen):
+    'pinned' = train/eval/terrain_headless.py (Terrain.py as vendored: 10 kg always at the +x/+y corner, fixed
+    friction pattern); 'broad' = train/eval/terrain_broad.py (same Terrain.py, payload corner cycling through all four
+    +-x/+-y corners by seed, per-wheel friction ~ U(mu_lo, mu_hi); spec in gates.broad, deterministic per seed).
+    `sweep` = the latency variant (env XT_ACT_DELAY_MS / XT_OBS_DELAY_TICKS), available for both screens."""
+    kind = screen_of(P, stage)
+    if kind == "pinned":
+        return EVAL / ("terrain_headless_sweep.py" if sweep else "terrain_headless.py"), []
+    if kind != "broad":
+        raise SystemExit(f"gates.screen must be 'pinned' or 'broad', not {kind!r}")
+    b = P["gates"]["broad"]
+    extra = ["--base", "sweep" if sweep else "headless"]
+    for k in ("payload_kg", "corner_xy", "payload_dz", "mu_lo", "mu_hi"):
+        extra += ["--" + k.replace("_", "-"), str(float(b[k]))]
+    return EVAL / "terrain_broad.py", extra
+
+
 def terrain_ref_dir(P: dict) -> Path:
-    """The organisers' Terrain.py repo pinned at gates.terrain_ref, extracted read-only from this repo's git objects
-    (`git archive`, nothing checked out). The shared ~/interiit/xterra_ultimate_test worktree can be switched to
-    another branch at any time (2026-11-29 19:11 it was, and every gate after that found no Terrain.py)."""
-    ref = str(P["gates"].get("terrain_ref", "")).strip()
-    if not ref:
-        return Path(os.environ.get("XT_ULTIMATE_TEST", str(Path.home() / "interiit" / "xterra_ultimate_test")))
-    sha = subprocess.check_output(["git", "rev-parse", "--short=12", ref + "^{commit}"], cwd=REPO, text=True).strip()
-    d = REPO / ".cache" / "terrain_ref" / sha
+    """the team's Terrain.py (our own stress test, not an organiser script), vendored in this repository at gates.terrain_dir (an unmodified copy of commit
+    gates.terrain_ref, see third_party/xterra_ultimate_test/README.md). Nothing outside the repository is read: the
+    shared ~/interiit/xterra_ultimate_test worktree was switched to another branch at 2026-11-29 19:11 and lost
+    Terrain.py, and the later git-archive extract lived in the git-ignored .cache/."""
+    d = REPO / str(P["gates"]["terrain_dir"])
     if not (d / "scripts" / "Terrain.py").exists():
-        tmp = d.with_name(sha + ".tmp")
-        shutil.rmtree(tmp, ignore_errors=True)
-        tmp.mkdir(parents=True)
-        arc = subprocess.run(["git", "archive", sha], cwd=REPO, check=True, capture_output=True).stdout
-        subprocess.run(["tar", "-x", "-C", str(tmp)], input=arc, check=True)
-        tmp.rename(d)
+        raise SystemExit(f"vendored evaluator missing: {d}/scripts/Terrain.py (gates.terrain_dir)")
     return d
 
 
@@ -402,21 +446,31 @@ def export(ckpt: Path, out: Path, vx_max: float | None = None) -> Path:
 
 def gate(P: dict, stage: str, ckpt: Path, n: int, seeds: int) -> dict:
     G = PIPE / stage / "gates" / str(n)
+    screen = screen_of(P, stage)
+    reuse = False
     if (G / "gate.json").exists():
         g = json.load(open(G / "gate.json"))
-        if gate_valid(g):
+        if gate_valid(g) and gate_screen(g) == screen:
             return g
-        (G / "gate.json").rename(G / f"gate.invalid.{int(time.time())}.json")   # kept, re-run below
+        if gate_valid(g):   # other screen (gates.screen switched): keep it, re-run only the Terrain.py screen
+            (G / "gate.json").rename(G / f"gate.{gate_screen(g)}.json")
+            for f in ("terrain.json", "terrain.log", "lat40.json", "lat40.log", "lat20_20.json", "lat20_20.log"):
+                if (G / f).exists():
+                    (G / f).rename(G / f"{gate_screen(g)}.{f}")
+            reuse = (G / "audit" / "audit.json").exists() and (G / "speedprobe.json").exists()
+        else:
+            (G / "gate.json").rename(G / f"gate.invalid.{int(time.time())}.json")   # kept, re-run below
     pol = export(ckpt, G / "export")
     env1 = {**os.environ, "OMP_NUM_THREADS": "1"}
-    _run([PY, "scripts/deploy_audit.py", "--policy", str(pol), "--workers", "3", "--actuator-model", "xterra2026",
-          "--out", str(G / "audit")], G / "audit.log", env1)
-    _run([PY, str(EVAL / "speed_probe.py"), str(pol), "--cmds", "4.0", "5.0", "5.5", "--payloads", "0", "10",
-          "--workers", "3", "--actuator-model", "xterra2026", "--out", str(G / "speedprobe.json")], G / "probe.log", env1)
-    g = summarize_terrain(terrain([pol], G / "terrain.json", seeds, P["gates"]["select_seed0"], P))
+    if not reuse:   # audit and speed probe do not depend on the Terrain.py screen
+        _run([PY, "scripts/deploy_audit.py", "--policy", str(pol), "--workers", "3", "--actuator-model", "xterra2026",
+              "--out", str(G / "audit")], G / "audit.log", env1)
+        _run([PY, str(EVAL / "speed_probe.py"), str(pol), "--cmds", "4.0", "5.0", "5.5", "--payloads", "0", "10",
+              "--workers", "3", "--actuator-model", "xterra2026", "--out", str(G / "speedprobe.json")], G / "probe.log", env1)
+    g = summarize_terrain(terrain([pol], G / "terrain.json", seeds, P["gates"]["select_seed0"], P, stage=stage))
     if g["runs"] == 0:
         raise RuntimeError(f"gate {stage}/{n}: Terrain.py screen produced 0 runs (see {G / 'terrain.log'})")
-    g.update({"stage": stage, "iter": n, "ckpt": str(ckpt), "seeds": seeds})
+    g.update({"stage": stage, "iter": n, "ckpt": str(ckpt), "seeds": seeds, "screen": screen})
     try:
         a = json.load(open(G / "audit" / "audit.json"))
         g["audit_pass"] = sum(c["pass"] for c in a["checks"])
@@ -430,10 +484,12 @@ def gate(P: dict, stage: str, ckpt: Path, n: int, seeds: int) -> dict:
         g["audit_error"] = str(e)
     k = [s["name"] for s in P["stages"]].index(base_stage(stage))
     if k >= 5:   # latency: 40 ms total as actuator delay, and as 20 ms sensor + 20 ms actuator
-        lat = summarize_terrain(terrain([pol], G / "lat40.json", max(8, seeds // 3), P["gates"]["select_seed0"], P,
-                                        extra_env={"XT_ACT_DELAY_MS": "40"}, sweep=True))
-        lat2 = summarize_terrain(terrain([pol], G / "lat20_20.json", max(8, seeds // 3), P["gates"]["select_seed0"], P,
-                                         extra_env={"XT_ACT_DELAY_MS": "20", "XT_OBS_DELAY_TICKS": "1"}, sweep=True))
+        ls = lat_screen_seeds(P, seeds)
+        lat = summarize_terrain(terrain([pol], G / "lat40.json", ls, P["gates"]["select_seed0"], P,
+                                        extra_env={"XT_ACT_DELAY_MS": "40"}, sweep=True, stage=stage))
+        lat2 = summarize_terrain(terrain([pol], G / "lat20_20.json", ls, P["gates"]["select_seed0"], P,
+                                         extra_env={"XT_ACT_DELAY_MS": "20", "XT_OBS_DELAY_TICKS": "1"}, sweep=True,
+                                         stage=stage))
         g["lat40_falls"], g["lat40_runs"] = lat["falls"], lat["runs"]
         g["lat20_20_falls"], g["lat20_20_runs"] = lat2["falls"], lat2["runs"]
     json.dump(g, open(G / "gate.json", "w"), indent=1)
@@ -452,10 +508,40 @@ def audit_flags(g: dict) -> tuple[int, int]:
     return (sum(1 for v in r.values() if v.get("self_contact_ticks")), sum(1 for v in r.values() if v.get("fell")))
 
 
-def select(P: dict, st: dict, stage: str, gates: list[dict]) -> dict:
+def top_speed_0kg(g: dict) -> float | None:
+    """Flat speed at the highest probed command with no payload, from the gate's speedprobe.json (None if absent)."""
+    try:
+        rows = json.load(open(PIPE / g["stage"] / "gates" / str(g["iter"]) / "speedprobe.json"))
+    except Exception:  # noqa: BLE001
+        return None
+    z = [r for r in rows if float(r.get("kg", -1)) == 0.0]
+    if not z:
+        return None
+    return float(max(z, key=lambda r: float(r["v_cmd"]))["vx_mean"])
+
+
+def gave_up_speed(P: dict, stage: str, g: dict) -> bool:
+    """True if a checkpoint stopped stroking at the top command with no payload: flat 0 kg speed below
+    gates.min_top_speed_0kg (default: the wheel rolling limit, dhav1w_constants.WHEEL_ROLL_LIMIT). Only from S1 on, where the cap is above that limit.
+    Seen 2026-11-29 at S2 model_1000 (3.06 m/s, no strides) while 900 / 1100 reached 4.36 / 4.18; Terrain.py always
+    carries 10 kg, so its falls cannot see it."""
+    if [s["name"] for s in P["stages"]].index(base_stage(stage)) < 1:
+        return False
+    v = top_speed_0kg(g)
+    floor = float(P["gates"].get("min_top_speed_0kg") or wheel_roll_limit())
+    return v is not None and v < floor
+
+
+def select(P: dict, st: dict, stage: str, gates: list[dict], lat_ref: str | None = None) -> dict:
     """Top 3 gated checkpoints -> 96 seeds (200-295) -> fewest falls, then faster cruise. Checkpoints whose audit
-    shows self-contact or a fall are used only if no clean checkpoint exists (organisers' deployability gate)."""
+    shows self-contact or a fall are used only if no clean checkpoint exists (organisers' deployability gate);
+    checkpoints that gave up stroking at 0 kg (`gave_up_speed`) likewise."""
     gates = [g for g in {g["iter"]: g for g in gates}.values() if gate_valid(g)]   # one valid record per checkpoint
+    fast = [g for g in gates if not gave_up_speed(P, stage, g)]
+    if len(fast) < len(gates):
+        log(st, f"[{stage}] selection: {len(gates) - len(fast)} gate(s) excluded for 0 kg top speed below "
+                f"{P['gates'].get('min_top_speed_0kg') or wheel_roll_limit():.2f} m/s" + ("" if fast else " -- none left, using all"))
+    gates = fast or gates
     clean = [g for g in gates if audit_flags(g) == (0, 0)]
     pool = clean or gates
     if len(clean) < len(gates):
@@ -464,14 +550,61 @@ def select(P: dict, st: dict, stage: str, gates: list[dict]) -> dict:
     top = sorted(pool, key=gate_score)[:3]
     out = PIPE / stage / "selection"
     pols = [export(Path(g["ckpt"]), out / f"exp_{g['iter']}") for g in top]
-    rows = terrain(pols, out / "terrain96.json", P["gates"]["select_seeds"], P["gates"]["select_seed0"], P)
+    rows = terrain(pols, out / "terrain96.json", P["gates"]["select_seeds"], P["gates"]["select_seed0"], P, stage=stage)
     res = []
     for g, pol in zip(top, pols):
         s = summarize_terrain(rows, str(pol.resolve()))
         res.append({**g, "sel_falls": s["falls"], "sel_runs": s["runs"], "sel_ci": s["falls_ci"], "sel_cruise_v": s["cruise_v"]})
-    best = min(res, key=lambda r: (r["sel_falls"], -r["sel_cruise_v"]))
-    json.dump({"candidates": res, "winner": best}, open(out / "selection.json", "w"), indent=1)
+    lat_ref = None
+    if base_stage(stage) in (P["gates"].get("latency") or {}).get("select_stages", []):
+        res, lat_ref = latency_selection(P, st, stage, res, pols, out, ref_tag=lat_ref)
+        pool = [r for r in res if not r["lat_worse"]]
+        if len(pool) < len(res):
+            log(st, f"[{stage}] selection: {len(res) - len(pool)} candidate(s) excluded, significantly more falls at "
+                    f"{lat_ref['ms']} ms than the {lat_ref['stage']} winner" + ("" if pool else " -- none left, using all"))
+        best = min(pool or res, key=lambda r: (r["sel_falls"] + r["sel_lat_falls"], -r["sel_cruise_v"]))
+        log(st, f"[{stage}] selection (P2): " + "; ".join(
+            f"{r['iter']}: {r['sel_falls']}/{r['sel_runs']} at 0 ms + {r['sel_lat_falls']}/{r['sel_lat_runs']} at "
+            f"{lat_ref['ms']} ms" for r in res) + f"; {lat_ref['stage']} winner at {lat_ref['ms']} ms: "
+            f"{lat_ref['falls']}/{lat_ref['runs']}")
+    else:
+        best = min(res, key=lambda r: (r["sel_falls"], -r["sel_cruise_v"]))
+    json.dump({"candidates": res, "winner": best, "latency_reference": lat_ref}, open(out / "selection.json", "w"), indent=1)
     return best
+
+
+def lat_screen_seeds(P: dict, seeds: int) -> int:
+    """Seeds of a gate's latency screens (S5+). P2 (user 2026-11-30 01:30): gates.latency.screen_seeds (24 = 72 runs);
+    before P2 it was max(8, seeds // 3) = 8 (24 runs, too few to tell 15 % from 25 %)."""
+    return int((P["gates"].get("latency") or {}).get("screen_seeds") or max(8, seeds // 3))
+
+
+def latency_selection(P: dict, st: dict, stage: str, res: list[dict], pols: list[Path], out: Path,
+                      ref_tag: str | None = None) -> tuple[list[dict], dict]:
+    """P2 (user 2026-11-30 01:30): in a latency stage the selection also runs every candidate AND the previous stage's
+    winner (reference, e.g. S4 for S5) at gates.latency.select_ms total actuator delay on the same 96 seeds (288
+    runs). A candidate whose falls at that delay are significantly worse than the reference's (Wilson intervals do not
+    overlap) is excluded; the winner has the fewest falls at 0 ms + at the delay, then the faster cruise. The earlier
+    lineage's latency stage was never accepted (40 ms: 15-24 % falls in Terrain.py while training showed ~0)."""
+    L = P["gates"]["latency"]
+    ms = int(L.get("select_ms", 40))
+    names = [s_["name"] for s_ in P["stages"]]
+    prev = ref_tag or names[names.index(base_stage(stage)) - 1]
+    ref_pol = export(selected_ckpt(st, prev), out / f"exp_ref_{prev}")
+    rows = terrain(pols + [ref_pol], out / f"lat{ms}_96.json", P["gates"]["select_seeds"], P["gates"]["select_seed0"], P,
+                   extra_env={"XT_ACT_DELAY_MS": str(ms)}, sweep=True, stage=stage)
+    r0 = summarize_terrain(rows, str(ref_pol.resolve()))
+    # the reference at 0 ms on the same seeds / screen (P3 compares a latency step with it)
+    z = summarize_terrain(terrain([ref_pol], out / "ref0_96.json", P["gates"]["select_seeds"], P["gates"]["select_seed0"],
+                                  P, stage=stage), str(ref_pol.resolve()))
+    _, hi_ref = wilson(r0["falls"], r0["runs"])
+    for r, pol in zip(res, pols):
+        s_ = summarize_terrain(rows, str(pol.resolve()))
+        lo, _ = wilson(s_["falls"], s_["runs"])
+        r.update({"sel_lat_falls": s_["falls"], "sel_lat_runs": s_["runs"], "sel_lat_ms": ms,
+                  "lat_worse": bool(s_["runs"] > 0 and lo > hi_ref)})
+    return res, {"stage": prev, "ms": ms, "falls": r0["falls"], "runs": r0["runs"], "ckpt": str(selected_ckpt(st, prev)),
+                 "falls0": z["falls"], "runs0": z["runs"], "cruise0": z["cruise_v"]}
 
 
 def freeze(P: dict, st: dict, stage: str, ckpt: Path) -> None:
@@ -534,7 +667,7 @@ class Trainer:
 
 
 def run_stage(P: dict, st: dict, name: str, cap_override: float | None = None, iters: int | None = None,
-              tag: str | None = None) -> dict:
+              tag: str | None = None, lat_ceil: float | None = None, lat_ref: str | None = None) -> dict:
     spec = stage_spec(P, name)
     tag = tag or name
     s = st["stages"].setdefault(tag, {})
@@ -543,7 +676,7 @@ def run_stage(P: dict, st: dict, name: str, cap_override: float | None = None, i
     max_iter = int(iters or spec["iterations"])
     min_iter = min(int(spec["min"]), max_iter)
     run_name = f"{RUN_PREFIX}_{tag}"
-    env = stage_env(P, st, name, cap_override)
+    env = stage_env(P, st, name, cap_override, lat_ceil=lat_ceil)
     (PIPE / tag).mkdir(parents=True, exist_ok=True)
     rec = {k: v for k, v in env.items() if k.startswith(("XT_", "PYTORCH", "OMP"))} | {"seed": P["seed"]}
     json.dump(rec, open(PIPE / tag / "stage_env.json", "w"), indent=1)
@@ -561,8 +694,10 @@ def run_stage(P: dict, st: dict, name: str, cap_override: float | None = None, i
                      env, PIPE / tag / "train.log")
     else:
         tr = Trainer(train_cmd(P, name, max_iter, run_name, warm=warm), env, PIPE / tag / "train.log")
-    gates: list[dict] = [g for g in {g["iter"]: g for g in s.get("gates", [])}.values() if gate_valid(g)]
-    s["gates"] = gates   # dedupe old records; invalid ones (0 Terrain runs) are dropped and re-gated
+    scr = screen_of(P, tag)
+    gates: list[dict] = [g for g in {g["iter"]: g for g in s.get("gates", [])}.values()
+                         if gate_valid(g) and gate_screen(g) == scr]
+    s["gates"] = gates   # dedupe old records; invalid ones (0 Terrain runs) and other-screen ones are re-gated
     gate_fail: dict[int, int] = {}
     hist: list[tuple[int, bool]] = []
     flat = 0
@@ -692,8 +827,8 @@ def run_stage(P: dict, st: dict, name: str, cap_override: float | None = None, i
         if getattr(gate_thread, "_res", {}).get("g"):
             gates.append(gate_thread._res.pop("g"))   # type: ignore[attr-defined]
     ck = checkpoints(run_dirs(run_name))
-    for n in sorted(ck):   # the stage's last gated multiple
-        if n % every == 0 and n > 0 and n not in [g["iter"] for g in gates] and not end_reason.startswith("HARD"):
+    for n in end_gate_points(ck, every, max_iter, step=iters is not None):   # the stage's last gated checkpoint(s)
+        if n not in [g["iter"] for g in gates] and not end_reason.startswith("HARD"):
             gates.append(gate(P, tag, ck[n], n, P["gates"]["screen_seeds"]))
     s["gates"] = gates
     s["end_reason"] = end_reason
@@ -705,10 +840,11 @@ def run_stage(P: dict, st: dict, name: str, cap_override: float | None = None, i
     if end_reason.startswith("HARD"):
         fail_at = max(ck) if ck else 0
         gates = [g for g in gates if g["iter"] < fail_at - 500] or gates[:1]
-    win = select(P, st, tag, gates)
+    win = select(P, st, tag, gates, lat_ref=lat_ref)
     freeze(P, st, tag, Path(win["ckpt"]))
     s["status"] = "done"
-    s["winner"] = {k: win[k] for k in ("iter", "sel_falls", "sel_runs", "sel_cruise_v") if k in win}
+    s["winner"] = {k: win[k] for k in ("iter", "sel_falls", "sel_runs", "sel_cruise_v", "sel_lat_falls", "sel_lat_runs")
+                   if k in win}
     log(st, f"[{tag}] SELECTED iteration {win['iter']}: {win['sel_falls']}/{win['sel_runs']} falls on 96 seeds, "
             f"cruise {win['sel_cruise_v']:.2f} m/s; cap {s.get('cap')}")
     return s
@@ -758,9 +894,92 @@ def apply_s4_guard(P: dict, st: dict) -> None:
 # --------------------------------------------------------------------------- #
 # S6 cap steps, final decision, export.
 # --------------------------------------------------------------------------- #
-def s6_accepts(P: dict, ref: dict, new: dict) -> tuple[bool, str]:
+def s5_accepts(P: dict, prev: dict, new: dict) -> tuple[bool, str]:
+    """P3 (user 2026-11-30 02:20): a latency step is kept only if, against the last accepted step (the S4 winner for
+    the first), on the same 288 selection runs (broad screen): falls at 0 ms are not significantly worse (Wilson),
+    obstacle cruise at 0 ms drops by at most latency.steps.max_cruise_drop, and falls at select_ms (40 ms) are not higher.
+    `prev` / `new`: falls0, runs0, cruise0, lat_falls, lat_runs."""
+    lo_new, _ = wilson(new["falls0"], new["runs0"])
+    _, hi_prev = wilson(prev["falls0"], prev["runs0"])
+    if lo_new > hi_prev:
+        return False, f"falls at 0 ms significantly worse: {new['falls0']}/{new['runs0']} vs {prev['falls0']}/{prev['runs0']}"
+    drop = float(P["latency"]["steps"].get("max_cruise_drop", 0.03))
+    if new["cruise0"] < prev["cruise0"] * (1.0 - drop):
+        return False, f"cruise at 0 ms {new['cruise0']:.2f} vs {prev['cruise0']:.2f} m/s (> {drop:.0%} slower)"
+    if new["lat_falls"] > prev["lat_falls"]:
+        return False, f"more falls at {P['gates']['latency'].get('select_ms', 40)} ms: {new['lat_falls']} vs {prev['lat_falls']}"
+    return True, "ok"
+
+
+def run_s5(P: dict, st: dict) -> None:
+    """P3 (user 2026-11-30 02:20): S5 trains total loop latency in fixed steps (latency.steps.ceilings, e.g. 25 / 30 /
+    35 / 40 ms; robots draw U(lim_lo, ceiling), ~30 % kept in the nominal band), `iters` iterations each, each warm-
+    started from the last accepted step and judged by `s5_accepts`; the first rejected step ends S5 and the last
+    accepted step is S5's winner (the S4 winner if none). Reproducible from the config: no manual stop. Without
+    latency.steps, S5 is the single ADR stage (20 -> 40 ms)."""
+    L = (P.get("latency") or {}).get("steps")
+    s5 = st["stages"].setdefault("S5", {})
+    if not L:
+        res = run_stage(P, st, "S5")
+        g = PIPE / "S5" / "gates" / str(res["selected_iter"]) / "gate.json"
+        if g.exists():
+            res["winner_gate"] = json.load(open(g))
+            save_state(st)
+        return
+    if s5.get("status") == "done":
+        return
+    spec = stage_spec(P, "S5")
+    ceils, per = [float(c) for c in L["ceilings"]], int(L["iters"])
+    if per * len(ceils) > int(spec["iterations"]):
+        raise SystemExit(f"S5: {len(ceils)} steps x {per} iterations exceed the stage budget {spec['iterations']}")
+    if not s5.get("steps_logged"):
+        log(st, f"[S5] latency steps {ceils} ms, {per} iterations each, stop at the first rejected step (P3)")
+        s5["steps_logged"] = True
+        save_state(st)
+    prev_tag, prev = "S4", None
+    for c in ceils:
+        tag = f"S5_{c:g}"
+        spec["warm"] = prev_tag
+        s = run_stage(P, st, "S5", iters=per, tag=tag, lat_ceil=c, lat_ref=prev_tag)
+        sel = json.load(open(PIPE / tag / "selection" / "selection.json"))
+        w, ref = sel["winner"], sel.get("latency_reference") or {}
+        if prev is None:   # the S4 winner, measured on the same seeds inside this step's selection
+            prev = {"falls0": ref["falls0"], "runs0": ref["runs0"], "cruise0": ref["cruise0"],
+                    "lat_falls": ref["falls"], "lat_runs": ref["runs"]}
+        new = {"falls0": w["sel_falls"], "runs0": w["sel_runs"], "cruise0": w["sel_cruise_v"],
+               "lat_falls": w["sel_lat_falls"], "lat_runs": w["sel_lat_runs"]}
+        ok, why = s5_accepts(P, prev, new)
+        log(st, f"[{tag}] {'ACCEPTED' if ok else 'REJECTED'}: {why} (0 ms {new['falls0']}/{new['runs0']} cruise "
+                f"{new['cruise0']:.2f}; {P['gates']['latency'].get('select_ms', 40)} ms {new['lat_falls']}/{new['lat_runs']} | "
+                f"previous {prev['falls0']}/{prev['runs0']}, {prev['cruise0']:.2f}, {prev['lat_falls']}/{prev['lat_runs']})")
+        s["accepted"] = ok
+        save_state(st)
+        if not ok:
+            break
+        prev_tag, prev = tag, new
+    spec["warm"] = "S4"
+    acc = prev_tag
+    ceil = float(acc.split("_", 1)[1]) if acc != "S4" else float(P["latency"]["dim"]["lim_lo"])
+    (PIPE / "S5").mkdir(parents=True, exist_ok=True)
+    carried = json.load(open(PIPE / acc / "carried_ranges.json")) if (PIPE / acc / "carried_ranges.json").exists() else {}
+    carried["loop_latency_ms"] = [float(P["latency"]["dim"]["lim_lo"]), ceil]   # S6 trains at the accepted range
+    json.dump(carried, open(PIPE / "S5" / "carried_ranges.json", "w"), indent=1)
+    src = st["stages"][acc]
+    s5.update({"status": "done", "selected": src["selected"], "selected_iter": src.get("selected_iter"),
+               "cap": st["stages"]["S1"]["cap"], "accepted_tag": acc, "lat_ceil_ms": ceil})
+    g = PIPE / acc / "gates" / str(src.get("selected_iter")) / "gate.json"
+    if acc != "S4" and g.exists():
+        s5["winner_gate"] = json.load(open(g))
+    elif "winner_gate" in src:
+        s5["winner_gate"] = src["winner_gate"]
+    log(st, f"[S5] done: accepted {acc} (latency up to {ceil:g} ms), selected {src['selected']}")
+    save_state(st)
+
+
+def s6_accepts(P: dict, ref: dict, new: dict, prev_top: dict | None = None) -> tuple[bool, str]:
     """S6 step accepted only if no smoothness / clearance audit check is lost vs S5, falls not significantly worse,
-    latency at 40 ms not worse."""
+    latency at 40 ms not worse, front-rear wheel contacts not up, and (P1, when `prev_top` is given) its flat top
+    speed beats the previous accepted step's (`speed_progress`)."""
     lost = [c for c in new.get("audit_failed", []) if c not in ref.get("audit_failed", [])
             and any(k in c for k in ("smooth", "clearance", "quiet", "self"))]
     if lost:
@@ -771,15 +990,123 @@ def s6_accepts(P: dict, ref: dict, new: dict) -> tuple[bool, str]:
         return False, "falls significantly worse"
     if new.get("lat40_falls", 0) > ref.get("lat40_falls", 0):
         return False, "more falls at 40 ms latency"
+    if "ww_events" in new and "ww_events" in ref and ww_worse(ref["ww_events"], new["ww_events"]):
+        return False, f"front-rear wheel self-contacts up: {new['ww_events']} vs {ref['ww_events']} (selfcol probe)"
+    if prev_top is not None:
+        ok, why = speed_progress(P, prev_top, new.get("top_speed"))
+        if not ok:
+            return False, why
     return True, "ok"
+
+
+def speed_progress(P: dict, prev: dict, new: dict | None) -> tuple[bool, str]:
+    """P1 (user 2026-11-29 23:20): the step's flat top speed at its cap must beat the previous accepted step's by more
+    than gates.s6_speed_progress.min_gain at every probed payload. A missing probe rejects (fail-closed: without it
+    the step would be accepted on stability alone, which is what P1 rules out). Keys are payload kg as strings."""
+    sp = P["gates"].get("s6_speed_progress") or {}
+    gain = float(sp.get("min_gain", 0.0))
+    if not new or "error" in new:
+        return False, f"no top-speed probe for the step ({(new or {}).get('error', 'missing')})"
+    for kg in (str(int(k)) for k in sp.get("payloads", [0, 10])):
+        if kg not in new or kg not in prev:
+            return False, f"top-speed probe lacks {kg} kg"
+        if not new[kg] > prev[kg] + gain:
+            return False, f"no speed gain at {kg} kg: {new[kg]:.2f} vs previous step {prev[kg]:.2f} m/s (min gain {gain})"
+    return True, "ok"
+
+
+def top_speed(P: dict, ckpt: Path, cap: float, out: Path) -> dict:
+    """Flat top speed of `ckpt` exported with its forward clamp at `cap`, commanded at `cap`, per payload
+    (gates.s6_speed_progress.payloads), training law. CPU, 3 workers, run between S6 sub-stages. Cached in `out`.
+    Returns {"0": v, "10": v} or {"error": ...}."""
+    res = out / "top_speed.json"
+    if not res.exists():
+        pol = export(ckpt, out / "export", float(cap))
+        kgs = [str(k) for k in (P["gates"].get("s6_speed_progress") or {}).get("payloads", [0, 10])]
+        _run([PY, str(EVAL / "speed_probe.py"), str(pol), "--cmds", f"{float(cap):.2f}", "--payloads", *kgs,
+              "--workers", "3", "--actuator-model", "xterra2026", "--out", str(res)], out / "probe.log",
+             {**os.environ, "OMP_NUM_THREADS": "1"})
+    try:
+        rows = json.load(open(res))
+        return {str(int(float(r["kg"]))): float(r.get("vx_mean", 0.0)) for r in rows}   # fell = 0 m/s
+    except Exception as e:  # noqa: BLE001
+        return {"error": f"top-speed probe failed ({e}); see {out / 'probe.log'}"}
+
+
+def ww_worse(ref_n: int, new_n: int) -> bool:
+    """Same-side front-rear wheel self-contacts in the selfcol probe (same robot-steps, same seed): worse only if the
+    rise is beyond Poisson noise, new > ref + 2 sqrt(ref + 1) + 2 (user decision 2026-11-29 22:40: S6 raises the
+    stroke speed, and this contact grew with speed in the earlier lineage; SELFCOL_DIAGNOSIS.md)."""
+    return new_n > ref_n + 2.0 * math.sqrt(ref_n + 1.0) + 2.0
+
+
+def selfcol(P: dict, st: dict, ckpt: Path, cap: float, out: Path) -> dict:
+    """Self-collision probe (train/eval/selfcol_probe.py) of one checkpoint in the S6 environment with commands up to
+    `cap`; GPU, run only between S6 sub-stages (no trainer running). Cached in `out`."""
+    if not out.exists():
+        env = stage_env(P, st, "S6", extra_cap=cap)
+        sc = P["gates"].get("selfcol", {})
+        _run([PY, str(EVAL / "selfcol_probe.py"), "--task", stage_spec(P, "S6")["task"], "--ckpt", str(ckpt),
+              "--num-envs", str(sc.get("num_envs", 1024)), "--steps", str(sc.get("steps", 1000)),
+              "--seed", str(sc.get("seed", 7)), "--out", str(out)], out.with_suffix(".log"), env)
+    try:
+        r = json.load(open(out))
+        return next(iter(r.values()))["summary"]
+    except Exception as e:  # noqa: BLE001  fail-open: a probe failure must not stop S6; the step is judged without it
+        return {"error": f"selfcol probe failed ({e}); see {out.with_suffix('.log')}"}
+
+
+def s6_cap_steps(P: dict, cap0: float) -> list[float]:
+    """S6 forward-cap steps: from the cap S1 reached, +step each, up to max (user decision 2026-11-29: 0.25 m/s steps
+    instead of jumping 4.44 -> 5.75 -> 6.0). Every step is gated against S5; the first rejected step ends S6."""
+    c = P["command"]["s6_steps"]
+    step, top = float(c["step"]), float(c["max"])
+    out, k = [], 1
+    while round(cap0 + k * step, 2) <= top + 1e-9:
+        out.append(round(cap0 + k * step, 2))
+        k += 1
+    return out
+
+
+def s6_reference(P: dict, st: dict) -> dict | None:
+    """The gate every S6 step is judged against: the S5 winner's, with its latency screens (lat40 / lat20_20). When S5
+    kept no latency step (P3; winner = the S4 checkpoint, whose S4 gate has no latency screens), that checkpoint is gated
+    once more as an S5 gate (S5/gates/<iter>/, current screen, latency screens included). Found 2026-11-30 04:20: S5
+    had no winner_gate, so every S6 step would have been REJECTED as 'no gate to compare' and S6 would gain nothing."""
+    s5 = st["stages"].get("S5", {})
+    g = s5.get("winner_gate")
+    if (g is None or "lat40_falls" not in g) and s5.get("selected"):
+        g = gate(P, "S5", Path(s5["selected"]), int(s5["selected_iter"]), P["gates"]["screen_seeds"])
+        s5["winner_gate"] = g
+        log(st, f"[S6] reference gate of the S5 winner ({s5.get('accepted_tag', 'S5')}, iteration {s5['selected_iter']}): "
+                f"falls {g['falls']}/{g['runs']}, 40 ms {g.get('lat40_falls')}/{g.get('lat40_runs')}, "
+                f"20+20 ms {g.get('lat20_20_falls')}/{g.get('lat20_20_runs')}, cruise {g['cruise_v']:.2f}")
+        save_state(st)
+    return g
 
 
 def run_s6(P: dict, st: dict) -> None:
     spec = stage_spec(P, "S6")
-    caps = P["command"]["s6_caps"]
-    per = int(spec["iterations"]) // max(1, len(caps))
-    ref = st["stages"]["S5"]["winner_gate"] if "winner_gate" in st["stages"]["S5"] else None
+    caps = s6_cap_steps(P, float(st["stages"]["S1"]["cap"]))
+    per = int(P["command"]["s6_steps"]["iters"])
+    if per * len(caps) > int(spec["iterations"]):
+        raise SystemExit(f"S6: {len(caps)} steps x {per} iterations exceed the stage budget {spec['iterations']}")
+    log(st, f"[S6] cap steps {caps}, {per} iterations each, stop at the first rejected step")
+    ref = s6_reference(P, st)
+    if ref is not None:
+        rs = selfcol(P, st, Path(st["stages"]["S5"]["selected"]), float(st["stages"]["S1"]["cap"]),
+                     PIPE / "S6" / "selfcol_S5_winner.json")
+        if "error" not in rs:
+            ref = {**ref, "ww_events": int(rs.get("wheel_wheel_same_side", 0))}
+        log(st, f"[S6] selfcol reference (S5 winner): {rs}")
     prev = "S5"
+    prev_top = None
+    if ref is not None:   # P1: the first step must beat the S5 winner at S1's cap
+        prev_top = top_speed(P, Path(st["stages"]["S5"]["selected"]), float(st["stages"]["S1"]["cap"]),
+                             PIPE / "S6" / "topspeed_S5_winner")
+        log(st, f"[S6] top-speed reference (S5 winner at cap {float(st['stages']['S1']['cap']):.2f}): {prev_top}")
+        if "error" in prev_top:
+            prev_top = None   # no reference: P1 cannot be judged; S6 falls back to the stability checks only
     for i, cap in enumerate(caps):
         tag = f"S6_{cap}"
         st["stages"].setdefault("S6", {})
@@ -787,26 +1114,69 @@ def run_s6(P: dict, st: dict) -> None:
         s = run_stage(P, st, "S6", cap_override=float(cap), iters=per, tag=tag)
         new = json.load(open(PIPE / tag / "gates" / str(s["selected_iter"]) / "gate.json")) \
             if (PIPE / tag / "gates" / str(s["selected_iter"]) / "gate.json").exists() else None
-        ok, why = s6_accepts(P, ref or {}, new or {}) if new and ref else (False, "no gate to compare")
+        if new is not None and ref is not None:
+            ns = selfcol(P, st, Path(s["selected"]), float(cap), PIPE / tag / "selfcol.json")
+            if "error" not in ns:
+                new = {**new, "ww_events": int(ns.get("wheel_wheel_same_side", 0))}
+            log(st, f"[{tag}] selfcol: {ns}")
+            new["top_speed"] = top_speed(P, Path(s["selected"]), float(cap), PIPE / tag / "topspeed")
+            log(st, f"[{tag}] top speed at cap {cap}: {new['top_speed']} vs previous {prev_top}")
+        ok, why = s6_accepts(P, ref or {}, new or {}, prev_top) if new and ref else (False, "no gate to compare")
         log(st, f"[{tag}] {'ACCEPTED' if ok else 'REJECTED'}: {why}")
         s["accepted"] = ok
         save_state(st)
         if not ok:
             break
         st["stages"]["S6"].update({"selected": s["selected"], "cap": float(cap), "accepted_tag": tag})
+        if prev_top is not None:
+            prev_top = new["top_speed"]
         prev = tag
         st["stages"][tag] = s
     save_state(st)
 
 
+def final_variants(P: dict, caps: dict[str, float | None]) -> dict[str, tuple[str, float | None]]:
+    """Every (candidate, forward clamp) pair `final` evaluates. Each candidate is exported at its own trained cap and
+    at every lower clamp in `final.vx_clamps` and every lower cap of another candidate (S1 diagnosis 2026-11-29: the
+    falls rise with the cruise speed, not with policy quality, so the shipped clamp is chosen on fresh seeds).
+    Keys: '<stage>@<clamp>'."""
+    extra = [float(c) for c in (P.get("final") or {}).get("vx_clamps", [])]
+    out = {}
+    for k, cap in caps.items():
+        if cap is None:
+            out[f"{k}@cap"] = (k, None)
+            continue
+        others = [float(c) for j, c in caps.items() if j != k and c is not None]
+        for c in sorted({round(float(cap), 2), *(round(x, 2) for x in extra + others if x < float(cap) - 1e-6)}):
+            out[f"{k}@{c:.2f}"] = (k, c)
+    return out
+
+
+def final_pick(res: dict, variants: dict, bar_key: str = "best_s2_nogov") -> tuple[str, str]:
+    """Fastest variant (cruise55 mean speed) whose fresh-seed fall rate is <= the bar's on the same seeds; ties go to
+    fewer falls. If none meets the bar, the variant with the fewest falls (then fastest) is shipped and flagged."""
+    rate = lambda r: r["falls"] / max(1, r["runs"])  # noqa: E731
+    bar = rate(res[bar_key])
+    ok = [k for k in variants if k in res and res[k]["runs"] > 0 and rate(res[k]) <= bar + 1e-12]
+    if ok:
+        return max(ok, key=lambda k: (round(res[k]["cruise_v"], 3), -rate(res[k]))), "meets the bar"
+    pool = [k for k in variants if k in res and res[k]["runs"] > 0]
+    return min(pool, key=lambda k: (rate(res[k]), -res[k]["cruise_v"])), "BAR NOT MET: fewest falls shipped"
+
+
 def final(P: dict, st: dict) -> None:
-    """Fresh-seed decision (300-395 and 400-495) between the S5 winner and the accepted S6 step, with best_s2 (raw
-    and governed) as the bar; export the choice to ./final.pt, ./deploy.yaml and submission/."""
+    """Fresh-seed decision (300-395 and 400-495) over the S5 winner and the accepted S6 step, each at its trained cap
+    and at lower forward clamps (`final_variants`), with best_s2 (raw and governed) as the bar: the fastest variant
+    that falls no more often than best_s2 raw ships (`final_pick`). Exports to ./final.pt, ./deploy.yaml and
+    submission/."""
     cands = {"S5": Path(st["stages"]["S5"]["selected"])}
     if st["stages"].get("S6", {}).get("accepted_tag"):
         cands["S6"] = Path(st["stages"]["S6"]["selected"])
+    caps = {k: (lambda c: None if c is None else float(c))(st["stages"][k].get("cap")) for k in cands}
+    variants = final_variants(P, caps)
     out = PIPE / "final"
-    pols = {k: export(v, out / f"exp_{k}", st["stages"][k].get("cap")) for k, v in cands.items()}
+    pols = {v: export(cands[k], out / f"exp_{v.replace('@', '_')}", c) for v, (k, c) in variants.items()}
+    log(st, f"[final] variants {list(variants)} on fresh seeds {P['gates']['fresh_seed0']}")
     base = REPO / "baselines" / "best_s2"
     pols["best_s2_gov"] = base / "final.pt"
     pols["best_s2_nogov"] = base / "final_nogov.pt"
@@ -820,11 +1190,12 @@ def final(P: dict, st: dict) -> None:
     for r in res.values():
         r["ci"] = wilson(r["falls"], r["runs"])
         r["cruise_v"] = sum(r["cruise"]) / len(r["cruise"])
-    pick = "S5"
-    if "S6" in res and wilson(res["S6"]["falls"], res["S6"]["runs"])[0] <= res["S5"]["ci"][1]:
-        pick = "S6"
-    json.dump({"results": res, "pick": pick}, open(out / "decision.json", "w"), indent=1)
-    src = out / f"exp_{pick}"
+    var, why = final_pick(res, variants)
+    pick, clamp = variants[var]
+    json.dump({"results": res, "variants": variants, "pick_variant": var, "pick": pick, "clamp": clamp, "why": why},
+              open(out / "decision.json", "w"), indent=1)
+    log(st, f"[final] {var}: {why}")
+    src = out / f"exp_{var.replace('@', '_')}"
     sub = EXPORT_ROOT / "submission"
     sub.mkdir(parents=True, exist_ok=True)
     for f in ("final.pt", "deploy.yaml"):
@@ -835,10 +1206,11 @@ def final(P: dict, st: dict) -> None:
     for d in st["stages"][tag].get("run_dirs", [])[:1]:
         if (Path(d) / "params" / "agent.yaml").exists():
             shutil.copy2(Path(d) / "params" / "agent.yaml", sub / "agent.yaml")
-    st["final"] = {"pick": pick, "tag": tag, "results": res, "ckpt": str(cands[pick])}
+    st["final"] = {"pick": pick, "tag": tag, "variant": var, "clamp": clamp, "why": why, "results": res,
+                   "ckpt": str(cands[pick])}
     save_state(st)
     evaluate_final(P, st, EXPORT_ROOT / "final.pt", res)
-    log(st, f"[final] picked {pick}: {res[pick]} vs best_s2 raw {res['best_s2_nogov']} / governed {res['best_s2_gov']}; "
+    log(st, f"[final] picked {var}: {res[var]} vs best_s2 raw {res['best_s2_nogov']} / governed {res['best_s2_gov']}; "
             f"exported to ./final.pt and submission/")
 
 
@@ -854,8 +1226,10 @@ def evaluate_final(P: dict, st: dict, pol: Path, fresh: dict) -> None:
         _run([PY, "scripts/deploy_audit.py", "--policy", str(pol), "--workers", str(P["gates"].get("eval_workers", 6)),
               "--actuator-model", law,
               "--out", str(E / f"audit_{law}")], E / f"audit_{law}.log", env1)
-    cap = float(st["stages"].get("S6", {}).get("cap") or st["stages"]["S1"].get("cap") or P["command"]["speed_cap"]) \
-        if st["final"]["pick"] == "S6" else float(st["stages"]["S1"].get("cap") or P["command"]["speed_cap"])
+    cap = st["final"].get("clamp")
+    if cap is None:
+        cap = float(st["stages"].get("S6", {}).get("cap") or st["stages"]["S1"].get("cap") or P["command"]["speed_cap"]) \
+            if st["final"]["pick"] == "S6" else float(st["stages"]["S1"].get("cap") or P["command"]["speed_cap"])
     _run([PY, str(EVAL / "speed_probe.py"), str(pol), "--cmds", "3.0", "4.0", "5.0", str(cap), "--payloads", "0", "10",
           "--workers", str(P["gates"].get("eval_workers", 6)), "--actuator-model", "xterra2026",
           "--out", str(E / "speed_probe.json")], E / "speed_probe.log", env1)
@@ -884,7 +1258,8 @@ def write_reports(P: dict, st: dict, pol: Path, fresh: dict, lat: dict) -> None:
     per, npass, ntot = _audit_rows(E / "audit_xterra2026" / "audit.json")
     _, npass_dc, ntot_dc = _audit_rows(E / "audit_auto" / "audit.json")
     L = ["# Evaluation of final.pt", "", f"Policy: `{pol.name}` = stage {st['final']['tag']} "
-         f"(`{Path(st['final']['ckpt']).name}`), official leg curve with flipped braking unless stated.", ""]
+         f"(`{Path(st['final']['ckpt']).name}`), forward clamp {st['final'].get('clamp')} m/s "
+         f"({st['final'].get('why', '')}), official leg curve with flipped braking unless stated.", ""]
     L += ["## Terrain.py gamma 1, fresh seeds 300-395 and 400-495 (cruise 5.5 / stop-go / steer 4)", "",
           "| policy | falls / runs | 95 % CI | mean cruise speed (m/s) |", "|---|---|---|---|"]
     for k, r in fresh.items():
@@ -907,6 +1282,8 @@ def write_reports(P: dict, st: dict, pol: Path, fresh: dict, lat: dict) -> None:
     sub = EXPORT_ROOT / "submission"
     card = ["# Model card", "", f"- Policy: stage {st['final']['tag']} of the end-to-end pipeline "
             f"(`train/run_pipeline.py`, `configs/pipeline.yaml`), trained from iteration 0, seed {P['seed']}.",
+            f"- Forward command clamp: {st['final'].get('clamp')} m/s, the fastest clamp whose fresh-seed Terrain.py "
+            "fall rate is no worse than best_s2 raw (`logs/pipeline/final/decision.json`).",
             "- Architecture: MLP 360 -> 512 -> 256 -> 128 -> 16 (ELU), `runners/policy.py`; 50 Hz; 6 x 60 history, "
             "term-major, oldest first.",
             "- `final.pt`: TorchScript, command clamp to the trained range + lateral-acceleration envelope + actor. "
@@ -964,17 +1341,14 @@ def main() -> int:
     for s in P["stages"]:
         if s["name"] == "S6":
             run_s6(P, st)
+        elif s["name"] == "S5":
+            run_s5(P, st)
         else:
             res = run_stage(P, st, s["name"])
             if s["name"] == "S4" and not res.get("guard_checked"):
                 apply_s4_guard(P, st)
                 res["guard_checked"] = True
                 save_state(st)
-            if s["name"] == "S5":
-                g = PIPE / "S5" / "gates" / str(res["selected_iter"]) / "gate.json"
-                if g.exists():
-                    res["winner_gate"] = json.load(open(g))
-                    save_state(st)
     final(P, st)
     return 0
 

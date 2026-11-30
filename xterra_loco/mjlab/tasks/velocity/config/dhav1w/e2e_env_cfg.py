@@ -150,6 +150,18 @@ def _add_fall_penalty(cfg: ManagerBasedRlEnvCfg, P: dict, stage: str) -> None:
         cfg.rewards["fall_penalty"] = RewardTermCfg(func=dt.fall_event, weight=-pen / step_dt, params={})
 
 
+def corner_lane_for(P: dict, stage: str) -> float:
+    """Corner-payload share for a stage (S2 on). `corner_lane` is either one number for every stage from S2, or a
+    map {stage: share} read as "from this stage on" (e.g. {S2: 0.3, S3: 0.6}: S2 0.3, S3-S6 0.6), so a change at a
+    stage boundary keeps the earlier stages' value and the run stays reproducible from the config alone."""
+    v = P["corner_lane"]
+    if not isinstance(v, dict):
+        return float(v)
+    k = STAGES.index(stage)
+    keys = [s for s in v if STAGES.index(s) <= k]
+    return float(v[max(keys, key=STAGES.index)]) if keys else 0.0
+
+
 def _frozen_cap(P: dict) -> float:
     return float(os.environ.get("XT_E2E_CAP", P["command"]["speed_cap"]))
 
@@ -189,10 +201,11 @@ def e2e_env_cfg(stage: str, play: bool = False) -> ManagerBasedRlEnvCfg:
         return cfg
     _set_cap(cfg, P, cap=_frozen_cap(P), play=play)
     # ---- S2: heavy corner payload lane ----
-    if "base_inertia" in cfg.events and P["corner_lane"] > 0:
+    lane = corner_lane_for(P, stage)
+    if "base_inertia" in cfg.events and lane > 0:
         bi = cfg.events["base_inertia"]
         cfg.events["base_inertia"] = dataclasses.replace(
-            bi, func=xdr.pseudo_inertia_corner_lane, params={**bi.params, "corner_frac": float(P["corner_lane"])})
+            bi, func=xdr.pseudo_inertia_corner_lane, params={**bi.params, "corner_frac": lane})
     if k == 2:
         return cfg
     # ---- S3: motor / body / sensor DR (ADR) ----
@@ -232,7 +245,12 @@ def e2e_env_cfg(stage: str, play: bool = False) -> ManagerBasedRlEnvCfg:
         acts.append(a)
     robot.articulation = dataclasses.replace(robot.articulation, actuators=tuple(acts))
     lat = {"loop_latency_ms": _dims({"x": P["latency"]["dim"]})["x"]}
-    if k == 5:
+    ceil = os.environ.get("XT_E2E_LAT_CEIL", "")
+    if k == 5 and ceil:   # P3 (user 2026-11-30 02:20): S5 in fixed latency steps; total latency U(lim_lo, ceil) ms
+        lat = {"loop_latency_ms": {**lat["loop_latency_ms"], "fixed": True,
+                                   "init_lo": float(lat["loop_latency_ms"]["lim_lo"]), "init_hi": float(ceil)}}
+        _adr_events(cfg, P, {**carried, **lat}, play, moving=False)
+    elif k == 5:
         _adr_events(cfg, P, {**carried, **lat}, play, moving=True)
     else:   # S6: latency range frozen at what S5 reached
         lat_c = json.load(open(os.environ["XT_E2E_CARRIED"])) if os.path.isfile(os.environ.get("XT_E2E_CARRIED", "")) else {}
