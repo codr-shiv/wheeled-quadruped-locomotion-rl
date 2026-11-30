@@ -74,6 +74,23 @@ def contact_force_excess_value(force_mag: torch.Tensor, threshold: float) -> tor
     return torch.sum(torch.clamp(force_mag - threshold, min=0.0), dim=-1)
 
 
+KNEE_ZERO_SPEED = _C.XT_ZERO_SPEED / _C.KNEE_REDUCTION   # official knee curve 2 tau(2 w): zero torque at ~12.15 rad/s
+
+
+def knee_headroom_value(dq_knee: torch.Tensor, frac: float) -> torch.Tensor:
+    """sum over knees of relu(|dq| / w0_knee - frac)^2. Speed-push plan B (2026-11-30, SPEED_PUSH_PLAN.md): at top speed
+    the rear knees run at p95 = 1.00 of their zero-torque speed while the thighs use ~30 % of theirs, and the front
+    knee's fast extension at push-off (13 rad/s) throws the front wheel back into the same-side rear wheel. Penalising
+    knee speed above `frac` of its limit asks for a thigh-driven, more compact stroke."""
+    return torch.square(torch.clamp(dq_knee.abs() / KNEE_ZERO_SPEED - frac, min=0.0)).sum(dim=-1)
+
+
+def knee_headroom(env: "ManagerBasedRlEnv", frac: float = 0.8,
+                  asset_cfg: SceneEntityCfg = SceneEntityCfg("robot", joint_names=(".*_calf_joint",))) -> torch.Tensor:
+    asset = env.scene[asset_cfg.name]
+    return knee_headroom_value(asset.data.joint_vel[:, asset_cfg.joint_ids], frac)
+
+
 def upward_value(gravity_z: torch.Tensor) -> torch.Tensor:
     """(1 - g_z)^2: 4 when upright (g_z = -1). robot_lab ``upward``."""
     return torch.square(1.0 - gravity_z)
