@@ -41,6 +41,8 @@ _REPO = Path(__file__).resolve().parents[6]
 CONFIG_PATH = Path(os.environ.get("XT_E2E_CONFIG", _REPO / "configs" / "pipeline.yaml"))
 _DELAY_TERMS = ("base_ang_vel", "projected_gravity", "joint_pos", "joint_vel")
 STAGES = ("S0", "S1", "S2", "S3", "S4", "S5", "S6")
+# Stages built on top of an index stage (no index logic of their own). S4Z (user 2026-11-30): S4 + vertical CG bound.
+EXTRA_STAGES = ("S4Z",)
 
 
 def load_pipeline_cfg(path: Path | str | None = None) -> dict:
@@ -48,6 +50,25 @@ def load_pipeline_cfg(path: Path | str | None = None) -> dict:
 
     with open(path or CONFIG_PATH) as f:
         return yaml.safe_load(f)
+
+
+def _deep_merge(a: dict, b: dict) -> dict:
+    out = dict(a)
+    for k, v in b.items():
+        out[k] = _deep_merge(out[k], v) if isinstance(v, dict) and isinstance(out.get(k), dict) else v
+    return out
+
+
+def phase_overlay(P: dict) -> dict:
+    """S6 fixed-cap mode: the orchestrator sets XT_E2E_PHASE=<tag>; that phase's `overlay` (e.g. command.acs,
+    reward.thigh_drive) is merged into the config for this trainer only. Unset -> the config as written."""
+    tag = os.environ.get("XT_E2E_PHASE", "")
+    if not tag:
+        return P
+    ph = next((p for p in (P.get("s6_fixed") or {}).get("phases", []) if p["tag"] == tag), None)
+    if ph is None:
+        raise SystemExit(f"[ERROR] XT_E2E_PHASE={tag} is not a phase in s6_fixed.phases of {CONFIG_PATH}")
+    return _deep_merge(P, ph.get("overlay") or {})
 
 
 def _dims(d: dict) -> dict:
@@ -139,6 +160,7 @@ def fall_penalty_for(P: dict, stage: str) -> float:
     """Reward units per fall in ``stage``: 0 before ``reward.fall_penalty_from`` (S0 learns to stand and roll first),
     ``reward.fall_penalty`` from then on."""
     start = P["reward"].get("fall_penalty_from", STAGES[0])
+    stage = "S4" if stage == "S4Z" else stage   # S4Z is built on S4
     return float(P["reward"]["fall_penalty"]) if STAGES.index(stage) >= STAGES.index(start) else 0.0
 
 
@@ -184,9 +206,33 @@ def _adr_events(cfg: ManagerBasedRlEnvCfg, P: dict, dims: dict, play: bool, movi
         cfg.curriculum.pop("xt_adr", None)
 
 
+def _add_cg_height(cfg: ManagerBasedRlEnvCfg, P: dict) -> None:
+    """S4Z (user 2026-11-30): vertical CG bound. Rewards `com_height_bound` (0 inside [lo, hi], linear to 1 over the
+    band, quadratic beyond) and `com_height_rate` (|dh/dt|, m/s), weights from reward.cg_height; the COM height above
+    the ground is appended LAST to the critic group (privileged; the actor and the deploy contract are unchanged).
+    Zero weights keep the terms out of the reward (the critic input stays)."""
+    from mjlab.managers.observation_manager import ObservationTermCfg
+
+    g = P["reward"]["cg_height"]
+    prm = {"lo": float(g["lo"]), "lo_quad": float(g["lo_quad"]), "hi": float(g["hi"]), "hi_quad": float(g["hi_quad"]),
+           "sensor_name": "terrain_scan"}
+    if float(g["w_bound"]) != 0.0:
+        cfg.rewards["com_height_bound"] = RewardTermCfg(func=dt.com_height_guard, weight=-abs(float(g["w_bound"])),
+                                                        params={**prm, "component": "bound"})
+    if float(g["w_rate"]) != 0.0:
+        cfg.rewards["com_height_rate"] = RewardTermCfg(func=dt.com_height_guard, weight=-abs(float(g["w_rate"])),
+                                                       params={**prm, "component": "rate"})
+    cfg.observations["critic"].terms["com_height"] = ObservationTermCfg(
+        func=dt.com_height_obs, params={"sensor_name": "terrain_scan"})
+
+
 def e2e_env_cfg(stage: str, play: bool = False) -> ManagerBasedRlEnvCfg:
+    if stage == "S4Z":   # S4's environment (forces ADR carries on) + the vertical CG bound
+        cfg = e2e_env_cfg("S4", play=play)
+        _add_cg_height(cfg, phase_overlay(load_pipeline_cfg()))
+        return cfg
     assert stage in STAGES, stage
-    P = load_pipeline_cfg()
+    P = phase_overlay(load_pipeline_cfg())
     k = STAGES.index(stage)
     cfg = _base(play, P)
     _add_fall_penalty(cfg, P, stage)
@@ -269,10 +315,16 @@ def e2e_env_cfg(stage: str, play: bool = False) -> ManagerBasedRlEnvCfg:
     cfg.rewards["track_lin_vel_x_wide"] = RewardTermCfg(
         func=dt.track_lin_vel_x_wide_gated, weight=float(w["weight"]),
         params={"command_name": "twist", "std": float(w["std"]), "v0": C.WHEEL_ROLL_LIMIT})
-    kh = P["reward"].get("knee_headroom")   # speed-push plan B; absent in the run's config -> S6 unchanged
-    if kh:
-        cfg.rewards["knee_headroom"] = RewardTermCfg(func=dt.knee_headroom, weight=-abs(float(kh["weight"])),
-                                                     params={"frac": float(kh["frac"])})
+    acs = P["command"].get("acs")   # S6_G / S6_I phase overlay (branch G); absent -> S6 unchanged
+    if acs and not play:
+        tw = cfg.commands["twist"]
+        tw.acs_delta = float(acs["delta"])
+        tw.acs_floor = float(C.WHEEL_ROLL_LIMIT) if acs.get("floor") == "wheel_limit" else float(acs.get("floor", 0.0))
+    td = P["reward"].get("thigh_drive")   # S6_I phase overlay (branch I); absent -> S6 unchanged
+    if td:
+        cfg.rewards["thigh_drive"] = RewardTermCfg(
+            func=dt.thigh_drive, weight=abs(float(td["weight"])),
+            params={"cap": float(td["cap"]), "gate_v": float(C.WHEEL_ROLL_LIMIT)})
     return cfg
 
 
@@ -283,4 +335,4 @@ def e2e_stage_builder(stage: str):
     return build
 
 
-__all__ = ["e2e_env_cfg", "e2e_stage_builder", "load_pipeline_cfg", "STAGES"]
+__all__ = ["e2e_env_cfg", "e2e_stage_builder", "load_pipeline_cfg", "STAGES", "EXTRA_STAGES"]

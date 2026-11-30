@@ -159,9 +159,9 @@ register_mjlab_task(
 # Section 12 stage 3: forces in any direction at any point, wheels included (ADR), stage 2 DR kept.
 # Section 12 stage 4: speed (cap 5.5 -> 7.0, run S rule) with every earlier randomisation frozen in.
 # End-to-end pipeline (configs/pipeline.yaml, train/run_pipeline.py): official XTerra leg curve from iteration 0.
-from .e2e_env_cfg import STAGES as _E2E_STAGES, e2e_stage_builder as _e2e_builder  # noqa: E402
+from .e2e_env_cfg import EXTRA_STAGES as _E2E_EXTRA, STAGES as _E2E_STAGES, e2e_stage_builder as _e2e_builder  # noqa: E402
 
-for _st in _E2E_STAGES:
+for _st in _E2E_STAGES + _E2E_EXTRA:
     _b = _e2e_builder(_st)
     register_mjlab_task(
         task_id=f"xTerra-Mjlab-Velocity-Dhav1w-E2E-{_st}",

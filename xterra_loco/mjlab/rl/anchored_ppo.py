@@ -56,6 +56,24 @@ class AnchoredPPO(PPO):
                              f"existing checkpoint (got {self._anchor_ckpt!r})")
         self._ref = None
         self._anchor_sum, self._anchor_n = 0.0, 0
+        # Convergence v2 (docs/handover/e2e_live/STD_CONVERGENCE.md). All default OFF = the behaviour every earlier run
+        # used. XT_ANCHOR_SCALE: "ref" (default) divides the mean gap by the REFERENCE std; "current" by the actor's
+        # CURRENT std (the anchor then keeps pace with PPO's ~1/sigma^2 pull on the mean while the std is annealed;
+        # with "ref" it became ~40x weaker at std 0.25 and the mean drifted: 82/288 falls); a number = fixed scale.
+        self.anchor_scale = os.environ.get("XT_ANCHOR_SCALE", "ref").strip() or "ref"
+        if self.anchor_scale not in ("ref", "current"):
+            float(self.anchor_scale)   # fail early on a typo
+        # XT_STD_TIMING: "before" (default, as run) applies the anneal at the start of update(), after the rollout was
+        # sampled with the previous std; "after" applies it at the end of update() so the next rollout uses it.
+        self.std_timing = os.environ.get("XT_STD_TIMING", "before").strip() or "before"
+        assert self.std_timing in ("before", "after"), self.std_timing
+        # XT_ACT_PERTURB: off (default) or k > 0: the ENVIRONMENT receives actions + N(0, (k * sqrt(s0^2 - s^2))^2)
+        # per dimension, s0 = std at the anneal start, s = current std. With k = 1 the total action noise the robot
+        # feels stays at the start level while the policy's own std goes down (the old exploration noise was the
+        # robustness training). PPO's stored action / log-prob are the policy's own sample: the extra noise is a
+        # disturbance of the environment, not part of the policy.
+        self.act_perturb = float(os.environ.get("XT_ACT_PERTURB", "0") or 0)
+        self._perturb_sigma = None
         if self.anchor_beta > 0:   # before any forward pass: the actor holds no graph tensors yet, so it deep-copies
             self._build_ref()
         print(f"[INFO] AnchoredPPO: beta={self.anchor_beta} reference={self._anchor_ckpt}")
@@ -79,12 +97,90 @@ class AnchoredPPO(PPO):
             obs = batch.observations[:n]
             self._ref(obs, stochastic_output=True)
             mu_ref = self._ref.output_mean
-            sd_ref = self._ref.output_std.clamp_min(1e-3)
-        return torch.mean(torch.square((mu - mu_ref) / sd_ref))
+            if self.anchor_scale == "ref":
+                sd = self._ref.output_std.clamp_min(1e-3)
+            elif self.anchor_scale == "current":
+                sd = self.actor.output_std[:n].detach().clamp_min(1e-3)
+            else:
+                sd = torch.full_like(mu_ref, float(self.anchor_scale))
+        return torch.mean(torch.square((mu - mu_ref) / sd))
+
+    def _std_schedule_step(self) -> float | None:
+        """Convergence stage (organisers' guideline 2026-11-30: mean action std must go under 0.3). With
+        XT_STD_ANNEAL="target,iters" every std entry of the actor is set, once per iteration, to
+        start * (target / start) ** min(k / iters, 1) (geometric from its value at the first update to `target`, then
+        held) and frozen (not learned), so the PPO entropy term cannot push it back up. Entries already below
+        `target` are left as they are. Returns the mean std, or None when off."""
+        spec = os.environ.get("XT_STD_ANNEAL", "")
+        if not spec:
+            return None
+        target, iters = (float(x) for x in spec.split(","))
+        actor = getattr(self, "_raw_actor", self.actor)
+        prms = [p for name, p in actor.named_parameters() if name.endswith("std_param")]
+        if not prms:
+            raise SystemExit("[ERROR] XT_STD_ANNEAL set but the actor has no std_param (scalar std type expected)")
+        if getattr(self, "_std0", None) is None:
+            self._std0 = [p.detach().clone() for p in prms]
+            self._std_k = 0
+        f = min(self._std_k / max(1.0, iters), 1.0)
+        with torch.no_grad():
+            for p, s0 in zip(prms, self._std0):
+                val = torch.where(s0 > target, s0 * (target / s0) ** f, s0)
+                p.copy_(val)
+                p.requires_grad_(False)
+        self._std_k += 1
+        return float(torch.cat([p.detach().flatten() for p in prms]).mean())
+
+    def _std_params(self):
+        actor = getattr(self, "_raw_actor", self.actor)
+        return [p for name, p in actor.named_parameters() if name.endswith("std_param")]
+
+    def _update_perturb_sigma(self) -> None:
+        """sigma_env = k * sqrt(max(s0^2 - s^2, 0)) per action dimension (XT_ACT_PERTURB = k)."""
+        if self.act_perturb <= 0:
+            return
+        prms = self._std_params()
+        if not prms:
+            raise SystemExit("[ERROR] XT_ACT_PERTURB set but the actor has no std_param (scalar std type expected)")
+        s = torch.cat([p.detach().flatten() for p in prms])
+        if getattr(self, "_std0", None) is None:
+            self._std0 = [p.detach().clone() for p in prms]
+            self._std_k = 0
+        s0 = torch.cat([p.flatten() for p in self._std0])
+        self._perturb_sigma = self.act_perturb * torch.sqrt(torch.clamp(s0 ** 2 - s ** 2, min=0.0))
+
+    def act(self, obs):
+        a = super().act(obs)
+        if self.act_perturb > 0:
+            if self._perturb_sigma is None:
+                self._update_perturb_sigma()
+            if float(self._perturb_sigma.max()) > 0:
+                return a + torch.randn_like(a) * self._perturb_sigma
+        return a
 
     def update(self):
         self._anchor_sum, self._anchor_n = 0.0, 0
+        if self.std_timing == "after" and os.environ.get("XT_STD_ANNEAL", ""):
+            if getattr(self, "_std0", None) is None:   # freeze the std for the first update at its start value
+                self._std0 = [p.detach().clone() for p in self._std_params()]
+                self._std_k = 0
+            for p in self._std_params():
+                p.requires_grad_(False)
+            out = _anchored_update(self)
+            self._std_k = max(int(getattr(self, "_std_k", 0)), 1)   # the start value was used by rollout 0
+            std_mean = self._std_schedule_step()                     # value for the next rollout
+            self._update_perturb_sigma()
+            out["std_schedule_mean"] = std_mean
+            if self.act_perturb > 0:
+                out["act_perturb_sigma"] = float(self._perturb_sigma.mean())
+            if self._anchor_n:
+                out["anchor"] = self._anchor_sum / self._anchor_n
+            return out
+        std_mean = self._std_schedule_step()
+        self._update_perturb_sigma()
         out = _anchored_update(self)
+        if std_mean is not None:
+            out["std_schedule_mean"] = std_mean
         if self._anchor_n:
             out["anchor"] = self._anchor_sum / self._anchor_n
         return out

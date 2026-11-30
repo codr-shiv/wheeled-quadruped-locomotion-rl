@@ -159,7 +159,7 @@ def _gate_scalars(gdir: Path) -> dict[str, float]:
     return {k: v for k, v in s.items() if isinstance(v, (int, float)) and math.isfinite(v)}
 
 
-def _stage_runs() -> list[tuple[str, list[Path]]]:
+def _stage_runs() -> list[tuple[str, list[Path], int | None]]:
     try:
         st = json.load(open(PIPE / "state.json"))["stages"]
     except Exception:  # noqa: BLE001
@@ -168,8 +168,10 @@ def _stage_runs() -> list[tuple[str, list[Path]]]:
     order = [t for s in STAGES for t in st if t == s or t.startswith(s + "_")]
     for tag in order:
         dirs = [Path(d) for d in st[tag].get("run_dirs", []) if Path(d).exists()]
+        # an adopted offline run (run_pipeline.adopt) counts only up to the checkpoint the stage used
+        cut = int(st[tag]["adopted"]["upto"]) if st[tag].get("adopted") else None
         if dirs:
-            out.append((tag, dirs))
+            out.append((tag, dirs, cut))
     return out
 
 
@@ -203,11 +205,13 @@ def sync() -> int:
             break
     w = SummaryWriter(str(OUT))
     offset, n_new, tags = 0, 0, set(cur["tags"])
-    for tag, dirs in _stage_runs():
+    for tag, dirs, cut in _stage_runs():
         sk = STAGES.index(tag.split("_", 1)[0])
         merged: dict[str, dict[int, float]] = {}
         for k, d in enumerate(dirs):         # resumed runs continue the iteration count
             sc = _scalars(d)
+            if cut is not None:
+                sc = {t: [(it, v) for it, v in pts if it <= cut] for t, pts in sc.items()}
             start = min((it for pts in sc.values() for it, _ in pts), default=0)
             for t, pts in sc.items():
                 if not (sk == 0 and k == 0) and _episode_stat(t):
