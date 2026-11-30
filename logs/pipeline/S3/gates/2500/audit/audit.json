@@ -1,0 +1,4033 @@
+{
+ "policy": "~/interiit/xterra_high_speed_challenge/logs/pipeline/S3/gates/2500/export/final.pt",
+ "results": {
+  "stand_10kg": {
+   "fell": false,
+   "t_fall": null,
+   "n": 400,
+   "self_contact_ticks": 0,
+   "ground_touch_ticks": 0,
+   "min_self_clear_m": 0.041632248549942644,
+   "min_clear_pair": "trunk_collision~FL_thigh_collision1",
+   "max_tilt_rad": 0.007059014867991209,
+   "cg_off_p95_m": 0.016589831747911607,
+   "cg_off_max_m": 0.02391228531531844,
+   "cg_margin_min_m": 0.19761965999963182,
+   "cg_rate_p95_mps": 0.004932520116055715,
+   "max_nose_down_rad": 0.004082734230905771,
+   "height_mean_dev_m": 0.002436628744764413,
+   "height_std_m": 7.162640792508108e-06,
+   "orth_vel_mean": 6.913351171533577e-06,
+   "tilt_rms_rad": 0.0019806413911283016,
+   "roll_p95_rad": 0.0003264155238866806,
+   "hip_p95_rad": 0.010296867229044437,
+   "leg_dev_rms_rad": 0.005878375377506018,
+   "leg_dev_max_rad": 0.010384188033640385,
+   "joint_speed_viol": 0.0,
+   "torque_viol": 0.0,
+   "target_rate_viol": 0.0,
+   "joint_acc_viol": 0.0,
+   "wheel_force_viol": 0.0,
+   "wheel_lift_frac": 0.0,
+   "wheel_force_p99_x_weight": 0.2570328053030204,
+   "front_wheel_ahead_of_com_min_m": 0.252079317061977,
+   "front_wheel_behind_hip_max_m": -0.007437200994223486,
+   "vx_mean": 0.0009785774163901806,
+   "vy_mean": 7.286420782293135e-07,
+   "wz_mean": 1.2158360732428264e-05,
+   "track_err_rel": {},
+   "idle_axis_abs": {
+    "vx": 0.0009785774163901806,
+    "vy": 7.286420782293135e-07,
+    "wz": 1.2158360732428264e-05
+   },
+   "power_w": 0.042280297726392746,
+   "leg_power_w": 0.001464755623601377,
+   "cot_mech": null,
+   "cmd_window": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "drift_speed_mps": 0.0009786385655446836,
+   "yaw_drift_rps": 1.2153379023970736e-05,
+   "wall_s": 3.4,
+   "mass_kg": 32.91
+  },
+  "stand_push_corner10kg": {
+   "fell": false,
+   "t_fall": null,
+   "n": 450,
+   "self_contact_ticks": 0,
+   "ground_touch_ticks": 0,
+   "min_self_clear_m": 0.03518108218443037,
+   "min_clear_pair": "trunk_collision~FR_thigh_collision1",
+   "max_tilt_rad": 0.11031996458768845,
+   "cg_off_p95_m": 0.05181670075283343,
+   "cg_off_max_m": 0.07627465257156464,
+   "cg_margin_min_m": 0.1285622972282339,
+   "cg_rate_p95_mps": 0.08805732135019358,
+   "max_nose_down_rad": 0.03131731599569321,
+   "height_mean_dev_m": 0.0012100546201763152,
+   "height_std_m": 0.001158580048987826,
+   "orth_vel_mean": 0.02875216118991375,
+   "tilt_rms_rad": 0.024912115186452866,
+   "roll_p95_rad": 0.04637051373720169,
+   "hip_p95_rad": 0.050780944526195526,
+   "leg_dev_rms_rad": 0.026710646227002144,
+   "leg_dev_max_rad": 0.18462789058685303,
+   "joint_speed_viol": 0.0,
+   "torque_viol": 0.0,
+   "target_rate_viol": 0.0,
+   "joint_acc_viol": 0.0,
+   "wheel_force_viol": 0.0,
+   "wheel_lift_frac": 0.040100250626566414,
+   "wheel_force_p99_x_weight": 0.5547143657358857,
+   "front_wheel_ahead_of_com_min_m": 0.2122653136833986,
+   "front_wheel_behind_hip_max_m": 0.011423697184041182,
+   "vx_mean": 0.02527041919529438,
+   "vy_mean": 0.0008469252497889102,
+   "wz_mean": 0.002240220783278346,
+   "track_err_rel": {},
+   "idle_axis_abs": {
+    "vx": 0.02527041919529438,
+    "vy": 0.0008469252497889102,
+    "wz": 0.002240220783278346
+   },
+   "power_w": 2.7554304599761963,
+   "leg_power_w": 1.4455208778381348,
+   "cot_mech": null,
+   "cmd_window": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "push_settle_s": [
+    0.2000000000002693,
+    0.01999999999932811
+   ],
+   "push_max_tilt_rad": 0.11031996458768845,
+   "wall_s": 4.6,
+   "mass_kg": 32.91
+  },
+  "onset_step_2mps": {
+   "fell": false,
+   "t_fall": null,
+   "n": 450,
+   "self_contact_ticks": 0,
+   "ground_touch_ticks": 0,
+   "min_self_clear_m": 0.03596316667857186,
+   "min_clear_pair": "trunk_collision~FL_thigh_collision1",
+   "max_tilt_rad": 0.05956510826945305,
+   "cg_off_p95_m": 0.029191261502753443,
+   "cg_off_max_m": 0.030570273106843245,
+   "cg_margin_min_m": 0.18408398518306196,
+   "cg_rate_p95_mps": 0.10437847054865065,
+   "max_nose_down_rad": 0.04079734534025192,
+   "height_mean_dev_m": 0.03397773169096291,
+   "height_std_m": 0.00021603456260427416,
+   "orth_vel_mean": 0.004510100465267897,
+   "tilt_rms_rad": 0.010701349005103111,
+   "roll_p95_rad": 0.012725716456770897,
+   "hip_p95_rad": 0.10374043881893158,
+   "leg_dev_rms_rad": 0.11633609980344772,
+   "leg_dev_max_rad": 0.2273164987564087,
+   "joint_speed_viol": 0.0,
+   "torque_viol": 0.0,
+   "target_rate_viol": 0.0,
+   "joint_acc_viol": 0.0,
+   "wheel_force_viol": 0.0,
+   "wheel_lift_frac": 0.0,
+   "wheel_force_p99_x_weight": 0.4078268443749825,
+   "front_wheel_ahead_of_com_min_m": 0.28958336778761523,
+   "front_wheel_behind_hip_max_m": -0.05221599851607936,
+   "vx_mean": 2.1340062618255615,
+   "vy_mean": -0.00796060636639595,
+   "wz_mean": 0.025146080181002617,
+   "track_err_rel": {
+    "vx": 0.06700313091278076
+   },
+   "idle_axis_abs": {
+    "vy": 0.00796060636639595,
+    "wz": 0.025146080181002617
+   },
+   "power_w": 206.5203094482422,
+   "leg_power_w": 1.1906044483184814,
+   "cot_mech": 0.2997206449508667,
+   "cmd_window": [
+    2.0,
+    0.0,
+    0.0
+   ],
+   "accel_max_nose_down_rad": 0.05955737456679344,
+   "accel_max_tilt_rad": 0.05956510826945305,
+   "accel_wheel_lift_frac": 0.0,
+   "brake_max_nose_down_rad": 0.04079734534025192,
+   "brake_max_tilt_rad": 0.04262936860322952,
+   "brake_wheel_lift_frac": 0.0,
+   "wall_s": 4.4,
+   "mass_kg": 32.91
+  },
+  "fwd_1mps": {
+   "fell": false,
+   "t_fall": null,
+   "n": 400,
+   "self_contact_ticks": 0,
+   "ground_touch_ticks": 0,
+   "min_self_clear_m": 0.041639613909598645,
+   "min_clear_pair": "trunk_collision~FL_thigh_collision1",
+   "max_tilt_rad": 0.01214837096631527,
+   "cg_off_p95_m": 0.016589831747911607,
+   "cg_off_max_m": 0.02391228531531844,
+   "cg_margin_min_m": 0.19761965999963182,
+   "cg_rate_p95_mps": 0.04500200479626024,
+   "max_nose_down_rad": 0.004082734230905771,
+   "height_mean_dev_m": 0.021547786493946786,
+   "height_std_m": 3.6576511455695263e-05,
+   "orth_vel_mean": 0.0013626738218590617,
+   "tilt_rms_rad": 0.0015712494496256113,
+   "roll_p95_rad": 0.0016377082793042064,
+   "hip_p95_rad": 0.0595187172293663,
+   "leg_dev_rms_rad": 0.06661286950111389,
+   "leg_dev_max_rad": 0.11110162734985352,
+   "joint_speed_viol": 0.0,
+   "torque_viol": 0.0,
+   "target_rate_viol": 0.0,
+   "joint_acc_viol": 0.0,
+   "wheel_force_viol": 0.0,
+   "wheel_lift_frac": 0.0,
+   "wheel_force_p99_x_weight": 0.30637705979780666,
+   "front_wheel_ahead_of_com_min_m": 0.26884838270333594,
+   "front_wheel_behind_hip_max_m": -0.025426495342050465,
+   "vx_mean": 1.0301851034164429,
+   "vy_mean": -0.00014864908007439226,
+   "wz_mean": 0.0004847827076446265,
+   "track_err_rel": {
+    "vx": 0.03018510341644287
+   },
+   "idle_axis_abs": {
+    "vy": 0.00014864908007439226,
+    "wz": 0.0004847827076446265
+   },
+   "power_w": 72.78926086425781,
+   "leg_power_w": 0.668476402759552,
+   "cot_mech": 0.2188289314508438,
+   "cmd_window": [
+    1.0,
+    0.0,
+    0.0
+   ],
+   "wall_s": 3.9,
+   "mass_kg": 32.91
+  },
+  "fwd_2mps": {
+   "fell": false,
+   "t_fall": null,
+   "n": 400,
+   "self_contact_ticks": 0,
+   "ground_touch_ticks": 0,
+   "min_self_clear_m": 0.041632281536388184,
+   "min_clear_pair": "trunk_collision~FR_thigh_collision1",
+   "max_tilt_rad": 0.027965405955910683,
+   "cg_off_p95_m": 0.029311832984843026,
+   "cg_off_max_m": 0.03411467369856598,
+   "cg_margin_min_m": 0.19761965999963182,
+   "cg_rate_p95_mps": 0.10618787660898403,
+   "max_nose_down_rad": 0.004082734230905771,
+   "height_mean_dev_m": 0.034148770650765714,
+   "height_std_m": 5.1408943164785394e-05,
+   "orth_vel_mean": 0.00448407419025898,
+   "tilt_rms_rad": 0.014937734231352806,
+   "roll_p95_rad": 0.018566919490695,
+   "hip_p95_rad": 0.11153215169906616,
+   "leg_dev_rms_rad": 0.11682912707328796,
+   "leg_dev_max_rad": 0.24527645111083984,
+   "joint_speed_viol": 0.0,
+   "torque_viol": 0.0,
+   "target_rate_viol": 0.0,
+   "joint_acc_viol": 0.0,
+   "wheel_force_viol": 0.0,
+   "wheel_lift_frac": 0.0,
+   "wheel_force_p99_x_weight": 0.4117028767240166,
+   "front_wheel_ahead_of_com_min_m": 0.28919089352082683,
+   "front_wheel_behind_hip_max_m": -0.05172760192112952,
+   "vx_mean": 2.1334617137908936,
+   "vy_mean": -0.010789548978209496,
+   "wz_mean": 0.03784815967082977,
+   "track_err_rel": {
+    "vx": 0.06673085689544678
+   },
+   "idle_axis_abs": {
+    "vy": 0.010789548978209496,
+    "wz": 0.03784815967082977
+   },
+   "power_w": 206.60914611816406,
+   "leg_power_w": 1.2377055883407593,
+   "cot_mech": 0.2999242842197418,
+   "cmd_window": [
+    2.0,
+    0.0,
+    0.0
+   ],
+   "wall_s": 7.2,
+   "mass_kg": 32.91
+  },
+  "fwd_3mps": {
+   "fell": false,
+   "t_fall": null,
+   "n": 400,
+   "self_contact_ticks": 0,
+   "ground_touch_ticks": 0,
+   "min_self_clear_m": 0.03930023782613007,
+   "min_clear_pair": "trunk_collision~FR_thigh_collision2",
+   "max_tilt_rad": 0.0586651973426342,
+   "cg_off_p95_m": 0.06410669025260557,
+   "cg_off_max_m": 0.06456912555502677,
+   "cg_margin_min_m": 0.16211242004556706,
+   "cg_rate_p95_mps": 0.14925917034589095,
+   "max_nose_down_rad": 0.004082734230905771,
+   "height_mean_dev_m": 0.03013838811894709,
+   "height_std_m": 0.004177740922953336,
+   "orth_vel_mean": 0.051643017679452896,
+   "tilt_rms_rad": 0.047576285898685455,
+   "roll_p95_rad": 0.011770102195441723,
+   "hip_p95_rad": 0.12500795722007751,
+   "leg_dev_rms_rad": 0.13694103062152863,
+   "leg_dev_max_rad": 0.31921327114105225,
+   "joint_speed_viol": 0.0,
+   "torque_viol": 0.0,
+   "target_rate_viol": 0.0,
+   "joint_acc_viol": 0.0,
+   "wheel_force_viol": 0.0,
+   "wheel_lift_frac": 0.0,
+   "wheel_force_p99_x_weight": 0.504365744039428,
+   "front_wheel_ahead_of_com_min_m": 0.2545240057411824,
+   "front_wheel_behind_hip_max_m": -0.016477644511644046,
+   "vx_mean": 2.978090286254883,
+   "vy_mean": 0.009069506078958511,
+   "wz_mean": -0.02030349336564541,
+   "track_err_rel": {
+    "vx": 0.0073032379150390625
+   },
+   "idle_axis_abs": {
+    "vy": 0.009069506078958511,
+    "wz": 0.02030349336564541
+   },
+   "power_w": 341.4882507324219,
+   "leg_power_w": 1.428585171699524,
+   "cot_mech": 0.3551293611526489,
+   "cmd_window": [
+    3.0,
+    0.0,
+    0.0
+   ],
+   "wall_s": 5.9,
+   "mass_kg": 32.91
+  },
+  "fwd_4mps": {
+   "fell": false,
+   "t_fall": null,
+   "n": 400,
+   "self_contact_ticks": 0,
+   "ground_touch_ticks": 0,
+   "min_self_clear_m": 0.036400316003930386,
+   "min_clear_pair": "trunk_collision~FL_thigh_collision1",
+   "max_tilt_rad": 0.048370447009801865,
+   "cg_off_p95_m": 0.0371659953455796,
+   "cg_off_max_m": 0.061745684491140665,
+   "cg_margin_min_m": 0.16363799883880284,
+   "cg_rate_p95_mps": 0.3052045355355549,
+   "max_nose_down_rad": 0.017166130244731903,
+   "height_mean_dev_m": 0.02716043937196394,
+   "height_std_m": 0.001185458865193518,
+   "orth_vel_mean": 0.089449442923069,
+   "tilt_rms_rad": 0.018774760887026787,
+   "roll_p95_rad": 0.011887727305293083,
+   "hip_p95_rad": 0.07573989033699036,
+   "leg_dev_rms_rad": 0.163589209318161,
+   "leg_dev_max_rad": 0.41088032722473145,
+   "joint_speed_viol": 0.0,
+   "torque_viol": 0.0,
+   "target_rate_viol": 0.855,
+   "joint_acc_viol": 0.175,
+   "wheel_force_viol": 0.11,
+   "wheel_lift_frac": 0.92,
+   "wheel_force_p99_x_weight": 1.1121677550398243,
+   "front_wheel_ahead_of_com_min_m": 0.1589418592686098,
+   "front_wheel_behind_hip_max_m": 0.08723492061423849,
+   "vx_mean": 4.101370811462402,
+   "vy_mean": -0.000299086794257164,
+   "wz_mean": 0.0015325695276260376,
+   "track_err_rel": {
+    "vx": 0.025342702865600586
+   },
+   "idle_axis_abs": {
+    "vy": 0.000299086794257164,
+    "wz": 0.0015325695276260376
+   },
+   "power_w": 451.5853271484375,
+   "leg_power_w": 117.79170989990234,
+   "cot_mech": 0.3410012423992157,
+   "cmd_window": [
+    4.0,
+    0.0,
+    0.0
+   ],
+   "wall_s": 2.9,
+   "mass_kg": 32.91
+  },
+  "fwd_5mps": {
+   "fell": false,
+   "t_fall": null,
+   "n": 400,
+   "self_contact_ticks": 0,
+   "ground_touch_ticks": 0,
+   "min_self_clear_m": 0.03563876720468988,
+   "min_clear_pair": "trunk_collision~FL_thigh_collision2",
+   "max_tilt_rad": 0.052690714597702026,
+   "cg_off_p95_m": 0.032914084181365814,
+   "cg_off_max_m": 0.04207677944821875,
+   "cg_margin_min_m": 0.17108033626570746,
+   "cg_rate_p95_mps": 0.30580835601014444,
+   "max_nose_down_rad": 0.009115967899560928,
+   "height_mean_dev_m": 0.029135833729123928,
+   "height_std_m": 0.0015379794046201634,
+   "orth_vel_mean": 0.08996235579252243,
+   "tilt_rms_rad": 0.015041262842714787,
+   "roll_p95_rad": 0.012740233913064003,
+   "hip_p95_rad": 0.08986254036426544,
+   "leg_dev_rms_rad": 0.18451745808124542,
+   "leg_dev_max_rad": 0.48599445819854736,
+   "joint_speed_viol": 0.115,
+   "torque_viol": 0.0,
+   "target_rate_viol": 0.89,
+   "joint_acc_viol": 0.18,
+   "wheel_force_viol": 0.225,
+   "wheel_lift_frac": 0.975,
+   "wheel_force_p99_x_weight": 1.2004787702910384,
+   "front_wheel_ahead_of_com_min_m": 0.14908710089841293,
+   "front_wheel_behind_hip_max_m": 0.09796053400665261,
+   "vx_mean": 4.295746326446533,
+   "vy_mean": -0.0025195509660989046,
+   "wz_mean": 0.0041382405906915665,
+   "track_err_rel": {
+    "vx": 0.14085073471069337
+   },
+   "idle_axis_abs": {
+    "vy": 0.0025195509660989046,
+    "wz": 0.0041382405906915665
+   },
+   "power_w": 494.4754333496094,
+   "leg_power_w": 158.72872924804688,
+   "cot_mech": 0.3564937710762024,
+   "cmd_window": [
+    5.0,
+    0.0,
+    0.0
+   ],
+   "wall_s": 2.9,
+   "mass_kg": 32.91
+  },
+  "top_speed_0kg": {
+   "fell": false,
+   "t_fall": null,
+   "n": 600,
+   "self_contact_ticks": 0,
+   "ground_touch_ticks": 0,
+   "min_self_clear_m": 0.034606201534692696,
+   "min_clear_pair": "trunk_collision~FR_thigh_collision1",
+   "max_tilt_rad": 0.030925283208489418,
+   "cg_off_p95_m": 0.014028561536611974,
+   "cg_off_max_m": 0.049093948251099064,
+   "cg_margin_min_m": 0.1568667722885738,
+   "cg_rate_p95_mps": 0.20128353917909275,
+   "max_nose_down_rad": 0.011031830683350563,
+   "height_mean_dev_m": 0.005690224794879906,
+   "height_std_m": 0.0024610056624109803,
+   "orth_vel_mean": 0.13014334440231323,
+   "tilt_rms_rad": 0.007126110140234232,
+   "roll_p95_rad": 0.010823057033121586,
+   "hip_p95_rad": 0.1246248185634613,
+   "leg_dev_rms_rad": 0.11847029626369476,
+   "leg_dev_max_rad": 0.3390319347381592,
+   "joint_speed_viol": 0.01,
+   "torque_viol": 0.0,
+   "target_rate_viol": 0.985,
+   "joint_acc_viol": 0.335,
+   "wheel_force_viol": 0.615,
+   "wheel_lift_frac": 1.0,
+   "wheel_force_p99_x_weight": 1.7085087610292942,
+   "front_wheel_ahead_of_com_min_m": 0.1617652344147799,
+   "front_wheel_behind_hip_max_m": 0.09224332293513582,
+   "vx_mean": 4.278830528259277,
+   "vy_mean": -0.003498359816148877,
+   "wz_mean": 0.005097176879644394,
+   "track_err_rel": {
+    "vx": 0.46514618396759033
+   },
+   "idle_axis_abs": {
+    "vy": 0.003498359816148877,
+    "wz": 0.005097176879644394
+   },
+   "power_w": 430.5610046386719,
+   "leg_power_w": 118.15140533447266,
+   "cot_mech": 0.44764429330825806,
+   "cmd_window": [
+    8.0,
+    0.0,
+    0.0
+   ],
+   "top_speed_mps": 4.300585718154908,
+   "wall_s": 6.0,
+   "mass_kg": 22.91
+  },
+  "top_speed_10kg": {
+   "fell": false,
+   "t_fall": null,
+   "n": 600,
+   "self_contact_ticks": 0,
+   "ground_touch_ticks": 0,
+   "min_self_clear_m": 0.036400316003930386,
+   "min_clear_pair": "trunk_collision~FL_thigh_collision1",
+   "max_tilt_rad": 0.048370447009801865,
+   "cg_off_p95_m": 0.028313323898491942,
+   "cg_off_max_m": 0.06255159367198862,
+   "cg_margin_min_m": 0.16289675936603903,
+   "cg_rate_p95_mps": 0.29688513294348345,
+   "max_nose_down_rad": 0.018165506422519684,
+   "height_mean_dev_m": 0.0283149741498695,
+   "height_std_m": 0.001483598899808435,
+   "orth_vel_mean": 0.08858861774206161,
+   "tilt_rms_rad": 0.015728499740362167,
+   "roll_p95_rad": 0.010491014458239079,
+   "hip_p95_rad": 0.0901726484298706,
+   "leg_dev_rms_rad": 0.18374377489089966,
+   "leg_dev_max_rad": 0.490787148475647,
+   "joint_speed_viol": 0.0325,
+   "torque_viol": 0.0,
+   "target_rate_viol": 0.92,
+   "joint_acc_viol": 0.2975,
+   "wheel_force_viol": 0.1575,
+   "wheel_lift_frac": 0.9525,
+   "wheel_force_p99_x_weight": 1.2032605523979756,
+   "front_wheel_ahead_of_com_min_m": 0.1502034372998097,
+   "front_wheel_behind_hip_max_m": 0.09693371705892695,
+   "vx_mean": 4.312642574310303,
+   "vy_mean": -0.0002431149041512981,
+   "wz_mean": 0.0016027843812480569,
+   "track_err_rel": {
+    "vx": 0.46091967821121216
+   },
+   "idle_axis_abs": {
+    "vy": 0.0002431149041512981,
+    "wz": 0.0016027843812480569
+   },
+   "power_w": 494.978759765625,
+   "leg_power_w": 159.79881286621094,
+   "cot_mech": 0.35545939207077026,
+   "cmd_window": [
+    8.0,
+    0.0,
+    0.0
+   ],
+   "top_speed_mps": 4.320764503479004,
+   "wall_s": 7.9,
+   "mass_kg": 32.91
+  },
+  "lat_+0.5mps": {
+   "fell": false,
+   "t_fall": null,
+   "n": 350,
+   "self_contact_ticks": 0,
+   "ground_touch_ticks": 0,
+   "min_self_clear_m": 0.03440468689616226,
+   "min_clear_pair": "trunk_collision~FL_thigh_collision2",
+   "max_tilt_rad": 0.05172671377658844,
+   "cg_off_p95_m": 0.031221387520790445,
+   "cg_off_max_m": 0.04295011018102957,
+   "cg_margin_min_m": 0.16137212617197147,
+   "cg_rate_p95_mps": 0.18365862183335463,
+   "max_nose_down_rad": 0.04265488684177399,
+   "height_mean_dev_m": 0.01534376113889302,
+   "height_std_m": 0.001324521527014896,
+   "orth_vel_mean": 0.0929732546210289,
+   "tilt_rms_rad": 0.017109675332903862,
+   "roll_p95_rad": 0.013445038348436356,
+   "hip_p95_rad": 0.1483675241470337,
+   "leg_dev_rms_rad": 0.08058140426874161,
+   "leg_dev_max_rad": 0.2004227638244629,
+   "joint_speed_viol": 0.0,
+   "torque_viol": 0.0,
+   "target_rate_viol": 0.7,
+   "joint_acc_viol": 0.025,
+   "wheel_force_viol": 0.0,
+   "wheel_lift_frac": 0.74,
+   "wheel_force_p99_x_weight": 0.9005044214423775,
+   "front_wheel_ahead_of_com_min_m": 0.22184893624906601,
+   "front_wheel_behind_hip_max_m": 0.023691739280236074,
+   "vx_mean": 0.007017267867922783,
+   "vy_mean": 0.336953729391098,
+   "wz_mean": 0.001878929790109396,
+   "track_err_rel": {
+    "vy": 0.32609254121780396
+   },
+   "idle_axis_abs": {
+    "vx": 0.007017267867922783,
+    "wz": 0.001878929790109396
+   },
+   "power_w": 59.49991226196289,
+   "leg_power_w": 53.8525390625,
+   "cot_mech": 0.5461363792419434,
+   "cmd_window": [
+    0.0,
+    0.5,
+    0.0
+   ],
+   "wall_s": 3.0,
+   "mass_kg": 32.91
+  },
+  "lat_-0.5mps": {
+   "fell": false,
+   "t_fall": null,
+   "n": 350,
+   "self_contact_ticks": 0,
+   "ground_touch_ticks": 0,
+   "min_self_clear_m": 0.0350652371157811,
+   "min_clear_pair": "trunk_collision~FR_thigh_collision2",
+   "max_tilt_rad": 0.0540107786655426,
+   "cg_off_p95_m": 0.03176444516889043,
+   "cg_off_max_m": 0.04351271858909305,
+   "cg_margin_min_m": 0.16254073676442374,
+   "cg_rate_p95_mps": 0.18982605925617982,
+   "max_nose_down_rad": 0.04198687896132469,
+   "height_mean_dev_m": 0.015108103516150329,
+   "height_std_m": 0.0012709129950347253,
+   "orth_vel_mean": 0.09366041421890259,
+   "tilt_rms_rad": 0.0193430557847023,
+   "roll_p95_rad": 0.017004763707518578,
+   "hip_p95_rad": 0.14483730494976044,
+   "leg_dev_rms_rad": 0.07983776181936264,
+   "leg_dev_max_rad": 0.20261096954345703,
+   "joint_speed_viol": 0.0,
+   "torque_viol": 0.0,
+   "target_rate_viol": 0.695,
+   "joint_acc_viol": 0.035,
+   "wheel_force_viol": 0.0,
+   "wheel_lift_frac": 0.735,
+   "wheel_force_p99_x_weight": 0.8883875906204198,
+   "front_wheel_ahead_of_com_min_m": 0.22163050512293073,
+   "front_wheel_behind_hip_max_m": 0.023949623504333745,
+   "vx_mean": 0.00448206439614296,
+   "vy_mean": -0.3384491801261902,
+   "wz_mean": 0.001798195531591773,
+   "track_err_rel": {
+    "vy": 0.32310163974761963
+   },
+   "idle_axis_abs": {
+    "vx": 0.00448206439614296,
+    "wz": 0.001798195531591773
+   },
+   "power_w": 59.813720703125,
+   "leg_power_w": 53.822532653808594,
+   "cot_mech": 0.5467776656150818,
+   "cmd_window": [
+    0.0,
+    -0.5,
+    0.0
+   ],
+   "wall_s": 3.5,
+   "mass_kg": 32.91
+  },
+  "lat_+1mps": {
+   "fell": false,
+   "t_fall": null,
+   "n": 350,
+   "self_contact_ticks": 0,
+   "ground_touch_ticks": 0,
+   "min_self_clear_m": 0.03517741971538211,
+   "min_clear_pair": "trunk_collision~FL_thigh_collision2",
+   "max_tilt_rad": 0.044583261013031006,
+   "cg_off_p95_m": 0.02703608152444046,
+   "cg_off_max_m": 0.03639042626127939,
+   "cg_margin_min_m": 0.1844276680556488,
+   "cg_rate_p95_mps": 0.17980412202228355,
+   "max_nose_down_rad": 0.04274366423487663,
+   "height_mean_dev_m": 0.00909038353270708,
+   "height_std_m": 0.0017470001235282795,
+   "orth_vel_mean": 0.10955502837896347,
+   "tilt_rms_rad": 0.023609505966305733,
+   "roll_p95_rad": 0.02893327921628952,
+   "hip_p95_rad": 0.1869111955165863,
+   "leg_dev_rms_rad": 0.09841059893369675,
+   "leg_dev_max_rad": 0.21896803379058838,
+   "joint_speed_viol": 0.06,
+   "torque_viol": 0.01,
+   "target_rate_viol": 0.66,
+   "joint_acc_viol": 0.145,
+   "wheel_force_viol": 0.07,
+   "wheel_lift_frac": 0.945,
+   "wheel_force_p99_x_weight": 1.2862566341537138,
+   "front_wheel_ahead_of_com_min_m": 0.22039127157367036,
+   "front_wheel_behind_hip_max_m": 0.025506981692735048,
+   "vx_mean": 0.04904249310493469,
+   "vy_mean": 0.765998363494873,
+   "wz_mean": -0.01014620065689087,
+   "track_err_rel": {
+    "vy": 0.23400163650512695
+   },
+   "idle_axis_abs": {
+    "vx": 0.04904249310493469,
+    "wz": 0.01014620065689087
+   },
+   "power_w": 119.8840103149414,
+   "leg_power_w": 106.93224334716797,
+   "cot_mech": 0.4835522174835205,
+   "cmd_window": [
+    0.0,
+    1.0,
+    0.0
+   ],
+   "wall_s": 3.4,
+   "mass_kg": 32.91
+  },
+  "yaw_+1_mu0.4": {
+   "fell": false,
+   "t_fall": null,
+   "n": 350,
+   "self_contact_ticks": 0,
+   "ground_touch_ticks": 0,
+   "min_self_clear_m": 0.03980026965709847,
+   "min_clear_pair": "trunk_collision~FL_thigh_collision2",
+   "max_tilt_rad": 0.016648363322019577,
+   "cg_off_p95_m": 0.02258380677093382,
+   "cg_off_max_m": 0.023923989117059927,
+   "cg_margin_min_m": 0.185890081513443,
+   "cg_rate_p95_mps": 0.05138043964440893,
+   "max_nose_down_rad": 0.013039402663707733,
+   "height_mean_dev_m": 0.02192937507677123,
+   "height_std_m": 0.0010345929018473145,
+   "orth_vel_mean": 0.03782091289758682,
+   "tilt_rms_rad": 0.010553966276347637,
+   "roll_p95_rad": 0.007362627889961004,
+   "hip_p95_rad": 0.13380824029445648,
+   "leg_dev_rms_rad": 0.09402298182249069,
+   "leg_dev_max_rad": 0.22618353366851807,
+   "joint_speed_viol": 0.0,
+   "torque_viol": 0.0,
+   "target_rate_viol": 0.6,
+   "joint_acc_viol": 0.0,
+   "wheel_force_viol": 0.0,
+   "wheel_lift_frac": 0.09,
+   "wheel_force_p99_x_weight": 0.4846146388397612,
+   "front_wheel_ahead_of_com_min_m": 0.227340285469444,
+   "front_wheel_behind_hip_max_m": 0.018832425879041104,
+   "vx_mean": 0.046818241477012634,
+   "vy_mean": 0.018220635131001472,
+   "wz_mean": 0.981403648853302,
+   "track_err_rel": {
+    "wz": 0.018596351146697998
+   },
+   "idle_axis_abs": {
+    "vx": 0.046818241477012634,
+    "vy": 0.018220635131001472
+   },
+   "power_w": 56.917442321777344,
+   "leg_power_w": 22.72265625,
+   "cot_mech": null,
+   "cmd_window": [
+    0.0,
+    0.0,
+    1.0
+   ],
+   "wall_s": 3.2,
+   "mass_kg": 32.91
+  },
+  "yaw_+1_mu1": {
+   "fell": false,
+   "t_fall": null,
+   "n": 350,
+   "self_contact_ticks": 0,
+   "ground_touch_ticks": 0,
+   "min_self_clear_m": 0.03522719072740097,
+   "min_clear_pair": "trunk_collision~FL_thigh_collision2",
+   "max_tilt_rad": 0.015203659422695637,
+   "cg_off_p95_m": 0.022989429085331067,
+   "cg_off_max_m": 0.023911336646603196,
+   "cg_margin_min_m": 0.17418964743429996,
+   "cg_rate_p95_mps": 0.06847379755201838,
+   "max_nose_down_rad": 0.012079339474439621,
+   "height_mean_dev_m": 0.02341139464893366,
+   "height_std_m": 0.0011188499598774855,
+   "orth_vel_mean": 0.04329538345336914,
+   "tilt_rms_rad": 0.007591933477669954,
+   "roll_p95_rad": 0.004687500186264515,
+   "hip_p95_rad": 0.1559167057275772,
+   "leg_dev_rms_rad": 0.12152764946222305,
+   "leg_dev_max_rad": 0.3021268844604492,
+   "joint_speed_viol": 0.0,
+   "torque_viol": 0.0,
+   "target_rate_viol": 0.745,
+   "joint_acc_viol": 0.0,
+   "wheel_force_viol": 0.0,
+   "wheel_lift_frac": 0.175,
+   "wheel_force_p99_x_weight": 0.527255330028674,
+   "front_wheel_ahead_of_com_min_m": 0.21178315084420365,
+   "front_wheel_behind_hip_max_m": 0.034743053751163155,
+   "vx_mean": 0.03681924194097519,
+   "vy_mean": -0.01814415492117405,
+   "wz_mean": 0.9049992561340332,
+   "track_err_rel": {
+    "wz": 0.0950007438659668
+   },
+   "idle_axis_abs": {
+    "vx": 0.03681924194097519,
+    "vy": 0.01814415492117405
+   },
+   "power_w": 65.42445373535156,
+   "leg_power_w": 28.012924194335938,
+   "cot_mech": null,
+   "cmd_window": [
+    0.0,
+    0.0,
+    1.0
+   ],
+   "wall_s": 3.3,
+   "mass_kg": 32.91
+  },
+  "yaw_+1_mu1.6": {
+   "fell": false,
+   "t_fall": null,
+   "n": 350,
+   "self_contact_ticks": 0,
+   "ground_touch_ticks": 0,
+   "min_self_clear_m": 0.03165085150998406,
+   "min_clear_pair": "trunk_collision~FL_thigh_collision1",
+   "max_tilt_rad": 0.030909858644008636,
+   "cg_off_p95_m": 0.024037841038810046,
+   "cg_off_max_m": 0.026482435275022087,
+   "cg_margin_min_m": 0.16561745561681557,
+   "cg_rate_p95_mps": 0.07878111618457292,
+   "max_nose_down_rad": 0.013253358192741871,
+   "height_mean_dev_m": 0.024402569647127947,
+   "height_std_m": 0.0014107295663296755,
+   "orth_vel_mean": 0.05301203578710556,
+   "tilt_rms_rad": 0.0146936709061265,
+   "roll_p95_rad": 0.023654822260141373,
+   "hip_p95_rad": 0.22032149136066437,
+   "leg_dev_rms_rad": 0.1470479965209961,
+   "leg_dev_max_rad": 0.36041271686553955,
+   "joint_speed_viol": 0.0,
+   "torque_viol": 0.0,
+   "target_rate_viol": 0.725,
+   "joint_acc_viol": 0.005,
+   "wheel_force_viol": 0.0,
+   "wheel_lift_frac": 0.24,
+   "wheel_force_p99_x_weight": 0.5537975010092756,
+   "front_wheel_ahead_of_com_min_m": 0.20134144340758048,
+   "front_wheel_behind_hip_max_m": 0.04568960393609414,
+   "vx_mean": 0.017260931432247162,
+   "vy_mean": 0.0010224616853520274,
+   "wz_mean": 0.9011186957359314,
+   "track_err_rel": {
+    "wz": 0.0988813042640686
+   },
+   "idle_axis_abs": {
+    "vx": 0.017260931432247162,
+    "vy": 0.0010224616853520274
+   },
+   "power_w": 74.8582534790039,
+   "leg_power_w": 33.06472396850586,
+   "cot_mech": null,
+   "cmd_window": [
+    0.0,
+    0.0,
+    1.0
+   ],
+   "wall_s": 3.1,
+   "mass_kg": 32.91
+  },
+  "yaw_-1_mu1.6": {
+   "fell": false,
+   "t_fall": null,
+   "n": 350,
+   "self_contact_ticks": 0,
+   "ground_touch_ticks": 0,
+   "min_self_clear_m": 0.0311314212770615,
+   "min_clear_pair": "trunk_collision~FR_thigh_collision1",
+   "max_tilt_rad": 0.03733573108911514,
+   "cg_off_p95_m": 0.024494170146768454,
+   "cg_off_max_m": 0.026346702261684885,
+   "cg_margin_min_m": 0.1654780698983052,
+   "cg_rate_p95_mps": 0.07731061449666442,
+   "max_nose_down_rad": 0.011626784689724445,
+   "height_mean_dev_m": 0.024692396888518764,
+   "height_std_m": 0.001467241364542177,
+   "orth_vel_mean": 0.05783059075474739,
+   "tilt_rms_rad": 0.01816093921661377,
+   "roll_p95_rad": 0.029105426743626595,
+   "hip_p95_rad": 0.21594196557998657,
+   "leg_dev_rms_rad": 0.14545346796512604,
+   "leg_dev_max_rad": 0.3372666835784912,
+   "joint_speed_viol": 0.0,
+   "torque_viol": 0.0,
+   "target_rate_viol": 0.735,
+   "joint_acc_viol": 0.005,
+   "wheel_force_viol": 0.0,
+   "wheel_lift_frac": 0.255,
+   "wheel_force_p99_x_weight": 0.5577987210389268,
+   "front_wheel_ahead_of_com_min_m": 0.1996797748223882,
+   "front_wheel_behind_hip_max_m": 0.04723412507905628,
+   "vx_mean": 0.017143120989203453,
+   "vy_mean": -0.0041360133327543736,
+   "wz_mean": -0.8898828029632568,
+   "track_err_rel": {
+    "wz": 0.11011719703674316
+   },
+   "idle_axis_abs": {
+    "vx": 0.017143120989203453,
+    "vy": 0.0041360133327543736
+   },
+   "power_w": 73.4273452758789,
+   "leg_power_w": 33.21983337402344,
+   "cot_mech": null,
+   "cmd_window": [
+    0.0,
+    0.0,
+    -1.0
+   ],
+   "wall_s": 3.3,
+   "mass_kg": 32.91
+  },
+  "turn_3mps_0.8": {
+   "fell": false,
+   "t_fall": null,
+   "n": 400,
+   "self_contact_ticks": 0,
+   "ground_touch_ticks": 0,
+   "min_self_clear_m": 0.0364849270171359,
+   "min_clear_pair": "trunk_collision~FL_thigh_collision1",
+   "max_tilt_rad": 0.06585206091403961,
+   "cg_off_p95_m": 0.0321348957714472,
+   "cg_off_max_m": 0.03452065864268417,
+   "cg_margin_min_m": 0.17371116698768704,
+   "cg_rate_p95_mps": 0.09689846231835957,
+   "max_nose_down_rad": 0.018571950495243073,
+   "height_mean_dev_m": 0.02543396677866544,
+   "height_std_m": 0.0033975892027483627,
+   "orth_vel_mean": 0.08120958507061005,
+   "tilt_rms_rad": 0.04110633581876755,
+   "roll_p95_rad": 0.046279050409793854,
+   "hip_p95_rad": 0.1987932175397873,
+   "leg_dev_rms_rad": 0.1432209312915802,
+   "leg_dev_max_rad": 0.3071901798248291,
+   "joint_speed_viol": 0.0,
+   "torque_viol": 0.0,
+   "target_rate_viol": 0.5,
+   "joint_acc_viol": 0.045,
+   "wheel_force_viol": 0.0,
+   "wheel_lift_frac": 0.46,
+   "wheel_force_p99_x_weight": 0.8062775591445958,
+   "front_wheel_ahead_of_com_min_m": 0.21586953379053056,
+   "front_wheel_behind_hip_max_m": 0.022359725900415406,
+   "vx_mean": 2.956214666366577,
+   "vy_mean": 0.012159015983343124,
+   "wz_mean": 0.6260873079299927,
+   "track_err_rel": {
+    "vx": 0.014595111211140951,
+    "wz": 0.2173908650875092
+   },
+   "idle_axis_abs": {
+    "vy": 0.012159015983343124
+   },
+   "power_w": 378.07781982421875,
+   "leg_power_w": 47.547080993652344,
+   "cot_mech": 0.3960767686367035,
+   "cmd_window": [
+    3.0,
+    0.0,
+    0.8000016212463379
+   ],
+   "wall_s": 3.5,
+   "mass_kg": 32.91
+  },
+  "push_moving_1mps": {
+   "fell": false,
+   "t_fall": null,
+   "n": 500,
+   "self_contact_ticks": 0,
+   "ground_touch_ticks": 0,
+   "min_self_clear_m": 0.036279483770336414,
+   "min_clear_pair": "trunk_collision~FR_thigh_collision2",
+   "max_tilt_rad": 0.1051662340760231,
+   "cg_off_p95_m": 0.05146993487417968,
+   "cg_off_max_m": 0.06888628267682824,
+   "cg_margin_min_m": 0.1324836875254227,
+   "cg_rate_p95_mps": 0.07067884967693093,
+   "max_nose_down_rad": 0.03884528577327728,
+   "height_mean_dev_m": 0.020990084329681302,
+   "height_std_m": 0.0008528364694364224,
+   "orth_vel_mean": 0.03211231902241707,
+   "tilt_rms_rad": 0.0450485460460186,
+   "roll_p95_rad": 0.06807352602481842,
+   "hip_p95_rad": 0.07004675269126892,
+   "leg_dev_rms_rad": 0.07510382682085037,
+   "leg_dev_max_rad": 0.31953752040863037,
+   "joint_speed_viol": 0.0,
+   "torque_viol": 0.0,
+   "target_rate_viol": 0.0,
+   "joint_acc_viol": 0.0,
+   "wheel_force_viol": 0.0,
+   "wheel_lift_frac": 0.0,
+   "wheel_force_p99_x_weight": 0.5125348637469155,
+   "front_wheel_ahead_of_com_min_m": 0.2412704809912943,
+   "front_wheel_behind_hip_max_m": -0.018948339432199673,
+   "vx_mean": 1.0481972694396973,
+   "vy_mean": 0.0007437092717736959,
+   "wz_mean": -0.001728900708258152,
+   "track_err_rel": {
+    "vx": 0.048197269439697266
+   },
+   "idle_axis_abs": {
+    "vy": 0.0007437092717736959,
+    "wz": 0.001728900708258152
+   },
+   "power_w": 76.07418823242188,
+   "leg_power_w": 2.268510580062866,
+   "cot_mech": 0.22383925318717957,
+   "cmd_window": [
+    1.0,
+    0.0,
+    0.0
+   ],
+   "push_settle_s": [
+    0.26000000000030354,
+    0.019999999998773887
+   ],
+   "push_max_tilt_rad": 0.1051662340760231,
+   "wall_s": 6.5,
+   "mass_kg": 32.91
+  },
+  "push_moving_3mps": {
+   "fell": false,
+   "t_fall": null,
+   "n": 500,
+   "self_contact_ticks": 0,
+   "ground_touch_ticks": 0,
+   "min_self_clear_m": 0.033989969619133656,
+   "min_clear_pair": "trunk_collision~FR_thigh_collision1",
+   "max_tilt_rad": 0.09732715040445328,
+   "cg_off_p95_m": 0.04613404883116849,
+   "cg_off_max_m": 0.05061125434455798,
+   "cg_margin_min_m": 0.13806713060124984,
+   "cg_rate_p95_mps": 0.09012078095961704,
+   "max_nose_down_rad": 0.016234461218118668,
+   "height_mean_dev_m": 0.027220340375812835,
+   "height_std_m": 0.00356762153456347,
+   "orth_vel_mean": 0.053714651614427567,
+   "tilt_rms_rad": 0.04562004655599594,
+   "roll_p95_rad": 0.06512101739645004,
+   "hip_p95_rad": 0.07881353795528412,
+   "leg_dev_rms_rad": 0.13905802369117737,
+   "leg_dev_max_rad": 0.3423805236816406,
+   "joint_speed_viol": 0.0,
+   "torque_viol": 0.0,
+   "target_rate_viol": 0.0,
+   "joint_acc_viol": 0.0,
+   "wheel_force_viol": 0.0,
+   "wheel_lift_frac": 0.0,
+   "wheel_force_p99_x_weight": 0.6022663660286629,
+   "front_wheel_ahead_of_com_min_m": 0.21433162973176073,
+   "front_wheel_behind_hip_max_m": 0.006113608498823281,
+   "vx_mean": 2.9864954948425293,
+   "vy_mean": -0.002332973526790738,
+   "wz_mean": 0.000522439309861511,
+   "track_err_rel": {
+    "vx": 0.004501501719156901
+   },
+   "idle_axis_abs": {
+    "vy": 0.002332973526790738,
+    "wz": 0.000522439309861511
+   },
+   "power_w": 345.7880859375,
+   "leg_power_w": 3.7210116386413574,
+   "cot_mech": 0.3583498001098633,
+   "cmd_window": [
+    3.0,
+    0.0,
+    0.0
+   ],
+   "push_settle_s": [
+    4.476419235288631e-13,
+    0.019999999998773887
+   ],
+   "push_max_tilt_rad": 0.09732715040445328,
+   "wall_s": 5.2,
+   "mass_kg": 32.91
+  },
+  "push_moving_5mps": {
+   "fell": false,
+   "t_fall": null,
+   "n": 500,
+   "self_contact_ticks": 0,
+   "ground_touch_ticks": 0,
+   "min_self_clear_m": 0.03634141510945073,
+   "min_clear_pair": "trunk_collision~FR_thigh_collision1",
+   "max_tilt_rad": 0.13455671072006226,
+   "cg_off_p95_m": 0.06731051286386532,
+   "cg_off_max_m": 0.09026090508132979,
+   "cg_margin_min_m": 0.13744231056582396,
+   "cg_rate_p95_mps": 0.2753762026164129,
+   "max_nose_down_rad": 0.04607423022389412,
+   "height_mean_dev_m": 0.03222726105771129,
+   "height_std_m": 0.002684381844302401,
+   "orth_vel_mean": 0.13382810354232788,
+   "tilt_rms_rad": 0.056696776300668716,
+   "roll_p95_rad": 0.09413018822669983,
+   "hip_p95_rad": 0.11215155571699142,
+   "leg_dev_rms_rad": 0.19189544022083282,
+   "leg_dev_max_rad": 0.5491153001785278,
+   "joint_speed_viol": 0.20533333333333334,
+   "torque_viol": 0.018666666666666668,
+   "target_rate_viol": 0.984,
+   "joint_acc_viol": 0.376,
+   "wheel_force_viol": 0.3466666666666667,
+   "wheel_lift_frac": 0.9893333333333333,
+   "wheel_force_p99_x_weight": 1.438711447277841,
+   "front_wheel_ahead_of_com_min_m": 0.07424639195523963,
+   "front_wheel_behind_hip_max_m": 0.15367383111428912,
+   "vx_mean": 4.2326436042785645,
+   "vy_mean": 0.029855813831090927,
+   "wz_mean": 0.025016117841005325,
+   "track_err_rel": {
+    "vx": 0.1534712791442871
+   },
+   "idle_axis_abs": {
+    "vy": 0.029855813831090927,
+    "wz": 0.025016117841005325
+   },
+   "power_w": 512.3604736328125,
+   "leg_power_w": 170.71751403808594,
+   "cot_mech": 0.37467819452285767,
+   "cmd_window": [
+    5.0,
+    0.0,
+    0.0
+   ],
+   "push_settle_s": [
+    0.42000000000021487,
+    0.0399999999987628
+   ],
+   "push_max_tilt_rad": 0.13455671072006226,
+   "wall_s": 5.8,
+   "mass_kg": 32.91
+  },
+  "rough10cm_2mps": {
+   "fell": false,
+   "t_fall": null,
+   "n": 500,
+   "self_contact_ticks": 0,
+   "ground_touch_ticks": 0,
+   "min_self_clear_m": 0.03969379183575258,
+   "min_clear_pair": "trunk_collision~FR_thigh_collision2",
+   "max_tilt_rad": 0.07287400215864182,
+   "cg_off_p95_m": 0.04519208754110791,
+   "cg_off_max_m": 0.05002696692340334,
+   "cg_margin_min_m": 0.1762139307576218,
+   "cg_rate_p95_mps": 0.0890776744240757,
+   "max_nose_down_rad": 0.060834385454654694,
+   "height_mean_dev_m": 0.031631468795698114,
+   "height_std_m": 0.004510654334333286,
+   "orth_vel_mean": 0.06829763948917389,
+   "tilt_rms_rad": 0.04222336784005165,
+   "roll_p95_rad": 0.047675032168626785,
+   "hip_p95_rad": 0.14479097723960876,
+   "leg_dev_rms_rad": 0.12764185667037964,
+   "leg_dev_max_rad": 0.5282706022262573,
+   "joint_speed_viol": 0.002857142857142857,
+   "torque_viol": 0.0,
+   "target_rate_viol": 0.05142857142857143,
+   "joint_acc_viol": 0.03428571428571429,
+   "wheel_force_viol": 0.005714285714285714,
+   "wheel_lift_frac": 0.005714285714285714,
+   "wheel_force_p99_x_weight": 0.9394471584376495,
+   "front_wheel_ahead_of_com_min_m": 0.232779009607722,
+   "front_wheel_behind_hip_max_m": -0.01553757919656451,
+   "vx_mean": 2.1012957096099854,
+   "vy_mean": 0.007967405021190643,
+   "wz_mean": -0.015405625104904175,
+   "track_err_rel": {
+    "vx": 0.050647854804992676
+   },
+   "idle_axis_abs": {
+    "vy": 0.007967405021190643,
+    "wz": 0.015405625104904175
+   },
+   "power_w": 236.58840942382812,
+   "leg_power_w": 12.436158180236816,
+   "cot_mech": 0.3486257791519165,
+   "cmd_window": [
+    2.0,
+    0.0,
+    0.0
+   ],
+   "wall_s": 5.5,
+   "mass_kg": 32.91
+  }
+ },
+ "checks": [
+  {
+   "scenario": "stand_10kg",
+   "rule": "no fall (70 deg tilt)",
+   "pass": true,
+   "value": null,
+   "threshold": 1.2217304763960306,
+   "source": "PS: 70 deg pitch or roll triggers the hardware safety (fall)",
+   "note": ""
+  },
+  {
+   "scenario": "stand_10kg",
+   "rule": "no self-contact",
+   "pass": true,
+   "value": 0,
+   "threshold": 0,
+   "source": "PS: no self collisions; PDF: self-collision counts on actual touch",
+   "note": ""
+  },
+  {
+   "scenario": "stand_10kg",
+   "rule": "self-clearance gap",
+   "pass": true,
+   "value": 0.0416,
+   "threshold": 0.02,
+   "source": "PDF: 'a distance margin may be added, leave a safe gap' (no number given). 2-3 cm is the capsule-distance margin suggested in the research review; we take the lower end. derived",
+   "note": "trunk_collision~FL_thigh_collision1"
+  },
+  {
+   "scenario": "stand_10kg",
+   "rule": "no knee/base ground touch",
+   "pass": true,
+   "value": 0,
+   "threshold": 0,
+   "source": "PDF: knees/base must not touch the ground; PS: fall",
+   "note": ""
+  },
+  {
+   "scenario": "stand_10kg",
+   "rule": "height near stance",
+   "pass": true,
+   "value": 0.0024,
+   "threshold": 0.05,
+   "source": "Lee et al. 2405.01792: base-height deadband 0.05 m around nominal; README: stance 0.44049 m",
+   "note": ""
+  },
+  {
+   "scenario": "stand_10kg",
+   "rule": "no large height changes",
+   "pass": true,
+   "value": 0.0,
+   "threshold": 0.018,
+   "source": "derived from Lee's 0.05 m deadband: a sinusoid with std s has peak-to-peak 2*sqrt(2)*s <= 0.05 m",
+   "note": ""
+  },
+  {
+   "scenario": "stand_10kg",
+   "rule": "calm body (orthogonal velocity)",
+   "pass": true,
+   "value": 0.0,
+   "threshold": 0.35,
+   "source": "Kim et al. 2308.12517: orthogonal velocity |(v_z, w_x, w_y)|_1 / 3 <= 0.35 (average constraint)",
+   "note": ""
+  },
+  {
+   "scenario": "stand_10kg",
+   "rule": "level body (tilt RMS)",
+   "pass": true,
+   "value": 0.002,
+   "threshold": 0.1,
+   "source": "CaT 2403.18765: base orientation |(roll, pitch)| <= 0.1 rad",
+   "note": ""
+  },
+  {
+   "scenario": "stand_10kg",
+   "rule": "hips near 0",
+   "pass": true,
+   "value": 0.01,
+   "threshold": 0.2,
+   "source": "CaT 2403.18765: hip angle <= 0.2 rad; PDF: keep the hip-side joint at 0",
+   "note": ""
+  },
+  {
+   "scenario": "stand_10kg",
+   "rule": "front wheels ahead of COM",
+   "pass": true,
+   "value": 0.252,
+   "threshold": 0.0,
+   "source": "PDF: front wheels at or below the COM are not accepted; keep wheels under the front of the body",
+   "note": ""
+  },
+  {
+   "scenario": "stand_10kg",
+   "rule": "front wheels not behind hips",
+   "pass": true,
+   "value": -0.007,
+   "threshold": 0.05,
+   "source": "PDF: wheels must not sit behind the hips / tuck in; tolerance = Lee's 0.05 m deadband. derived",
+   "note": ""
+  },
+  {
+   "scenario": "stand_10kg",
+   "rule": "joint speed <= 75% no-load: violation fraction",
+   "pass": true,
+   "value": 0.0,
+   "threshold": 0.025,
+   "source": "Kim et al. 2308.12517: probabilistic constraint limit 0.025 (fraction of steps violating)",
+   "note": "P3O 2309.15430: joint-speed constraint at ~75% of the physical limit (6 of ~8 rad/s)"
+  },
+  {
+   "scenario": "stand_10kg",
+   "rule": "torque <= 75% available (derating): violation fraction",
+   "pass": true,
+   "value": 0.0,
+   "threshold": 0.025,
+   "source": "Kim et al. 2308.12517: probabilistic constraint limit 0.025 (fraction of steps violating)",
+   "note": "P3O 2309.15430: torque constraint 75 of ~100 Nm; PDF: motors are derated, do not rely on peak torque"
+  },
+  {
+   "scenario": "stand_10kg",
+   "rule": "smooth targets (rate): violation fraction",
+   "pass": true,
+   "value": 0.0,
+   "threshold": 0.025,
+   "source": "Kim et al. 2308.12517: probabilistic constraint limit 0.025 (fraction of steps violating)",
+   "note": "P3O 2309.15430: command smoothness, target rate <= half the joint speed limit"
+  },
+  {
+   "scenario": "stand_10kg",
+   "rule": "smooth joints (acceleration): violation fraction",
+   "pass": true,
+   "value": 0.0,
+   "threshold": 0.025,
+   "source": "Kim et al. 2308.12517: probabilistic constraint limit 0.025 (fraction of steps violating)",
+   "note": "P3O 2309.15430: q_dd* = q_d*/dt with q_d* = half the joint speed limit, dt = policy step"
+  },
+  {
+   "scenario": "stand_10kg",
+   "rule": "no large contact forces: violation fraction",
+   "pass": true,
+   "value": 0.0,
+   "threshold": 0.025,
+   "source": "Kim et al. 2308.12517: probabilistic constraint limit 0.025 (fraction of steps violating)",
+   "note": "CaT 2403.18765 (50 N, 2.5 kg Solo-12) and legged_gym (100 N, ~12 kg Go1) both cap the foot force at ~3.4-4x the static per-foot load; 4 x (m g / 4) = m g per wheel. derived"
+  },
+  {
+   "scenario": "stand_10kg",
+   "rule": "no drift at zero command (speed)",
+   "pass": true,
+   "value": 0.001,
+   "threshold": 0.05,
+   "source": "Lee et al. 2405.01792: |v_des| < 0.05 is the zero-command case; applied to uncommanded axes (m/s, rad/s)",
+   "note": ""
+  },
+  {
+   "scenario": "stand_10kg",
+   "rule": "no yaw drift at zero command",
+   "pass": true,
+   "value": 0.0,
+   "threshold": 0.05,
+   "source": "Lee et al. 2405.01792: |v_des| < 0.05 is the zero-command case; applied to uncommanded axes (m/s, rad/s)",
+   "note": ""
+  },
+  {
+   "scenario": "stand_10kg",
+   "rule": "stance matches default_joint_pos",
+   "pass": true,
+   "value": 0.01,
+   "threshold": 0.1,
+   "source": "README: zero-command posture must match default_joint_pos. 0.1 rad moves the wheel ~3.5 cm on a 0.35 m leg, inside Lee's 0.05 m deadband. derived",
+   "note": ""
+  },
+  {
+   "scenario": "stand_push_corner10kg",
+   "rule": "no fall (70 deg tilt)",
+   "pass": true,
+   "value": null,
+   "threshold": 1.2217304763960306,
+   "source": "PS: 70 deg pitch or roll triggers the hardware safety (fall)",
+   "note": ""
+  },
+  {
+   "scenario": "stand_push_corner10kg",
+   "rule": "no self-contact",
+   "pass": true,
+   "value": 0,
+   "threshold": 0,
+   "source": "PS: no self collisions; PDF: self-collision counts on actual touch",
+   "note": ""
+  },
+  {
+   "scenario": "stand_push_corner10kg",
+   "rule": "self-clearance gap",
+   "pass": true,
+   "value": 0.0352,
+   "threshold": 0.02,
+   "source": "PDF: 'a distance margin may be added, leave a safe gap' (no number given). 2-3 cm is the capsule-distance margin suggested in the research review; we take the lower end. derived",
+   "note": "trunk_collision~FR_thigh_collision1"
+  },
+  {
+   "scenario": "stand_push_corner10kg",
+   "rule": "no knee/base ground touch",
+   "pass": true,
+   "value": 0,
+   "threshold": 0,
+   "source": "PDF: knees/base must not touch the ground; PS: fall",
+   "note": ""
+  },
+  {
+   "scenario": "stand_push_corner10kg",
+   "rule": "height near stance",
+   "pass": true,
+   "value": 0.0012,
+   "threshold": 0.05,
+   "source": "Lee et al. 2405.01792: base-height deadband 0.05 m around nominal; README: stance 0.44049 m",
+   "note": ""
+  },
+  {
+   "scenario": "stand_push_corner10kg",
+   "rule": "recovers from 250 N push",
+   "pass": true,
+   "value": 0.2,
+   "threshold": 2.0,
+   "source": "PDF/PS: push recovery required (250 N x 0.1 s); no published settle time. derived",
+   "note": ""
+  },
+  {
+   "scenario": "onset_step_2mps",
+   "rule": "no fall (70 deg tilt)",
+   "pass": true,
+   "value": null,
+   "threshold": 1.2217304763960306,
+   "source": "PS: 70 deg pitch or roll triggers the hardware safety (fall)",
+   "note": ""
+  },
+  {
+   "scenario": "onset_step_2mps",
+   "rule": "no self-contact",
+   "pass": true,
+   "value": 0,
+   "threshold": 0,
+   "source": "PS: no self collisions; PDF: self-collision counts on actual touch",
+   "note": ""
+  },
+  {
+   "scenario": "onset_step_2mps",
+   "rule": "self-clearance gap",
+   "pass": true,
+   "value": 0.036,
+   "threshold": 0.02,
+   "source": "PDF: 'a distance margin may be added, leave a safe gap' (no number given). 2-3 cm is the capsule-distance margin suggested in the research review; we take the lower end. derived",
+   "note": "trunk_collision~FL_thigh_collision1"
+  },
+  {
+   "scenario": "onset_step_2mps",
+   "rule": "no knee/base ground touch",
+   "pass": true,
+   "value": 0,
+   "threshold": 0,
+   "source": "PDF: knees/base must not touch the ground; PS: fall",
+   "note": ""
+  },
+  {
+   "scenario": "onset_step_2mps",
+   "rule": "height near stance",
+   "pass": true,
+   "value": 0.034,
+   "threshold": 0.05,
+   "source": "Lee et al. 2405.01792: base-height deadband 0.05 m around nominal; README: stance 0.44049 m",
+   "note": ""
+  },
+  {
+   "scenario": "onset_step_2mps",
+   "rule": "no large height changes",
+   "pass": true,
+   "value": 0.0002,
+   "threshold": 0.018,
+   "source": "derived from Lee's 0.05 m deadband: a sinusoid with std s has peak-to-peak 2*sqrt(2)*s <= 0.05 m",
+   "note": ""
+  },
+  {
+   "scenario": "onset_step_2mps",
+   "rule": "calm body (orthogonal velocity)",
+   "pass": true,
+   "value": 0.005,
+   "threshold": 0.35,
+   "source": "Kim et al. 2308.12517: orthogonal velocity |(v_z, w_x, w_y)|_1 / 3 <= 0.35 (average constraint)",
+   "note": ""
+  },
+  {
+   "scenario": "onset_step_2mps",
+   "rule": "level body (tilt RMS)",
+   "pass": true,
+   "value": 0.011,
+   "threshold": 0.1,
+   "source": "CaT 2403.18765: base orientation |(roll, pitch)| <= 0.1 rad",
+   "note": ""
+  },
+  {
+   "scenario": "onset_step_2mps",
+   "rule": "hips near 0",
+   "pass": true,
+   "value": 0.104,
+   "threshold": 0.2,
+   "source": "CaT 2403.18765: hip angle <= 0.2 rad; PDF: keep the hip-side joint at 0",
+   "note": ""
+  },
+  {
+   "scenario": "onset_step_2mps",
+   "rule": "front wheels ahead of COM",
+   "pass": true,
+   "value": 0.29,
+   "threshold": 0.0,
+   "source": "PDF: front wheels at or below the COM are not accepted; keep wheels under the front of the body",
+   "note": ""
+  },
+  {
+   "scenario": "onset_step_2mps",
+   "rule": "front wheels not behind hips",
+   "pass": true,
+   "value": -0.052,
+   "threshold": 0.05,
+   "source": "PDF: wheels must not sit behind the hips / tuck in; tolerance = Lee's 0.05 m deadband. derived",
+   "note": ""
+  },
+  {
+   "scenario": "onset_step_2mps",
+   "rule": "joint speed <= 75% no-load: violation fraction",
+   "pass": true,
+   "value": 0.0,
+   "threshold": 0.025,
+   "source": "Kim et al. 2308.12517: probabilistic constraint limit 0.025 (fraction of steps violating)",
+   "note": "P3O 2309.15430: joint-speed constraint at ~75% of the physical limit (6 of ~8 rad/s)"
+  },
+  {
+   "scenario": "onset_step_2mps",
+   "rule": "torque <= 75% available (derating): violation fraction",
+   "pass": true,
+   "value": 0.0,
+   "threshold": 0.025,
+   "source": "Kim et al. 2308.12517: probabilistic constraint limit 0.025 (fraction of steps violating)",
+   "note": "P3O 2309.15430: torque constraint 75 of ~100 Nm; PDF: motors are derated, do not rely on peak torque"
+  },
+  {
+   "scenario": "onset_step_2mps",
+   "rule": "smooth targets (rate): violation fraction",
+   "pass": true,
+   "value": 0.0,
+   "threshold": 0.025,
+   "source": "Kim et al. 2308.12517: probabilistic constraint limit 0.025 (fraction of steps violating)",
+   "note": "P3O 2309.15430: command smoothness, target rate <= half the joint speed limit"
+  },
+  {
+   "scenario": "onset_step_2mps",
+   "rule": "smooth joints (acceleration): violation fraction",
+   "pass": true,
+   "value": 0.0,
+   "threshold": 0.025,
+   "source": "Kim et al. 2308.12517: probabilistic constraint limit 0.025 (fraction of steps violating)",
+   "note": "P3O 2309.15430: q_dd* = q_d*/dt with q_d* = half the joint speed limit, dt = policy step"
+  },
+  {
+   "scenario": "onset_step_2mps",
+   "rule": "no large contact forces: violation fraction",
+   "pass": true,
+   "value": 0.0,
+   "threshold": 0.025,
+   "source": "Kim et al. 2308.12517: probabilistic constraint limit 0.025 (fraction of steps violating)",
+   "note": "CaT 2403.18765 (50 N, 2.5 kg Solo-12) and legged_gym (100 N, ~12 kg Go1) both cap the foot force at ~3.4-4x the static per-foot load; 4 x (m g / 4) = m g per wheel. derived"
+  },
+  {
+   "scenario": "onset_step_2mps",
+   "rule": "tracks vx",
+   "pass": true,
+   "value": 0.067,
+   "threshold": 0.2,
+   "source": "Lee et al. 2405.01792: success = tracking error below 20% of the command",
+   "note": ""
+  },
+  {
+   "scenario": "onset_step_2mps",
+   "rule": "no drift on idle axis vy",
+   "pass": true,
+   "value": 0.008,
+   "threshold": 0.05,
+   "source": "Lee et al. 2405.01792: |v_des| < 0.05 is the zero-command case; applied to uncommanded axes (m/s, rad/s)",
+   "note": ""
+  },
+  {
+   "scenario": "onset_step_2mps",
+   "rule": "no drift on idle axis wz",
+   "pass": true,
+   "value": 0.025,
+   "threshold": 0.05,
+   "source": "Lee et al. 2405.01792: |v_des| < 0.05 is the zero-command case; applied to uncommanded axes (m/s, rad/s)",
+   "note": ""
+  },
+  {
+   "scenario": "onset_step_2mps",
+   "rule": "no nosedive (accel)",
+   "pass": true,
+   "value": 0.06,
+   "threshold": 0.1,
+   "source": "CaT 2403.18765: base orientation |(roll, pitch)| <= 0.1 rad",
+   "note": ""
+  },
+  {
+   "scenario": "onset_step_2mps",
+   "rule": "no wheel lift at command step (accel)",
+   "pass": true,
+   "value": 0.0,
+   "threshold": 0.025,
+   "source": "Kim et al. 2308.12517: probabilistic constraint limit 0.025 (fraction of steps violating)",
+   "note": ""
+  },
+  {
+   "scenario": "onset_step_2mps",
+   "rule": "no nosedive (brake)",
+   "pass": true,
+   "value": 0.041,
+   "threshold": 0.1,
+   "source": "CaT 2403.18765: base orientation |(roll, pitch)| <= 0.1 rad",
+   "note": ""
+  },
+  {
+   "scenario": "onset_step_2mps",
+   "rule": "no wheel lift at command step (brake)",
+   "pass": true,
+   "value": 0.0,
+   "threshold": 0.025,
+   "source": "Kim et al. 2308.12517: probabilistic constraint limit 0.025 (fraction of steps violating)",
+   "note": ""
+  },
+  {
+   "scenario": "fwd_1mps",
+   "rule": "no fall (70 deg tilt)",
+   "pass": true,
+   "value": null,
+   "threshold": 1.2217304763960306,
+   "source": "PS: 70 deg pitch or roll triggers the hardware safety (fall)",
+   "note": ""
+  },
+  {
+   "scenario": "fwd_1mps",
+   "rule": "no self-contact",
+   "pass": true,
+   "value": 0,
+   "threshold": 0,
+   "source": "PS: no self collisions; PDF: self-collision counts on actual touch",
+   "note": ""
+  },
+  {
+   "scenario": "fwd_1mps",
+   "rule": "self-clearance gap",
+   "pass": true,
+   "value": 0.0416,
+   "threshold": 0.02,
+   "source": "PDF: 'a distance margin may be added, leave a safe gap' (no number given). 2-3 cm is the capsule-distance margin suggested in the research review; we take the lower end. derived",
+   "note": "trunk_collision~FL_thigh_collision1"
+  },
+  {
+   "scenario": "fwd_1mps",
+   "rule": "no knee/base ground touch",
+   "pass": true,
+   "value": 0,
+   "threshold": 0,
+   "source": "PDF: knees/base must not touch the ground; PS: fall",
+   "note": ""
+  },
+  {
+   "scenario": "fwd_1mps",
+   "rule": "height near stance",
+   "pass": true,
+   "value": 0.0215,
+   "threshold": 0.05,
+   "source": "Lee et al. 2405.01792: base-height deadband 0.05 m around nominal; README: stance 0.44049 m",
+   "note": ""
+  },
+  {
+   "scenario": "fwd_1mps",
+   "rule": "no large height changes",
+   "pass": true,
+   "value": 0.0,
+   "threshold": 0.018,
+   "source": "derived from Lee's 0.05 m deadband: a sinusoid with std s has peak-to-peak 2*sqrt(2)*s <= 0.05 m",
+   "note": ""
+  },
+  {
+   "scenario": "fwd_1mps",
+   "rule": "calm body (orthogonal velocity)",
+   "pass": true,
+   "value": 0.001,
+   "threshold": 0.35,
+   "source": "Kim et al. 2308.12517: orthogonal velocity |(v_z, w_x, w_y)|_1 / 3 <= 0.35 (average constraint)",
+   "note": ""
+  },
+  {
+   "scenario": "fwd_1mps",
+   "rule": "level body (tilt RMS)",
+   "pass": true,
+   "value": 0.002,
+   "threshold": 0.1,
+   "source": "CaT 2403.18765: base orientation |(roll, pitch)| <= 0.1 rad",
+   "note": ""
+  },
+  {
+   "scenario": "fwd_1mps",
+   "rule": "hips near 0",
+   "pass": true,
+   "value": 0.06,
+   "threshold": 0.2,
+   "source": "CaT 2403.18765: hip angle <= 0.2 rad; PDF: keep the hip-side joint at 0",
+   "note": ""
+  },
+  {
+   "scenario": "fwd_1mps",
+   "rule": "front wheels ahead of COM",
+   "pass": true,
+   "value": 0.269,
+   "threshold": 0.0,
+   "source": "PDF: front wheels at or below the COM are not accepted; keep wheels under the front of the body",
+   "note": ""
+  },
+  {
+   "scenario": "fwd_1mps",
+   "rule": "front wheels not behind hips",
+   "pass": true,
+   "value": -0.025,
+   "threshold": 0.05,
+   "source": "PDF: wheels must not sit behind the hips / tuck in; tolerance = Lee's 0.05 m deadband. derived",
+   "note": ""
+  },
+  {
+   "scenario": "fwd_1mps",
+   "rule": "joint speed <= 75% no-load: violation fraction",
+   "pass": true,
+   "value": 0.0,
+   "threshold": 0.025,
+   "source": "Kim et al. 2308.12517: probabilistic constraint limit 0.025 (fraction of steps violating)",
+   "note": "P3O 2309.15430: joint-speed constraint at ~75% of the physical limit (6 of ~8 rad/s)"
+  },
+  {
+   "scenario": "fwd_1mps",
+   "rule": "torque <= 75% available (derating): violation fraction",
+   "pass": true,
+   "value": 0.0,
+   "threshold": 0.025,
+   "source": "Kim et al. 2308.12517: probabilistic constraint limit 0.025 (fraction of steps violating)",
+   "note": "P3O 2309.15430: torque constraint 75 of ~100 Nm; PDF: motors are derated, do not rely on peak torque"
+  },
+  {
+   "scenario": "fwd_1mps",
+   "rule": "smooth targets (rate): violation fraction",
+   "pass": true,
+   "value": 0.0,
+   "threshold": 0.025,
+   "source": "Kim et al. 2308.12517: probabilistic constraint limit 0.025 (fraction of steps violating)",
+   "note": "P3O 2309.15430: command smoothness, target rate <= half the joint speed limit"
+  },
+  {
+   "scenario": "fwd_1mps",
+   "rule": "smooth joints (acceleration): violation fraction",
+   "pass": true,
+   "value": 0.0,
+   "threshold": 0.025,
+   "source": "Kim et al. 2308.12517: probabilistic constraint limit 0.025 (fraction of steps violating)",
+   "note": "P3O 2309.15430: q_dd* = q_d*/dt with q_d* = half the joint speed limit, dt = policy step"
+  },
+  {
+   "scenario": "fwd_1mps",
+   "rule": "no large contact forces: violation fraction",
+   "pass": true,
+   "value": 0.0,
+   "threshold": 0.025,
+   "source": "Kim et al. 2308.12517: probabilistic constraint limit 0.025 (fraction of steps violating)",
+   "note": "CaT 2403.18765 (50 N, 2.5 kg Solo-12) and legged_gym (100 N, ~12 kg Go1) both cap the foot force at ~3.4-4x the static per-foot load; 4 x (m g / 4) = m g per wheel. derived"
+  },
+  {
+   "scenario": "fwd_1mps",
+   "rule": "legs quiet when wheels suffice (wheel lift)",
+   "pass": true,
+   "value": 0.0,
+   "threshold": 0.025,
+   "source": "Kim et al. 2308.12517: probabilistic constraint limit 0.025 (fraction of steps violating)",
+   "note": "robot_lab Go2-W / Lee 2405.01792 drive with legs at the default pose"
+  },
+  {
+   "scenario": "fwd_1mps",
+   "rule": "tracks vx",
+   "pass": true,
+   "value": 0.03,
+   "threshold": 0.2,
+   "source": "Lee et al. 2405.01792: success = tracking error below 20% of the command",
+   "note": ""
+  },
+  {
+   "scenario": "fwd_1mps",
+   "rule": "no drift on idle axis vy",
+   "pass": true,
+   "value": 0.0,
+   "threshold": 0.05,
+   "source": "Lee et al. 2405.01792: |v_des| < 0.05 is the zero-command case; applied to uncommanded axes (m/s, rad/s)",
+   "note": ""
+  },
+  {
+   "scenario": "fwd_1mps",
+   "rule": "no drift on idle axis wz",
+   "pass": true,
+   "value": 0.0,
+   "threshold": 0.05,
+   "source": "Lee et al. 2405.01792: |v_des| < 0.05 is the zero-command case; applied to uncommanded axes (m/s, rad/s)",
+   "note": ""
+  },
+  {
+   "scenario": "fwd_2mps",
+   "rule": "no fall (70 deg tilt)",
+   "pass": true,
+   "value": null,
+   "threshold": 1.2217304763960306,
+   "source": "PS: 70 deg pitch or roll triggers the hardware safety (fall)",
+   "note": ""
+  },
+  {
+   "scenario": "fwd_2mps",
+   "rule": "no self-contact",
+   "pass": true,
+   "value": 0,
+   "threshold": 0,
+   "source": "PS: no self collisions; PDF: self-collision counts on actual touch",
+   "note": ""
+  },
+  {
+   "scenario": "fwd_2mps",
+   "rule": "self-clearance gap",
+   "pass": true,
+   "value": 0.0416,
+   "threshold": 0.02,
+   "source": "PDF: 'a distance margin may be added, leave a safe gap' (no number given). 2-3 cm is the capsule-distance margin suggested in the research review; we take the lower end. derived",
+   "note": "trunk_collision~FR_thigh_collision1"
+  },
+  {
+   "scenario": "fwd_2mps",
+   "rule": "no knee/base ground touch",
+   "pass": true,
+   "value": 0,
+   "threshold": 0,
+   "source": "PDF: knees/base must not touch the ground; PS: fall",
+   "note": ""
+  },
+  {
+   "scenario": "fwd_2mps",
+   "rule": "height near stance",
+   "pass": true,
+   "value": 0.0341,
+   "threshold": 0.05,
+   "source": "Lee et al. 2405.01792: base-height deadband 0.05 m around nominal; README: stance 0.44049 m",
+   "note": ""
+  },
+  {
+   "scenario": "fwd_2mps",
+   "rule": "no large height changes",
+   "pass": true,
+   "value": 0.0001,
+   "threshold": 0.018,
+   "source": "derived from Lee's 0.05 m deadband: a sinusoid with std s has peak-to-peak 2*sqrt(2)*s <= 0.05 m",
+   "note": ""
+  },
+  {
+   "scenario": "fwd_2mps",
+   "rule": "calm body (orthogonal velocity)",
+   "pass": true,
+   "value": 0.004,
+   "threshold": 0.35,
+   "source": "Kim et al. 2308.12517: orthogonal velocity |(v_z, w_x, w_y)|_1 / 3 <= 0.35 (average constraint)",
+   "note": ""
+  },
+  {
+   "scenario": "fwd_2mps",
+   "rule": "level body (tilt RMS)",
+   "pass": true,
+   "value": 0.015,
+   "threshold": 0.1,
+   "source": "CaT 2403.18765: base orientation |(roll, pitch)| <= 0.1 rad",
+   "note": ""
+  },
+  {
+   "scenario": "fwd_2mps",
+   "rule": "hips near 0",
+   "pass": true,
+   "value": 0.112,
+   "threshold": 0.2,
+   "source": "CaT 2403.18765: hip angle <= 0.2 rad; PDF: keep the hip-side joint at 0",
+   "note": ""
+  },
+  {
+   "scenario": "fwd_2mps",
+   "rule": "front wheels ahead of COM",
+   "pass": true,
+   "value": 0.289,
+   "threshold": 0.0,
+   "source": "PDF: front wheels at or below the COM are not accepted; keep wheels under the front of the body",
+   "note": ""
+  },
+  {
+   "scenario": "fwd_2mps",
+   "rule": "front wheels not behind hips",
+   "pass": true,
+   "value": -0.052,
+   "threshold": 0.05,
+   "source": "PDF: wheels must not sit behind the hips / tuck in; tolerance = Lee's 0.05 m deadband. derived",
+   "note": ""
+  },
+  {
+   "scenario": "fwd_2mps",
+   "rule": "joint speed <= 75% no-load: violation fraction",
+   "pass": true,
+   "value": 0.0,
+   "threshold": 0.025,
+   "source": "Kim et al. 2308.12517: probabilistic constraint limit 0.025 (fraction of steps violating)",
+   "note": "P3O 2309.15430: joint-speed constraint at ~75% of the physical limit (6 of ~8 rad/s)"
+  },
+  {
+   "scenario": "fwd_2mps",
+   "rule": "torque <= 75% available (derating): violation fraction",
+   "pass": true,
+   "value": 0.0,
+   "threshold": 0.025,
+   "source": "Kim et al. 2308.12517: probabilistic constraint limit 0.025 (fraction of steps violating)",
+   "note": "P3O 2309.15430: torque constraint 75 of ~100 Nm; PDF: motors are derated, do not rely on peak torque"
+  },
+  {
+   "scenario": "fwd_2mps",
+   "rule": "smooth targets (rate): violation fraction",
+   "pass": true,
+   "value": 0.0,
+   "threshold": 0.025,
+   "source": "Kim et al. 2308.12517: probabilistic constraint limit 0.025 (fraction of steps violating)",
+   "note": "P3O 2309.15430: command smoothness, target rate <= half the joint speed limit"
+  },
+  {
+   "scenario": "fwd_2mps",
+   "rule": "smooth joints (acceleration): violation fraction",
+   "pass": true,
+   "value": 0.0,
+   "threshold": 0.025,
+   "source": "Kim et al. 2308.12517: probabilistic constraint limit 0.025 (fraction of steps violating)",
+   "note": "P3O 2309.15430: q_dd* = q_d*/dt with q_d* = half the joint speed limit, dt = policy step"
+  },
+  {
+   "scenario": "fwd_2mps",
+   "rule": "no large contact forces: violation fraction",
+   "pass": true,
+   "value": 0.0,
+   "threshold": 0.025,
+   "source": "Kim et al. 2308.12517: probabilistic constraint limit 0.025 (fraction of steps violating)",
+   "note": "CaT 2403.18765 (50 N, 2.5 kg Solo-12) and legged_gym (100 N, ~12 kg Go1) both cap the foot force at ~3.4-4x the static per-foot load; 4 x (m g / 4) = m g per wheel. derived"
+  },
+  {
+   "scenario": "fwd_2mps",
+   "rule": "legs quiet when wheels suffice (wheel lift)",
+   "pass": true,
+   "value": 0.0,
+   "threshold": 0.025,
+   "source": "Kim et al. 2308.12517: probabilistic constraint limit 0.025 (fraction of steps violating)",
+   "note": "robot_lab Go2-W / Lee 2405.01792 drive with legs at the default pose"
+  },
+  {
+   "scenario": "fwd_2mps",
+   "rule": "tracks vx",
+   "pass": true,
+   "value": 0.067,
+   "threshold": 0.2,
+   "source": "Lee et al. 2405.01792: success = tracking error below 20% of the command",
+   "note": ""
+  },
+  {
+   "scenario": "fwd_2mps",
+   "rule": "no drift on idle axis vy",
+   "pass": true,
+   "value": 0.011,
+   "threshold": 0.05,
+   "source": "Lee et al. 2405.01792: |v_des| < 0.05 is the zero-command case; applied to uncommanded axes (m/s, rad/s)",
+   "note": ""
+  },
+  {
+   "scenario": "fwd_2mps",
+   "rule": "no drift on idle axis wz",
+   "pass": true,
+   "value": 0.038,
+   "threshold": 0.05,
+   "source": "Lee et al. 2405.01792: |v_des| < 0.05 is the zero-command case; applied to uncommanded axes (m/s, rad/s)",
+   "note": ""
+  },
+  {
+   "scenario": "fwd_3mps",
+   "rule": "no fall (70 deg tilt)",
+   "pass": true,
+   "value": null,
+   "threshold": 1.2217304763960306,
+   "source": "PS: 70 deg pitch or roll triggers the hardware safety (fall)",
+   "note": ""
+  },
+  {
+   "scenario": "fwd_3mps",
+   "rule": "no self-contact",
+   "pass": true,
+   "value": 0,
+   "threshold": 0,
+   "source": "PS: no self collisions; PDF: self-collision counts on actual touch",
+   "note": ""
+  },
+  {
+   "scenario": "fwd_3mps",
+   "rule": "self-clearance gap",
+   "pass": true,
+   "value": 0.0393,
+   "threshold": 0.02,
+   "source": "PDF: 'a distance margin may be added, leave a safe gap' (no number given). 2-3 cm is the capsule-distance margin suggested in the research review; we take the lower end. derived",
+   "note": "trunk_collision~FR_thigh_collision2"
+  },
+  {
+   "scenario": "fwd_3mps",
+   "rule": "no knee/base ground touch",
+   "pass": true,
+   "value": 0,
+   "threshold": 0,
+   "source": "PDF: knees/base must not touch the ground; PS: fall",
+   "note": ""
+  },
+  {
+   "scenario": "fwd_3mps",
+   "rule": "height near stance",
+   "pass": true,
+   "value": 0.0301,
+   "threshold": 0.05,
+   "source": "Lee et al. 2405.01792: base-height deadband 0.05 m around nominal; README: stance 0.44049 m",
+   "note": ""
+  },
+  {
+   "scenario": "fwd_3mps",
+   "rule": "no large height changes",
+   "pass": true,
+   "value": 0.0042,
+   "threshold": 0.018,
+   "source": "derived from Lee's 0.05 m deadband: a sinusoid with std s has peak-to-peak 2*sqrt(2)*s <= 0.05 m",
+   "note": ""
+  },
+  {
+   "scenario": "fwd_3mps",
+   "rule": "calm body (orthogonal velocity)",
+   "pass": true,
+   "value": 0.052,
+   "threshold": 0.35,
+   "source": "Kim et al. 2308.12517: orthogonal velocity |(v_z, w_x, w_y)|_1 / 3 <= 0.35 (average constraint)",
+   "note": ""
+  },
+  {
+   "scenario": "fwd_3mps",
+   "rule": "level body (tilt RMS)",
+   "pass": true,
+   "value": 0.048,
+   "threshold": 0.1,
+   "source": "CaT 2403.18765: base orientation |(roll, pitch)| <= 0.1 rad",
+   "note": ""
+  },
+  {
+   "scenario": "fwd_3mps",
+   "rule": "hips near 0",
+   "pass": true,
+   "value": 0.125,
+   "threshold": 0.2,
+   "source": "CaT 2403.18765: hip angle <= 0.2 rad; PDF: keep the hip-side joint at 0",
+   "note": ""
+  },
+  {
+   "scenario": "fwd_3mps",
+   "rule": "front wheels ahead of COM",
+   "pass": true,
+   "value": 0.255,
+   "threshold": 0.0,
+   "source": "PDF: front wheels at or below the COM are not accepted; keep wheels under the front of the body",
+   "note": ""
+  },
+  {
+   "scenario": "fwd_3mps",
+   "rule": "front wheels not behind hips",
+   "pass": true,
+   "value": -0.016,
+   "threshold": 0.05,
+   "source": "PDF: wheels must not sit behind the hips / tuck in; tolerance = Lee's 0.05 m deadband. derived",
+   "note": ""
+  },
+  {
+   "scenario": "fwd_3mps",
+   "rule": "joint speed <= 75% no-load: violation fraction",
+   "pass": true,
+   "value": 0.0,
+   "threshold": 0.025,
+   "source": "Kim et al. 2308.12517: probabilistic constraint limit 0.025 (fraction of steps violating)",
+   "note": "P3O 2309.15430: joint-speed constraint at ~75% of the physical limit (6 of ~8 rad/s)"
+  },
+  {
+   "scenario": "fwd_3mps",
+   "rule": "torque <= 75% available (derating): violation fraction",
+   "pass": true,
+   "value": 0.0,
+   "threshold": 0.025,
+   "source": "Kim et al. 2308.12517: probabilistic constraint limit 0.025 (fraction of steps violating)",
+   "note": "P3O 2309.15430: torque constraint 75 of ~100 Nm; PDF: motors are derated, do not rely on peak torque"
+  },
+  {
+   "scenario": "fwd_3mps",
+   "rule": "smooth targets (rate): violation fraction",
+   "pass": true,
+   "value": 0.0,
+   "threshold": 0.025,
+   "source": "Kim et al. 2308.12517: probabilistic constraint limit 0.025 (fraction of steps violating)",
+   "note": "P3O 2309.15430: command smoothness, target rate <= half the joint speed limit"
+  },
+  {
+   "scenario": "fwd_3mps",
+   "rule": "smooth joints (acceleration): violation fraction",
+   "pass": true,
+   "value": 0.0,
+   "threshold": 0.025,
+   "source": "Kim et al. 2308.12517: probabilistic constraint limit 0.025 (fraction of steps violating)",
+   "note": "P3O 2309.15430: q_dd* = q_d*/dt with q_d* = half the joint speed limit, dt = policy step"
+  },
+  {
+   "scenario": "fwd_3mps",
+   "rule": "no large contact forces: violation fraction",
+   "pass": true,
+   "value": 0.0,
+   "threshold": 0.025,
+   "source": "Kim et al. 2308.12517: probabilistic constraint limit 0.025 (fraction of steps violating)",
+   "note": "CaT 2403.18765 (50 N, 2.5 kg Solo-12) and legged_gym (100 N, ~12 kg Go1) both cap the foot force at ~3.4-4x the static per-foot load; 4 x (m g / 4) = m g per wheel. derived"
+  },
+  {
+   "scenario": "fwd_3mps",
+   "rule": "legs quiet when wheels suffice (wheel lift)",
+   "pass": true,
+   "value": 0.0,
+   "threshold": 0.025,
+   "source": "Kim et al. 2308.12517: probabilistic constraint limit 0.025 (fraction of steps violating)",
+   "note": "robot_lab Go2-W / Lee 2405.01792 drive with legs at the default pose"
+  },
+  {
+   "scenario": "fwd_3mps",
+   "rule": "tracks vx",
+   "pass": true,
+   "value": 0.007,
+   "threshold": 0.2,
+   "source": "Lee et al. 2405.01792: success = tracking error below 20% of the command",
+   "note": ""
+  },
+  {
+   "scenario": "fwd_3mps",
+   "rule": "no drift on idle axis vy",
+   "pass": true,
+   "value": 0.009,
+   "threshold": 0.05,
+   "source": "Lee et al. 2405.01792: |v_des| < 0.05 is the zero-command case; applied to uncommanded axes (m/s, rad/s)",
+   "note": ""
+  },
+  {
+   "scenario": "fwd_3mps",
+   "rule": "no drift on idle axis wz",
+   "pass": true,
+   "value": 0.02,
+   "threshold": 0.05,
+   "source": "Lee et al. 2405.01792: |v_des| < 0.05 is the zero-command case; applied to uncommanded axes (m/s, rad/s)",
+   "note": ""
+  },
+  {
+   "scenario": "fwd_4mps",
+   "rule": "no fall (70 deg tilt)",
+   "pass": true,
+   "value": null,
+   "threshold": 1.2217304763960306,
+   "source": "PS: 70 deg pitch or roll triggers the hardware safety (fall)",
+   "note": ""
+  },
+  {
+   "scenario": "fwd_4mps",
+   "rule": "no self-contact",
+   "pass": true,
+   "value": 0,
+   "threshold": 0,
+   "source": "PS: no self collisions; PDF: self-collision counts on actual touch",
+   "note": ""
+  },
+  {
+   "scenario": "fwd_4mps",
+   "rule": "self-clearance gap",
+   "pass": true,
+   "value": 0.0364,
+   "threshold": 0.02,
+   "source": "PDF: 'a distance margin may be added, leave a safe gap' (no number given). 2-3 cm is the capsule-distance margin suggested in the research review; we take the lower end. derived",
+   "note": "trunk_collision~FL_thigh_collision1"
+  },
+  {
+   "scenario": "fwd_4mps",
+   "rule": "no knee/base ground touch",
+   "pass": true,
+   "value": 0,
+   "threshold": 0,
+   "source": "PDF: knees/base must not touch the ground; PS: fall",
+   "note": ""
+  },
+  {
+   "scenario": "fwd_4mps",
+   "rule": "height near stance",
+   "pass": true,
+   "value": 0.0272,
+   "threshold": 0.05,
+   "source": "Lee et al. 2405.01792: base-height deadband 0.05 m around nominal; README: stance 0.44049 m",
+   "note": ""
+  },
+  {
+   "scenario": "fwd_4mps",
+   "rule": "reaches the commanded speed (justifies leg use)",
+   "pass": true,
+   "value": 0.025,
+   "threshold": 0.2,
+   "source": "Lee et al. 2405.01792: success = tracking error below 20% of the command",
+   "note": ""
+  },
+  {
+   "scenario": "fwd_5mps",
+   "rule": "no fall (70 deg tilt)",
+   "pass": true,
+   "value": null,
+   "threshold": 1.2217304763960306,
+   "source": "PS: 70 deg pitch or roll triggers the hardware safety (fall)",
+   "note": ""
+  },
+  {
+   "scenario": "fwd_5mps",
+   "rule": "no self-contact",
+   "pass": true,
+   "value": 0,
+   "threshold": 0,
+   "source": "PS: no self collisions; PDF: self-collision counts on actual touch",
+   "note": ""
+  },
+  {
+   "scenario": "fwd_5mps",
+   "rule": "self-clearance gap",
+   "pass": true,
+   "value": 0.0356,
+   "threshold": 0.02,
+   "source": "PDF: 'a distance margin may be added, leave a safe gap' (no number given). 2-3 cm is the capsule-distance margin suggested in the research review; we take the lower end. derived",
+   "note": "trunk_collision~FL_thigh_collision2"
+  },
+  {
+   "scenario": "fwd_5mps",
+   "rule": "no knee/base ground touch",
+   "pass": true,
+   "value": 0,
+   "threshold": 0,
+   "source": "PDF: knees/base must not touch the ground; PS: fall",
+   "note": ""
+  },
+  {
+   "scenario": "fwd_5mps",
+   "rule": "height near stance",
+   "pass": true,
+   "value": 0.0291,
+   "threshold": 0.05,
+   "source": "Lee et al. 2405.01792: base-height deadband 0.05 m around nominal; README: stance 0.44049 m",
+   "note": ""
+  },
+  {
+   "scenario": "fwd_5mps",
+   "rule": "reaches the commanded speed (justifies leg use)",
+   "pass": true,
+   "value": 0.141,
+   "threshold": 0.2,
+   "source": "Lee et al. 2405.01792: success = tracking error below 20% of the command",
+   "note": ""
+  },
+  {
+   "scenario": "top_speed_0kg",
+   "rule": "no fall (70 deg tilt)",
+   "pass": true,
+   "value": null,
+   "threshold": 1.2217304763960306,
+   "source": "PS: 70 deg pitch or roll triggers the hardware safety (fall)",
+   "note": ""
+  },
+  {
+   "scenario": "top_speed_0kg",
+   "rule": "no self-contact",
+   "pass": true,
+   "value": 0,
+   "threshold": 0,
+   "source": "PS: no self collisions; PDF: self-collision counts on actual touch",
+   "note": ""
+  },
+  {
+   "scenario": "top_speed_0kg",
+   "rule": "self-clearance gap",
+   "pass": true,
+   "value": 0.0346,
+   "threshold": 0.02,
+   "source": "PDF: 'a distance margin may be added, leave a safe gap' (no number given). 2-3 cm is the capsule-distance margin suggested in the research review; we take the lower end. derived",
+   "note": "trunk_collision~FR_thigh_collision1"
+  },
+  {
+   "scenario": "top_speed_0kg",
+   "rule": "no knee/base ground touch",
+   "pass": true,
+   "value": 0,
+   "threshold": 0,
+   "source": "PDF: knees/base must not touch the ground; PS: fall",
+   "note": ""
+  },
+  {
+   "scenario": "top_speed_0kg",
+   "rule": "top speed >= 5 m/s",
+   "pass": false,
+   "value": 4.3,
+   "threshold": 5.0,
+   "source": "team floor (2026-11-24): top speed must stay >= 5 m/s",
+   "note": ""
+  },
+  {
+   "scenario": "top_speed_10kg",
+   "rule": "no fall (70 deg tilt)",
+   "pass": true,
+   "value": null,
+   "threshold": 1.2217304763960306,
+   "source": "PS: 70 deg pitch or roll triggers the hardware safety (fall)",
+   "note": ""
+  },
+  {
+   "scenario": "top_speed_10kg",
+   "rule": "no self-contact",
+   "pass": true,
+   "value": 0,
+   "threshold": 0,
+   "source": "PS: no self collisions; PDF: self-collision counts on actual touch",
+   "note": ""
+  },
+  {
+   "scenario": "top_speed_10kg",
+   "rule": "self-clearance gap",
+   "pass": true,
+   "value": 0.0364,
+   "threshold": 0.02,
+   "source": "PDF: 'a distance margin may be added, leave a safe gap' (no number given). 2-3 cm is the capsule-distance margin suggested in the research review; we take the lower end. derived",
+   "note": "trunk_collision~FL_thigh_collision1"
+  },
+  {
+   "scenario": "top_speed_10kg",
+   "rule": "no knee/base ground touch",
+   "pass": true,
+   "value": 0,
+   "threshold": 0,
+   "source": "PDF: knees/base must not touch the ground; PS: fall",
+   "note": ""
+  },
+  {
+   "scenario": "lat_+0.5mps",
+   "rule": "no fall (70 deg tilt)",
+   "pass": true,
+   "value": null,
+   "threshold": 1.2217304763960306,
+   "source": "PS: 70 deg pitch or roll triggers the hardware safety (fall)",
+   "note": ""
+  },
+  {
+   "scenario": "lat_+0.5mps",
+   "rule": "no self-contact",
+   "pass": true,
+   "value": 0,
+   "threshold": 0,
+   "source": "PS: no self collisions; PDF: self-collision counts on actual touch",
+   "note": ""
+  },
+  {
+   "scenario": "lat_+0.5mps",
+   "rule": "self-clearance gap",
+   "pass": true,
+   "value": 0.0344,
+   "threshold": 0.02,
+   "source": "PDF: 'a distance margin may be added, leave a safe gap' (no number given). 2-3 cm is the capsule-distance margin suggested in the research review; we take the lower end. derived",
+   "note": "trunk_collision~FL_thigh_collision2"
+  },
+  {
+   "scenario": "lat_+0.5mps",
+   "rule": "no knee/base ground touch",
+   "pass": true,
+   "value": 0,
+   "threshold": 0,
+   "source": "PDF: knees/base must not touch the ground; PS: fall",
+   "note": ""
+  },
+  {
+   "scenario": "lat_+0.5mps",
+   "rule": "height near stance",
+   "pass": true,
+   "value": 0.0153,
+   "threshold": 0.05,
+   "source": "Lee et al. 2405.01792: base-height deadband 0.05 m around nominal; README: stance 0.44049 m",
+   "note": ""
+  },
+  {
+   "scenario": "lat_+0.5mps",
+   "rule": "no large height changes",
+   "pass": true,
+   "value": 0.0013,
+   "threshold": 0.018,
+   "source": "derived from Lee's 0.05 m deadband: a sinusoid with std s has peak-to-peak 2*sqrt(2)*s <= 0.05 m",
+   "note": ""
+  },
+  {
+   "scenario": "lat_+0.5mps",
+   "rule": "calm body (orthogonal velocity)",
+   "pass": true,
+   "value": 0.093,
+   "threshold": 0.35,
+   "source": "Kim et al. 2308.12517: orthogonal velocity |(v_z, w_x, w_y)|_1 / 3 <= 0.35 (average constraint)",
+   "note": ""
+  },
+  {
+   "scenario": "lat_+0.5mps",
+   "rule": "level body (tilt RMS)",
+   "pass": true,
+   "value": 0.017,
+   "threshold": 0.1,
+   "source": "CaT 2403.18765: base orientation |(roll, pitch)| <= 0.1 rad",
+   "note": ""
+  },
+  {
+   "scenario": "lat_+0.5mps",
+   "rule": "hips near 0",
+   "pass": true,
+   "value": 0.148,
+   "threshold": 0.2,
+   "source": "CaT 2403.18765: hip angle <= 0.2 rad; PDF: keep the hip-side joint at 0",
+   "note": ""
+  },
+  {
+   "scenario": "lat_+0.5mps",
+   "rule": "front wheels ahead of COM",
+   "pass": true,
+   "value": 0.222,
+   "threshold": 0.0,
+   "source": "PDF: front wheels at or below the COM are not accepted; keep wheels under the front of the body",
+   "note": ""
+  },
+  {
+   "scenario": "lat_+0.5mps",
+   "rule": "front wheels not behind hips",
+   "pass": true,
+   "value": 0.024,
+   "threshold": 0.05,
+   "source": "PDF: wheels must not sit behind the hips / tuck in; tolerance = Lee's 0.05 m deadband. derived",
+   "note": ""
+  },
+  {
+   "scenario": "lat_+0.5mps",
+   "rule": "joint speed <= 75% no-load: violation fraction",
+   "pass": true,
+   "value": 0.0,
+   "threshold": 0.025,
+   "source": "Kim et al. 2308.12517: probabilistic constraint limit 0.025 (fraction of steps violating)",
+   "note": "P3O 2309.15430: joint-speed constraint at ~75% of the physical limit (6 of ~8 rad/s)"
+  },
+  {
+   "scenario": "lat_+0.5mps",
+   "rule": "torque <= 75% available (derating): violation fraction",
+   "pass": true,
+   "value": 0.0,
+   "threshold": 0.025,
+   "source": "Kim et al. 2308.12517: probabilistic constraint limit 0.025 (fraction of steps violating)",
+   "note": "P3O 2309.15430: torque constraint 75 of ~100 Nm; PDF: motors are derated, do not rely on peak torque"
+  },
+  {
+   "scenario": "lat_+0.5mps",
+   "rule": "smooth targets (rate): violation fraction",
+   "pass": false,
+   "value": 0.7,
+   "threshold": 0.025,
+   "source": "Kim et al. 2308.12517: probabilistic constraint limit 0.025 (fraction of steps violating)",
+   "note": "P3O 2309.15430: command smoothness, target rate <= half the joint speed limit"
+  },
+  {
+   "scenario": "lat_+0.5mps",
+   "rule": "smooth joints (acceleration): violation fraction",
+   "pass": true,
+   "value": 0.025,
+   "threshold": 0.025,
+   "source": "Kim et al. 2308.12517: probabilistic constraint limit 0.025 (fraction of steps violating)",
+   "note": "P3O 2309.15430: q_dd* = q_d*/dt with q_d* = half the joint speed limit, dt = policy step"
+  },
+  {
+   "scenario": "lat_+0.5mps",
+   "rule": "no large contact forces: violation fraction",
+   "pass": true,
+   "value": 0.0,
+   "threshold": 0.025,
+   "source": "Kim et al. 2308.12517: probabilistic constraint limit 0.025 (fraction of steps violating)",
+   "note": "CaT 2403.18765 (50 N, 2.5 kg Solo-12) and legged_gym (100 N, ~12 kg Go1) both cap the foot force at ~3.4-4x the static per-foot load; 4 x (m g / 4) = m g per wheel. derived"
+  },
+  {
+   "scenario": "lat_+0.5mps",
+   "rule": "tracks vy",
+   "pass": false,
+   "value": 0.326,
+   "threshold": 0.2,
+   "source": "Lee et al. 2405.01792: success = tracking error below 20% of the command",
+   "note": ""
+  },
+  {
+   "scenario": "lat_+0.5mps",
+   "rule": "no drift on idle axis vx",
+   "pass": true,
+   "value": 0.007,
+   "threshold": 0.05,
+   "source": "Lee et al. 2405.01792: |v_des| < 0.05 is the zero-command case; applied to uncommanded axes (m/s, rad/s)",
+   "note": ""
+  },
+  {
+   "scenario": "lat_+0.5mps",
+   "rule": "no drift on idle axis wz",
+   "pass": true,
+   "value": 0.002,
+   "threshold": 0.05,
+   "source": "Lee et al. 2405.01792: |v_des| < 0.05 is the zero-command case; applied to uncommanded axes (m/s, rad/s)",
+   "note": ""
+  },
+  {
+   "scenario": "lat_+0.5mps",
+   "rule": "no roll lean in sideways motion",
+   "pass": true,
+   "value": 0.013,
+   "threshold": 0.1,
+   "source": "CaT 2403.18765: base orientation |(roll, pitch)| <= 0.1 rad",
+   "note": ""
+  },
+  {
+   "scenario": "lat_-0.5mps",
+   "rule": "no fall (70 deg tilt)",
+   "pass": true,
+   "value": null,
+   "threshold": 1.2217304763960306,
+   "source": "PS: 70 deg pitch or roll triggers the hardware safety (fall)",
+   "note": ""
+  },
+  {
+   "scenario": "lat_-0.5mps",
+   "rule": "no self-contact",
+   "pass": true,
+   "value": 0,
+   "threshold": 0,
+   "source": "PS: no self collisions; PDF: self-collision counts on actual touch",
+   "note": ""
+  },
+  {
+   "scenario": "lat_-0.5mps",
+   "rule": "self-clearance gap",
+   "pass": true,
+   "value": 0.0351,
+   "threshold": 0.02,
+   "source": "PDF: 'a distance margin may be added, leave a safe gap' (no number given). 2-3 cm is the capsule-distance margin suggested in the research review; we take the lower end. derived",
+   "note": "trunk_collision~FR_thigh_collision2"
+  },
+  {
+   "scenario": "lat_-0.5mps",
+   "rule": "no knee/base ground touch",
+   "pass": true,
+   "value": 0,
+   "threshold": 0,
+   "source": "PDF: knees/base must not touch the ground; PS: fall",
+   "note": ""
+  },
+  {
+   "scenario": "lat_-0.5mps",
+   "rule": "height near stance",
+   "pass": true,
+   "value": 0.0151,
+   "threshold": 0.05,
+   "source": "Lee et al. 2405.01792: base-height deadband 0.05 m around nominal; README: stance 0.44049 m",
+   "note": ""
+  },
+  {
+   "scenario": "lat_-0.5mps",
+   "rule": "no large height changes",
+   "pass": true,
+   "value": 0.0013,
+   "threshold": 0.018,
+   "source": "derived from Lee's 0.05 m deadband: a sinusoid with std s has peak-to-peak 2*sqrt(2)*s <= 0.05 m",
+   "note": ""
+  },
+  {
+   "scenario": "lat_-0.5mps",
+   "rule": "calm body (orthogonal velocity)",
+   "pass": true,
+   "value": 0.094,
+   "threshold": 0.35,
+   "source": "Kim et al. 2308.12517: orthogonal velocity |(v_z, w_x, w_y)|_1 / 3 <= 0.35 (average constraint)",
+   "note": ""
+  },
+  {
+   "scenario": "lat_-0.5mps",
+   "rule": "level body (tilt RMS)",
+   "pass": true,
+   "value": 0.019,
+   "threshold": 0.1,
+   "source": "CaT 2403.18765: base orientation |(roll, pitch)| <= 0.1 rad",
+   "note": ""
+  },
+  {
+   "scenario": "lat_-0.5mps",
+   "rule": "hips near 0",
+   "pass": true,
+   "value": 0.145,
+   "threshold": 0.2,
+   "source": "CaT 2403.18765: hip angle <= 0.2 rad; PDF: keep the hip-side joint at 0",
+   "note": ""
+  },
+  {
+   "scenario": "lat_-0.5mps",
+   "rule": "front wheels ahead of COM",
+   "pass": true,
+   "value": 0.222,
+   "threshold": 0.0,
+   "source": "PDF: front wheels at or below the COM are not accepted; keep wheels under the front of the body",
+   "note": ""
+  },
+  {
+   "scenario": "lat_-0.5mps",
+   "rule": "front wheels not behind hips",
+   "pass": true,
+   "value": 0.024,
+   "threshold": 0.05,
+   "source": "PDF: wheels must not sit behind the hips / tuck in; tolerance = Lee's 0.05 m deadband. derived",
+   "note": ""
+  },
+  {
+   "scenario": "lat_-0.5mps",
+   "rule": "joint speed <= 75% no-load: violation fraction",
+   "pass": true,
+   "value": 0.0,
+   "threshold": 0.025,
+   "source": "Kim et al. 2308.12517: probabilistic constraint limit 0.025 (fraction of steps violating)",
+   "note": "P3O 2309.15430: joint-speed constraint at ~75% of the physical limit (6 of ~8 rad/s)"
+  },
+  {
+   "scenario": "lat_-0.5mps",
+   "rule": "torque <= 75% available (derating): violation fraction",
+   "pass": true,
+   "value": 0.0,
+   "threshold": 0.025,
+   "source": "Kim et al. 2308.12517: probabilistic constraint limit 0.025 (fraction of steps violating)",
+   "note": "P3O 2309.15430: torque constraint 75 of ~100 Nm; PDF: motors are derated, do not rely on peak torque"
+  },
+  {
+   "scenario": "lat_-0.5mps",
+   "rule": "smooth targets (rate): violation fraction",
+   "pass": false,
+   "value": 0.695,
+   "threshold": 0.025,
+   "source": "Kim et al. 2308.12517: probabilistic constraint limit 0.025 (fraction of steps violating)",
+   "note": "P3O 2309.15430: command smoothness, target rate <= half the joint speed limit"
+  },
+  {
+   "scenario": "lat_-0.5mps",
+   "rule": "smooth joints (acceleration): violation fraction",
+   "pass": false,
+   "value": 0.035,
+   "threshold": 0.025,
+   "source": "Kim et al. 2308.12517: probabilistic constraint limit 0.025 (fraction of steps violating)",
+   "note": "P3O 2309.15430: q_dd* = q_d*/dt with q_d* = half the joint speed limit, dt = policy step"
+  },
+  {
+   "scenario": "lat_-0.5mps",
+   "rule": "no large contact forces: violation fraction",
+   "pass": true,
+   "value": 0.0,
+   "threshold": 0.025,
+   "source": "Kim et al. 2308.12517: probabilistic constraint limit 0.025 (fraction of steps violating)",
+   "note": "CaT 2403.18765 (50 N, 2.5 kg Solo-12) and legged_gym (100 N, ~12 kg Go1) both cap the foot force at ~3.4-4x the static per-foot load; 4 x (m g / 4) = m g per wheel. derived"
+  },
+  {
+   "scenario": "lat_-0.5mps",
+   "rule": "tracks vy",
+   "pass": false,
+   "value": 0.323,
+   "threshold": 0.2,
+   "source": "Lee et al. 2405.01792: success = tracking error below 20% of the command",
+   "note": ""
+  },
+  {
+   "scenario": "lat_-0.5mps",
+   "rule": "no drift on idle axis vx",
+   "pass": true,
+   "value": 0.004,
+   "threshold": 0.05,
+   "source": "Lee et al. 2405.01792: |v_des| < 0.05 is the zero-command case; applied to uncommanded axes (m/s, rad/s)",
+   "note": ""
+  },
+  {
+   "scenario": "lat_-0.5mps",
+   "rule": "no drift on idle axis wz",
+   "pass": true,
+   "value": 0.002,
+   "threshold": 0.05,
+   "source": "Lee et al. 2405.01792: |v_des| < 0.05 is the zero-command case; applied to uncommanded axes (m/s, rad/s)",
+   "note": ""
+  },
+  {
+   "scenario": "lat_-0.5mps",
+   "rule": "no roll lean in sideways motion",
+   "pass": true,
+   "value": 0.017,
+   "threshold": 0.1,
+   "source": "CaT 2403.18765: base orientation |(roll, pitch)| <= 0.1 rad",
+   "note": ""
+  },
+  {
+   "scenario": "lat_+1mps",
+   "rule": "no fall (70 deg tilt)",
+   "pass": true,
+   "value": null,
+   "threshold": 1.2217304763960306,
+   "source": "PS: 70 deg pitch or roll triggers the hardware safety (fall)",
+   "note": ""
+  },
+  {
+   "scenario": "lat_+1mps",
+   "rule": "no self-contact",
+   "pass": true,
+   "value": 0,
+   "threshold": 0,
+   "source": "PS: no self collisions; PDF: self-collision counts on actual touch",
+   "note": ""
+  },
+  {
+   "scenario": "lat_+1mps",
+   "rule": "self-clearance gap",
+   "pass": true,
+   "value": 0.0352,
+   "threshold": 0.02,
+   "source": "PDF: 'a distance margin may be added, leave a safe gap' (no number given). 2-3 cm is the capsule-distance margin suggested in the research review; we take the lower end. derived",
+   "note": "trunk_collision~FL_thigh_collision2"
+  },
+  {
+   "scenario": "lat_+1mps",
+   "rule": "no knee/base ground touch",
+   "pass": true,
+   "value": 0,
+   "threshold": 0,
+   "source": "PDF: knees/base must not touch the ground; PS: fall",
+   "note": ""
+  },
+  {
+   "scenario": "lat_+1mps",
+   "rule": "height near stance",
+   "pass": true,
+   "value": 0.0091,
+   "threshold": 0.05,
+   "source": "Lee et al. 2405.01792: base-height deadband 0.05 m around nominal; README: stance 0.44049 m",
+   "note": ""
+  },
+  {
+   "scenario": "lat_+1mps",
+   "rule": "no large height changes",
+   "pass": true,
+   "value": 0.0017,
+   "threshold": 0.018,
+   "source": "derived from Lee's 0.05 m deadband: a sinusoid with std s has peak-to-peak 2*sqrt(2)*s <= 0.05 m",
+   "note": ""
+  },
+  {
+   "scenario": "lat_+1mps",
+   "rule": "calm body (orthogonal velocity)",
+   "pass": true,
+   "value": 0.11,
+   "threshold": 0.35,
+   "source": "Kim et al. 2308.12517: orthogonal velocity |(v_z, w_x, w_y)|_1 / 3 <= 0.35 (average constraint)",
+   "note": ""
+  },
+  {
+   "scenario": "lat_+1mps",
+   "rule": "level body (tilt RMS)",
+   "pass": true,
+   "value": 0.024,
+   "threshold": 0.1,
+   "source": "CaT 2403.18765: base orientation |(roll, pitch)| <= 0.1 rad",
+   "note": ""
+  },
+  {
+   "scenario": "lat_+1mps",
+   "rule": "hips near 0",
+   "pass": true,
+   "value": 0.187,
+   "threshold": 0.2,
+   "source": "CaT 2403.18765: hip angle <= 0.2 rad; PDF: keep the hip-side joint at 0",
+   "note": ""
+  },
+  {
+   "scenario": "lat_+1mps",
+   "rule": "front wheels ahead of COM",
+   "pass": true,
+   "value": 0.22,
+   "threshold": 0.0,
+   "source": "PDF: front wheels at or below the COM are not accepted; keep wheels under the front of the body",
+   "note": ""
+  },
+  {
+   "scenario": "lat_+1mps",
+   "rule": "front wheels not behind hips",
+   "pass": true,
+   "value": 0.026,
+   "threshold": 0.05,
+   "source": "PDF: wheels must not sit behind the hips / tuck in; tolerance = Lee's 0.05 m deadband. derived",
+   "note": ""
+  },
+  {
+   "scenario": "lat_+1mps",
+   "rule": "joint speed <= 75% no-load: violation fraction",
+   "pass": false,
+   "value": 0.06,
+   "threshold": 0.025,
+   "source": "Kim et al. 2308.12517: probabilistic constraint limit 0.025 (fraction of steps violating)",
+   "note": "P3O 2309.15430: joint-speed constraint at ~75% of the physical limit (6 of ~8 rad/s)"
+  },
+  {
+   "scenario": "lat_+1mps",
+   "rule": "torque <= 75% available (derating): violation fraction",
+   "pass": true,
+   "value": 0.01,
+   "threshold": 0.025,
+   "source": "Kim et al. 2308.12517: probabilistic constraint limit 0.025 (fraction of steps violating)",
+   "note": "P3O 2309.15430: torque constraint 75 of ~100 Nm; PDF: motors are derated, do not rely on peak torque"
+  },
+  {
+   "scenario": "lat_+1mps",
+   "rule": "smooth targets (rate): violation fraction",
+   "pass": false,
+   "value": 0.66,
+   "threshold": 0.025,
+   "source": "Kim et al. 2308.12517: probabilistic constraint limit 0.025 (fraction of steps violating)",
+   "note": "P3O 2309.15430: command smoothness, target rate <= half the joint speed limit"
+  },
+  {
+   "scenario": "lat_+1mps",
+   "rule": "smooth joints (acceleration): violation fraction",
+   "pass": false,
+   "value": 0.145,
+   "threshold": 0.025,
+   "source": "Kim et al. 2308.12517: probabilistic constraint limit 0.025 (fraction of steps violating)",
+   "note": "P3O 2309.15430: q_dd* = q_d*/dt with q_d* = half the joint speed limit, dt = policy step"
+  },
+  {
+   "scenario": "lat_+1mps",
+   "rule": "no large contact forces: violation fraction",
+   "pass": false,
+   "value": 0.07,
+   "threshold": 0.025,
+   "source": "Kim et al. 2308.12517: probabilistic constraint limit 0.025 (fraction of steps violating)",
+   "note": "CaT 2403.18765 (50 N, 2.5 kg Solo-12) and legged_gym (100 N, ~12 kg Go1) both cap the foot force at ~3.4-4x the static per-foot load; 4 x (m g / 4) = m g per wheel. derived"
+  },
+  {
+   "scenario": "lat_+1mps",
+   "rule": "tracks vy",
+   "pass": false,
+   "value": 0.234,
+   "threshold": 0.2,
+   "source": "Lee et al. 2405.01792: success = tracking error below 20% of the command",
+   "note": ""
+  },
+  {
+   "scenario": "lat_+1mps",
+   "rule": "no drift on idle axis vx",
+   "pass": true,
+   "value": 0.049,
+   "threshold": 0.05,
+   "source": "Lee et al. 2405.01792: |v_des| < 0.05 is the zero-command case; applied to uncommanded axes (m/s, rad/s)",
+   "note": ""
+  },
+  {
+   "scenario": "lat_+1mps",
+   "rule": "no drift on idle axis wz",
+   "pass": true,
+   "value": 0.01,
+   "threshold": 0.05,
+   "source": "Lee et al. 2405.01792: |v_des| < 0.05 is the zero-command case; applied to uncommanded axes (m/s, rad/s)",
+   "note": ""
+  },
+  {
+   "scenario": "lat_+1mps",
+   "rule": "no roll lean in sideways motion",
+   "pass": true,
+   "value": 0.029,
+   "threshold": 0.1,
+   "source": "CaT 2403.18765: base orientation |(roll, pitch)| <= 0.1 rad",
+   "note": ""
+  },
+  {
+   "scenario": "yaw_+1_mu0.4",
+   "rule": "no fall (70 deg tilt)",
+   "pass": true,
+   "value": null,
+   "threshold": 1.2217304763960306,
+   "source": "PS: 70 deg pitch or roll triggers the hardware safety (fall)",
+   "note": ""
+  },
+  {
+   "scenario": "yaw_+1_mu0.4",
+   "rule": "no self-contact",
+   "pass": true,
+   "value": 0,
+   "threshold": 0,
+   "source": "PS: no self collisions; PDF: self-collision counts on actual touch",
+   "note": ""
+  },
+  {
+   "scenario": "yaw_+1_mu0.4",
+   "rule": "self-clearance gap",
+   "pass": true,
+   "value": 0.0398,
+   "threshold": 0.02,
+   "source": "PDF: 'a distance margin may be added, leave a safe gap' (no number given). 2-3 cm is the capsule-distance margin suggested in the research review; we take the lower end. derived",
+   "note": "trunk_collision~FL_thigh_collision2"
+  },
+  {
+   "scenario": "yaw_+1_mu0.4",
+   "rule": "no knee/base ground touch",
+   "pass": true,
+   "value": 0,
+   "threshold": 0,
+   "source": "PDF: knees/base must not touch the ground; PS: fall",
+   "note": ""
+  },
+  {
+   "scenario": "yaw_+1_mu0.4",
+   "rule": "height near stance",
+   "pass": true,
+   "value": 0.0219,
+   "threshold": 0.05,
+   "source": "Lee et al. 2405.01792: base-height deadband 0.05 m around nominal; README: stance 0.44049 m",
+   "note": ""
+  },
+  {
+   "scenario": "yaw_+1_mu0.4",
+   "rule": "no large height changes",
+   "pass": true,
+   "value": 0.001,
+   "threshold": 0.018,
+   "source": "derived from Lee's 0.05 m deadband: a sinusoid with std s has peak-to-peak 2*sqrt(2)*s <= 0.05 m",
+   "note": ""
+  },
+  {
+   "scenario": "yaw_+1_mu0.4",
+   "rule": "calm body (orthogonal velocity)",
+   "pass": true,
+   "value": 0.038,
+   "threshold": 0.35,
+   "source": "Kim et al. 2308.12517: orthogonal velocity |(v_z, w_x, w_y)|_1 / 3 <= 0.35 (average constraint)",
+   "note": ""
+  },
+  {
+   "scenario": "yaw_+1_mu0.4",
+   "rule": "level body (tilt RMS)",
+   "pass": true,
+   "value": 0.011,
+   "threshold": 0.1,
+   "source": "CaT 2403.18765: base orientation |(roll, pitch)| <= 0.1 rad",
+   "note": ""
+  },
+  {
+   "scenario": "yaw_+1_mu0.4",
+   "rule": "hips near 0",
+   "pass": true,
+   "value": 0.134,
+   "threshold": 0.2,
+   "source": "CaT 2403.18765: hip angle <= 0.2 rad; PDF: keep the hip-side joint at 0",
+   "note": ""
+  },
+  {
+   "scenario": "yaw_+1_mu0.4",
+   "rule": "front wheels ahead of COM",
+   "pass": true,
+   "value": 0.227,
+   "threshold": 0.0,
+   "source": "PDF: front wheels at or below the COM are not accepted; keep wheels under the front of the body",
+   "note": ""
+  },
+  {
+   "scenario": "yaw_+1_mu0.4",
+   "rule": "front wheels not behind hips",
+   "pass": true,
+   "value": 0.019,
+   "threshold": 0.05,
+   "source": "PDF: wheels must not sit behind the hips / tuck in; tolerance = Lee's 0.05 m deadband. derived",
+   "note": ""
+  },
+  {
+   "scenario": "yaw_+1_mu0.4",
+   "rule": "joint speed <= 75% no-load: violation fraction",
+   "pass": true,
+   "value": 0.0,
+   "threshold": 0.025,
+   "source": "Kim et al. 2308.12517: probabilistic constraint limit 0.025 (fraction of steps violating)",
+   "note": "P3O 2309.15430: joint-speed constraint at ~75% of the physical limit (6 of ~8 rad/s)"
+  },
+  {
+   "scenario": "yaw_+1_mu0.4",
+   "rule": "torque <= 75% available (derating): violation fraction",
+   "pass": true,
+   "value": 0.0,
+   "threshold": 0.025,
+   "source": "Kim et al. 2308.12517: probabilistic constraint limit 0.025 (fraction of steps violating)",
+   "note": "P3O 2309.15430: torque constraint 75 of ~100 Nm; PDF: motors are derated, do not rely on peak torque"
+  },
+  {
+   "scenario": "yaw_+1_mu0.4",
+   "rule": "smooth targets (rate): violation fraction",
+   "pass": false,
+   "value": 0.6,
+   "threshold": 0.025,
+   "source": "Kim et al. 2308.12517: probabilistic constraint limit 0.025 (fraction of steps violating)",
+   "note": "P3O 2309.15430: command smoothness, target rate <= half the joint speed limit"
+  },
+  {
+   "scenario": "yaw_+1_mu0.4",
+   "rule": "smooth joints (acceleration): violation fraction",
+   "pass": true,
+   "value": 0.0,
+   "threshold": 0.025,
+   "source": "Kim et al. 2308.12517: probabilistic constraint limit 0.025 (fraction of steps violating)",
+   "note": "P3O 2309.15430: q_dd* = q_d*/dt with q_d* = half the joint speed limit, dt = policy step"
+  },
+  {
+   "scenario": "yaw_+1_mu0.4",
+   "rule": "no large contact forces: violation fraction",
+   "pass": true,
+   "value": 0.0,
+   "threshold": 0.025,
+   "source": "Kim et al. 2308.12517: probabilistic constraint limit 0.025 (fraction of steps violating)",
+   "note": "CaT 2403.18765 (50 N, 2.5 kg Solo-12) and legged_gym (100 N, ~12 kg Go1) both cap the foot force at ~3.4-4x the static per-foot load; 4 x (m g / 4) = m g per wheel. derived"
+  },
+  {
+   "scenario": "yaw_+1_mu0.4",
+   "rule": "tracks wz",
+   "pass": true,
+   "value": 0.019,
+   "threshold": 0.2,
+   "source": "Lee et al. 2405.01792: success = tracking error below 20% of the command",
+   "note": ""
+  },
+  {
+   "scenario": "yaw_+1_mu0.4",
+   "rule": "no drift on idle axis vx",
+   "pass": true,
+   "value": 0.047,
+   "threshold": 0.05,
+   "source": "Lee et al. 2405.01792: |v_des| < 0.05 is the zero-command case; applied to uncommanded axes (m/s, rad/s)",
+   "note": ""
+  },
+  {
+   "scenario": "yaw_+1_mu0.4",
+   "rule": "no drift on idle axis vy",
+   "pass": true,
+   "value": 0.018,
+   "threshold": 0.05,
+   "source": "Lee et al. 2405.01792: |v_des| < 0.05 is the zero-command case; applied to uncommanded axes (m/s, rad/s)",
+   "note": ""
+  },
+  {
+   "scenario": "yaw_+1_mu1",
+   "rule": "no fall (70 deg tilt)",
+   "pass": true,
+   "value": null,
+   "threshold": 1.2217304763960306,
+   "source": "PS: 70 deg pitch or roll triggers the hardware safety (fall)",
+   "note": ""
+  },
+  {
+   "scenario": "yaw_+1_mu1",
+   "rule": "no self-contact",
+   "pass": true,
+   "value": 0,
+   "threshold": 0,
+   "source": "PS: no self collisions; PDF: self-collision counts on actual touch",
+   "note": ""
+  },
+  {
+   "scenario": "yaw_+1_mu1",
+   "rule": "self-clearance gap",
+   "pass": true,
+   "value": 0.0352,
+   "threshold": 0.02,
+   "source": "PDF: 'a distance margin may be added, leave a safe gap' (no number given). 2-3 cm is the capsule-distance margin suggested in the research review; we take the lower end. derived",
+   "note": "trunk_collision~FL_thigh_collision2"
+  },
+  {
+   "scenario": "yaw_+1_mu1",
+   "rule": "no knee/base ground touch",
+   "pass": true,
+   "value": 0,
+   "threshold": 0,
+   "source": "PDF: knees/base must not touch the ground; PS: fall",
+   "note": ""
+  },
+  {
+   "scenario": "yaw_+1_mu1",
+   "rule": "height near stance",
+   "pass": true,
+   "value": 0.0234,
+   "threshold": 0.05,
+   "source": "Lee et al. 2405.01792: base-height deadband 0.05 m around nominal; README: stance 0.44049 m",
+   "note": ""
+  },
+  {
+   "scenario": "yaw_+1_mu1",
+   "rule": "no large height changes",
+   "pass": true,
+   "value": 0.0011,
+   "threshold": 0.018,
+   "source": "derived from Lee's 0.05 m deadband: a sinusoid with std s has peak-to-peak 2*sqrt(2)*s <= 0.05 m",
+   "note": ""
+  },
+  {
+   "scenario": "yaw_+1_mu1",
+   "rule": "calm body (orthogonal velocity)",
+   "pass": true,
+   "value": 0.043,
+   "threshold": 0.35,
+   "source": "Kim et al. 2308.12517: orthogonal velocity |(v_z, w_x, w_y)|_1 / 3 <= 0.35 (average constraint)",
+   "note": ""
+  },
+  {
+   "scenario": "yaw_+1_mu1",
+   "rule": "level body (tilt RMS)",
+   "pass": true,
+   "value": 0.008,
+   "threshold": 0.1,
+   "source": "CaT 2403.18765: base orientation |(roll, pitch)| <= 0.1 rad",
+   "note": ""
+  },
+  {
+   "scenario": "yaw_+1_mu1",
+   "rule": "hips near 0",
+   "pass": true,
+   "value": 0.156,
+   "threshold": 0.2,
+   "source": "CaT 2403.18765: hip angle <= 0.2 rad; PDF: keep the hip-side joint at 0",
+   "note": ""
+  },
+  {
+   "scenario": "yaw_+1_mu1",
+   "rule": "front wheels ahead of COM",
+   "pass": true,
+   "value": 0.212,
+   "threshold": 0.0,
+   "source": "PDF: front wheels at or below the COM are not accepted; keep wheels under the front of the body",
+   "note": ""
+  },
+  {
+   "scenario": "yaw_+1_mu1",
+   "rule": "front wheels not behind hips",
+   "pass": true,
+   "value": 0.035,
+   "threshold": 0.05,
+   "source": "PDF: wheels must not sit behind the hips / tuck in; tolerance = Lee's 0.05 m deadband. derived",
+   "note": ""
+  },
+  {
+   "scenario": "yaw_+1_mu1",
+   "rule": "joint speed <= 75% no-load: violation fraction",
+   "pass": true,
+   "value": 0.0,
+   "threshold": 0.025,
+   "source": "Kim et al. 2308.12517: probabilistic constraint limit 0.025 (fraction of steps violating)",
+   "note": "P3O 2309.15430: joint-speed constraint at ~75% of the physical limit (6 of ~8 rad/s)"
+  },
+  {
+   "scenario": "yaw_+1_mu1",
+   "rule": "torque <= 75% available (derating): violation fraction",
+   "pass": true,
+   "value": 0.0,
+   "threshold": 0.025,
+   "source": "Kim et al. 2308.12517: probabilistic constraint limit 0.025 (fraction of steps violating)",
+   "note": "P3O 2309.15430: torque constraint 75 of ~100 Nm; PDF: motors are derated, do not rely on peak torque"
+  },
+  {
+   "scenario": "yaw_+1_mu1",
+   "rule": "smooth targets (rate): violation fraction",
+   "pass": false,
+   "value": 0.745,
+   "threshold": 0.025,
+   "source": "Kim et al. 2308.12517: probabilistic constraint limit 0.025 (fraction of steps violating)",
+   "note": "P3O 2309.15430: command smoothness, target rate <= half the joint speed limit"
+  },
+  {
+   "scenario": "yaw_+1_mu1",
+   "rule": "smooth joints (acceleration): violation fraction",
+   "pass": true,
+   "value": 0.0,
+   "threshold": 0.025,
+   "source": "Kim et al. 2308.12517: probabilistic constraint limit 0.025 (fraction of steps violating)",
+   "note": "P3O 2309.15430: q_dd* = q_d*/dt with q_d* = half the joint speed limit, dt = policy step"
+  },
+  {
+   "scenario": "yaw_+1_mu1",
+   "rule": "no large contact forces: violation fraction",
+   "pass": true,
+   "value": 0.0,
+   "threshold": 0.025,
+   "source": "Kim et al. 2308.12517: probabilistic constraint limit 0.025 (fraction of steps violating)",
+   "note": "CaT 2403.18765 (50 N, 2.5 kg Solo-12) and legged_gym (100 N, ~12 kg Go1) both cap the foot force at ~3.4-4x the static per-foot load; 4 x (m g / 4) = m g per wheel. derived"
+  },
+  {
+   "scenario": "yaw_+1_mu1",
+   "rule": "tracks wz",
+   "pass": true,
+   "value": 0.095,
+   "threshold": 0.2,
+   "source": "Lee et al. 2405.01792: success = tracking error below 20% of the command",
+   "note": ""
+  },
+  {
+   "scenario": "yaw_+1_mu1",
+   "rule": "no drift on idle axis vx",
+   "pass": true,
+   "value": 0.037,
+   "threshold": 0.05,
+   "source": "Lee et al. 2405.01792: |v_des| < 0.05 is the zero-command case; applied to uncommanded axes (m/s, rad/s)",
+   "note": ""
+  },
+  {
+   "scenario": "yaw_+1_mu1",
+   "rule": "no drift on idle axis vy",
+   "pass": true,
+   "value": 0.018,
+   "threshold": 0.05,
+   "source": "Lee et al. 2405.01792: |v_des| < 0.05 is the zero-command case; applied to uncommanded axes (m/s, rad/s)",
+   "note": ""
+  },
+  {
+   "scenario": "yaw_+1_mu1.6",
+   "rule": "no fall (70 deg tilt)",
+   "pass": true,
+   "value": null,
+   "threshold": 1.2217304763960306,
+   "source": "PS: 70 deg pitch or roll triggers the hardware safety (fall)",
+   "note": ""
+  },
+  {
+   "scenario": "yaw_+1_mu1.6",
+   "rule": "no self-contact",
+   "pass": true,
+   "value": 0,
+   "threshold": 0,
+   "source": "PS: no self collisions; PDF: self-collision counts on actual touch",
+   "note": ""
+  },
+  {
+   "scenario": "yaw_+1_mu1.6",
+   "rule": "self-clearance gap",
+   "pass": true,
+   "value": 0.0317,
+   "threshold": 0.02,
+   "source": "PDF: 'a distance margin may be added, leave a safe gap' (no number given). 2-3 cm is the capsule-distance margin suggested in the research review; we take the lower end. derived",
+   "note": "trunk_collision~FL_thigh_collision1"
+  },
+  {
+   "scenario": "yaw_+1_mu1.6",
+   "rule": "no knee/base ground touch",
+   "pass": true,
+   "value": 0,
+   "threshold": 0,
+   "source": "PDF: knees/base must not touch the ground; PS: fall",
+   "note": ""
+  },
+  {
+   "scenario": "yaw_+1_mu1.6",
+   "rule": "height near stance",
+   "pass": true,
+   "value": 0.0244,
+   "threshold": 0.05,
+   "source": "Lee et al. 2405.01792: base-height deadband 0.05 m around nominal; README: stance 0.44049 m",
+   "note": ""
+  },
+  {
+   "scenario": "yaw_+1_mu1.6",
+   "rule": "no large height changes",
+   "pass": true,
+   "value": 0.0014,
+   "threshold": 0.018,
+   "source": "derived from Lee's 0.05 m deadband: a sinusoid with std s has peak-to-peak 2*sqrt(2)*s <= 0.05 m",
+   "note": ""
+  },
+  {
+   "scenario": "yaw_+1_mu1.6",
+   "rule": "calm body (orthogonal velocity)",
+   "pass": true,
+   "value": 0.053,
+   "threshold": 0.35,
+   "source": "Kim et al. 2308.12517: orthogonal velocity |(v_z, w_x, w_y)|_1 / 3 <= 0.35 (average constraint)",
+   "note": ""
+  },
+  {
+   "scenario": "yaw_+1_mu1.6",
+   "rule": "level body (tilt RMS)",
+   "pass": true,
+   "value": 0.015,
+   "threshold": 0.1,
+   "source": "CaT 2403.18765: base orientation |(roll, pitch)| <= 0.1 rad",
+   "note": ""
+  },
+  {
+   "scenario": "yaw_+1_mu1.6",
+   "rule": "hips near 0",
+   "pass": false,
+   "value": 0.22,
+   "threshold": 0.2,
+   "source": "CaT 2403.18765: hip angle <= 0.2 rad; PDF: keep the hip-side joint at 0",
+   "note": ""
+  },
+  {
+   "scenario": "yaw_+1_mu1.6",
+   "rule": "front wheels ahead of COM",
+   "pass": true,
+   "value": 0.201,
+   "threshold": 0.0,
+   "source": "PDF: front wheels at or below the COM are not accepted; keep wheels under the front of the body",
+   "note": ""
+  },
+  {
+   "scenario": "yaw_+1_mu1.6",
+   "rule": "front wheels not behind hips",
+   "pass": true,
+   "value": 0.046,
+   "threshold": 0.05,
+   "source": "PDF: wheels must not sit behind the hips / tuck in; tolerance = Lee's 0.05 m deadband. derived",
+   "note": ""
+  },
+  {
+   "scenario": "yaw_+1_mu1.6",
+   "rule": "joint speed <= 75% no-load: violation fraction",
+   "pass": true,
+   "value": 0.0,
+   "threshold": 0.025,
+   "source": "Kim et al. 2308.12517: probabilistic constraint limit 0.025 (fraction of steps violating)",
+   "note": "P3O 2309.15430: joint-speed constraint at ~75% of the physical limit (6 of ~8 rad/s)"
+  },
+  {
+   "scenario": "yaw_+1_mu1.6",
+   "rule": "torque <= 75% available (derating): violation fraction",
+   "pass": true,
+   "value": 0.0,
+   "threshold": 0.025,
+   "source": "Kim et al. 2308.12517: probabilistic constraint limit 0.025 (fraction of steps violating)",
+   "note": "P3O 2309.15430: torque constraint 75 of ~100 Nm; PDF: motors are derated, do not rely on peak torque"
+  },
+  {
+   "scenario": "yaw_+1_mu1.6",
+   "rule": "smooth targets (rate): violation fraction",
+   "pass": false,
+   "value": 0.725,
+   "threshold": 0.025,
+   "source": "Kim et al. 2308.12517: probabilistic constraint limit 0.025 (fraction of steps violating)",
+   "note": "P3O 2309.15430: command smoothness, target rate <= half the joint speed limit"
+  },
+  {
+   "scenario": "yaw_+1_mu1.6",
+   "rule": "smooth joints (acceleration): violation fraction",
+   "pass": true,
+   "value": 0.005,
+   "threshold": 0.025,
+   "source": "Kim et al. 2308.12517: probabilistic constraint limit 0.025 (fraction of steps violating)",
+   "note": "P3O 2309.15430: q_dd* = q_d*/dt with q_d* = half the joint speed limit, dt = policy step"
+  },
+  {
+   "scenario": "yaw_+1_mu1.6",
+   "rule": "no large contact forces: violation fraction",
+   "pass": true,
+   "value": 0.0,
+   "threshold": 0.025,
+   "source": "Kim et al. 2308.12517: probabilistic constraint limit 0.025 (fraction of steps violating)",
+   "note": "CaT 2403.18765 (50 N, 2.5 kg Solo-12) and legged_gym (100 N, ~12 kg Go1) both cap the foot force at ~3.4-4x the static per-foot load; 4 x (m g / 4) = m g per wheel. derived"
+  },
+  {
+   "scenario": "yaw_+1_mu1.6",
+   "rule": "tracks wz",
+   "pass": true,
+   "value": 0.099,
+   "threshold": 0.2,
+   "source": "Lee et al. 2405.01792: success = tracking error below 20% of the command",
+   "note": ""
+  },
+  {
+   "scenario": "yaw_+1_mu1.6",
+   "rule": "no drift on idle axis vx",
+   "pass": true,
+   "value": 0.017,
+   "threshold": 0.05,
+   "source": "Lee et al. 2405.01792: |v_des| < 0.05 is the zero-command case; applied to uncommanded axes (m/s, rad/s)",
+   "note": ""
+  },
+  {
+   "scenario": "yaw_+1_mu1.6",
+   "rule": "no drift on idle axis vy",
+   "pass": true,
+   "value": 0.001,
+   "threshold": 0.05,
+   "source": "Lee et al. 2405.01792: |v_des| < 0.05 is the zero-command case; applied to uncommanded axes (m/s, rad/s)",
+   "note": ""
+  },
+  {
+   "scenario": "yaw_-1_mu1.6",
+   "rule": "no fall (70 deg tilt)",
+   "pass": true,
+   "value": null,
+   "threshold": 1.2217304763960306,
+   "source": "PS: 70 deg pitch or roll triggers the hardware safety (fall)",
+   "note": ""
+  },
+  {
+   "scenario": "yaw_-1_mu1.6",
+   "rule": "no self-contact",
+   "pass": true,
+   "value": 0,
+   "threshold": 0,
+   "source": "PS: no self collisions; PDF: self-collision counts on actual touch",
+   "note": ""
+  },
+  {
+   "scenario": "yaw_-1_mu1.6",
+   "rule": "self-clearance gap",
+   "pass": true,
+   "value": 0.0311,
+   "threshold": 0.02,
+   "source": "PDF: 'a distance margin may be added, leave a safe gap' (no number given). 2-3 cm is the capsule-distance margin suggested in the research review; we take the lower end. derived",
+   "note": "trunk_collision~FR_thigh_collision1"
+  },
+  {
+   "scenario": "yaw_-1_mu1.6",
+   "rule": "no knee/base ground touch",
+   "pass": true,
+   "value": 0,
+   "threshold": 0,
+   "source": "PDF: knees/base must not touch the ground; PS: fall",
+   "note": ""
+  },
+  {
+   "scenario": "yaw_-1_mu1.6",
+   "rule": "height near stance",
+   "pass": true,
+   "value": 0.0247,
+   "threshold": 0.05,
+   "source": "Lee et al. 2405.01792: base-height deadband 0.05 m around nominal; README: stance 0.44049 m",
+   "note": ""
+  },
+  {
+   "scenario": "yaw_-1_mu1.6",
+   "rule": "no large height changes",
+   "pass": true,
+   "value": 0.0015,
+   "threshold": 0.018,
+   "source": "derived from Lee's 0.05 m deadband: a sinusoid with std s has peak-to-peak 2*sqrt(2)*s <= 0.05 m",
+   "note": ""
+  },
+  {
+   "scenario": "yaw_-1_mu1.6",
+   "rule": "calm body (orthogonal velocity)",
+   "pass": true,
+   "value": 0.058,
+   "threshold": 0.35,
+   "source": "Kim et al. 2308.12517: orthogonal velocity |(v_z, w_x, w_y)|_1 / 3 <= 0.35 (average constraint)",
+   "note": ""
+  },
+  {
+   "scenario": "yaw_-1_mu1.6",
+   "rule": "level body (tilt RMS)",
+   "pass": true,
+   "value": 0.018,
+   "threshold": 0.1,
+   "source": "CaT 2403.18765: base orientation |(roll, pitch)| <= 0.1 rad",
+   "note": ""
+  },
+  {
+   "scenario": "yaw_-1_mu1.6",
+   "rule": "hips near 0",
+   "pass": false,
+   "value": 0.216,
+   "threshold": 0.2,
+   "source": "CaT 2403.18765: hip angle <= 0.2 rad; PDF: keep the hip-side joint at 0",
+   "note": ""
+  },
+  {
+   "scenario": "yaw_-1_mu1.6",
+   "rule": "front wheels ahead of COM",
+   "pass": true,
+   "value": 0.2,
+   "threshold": 0.0,
+   "source": "PDF: front wheels at or below the COM are not accepted; keep wheels under the front of the body",
+   "note": ""
+  },
+  {
+   "scenario": "yaw_-1_mu1.6",
+   "rule": "front wheels not behind hips",
+   "pass": true,
+   "value": 0.047,
+   "threshold": 0.05,
+   "source": "PDF: wheels must not sit behind the hips / tuck in; tolerance = Lee's 0.05 m deadband. derived",
+   "note": ""
+  },
+  {
+   "scenario": "yaw_-1_mu1.6",
+   "rule": "joint speed <= 75% no-load: violation fraction",
+   "pass": true,
+   "value": 0.0,
+   "threshold": 0.025,
+   "source": "Kim et al. 2308.12517: probabilistic constraint limit 0.025 (fraction of steps violating)",
+   "note": "P3O 2309.15430: joint-speed constraint at ~75% of the physical limit (6 of ~8 rad/s)"
+  },
+  {
+   "scenario": "yaw_-1_mu1.6",
+   "rule": "torque <= 75% available (derating): violation fraction",
+   "pass": true,
+   "value": 0.0,
+   "threshold": 0.025,
+   "source": "Kim et al. 2308.12517: probabilistic constraint limit 0.025 (fraction of steps violating)",
+   "note": "P3O 2309.15430: torque constraint 75 of ~100 Nm; PDF: motors are derated, do not rely on peak torque"
+  },
+  {
+   "scenario": "yaw_-1_mu1.6",
+   "rule": "smooth targets (rate): violation fraction",
+   "pass": false,
+   "value": 0.735,
+   "threshold": 0.025,
+   "source": "Kim et al. 2308.12517: probabilistic constraint limit 0.025 (fraction of steps violating)",
+   "note": "P3O 2309.15430: command smoothness, target rate <= half the joint speed limit"
+  },
+  {
+   "scenario": "yaw_-1_mu1.6",
+   "rule": "smooth joints (acceleration): violation fraction",
+   "pass": true,
+   "value": 0.005,
+   "threshold": 0.025,
+   "source": "Kim et al. 2308.12517: probabilistic constraint limit 0.025 (fraction of steps violating)",
+   "note": "P3O 2309.15430: q_dd* = q_d*/dt with q_d* = half the joint speed limit, dt = policy step"
+  },
+  {
+   "scenario": "yaw_-1_mu1.6",
+   "rule": "no large contact forces: violation fraction",
+   "pass": true,
+   "value": 0.0,
+   "threshold": 0.025,
+   "source": "Kim et al. 2308.12517: probabilistic constraint limit 0.025 (fraction of steps violating)",
+   "note": "CaT 2403.18765 (50 N, 2.5 kg Solo-12) and legged_gym (100 N, ~12 kg Go1) both cap the foot force at ~3.4-4x the static per-foot load; 4 x (m g / 4) = m g per wheel. derived"
+  },
+  {
+   "scenario": "yaw_-1_mu1.6",
+   "rule": "tracks wz",
+   "pass": true,
+   "value": 0.11,
+   "threshold": 0.2,
+   "source": "Lee et al. 2405.01792: success = tracking error below 20% of the command",
+   "note": ""
+  },
+  {
+   "scenario": "yaw_-1_mu1.6",
+   "rule": "no drift on idle axis vx",
+   "pass": true,
+   "value": 0.017,
+   "threshold": 0.05,
+   "source": "Lee et al. 2405.01792: |v_des| < 0.05 is the zero-command case; applied to uncommanded axes (m/s, rad/s)",
+   "note": ""
+  },
+  {
+   "scenario": "yaw_-1_mu1.6",
+   "rule": "no drift on idle axis vy",
+   "pass": true,
+   "value": 0.004,
+   "threshold": 0.05,
+   "source": "Lee et al. 2405.01792: |v_des| < 0.05 is the zero-command case; applied to uncommanded axes (m/s, rad/s)",
+   "note": ""
+  },
+  {
+   "scenario": "turn_3mps_0.8",
+   "rule": "no fall (70 deg tilt)",
+   "pass": true,
+   "value": null,
+   "threshold": 1.2217304763960306,
+   "source": "PS: 70 deg pitch or roll triggers the hardware safety (fall)",
+   "note": ""
+  },
+  {
+   "scenario": "turn_3mps_0.8",
+   "rule": "no self-contact",
+   "pass": true,
+   "value": 0,
+   "threshold": 0,
+   "source": "PS: no self collisions; PDF: self-collision counts on actual touch",
+   "note": ""
+  },
+  {
+   "scenario": "turn_3mps_0.8",
+   "rule": "self-clearance gap",
+   "pass": true,
+   "value": 0.0365,
+   "threshold": 0.02,
+   "source": "PDF: 'a distance margin may be added, leave a safe gap' (no number given). 2-3 cm is the capsule-distance margin suggested in the research review; we take the lower end. derived",
+   "note": "trunk_collision~FL_thigh_collision1"
+  },
+  {
+   "scenario": "turn_3mps_0.8",
+   "rule": "no knee/base ground touch",
+   "pass": true,
+   "value": 0,
+   "threshold": 0,
+   "source": "PDF: knees/base must not touch the ground; PS: fall",
+   "note": ""
+  },
+  {
+   "scenario": "turn_3mps_0.8",
+   "rule": "height near stance",
+   "pass": true,
+   "value": 0.0254,
+   "threshold": 0.05,
+   "source": "Lee et al. 2405.01792: base-height deadband 0.05 m around nominal; README: stance 0.44049 m",
+   "note": ""
+  },
+  {
+   "scenario": "turn_3mps_0.8",
+   "rule": "no large height changes",
+   "pass": true,
+   "value": 0.0034,
+   "threshold": 0.018,
+   "source": "derived from Lee's 0.05 m deadband: a sinusoid with std s has peak-to-peak 2*sqrt(2)*s <= 0.05 m",
+   "note": ""
+  },
+  {
+   "scenario": "turn_3mps_0.8",
+   "rule": "calm body (orthogonal velocity)",
+   "pass": true,
+   "value": 0.081,
+   "threshold": 0.35,
+   "source": "Kim et al. 2308.12517: orthogonal velocity |(v_z, w_x, w_y)|_1 / 3 <= 0.35 (average constraint)",
+   "note": ""
+  },
+  {
+   "scenario": "turn_3mps_0.8",
+   "rule": "level body (tilt RMS)",
+   "pass": true,
+   "value": 0.041,
+   "threshold": 0.1,
+   "source": "CaT 2403.18765: base orientation |(roll, pitch)| <= 0.1 rad",
+   "note": ""
+  },
+  {
+   "scenario": "turn_3mps_0.8",
+   "rule": "hips near 0",
+   "pass": true,
+   "value": 0.199,
+   "threshold": 0.2,
+   "source": "CaT 2403.18765: hip angle <= 0.2 rad; PDF: keep the hip-side joint at 0",
+   "note": ""
+  },
+  {
+   "scenario": "turn_3mps_0.8",
+   "rule": "front wheels ahead of COM",
+   "pass": true,
+   "value": 0.216,
+   "threshold": 0.0,
+   "source": "PDF: front wheels at or below the COM are not accepted; keep wheels under the front of the body",
+   "note": ""
+  },
+  {
+   "scenario": "turn_3mps_0.8",
+   "rule": "front wheels not behind hips",
+   "pass": true,
+   "value": 0.022,
+   "threshold": 0.05,
+   "source": "PDF: wheels must not sit behind the hips / tuck in; tolerance = Lee's 0.05 m deadband. derived",
+   "note": ""
+  },
+  {
+   "scenario": "turn_3mps_0.8",
+   "rule": "joint speed <= 75% no-load: violation fraction",
+   "pass": true,
+   "value": 0.0,
+   "threshold": 0.025,
+   "source": "Kim et al. 2308.12517: probabilistic constraint limit 0.025 (fraction of steps violating)",
+   "note": "P3O 2309.15430: joint-speed constraint at ~75% of the physical limit (6 of ~8 rad/s)"
+  },
+  {
+   "scenario": "turn_3mps_0.8",
+   "rule": "torque <= 75% available (derating): violation fraction",
+   "pass": true,
+   "value": 0.0,
+   "threshold": 0.025,
+   "source": "Kim et al. 2308.12517: probabilistic constraint limit 0.025 (fraction of steps violating)",
+   "note": "P3O 2309.15430: torque constraint 75 of ~100 Nm; PDF: motors are derated, do not rely on peak torque"
+  },
+  {
+   "scenario": "turn_3mps_0.8",
+   "rule": "smooth targets (rate): violation fraction",
+   "pass": false,
+   "value": 0.5,
+   "threshold": 0.025,
+   "source": "Kim et al. 2308.12517: probabilistic constraint limit 0.025 (fraction of steps violating)",
+   "note": "P3O 2309.15430: command smoothness, target rate <= half the joint speed limit"
+  },
+  {
+   "scenario": "turn_3mps_0.8",
+   "rule": "smooth joints (acceleration): violation fraction",
+   "pass": false,
+   "value": 0.045,
+   "threshold": 0.025,
+   "source": "Kim et al. 2308.12517: probabilistic constraint limit 0.025 (fraction of steps violating)",
+   "note": "P3O 2309.15430: q_dd* = q_d*/dt with q_d* = half the joint speed limit, dt = policy step"
+  },
+  {
+   "scenario": "turn_3mps_0.8",
+   "rule": "no large contact forces: violation fraction",
+   "pass": true,
+   "value": 0.0,
+   "threshold": 0.025,
+   "source": "Kim et al. 2308.12517: probabilistic constraint limit 0.025 (fraction of steps violating)",
+   "note": "CaT 2403.18765 (50 N, 2.5 kg Solo-12) and legged_gym (100 N, ~12 kg Go1) both cap the foot force at ~3.4-4x the static per-foot load; 4 x (m g / 4) = m g per wheel. derived"
+  },
+  {
+   "scenario": "turn_3mps_0.8",
+   "rule": "legs quiet when wheels suffice (wheel lift)",
+   "pass": false,
+   "value": 0.46,
+   "threshold": 0.025,
+   "source": "Kim et al. 2308.12517: probabilistic constraint limit 0.025 (fraction of steps violating)",
+   "note": "robot_lab Go2-W / Lee 2405.01792 drive with legs at the default pose"
+  },
+  {
+   "scenario": "turn_3mps_0.8",
+   "rule": "tracks vx",
+   "pass": true,
+   "value": 0.015,
+   "threshold": 0.2,
+   "source": "Lee et al. 2405.01792: success = tracking error below 20% of the command",
+   "note": ""
+  },
+  {
+   "scenario": "turn_3mps_0.8",
+   "rule": "tracks wz",
+   "pass": false,
+   "value": 0.217,
+   "threshold": 0.2,
+   "source": "Lee et al. 2405.01792: success = tracking error below 20% of the command",
+   "note": ""
+  },
+  {
+   "scenario": "turn_3mps_0.8",
+   "rule": "no drift on idle axis vy",
+   "pass": true,
+   "value": 0.012,
+   "threshold": 0.05,
+   "source": "Lee et al. 2405.01792: |v_des| < 0.05 is the zero-command case; applied to uncommanded axes (m/s, rad/s)",
+   "note": ""
+  },
+  {
+   "scenario": "push_moving_1mps",
+   "rule": "no fall (70 deg tilt)",
+   "pass": true,
+   "value": null,
+   "threshold": 1.2217304763960306,
+   "source": "PS: 70 deg pitch or roll triggers the hardware safety (fall)",
+   "note": ""
+  },
+  {
+   "scenario": "push_moving_1mps",
+   "rule": "no self-contact",
+   "pass": true,
+   "value": 0,
+   "threshold": 0,
+   "source": "PS: no self collisions; PDF: self-collision counts on actual touch",
+   "note": ""
+  },
+  {
+   "scenario": "push_moving_1mps",
+   "rule": "self-clearance gap",
+   "pass": true,
+   "value": 0.0363,
+   "threshold": 0.02,
+   "source": "PDF: 'a distance margin may be added, leave a safe gap' (no number given). 2-3 cm is the capsule-distance margin suggested in the research review; we take the lower end. derived",
+   "note": "trunk_collision~FR_thigh_collision2"
+  },
+  {
+   "scenario": "push_moving_1mps",
+   "rule": "no knee/base ground touch",
+   "pass": true,
+   "value": 0,
+   "threshold": 0,
+   "source": "PDF: knees/base must not touch the ground; PS: fall",
+   "note": ""
+  },
+  {
+   "scenario": "push_moving_1mps",
+   "rule": "height near stance",
+   "pass": true,
+   "value": 0.021,
+   "threshold": 0.05,
+   "source": "Lee et al. 2405.01792: base-height deadband 0.05 m around nominal; README: stance 0.44049 m",
+   "note": ""
+  },
+  {
+   "scenario": "push_moving_1mps",
+   "rule": "recovers from 250 N push",
+   "pass": true,
+   "value": 0.26,
+   "threshold": 2.0,
+   "source": "PDF/PS: push recovery required (250 N x 0.1 s); no published settle time. derived",
+   "note": ""
+  },
+  {
+   "scenario": "push_moving_3mps",
+   "rule": "no fall (70 deg tilt)",
+   "pass": true,
+   "value": null,
+   "threshold": 1.2217304763960306,
+   "source": "PS: 70 deg pitch or roll triggers the hardware safety (fall)",
+   "note": ""
+  },
+  {
+   "scenario": "push_moving_3mps",
+   "rule": "no self-contact",
+   "pass": true,
+   "value": 0,
+   "threshold": 0,
+   "source": "PS: no self collisions; PDF: self-collision counts on actual touch",
+   "note": ""
+  },
+  {
+   "scenario": "push_moving_3mps",
+   "rule": "self-clearance gap",
+   "pass": true,
+   "value": 0.034,
+   "threshold": 0.02,
+   "source": "PDF: 'a distance margin may be added, leave a safe gap' (no number given). 2-3 cm is the capsule-distance margin suggested in the research review; we take the lower end. derived",
+   "note": "trunk_collision~FR_thigh_collision1"
+  },
+  {
+   "scenario": "push_moving_3mps",
+   "rule": "no knee/base ground touch",
+   "pass": true,
+   "value": 0,
+   "threshold": 0,
+   "source": "PDF: knees/base must not touch the ground; PS: fall",
+   "note": ""
+  },
+  {
+   "scenario": "push_moving_3mps",
+   "rule": "height near stance",
+   "pass": true,
+   "value": 0.0272,
+   "threshold": 0.05,
+   "source": "Lee et al. 2405.01792: base-height deadband 0.05 m around nominal; README: stance 0.44049 m",
+   "note": ""
+  },
+  {
+   "scenario": "push_moving_3mps",
+   "rule": "recovers from 250 N push",
+   "pass": true,
+   "value": 0.02,
+   "threshold": 2.0,
+   "source": "PDF/PS: push recovery required (250 N x 0.1 s); no published settle time. derived",
+   "note": ""
+  },
+  {
+   "scenario": "push_moving_5mps",
+   "rule": "no fall (70 deg tilt)",
+   "pass": true,
+   "value": null,
+   "threshold": 1.2217304763960306,
+   "source": "PS: 70 deg pitch or roll triggers the hardware safety (fall)",
+   "note": ""
+  },
+  {
+   "scenario": "push_moving_5mps",
+   "rule": "no self-contact",
+   "pass": true,
+   "value": 0,
+   "threshold": 0,
+   "source": "PS: no self collisions; PDF: self-collision counts on actual touch",
+   "note": ""
+  },
+  {
+   "scenario": "push_moving_5mps",
+   "rule": "self-clearance gap",
+   "pass": true,
+   "value": 0.0363,
+   "threshold": 0.02,
+   "source": "PDF: 'a distance margin may be added, leave a safe gap' (no number given). 2-3 cm is the capsule-distance margin suggested in the research review; we take the lower end. derived",
+   "note": "trunk_collision~FR_thigh_collision1"
+  },
+  {
+   "scenario": "push_moving_5mps",
+   "rule": "no knee/base ground touch",
+   "pass": true,
+   "value": 0,
+   "threshold": 0,
+   "source": "PDF: knees/base must not touch the ground; PS: fall",
+   "note": ""
+  },
+  {
+   "scenario": "push_moving_5mps",
+   "rule": "height near stance",
+   "pass": true,
+   "value": 0.0322,
+   "threshold": 0.05,
+   "source": "Lee et al. 2405.01792: base-height deadband 0.05 m around nominal; README: stance 0.44049 m",
+   "note": ""
+  },
+  {
+   "scenario": "push_moving_5mps",
+   "rule": "recovers from 250 N push",
+   "pass": true,
+   "value": 0.42,
+   "threshold": 2.0,
+   "source": "PDF/PS: push recovery required (250 N x 0.1 s); no published settle time. derived",
+   "note": ""
+  },
+  {
+   "scenario": "rough10cm_2mps",
+   "rule": "no fall (70 deg tilt)",
+   "pass": true,
+   "value": null,
+   "threshold": 1.2217304763960306,
+   "source": "PS: 70 deg pitch or roll triggers the hardware safety (fall)",
+   "note": ""
+  },
+  {
+   "scenario": "rough10cm_2mps",
+   "rule": "no self-contact",
+   "pass": true,
+   "value": 0,
+   "threshold": 0,
+   "source": "PS: no self collisions; PDF: self-collision counts on actual touch",
+   "note": ""
+  },
+  {
+   "scenario": "rough10cm_2mps",
+   "rule": "self-clearance gap",
+   "pass": true,
+   "value": 0.0397,
+   "threshold": 0.02,
+   "source": "PDF: 'a distance margin may be added, leave a safe gap' (no number given). 2-3 cm is the capsule-distance margin suggested in the research review; we take the lower end. derived",
+   "note": "trunk_collision~FR_thigh_collision2"
+  },
+  {
+   "scenario": "rough10cm_2mps",
+   "rule": "no knee/base ground touch",
+   "pass": true,
+   "value": 0,
+   "threshold": 0,
+   "source": "PDF: knees/base must not touch the ground; PS: fall",
+   "note": ""
+  }
+ ],
+ "errors": {},
+ "thresholds": {
+  "fall_tilt_rad": [
+   1.2217304763960306,
+   "PS: 70 deg pitch or roll triggers the hardware safety (fall)"
+  ],
+  "self_contact_ticks": [
+   0,
+   "PS: no self collisions; PDF: self-collision counts on actual touch"
+  ],
+  "self_clear_m": [
+   0.02,
+   "PDF: 'a distance margin may be added, leave a safe gap' (no number given). 2-3 cm is the capsule-distance margin suggested in the research review; we take the lower end. derived"
+  ],
+  "ground_touch_ticks": [
+   0,
+   "PDF: knees/base must not touch the ground; PS: fall"
+  ],
+  "height_dev_m": [
+   0.05,
+   "Lee et al. 2405.01792: base-height deadband 0.05 m around nominal; README: stance 0.44049 m"
+  ],
+  "height_std_m": [
+   0.018,
+   "derived from Lee's 0.05 m deadband: a sinusoid with std s has peak-to-peak 2*sqrt(2)*s <= 0.05 m"
+  ],
+  "orth_vel": [
+   0.35,
+   "Kim et al. 2308.12517: orthogonal velocity |(v_z, w_x, w_y)|_1 / 3 <= 0.35 (average constraint)"
+  ],
+  "tilt_rad": [
+   0.1,
+   "CaT 2403.18765: base orientation |(roll, pitch)| <= 0.1 rad"
+  ],
+  "hip_rad": [
+   0.2,
+   "CaT 2403.18765: hip angle <= 0.2 rad; PDF: keep the hip-side joint at 0"
+  ],
+  "viol_frac": [
+   0.025,
+   "Kim et al. 2308.12517: probabilistic constraint limit 0.025 (fraction of steps violating)"
+  ],
+  "joint_speed_frac": [
+   0.75,
+   "P3O 2309.15430: joint-speed constraint at ~75% of the physical limit (6 of ~8 rad/s)"
+  ],
+  "torque_frac": [
+   0.75,
+   "P3O 2309.15430: torque constraint 75 of ~100 Nm; PDF: motors are derated, do not rely on peak torque"
+  ],
+  "target_rate_frac": [
+   0.5,
+   "P3O 2309.15430: command smoothness, target rate <= half the joint speed limit"
+  ],
+  "joint_acc_frac": [
+   0.5,
+   "P3O 2309.15430: q_dd* = q_d*/dt with q_d* = half the joint speed limit, dt = policy step"
+  ],
+  "wheel_force_x_weight": [
+   1.0,
+   "CaT 2403.18765 (50 N, 2.5 kg Solo-12) and legged_gym (100 N, ~12 kg Go1) both cap the foot force at ~3.4-4x the static per-foot load; 4 x (m g / 4) = m g per wheel. derived"
+  ],
+  "track_rel": [
+   0.2,
+   "Lee et al. 2405.01792: success = tracking error below 20% of the command"
+  ],
+  "idle_axis": [
+   0.05,
+   "Lee et al. 2405.01792: |v_des| < 0.05 is the zero-command case; applied to uncommanded axes (m/s, rad/s)"
+  ],
+  "stance_joint_rad": [
+   0.1,
+   "README: zero-command posture must match default_joint_pos. 0.1 rad moves the wheel ~3.5 cm on a 0.35 m leg, inside Lee's 0.05 m deadband. derived"
+  ],
+  "front_wheel_ahead_m": [
+   0.0,
+   "PDF: front wheels at or below the COM are not accepted; keep wheels under the front of the body"
+  ],
+  "wheel_behind_m": [
+   0.05,
+   "PDF: wheels must not sit behind the hips / tuck in; tolerance = Lee's 0.05 m deadband. derived"
+  ],
+  "push_settle_s": [
+   2.0,
+   "PDF/PS: push recovery required (250 N x 0.1 s); no published settle time. derived"
+  ],
+  "top_speed_mps": [
+   5.0,
+   "team floor (2026-11-24): top speed must stay >= 5 m/s"
+  ]
+ }
+}

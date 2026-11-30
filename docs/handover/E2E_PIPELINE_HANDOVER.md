@@ -1,5 +1,7 @@
 # Handover: end-to-end from-scratch training pipeline (branch `scratch_run`), 2026-11-29
 
+> **Live run state, incidents, decisions and next steps:** see [`e2e_live/README.md`](e2e_live/README.md) (2026-11-29 20:55). That folder is newer than this file.
+
 For the agent who continues this work. Read all of it before touching anything. It covers the whole conversation:
 - the analysis of the earlier lineage;
 - the user's decisions;
@@ -216,7 +218,7 @@ Docs of that lineage, now in `docs/`:
   - `DHAV1W_ARTICULATION_XT[_DELAYED]` uses the new `XtCurveActuatorCfg`; new `get_dhav1w_xt_robot_cfg`.
 - **`xterra_loco/actuator_curves.py`:**
   - **Reads `dhav1w_constants.py` BY PATH** (AST evaluation of plain assignments) through `constants()`.
-  - *Why by path:* inside the organisers' Terrain.py worker the cwd is `xterra_ultimate_test`, which has its OWN `xterra_loco` package. A package import resolves to their copy, which has no curve constants. This bug broke the first re-baseline attempts.
+  - *Why by path:* inside the team's Terrain.py (our own stress test, not an organiser script) worker the cwd is `xterra_ultimate_test`, which has its OWN `xterra_loco` package. A package import resolves to their copy, which has no curve constants. This bug broke the first re-baseline attempts.
   - Functions: `coeffs()`, `nominal()`, `joint_ratio_nominal()`, `braking_mode()`, `motoring_np / motoring_torch`, `limits_np(..., braking="flipped"|"dc")`, `limits_torch`.
 - **`xt_curve_actuator.py`:** new `XtCurveActuator(Cfg)`.
   - Torque = clamp(PD, ±τ_xt(|ω|)·force_limit/nominal); motor noise; re-clamp.
@@ -466,8 +468,12 @@ Base for all stages: `dhav1w_deploy_ride_env_cfg` (run B's env: obstacle grid 10
 - **S1 cut to 6000 (user decision 2026-11-29 20:10).** The cap plateaued at 4.44 m/s and gates 4000-5500 brought no gain.
   `configs/pipeline.yaml` S1 `iterations: 8000 -> 6000`; the orchestrator was restarted after `model_6000` (provenance
   `logs/pipeline/S1/provenance/20261129_201026/`). S2-S5 therefore train at cap 4.44.
-  **Open decision before S6:** S6 jumps the cap straight to 5.75 and then 6.0 (`command.s6_caps`), a step of more than 1.3 m/s
-  from 4.44. Test smaller steps offline and agree them with the user before S6 starts.
+- **S6 cap steps (user decision 2026-11-29 20:30):** `command.s6_steps: {step: 0.25, max: 6.0, iters: 500}` replaces
+  `s6_caps: [5.75, 6.0]`.
+  - `run_s6` uses `s6_cap_steps()`; from 4.44 that is 4.69, 4.94, 5.19, 5.44, 5.69, 5.94, 500 iterations each (3000 of S6's 3500).
+  - Each step is gated against the S5 winner (`s6_accepts`), and the first rejected step ends S6.
+  - **The live orchestrator still has the old `run_s6` in memory.** Restart it once (right after a checkpoint, any time before S6;
+    S2 is the easy moment) so it loads the new code; the provenance of that restart then records it.
 - **The organisers' `deploy.yaml` actuator block** still describes the DC law (contract for their Terrain.py default). The training law is recorded under `actuator.leg_curve`.
 
 ---

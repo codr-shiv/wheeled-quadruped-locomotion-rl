@@ -365,6 +365,22 @@ def band_level_decision(st: dict, rel: float, cnt: float, promote_err: float, de
     return up, down, lvl
 
 
+def raise_to_floor(ranges, st: dict, floor: float | None) -> None:
+    """After a carried / resumed curriculum is installed, the forward cap is never below the stage's floor.
+
+    From S2 on the floor is the frozen cap XT_E2E_CAP. Found 2026-11-30 05:00: an S6 cap step (XT_E2E_CAP 4.44)
+    warm-started with XT_CARRY_CURRICULUM restored S5's ranges, lin_vel_x [-1.5, 4.19], over the env's 4.44, so the
+    step trained at 4.19 and S6 could never raise the speed. S2-S5 (floor = restored cap) and S0 / S1 (floor = the
+    wheel limit, below the restored ranges) are unchanged."""
+    if floor is None:
+        return
+    lo, hi = tuple(ranges.lin_vel_x)
+    if hi < float(floor) - 1e-9:
+        ranges.lin_vel_x = (lo, float(floor))
+        if "ranges" in st:
+            st["ranges"]["lin_vel_x"] = [lo, float(floor)]
+
+
 def command_levels_tracking(
     env: "ManagerBasedRlEnv",
     env_ids: torch.Tensor,
@@ -418,6 +434,7 @@ def command_levels_tracking(
                 setattr(cfg.ranges, a, tuple(v))
             st["last_step"] = -1  # step counter restarts at 0 after a resume
         env._xt_deploy_ranges_src = st
+        raise_to_floor(cfg.ranges, st, x_band_floor)
     # Axes held at their maxima (E2E S1+: vy +-1, yaw +-1.5 as in best_s2's lineage from run A on). Applied after any
     # restored state too, so a carried-over curriculum that never widened yaw cannot keep it narrow.
     for a in fixed_axes:

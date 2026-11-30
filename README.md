@@ -36,8 +36,8 @@ python -c "import mjlab, torch, mujoco, xterra_loco; print('ok')"
 python -m pytest -q tests/               # ~110 CPU tests, all must pass
 ```
 
-Evaluation with the organisers' Terrain.py needs their `xterra_ultimate_test` repository (read-only); set
-`XT_ULTIMATE_TEST=/path/to/xterra_ultimate_test` if it is not at `~/interiit/xterra_ultimate_test`.
+Evaluation with the team's Terrain.py (our own stress test, not an organiser script) needs nothing outside this repository: it is vendored unmodified at
+`third_party/xterra_ultimate_test/` (commit `6f3d298`; see its README), and every tool defaults to it.
 
 ## Training: one command
 

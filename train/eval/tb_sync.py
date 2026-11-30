@@ -19,6 +19,7 @@ from __future__ import annotations
 import argparse
 import json
 import math
+import shutil
 import time
 from pathlib import Path
 
@@ -84,10 +85,13 @@ def hint(tag: str, vals: list[float]) -> str:
         return "UP to its limit"
     if tag.startswith("Curriculum/xt_adr/") and tag.endswith("_lo"):
         return "DOWN to its limit"
-    if "speed" in tag or "cruise" in tag or "vx" in tag:
-        return "UP"
-    if "fall" in tag or "err" in tag or "cot" in tag.lower() or "cg_off" in tag:
+    name = tag.lower().replace("terrain", "")           # "terrain" contains "err": never match it as an error tag
+    if "/cot/" in name or name.startswith("cot") or "_cot" in name:   # cost of transport, before "speed" (cot/top_speed_*)
         return "DOWN"
+    if "fall" in name or "err" in name or "cg_off" in name:
+        return "DOWN"
+    if "speed" in name or "cruise" in name or "vx" in name:
+        return "UP"
     return "info"
 
 
@@ -111,6 +115,8 @@ def _gate_scalars(gdir: Path) -> dict[str, float]:
     try:
         g = json.load(open(gdir / "gate.json"))
     except Exception:  # noqa: BLE001
+        return s
+    if not g.get("runs") or g.get("invalid"):   # broken evaluator (0 Terrain runs): not a measurement
         return s
     s["Gate/terrain_falls_total"] = g.get("falls", math.nan)
     if g.get("runs"):
@@ -167,18 +173,45 @@ def _stage_runs() -> list[tuple[str, list[Path]]]:
     return out
 
 
+# Every (re)start resets all environments, so the per-episode statistics of a run segment start from very short
+# episodes and need ~40-50 iterations to recover (2026-11-29: episode length 13.7, 37, 60 ... 736 at +40 after EVERY
+# resume and stage start; reward 1.8 ... 112). Those windows drew vertical lines to the axis. They are skipped for
+# episode statistics only; the previous segment holds the real values for the same iterations. The very first segment
+# of S0 (true learning from scratch) is kept.
+SEGMENT_WARMUP = 50
+_NOT_EPISODE = ("Loss/", "Policy/", "Perf/", "Curriculum/", "Pipeline/", "Gate/")
+
+
+def _episode_stat(tag: str) -> bool:
+    return not tag.startswith(_NOT_EPISODE)
+
+
 def sync() -> int:
     from torch.utils.tensorboard import SummaryWriter
 
     OUT.mkdir(parents=True, exist_ok=True)
     cur = json.load(open(CURSOR)) if CURSOR.exists() else {"written": {}, "gates": [], "tags": []}
+    # TensorBoard points cannot be replaced: if any synced gate.json changed or vanished (a re-run gate), rebuild all
+    sig = cur.get("gate_sig", {})
+    for gid, m in sig.items():
+        f = PIPE / gid.split("/")[0] / "gates" / gid.split("/")[1] / "gate.json"
+        if not f.exists() or f.stat().st_mtime != m:
+            shutil.rmtree(OUT, ignore_errors=True)
+            OUT.mkdir(parents=True)
+            cur = {"written": {}, "gates": [], "tags": []}
+            sig = {}
+            break
     w = SummaryWriter(str(OUT))
     offset, n_new, tags = 0, 0, set(cur["tags"])
     for tag, dirs in _stage_runs():
         sk = STAGES.index(tag.split("_", 1)[0])
         merged: dict[str, dict[int, float]] = {}
-        for d in dirs:                       # resumed runs continue the iteration count
-            for t, pts in _scalars(d).items():
+        for k, d in enumerate(dirs):         # resumed runs continue the iteration count
+            sc = _scalars(d)
+            start = min((it for pts in sc.values() for it, _ in pts), default=0)
+            for t, pts in sc.items():
+                if not (sk == 0 and k == 0) and _episode_stat(t):
+                    pts = [(it, v) for it, v in pts if it >= start + SEGMENT_WARMUP]
                 merged.setdefault(t, {}).update(dict(pts))
         last_it = max((max(v) for v in merged.values() if v), default=0)
         for t, pts in merged.items():
@@ -205,12 +238,14 @@ def sync() -> int:
                 tags.add(t)
                 n_new += 1
             cur["gates"].append(gid)
+            sig[gid] = (g / "gate.json").stat().st_mtime
         offset += last_it + 1
     w.flush()
     w.close()
     if set(cur["tags"]) != tags:
         _write_layout(sorted(tags))
     cur["tags"] = sorted(tags)
+    cur["gate_sig"] = sig
     json.dump(cur, open(CURSOR, "w"))
     return n_new
 

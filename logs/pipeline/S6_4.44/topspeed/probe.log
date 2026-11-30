@@ -1,0 +1,10 @@
+~/interiit/xterra_high_speed_challenge/scripts/sim2sim_mujoco_dhav1w.py:696: UserWarning: 'torch.load' received a zip file that looks like a TorchScript archive dispatching to 'torch.jit.load' (call 'torch.jit.load' directly to silence this warning)
+  ckpt = torch.load(policy_path, map_location="cpu", weights_only=False)
+~/interiit/xterra_high_speed_challenge/scripts/sim2sim_mujoco_dhav1w.py:696: UserWarning: 'torch.load' received a zip file that looks like a TorchScript archive dispatching to 'torch.jit.load' (call 'torch.jit.load' directly to silence this warning)
+  ckpt = torch.load(policy_path, map_location="cpu", weights_only=False)
+ cmd  kg    vx     h |               hip               |              thigh              |              calf               |              wheel              | stride thighA calfA contact
+                      spd95  >75%  tq95   sat     W |  spd95  >75%  tq95   sat     W |  spd95  >75%  tq95   sat     W |  spd95  >75%  tq95   sat     W
+ 4.4   0  4.57 0.460 |   0.07  0.00  0.44  0.00     5 |   0.29  0.00  0.63  0.00    28 |   0.90  0.14  0.40  0.00   144 |   0.89  0.93  1.00  1.00   312 |  3.59  0.22  0.25 0.36/0.36/0.45/0.45
+ 4.4  10  4.54 0.423 |   0.06  0.00  0.53  0.00     5 |   0.33  0.00  0.71  0.00    51 |   0.93  0.15  0.55  0.00   181 |   0.90  0.89  1.00  1.00   330 |  3.59  0.25  0.23 0.46/0.45/0.54/0.53
+cmd 4.44 0kg per-leg FL/FR/RL/RR: calf spd95 0.89/0.86/1.01/0.98  thigh spd95 0.28/0.29/0.30/0.29  calf sat 0.00/0.00/0.00/0.00  thigh sat 0.00/0.00/0.00/0.00  wheel rad/s 39/39/38/38
+cmd 4.44 10kg per-leg FL/FR/RL/RR: calf spd95 0.86/0.87/1.01/1.00  thigh spd95 0.33/0.33/0.35/0.35  calf sat 0.00/0.00/0.00/0.00  thigh sat 0.00/0.00/0.00/0.00  wheel rad/s 39/39/37/37
