@@ -11,7 +11,7 @@
 seed: 42
 num_envs: 4096
 experiment: mjlab/dhav1w/e2e
-total_iterations: 33000   # sum of stage caps (S1 cut 8000 -> 6000 on 2026-11-29)
+total_iterations: 26000   # sum of stage caps (S1 cut 8000 -> 6000 on 2026-11-29; 2026-11-30: S5 + S6 (8500) out, S4Z 1500 in)
 save_interval: 100
 
 reward:
@@ -23,6 +23,10 @@ reward:
   fall_penalty_from: S1
   # Centre-of-gravity bound (the novelty; README "Novelty"): COM ground projection vs the 4-wheel axle rectangle.
   cg: {r_circle: 0.07, out_scale: 0.05, w_circle: -1.0, w_rate: -1.0, w_outside: -10.0}
+  # Vertical CG bound (user 2026-11-30; stage S4Z): COM height above the ground (terrain scan). 0 in [lo, hi], linear
+  # to 1 over the 5 cm band (lo_quad..lo, hi..hi_quad), 1 + quadratic beyond; rate = |dh/dt| (m/s), weight below the
+  # bound's. COM at stance 0.354 m (FK). Weights: PROVISIONAL until the 300-iteration screen (branch_cgz_*) picks them.
+  cg_height: {lo: 0.25, lo_quad: 0.20, hi: 0.48, hi_quad: 0.53, w_bound: -10.0, w_rate: -1.0}
   # Stage S6 only ("fix 10" of the earlier run): wide forward-tracking kernel above the wheel limit.
   wide_x_kernel: {std: 2.0, weight: 3.0}
 
@@ -47,6 +51,29 @@ command:
   # each step is kept only if its gate passes against S5 (s6_accepts), and the first rejected step ends S6.
   # User decision 2026-11-29 20:30: replaces the 5.75 -> 6.0 jumps (S1 stalled at 4.44, a 1.3 m/s jump would fail).
   s6_steps: {step: 0.25, max: 6.0, iters: 500}
+
+# S6 mode (speed push, 2026-11-30, docs/handover/e2e_live/SPEED_RESEARCH.md). 'steps' = command.s6_steps, the run as it
+# happened (S6_4.44 rejected). 'fixed' = s6_fixed: one fixed forward cap, consecutive phases, each warm-started from the
+# previous phase's frozen checkpoint (S5 winner first), with its own config overlay (XT_E2E_PHASE) and KL anchor
+# (`anchor` stage's selected checkpoint, `anchor_beta`); `take_last` freezes the phase's last checkpoint without
+# selection (it only prepares the next phase). The last phase is judged like an S6 step (s6_accepts vs the S5 winner:
+# falls, 40 ms latency, audit, wheel contacts at the same cap, flat top speed) and `final` then compares it with the S5
+# winner on fresh seeds. Switching s6_mode to 'fixed' is a user decision, logged as [decision]; it re-runs S6 + final.
+# 2026-11-30 16:15 (user): s6_mode fixed = S5 winner -> S6_G (first 600 iterations of branch G) -> S6_I (branch I).
+# The two phases were trained offline with exactly these configs and adopted (`run_pipeline.py adopt`, configs
+# proven identical); a fresh `run` trains them. The steps run (S6_4.44 rejected) is archived in
+# logs/pipeline/_superseded_20261130_s6_steps_mode/.
+s6_mode: fixed
+s6_fixed:
+  cap: 5.5
+  phases:
+    # branch G (offline 13:56): cap 5.5, ACS, anchor 0.3 to the S5 winner; 601 iterations -> model_600 (= G model_600)
+    - {tag: S6_G, iters: 601, anchor: S5, anchor_beta: 0.3, take_last: true,
+       overlay: {command: {acs: {delta: 1.0, floor: wheel_limit}}}}
+    # branch I (offline 14:52): from S6_G's model_600, + thigh_drive (thigh-led stroke), anchor 0.1 to the S5 winner
+    - {tag: S6_I, iters: 700, anchor: S5, anchor_beta: 0.1,
+       overlay: {command: {acs: {delta: 1.0, floor: wheel_limit}}, reward: {thigh_drive: {weight: 3.0, cap: 0.6}}}}
+  # Alternative if branch H wins (offline 14:21): phases: [{tag: S6_H, iters: 1000, anchor: S5, anchor_beta: 0.1}]
 
 friction:
   s0: [0.3, 1.6]        # per wheel, re-sampled every 2.5-4 s
@@ -110,12 +137,15 @@ stages:
      exit: adr_complete_500}
   - {name: S4, task: xTerra-Mjlab-Velocity-Dhav1w-E2E-S4, iterations: 3000, min: 1500, warm: S3, anchor: true,
      exit: adr_complete_500}
-  - {name: S5, task: xTerra-Mjlab-Velocity-Dhav1w-E2E-S5, iterations: 5000, min: 2000, warm: S4, anchor: true,
-     exit: adr_complete_1000}
-  - {name: S6, task: xTerra-Mjlab-Velocity-Dhav1w-E2E-S6, iterations: 3500, min: 1000, warm: S5, anchor: true,
-     exit: cap_steps, optional: true}
+  # User 2026-11-30 ~16:50: S5 (latency), S6 and the G / I runs are set aside for now (state archived in
+  # logs/pipeline/_superseded_20261130_s5_s6_GI/; their code and config blocks stay). S4Z continues from S4 with the
+  # vertical CG bound; speed stages are added after it later. iterations / min: PROVISIONAL until the screen.
+  - {name: S4Z, task: xTerra-Mjlab-Velocity-Dhav1w-E2E-S4Z, iterations: 1500, min: 500, warm: S4, anchor: true,
+     exit: gates_flat_2}
 
 final:
+  # Off until the speed stages exist again (user 2026-11-30): `run` ends after the last stage.
+  enabled: false
   # Forward clamps evaluated at `final` below each candidate's trained cap (plus the other candidate's cap), on the
   # fresh seeds; the fastest variant whose fall rate is <= best_s2 raw's ships (run_pipeline.final_pick).
   # A safety net: falls at gamma 1 are mainly caused by the 10 kg corner payload (docs/handover/e2e_live/

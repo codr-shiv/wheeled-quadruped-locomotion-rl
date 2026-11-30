@@ -487,6 +487,7 @@ class DeployRampVelocityCommand(XTerraVelocityCommand):
         prev[fresh] = 0.0
         super()._resample_command(env_ids)
         self._turn_lane(env_ids)
+        self._acs_clip(env_ids)
         target = self.vel_command_b[env_ids, :2].clone()
         on = torch.rand(env_ids.numel(), device=self.device) >= float(self.cfg.rel_step_envs)
         on &= ~self.is_world_env[env_ids] & ~self.is_standing_env[env_ids]
@@ -496,6 +497,20 @@ class DeployRampVelocityCommand(XTerraVelocityCommand):
         start = torch.where(on[:, None], prev, target)
         self.vel_command_b[env_ids, :2] = start
         self._apply_lat_acc(env_ids)
+
+    def _acs_clip(self, env_ids: torch.Tensor) -> None:
+        """Adaptive command scheduling (speed-push branch G; Tao et al. 2026, arXiv 2609.13289): a newly sampled
+        forward command may exceed the robot's current forward speed by at most ``acs_delta`` m/s, with the ceiling
+        never below ``acs_floor + acs_delta`` (so everything up to the floor stays reachable from rest). Reaching a
+        fast command then requires actually being fast, instead of sampling infeasible caps. Off when acs_delta <= 0;
+        applies to every lane (the at-cap lane included); reverse and lateral commands are unchanged."""
+        d = float(getattr(self.cfg, "acs_delta", 0.0))
+        if d <= 0.0 or env_ids.numel() == 0:
+            return
+        vx = self.robot.data.root_link_lin_vel_b[env_ids, 0]
+        ceil = torch.clamp(vx, min=float(getattr(self.cfg, "acs_floor", 0.0))) + d
+        self.vel_command_b[env_ids, 0] = torch.minimum(self.vel_command_b[env_ids, 0], ceil)
+        self.vel_command_w[env_ids, 0] = self.vel_command_b[env_ids, 0]
 
     def _turn_lane(self, env_ids: torch.Tensor) -> None:
         """Turn-in-place rehearsal lane (section 11.11): ``rel_turn_envs`` of the free envs
@@ -552,6 +567,10 @@ class DeployRampVelocityCommandCfg(XTerraVelocityCommandCfg):
     """Fraction of free envs per resample commanded to turn in place (section 11.11; 0 = off)."""
     turn_wz_min: float = 0.5
     """Lower edge of |wz| in the turn-in-place lane (rad/s); the upper edge is the yaw cap."""
+    acs_delta: float = 0.0
+    """Adaptive command scheduling: max forward command above the current forward speed (m/s; 0 = off)."""
+    acs_floor: float = 0.0
+    """ACS ceiling never below acs_floor + acs_delta (m/s; e.g. the wheel limit)."""
 
     def build(self, env: ManagerBasedRlEnv) -> DeployRampVelocityCommand:
         return DeployRampVelocityCommand(self, env)
