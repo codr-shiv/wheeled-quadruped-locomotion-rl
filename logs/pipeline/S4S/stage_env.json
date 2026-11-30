@@ -1,0 +1,11 @@
+{
+ "OMP_NUM_THREADS": "8",
+ "XT_E2E_CONFIG": "~/interiit/xterra_high_speed_challenge/configs/pipeline.yaml",
+ "PYTORCH_CUDA_ALLOC_CONF": "expandable_segments:True",
+ "XT_CARRY_CURRICULUM": "1",
+ "XT_ANCHOR_BETA": "0.1",
+ "XT_ANCHOR_CKPT": "~/interiit/xterra_high_speed_challenge/logs/pipeline/S4/selected/model_1500.pt",
+ "XT_E2E_CAP": "4.1899999999999995",
+ "XT_E2E_CARRIED": "~/interiit/xterra_high_speed_challenge/logs/pipeline/S4/carried_ranges.json",
+ "seed": 42
+}

@@ -1,6 +1,6 @@
 # AGENT CONTEXT: read this first (living file, updated after every event)
 
-**Last updated: 2026-11-30 18:11 IST** by the Claude Code session that ran the E2E pipeline (29-30 Nov) and the
+**Last updated: 2026-11-30 20:15 IST** by the Claude Code session that ran the E2E pipeline (29-30 Nov) and the
 30 Nov afternoon speed / std work. **If you are a new agent (e.g. after a context or usage-limit reset), this file is
 the complete state: read it top to bottom, then act from section 7.** Deeper detail: SPEED_RESEARCH.md (speed),
 STD_CONVERGENCE.md (action std), FINDINGS_2026-11-30.md (morning findings), README.md (index of this folder),
@@ -438,3 +438,161 @@ EOF
   300 it each from S4 model_1500, pairs CTRL (0/0) + A (5/0.5), then B (20/1) + C (50/3) (|w_bound|/|w_rate|);
   each pair evaluated by eval_cgz.sh (probe, 72 broad runs, speed probe) -> logs/branches/cgz/eval/cgz_<tag>/.
   Next: pick, confirm with 288 runs vs S4 (9/288), set weights in pipeline.yaml, start S4Z via xt-e2e, report.
+- 18:37 Screen pair 1 trained (CTRL, A: 300 it, no errors, 4.9 s/it with two in parallel); pair 2 (B, C) training
+  (~19:07), evals ~19:25.
+- 18:48 REGRESSION (partial 72-run broad screens, seeds 200-223, same seeds as S4's gate 1500 = 5/72): CTRL 5 falls /
+  22 runs, A 16 / 27 (mostly cruise55, falls 8-18 s in), on seeds where S4 stays up. COM probe (training env) shows no
+  difference: outside 25-48 cm S4 0.019 % / CTRL 0.033 % / A 0.034 %; min h 0.160 / 0.160 / 0.156; |dh/dt| 0.073 /
+  0.073 / 0.071; falls/1000 0 for all; high-speed tracking err (3.44-4.19) 0.70 / 0.78 / 0.76. Context: S4's own
+  checkpoints 500 / 1000 had 35-36/288 falls vs model_1500's 9/288 -> model_1500 is a lucky checkpoint; any further
+  training (CTRL) drifts. A's drop is far larger. Hypothesis (unverified): the rate term uses the terrain-RELATIVE
+  height difference, so box edges under the scan create large spurious |dh/dt| spikes that penalise obstacle
+  crossing at speed; alternative: world-frame COM vertical velocity. Reported to the user; B/C left running.
+- 18:50 User: "Stop and diagnose". B (it 85) and C (it 76) training processes killed (TERM); CTRL / A evals kept.
+- ~19:00 FINAL 72-run screens (seeds 200-223): S4 5/72 cruise 3.94; CTRL 7/72 (4.8-18.7 %) cruise 4.00 (within
+  noise of S4); A 32/72 (33.5-55.9 %) cruise 3.74, falls in all scenarios (cruise 15, stopgo 8, steer 9).
+  fall_diagnosis: trips per run A 0.99 vs CTRL 1.15 (same), trip->fall at 4.0-4.5 m/s A 36 % vs CTRL 9 %, unrecovered
+  trips 30 vs 8, base dips > 6 cm per run 4.1 vs 6.7 => A trips as often but does not recover: vertically stiff.
+- DIAGNOSIS (train/eval/com_rate_diag.py, logs/branches/cgz/diag/): terrain-edge-spike hypothesis REJECTED: terrain-
+  relative rate = world COM vertical speed (S4 mean 0.074 vs 0.076 m/s; ground-estimate rate mean 0.019, steps
+  > 0.5 m/s ~0). The bound term is ~never active (h outside 25-48 cm 0.02-0.03 % of steps); the RATE term is active
+  every step and penalises ALL vertical COM motion incl. the dips / catches of trip recovery, which the training env
+  rarely needs (probe: 0 falls/1000 for S4 / CTRL / A) -> PPO trades recovery for a smaller rate cost; damage shows
+  only on Terrain.py's harder trips (4.2 m/s, 10 kg corners). Pending: A m100 / m200 / CTRL m200 72-run screens.
+- 19:10 User asked why it degrades if inside the band, and why the vertical bound would not fix 30 deg slopes. Facts:
+  training terrain (deploy_env_cfg _TERRAIN) = flat + rough <= 10 cm (+ boxes in obstacle variant), NO slopes; our
+  gates / audit / Terrain.py have no slope test (vendored Terrain.py: small ramp after the 6-10 cm stairs only); old
+  phase1 tasks had HfPyramidSlopedTerrainCfg (25 deg). Proposed: slope probe first (S4 baseline: up / down / standstill
+  / lateral on 15-30 deg), then S4Z = slope terrain curriculum + bound (rate term dropped or dead-banded), judged on
+  288 broad runs + the slope probe. Awaiting the user's go.
+- ~19:25 USER: remove the vertical CG (critic input, rewards, bound) entirely; back to the S4 checkpoint; new plan =
+  slope training (>= 30 deg), asked for all options. NOTE: the user committed the CG work as e6331f3 "cg fix".
+  DONE (uncommitted, on top of e6331f3): removed deploy_terms com_height_*, e2e_env_cfg S4Z / _add_cg_height /
+  EXTRA_STAGES, task registration of S4Z, runner pad_critic_input (warm start strict again), pipeline.yaml
+  cg_height block + S4Z stage (stages S0..S4, total_iterations 24500, final.enabled false), tests/test_com_height.py,
+  train/eval/com_height_probe.py + com_rate_diag.py, train/branches/{launch,eval,run_*,summarize}_cgz*. Leftover CG
+  evals (A m100/m200, CTRL m200) stopped unfinished. 184 tests pass; `plan` shows S0..S4. Run data kept (git-ignored):
+  logs/branches/cgz/, run dirs branch_cgz_*. Gotcha: `pkill -f <pattern>` killed my own shell (pattern matched it).
+- 19:30 SLOPE PHYSICS (FK at stance, dhav1w.xml): COM 0.354 m, COM->front axle 0.260, ->rear 0.277, half track 0.198 m
+  -> static tip angles: sideways 29.1 deg, nose-down 36.2, backward 38.0 (10 kg at +14 cm: COM ~0.42 -> sideways ~25).
+  Traction: hold/climb needs mu >= tan(theta): 25 deg 0.47, 30 deg 0.58 (training friction 0.15-1.6). Wheel hold
+  torque at 30 deg 2.4 N.m/wheel (3.5 with 10 kg) << 14 N.m. Existing tools: mjlab HfPyramidSlopedTerrainCfg (used by
+  phase1 tasks, 25 deg, up + inverted), HfPerlinNoise, BoxTiltedGrid. Options presented to the user; nothing built.
+- 19:45 USER DECISIONS for slopes (A new stage after S4; B mix, no stairs, no obstacles on slopes; C relax posture
+  penalties only on detected slopes; D uphill speed may drop, anti-tipping max, must HOLD position on slopes via
+  wheel "reverse torque"; E friction tied to slope + payload on slopes; no network-input dimension changes).
+  PLAN WRITTEN: docs/handover/e2e_live/SLOPE_PLAN.md (stage S4S). Key facts behind it: wheel damping 0.5 N.m.s/rad
+  with no position gain -> holding 2.4-3.5 N.m needs 4.8-7 rad/s of back-roll at zero target = 0.4-0.6 m/s creep
+  (review: 0.25 / 0.66) -> hold must come from the policy commanding an uphill wheel target (learned via a slope_hold
+  reward); lin_vel_z_l2 is body-frame -> with a level body it would punish climbing (must use the slope normal);
+  slope gate from a plane fit of the existing terrain_scan (1.6 x 1.0 m grid, 0.1 m), not the IMU (policy could game
+  body tilt); hip range +-0.84 rad. Awaiting the user's go to build (step 1 = slope probe).
+- 20:05 USER: S4S plan OK as written. Append a speed stage after S4S "like G" + relax same-side (FL-RL, FR-RR) wheel
+  clearance down to a 4 cm floor; no hip use; no left-right narrowing. DONE: SLOPE_PLAN.md section 10 (stage S4V):
+  G recipe (cap 5.5, ACS delta 1.0 floor wheel limit, anchor 0.3 to S4S winner, wide x kernel + at-cap lane),
+  per-group clearance (same-side group floor 4 cm, soft 5 cm; cross-body 2 cm + one-sided hip-adduction penalty;
+  others 2 cm), acceptance replaces the contact-count rule (p0.1 same-side gap >= 4 cm, 0 wheel contacts, cross gap
+  not lower, falls / slope probe / audit not worse, flat top speed up). Fact noted: today nothing enforces the 7.7 cm
+  the reviewer saw (self_clearance margin is 2 cm on all pairs; contacts end episodes; S6 gated on contact counts).
+  Risk noted: G alone plateaued ~4.9-5.0 m/s (short stride); I's thigh_drive (5.5 m/s, unstable) is NOT in the plan.
+  Nothing built; awaiting the go.
+- 20:15 USER: raise the forward cap (review: 5.5 'very modest'). SLOPE_PLAN.md 10.1/10.3/10.4 updated: S4V cap 6.5 m/s (config s4v.cap; with ACS commands stay within +1 m/s of actual speed; best_s2 5.87 and I 5.5 show > 5.5 is reachable under the training law); shipped clamp chosen later on fresh seeds among 5.5 / 6.0 / 6.5; probes at cmd up to 6.5. Awaiting confirmation of 6.5 and the go to build S4S.
+- 20:20 USER: existing penalties already cover hips moving inward; don't over-engineer rewards. SLOPE_PLAN.md trimmed: S4S = 3 changes on slopes only (posture terms x(1 - r*on_slope); lin_vel_z along slope normal; ONE new term slope_hold); dropped flat_orientation x1.5, CG x2, uphill kernel widening, hip-adduction term. S4V = G recipe (cap 6.5) + per-group margins of the existing self_clearance term (same-side floor 4 cm), nothing else. Tunables: r, slope_hold weight (S4S); same-side margin (S4V). Awaiting go to build S4S.
+- 20:25 USER: 'don't make it too basic either'. SLOPE_PLAN.md: lean core kept; added 7.1 targets (30 deg 0 falls / 0 self-contact; 25 deg with 10 kg; hold < 0.05 m/s; 288 not worse than S4; audit), 7.2 add-ons each tied to a failure mode, S4S screen = CTRL-S, CORE r0.5, CORE r0.8, CORE+CG(x2 on slopes); S4V screen = G-only, G+4cm, G+4cm anchor 0.1, G+4cm+light thigh_drive (w 1.0, cap 0.6); S4V target flat >= 5.5 m/s (stretch 6.0), >= 5.0 at 10 kg; pick the lightest candidate meeting targets.
+- 20:30 USER: 'make sure all of this is reproducible as in the markdown instructions'. SLOPE_PLAN.md section 11 added: S4S / S4V as pipeline stages from configs/pipeline.yaml; all knobs in config; S0-S4 env/agent configs proven unchanged by a diff test (adopt_check method); screens only choose values ([decision] lines), the pipeline trains the full stages itself; probes in gate(); provenance, stage_env, freeze + tb_sync; changes only at stage boundaries; tests + smoke before runs; convergence + final as pipeline steps; commit on the user's word.
+- ~19:45 USER: "Yes, start S4S"; "continue the entire plan till the end, keep giving updates"; "do not ask for my input
+  unless it's for a necessary decision" (memory autonomous-slope-speed-plan). Plan = SLOPE_PLAN.md.
+- ~19:55 SLOPE PROBE built: scripts/deploy_audit.py --slopes (slope_battery: 15/20/25/30/33 deg x 0 kg / 10 kg corner;
+  hold 10 s, up/down at 1/2/3/4.19, traverse 2, lateral up/down 1; incline = tilted gravity on the flat scene;
+  slope_metrics: uphill displacement/speed, roll-back) + train/eval/slope_summary.py (table + 7.1 slope targets).
+  Validated: 0 deg cmd 2 -> 2.09 m/s, 10 deg -> 1.89.
+  S4 BASELINE (final.pt = S4 m1500 @4.19; logs/branches/slope/S4_m1500/): 57/120 falls, 49 self-contact scenarios,
+  7.1 slope targets 2/9. 0 kg: 15 deg OK (hold roll-back 0.17 m/s); 20 deg 1 fall; 25 deg uphill stalls / slides back
+  (-3 m/s at cmd 4.19), hold 0.40; 30 deg all uphill fall, downhill overspeed 5.49 at cmd 4.19, hold 0.51; 33 deg all
+  fall. 10 kg: 25 deg 9/12 falls, 30-33 all fall. Matches the review (creep 0.25, slide 0.66).
+- 20:12 S4S BUILT (uncommitted): deploy_terms plane_fit_slope / slope_gate_value / terrain_slope (cached per step) /
+  slope_scaled (reward wrapper, r relax or k scale) / lin_vel_z_slope_l2 / slope_hold / slope_tile_tan /
+  slope_friction (@requires_model_fields geom_friction); e2e_env_cfg EXTRA_STAGES ("S4S"), BASE_OF, _add_slopes
+  (S4 terrain + slope_up (inverted) / slope_down pyramids 0-33 deg, shares 0.1 x 6 + 0.2 + 0.2; relax 4 posture terms;
+  normal-axis lin_vel_z; slope_hold; cg_k; friction floor); task E2E-S4S registered; runner carry_levels_appended
+  (grid grows by appended columns: kept columns draw levels from the donor's column, new ones row 0);
+  pipeline.yaml `slope:` block + S4S stage (2000 it, min 1000, warm S4, anchor, gates_flat_2; total 26500) +
+  gates.slope_stages [S4S]; run_pipeline slope_gate (slope battery in gate(), slope falls in gate_score / improved /
+  selection). Tests: tests/test_slope_stage.py (incl. S0-S4 env/agent identity vs frozen runs: only resume fields +
+  inert acs_delta/acs_floor 0.0 differ); 196 pass. Tools: train/branches/launch_screen.py (stage_env + train_cmd of
+  the orchestrator, per-run config copy), eval_screen.sh, run_s4s_screen.sh. Smoke (5 it): terrain carried (10,6) ->
+  (10,8), anchor 0.1, slope_hold active, 2.15 s/it.
+- 20:14 S4S SCREEN RUNNING: unit xt-s4s-screen (log logs/branches/screens/s4s_screen.log): 400 it each, pairs
+  CTRL (relax 0, hold 0, normal_vz off) + CORE05 (r 0.5, hold 2), then CORE08 (r 0.8) + CORECG (r 0.5, cg_k 2);
+  evals -> logs/branches/screens/eval/s4s_<name>/ (slope battery, audit, 72 broad, speed probe).
+  (Note: some event times between 19:20 and 20:14 in this log were estimated, not read from the clock; order is right.)
+- 20:47 USER: 'xt-oneshot, you can kill it if not needed'. It was a watchdog in a crash loop (exit 127, script missing, no GPU/CPU). STOP_WATCHDOG touched, unit stopped and disabled (re-enable: systemctl --user enable --now xt-oneshot).
+- 20:56 APPROVED PLAN (user, ~20:30): S4 -> S4S -> S4V -> S4F (fine-tune, method from the user, placeholder)
+  -> S4C (std) -> final; CG guard on contact points projected along gravity, every terrain from S4S on.
+  20:51 S4S screen pair 2 started (CORE08, CORECG). 20:55 APPLIED: S4V code (speed block, S4V stage with hold: true,
+  per-group clearance floor, exact same-side gap in the audit, s4v_accepts / apply_accept, per-stage cap / anchor
+  beta, gates.speed_cmds), CG contact-point projection (cg_guard contact, slope.cg_contact true, audit cg metrics
+  along gravity), run_pipeline stage "hold" flag. tests/test_speed_cg.py; 206 tests pass. SLOPE_PLAN.md section 12.
+- 21:00 S4S SCREEN pair 1 results (400 it, logs/branches/screens/eval/): slope battery CTRL 55/120 falls, CORE05 56/120
+  (S4 57/120), 7.1 targets 2/9 for all; broad 72: CTRL 7/72 cruise 4.08, CORE05 10/72 cruise 3.94 (S4 5/72); audit
+  CTRL 275/307, CORE05 283/307; flat speed unchanged (~4.2 at cmd 4.19, ~5.0 at cmd 5.0). DIAGNOSIS: after 400 it the
+  slope_up robots sit at rows 5-7 (20-26 deg; up curriculum stalls ~20-24 deg), slope_down spread over all rows.
+  Uphill 25 deg at cmd 2: the policy commands BACKWARD wheel targets (CORE05 -7.3 rad/s, S4 +15.8 with a wheel off
+  the ground) with wheel torque 1-5 N.m << 14 N.m limit -> not physics (15 deg climbs fine), a learning problem; at
+  cmd 4.19 (leg stroke) the wheels skid and it slides back 3 m/s. 400 it is too short to separate candidates; the full
+  S4S stage (2000 it, gates with the slope battery, 96-seed selection) is where slopes are learned.
+- 21:36 S4S screen pair 2: CORE08 59/120 slope falls, 5/72 broad; CORECG 57/120, 9/72 -> all four within noise.
+  Convergence v2 (branch_conv2_1k m999, std 0.25): 11/288 broad (cruise 3.91) vs S4 9/288 -> S4C viable; slope 57/120.
+- 21:36 FULL S4S STAGE STARTED via xt-e2e (CORE05 = config defaults + cg_contact). stage_env OK (carry, anchor 0.1 to
+  S4 m1500, cap 4.19, S4 carried ranges); terrain carried (10,6)->(10,8); ~2 s/it -> training ~22:50, gates every 500
+  (broad 72 + audit + speed + slope battery), selection on 96 seeds; then `run` stops before S4V (hold).
+- 22:37 S4S STAGE ENDED at 1500 (2 flat gates). Gates: 500 broad 1/72 cruise 4.01, slope 60/120 (targets 1/9, hold
+  0.24 / 0.57 m/s at 25 / 30 deg); 1000 4/72, slope 57/120 (2/9); 1500 14/72 (regression), slope 58/120. S4 57/120.
+  => NO slope gain. Uphill curriculum stuck: slope_up mean row 5.34 / 5.64 / 5.78 at 500 / 1000 / 1500 (~21-22 deg).
+  Selection (96 seeds) running. Hypothesis: KL anchor 0.1 to S4 holds S4's steep-uphill behaviour (backward wheel
+  targets). 22:58 DIAGNOSTIC launched: unit xt-s4s-anchor-diag, 400 it from S4 without anchor (noanchor; noanchor_hold4
+  = + slope_hold x2); signal = slope_up terrain level vs S4S's 5.3 at 500 it. No plan change yet.
+- 23:10 (forked session) USER: export S4's checkpoint and build the final submission for main. DONE: ~/interiit/xterra_submission_S4 = git archive of 44c992e (the run commit; final.pt = S4 model_1500 @4.19, sha256 47fa5254..., identical to the repo root final.pt) + README updated (status final, results table, S1/S5/S6 rows as run, 150 tests). Fresh re-export of S4 model_1500 (--lat-acc 2.943 --vx-max 4.19): max output diff 0.0, deploy.yaml identical. Staged folder: 150 tests pass, runners/policy.py + export_final --check OK, no file > 50 MB (logs 468 MB). Missing per guidelines: report/team8914_technical_report.pdf and presentation/team8914_novelty_presentation.pdf (only .md / README). Not copied to main, nothing committed or pushed.
+- 23:12 (forked session) USER: 'Yes push this S4 checkpoint on main'. PUSHED: main 4fcb2dc (fast-forward from origin/main c8dc72c) = submission folder (44c992e tree + updated README) + organisers' latest README at docs/ORGANISERS_README.md; worktree ~/interiit/xterra_main_submit. origin/main:final.pt sha256 47fa5254... = S4 model_1500 @4.19. Still missing: report and presentation PDFs.
+- 23:05 S4S SELECTED model_1000: 15/288 broad (S4 9/288), cruise 4.01; slope 57/120 -> no slope gain, slight obstacle
+  regression. `run` stopped before S4V (hold). Frozen in logs/pipeline/S4S/selected/ (NOT to be used as S4V's start
+  until the slope problem is solved).
+- 23:05 USER: no more plans / blind fixes; thorough root-cause research first, every change backed by evidence; then
+  slopes, then G-like speed to 5.5+.
+- RESEARCH so far:
+  * Physics (DC wheel law 14 N.m x (1 - w/45), damping 0.5, target <= 45 rad/s): wheels alone climb 30 deg at <= 3.2
+    m/s (2.9 with 10 kg), 33 deg 3.1 m/s; torque per wheel 2.4 N.m << 14. Hold at a zero target creeps tau/kd:
+    25 deg 0.35 m/s (measured 0.40), 30 deg 0.42 (0.51) -> holding needs a +4-5 rad/s target lead (action ~0.8-1.0).
+    Above ~3.2 m/s uphill needs leg stroking (slips on slopes).
+  * Uphill 25 deg at cmd 2 (within the envelope): policy commands backward wheel targets -> policy, not physics.
+  * legged_gym reference (verified from source): slope = difficulty * 0.4 (max ~22 deg), 8 m tiles, platform 3 m,
+    half the slope tiles +-5 cm rough; same promotion rule (distance > tile/2; demote if < 0.5 |cmd| T).
+  * Anchor hypothesis REJECTED: slope_up mean row identical with / without anchor (it 100: 2.16 / 2.14; 200: 3.88 /
+    3.95).
+  * Pending (GPU busy until the diagnostic ends): train/eval/slope_train_probe.py on S4S m1500 with its own terrain
+    state: exposure by slope angle, uphill command vs achieved, falls, per-term reward rates on slopes vs flat.
+- 23:36 ROOT-CAUSE ANALYSIS written: docs/handover/e2e_live/SLOPE_ROOT_CAUSE.md (C1 steep-slope data starvation: >=25 deg = 1.7 % of steps, uphill >=25 deg 0.7 %, slope-column robots 52 % on flat; C2 exp tracking kernel ~0 gradient at large uphill error, only progress term pays; C3 hold = learned wheel lead, data-starved; ruled out: physics, torque, anchor, falls, penalties). Proposed F1 uniform-row sampling for part of the slope robots, F2 slope-widened x kernel, F3 more standing on slope columns; validation A (F1+F3) vs B (F1+F2+F3) 400 it with fixed pass/fail numbers. Awaiting the user.
+- 23:40 (forked session) USER: fork was 2 commits behind upstream (README-only leaderboard updates). Merged xterra-robotics/main 3e0ce80 into main taking upstream's README.md (only file changed); pushed main 82a0dd4; 0 commits behind upstream; final.pt unchanged (47fa5254). Our team README text now only in history (4fcb2dc) / submission folder.
+- 23:52 USER go 'Yes, validate'. F1 (slope.row_mix: terrain_levels_slope_mix keeps the curriculum level apart), F2 (slope.track_widen: track_lin_vel_x_slope_widened), F3 (slope.slope_standing: DeployRampVelocityCommand._slope_standing) implemented, default OFF; adopt_check + identity test allow the inert new fields; 209 tests pass; 30-it smoke OK (rows 5-9 populated). VALIDATION RUNNING: unit xt-fix-validation (A = F1 0.5 + F3 0.176; B = A + F2 2.0; 400 it from S4; then replay probe + slope battery + 72 broad for A, B and control S4S model_400). Pass numbers in SLOPE_ROOT_CAUSE.md section 4.
+- 00:36 VALIDATION RESULT: F1/F2/F3 all FAIL (replay: steps>=25deg ctrl 1.44 %, A 1.25 %, B 1.42 %; uphill achieved 25-30 deg 10 / 7 / 7 %; slope battery 58 / 60 / 54 of 120). Cause found: chicken-and-egg lock -- robots start on the flat tile bottom and get steep-uphill data only if they can already climb (F1 robots on steep tiles: 62 % of time <4 deg, 0 % >30 deg); mjlab pyramid = product of tents, ~51 % of a 33-deg tile is >=25 deg, so terrain is not the limit, the START is. SLOPE_ROOT_CAUSE.md section 6. Proposed: spawn part of the slope-column robots ON the incline (analytic heightfield z + body tilted to the local normal), verified first by exposure. Tilted-gravity alternative rejected (mjlab expands only top-level model fields; projected-gravity obs uses a fixed gravity_vec_w). 72-run broad screens still running. Awaiting the user.
+- 00:47 SPAWN-ON-INCLINE built + verified (exact surface; clean landing) but exposure barely rises (>=25 deg 1.29 -> 1.51 %): pyramid faces <= ~4 m, robots leave the incline in 1-3 s. Final cause: training slopes too SHORT. Next candidate: tilted gravity per robot (infinite incline) -- feasibility signals: mujoco_warp opt.gravity batched, mjlab EntityData.gravity_vec_w per env. SLOPE_ROOT_CAUSE.md sections 7-8. Validation broad 72: ctrl 8, A 0, B 9. Awaiting the user.
+- 01:05 PROBE BUG FOUND + FIXED: deploy_audit/eval_policy + sim2sim fed the policy a fixed (0,0,-1) gravity -> on tilted-gravity slopes the policy saw level ground; all earlier slope-probe numbers INVALID. Fixed to model.opt.gravity (identical on flat). Corrected battery (logs/branches/slope/v2): S4 23/118 falls 5/9 targets; S4S m1000 27/120 5/9 (S4S learned downhill speed control at <=25 deg, climbs 25 deg at cmd 3); fails >=30 deg, traverse drifts downhill 1-1.6 m/s at 25 deg. Tilted-gravity per robot feasible (mujoco_warp per-world gravity verified). SLOPE_ROOT_CAUSE.md section 9.
+- 01:27 USER: training slopes too short; zero-command forward creep on flat unacceptable; 25 deg ascent fails once the gait starts; train slopes only up to 25 deg. CHECKED: flat drift S4 0.078 / S4S m1000 0.144 m/s (both FAIL audit 0.05; S4S also yaw drift FAIL) -- cause: nothing penalises slow drift at zero command (x kernel std 0.5; stand_still = leg posture), slope_hold habit leaks to flat. DESIGN (not built): tilted gravity 0-25 deg per robot (pyramids removed), one ungated zero-command velocity term replacing slope_hold, slope gate from gravity tilt, judged by corrected probe + drift checks + broad runs. SLOPE_ROOT_CAUSE.md section 10.
+- 01:32 USER asked why flat drift if slope terms were gated. MEASURED: drift is a constant forward bias in the body frame (independent of tilt direction), already in S4 (0.078, fails 0.05), same with/without slope terms at equal iterations (CTRL 0.075 vs CORE05 0.066 @400), grows with training length (S4S 0.086/0.094/0.144 @400/500/1000). Not the slope terms; cause = drift unpenalised at zero command. SLOPE_ROOT_CAUSE.md section 11.
+- 01:40 USER go "build and validate". BUILT (uncommitted): deploy_terms tilt_gravity (reset event; per-world opt.gravity
+  + EntityData.gravity_vec_w per env; friction floor tan(theta)+margin), tilt_gravity_vector, stand_hold (zero command =>
+  no motion, all terrain), terrain_slope angle vs gravity; e2e_env_cfg stage S4T (S4 terrain + slope_tilt block via
+  _add_slopes(block=...) / _add_slope_terms), S4V now built on S4T; pipeline.yaml slope_tilt block (share 0.3, max 25 deg,
+  stand_hold w 3) + stage S4T (warm S4S, hold: true) + S4V warm S4T / accept_vs S4T; runner carry for a narrower grid;
+  probe fix in eval_policy_dhav1w + sim2sim (model gravity). 216 tests pass. In-sim check (64 envs): gravity per world,
+  17/64 tilted, gate 0.76 tilted / 0.001 flat, no falls. Smoke 20 it OK (carry (10,8)->(10,6), anchor 0.1 to S4S m1000).
+  VALIDATION RUNNING: unit xt-s4t-validation (T30 / T50 = tilt share 0.3 / 0.5, 400 it from S4S m1000; then corrected
+  slope battery 15-25 deg, full audit, 72 broad -> logs/branches/screens/eval/val_T30|T50).
+- 02:33 S4T VALIDATION: slopes <=25 deg PASS (T30 / T50: 0 falls, 0 self-contacts, 7/7 targets; 25 deg cmd 4.19 no longer falls; broad 3/72, 6/72). FAIL: flat drift T30 0.117 / T50 0.121 (limit 0.05); traverse drift unchanged (~1.6 m/s downhill). Drift cause measured: constant forward wheel target at zero command (+3.5 rad/s), legs still. SLOPE_ROOT_CAUSE.md section 12. Awaiting the user.
+- 02:36 [decision] user go: stand_wheel term (zero command => zero wheel target; pipeline.yaml slope_tilt.stand_wheel, default weight 0 = off). Validation unit xt-stand-wheel-val: W1 (w 0.1) / W3 (w 0.3), 400 it from S4S m1000, then slope battery + audit + broad 72 (logs/branches/screens/eval/val_W1, val_W3). 218 tests pass.
+- 03:19 stand_wheel validation: drift W1 0.113 / W3 0.093 (limit 0.05) FAIL; wheel target barely moved (3.46 -> 3.19). Bias reproduced in the training env (S4S +3.62 rad/s at zero command). Suspect: KL anchor beta 0.1 to S4S (which has the bias). Slope/broad eval still running in xt-stand-wheel-val. SLOPE_ROOT_CAUSE.md 13.
+- 03:22 [decision] user go: anchor-vs-weight test, unit xt-anchor-weight-test: A0 (stand_wheel 0.3, anchor_beta 0 = plain PPO), W10 (stand_wheel 1.0, anchor 0.1); 400 it from S4S m1000, then slope / audit / broad (eval/val_A0, val_W10).
+- 04:01 VERIFIED: zero-command drift pre-dates all slope work (S4 gate audit 2026-11-30 02:51: 0.0779; S1 0.0588; bias +1.3 rad/s already at S0). SLOPE_ROOT_CAUSE.md 14.
+- 04:20 anchor-vs-weight: A0 0.096, W10 0.111 -> FAIL, neither cause. Cause measured: wheel exploration noise ~19 rad/s vs 3.4 bias (std 3.9 x scale 5). conv2 low std alone 0.081. SLOPE_ROOT_CAUSE.md 15. Awaiting user.
+- 04:21 USER: curriculum v2 (stateful LSTM, from scratch, target cap 7.0) revised with all learnings; written to ~/Downloads/CURRICULUM_V2_PLAN.md (original kept as .orig_20261201.md) and docs/handover/e2e_live/CURRICULUM_V2_PLAN.md. CG: height bound only (no rate) + com_height critic input (415) + contact-point/gravity projection from S0; slopes rebuilt from S4S root cause (long ramps, on-incline spawn, fixed share, ramp curriculum). Nothing built or run.
+- 04:28 [decision] USER: fix zero-command creep with a wheel lock in final.pt, engaged ONLY at zero command (lifts 'no governor' for this rule only). Built: export_deploy.py --wheel-lock (WheelLockPolicy: newest cmd all <0.05 AND all wheels <2 rad/s -> wheel actions 0), tests/test_wheel_lock.py, 222 tests pass. Eval unit xt-wheel-lock-eval (S4, T30 x off/on; audit, slopes, broad 72 same seeds) -> logs/branches/screens/eval/wheel_lock/.

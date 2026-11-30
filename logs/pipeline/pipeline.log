@@ -136,3 +136,11 @@
 2026-11-30 16:16:27 [decision] user 2026-11-30 16:15: adopt offline run 2026-11-30_13-51-55_branch_s6_G_acs as S6_G (iterations 0-600); env.yaml + agent.yaml identical; warm start sha256 = model_1500.pt; anchor beta 0.3 sha256 = ~/interiit/xterra_high_speed_challenge/logs/pipeline/S4/selected/model_1500.pt
 2026-11-30 16:16:33 [decision] user 2026-11-30 16:15: adopt offline run 2026-11-30_14-52-11_branch_s6_I_thigh as S6_I (iterations 0-699); env.yaml + agent.yaml identical; warm start sha256 = model_600.pt; anchor beta 0.1 sha256 = ~/interiit/xterra_high_speed_challenge/logs/pipeline/S4/selected/model_1500.pt
 2026-11-30 18:05:39 [decision] user 2026-11-30 ~16:50: S5 (latency), S6 and the G / I runs set aside; new stage S4Z (vertical CG bound) after S4, warm from S4 model_1500. State of S5, S5_25, S6, S6_G, S6_I and logs/pipeline/{S5,S5_25,S6,S6_G,S6_I} archived to logs/pipeline/_superseded_20261130_s5_s6_GI/ (backup state.json.pre_s4z_20261130). final.enabled false until speed stages exist.
+2026-11-30 21:36:32 [decision] 2026-11-30 21:38 (user: 'start the training once done'): S4S screen (400 it; CTRL / CORE05 / CORE08 / CORECG) all within noise (slope falls 55-59/120, broad 5-10/72) -- 400 it only reached 20-26 deg uphill. Chosen CORE05 = config defaults (relax_r 0.5, hold 2.0, cg_k 1.0) + cg_contact true. Convergence v2 (std 0.25) 11/288 vs S4 9/288: S4C viable. Starting S4S through the pipeline; S4V held.
+2026-11-30 21:36:33 [S4S] start: task xTerra-Mjlab-Velocity-Dhav1w-E2E-S4S, 2000 iterations (min 1000), warm ~/interiit/xterra_high_speed_challenge/logs/pipeline/S4/selected/model_1500.pt, anchor on, cap 4.1899999999999995
+2026-11-30 22:00:50 [S4S] gate 500: falls 1/72 cruise 4.01 audit 277/307 -> IMPROVED (flat 0)
+2026-11-30 22:19:28 [S4S] gate 1000: falls 4/72 cruise 4.02 audit 273/307 -> no gain (flat 1)
+2026-11-30 22:37:08 [S4S] gate 1500: falls 14/72 cruise 3.91 audit 263/288 -> no gain (flat 2)
+2026-11-30 22:37:08 [S4S] end: 2 consecutive gates without improvement after the curriculum finished
+2026-11-30 23:05:44 [S4S] SELECTED iteration 1000: 15/288 falls on 96 seeds, cruise 4.01 m/s; cap 4.1899999999999995
+2026-11-30 23:05:44 [run] stopping before S4V: hold is set in configs/pipeline.yaml (values not chosen yet)

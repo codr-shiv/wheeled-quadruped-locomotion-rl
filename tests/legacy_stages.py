@@ -1,5 +1,5 @@
 """The S5 (latency steps) and S6 (speed) stage entries as they were in configs/pipeline.yaml until 2026-11-30 ~16:50,
-when the user set S5 / S6 aside and the stage list became S0..S4 + S4Z. Their orchestrator logic (run_s5, run_s6,
+when the user set S5 / S6 aside and the stage list became S0..S4. Their orchestrator logic (run_s5, run_s6,
 S6 fixed phases, adopt, latency selection) is kept for later, so its tests run against this legacy stage list."""
 import copy
 
@@ -12,7 +12,7 @@ LEGACY_S5_S6 = [
 
 
 def legacy(P: dict) -> dict:
-    """P with stages S0..S4 followed by the legacy S5 and S6 (S4Z left out)."""
+    """P with stages S0..S4 followed by the legacy S5 and S6."""
     Q = copy.deepcopy(P)
     Q["stages"] = [s for s in Q["stages"] if s["name"] in ("S0", "S1", "S2", "S3", "S4")] + copy.deepcopy(LEGACY_S5_S6)
     return Q
