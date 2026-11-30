@@ -9,6 +9,8 @@ with its own observation term, so the HIM obs contract (``command`` first,
 
 from __future__ import annotations
 
+from xterra_loco.mjlab.assets.dhav1w.dhav1w_constants import STANCE_HEIGHT as _STANCE_HEIGHT
+
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING
 
@@ -124,7 +126,7 @@ class UniformBasePoseCommandCfg(CommandTermCfg):
 
     ranges: Ranges = field(default_factory=Ranges)
 
-    default_height: float = 0.38
+    default_height: float = _STANCE_HEIGHT
     """Nominal terrain-relative stance height [m] the height command deviates
     from. NOT itself a command value — the nominal command is 0."""
 

@@ -4,22 +4,23 @@ import unittest
 
 import torch
 
+from xterra_loco.mjlab.assets.dhav1w import dhav1w_constants as C
 from xterra_loco.mjlab.tasks.velocity.mdp import deploy_terms as dt
 
 
 class TestHeightDeadband(unittest.TestCase):
     def test_zero_inside_band(self):
-        h = torch.tensor([0.44049, 0.40, 0.49])
-        self.assertTrue(torch.allclose(dt.height_deadband_value(h, 0.44049, 0.05), torch.zeros(3), atol=1e-12))
+        h = torch.tensor([C.STANCE_HEIGHT, 0.40, 0.49])
+        self.assertTrue(torch.allclose(dt.height_deadband_value(h, C.STANCE_HEIGHT, 0.05), torch.zeros(3), atol=1e-12))
 
     def test_quadratic_outside_band(self):
-        v = dt.height_deadband_value(torch.tensor([0.44049 - 0.15]), 0.44049, 0.05)
+        v = dt.height_deadband_value(torch.tensor([C.STANCE_HEIGHT - 0.15]), C.STANCE_HEIGHT, 0.05)
         self.assertAlmostEqual(float(v), 0.01, places=6)
 
 
 class TestTorque(unittest.TestCase):
-    sat = torch.tensor([40.0, 80.0])
-    vnl = torch.tensor([19.0315, 9.51575])
+    sat = torch.tensor([C.EFFORT_HIP, C.EFFORT_KNEE])
+    vnl = torch.tensor([C.HIP_NO_LOAD_SPEED, C.KNEE_NO_LOAD_SPEED])
 
     def test_available_at_rest_is_stall(self):
         a = dt.available_torque(self.sat, self.vnl, torch.tensor([10.0, -10.0]), torch.zeros(2))
@@ -457,45 +458,25 @@ if __name__ == "__main__":
     unittest.main()
 
 
-class TestSpeed3AndGovernor(unittest.TestCase):
-    """Section 11.11: exported IMU slow-down governor and the turn-in-place lane."""
+class TestFixedAxes(unittest.TestCase):
+    def test_restored_narrow_yaw_is_widened(self):
+        from types import SimpleNamespace as NS
+        ranges = NS(lin_vel_x=(-1.0, 3.44), lin_vel_y=(-1.0, 1.0), ang_vel_z=(-1.0, 1.0))
+        term = NS(cfg=NS(ranges=ranges))
+        st = {"last_step": 5, "ranges": {"lin_vel_x": [-1.0, 3.44], "lin_vel_y": [-1.0, 1.0], "ang_vel_z": [-1.0, 1.0]}}
+        env = NS(command_manager=NS(get_term=lambda n: term), reward_manager=NS(), max_episode_length_s=20.0,
+                 max_episode_length=1000, common_step_counter=0, _xt_speed_deploy_curr=st)
+        mx = {"lin_vel_x": (-1.5, 5.5), "lin_vel_y": (-1.0, 1.0), "ang_vel_z": (-1.5, 1.5)}
+        dt.command_levels_tracking(env, torch.zeros(0, dtype=torch.long), "twist", "a", "b", mx,
+                                   {"lin_vel_x": 0.5, "lin_vel_y": 0.25, "ang_vel_z": 0.25},
+                                   fixed_axes=("lin_vel_y", "ang_vel_z"))
+        self.assertEqual(tuple(ranges.ang_vel_z), (-1.5, 1.5))
+        self.assertEqual(st["ranges"]["ang_vel_z"], [-1.5, 1.5])
+        self.assertEqual(tuple(ranges.lin_vel_x), (-1.0, 3.44))      # forward keeps its curriculum
 
-    def _gov(self):
-        import sys
-        from pathlib import Path
-        sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
-        from export_deploy import GovernedPolicy
 
-        class Echo(torch.nn.Module):
-            def forward(self, x):
-                return x[:, :18]
-        return torch.jit.script(GovernedPolicy(Echo(), 3.0, 1.0, 1.5, 1.5, 0.02, 0.25))
-
-    def test_governor_trigger_hold_release_and_history(self):
-        g = self._gov()
-        calm = torch.zeros(1, 360); calm[0, 0:18:3] = 5.0
-        self.assertTrue(torch.equal(g(calm), calm[:, :18]))          # idle: unchanged
-        hit = calm.clone(); hit[0, 18 + 16] = 2.0 * 0.25            # newest pitch rate 2 rad/s
-        out = g(hit)[0]
-        self.assertAlmostEqual(float(out[15]), 3.0, places=5)        # newest frame capped
-        self.assertAlmostEqual(float(out[12]), 5.0, places=5)        # older frame: applied 5.0 then
-        for _ in range(49):
-            out = g(calm)[0]
-        self.assertAlmostEqual(float(out[15]), 3.0, places=5)        # still holding at 0.98 s
-        for _ in range(11):
-            out = g(calm)[0]
-        self.assertGreater(float(out[15]), 3.0); self.assertLess(float(out[15]), 3.4)  # releasing at 1.5 m/s^2
-        self.assertTrue(torch.all(out[0:18:3][:-1] <= out[0:18:3][1:] + 1e-6))      # history = applied ramp
-        slow = calm.clone(); slow[0, 0:18:3] = -1.0; slow[0, 18 + 15] = 1.0
-        self.assertAlmostEqual(float(g(slow)[0, 15]), -1.0, places=5)   # reverse never capped
-
-    def test_governor_batch_resize(self):
-        g = self._gov()
-        x = torch.zeros(4, 360); x[:, 0:18:3] = 5.0; x[1, 18 + 15] = 0.5
-        out = g(x)
-        self.assertAlmostEqual(float(out[1, 15]), 3.0, places=5)
-        self.assertAlmostEqual(float(out[0, 15]), 5.0, places=5)
-        self.assertEqual(tuple(g(torch.zeros(1, 360)).shape), (1, 18))
+class TestSpeed3(unittest.TestCase):
+    """Section 11.11: the turn-in-place lane (the exported governor was removed on 2026-11-29)."""
 
     def test_speed3_cfg(self):
         from xterra_loco.mjlab.tasks.velocity.config.dhav1w.deploy_env_cfg import dhav1w_deploy_speed3_env_cfg
@@ -601,31 +582,6 @@ class TestRunC2StyleMask(unittest.TestCase):
 class TestRunGGovernorInLoop(unittest.TestCase):
     """Section 11.17 run G: the training-side governor equals the exported GovernedPolicy tick for tick."""
 
-    def test_governor_step_matches_export(self):
-        import sys
-        from pathlib import Path
-        sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
-        from export_deploy import GovernedPolicy
-
-        class Echo(torch.nn.Module):
-            def forward(self, x):
-                return x[:, :18]
-        vs, hs, rt, th, dtt = 3.0, 0.6, 1.5, 1.5, 0.02
-        g = torch.jit.script(GovernedPolicy(Echo(), vs, hs, rt, th, dtt, 0.25))
-        gen = torch.Generator().manual_seed(3)
-        B, T = 6, 400
-        gyro = (torch.rand(T, B, 2, generator=gen) * 2 - 1) * 1.0
-        gyro[torch.rand(T, B, generator=gen) < 0.03] *= 3.0          # sparse jolts above 1.5 rad/s
-        since = torch.full((B,), 1e6); cap = torch.full((B,), 1e6)
-        for t in range(T):
-            obs = torch.zeros(B, 360); obs[:, 0:18:3] = 5.5
-            obs[:, 18 + 15:18 + 17] = gyro[t] * 0.25                # newest roll/pitch frame, scaled
-            exp = g(obs)[:, 15]
-            haz = (gyro[t].abs() > th).any(dim=1)
-            since, cap = dt.governor_step(since, cap, haz, dtt, vs, hs, rt)
-            got = torch.minimum(torch.full((B,), 5.5), cap)
-            self.assertTrue(torch.allclose(got, exp, atol=1e-4), f"tick {t}: {got} vs {exp}")
-
     def test_run_g_cfg(self):
         from xterra_loco.mjlab.tasks.velocity.config.dhav1w import deploy_env_cfg as dc
         c, b = dc.dhav1w_deploy_gov_env_cfg(), dc.dhav1w_deploy_ride_env_cfg()
@@ -687,7 +643,8 @@ class TestRunSSpeed5(unittest.TestCase):
 
 
 class TestXterra2026ActuatorCurve(unittest.TestCase):
-    """Test-only official leg curve (organisers 2026-11-27): motoring side measured, braking = DC law."""
+    """Official leg curve in the test tools: motoring measured, braking = the curve flipped (Review Meet 1);
+    ``xterra2026_dcbrake`` keeps best_s2's DC braking for comparisons."""
 
     def _models(self):
         import argparse, sys
@@ -710,12 +667,18 @@ class TestXterra2026ActuatorCurve(unittest.TestCase):
         self.assertEqual((hi[1], hi[2]), (0.0, 0.0))                          # past zero-torque speed
 
     def test_braking_and_wheels_unchanged_default_untouched(self):
+        import argparse
         import numpy as np
         A, dc, xt = self._models()
         dq = np.array([8.0, 8.0, 8.0, 30.0])
         lo_dc, hi_dc = dc.limits(dq); lo_xt, hi_xt = xt.limits(dq)
-        self.assertTrue(np.allclose(lo_dc[:3], lo_xt[:3]))                   # braking side = DC law
+        np.testing.assert_allclose(lo_xt[:3], -hi_xt[:3])                   # braking = the flipped curve
         self.assertEqual((lo_dc[3], hi_dc[3]), (lo_xt[3], hi_xt[3]))          # wheel untouched
         lo, hi = xt.limits(-dq)                                               # backward motoring mirrored
         self.assertAlmostEqual(lo[1], -hi_xt[1], places=6)
+        names = ["FL_hip_joint", "FL_thigh_joint", "FL_calf_joint", "FL_wheel_joint"]
+        db = A.ActuatorModel(names, [40, 40, 80, 14], None,
+                             argparse.Namespace(actuator_model="xterra2026_dcbrake", actuator_report=False))
+        lo_db, _ = db.limits(dq)
+        self.assertTrue(np.allclose(lo_dc[:3], lo_db[:3]))                    # dcbrake: braking = DC law
         self.assertEqual(dc.law, "auto")

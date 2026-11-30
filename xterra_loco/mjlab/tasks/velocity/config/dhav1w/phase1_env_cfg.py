@@ -42,6 +42,7 @@ Network inputs::
   block in the builder.
 """
 
+from xterra_loco.mjlab.assets.dhav1w.dhav1w_constants import STANCE_HEIGHT as _C_STANCE_HEIGHT
 import copy
 import dataclasses
 
@@ -396,7 +397,7 @@ def dhav1w_phase1_env_cfg(play: bool = False) -> ManagerBasedRlEnvCfg:
         resampling_time_range=(10.0, 10.0),
         debug_vis=False,
         height_sensor_name=None,
-        default_height=0.44049,  # hip 0.0 stance; 0.43844 at hip +-0.0175
+        default_height=_C_STANCE_HEIGHT,  # dhav1w_constants.STANCE_HEIGHT (hip 0.0 stance)
     )
     pose_cmd.ranges.height = (-0.30, 0.05)
     cfg.commands["base_pose"] = pose_cmd

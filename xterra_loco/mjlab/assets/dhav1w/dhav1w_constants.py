@@ -115,6 +115,8 @@ DHAV1W_KNEE_DELAYED_CFG = DcMotorActuatorCfg(
     delay_update_period=0,
 )
 
+SOFT_JOINT_POS_LIMIT_FACTOR = 0.9
+
 INIT_STATE = EntityCfg.InitialStateCfg(
     pos=(0.0, 0.0, 0.45),
     joint_pos={
@@ -140,14 +142,23 @@ INIT_STATE = EntityCfg.InitialStateCfg(
 
 _wheel_regex = "^[FR][LR]_wheel_collision$"
 
+# Collision model = the evaluation MJCF (xmls/dhav1w.xml), which every deploy-era run trained on:
+#   conaffinity 1  -> robot parts collide with each other, so self-collision exists (and terminates) in training;
+#   wheel condim 6 -> torsional + rolling friction (MJCF wheel friction "... 0.02 0.01");
+#   wheel solimp width 0.001 -> MuJoCo's default stiffness, as in the MJCF (no solimp attribute there).
+# Sliding friction 0.6 is the nominal; training re-samples it per wheel (0.15-1.6), so the MJCF's 0.8 is covered.
+WHEEL_CONDIM = 6
+WHEEL_FRICTION = (0.6, 0.02, 0.01)   # sliding, torsional (spin), rolling
+WHEEL_SOLIMP = (0.9, 0.95, 0.001)
+
 FULL_COLLISION = CollisionCfg(
     geom_names_expr=(".*_collision",),
-    condim={_wheel_regex: 3, ".*_collision": 1},
+    condim={_wheel_regex: WHEEL_CONDIM, ".*_collision": 1},
     priority={_wheel_regex: 1},
-    friction={_wheel_regex: (0.6,)},
-    solimp={_wheel_regex: (0.9, 0.95, 0.023)},
+    friction={_wheel_regex: WHEEL_FRICTION},
+    solimp={_wheel_regex: WHEEL_SOLIMP},
     contype=1,
-    conaffinity=0,
+    conaffinity=1,
 )
 
 DHAV1W_ARTICULATION = EntityArticulationInfoCfg(
@@ -156,7 +167,7 @@ DHAV1W_ARTICULATION = EntityArticulationInfoCfg(
         DHAV1W_KNEE_ACTUATOR_CFG,
         DHAV1W_WHEEL_ACTUATOR_CFG,
     ),
-    soft_joint_pos_limit_factor=0.9,
+    soft_joint_pos_limit_factor=SOFT_JOINT_POS_LIMIT_FACTOR,
 )
 
 DHAV1W_ARTICULATION_DELAYED = EntityArticulationInfoCfg(
@@ -165,7 +176,7 @@ DHAV1W_ARTICULATION_DELAYED = EntityArticulationInfoCfg(
         DHAV1W_KNEE_DELAYED_CFG,
         DHAV1W_WHEEL_ACTUATOR_CFG,
     ),
-    soft_joint_pos_limit_factor=0.9,
+    soft_joint_pos_limit_factor=SOFT_JOINT_POS_LIMIT_FACTOR,
 )
 
 
@@ -178,16 +189,29 @@ def get_dhav1w_robot_cfg(delayed: bool = False) -> EntityCfg:
     )
 
 
-# Official XTerra leg curve (xterra_loco/actuator_curves.py): the same hip/thigh and knee actuators, field for
-# field, with the motoring side blendable onto the measured curve per robot (xt_curve_actuator.py). Gains, effort,
-# DC parameters, armature and delays are unchanged; wheels stay DcMotorActuatorCfg.
-from .xt_curve_actuator import XtCurveDcMotorActuatorCfg  # noqa: E402
+# Official XTerra leg-actuator curve (organisers, 2026-11-27, docs/handover/image.png): o40 actuator, G = 10,
+# torque-sensor P50 fit, joint side, hip / thigh MOTORING side:
+#     tau(w) = min(XT_PLATEAU, XT_C0 - XT_C1 w - XT_C2 w^2),  0 <= w <= XT_ZERO_SPEED
+# Knee (KNEE_REDUCTION after the actuator): tau_k(w) = KNEE_REDUCTION * tau(KNEE_REDUCTION * w).
+# Negative speed mirrored. BRAKING = the same curve flipped (Review Meet 1: "For braking, flip the existing curve for
+# now"), so |tau| <= tau(|w|) in all four quadrants. Wheels keep the DC law above (wheel curve not yet published).
+# The training actuator (xt_curve_actuator.py) and the test tools (scripts/_actuator.py) both read these through
+# xterra_loco/actuator_curves.py.
+XT_PLATEAU = 38.71
+XT_C0 = 53.34
+XT_C1 = 0.9759
+XT_C2 = 0.04997
+XT_ZERO_SPEED = 24.3
+XT_BRAKING = "flipped"
+
+from .xt_curve_actuator import XtCurveActuatorCfg  # noqa: E402
 
 
-def _as_xt_curve(cfg: DcMotorActuatorCfg) -> XtCurveDcMotorActuatorCfg:
+def _as_xt_curve(cfg: DcMotorActuatorCfg) -> XtCurveActuatorCfg:
+    """Same leg actuator, field for field (gains, effort, armature, delays); only the torque law changes."""
     import dataclasses
 
-    return XtCurveDcMotorActuatorCfg(**{f.name: getattr(cfg, f.name) for f in dataclasses.fields(cfg)})
+    return XtCurveActuatorCfg(**{f.name: getattr(cfg, f.name) for f in dataclasses.fields(cfg)})
 
 
 DHAV1W_HIP_XT_CFG = _as_xt_curve(DHAV1W_HIP_ACTUATOR_CFG)
@@ -197,12 +221,22 @@ DHAV1W_KNEE_XT_DELAYED_CFG = _as_xt_curve(DHAV1W_KNEE_DELAYED_CFG)
 
 DHAV1W_ARTICULATION_XT = EntityArticulationInfoCfg(
     actuators=(DHAV1W_HIP_XT_CFG, DHAV1W_KNEE_XT_CFG, DHAV1W_WHEEL_ACTUATOR_CFG),
-    soft_joint_pos_limit_factor=0.9,
+    soft_joint_pos_limit_factor=SOFT_JOINT_POS_LIMIT_FACTOR,
 )
 DHAV1W_ARTICULATION_XT_DELAYED = EntityArticulationInfoCfg(
     actuators=(DHAV1W_HIP_XT_DELAYED_CFG, DHAV1W_KNEE_XT_DELAYED_CFG, DHAV1W_WHEEL_ACTUATOR_CFG),
-    soft_joint_pos_limit_factor=0.9,
+    soft_joint_pos_limit_factor=SOFT_JOINT_POS_LIMIT_FACTOR,
 )
+
+
+def get_dhav1w_xt_robot_cfg(delayed: bool = True) -> EntityCfg:
+    """The robot on the official leg curve (every E2E pipeline stage uses this, delayed=True)."""
+    return EntityCfg(
+        init_state=INIT_STATE,
+        collisions=(FULL_COLLISION,),
+        spec_fn=get_spec,
+        articulation=DHAV1W_ARTICULATION_XT_DELAYED if delayed else DHAV1W_ARTICULATION_XT,
+    )
 
 
 DHAV1W_ACTION_SCALE: dict[str, float] = {
@@ -216,6 +250,12 @@ DHAV1W_WHEEL_ACTION_SCALE: dict[str, float] = {".*_wheel_joint": 5.0}
 DHAV1W_WHEEL_VEL_LIMIT = WHEEL_NO_LOAD_SPEED
 
 DHAV1W_WHEEL_RADIUS = 0.086
+
+# Stance height: FK on the compiled model at INIT_STATE with all four wheels grounded (see INIT_STATE comment).
+STANCE_HEIGHT = 0.44049
+INIT_BASE_Z = INIT_STATE.pos[2]
+# Fastest pure rolling: WHEEL_MAX_SPEED (40 rad/s) x DHAV1W_WHEEL_RADIUS (0.086 m) = 3.44 m/s.
+WHEEL_ROLL_LIMIT = WHEEL_MAX_SPEED * DHAV1W_WHEEL_RADIUS
 
 
 if __name__ == "__main__":

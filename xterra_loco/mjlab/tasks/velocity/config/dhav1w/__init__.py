@@ -36,10 +36,6 @@ from .deploy_env_cfg import (
     dhav1w_deploy_gov_env_cfg,
     dhav1w_deploy_speed5_env_cfg,
     dhav1w_deploy_step_env_cfg,
-    dhav1w_deploy_hwcurve_env_cfg,
-    dhav1w_deploy_hwdr_env_cfg,
-    dhav1w_deploy_hwforces_env_cfg,
-    dhav1w_deploy_hwspeed_env_cfg,
 )
 
 # Stage 1 of DEPLOYABILITY_RESEARCH.md: pass the organisers' deployability gate.
@@ -159,40 +155,21 @@ register_mjlab_task(
 )
 
 # Section 12 stage 1: run B's env on the official XTerra leg curve, paced by ADR (Akkaya et al. 2019).
-register_mjlab_task(
-    task_id="xTerra-Mjlab-Velocity-Dhav1w-Deploy-HwCurve",
-    env_cfg=dhav1w_deploy_hwcurve_env_cfg(),
-    play_env_cfg=dhav1w_deploy_hwcurve_env_cfg(play=True),
-    rl_cfg=dhav1w_phase1_ppo_runner_cfg(),
-    runner_cls=Dhav1wSymmetryRunner,
-)
-
 # Section 12 stage 2: motor / body / sensor DR on the official leg curve (ADR).
-register_mjlab_task(
-    task_id="xTerra-Mjlab-Velocity-Dhav1w-Deploy-HwDR",
-    env_cfg=dhav1w_deploy_hwdr_env_cfg(),
-    play_env_cfg=dhav1w_deploy_hwdr_env_cfg(play=True),
-    rl_cfg=dhav1w_phase1_ppo_runner_cfg(),
-    runner_cls=Dhav1wSymmetryRunner,
-)
-
 # Section 12 stage 3: forces in any direction at any point, wheels included (ADR), stage 2 DR kept.
-register_mjlab_task(
-    task_id="xTerra-Mjlab-Velocity-Dhav1w-Deploy-HwForces",
-    env_cfg=dhav1w_deploy_hwforces_env_cfg(),
-    play_env_cfg=dhav1w_deploy_hwforces_env_cfg(play=True),
-    rl_cfg=dhav1w_phase1_ppo_runner_cfg(),
-    runner_cls=Dhav1wSymmetryRunner,
-)
-
 # Section 12 stage 4: speed (cap 5.5 -> 7.0, run S rule) with every earlier randomisation frozen in.
-register_mjlab_task(
-    task_id="xTerra-Mjlab-Velocity-Dhav1w-Deploy-HwSpeed",
-    env_cfg=dhav1w_deploy_hwspeed_env_cfg(),
-    play_env_cfg=dhav1w_deploy_hwspeed_env_cfg(play=True),
-    rl_cfg=dhav1w_phase1_ppo_runner_cfg(),
-    runner_cls=Dhav1wSymmetryRunner,
-)
+# End-to-end pipeline (configs/pipeline.yaml, train/run_pipeline.py): official XTerra leg curve from iteration 0.
+from .e2e_env_cfg import STAGES as _E2E_STAGES, e2e_stage_builder as _e2e_builder  # noqa: E402
+
+for _st in _E2E_STAGES:
+    _b = _e2e_builder(_st)
+    register_mjlab_task(
+        task_id=f"xTerra-Mjlab-Velocity-Dhav1w-E2E-{_st}",
+        env_cfg=_b(),
+        play_env_cfg=_b(play=True),
+        rl_cfg=dhav1w_phase1_ppo_runner_cfg(),
+        runner_cls=Dhav1wSymmetryRunner,
+    )
 
 register_mjlab_task(
     task_id="xTerra-Mjlab-Velocity-HighSpeed-Dhav1w-Phase1",

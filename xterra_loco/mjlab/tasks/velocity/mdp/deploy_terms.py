@@ -21,17 +21,21 @@ import torch
 
 from mjlab.managers.scene_entity_config import SceneEntityCfg
 
+from xterra_loco.mjlab.assets.dhav1w import dhav1w_constants as _C
+
 if TYPE_CHECKING:
     from mjlab.entity import Entity
     from mjlab.envs import ManagerBasedRlEnv
 
 _ROBOT = SceneEntityCfg("robot")
 
-# DC-motor law from dhav1w_constants (README section 5): hip/thigh 40 Nm stall at
-# 19.0315 rad/s no-load; calf 80 Nm at 9.51575 rad/s. Available torque in the
-# direction of motion falls linearly to zero at no-load speed.
-_LEG_SAT = {"hip": 40.0, "thigh": 40.0, "calf": 80.0}
-_LEG_VNL = {"hip": 19.0315, "thigh": 19.0315, "calf": 9.51575}
+# Leg effort / no-load speed / knee ratio, all from dhav1w_constants (the single source of truth). The DC no-load
+# speeds feed only the legacy law="dc" soft limit and the audit-style rate scales; training uses law="plant".
+_LEG_SAT = {"hip": _C.EFFORT_HIP, "thigh": _C.EFFORT_HIP, "calf": _C.EFFORT_KNEE}
+_LEG_VNL = {"hip": _C.HIP_NO_LOAD_SPEED, "thigh": _C.HIP_NO_LOAD_SPEED, "calf": _C.KNEE_NO_LOAD_SPEED}
+_LEG_RATIO = {"hip": 1.0, "thigh": 1.0, "calf": _C.KNEE_REDUCTION}
+WHEEL_ROLL_LIMIT = _C.WHEEL_ROLL_LIMIT
+WHEEL_RADIUS = _C.DHAV1W_WHEEL_RADIUS
 
 
 # --------------------------------------------------------------------------- #
@@ -110,50 +114,42 @@ def _leg_limits(env, asset, joint_ids):
         kind = [next(k for k in _LEG_SAT if f"_{k}_" in n) for n in names]
         sat = torch.tensor([_LEG_SAT[k] for k in kind], device=env.device)
         vnl = torch.tensor([_LEG_VNL[k] for k in kind], device=env.device)
-        cache = (sat, vnl)
+        ratio = torch.tensor([_LEG_RATIO[k] for k in kind], device=env.device)
+        cache = (sat, vnl, ratio)
         env._xt_deploy_leg_limits = cache
     return cache
 
 
-def plant_available_torque(sat, vnl, ratio, alpha, tau, dq, effort_scale=None) -> torch.Tensor:
-    """Torque the PLANT (blended DC / official leg curve, ``xt_curve_actuator.blended_limits``) can deliver in the
-    direction of ``tau`` at speed ``dq``, capped at ``sat`` like :func:`available_torque`. ``alpha`` is (n_env, 1).
-    With alpha = 0 it equals :func:`available_torque`."""
-    from xterra_loco.mjlab.assets.dhav1w.xt_curve_actuator import blended_limits
+def plant_available_torque(sat, ratio, tau, dq, effort_scale=None) -> torch.Tensor:
+    """Torque the PLANT (official XTerra leg curve, flipped braking: ``xt_curve_actuator.curve_limits``) can deliver
+    in the direction of ``tau`` at speed ``dq``. ``effort_scale`` (n_env, 1) follows the effort DR."""
+    from xterra_loco import actuator_curves as xtc
 
-    shape = dq.shape
-    fl = sat.expand(shape) if effort_scale is None else sat * effort_scale.expand(shape)  # stage 2 effort DR
-    params = {"saturation_effort": sat.expand(shape), "velocity_limit_motor": vnl.expand(shape),
-              "force_limit": fl, "xt_nominal": sat.expand(shape), "xt_ratio": ratio.expand(shape),
-              "xt_alpha": alpha.expand(shape)}
-    lo, hi = blended_limits(params, dq)
-    return torch.minimum(torch.where(tau >= 0, hi.clamp_min(0.0), (-lo).clamp_min(0.0)), fl)
+    scale = 1.0 if effort_scale is None else effort_scale.expand(dq.shape)
+    lo, hi = xtc.limits_torch(dq, ratio.expand(dq.shape), scale)
+    return torch.where(tau >= 0, hi.clamp_min(0.0), (-lo).clamp_min(0.0))
 
 
 def soft_torque_limit(env: "ManagerBasedRlEnv", frac: float = 0.75, asset_cfg: SceneEntityCfg = _ROBOT,
                       law: str = "dc") -> torch.Tensor:
     """See :func:`soft_torque_limit_value`. ``asset_cfg`` must select leg joints only.
 
-    ``law="plant"``: the available torque follows the plant's own leg curve (the per-robot alpha of the official
-    XTerra curve, ``env._xt_adr_alpha_env``), so torque the real motor can legally give is not penalised.
-    ``law="dc"`` (default, runs before 2026-11-28): the DC curve."""
+    ``law="plant"`` (every E2E stage): available torque = the official leg curve (flipped braking), scaled by the
+    robot's effort DR (``env._xt_adr_effort_env``), so torque the real motor can legally give is not penalised and
+    the 75 % derating follows the real motor (Review Meet: "do not rely on peak torque").
+    ``law="dc"`` (legacy DC-era tasks only): the DC curve."""
     asset: Entity = env.scene[asset_cfg.name]
     jid = asset_cfg.joint_ids
     if isinstance(jid, slice):
         jid = list(range(asset.num_joints))[jid]
-    sat, vnl = _leg_limits(env, asset, jid)
+    sat, vnl, ratio = _leg_limits(env, asset, jid)
     tau = asset.data.qfrc_actuator[:, jid]
     dq = asset.data.joint_vel[:, jid]
     if law == "dc":
         return soft_torque_limit_value(tau, dq, sat, vnl, frac)
     assert law == "plant", law
-    alpha = getattr(env, "_xt_adr_alpha_env", None)
-    if alpha is None:
-        alpha = torch.zeros(env.num_envs, device=env.device)
-    ratio = torch.where(vnl < 15.0, 2.0, 1.0)  # calf (v_nl 9.52) is the 2:1 joint
     eff = getattr(env, "_xt_adr_effort_env", None)
-    avail = plant_available_torque(sat, vnl, ratio, alpha.unsqueeze(-1), tau, dq,
-                                   None if eff is None else eff.unsqueeze(-1))
+    avail = plant_available_torque(sat, ratio, tau, dq, None if eff is None else eff.unsqueeze(-1))
     return torch.sum(torch.clamp(torch.abs(tau) - frac * avail, min=0.0) / sat, dim=-1)
 
 
@@ -369,6 +365,22 @@ def band_level_decision(st: dict, rel: float, cnt: float, promote_err: float, de
     return up, down, lvl
 
 
+def raise_to_floor(ranges, st: dict, floor: float | None) -> None:
+    """After a carried / resumed curriculum is installed, the forward cap is never below the stage's floor.
+
+    From S2 on the floor is the frozen cap XT_E2E_CAP. Found 2026-11-30 05:00: an S6 cap step (XT_E2E_CAP 4.44)
+    warm-started with XT_CARRY_CURRICULUM restored S5's ranges, lin_vel_x [-1.5, 4.19], over the env's 4.44, so the
+    step trained at 4.19 and S6 could never raise the speed. S2-S5 (floor = restored cap) and S0 / S1 (floor = the
+    wheel limit, below the restored ranges) are unchanged."""
+    if floor is None:
+        return
+    lo, hi = tuple(ranges.lin_vel_x)
+    if hi < float(floor) - 1e-9:
+        ranges.lin_vel_x = (lo, float(floor))
+        if "ranges" in st:
+            st["ranges"]["lin_vel_x"] = [lo, float(floor)]
+
+
 def command_levels_tracking(
     env: "ManagerBasedRlEnv",
     env_ids: torch.Tensor,
@@ -388,6 +400,7 @@ def command_levels_tracking(
     x_band_demote_err: float | None = None,
     x_band_min_windows: int = 1,
     x_band_floor: float | None = None,
+    fixed_axes: tuple[str, ...] = (),
 ) -> dict[str, torch.Tensor]:
     """legged_gym command curriculum (``update_command_curriculum``).
 
@@ -421,6 +434,14 @@ def command_levels_tracking(
                 setattr(cfg.ranges, a, tuple(v))
             st["last_step"] = -1  # step counter restarts at 0 after a resume
         env._xt_deploy_ranges_src = st
+        raise_to_floor(cfg.ranges, st, x_band_floor)
+    # Axes held at their maxima (E2E S1+: vy +-1, yaw +-1.5 as in best_s2's lineage from run A on). Applied after any
+    # restored state too, so a carried-over curriculum that never widened yaw cannot keep it narrow.
+    for a in fixed_axes:
+        if tuple(getattr(cfg.ranges, a)) != tuple(maxima[a]):
+            setattr(cfg.ranges, a, tuple(maxima[a]))
+            if "ranges" in st:
+                st["ranges"][a] = list(maxima[a])
     if pool_band and x_band_from is not None and len(env_ids) > 0 and hasattr(term, "metrics"):
         met = term.metrics
         pool = st.setdefault("band_pool", [0.0, 0.0, 0.0])
@@ -644,7 +665,7 @@ def joint_pos_penalty_speed(
     velocity_threshold: float,
     command_threshold: float,
     v_lo: float = 3.0,
-    v_hi: float = 3.44,
+    v_hi: float = WHEEL_ROLL_LIMIT,
     s_min: float = 0.2,
 ) -> torch.Tensor:
     """``joint_pos_penalty_masked`` scaled down above the wheel limit, where the legs must
@@ -708,7 +729,7 @@ def speed_track_scale_value(vx_cmd: torch.Tensor, v0: float, k: float) -> torch.
     return torch.clamp(1.0 + k * (vx_cmd.abs() - v0), min=1.0)
 
 
-def track_lin_vel_x_speed_scaled(env, std: float, command_name: str, v0: float = 3.44, k: float = 0.5,
+def track_lin_vel_x_speed_scaled(env, std: float, command_name: str, v0: float = WHEEL_ROLL_LIMIT, k: float = 0.5,
                                  asset_cfg: SceneEntityCfg = _ROBOT) -> torch.Tensor:
     asset = env.scene[asset_cfg.name]
     cmd = env.command_manager.get_command(command_name)
@@ -751,7 +772,7 @@ def diagonal_pair_value(contact: torch.Tensor) -> torch.Tensor:
     return (a | b).float()
 
 
-def diagonal_pair_gait(env, sensor_name: str, command_name: str, v0: float = 3.44) -> torch.Tensor:
+def diagonal_pair_gait(env, sensor_name: str, command_name: str, v0: float = WHEEL_ROLL_LIMIT) -> torch.Tensor:
     """Hound's diagonal-pair reward, paid only for forward commands above the wheel limit (where
     leg strokes are needed); below it the legs stay quiet."""
     found = env.scene[sensor_name].data.found
@@ -783,7 +804,7 @@ class stroke_headroom:
         names = list(getattr(sensor, "primary_names", [])) or [f"{l}_wheel_collision" for l in legs]
         self._order = [next(i for i, n in enumerate(names) if n.split("/")[-1].startswith(l)) for l in legs]
 
-    def __call__(self, env, sensor_name, command_name, radius=0.086, v_wheel_target=3.0, sigma=0.5, v0=3.44):
+    def __call__(self, env, sensor_name, command_name, radius=WHEEL_RADIUS, v_wheel_target=3.0, sigma=0.5, v0=WHEEL_ROLL_LIMIT):
         a = self._asset
         found = env.scene[sensor_name].data.found
         grounded = (found.reshape(found.shape[0], -1)[:, self._order] > 0)
@@ -874,7 +895,7 @@ class attitude_rate_excess_gated:
 # Pos_RR, Vel_RR. Leg slots below; DHAV1W_ACTION_SCALE gives hip 0.125, thigh/calf 0.25. No-load speeds from
 # _LEG_VNL (named _LEG_ACT_* so the module-level _LEG_VNL dict used by soft_torque_limit is not shadowed).
 _LEG_ACT_IDX = (0, 1, 2, 4, 5, 6, 8, 9, 10, 12, 13, 14)
-_LEG_ACT_SCALE = (0.125, 0.25, 0.25) * 4
+_LEG_ACT_SCALE = tuple(_C.DHAV1W_ACTION_SCALE[f".*_{k}_joint"] for k in ("hip", "thigh", "calf")) * 4
 _LEG_ACT_VNL = (_LEG_VNL["hip"], _LEG_VNL["thigh"], _LEG_VNL["calf"]) * 4
 
 
@@ -1035,3 +1056,115 @@ class governed_commands:
             log["Metrics/governor_capped_frac"] = float((self._cap < 1e5).float().mean())
         cmd[:, 0] = torch.minimum(cmd[:, 0], self._cap)
         return cmd
+
+
+# --------------------------------------------------------------------------- #
+# End-to-end pipeline additions (configs/pipeline.yaml, docs: train/README.md).
+# --------------------------------------------------------------------------- #
+FALL_TERMS = ("fell_over", "base_contact")
+
+
+def fall_event(env: "ManagerBasedRlEnv", term_names: tuple[str, ...] = FALL_TERMS) -> torch.Tensor:
+    """1.0 on the step an episode ends in a FALL (70 deg tilt or trunk contact), else 0. Time-outs, self-collision,
+    off-grid and NaN resets are not falls. mjlab computes terminations before rewards, so the flag is this step's.
+    Used with weight = -penalty / step_dt, so one fall costs exactly ``penalty`` reward units (user: -250)."""
+    tm = env.termination_manager
+    out = torch.zeros(env.num_envs, dtype=torch.bool, device=env.device)
+    for t in term_names:
+        if t in tm.active_terms:
+            out |= tm.get_term(t)
+    return out.float()
+
+
+def wide_x_kernel_value(vx_body: torch.Tensor, vx_cmd: torch.Tensor, std: float, v0: float) -> torch.Tensor:
+    """exp(-(vx_cmd - vx)^2 / std^2) for vx_cmd > v0, else 0 (stage S6, "fix 10" of the earlier run). The narrow
+    kernel (std 0.5) pays ~0 beyond 0.7 m/s of error and normalised progress only 2/cmd per m/s, while stroking
+    costs 0.5-1.0 per m/s, so rolling at the wheel limit out-scored 3.4-4.3 m/s whenever the command was out of
+    reach (docs/handover/AUTONOMOUS_RUN_REPORT.md, stage 4 diagnosis). Bounded, constant at the command."""
+    k = torch.exp(-torch.square(vx_cmd - vx_body) / std ** 2)
+    return torch.where(vx_cmd > v0, k, torch.zeros_like(k))
+
+
+def track_lin_vel_x_wide_gated(env, command_name: str, std: float = 2.0, v0: float = WHEEL_ROLL_LIMIT,
+                               asset_cfg: SceneEntityCfg = _ROBOT) -> torch.Tensor:
+    asset = env.scene[asset_cfg.name]
+    cmd = env.command_manager.get_command(command_name)
+    return wide_x_kernel_value(asset.data.root_link_lin_vel_b[:, 0], cmd[:, 0], std, v0)
+
+
+# ---- total loop latency (stage S5) ---------------------------------------- #
+OBS_TICK_MS = 20.0       # one 50 Hz policy step
+SUBSTEP_MS = 5.0         # physics step (sim timestep 0.005 s): actuator-lag granularity
+LAG_CAPACITY = 8         # delay-buffer capacity in substeps = 40 ms
+
+
+def split_loop_latency(lat_ms: torch.Tensor, nominal: torch.Tensor, obs_coin: torch.Tensor, nominal_lag: torch.Tensor,
+                       obs_ms: float = OBS_TICK_MS, sub_ms: float = SUBSTEP_MS, cap: int = LAG_CAPACITY):
+    """Split a per-robot total sensor-to-actuation latency (ms) into (obs_delay_ticks, actuator_lag_substeps).
+
+    * ``nominal`` robots keep the constants' band: legs U{1..4} substeps (5-20 ms, ``nominal_lag``), no sensor delay.
+    * Others: with ``obs_coin`` (and L >= obs_ms + sub_ms) one policy tick (20 ms) is spent on the sensor side, the
+      rest on the actuator side; actuator lag = round(rest / 5 ms), clipped to [1, cap]. Total <= the sampled L."""
+    use_obs = obs_coin & (lat_ms >= obs_ms + sub_ms) & ~nominal
+    rest = lat_ms - use_obs.float() * obs_ms
+    lag = torch.round(rest / sub_ms).long().clamp(1, cap)
+    lag = torch.where(nominal, nominal_lag, lag)
+    return use_obs.long(), lag
+
+
+class loop_latency_reset:
+    """Reset event (after the ADR sample): fix each robot's sensor delay and leg + wheel actuator lag for the episode.
+
+    The ADR dimension ``loop_latency_ms`` (``adr._apply_loop_latency``) writes the robot's total latency to
+    ``env._xt_adr_latency_ms``. ``p_nominal`` of the non-boundary robots are put back in the constants' nominal band
+    (5-20 ms legs, wheels 0, no sensor delay) so short real latency is never untrained (with the reference robots,
+    ~40 % of the fleet). Buffers are built with hold_prob 1 (stage S5 cfg), so they keep the lag set here."""
+
+    def __init__(self, cfg, env: "ManagerBasedRlEnv"):
+        import random
+
+        self._gen = torch.Generator(device=env.device)
+        self._gen.manual_seed(random.randrange(2**31))
+
+    def __call__(self, env, env_ids, p_nominal: float = 0.3, obs_prob: float = 0.5,
+                 nominal_lag: tuple[int, int] = (1, 4)):
+        if env_ids is None:
+            env_ids = torch.arange(env.num_envs, device=env.device)
+        n = len(env_ids)
+        if n == 0:
+            return
+        dev, g = env.device, self._gen
+        lat_all = getattr(env, "_xt_adr_latency_ms", None)
+        lat = lat_all[env_ids] if lat_all is not None else torch.full((n,), 20.0, device=dev)
+        bnd = getattr(env, "_xt_adr_bnd_dim", None)
+        is_bnd = bnd[env_ids] >= 0 if bnd is not None else torch.zeros(n, dtype=torch.bool, device=dev)
+        nominal = (lat <= 20.0 + 1e-6) | ((~is_bnd) & (torch.rand(n, device=dev, generator=g) < p_nominal))
+        coin = torch.rand(n, device=dev, generator=g) < obs_prob
+        nl = torch.randint(nominal_lag[0], nominal_lag[1] + 1, (n,), device=dev, generator=g)
+        obs_ticks, lag = split_loop_latency(lat, nominal, coin, nl)
+        wheel_lag = torch.where(nominal, torch.zeros_like(lag), lag)
+        seen = set()
+        for act in env.scene["robot"]._actuators:
+            buf = getattr(act, "_delay_buffer", None)
+            if buf is None or id(buf) in seen:
+                continue
+            seen.add(id(buf))
+            is_wheel = any("wheel" in nm for nm in getattr(act, "_target_names", []))
+            buf.set_lags(wheel_lag if is_wheel else lag, env_ids)
+        for attr, val in (("_xt_obs_delay_ticks", obs_ticks), ("_xt_act_lag", lag)):
+            t = getattr(env, attr, None)
+            if t is None or t.shape[0] != env.num_envs:
+                t = torch.zeros(env.num_envs, dtype=torch.long, device=dev)
+                setattr(env, attr, t)
+            t[env_ids] = val
+
+
+def loop_latency_log(env, env_ids) -> dict[str, torch.Tensor]:
+    """Curriculum-slot LOGGER: fleet total latency (ms) = sensor ticks x 20 + actuator lag x 5."""
+    lag = getattr(env, "_xt_act_lag", None)
+    ob = getattr(env, "_xt_obs_delay_ticks", None)
+    if lag is None or ob is None:
+        return {}
+    ms = lag.float() * SUBSTEP_MS + ob.float() * OBS_TICK_MS
+    return {"total_ms_mean": ms.mean(), "total_ms_max": ms.max(), "share_ge_30ms": (ms >= 30.0).float().mean(),
+            "obs_delay_share": (ob > 0).float().mean()}

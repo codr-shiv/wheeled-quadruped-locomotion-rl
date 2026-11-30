@@ -137,9 +137,21 @@ class XTerraOnPolicyRunner(MjlabOnPolicyRunner):
             uenv.common_step_counter = 0
 
         print(
-            "[INFO] warm start: actor + critic transferred; optimizer, "
-            "iteration counter and curriculum start fresh"
+            "[INFO] warm start: actor + critic transferred; optimizer and "
+            "iteration counter start fresh"
         )
+        # End-to-end pipeline stage transitions (train/run_pipeline.py sets XT_CARRY_CURRICULUM=1): carry the
+        # command / ADR curriculum state and the terrain levels of the donor stage, so the next stage does not
+        # restart every robot on terrain row 0 (the ~400-iteration transient of every earlier warm start). The new
+        # stage's cfg still wins: ADR reconciles its dims with the cfg, command maxima come from the cfg.
+        if os.environ.get("XT_CARRY_CURRICULUM", "0") == "1":
+            ck = torch.load(path, map_location="cpu", weights_only=False)
+            xt = ck.get("xt_curriculum") or {}
+            if xt:
+                self._restore_curriculum(xt)
+            self._restore_terrain(ck.get("xt_terrain"))
+        else:
+            print("[INFO] warm start: curriculum starts fresh")
 
         # Optional exploration-noise scale for fine-tunes (run G, DEPLOYABILITY_RESEARCH.md 11.17): with B 500's
         # learned std the training rollouts shake the body enough to keep the in-loop governor capped 99.7 % of
@@ -238,14 +250,46 @@ class XTerraOnPolicyRunner(MjlabOnPolicyRunner):
                 f"{skipped}"
             )
 
+    # -------------------------------------------------------------- terrain
+    def _terrain_state(self) -> dict | None:
+        uenv = getattr(self.env, "unwrapped", self.env)
+        t = getattr(getattr(uenv, "scene", None), "terrain", None)
+        lv = getattr(t, "terrain_levels", None)
+        if t is None or lv is None or getattr(t, "terrain_origins", None) is None:
+            return None
+        return {"levels": lv.detach().cpu().clone(), "types": t.terrain_types.detach().cpu().clone(),
+                "grid": tuple(t.terrain_origins.shape[:2])}
+
+    def _restore_terrain(self, st: dict | None) -> None:
+        """Terrain levels of a donor checkpoint, only if the terrain grid and fleet size match."""
+        if not st:
+            print("[INFO] warm start: no terrain state in the donor; terrain levels start at the cfg's init level")
+            return
+        uenv = getattr(self.env, "unwrapped", self.env)
+        t = uenv.scene.terrain
+        if t.terrain_origins is None or tuple(t.terrain_origins.shape[:2]) != tuple(st["grid"]) \
+                or st["levels"].shape[0] != uenv.num_envs:
+            print(f"[WARN] warm start: terrain state not carried (grid {st['grid']} vs "
+                  f"{None if t.terrain_origins is None else tuple(t.terrain_origins.shape[:2])}, "
+                  f"envs {st['levels'].shape[0]} vs {uenv.num_envs})")
+            return
+        t.terrain_levels[:] = st["levels"].to(t.terrain_levels.device, t.terrain_levels.dtype)
+        t.terrain_types[:] = st["types"].to(t.terrain_types.device, t.terrain_types.dtype)
+        t.env_origins[:] = t.terrain_origins[t.terrain_levels, t.terrain_types]
+        print(f"[INFO] terrain levels restored (mean {t.terrain_levels.float().mean():.2f})")
+
     # ----------------------------------------------------------- checkpoint
     def save(self, path: str, infos=None) -> None:
         super().save(path, infos)
         xt = self._curriculum_state()
-        if not xt:
+        terr = self._terrain_state()
+        if not xt and terr is None:
             return
         ckpt = torch.load(path, map_location="cpu", weights_only=False)
-        ckpt["xt_curriculum"] = xt
+        if xt:
+            ckpt["xt_curriculum"] = xt
+        if terr is not None:
+            ckpt["xt_terrain"] = terr
         torch.save(ckpt, path)
 
     def load(
@@ -264,4 +308,6 @@ class XTerraOnPolicyRunner(MjlabOnPolicyRunner):
         xt = loaded.get("xt_curriculum") or {}
         if xt:
             self._restore_curriculum(xt)
+        # a crash / restart resume also keeps the terrain rows reached (no ~400-iteration re-climb)
+        self._restore_terrain(loaded.get("xt_terrain"))
         return infos

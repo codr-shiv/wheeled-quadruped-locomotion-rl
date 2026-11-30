@@ -99,26 +99,26 @@ WHEEL_COLUMN_IDX = [i for i, n in enumerate(POLICY_JOINT_NAMES) if n.endswith("_
 NUM_WHEEL_JOINTS = len(WHEEL_COLUMN_IDX)     # 4
 
 # Defaults (used only as a last resort if deploy.yaml is missing).
+# Every fallback below comes from dhav1w_constants.py (the single source of truth).
+from xterra_loco.mjlab.assets.dhav1w import dhav1w_constants as _C  # noqa: E402
+
+_JP = _C.INIT_STATE.joint_pos
 DEFAULT_JOINT_POS = np.array(
-    [0.0, 0.65, -1.44, 0.0,   # FL
-     0.0, 0.65, -1.44, 0.0,   # FR
-     0.0, 1.0, -1.44, 0.0,    # RL
-     0.0, 1.0, -1.44, 0.0],   # RR
+    [v for leg in ("FL", "FR", "RL", "RR")
+     for v in (_JP[f"{leg}_hip_joint"], _JP[f"{leg}_thigh_joint"], _JP[f"{leg}_calf_joint"], 0.0)],
     dtype=np.float32,
 )
-DEFAULT_LEG_KP = 40.0
-DEFAULT_LEG_KD = 1.0
-# Wheel damping torque coefficient; must match the training-side wheel actuator
-# (stiffness=0, damping=5.0). Last resort only: deploy.yaml's per-joint
-# ``damping`` overrides it whenever a descriptor is present.
-DEFAULT_WHEEL_KD = 5.0
-# Leg actuator rated 40 N.m output. Mirrors EFFORT_HIP in dhav1w_constants.py.
-DEFAULT_LEG_EFFORT = 40.0
-DEFAULT_WHEEL_EFFORT = 14.0
-DEFAULT_WHEEL_VEL_CLIP = 8.0
-# Wheel radius [m] of the vendored MJCF (go2w geometry). Used only to print
-# rad/s clamps as m/s.
-WHEEL_RADIUS = 0.086
+DEFAULT_LEG_KP = _C.STIFFNESS_HIP
+DEFAULT_LEG_KD = _C.DAMPING_HIP
+# Wheel damping torque coefficient = the training wheel actuator's (stiffness 0, damping WHEEL_DAMPING).
+# Last resort only: deploy.yaml's per-joint ``damping`` overrides it whenever a descriptor is present.
+DEFAULT_WHEEL_KD = _C.WHEEL_DAMPING
+DEFAULT_LEG_EFFORT = _C.EFFORT_HIP
+DEFAULT_KNEE_EFFORT = _C.EFFORT_KNEE
+DEFAULT_WHEEL_EFFORT = _C.EFFORT_WHEEL
+DEFAULT_WHEEL_VEL_CLIP = _C.DHAV1W_WHEEL_VEL_LIMIT
+# Wheel radius [m]. Used only to print rad/s clamps as m/s.
+WHEEL_RADIUS = _C.DHAV1W_WHEEL_RADIUS
 
 ANG_VEL_SCALE = 0.25
 JOINT_VEL_SCALE = 0.05
@@ -283,7 +283,8 @@ def _per_joint_gains_from_deploy(
         dtype=np.float32,
     )
     fallback_effort = np.array(
-        [DEFAULT_LEG_EFFORT if k == "position" else DEFAULT_WHEEL_EFFORT for k in per_kind],
+        [(DEFAULT_KNEE_EFFORT if POLICY_JOINT_NAMES[i].endswith("_calf_joint") else DEFAULT_LEG_EFFORT)
+         if k == "position" else DEFAULT_WHEEL_EFFORT for i, k in enumerate(per_kind)],
         dtype=np.float32,
     )
 
@@ -446,11 +447,10 @@ def _resolve_action_layout(deploy_cfg: dict) -> dict:
     actions = deploy_cfg.get("actions") if deploy_cfg else None
     if not actions:
         # No descriptor — fall back to the in-repo DHAV1W defaults.
+        _s = _C.DHAV1W_ACTION_SCALE
+        _w = _C.DHAV1W_WHEEL_ACTION_SCALE[".*_wheel_joint"]
         per_scale = np.array(
-            [0.125, 0.25, 0.25, 2.5,
-             0.125, 0.25, 0.25, 2.5,
-             0.125, 0.25, 0.25, 2.5,
-             0.125, 0.25, 0.25, 2.5],
+            [_s[".*_hip_joint"], _s[".*_thigh_joint"], _s[".*_calf_joint"], _w] * 4,
             dtype=np.float32,
         )
         per_kind = ["position" if not n.endswith("_wheel_joint") else "velocity"
