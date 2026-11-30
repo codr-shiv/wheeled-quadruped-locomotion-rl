@@ -20,6 +20,7 @@ import math
 import torch
 
 from mjlab.managers.scene_entity_config import SceneEntityCfg
+from mjlab.managers.event_manager import requires_model_fields
 
 from xterra_loco.mjlab.assets.dhav1w import dhav1w_constants as _C
 
@@ -564,12 +565,21 @@ class self_clearance_margin:
         self._sc = SelfClearance(names, types, sizes, device=env.device)
         env._xt_min_self_gap = torch.zeros(env.num_envs, device=env.device)
 
-    def __call__(self, env, margin: float = 0.02, asset_name: str = "robot"):
-        from xterra_loco.mjlab.tasks.velocity.mdp.self_clearance import margin_penalty
+    def __call__(self, env, margin: float = 0.02, asset_name: str = "robot", same_side: dict | None = None):
+        """same_side (stage S4V, SLOPE_PLAN.md 10.2): {floor, soft, steep} for the same-side front-rear pairs; the
+        other pairs keep `margin`. None = the original term on every pair."""
+        from xterra_loco.mjlab.tasks.velocity.mdp.self_clearance import floor_penalty, margin_penalty, same_side_mask
         d = self._asset.data
         gmin, gaps = self._sc(d.geom_pos_w, d.geom_quat_w)
         env._xt_min_self_gap = gmin
-        return margin_penalty(gaps, margin)
+        if same_side is None:
+            return margin_penalty(gaps, margin)
+        m = getattr(self, "_ss_mask", None)
+        if m is None:
+            m = self._ss_mask = same_side_mask(self._sc.names).to(gaps.device)
+        env._xt_min_same_side_gap = gaps[:, m].min(dim=-1).values
+        return margin_penalty(gaps[:, ~m], margin) + floor_penalty(
+            gaps[:, m], float(same_side["floor"]), float(same_side["soft"]), float(same_side["steep"]))
 
 
 # --------------------------------------------------------------------------- #
@@ -720,6 +730,35 @@ def cg_guard_terms(com_xy, wheel_xy, prev_off, dt, r_circle, out_scale):
     return quad, rate, outside, off
 
 
+def gravity_plane_coords(p: torch.Tensor, g: torch.Tensor) -> torch.Tensor:
+    """2-D coordinates of points p [..., 3] projected along gravity g ([3] or [N, 3], any length) onto the plane with
+    gravity as its normal. Basis: e1 = world x made orthogonal to g, e2 = up x e1 (up = -g), so for g = -z the
+    coordinates are exactly world (x, y)."""
+    gh = g / torch.linalg.norm(g, dim=-1, keepdim=True)
+    while gh.dim() < p.dim():
+        gh = gh.unsqueeze(-2)
+    x = torch.zeros_like(gh); x[..., 0] = 1.0
+    e1 = x - (x * gh).sum(-1, keepdim=True) * gh
+    e1 = e1 / torch.linalg.norm(e1, dim=-1, keepdim=True).clamp_min(1e-9)
+    e2 = torch.cross(-gh, e1, dim=-1)
+    return torch.stack([(p * e1).sum(-1), (p * e2).sum(-1)], dim=-1)
+
+
+def wheel_contact_points(axle: torch.Tensor, normal: torch.Tensor, radius: float) -> torch.Tensor:
+    """Ground contact of each wheel [N, 4, 3]: axle centre minus radius along the ground normal [N, 3] (on a slope of
+    angle theta the contact lies radius * sin(theta) uphill of the axle in the horizontal plane)."""
+    return axle - radius * normal[:, None, :]
+
+
+def sim_gravity(env: "ManagerBasedRlEnv") -> torch.Tensor:
+    """Gravity vector of the simulation, [3] or [N, 3] (mjwarp model may hold one per world)."""
+    g = getattr(env.sim.model.opt, "gravity", None)
+    if g is None:
+        return torch.tensor([0.0, 0.0, -9.81], device=env.device)
+    g = torch.as_tensor(g, device=env.device, dtype=torch.float32).reshape(-1, 3)
+    return g[0] if g.shape[0] == 1 or bool((g == g[0]).all()) else g
+
+
 class cg_guard:
     """Professor's CG constraint (2026-11-24) on the COM ground projection against the
     4-wheel rectangle. ``component``: 'quad' (outside a ``r_circle`` circle around the
@@ -732,10 +771,21 @@ class cg_guard:
         self._prev = None
         self._dt = env.step_dt
 
-    def __call__(self, env, component: str, r_circle: float = 0.07, out_scale: float = 0.05):
+    def __call__(self, env, component: str, r_circle: float = 0.07, out_scale: float = 0.05, contact: bool = False,
+                 gate: dict | None = None):
+        """contact (S4S on, slope.cg_contact): the support polygon of the wheel CONTACT points (axle - r * ground
+        normal from the terrain-scan plane fit) and the COM, both projected along gravity onto the gravity-normal
+        plane. Off: today's term (axle centres, world xy)."""
         a = self._asset
-        com = a.data.data.subtree_com[:, a.indexing.root_body_id][:, :2]
-        wxy = a.data.site_pos_w[:, self._site_ids, :2]
+        if contact:
+            n = terrain_slope(env, **(gate or {}))["normal"]
+            pts = wheel_contact_points(a.data.site_pos_w[:, self._site_ids, :], n, float(_C.DHAV1W_WHEEL_RADIUS))
+            g = sim_gravity(env)
+            com = gravity_plane_coords(a.data.data.subtree_com[:, a.indexing.root_body_id], g)
+            wxy = gravity_plane_coords(pts, g)
+        else:
+            com = a.data.data.subtree_com[:, a.indexing.root_body_id][:, :2]
+            wxy = a.data.site_pos_w[:, self._site_ids, :2]
         prev = self._prev if self._prev is not None else torch.zeros(env.num_envs, device=env.device)
         quad, rate, outside, off = cg_guard_terms(com, wxy, prev, self._dt, r_circle, out_scale)
         fresh = env.episode_length_buf <= 1
@@ -745,50 +795,382 @@ class cg_guard:
         return {"quad": quad, "rate": rate, "outside": outside}[component]
 
 
-def com_height_bound_value(h: torch.Tensor, lo: float, lo_quad: float, hi: float, hi_quad: float) -> torch.Tensor:
-    """Vertical CG bound (user 2026-11-30, stage S4Z). 0 inside [lo, hi]; linear (lo - h) / (lo - lo_quad) between
-    lo_quad and lo, reaching 1 at lo_quad; below lo_quad 1 + ((lo_quad - h) / (lo - lo_quad))^2 (continuous, then
-    quadratic). Mirrored above hi with hi_quad. Default band (configs/pipeline.yaml reward.cg_height): 0.25 / 0.20 and
-    0.48 / 0.53 m."""
-    bl, bh = lo - lo_quad, hi_quad - hi
-    low = torch.clamp(lo - h, min=0.0, max=bl) / bl + torch.square(torch.clamp(lo_quad - h, min=0.0) / bl)
-    high = torch.clamp(h - hi, min=0.0, max=bh) / bh + torch.square(torch.clamp(h - hi_quad, min=0.0) / bh)
-    return low + high
+# --------------------------------------------------------------------------- #
+# Slopes (stage S4S, docs/handover/e2e_live/SLOPE_PLAN.md, 2026-11-30). Rewards only: no network input changes.
+# --------------------------------------------------------------------------- #
+def plane_fit_slope(hits: torch.Tensor) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor]:
+    """Least-squares plane z = a x + b y + c through ray hits [N, R, 3] (NaN / missing rays ignored).
+    Returns (slope angle [N] rad, uphill gradient (a, b) [N, 2], RMS residual [N] m)."""
+    ok = torch.isfinite(hits).all(dim=-1)
+    w = ok.float()
+    n = w.sum(dim=1).clamp_min(1.0)
+    h = torch.nan_to_num(hits, nan=0.0)
+    mean = (h * w[..., None]).sum(dim=1) / n[:, None]
+    d = (h - mean[:, None, :]) * w[..., None]
+    sxx = (d[..., 0] ** 2).sum(1); syy = (d[..., 1] ** 2).sum(1); sxy = (d[..., 0] * d[..., 1]).sum(1)
+    sxz = (d[..., 0] * d[..., 2]).sum(1); syz = (d[..., 1] * d[..., 2]).sum(1)
+    det = (sxx * syy - sxy ** 2).clamp_min(1e-9)
+    a = (sxz * syy - syz * sxy) / det
+    b = (syz * sxx - sxz * sxy) / det
+    res = d[..., 2] - a[:, None] * d[..., 0] - b[:, None] * d[..., 1]
+    rms = torch.sqrt(((res * w) ** 2).sum(1) / n)
+    grad = torch.stack([a, b], dim=-1)
+    return torch.atan(torch.linalg.norm(grad, dim=-1)), grad, rms
 
 
-def com_height_above_ground(env: "ManagerBasedRlEnv", sensor_name: str = "terrain_scan") -> torch.Tensor:
-    """Whole-robot COM height above the ground under the robot [N]: subtree COM z of the root body minus the mean of
-    the terrain ray-scan hits (the same ground estimate as base_height_deadband). Uniform gravity: COM = CG."""
-    a = env.scene["robot"]
-    z = a.data.data.subtree_com[:, a.indexing.root_body_id][:, 2]
-    hits = env.scene[sensor_name].data.hit_pos_w[..., 2]
-    return z - torch.nan_to_num(hits, nan=0.0).mean(dim=-1)
+def slope_gate_value(theta: torch.Tensor, rms: torch.Tensor, lo_deg: float, hi_deg: float,
+                     rms_max: float) -> torch.Tensor:
+    """0 below lo_deg, 1 above hi_deg, linear between; 0 where the fit is not a plane (rms > rms_max: box edges,
+    rough ground), so posture relaxations never switch on off a smooth slope."""
+    lo, hi = math.radians(lo_deg), math.radians(hi_deg)
+    return ((theta - lo) / (hi - lo)).clamp(0.0, 1.0) * (rms <= rms_max).float()
 
 
-def com_height_obs(env: "ManagerBasedRlEnv", sensor_name: str = "terrain_scan") -> torch.Tensor:
-    """Critic input (privileged): COM height above the ground, [N, 1]."""
-    return com_height_above_ground(env, sensor_name).unsqueeze(-1)
+def terrain_slope(env: "ManagerBasedRlEnv", lo_deg: float = 4.0, hi_deg: float = 8.0, rms_max: float = 0.02,
+                  sensor_name: str = "terrain_scan") -> dict:
+    """Per-step cached slope of the ground under the robot from the existing terrain ray scan (privileged, used by
+    rewards only): {'theta', 'grad', 'rms', 'gate', 'normal' (world, unit, up)}."""
+    step = int(getattr(env, "common_step_counter", 0))
+    c = getattr(env, "_xt_slope", None)
+    if c is not None and c["step"] == step and c["key"] == (lo_deg, hi_deg, rms_max):
+        return c
+    theta, grad, rms = plane_fit_slope(env.scene[sensor_name].data.hit_pos_w)
+    nrm = torch.cat([-grad, torch.ones_like(grad[:, :1])], dim=-1)
+    nrm = nrm / torch.linalg.norm(nrm, dim=-1, keepdim=True)
+    try:
+        gv = env.scene["robot"].data.gravity_vec_w
+    except (KeyError, AttributeError):
+        gv = None
+    if isinstance(gv, torch.Tensor) and gv.shape[0] == nrm.shape[0]:   # angle between ground normal and "up" = -gravity
+        theta = torch.acos((-(nrm * gv).sum(-1) / torch.linalg.norm(gv, dim=-1).clamp_min(1e-9)).clamp(-1.0, 1.0))
+    c = {"step": step, "key": (lo_deg, hi_deg, rms_max), "theta": theta, "grad": grad, "rms": rms,
+         "gate": slope_gate_value(theta, rms, lo_deg, hi_deg, rms_max), "normal": nrm}
+    env._xt_slope = c
+    return c
 
 
-class com_height_guard:
-    """Vertical CG bound (user 2026-11-30, stage S4Z), the vertical twin of cg_guard. component 'bound':
-    com_height_bound_value; 'rate': |h - h_prev| / step_dt (m/s), 0 on an episode's first step."""
+class slope_scaled:
+    """Wraps an existing reward term and scales it by (1 - r * on_slope): posture terms relaxed only on detected
+    slopes (SLOPE_PLAN.md 5, change 1; r = 0 leaves the term exactly as it was). With k (default 1) the term is
+    instead multiplied by (1 + (k - 1) * on_slope) (add-on 1: e.g. CG guard x2 on slopes)."""
 
     def __init__(self, cfg, env: "ManagerBasedRlEnv"):
-        self._prev = None
-        self._dt = env.step_dt
+        import dataclasses as _dc
+        p = dict(cfg.params)
+        inner = p.pop("inner")
+        for k in ("r", "k", "gate"):
+            p.pop(k, None)
+        self._kw = p
+        self._inner = inner(_dc.replace(cfg, func=inner, params=p), env) if isinstance(inner, type) else inner
 
-    def __call__(self, env, component: str, lo: float = 0.25, lo_quad: float = 0.20, hi: float = 0.48,
-                 hi_quad: float = 0.53, sensor_name: str = "terrain_scan"):
-        h = com_height_above_ground(env, sensor_name)
-        if component == "bound":
-            return com_height_bound_value(h, lo, lo_quad, hi, hi_quad)
-        prev = self._prev if self._prev is not None and self._prev.shape == h.shape else h
-        rate = (h - prev).abs() / self._dt
-        rate = torch.where(env.episode_length_buf <= 1, torch.zeros_like(rate), rate)
-        self._prev = h.detach().clone()
-        env._xt_com_h = h
-        return rate
+    def __call__(self, env, inner=None, r: float = 0.0, k: float = 1.0, gate: dict | None = None, **kw):
+        v = self._inner(env, **self._kw)
+        s = terrain_slope(env, **(gate or {}))["gate"]
+        return v * (1.0 - r * s) * (1.0 + (k - 1.0) * s)
+
+
+def lin_vel_z_slope_l2(env: "ManagerBasedRlEnv", gate: dict | None = None, max_vel: float | None = None,
+                       asset_cfg: SceneEntityCfg = _ROBOT) -> torch.Tensor:
+    """lin_vel_z_l2 whose axis follows the ground on slopes (SLOPE_PLAN.md 5, change 2): body-frame z velocity on
+    flat ground (exactly the old term), velocity along the terrain normal on slopes, blended by the slope gate. With a
+    body kept level on a slope, body z speed is v sin(theta) while climbing; the normal component is the real bounce."""
+    a = env.scene[asset_cfg.name]
+    c = terrain_slope(env, **(gate or {}))
+    vb = a.data.root_link_lin_vel_b[:, 2]
+    vn = (a.data.root_link_lin_vel_w * c["normal"]).sum(-1)
+    v = (1.0 - c["gate"]) * vb + c["gate"] * vn
+    if max_vel is not None:
+        v = torch.clamp(v, -max_vel, max_vel)
+    return torch.square(v)
+
+
+def slope_hold(env: "ManagerBasedRlEnv", command_name: str = "twist", cmd_thr: float = 0.1, cap: float = 1.0,
+               gate: dict | None = None, asset_cfg: SceneEntityCfg = _ROBOT) -> torch.Tensor:
+    """Hold position on slopes (SLOPE_PLAN.md 5, change 3): with a zero command (|cmd| < cmd_thr) on a detected
+    slope, min(|world base velocity|, cap). The wheels have damping only (no position gain), so a zero wheel-speed
+    target rolls back 0.4-0.6 m/s on 25-30 deg; holding needs the policy to command an uphill wheel target."""
+    a = env.scene[asset_cfg.name]
+    s = terrain_slope(env, **(gate or {}))["gate"]
+    still = (torch.linalg.norm(env.command_manager.get_command(command_name)[:, :3], dim=-1) < cmd_thr).float()
+    return s * still * torch.linalg.norm(a.data.root_link_lin_vel_w, dim=-1).clamp(max=cap)
+
+
+def slope_tile_tan(env: "ManagerBasedRlEnv") -> torch.Tensor:
+    """Per env: the tangent of its terrain tile's slope (0 off slope columns). Curriculum grid: one column per
+    sub-terrain in dict order, row r at difficulty r / (rows - 1) (mjlab TerrainGenerator)."""
+    t = env.scene.terrain
+    cache = getattr(env, "_xt_tile_tan", None)
+    if cache is None:
+        g = t.cfg.terrain_generator
+        rows = int(g.num_rows)
+        lo_hi = []
+        for sub in g.sub_terrains.values():
+            sr = getattr(sub, "slope_range", None)
+            lo_hi.append((abs(float(sr[0])), abs(float(sr[1]))) if sr is not None else (0.0, 0.0))
+        lh = torch.tensor(lo_hi, device=env.device)
+        frac = torch.arange(rows, device=env.device).float() / max(rows - 1, 1)
+        cache = lh[:, :1] + (lh[:, 1:] - lh[:, :1]) * frac[None, :]   # [cols, rows]
+        env._xt_tile_tan = cache
+    return cache[t.terrain_types.long(), t.terrain_levels.long()]
+
+
+@requires_model_fields("geom_friction")
+def slope_friction(env: "ManagerBasedRlEnv", env_ids: torch.Tensor | None, ranges, margin: float = 0.1,
+                   asset_cfg: SceneEntityCfg = _ROBOT, **kw) -> None:
+    """Per-wheel friction (mjlab geom_friction, unchanged sampling), then on slope tiles raised to at least
+    tan(tile slope) + margin (SLOPE_PLAN.md 6.3): no robot gets a slope its tyres cannot hold."""
+    from mjlab.envs.mdp.dr._core import _get_entity_indices
+    from mjlab.envs.mdp.dr.geom import geom_friction
+    geom_friction(env, env_ids, ranges=ranges, asset_cfg=asset_cfg, **kw)
+    if env_ids is None:
+        env_ids = torch.arange(env.num_envs, device=env.device)
+    env_ids = env_ids.to(env.device).long()
+    floor = slope_tile_tan(env)[env_ids]
+    tilt = getattr(env, "_xt_tilt", None)
+    if tilt is not None:
+        floor = torch.maximum(floor, torch.tan(tilt[env_ids]))
+    on = floor > 0
+    if not bool(on.any()):
+        return
+    ids = env_ids[on]
+    gi = _get_entity_indices(env.scene[asset_cfg.name].indexing, asset_cfg, "geom", False).long()
+    f = env.sim.model.geom_friction
+    eg, gg = torch.meshgrid(ids, gi, indexing="ij")
+    f[eg, gg, 0] = torch.maximum(f[eg, gg, 0], (floor[on] + margin)[:, None])
+
+
+def mix_slope_rows(levels: torch.Tensor, types: torch.Tensor, cols, frac: float, rows: int,
+                   gen=None) -> tuple[torch.Tensor, torch.Tensor]:
+    """F1 (SLOPE_ROOT_CAUSE.md): for robots on the slope columns, with probability `frac` a uniform random row
+    0..rows-1 instead of the curriculum's row. Returns (new levels, mask of re-drawn robots)."""
+    on = torch.zeros_like(types, dtype=torch.bool)
+    for c in cols:
+        on |= types == int(c)
+    pick = on & (torch.rand(types.shape, device=types.device, generator=gen) < frac)
+    rnd = torch.randint(0, rows, types.shape, device=types.device, generator=gen).to(levels.dtype)
+    return torch.where(pick, rnd, levels), pick
+
+
+def terrain_levels_slope_mix(env: "ManagerBasedRlEnv", env_ids: torch.Tensor, command_name: str,
+                             frac: float = 0.5, cols: tuple = ()) -> dict:
+    """The terrain curriculum (mjlab terrain_levels_vel) on each robot's CURRICULUM level, then F1: a share `frac` of
+    the slope-column robots is placed on a uniform random row for this episode. The curriculum level is kept apart
+    (env._xt_curr_level), so the random rows never move the curriculum. Steep slopes were 1.7 % of training steps
+    with the curriculum alone (SLOPE_ROOT_CAUSE.md C1); robots on training slopes roll back rather than fall (C4)."""
+    from mjlab.tasks.velocity.mdp.curriculums import terrain_levels_vel
+    t = env.scene.terrain
+    cur = getattr(env, "_xt_curr_level", None)
+    if cur is None or cur.shape != t.terrain_levels.shape:
+        cur = t.terrain_levels.clone()
+    t.terrain_levels[env_ids] = cur[env_ids]
+    out = terrain_levels_vel(env, env_ids, command_name)
+    cur[env_ids] = t.terrain_levels[env_ids]
+    env._xt_curr_level = cur
+    rows = int(t.cfg.terrain_generator.num_rows)
+    lv, pick = mix_slope_rows(t.terrain_levels[env_ids], t.terrain_types[env_ids], cols, frac, rows)
+    t.terrain_levels[env_ids] = lv
+    t.env_origins[env_ids] = t.terrain_origins[t.terrain_levels[env_ids], t.terrain_types[env_ids]]
+    return out
+
+
+def track_lin_vel_x_slope_widened(env, std: float, command_name: str, v0: float = WHEEL_ROLL_LIMIT, k: float = 0.5,
+                                  widen: float = 2.0, gate: dict | None = None,
+                                  asset_cfg: SceneEntityCfg = _ROBOT) -> torch.Tensor:
+    """F2 (SLOPE_ROOT_CAUSE.md C2): track_lin_vel_x_speed_scaled whose kernel std grows on detected slopes,
+    std * (1 + widen * sin(theta) * gate), so a 1-1.5 m/s uphill shortfall still pays (exp(-err^2/0.25) is ~6e-5 there).
+    Flat ground: identical to the original term. The curriculum accumulator keeps the ORIGINAL kernel."""
+    asset = env.scene[asset_cfg.name]
+    cmd = env.command_manager.get_command(command_name)
+    err = torch.square(cmd[:, 0] - asset.data.root_link_lin_vel_b[:, 0])
+    kern0 = torch.exp(-err / std ** 2)
+    acc = getattr(env, "_xt_trk_x_unscaled", None)
+    if acc is None or acc.shape[0] != env.num_envs:
+        acc = torch.zeros(env.num_envs, device=env.device)
+    fresh = env.episode_length_buf <= 1
+    env._xt_trk_x_unscaled = torch.where(fresh, kern0 * env.step_dt, acc + kern0 * env.step_dt)
+    c = terrain_slope(env, **(gate or {}))
+    s = std * (1.0 + widen * torch.sin(c["theta"]) * c["gate"])
+    return torch.exp(-err / torch.square(s)) * speed_track_scale_value(cmd[:, 0], v0, k)
+
+
+def pyramid_height_grad(dx: torch.Tensor, dy: torch.Tensor, tan: torch.Tensor, inverted: torch.Tensor,
+                        size: float, platform: float) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor]:
+    """mjlab HfPyramidSlopedTerrainCfg (border 0) surface at an offset (dx, dy) from the tile centre, relative to the
+    tile's spawn origin (the centre plateau): z = H * xx * yy with xx = 1 - |dx| / (size / 2), H = +-tan * size / 2,
+    clipped at the platform-corner value H * (1 - platform / size)^2 (the plateau). Returns (dz, dz/dx, dz/dy).
+    (SLOPE_ROOT_CAUSE.md section 6: robots must start ON the incline.)"""
+    half = size / 2.0
+    H = torch.where(inverted, -tan, tan) * half
+    xx = (1.0 - dx.abs() / half).clamp(min=0.0)
+    yy = (1.0 - dy.abs() / half).clamp(min=0.0)
+    h = H * xx * yy
+    z_pf = H * (1.0 - (platform / 2.0) / half) ** 2
+    plateau = h.abs() >= z_pf.abs()
+    gx = torch.where(plateau, torch.zeros_like(h), -H * torch.sign(dx) / half * yy)
+    gy = torch.where(plateau, torch.zeros_like(h), -H * torch.sign(dy) / half * xx)
+    return torch.where(plateau, z_pf, h) - z_pf, gx, gy
+
+
+class spawn_on_slope:
+    """Reset event (after reset_base), stage S4S fix: a share `frac` of the robots on slope columns start ON the
+    incline: a random point of their tile (outside a `margin` from the tile edge), the base at its default height
+    along the local ground normal, the body tilted to that normal, a random heading, zero velocity. Without it every
+    robot starts on the flat plateau and gets steep-uphill data only if it can already climb (measured: 62 % of the
+    time < 4 deg, 0 % > 30 deg on steep tiles; SLOPE_ROOT_CAUSE.md section 6). Sets env._xt_incline_spawn."""
+
+    def __init__(self, cfg, env: "ManagerBasedRlEnv"):
+        g = env.scene.terrain.cfg.terrain_generator
+        names = list(g.sub_terrains)
+        self._cols = [i for i, n in enumerate(names) if n.startswith("slope")]
+        tan = torch.zeros(len(names), device=env.device)
+        inv = torch.zeros(len(names), dtype=torch.bool, device=env.device)
+        plat = 0.0
+        for i in self._cols:
+            s = g.sub_terrains[names[i]]
+            tan[i] = abs(float(s.slope_range[1])); inv[i] = bool(s.inverted); plat = float(s.platform_width)
+        self._tan, self._inv, self._plat = tan, inv, plat
+        self._rows, self._size = int(g.num_rows), float(g.size[0])
+        env._xt_incline_spawn = torch.zeros(env.num_envs, dtype=torch.bool, device=env.device)
+
+    def __call__(self, env, env_ids: torch.Tensor | None, frac: float = 0.5, margin: float = 0.6,
+                 asset_cfg: SceneEntityCfg = _ROBOT):
+        from mjlab.utils.lab_api.math import quat_from_angle_axis, quat_from_euler_xyz, quat_mul
+        if env_ids is None:
+            env_ids = torch.arange(env.num_envs, device=env.device)
+        env_ids = env_ids.to(env.device).long()
+        t = env.scene.terrain
+        env._xt_incline_spawn[env_ids] = False
+        types, levels = t.terrain_types[env_ids].long(), t.terrain_levels[env_ids].long()
+        on = torch.zeros_like(types, dtype=torch.bool)
+        for c in self._cols:
+            on |= types == c
+        on &= torch.rand(len(env_ids), device=env.device) < frac
+        ids = env_ids[on]
+        if len(ids) == 0:
+            return
+        n = len(ids)
+        tan = self._tan[types[on]] * levels[on].float() / max(self._rows - 1, 1)
+        lim = self._size / 2.0 - margin
+        dx = (torch.rand(n, device=env.device) * 2 - 1) * lim
+        dy = (torch.rand(n, device=env.device) * 2 - 1) * lim
+        dz, gx, gy = pyramid_height_grad(dx, dy, tan, self._inv[types[on]], self._size, self._plat)
+        nrm = torch.stack([-gx, -gy, torch.ones_like(gx)], dim=-1)
+        nrm = nrm / torch.linalg.norm(nrm, dim=-1, keepdim=True)
+        a = env.scene[asset_cfg.name]
+        d = a.data.default_root_state[ids].clone()
+        ground = env.scene.env_origins[ids] + torch.stack([dx, dy, dz], dim=-1)
+        pos = ground + d[:, 2:3] * nrm
+        yaw = (torch.rand(n, device=env.device) * 2 - 1) * math.pi
+        q_yaw = quat_from_euler_xyz(torch.zeros_like(yaw), torch.zeros_like(yaw), yaw)
+        z = torch.tensor([0.0, 0.0, 1.0], device=env.device).expand(n, 3)
+        axis = torch.cross(z, nrm, dim=-1)
+        sin_a = torch.linalg.norm(axis, dim=-1)
+        axis = torch.where(sin_a[:, None] > 1e-6, axis / sin_a.clamp_min(1e-9)[:, None],
+                           torch.tensor([1.0, 0.0, 0.0], device=env.device).expand(n, 3))
+        q_tilt = quat_from_angle_axis(torch.atan2(sin_a, nrm[:, 2]), axis)
+        q = quat_mul(q_tilt, quat_mul(q_yaw, d[:, 3:7]))
+        a.write_root_state_to_sim(torch.cat([pos, q, torch.zeros(n, 6, device=env.device)], dim=-1), ids)
+        env._xt_incline_spawn[ids] = True
+
+
+def terrain_levels_incline_aware(env: "ManagerBasedRlEnv", env_ids: torch.Tensor, command_name: str) -> dict:
+    """mjlab terrain_levels_vel, except robots whose episode started on the incline (spawn_on_slope) keep their level:
+    their distance from the tile centre says nothing about how far they drove."""
+    from mjlab.tasks.velocity.mdp.curriculums import terrain_levels_vel
+    t = env.scene.terrain
+    prev = t.terrain_levels[env_ids].clone()
+    out = terrain_levels_vel(env, env_ids, command_name)
+    flag = getattr(env, "_xt_incline_spawn", None)
+    if flag is not None:
+        keep = flag[env_ids]
+        t.terrain_levels[env_ids] = torch.where(keep, prev, t.terrain_levels[env_ids])
+        t.env_origins[env_ids] = t.terrain_origins[t.terrain_levels[env_ids], t.terrain_types[env_ids]]
+    return out
+
+
+def tilt_gravity_vector(theta: torch.Tensor, phi: torch.Tensor, g0: float) -> torch.Tensor:
+    """Gravity [N, 3] of magnitude g0 tilted by theta from -z towards azimuth phi: on flat ground this is an incline
+    of angle theta whose DOWNHILL direction is phi (rigid-body rotation: physically identical to a real incline)."""
+    return torch.stack([g0 * torch.sin(theta) * torch.cos(phi), g0 * torch.sin(theta) * torch.sin(phi),
+                        -g0 * torch.cos(theta)], dim=-1)
+
+
+class tilt_gravity:
+    """Reset event (stage S4T, SLOPE_ROOT_CAUSE.md sections 8-10): a share of the robots gets, for the whole episode,
+    gravity tilted by theta ~ U(0, max_deg) towards a random direction -- a sustained incline of any length (the
+    pyramid faces are <= ~4 m: robots left them in 1-3 s). The physics reads mujoco_warp opt.gravity[world]; the
+    policy's projected gravity, the fall termination and the orientation rewards read EntityData.gravity_vec_w, both
+    set here per env. Wheel friction is raised to tan(theta) + margin (the tyres must be able to hold the incline).
+    The constructor makes opt.gravity per-world (mjlab expands only top-level model fields); the event manager is
+    built before mjlab re-captures the CUDA graph, so the new array is in the captured graph."""
+
+    def __init__(self, cfg, env: "ManagerBasedRlEnv"):
+        import numpy as np
+        import warp as wp
+        sim = env.sim
+        g = sim.wp_model.opt.gravity
+        self._g0 = float(np.linalg.norm(g.numpy()[0]))
+        if g.shape[0] != env.num_envs:
+            sim.wp_model.opt.gravity = wp.array(np.tile(g.numpy()[0:1], (env.num_envs, 1)), dtype=wp.vec3,
+                                                device=g.device)
+            sim._model_bridge.clear_cache()
+        self._g = wp.to_torch(sim.wp_model.opt.gravity)
+        env._xt_tilt = torch.zeros(env.num_envs, device=env.device)
+        self._wheels = None
+
+    def __call__(self, env, env_ids: torch.Tensor | None, share: float = 0.3, max_deg: float = 25.0,
+                 margin: float = 0.1, asset_cfg: SceneEntityCfg = _ROBOT):
+        if env_ids is None:
+            env_ids = torch.arange(env.num_envs, device=env.device)
+        env_ids = env_ids.to(env.device).long()
+        n = len(env_ids)
+        on = torch.rand(n, device=env.device) < share
+        theta = torch.where(on, torch.rand(n, device=env.device) * math.radians(max_deg), torch.zeros(n, device=env.device))
+        phi = torch.rand(n, device=env.device) * 2 * math.pi
+        g = tilt_gravity_vector(theta, phi, self._g0)
+        self._g[env_ids] = g
+        a = env.scene[asset_cfg.name]
+        a.data.gravity_vec_w[env_ids] = g / self._g0
+        env._xt_tilt[env_ids] = theta
+        if bool(on.any()):
+            from mjlab.envs.mdp.dr._core import _get_entity_indices
+            if self._wheels is None:
+                wcfg = SceneEntityCfg(asset_cfg.name, geom_names=tuple(f"{l}_wheel_collision" for l in ("FL", "FR", "RL", "RR")))
+                wcfg.resolve(env.scene)
+                self._wheels = _get_entity_indices(a.indexing, wcfg, "geom", False).long()
+            ids = env_ids[on]
+            f = env.sim.model.geom_friction
+            eg, gg = torch.meshgrid(ids, self._wheels, indexing="ij")
+            f[eg, gg, 0] = torch.maximum(f[eg, gg, 0], (torch.tan(theta[on]) + margin)[:, None])
+
+
+def stand_hold(env: "ManagerBasedRlEnv", command_name: str = "twist", cmd_thr: float = 0.1, yaw_coef: float = 0.5,
+               cap: float = 1.0, asset_cfg: SceneEntityCfg = _ROBOT) -> torch.Tensor:
+    """Zero command => do not move, on ALL terrain (SLOPE_ROOT_CAUSE.md section 11): min(|base velocity| +
+    yaw_coef * |yaw rate|, cap) while |command| < cmd_thr. Measured: S4 already drifts 0.078 m/s forward at zero
+    command on flat ground (audit limit 0.05) and nothing else penalises it (the x-tracking kernel loses ~2.5 % at
+    0.08 m/s; stand_still is leg posture only); on a slope the same rule asks for the hold."""
+    a = env.scene[asset_cfg.name]
+    still = (torch.linalg.norm(env.command_manager.get_command(command_name)[:, :3], dim=-1) < cmd_thr).float()
+    v = torch.linalg.norm(a.data.root_link_lin_vel_w, dim=-1) + yaw_coef * a.data.root_link_ang_vel_b[:, 2].abs()
+    return still * v.clamp(max=cap)
+
+
+class stand_wheel_hold:
+    """Zero command => zero wheel-velocity TARGET (SLOPE_ROOT_CAUSE.md section 12): mean over the four wheels of
+    min(|target|, cap) [rad/s] while |command| < cmd_thr. Measured cause of the flat drift: at zero command the policy
+    outputs a constant forward wheel target (S4 +2.98, S4S +3.80, S4T-val +3.46 rad/s) with the legs still; stand_hold
+    acts on the body speed this produces (0.08-0.14 m/s), whose gradient is weak. A zero target is also the hold on a
+    slope (the velocity loop brakes the wheel), so the rule does not conflict with S4T."""
+
+    def __init__(self, cfg, env: "ManagerBasedRlEnv"):
+        self._terms = [t for n, t in ((n, env.action_manager.get_term(n)) for n in env.action_manager.active_terms) if n.startswith("Vel_")]
+        assert len(self._terms) == 4, env.action_manager.active_terms
+
+    def __call__(self, env, command_name: str = "twist", cmd_thr: float = 0.1, cap: float = 10.0):
+        still = (torch.linalg.norm(env.command_manager.get_command(command_name)[:, :3], dim=-1) < cmd_thr).float()
+        tgt = torch.cat([t._processed_actions for t in self._terms], dim=-1)
+        return still * tgt.abs().clamp(max=cap).mean(dim=-1)
 
 
 def speed_track_scale_value(vx_cmd: torch.Tensor, v0: float, k: float) -> torch.Tensor:

@@ -55,23 +55,20 @@ _WARM_START_LOAD_CFG = {
 _CURRICULUM_PREFIXES = ("_xt_speed",)
 
 
-def pad_critic_input(donor: dict, target: dict, first: str = "mlp.0.weight") -> tuple[dict, int]:
-    """Warm start into a critic with MORE inputs (privileged terms appended LAST to the critic group, e.g. the COM
-    height of stage S4Z, 2026-11-30). If the only difference between the donor's and the target's critic state is
-    the first layer's input width (target wider), return the donor state with the new input columns zero-initialised
-    and the number of new columns: the value function is unchanged on the old inputs and the new input starts with no
-    effect. Otherwise return the donor state unchanged and 0 (the strict load then reports any real mismatch)."""
-    if set(donor) != set(target) or first not in donor:
-        return donor, 0
-    for k in donor:
-        if k != first and tuple(donor[k].shape) != tuple(target[k].shape):
-            return donor, 0
-    d, t = donor[first], target[first]
-    if d.dim() != 2 or t.dim() != 2 or d.shape[0] != t.shape[0] or t.shape[1] <= d.shape[1]:
-        return donor, 0
-    w = torch.zeros(tuple(t.shape), dtype=d.dtype)
-    w[:, : d.shape[1]] = d.detach().cpu()
-    return {**donor, first: w}, int(t.shape[1] - d.shape[1])
+def carry_levels_appended(old_levels: torch.Tensor, old_types: torch.Tensor, new_types: torch.Tensor,
+                          old_cols: int, seed: int = 0) -> torch.Tensor:
+    """Terrain levels for a grid that keeps the donor's columns (same sub-terrains, same order) and appends new ones
+    (stage S4S appends the slope columns, SLOPE_PLAN.md 6.2). A robot on a kept column gets a level drawn from the
+    donor's robots on that column (the reached distribution is kept, whatever the new robot-to-column assignment);
+    a robot on a new column starts at row 0."""
+    g = torch.Generator().manual_seed(seed)
+    out = torch.zeros_like(new_types)
+    for c in range(old_cols):
+        src = old_levels[old_types == c]
+        dst = (new_types == c).nonzero(as_tuple=True)[0]
+        if len(dst) and len(src):
+            out[dst] = src[torch.randint(len(src), (len(dst),), generator=g)]
+    return out
 
 
 class XTerraOnPolicyRunner(MjlabOnPolicyRunner):
@@ -136,15 +133,7 @@ class XTerraOnPolicyRunner(MjlabOnPolicyRunner):
 
         print(f"[INFO] warm start from {path}")
         try:
-            donor = torch.load(path, map_location="cpu", weights_only=False)
-            crit, n_new = pad_critic_input(donor.get("critic_state_dict", {}), self.alg._raw_critic.state_dict())
-            if n_new:
-                d_in = donor["critic_state_dict"]["mlp.0.weight"].shape[1]
-                print(f"[INFO] warm start: critic input {d_in} -> {d_in + n_new}, {n_new} new column(s) "
-                      "zero-initialised (privileged input appended last; donor value function unchanged)")
-                self.alg.load({**donor, "critic_state_dict": crit}, dict(_WARM_START_LOAD_CFG), True)
-            else:
-                self.load(path, load_cfg=dict(_WARM_START_LOAD_CFG), strict=True)
+            self.load(path, load_cfg=dict(_WARM_START_LOAD_CFG), strict=True)
         except (RuntimeError, KeyError) as e:
             raise SystemExit(
                 f"[ERROR] --warm_start: {path} does not fit this task's "
@@ -294,6 +283,16 @@ class XTerraOnPolicyRunner(MjlabOnPolicyRunner):
             return
         uenv = getattr(self.env, "unwrapped", self.env)
         t = uenv.scene.terrain
+        grid = None if t.terrain_origins is None else tuple(t.terrain_origins.shape[:2])
+        if grid is not None and grid[0] == st["grid"][0] and grid[1] != st["grid"][1] \
+                and st["levels"].shape[0] == uenv.num_envs:   # columns appended (S4S) or dropped (S4T): common prefix
+            new = carry_levels_appended(st["levels"].cpu(), st["types"].cpu(), t.terrain_types.cpu(),
+                                        min(int(st["grid"][1]), int(grid[1])))
+            t.terrain_levels[:] = new.to(t.terrain_levels.device, t.terrain_levels.dtype)
+            t.env_origins[:] = t.terrain_origins[t.terrain_levels, t.terrain_types]
+            print(f"[INFO] terrain levels carried onto a changed grid {st['grid']} -> {grid}: common columns from "
+                  f"the donor, new columns at row 0 (mean {t.terrain_levels.float().mean():.2f})")
+            return
         if t.terrain_origins is None or tuple(t.terrain_origins.shape[:2]) != tuple(st["grid"]) \
                 or st["levels"].shape[0] != uenv.num_envs:
             print(f"[WARN] warm start: terrain state not carried (grid {st['grid']} vs "

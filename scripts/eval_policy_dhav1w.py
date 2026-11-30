@@ -407,7 +407,10 @@ def rollout(model, data, rt: PolicyRuntime, idx: ModelIndex, cmd_vel, duration: 
             jpos = np.array([data.qpos[idx.qpos_idx[i]] for i in range(NUM_JOINTS)], dtype=np.float32)
             jvel = np.array([data.qvel[idx.dof_idx[i]] for i in range(NUM_JOINTS)], dtype=np.float32)
             rot = drv._rot_from_quat(data.xquat[idx.base_id])
-            proj_grav = (rot.T @ np.array([0.0, 0.0, -1.0])).astype(np.float32)
+            # the IMU's gravity direction is the MODEL's gravity (2026-12-01: the slope probe tilts gravity; a fixed
+            # (0, 0, -1) hid the slope from the policy). Vertical gravity: exactly (0, 0, -1), as before.
+            _g = np.asarray(model.opt.gravity, dtype=np.float64)
+            proj_grav = (rot.T @ (_g / max(float(np.linalg.norm(_g)), 1e-9))).astype(np.float32)
             ang_vel = (rot.T @ data.cvel[idx.base_id][:3]).astype(np.float32)
             lin_vel = drv.root_link_lin_vel_b(data, idx.base_id, rot)
 

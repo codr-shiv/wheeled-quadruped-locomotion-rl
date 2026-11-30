@@ -1,0 +1,28 @@
+e6331f307c4bff5c47acfc76b9f057a373bc90dd
+ M configs/pipeline.yaml
+ M docs/handover/e2e_live/AGENT_CONTEXT.md
+ M logs/pipeline/pipeline.log
+ M logs/pipeline/state.json
+ M scripts/deploy_audit.py
+ M tests/legacy_stages.py
+ D tests/test_com_height.py
+ M tests/test_pipeline.py
+ D train/branches/eval_cgz.sh
+ D train/branches/launch_cgz.sh
+ D train/branches/run_cgz_screen.sh
+ D train/branches/summarize_cgz.py
+ D train/eval/com_height_probe.py
+ M train/run_pipeline.py
+ M xterra_loco/mjlab/rl/runner.py
+ M xterra_loco/mjlab/tasks/velocity/config/dhav1w/e2e_env_cfg.py
+ M xterra_loco/mjlab/tasks/velocity/mdp/deploy_terms.py
+ M xterra_loco/mjlab/tasks/velocity/mdp/self_clearance.py
+?? docs/handover/e2e_live/SLOPE_PLAN.md
+?? logs/pipeline/S4S/
+?? tests/test_slope_stage.py
+?? tests/test_speed_cg.py
+?? train/branches/eval_conv2_1k_queued.sh
+?? train/branches/eval_screen.sh
+?? train/branches/launch_screen.py
+?? train/branches/run_s4s_screen.sh
+?? train/eval/slope_summary.py
