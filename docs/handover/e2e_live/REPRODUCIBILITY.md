@@ -73,3 +73,18 @@ bit-for-bit.** Two gaps must be closed before `final.pt` is committed (section 3
   `gate.pinned.json`, `pinned.terrain.json`). Gate 500: pinned 21/72 -> broad 11/72 (cruise 3.78 -> 3.99).
 - Gap to state in the report: the S0-S2 selections used the pinned screen (one corner, fixed friction); their broad
   re-score (`analysis/broad_rescore/`) is reported, not acted on.
+
+
+## 8. Stages S4S / S4T / S4V and the export wheel lock (2026-12-01)
+- S4S, S4T, S4V are `configs/pipeline.yaml` stages (tasks `xTerra-Mjlab-Velocity-Dhav1w-E2E-S4S/-S4T/-S4V`, built
+  only from the config in `e2e_env_cfg.py`); S0-S4 environments are unchanged (identity test, 0 diff lines).
+- The wheel lock is part of the export contract: `run_pipeline.export()` adds the flags from `export.wheel_lock`, and
+  the screens' `eval_screen.sh` reads the same flags (`run_pipeline.py export-flags`), so screens, gates and selection
+  judge the same file that would ship. `deploy.yaml` records `wheel_lock`.
+- Slope battery in gates: `gates.slope_angles` (15 / 20 / 25).
+- Screens (`branch_*`) only choose values; the pipeline then trains each stage from the frozen previous one.
+- 2026-12-01 additions to the contract:
+  - `slope_tilt.yaw_track` (S4T+), `speed.same_side.enabled`, `export.wheel_lock.w_eps` / `brake_k`, `gates.gate_last`,
+    `gates.s4v_ww`, S4V iterations 2000 (total_iterations 30500); the pick scripts `train/branches/pick_*` hold the
+    rules that chose them.
+  - Tests: 229 pass.

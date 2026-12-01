@@ -366,3 +366,30 @@ Additions from 30 Nov – 1 Dec:
   gate rewards on body tilt (the policy controls it).
 - Tools available: `scripts/deploy_audit.py --slopes`, `train/eval/slope_summary.py`, `train/eval/slope_view.py` (GUI
   ramp with keyboard teleop, `--slope-deg`).
+
+---
+
+## 13. Mapping: run 1 + the S4S / S4V work → v2 stages
+The current repo pipeline continues from the frozen S4 checkpoint: S0–S4 → S4S (slopes) → S4V (G-style speed) →
+fine-tune → std (`docs/handover/e2e_live/SLOPE_PLAN.md`). v2 is a from-scratch LSTM run that folds those later stages
+into the early ones. Where each piece goes and why:
+
+| piece (where it was tried) | result | in v2 | why |
+|---|---|---|---|
+| run-1 S0 foundation | OK | **S0**, + LSTM, CG height bound + COM critic input, contact-point CG projection, ramps ≤ 15° | learn every constraint from the first iteration |
+| run-1 S1 band ladder (stalled 4.44, 4.19 frozen) | the mistake | **S1 replaced** by cap 7.0 + ACS | a frozen low cap meant S2–S4 never saw speed |
+| run-1 S2 / S3 / S4 (payload, motor/sensor ADR, forces) | 9/288 at S4 | **S2 / S3 / S4 unchanged** (cap kept at 7.0, not frozen) | the robustness stack works |
+| G (cap 5.5 + ACS + anchor 0.3, after S4) | 10/288, plateau ~5.0 | **ACS + at-cap lane in S1**, kept S2–S6 | ACS trains a high cap without collapse |
+| I (`thigh_drive` w 3, after G) | 5.5 m/s, 28/288 | **`thigh_drive` in S1** (weight screen 1–3), kept S2–S6 | the stroke breaks 5.0; learned early it gets hardened by S2–S5 |
+| S4V same-side clearance floor 4 cm (planned) | not trained yet | **S1 onward** in `self_clearance` | room for the longer stroke without contacts |
+| S4S slope stage (pyramids 0→33°, posture relaxation, `slope_hold`, slope friction, slope-normal `lin_vel_z`) | no slope gain; uphill locked at ~22° | **kept:** posture relaxation, `slope_hold`, slope-normal `lin_vel_z`, friction floor, plane-fit gate. **Replaced:** pyramids → long ramps (20 m tiles), on-incline spawn, fixed 25 % ramp share, ramp curriculum, slope command mix; ramps from **S0** (≤ 15°) and **S1** (≤ 33°) | the measured lock: steep uphill data only existed for robots that could already climb |
+| S4S fixes F1 / F2 / F3 (random steep rows, wider kernel, more standing) | failed (exposure unchanged) | **not used** (F3's standing share is covered by the slope command mix) | measured: wrong lever |
+| S4Z vertical CG (bound + rate) | rate made the policy stiff (32/72 vs 7/72) | **bound only + COM critic input, from S0** | the bound almost never fires; the rate penalised trip recovery |
+| contact-point CG projection along gravity (built for S4S+) | built, tested | **S0 onward**, all terrain | correct tipping margin on slopes (4.3 cm at 30°) |
+| run-1 S5 latency steps | rejected (25 ms) | **S5** (same design) | still open |
+| fine-tuning (S4F in SLOPE_PLAN) | method pending | **S6** placeholder | before std, after all hardening |
+| std convergence v2 | 11/288 at std 0.25 | **S7**, last | proven recipe |
+| run-1 S6 +0.25 cap steps | rejected | **dropped** | speed comes from S1 + ACS |
+
+**If v2 can't run in time,** `SLOPE_PLAN.md` stays the fallback path from S4 model_1500 (MLP). Its S4S must then use
+the v2 slope design (long ramps, on-incline spawn) instead of the pyramids that failed.

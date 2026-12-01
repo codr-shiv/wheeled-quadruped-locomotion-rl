@@ -227,6 +227,11 @@ def _add_slopes(cfg: ManagerBasedRlEnvCfg, P: dict, play: bool, block: str = "sl
             "rms_max": float(S["gate"]["rms_max"])}
     if S.get("tilt"):   # S4T: S4's terrain unchanged; inclines come from tilted gravity (sustained, any length)
         _add_slope_terms(cfg, S, gate, play, cols=())
+        y = S.get("yaw_track")   # tighter yaw tracking (SLOPE_ROOT_CAUSE.md 17: turning while driving 0.72 of command)
+        if y:
+            t = cfg.rewards["track_ang_vel_z_exp"]
+            cfg.rewards["track_ang_vel_z_exp"] = dataclasses.replace(
+                t, weight=float(y["weight"]), params={**t.params, "std": float(y["std"])})
         if not play:
             T = S["tilt"]
             cfg.events["tilt_gravity"] = EventTermCfg(
@@ -324,10 +329,10 @@ def _add_speed(cfg: ManagerBasedRlEnvCfg, P: dict, play: bool) -> None:
     tw = cfg.commands["twist"]
     tw.acs_delta = float(acs["delta"])
     tw.acs_floor = float(C.WHEEL_ROLL_LIMIT) if acs.get("floor") == "wheel_limit" else float(acs.get("floor", 0.0))
-    ss = V.get("same_side")
-    if ss:
+    ss = dict(V.get("same_side") or {})
+    if ss and ss.pop("enabled", True):   # enabled: false = today's 2 cm rule (the G-only reference screen, SLOPE_PLAN 10.4)
         t = cfg.rewards["self_clearance"]
-        cfg.rewards["self_clearance"] = dataclasses.replace(t, params={**t.params, "same_side": dict(ss)})
+        cfg.rewards["self_clearance"] = dataclasses.replace(t, params={**t.params, "same_side": ss})
     td = V.get("thigh_drive") or {}
     if float(td.get("weight", 0.0)) > 0.0:
         cfg.rewards["thigh_drive"] = RewardTermCfg(

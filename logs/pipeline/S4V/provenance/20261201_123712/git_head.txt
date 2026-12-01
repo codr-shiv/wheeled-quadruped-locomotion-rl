@@ -1,0 +1,35 @@
+7f617b4dae33d3abb1e7c3cf95d8b5336c2f189d
+ M CLAUDE.md
+ M configs/pipeline.yaml
+ M docs/handover/e2e_live/AGENT_CONTEXT.md
+ M docs/handover/e2e_live/CURRICULUM_V2_PLAN.md
+ M docs/handover/e2e_live/PLAN_AND_CURRICULUM.md
+ M docs/handover/e2e_live/REPRODUCIBILITY.md
+ M docs/handover/e2e_live/RULES_AND_DECISIONS.md
+ M docs/handover/e2e_live/SLOPE_PLAN.md
+ M docs/handover/e2e_live/SLOPE_ROOT_CAUSE.md
+ M logs/pipeline/pipeline.log
+ M logs/pipeline/state.json
+ M scripts/deploy_audit.py
+ M scripts/export_deploy.py
+ M tests/test_slope_stage.py
+ M tests/test_speed_cg.py
+ M tests/test_wheel_lock.py
+ M train/branches/eval_screen.sh
+ M train/branches/launch_screen.py
+ M train/eval/tb_sync.py
+ M train/eval/ww_probe.py
+ M train/run_pipeline.py
+ M xterra_loco/mjlab/tasks/velocity/config/dhav1w/e2e_env_cfg.py
+?? fine_tune/
+?? logs/pipeline/S4T/
+?? logs/pipeline/S4V/
+?? logs/pipeline/_superseded_20261201_0832_S4T_v1_no_yaw/
+?? train/branches/after_yaw_val.sh
+?? train/branches/chain_s4t_to_s4v.sh
+?? train/branches/pick_s4v_and_launch.py
+?? train/branches/pick_yaw_and_launch.py
+?? train/branches/run_lock8_eval.sh
+?? train/branches/run_s4v_screen.sh
+?? train/branches/run_slope_yaw_probe.sh
+?? train/branches/run_yaw_validation.sh

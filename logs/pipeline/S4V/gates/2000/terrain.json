@@ -1,0 +1,4755 @@
+[
+ {
+  "model": "/home/team8914/interiit/xterra_high_speed_challenge/logs/pipeline/S4V/gates/2000/export/final.pt",
+  "scen": "cruise55",
+  "seed": 200,
+  "fell": null,
+  "dur": 59.985,
+  "dist": 219.64080175692604,
+  "v_mean": 3.730243289597942,
+  "trips": 1,
+  "rec_med": 3.480000000000004,
+  "rec_unrecovered": 0,
+  "trip_speeds": [
+   3.81
+  ],
+  "h_dips6cm": 3,
+  "h_min": 0.3626972382148805,
+  "h_med": 0.43684339445507736,
+  "dr": {
+   "spec": {
+    "payload_kg": 10.0,
+    "corner_xy": 0.07,
+    "payload_dz": 0.14,
+    "mu_lo": 0.25,
+    "mu_hi": 1.25
+   },
+   "salt": 8914,
+   "corner": [
+    1,
+    1
+   ],
+   "payload": [
+    10.0,
+    0.07,
+    0.07,
+    0.14
+   ],
+   "mu0": {
+    "FL": 0.4069646504242972,
+    "FR": 1.1066147454286628,
+    "RL": 0.7705818140569574,
+    "RR": 1.1603989124668748
+   },
+   "shifts": 72,
+   "mu_shift_draws": 72
+  },
+  "tail": []
+ },
+ {
+  "model": "/home/team8914/interiit/xterra_high_speed_challenge/logs/pipeline/S4V/gates/2000/export/final.pt",
+  "scen": "cruise55",
+  "seed": 201,
+  "fell": null,
+  "dur": 59.985,
+  "dist": 218.56918901064842,
+  "v_mean": 3.705127424444528,
+  "trips": 1,
+  "rec_med": 4.263999999999999,
+  "rec_unrecovered": 0,
+  "trip_speeds": [
+   4.49
+  ],
+  "h_dips6cm": 8,
+  "h_min": 0.3034799988597002,
+  "h_med": 0.44975970352837624,
+  "dr": {
+   "spec": {
+    "payload_kg": 10.0,
+    "corner_xy": 0.07,
+    "payload_dz": 0.14,
+    "mu_lo": 0.25,
+    "mu_hi": 1.25
+   },
+   "salt": 8914,
+   "corner": [
+    1,
+    -1
+   ],
+   "payload": [
+    10.0,
+    0.07,
+    -0.07,
+    0.14
+   ],
+   "mu0": {
+    "FL": 0.3677806848570103,
+    "FR": 1.0001894387001293,
+    "RL": 0.7707389049124106,
+    "RR": 0.5818203236652508
+   },
+   "shifts": 72,
+   "mu_shift_draws": 72
+  },
+  "tail": []
+ },
+ {
+  "model": "/home/team8914/interiit/xterra_high_speed_challenge/logs/pipeline/S4V/gates/2000/export/final.pt",
+  "scen": "cruise55",
+  "seed": 202,
+  "fell": null,
+  "dur": 59.985,
+  "dist": 174.42031864841812,
+  "v_mean": 2.9585390212518283,
+  "trips": 1,
+  "rec_med": 1.6360000000000001,
+  "rec_unrecovered": 0,
+  "trip_speeds": [
+   3.24
+  ],
+  "h_dips6cm": 3,
+  "h_min": 0.32501709619269786,
+  "h_med": 0.4388414384624299,
+  "dr": {
+   "spec": {
+    "payload_kg": 10.0,
+    "corner_xy": 0.07,
+    "payload_dz": 0.14,
+    "mu_lo": 0.25,
+    "mu_hi": 1.25
+   },
+   "salt": 8914,
+   "corner": [
+    -1,
+    1
+   ],
+   "payload": [
+    10.0,
+    -0.07,
+    0.07,
+    0.14
+   ],
+   "mu0": {
+    "FL": 0.9752340330480643,
+    "FR": 0.7541261150182533,
+    "RL": 0.4547895589676709,
+    "RR": 1.1936727855506444
+   },
+   "shifts": 72,
+   "mu_shift_draws": 72
+  },
+  "tail": []
+ },
+ {
+  "model": "/home/team8914/interiit/xterra_high_speed_challenge/logs/pipeline/S4V/gates/2000/export/final.pt",
+  "scen": "cruise55",
+  "seed": 203,
+  "fell": null,
+  "dur": 59.985,
+  "dist": 207.55316687229612,
+  "v_mean": 3.5205576755111188,
+  "trips": 3,
+  "rec_med": 12.349000000000002,
+  "rec_unrecovered": 0,
+  "trip_speeds": [
+   4.67,
+   4.66,
+   4.11
+  ],
+  "h_dips6cm": 8,
+  "h_min": 0.2976249827155524,
+  "h_med": 0.45505343681281457,
+  "dr": {
+   "spec": {
+    "payload_kg": 10.0,
+    "corner_xy": 0.07,
+    "payload_dz": 0.14,
+    "mu_lo": 0.25,
+    "mu_hi": 1.25
+   },
+   "salt": 8914,
+   "corner": [
+    -1,
+    -1
+   ],
+   "payload": [
+    10.0,
+    -0.07,
+    -0.07,
+    0.14
+   ],
+   "mu0": {
+    "FL": 0.6025547460175859,
+    "FR": 0.4619146278310339,
+    "RL": 0.7965483896338589,
+    "RR": 0.28780444229672186
+   },
+   "shifts": 72,
+   "mu_shift_draws": 72
+  },
+  "tail": []
+ },
+ {
+  "model": "/home/team8914/interiit/xterra_high_speed_challenge/logs/pipeline/S4V/gates/2000/export/final.pt",
+  "scen": "cruise55",
+  "seed": 204,
+  "fell": null,
+  "dur": 59.985,
+  "dist": 204.81308841117087,
+  "v_mean": 3.471777045909814,
+  "trips": 2,
+  "rec_med": 2.3200000000000003,
+  "rec_unrecovered": 0,
+  "trip_speeds": [
+   4.31,
+   3.57
+  ],
+  "h_dips6cm": 5,
+  "h_min": 0.34497057151045896,
+  "h_med": 0.43465976989830907,
+  "dr": {
+   "spec": {
+    "payload_kg": 10.0,
+    "corner_xy": 0.07,
+    "payload_dz": 0.14,
+    "mu_lo": 0.25,
+    "mu_hi": 1.25
+   },
+   "salt": 8914,
+   "corner": [
+    1,
+    1
+   ],
+   "payload": [
+    10.0,
+    0.07,
+    0.07,
+    0.14
+   ],
+   "mu0": {
+    "FL": 0.7245218788912944,
+    "FR": 0.2559260822267714,
+    "RL": 0.2800105743259679,
+    "RR": 1.0709300240581716
+   },
+   "shifts": 72,
+   "mu_shift_draws": 72
+  },
+  "tail": []
+ },
+ {
+  "model": "/home/team8914/interiit/xterra_high_speed_challenge/logs/pipeline/S4V/gates/2000/export/final.pt",
+  "scen": "cruise55",
+  "seed": 205,
+  "fell": null,
+  "dur": 59.985,
+  "dist": 217.66203763243865,
+  "v_mean": 3.692057880478363,
+  "trips": 5,
+  "rec_med": 5.221000000000004,
+  "rec_unrecovered": 1,
+  "trip_speeds": [
+   4.41,
+   4.54,
+   4.57,
+   4.02,
+   4.04
+  ],
+  "h_dips6cm": 11,
+  "h_min": 0.33357676818691506,
+  "h_med": 0.4485650906845225,
+  "dr": {
+   "spec": {
+    "payload_kg": 10.0,
+    "corner_xy": 0.07,
+    "payload_dz": 0.14,
+    "mu_lo": 0.25,
+    "mu_hi": 1.25
+   },
+   "salt": 8914,
+   "corner": [
+    1,
+    -1
+   ],
+   "payload": [
+    10.0,
+    0.07,
+    -0.07,
+    0.14
+   ],
+   "mu0": {
+    "FL": 0.4193102524138028,
+    "FR": 0.48114238860914105,
+    "RL": 1.2067938458235823,
+    "RR": 0.7583188655706243
+   },
+   "shifts": 72,
+   "mu_shift_draws": 72
+  },
+  "tail": []
+ },
+ {
+  "model": "/home/team8914/interiit/xterra_high_speed_challenge/logs/pipeline/S4V/gates/2000/export/final.pt",
+  "scen": "cruise55",
+  "seed": 206,
+  "fell": null,
+  "dur": 59.985,
+  "dist": 200.5458124981693,
+  "v_mean": 3.4009575638538334,
+  "trips": 0,
+  "rec_med": NaN,
+  "rec_unrecovered": 0,
+  "trip_speeds": [],
+  "h_dips6cm": 2,
+  "h_min": 0.38215580650989345,
+  "h_med": 0.4526169571373176,
+  "dr": {
+   "spec": {
+    "payload_kg": 10.0,
+    "corner_xy": 0.07,
+    "payload_dz": 0.14,
+    "mu_lo": 0.25,
+    "mu_hi": 1.25
+   },
+   "salt": 8914,
+   "corner": [
+    -1,
+    1
+   ],
+   "payload": [
+    10.0,
+    -0.07,
+    0.07,
+    0.14
+   ],
+   "mu0": {
+    "FL": 0.9136195430285129,
+    "FR": 0.6327539645650276,
+    "RL": 0.6507198193446674,
+    "RR": 0.6206327571301826
+   },
+   "shifts": 72,
+   "mu_shift_draws": 72
+  },
+  "tail": []
+ },
+ {
+  "model": "/home/team8914/interiit/xterra_high_speed_challenge/logs/pipeline/S4V/gates/2000/export/final.pt",
+  "scen": "cruise55",
+  "seed": 207,
+  "fell": null,
+  "dur": 59.985,
+  "dist": 160.04403751016218,
+  "v_mean": 2.713004764130367,
+  "trips": 0,
+  "rec_med": NaN,
+  "rec_unrecovered": 0,
+  "trip_speeds": [],
+  "h_dips6cm": 4,
+  "h_min": 0.3498591678156926,
+  "h_med": 0.43490535789584117,
+  "dr": {
+   "spec": {
+    "payload_kg": 10.0,
+    "corner_xy": 0.07,
+    "payload_dz": 0.14,
+    "mu_lo": 0.25,
+    "mu_hi": 1.25
+   },
+   "salt": 8914,
+   "corner": [
+    -1,
+    -1
+   ],
+   "payload": [
+    10.0,
+    -0.07,
+    -0.07,
+    0.14
+   ],
+   "mu0": {
+    "FL": 0.6020075237519803,
+    "FR": 0.5829469381799235,
+    "RL": 0.30509233378374867,
+    "RR": 0.41280298060884446
+   },
+   "shifts": 72,
+   "mu_shift_draws": 72
+  },
+  "tail": []
+ },
+ {
+  "model": "/home/team8914/interiit/xterra_high_speed_challenge/logs/pipeline/S4V/gates/2000/export/final.pt",
+  "scen": "cruise55",
+  "seed": 208,
+  "fell": null,
+  "dur": 59.985,
+  "dist": 212.9125145121585,
+  "v_mean": 3.6096562992997057,
+  "trips": 2,
+  "rec_med": 6.960000000000001,
+  "rec_unrecovered": 0,
+  "trip_speeds": [
+   3.49,
+   4.46
+  ],
+  "h_dips6cm": 8,
+  "h_min": 0.35912521119383534,
+  "h_med": 0.45050015339159993,
+  "dr": {
+   "spec": {
+    "payload_kg": 10.0,
+    "corner_xy": 0.07,
+    "payload_dz": 0.14,
+    "mu_lo": 0.25,
+    "mu_hi": 1.25
+   },
+   "salt": 8914,
+   "corner": [
+    1,
+    1
+   ],
+   "payload": [
+    10.0,
+    0.07,
+    0.07,
+    0.14
+   ],
+   "mu0": {
+    "FL": 0.37107073502283294,
+    "FR": 0.847101386020341,
+    "RL": 0.36725026879439504,
+    "RR": 0.6835943498526474
+   },
+   "shifts": 76,
+   "mu_shift_draws": 76
+  },
+  "tail": []
+ },
+ {
+  "model": "/home/team8914/interiit/xterra_high_speed_challenge/logs/pipeline/S4V/gates/2000/export/final.pt",
+  "scen": "cruise55",
+  "seed": 209,
+  "fell": null,
+  "dur": 59.985,
+  "dist": 184.40793702632277,
+  "v_mean": 3.1260330823348763,
+  "trips": 0,
+  "rec_med": NaN,
+  "rec_unrecovered": 0,
+  "trip_speeds": [],
+  "h_dips6cm": 6,
+  "h_min": 0.3338633678764083,
+  "h_med": 0.42838308461858204,
+  "dr": {
+   "spec": {
+    "payload_kg": 10.0,
+    "corner_xy": 0.07,
+    "payload_dz": 0.14,
+    "mu_lo": 0.25,
+    "mu_hi": 1.25
+   },
+   "salt": 8914,
+   "corner": [
+    1,
+    -1
+   ],
+   "payload": [
+    10.0,
+    0.07,
+    -0.07,
+    0.14
+   ],
+   "mu0": {
+    "FL": 0.2742622496358519,
+    "FR": 1.1420009300780114,
+    "RL": 1.2484067070870328,
+    "RR": 0.8518569608982743
+   },
+   "shifts": 68,
+   "mu_shift_draws": 68
+  },
+  "tail": []
+ },
+ {
+  "model": "/home/team8914/interiit/xterra_high_speed_challenge/logs/pipeline/S4V/gates/2000/export/final.pt",
+  "scen": "cruise55",
+  "seed": 210,
+  "fell": null,
+  "dur": 59.985,
+  "dist": 194.26813748209833,
+  "v_mean": 3.2943213823867206,
+  "trips": 3,
+  "rec_med": 2.5009999999999977,
+  "rec_unrecovered": 1,
+  "trip_speeds": [
+   4.43,
+   3.22,
+   4.26
+  ],
+  "h_dips6cm": 2,
+  "h_min": 0.37295520999995685,
+  "h_med": 0.44546115631048416,
+  "dr": {
+   "spec": {
+    "payload_kg": 10.0,
+    "corner_xy": 0.07,
+    "payload_dz": 0.14,
+    "mu_lo": 0.25,
+    "mu_hi": 1.25
+   },
+   "salt": 8914,
+   "corner": [
+    -1,
+    1
+   ],
+   "payload": [
+    10.0,
+    -0.07,
+    0.07,
+    0.14
+   ],
+   "mu0": {
+    "FL": 0.48573607019953136,
+    "FR": 1.009203891953352,
+    "RL": 0.5777432143781354,
+    "RR": 0.8747967888630547
+   },
+   "shifts": 76,
+   "mu_shift_draws": 76
+  },
+  "tail": []
+ },
+ {
+  "model": "/home/team8914/interiit/xterra_high_speed_challenge/logs/pipeline/S4V/gates/2000/export/final.pt",
+  "scen": "cruise55",
+  "seed": 211,
+  "fell": null,
+  "dur": 59.985,
+  "dist": 186.53750915839262,
+  "v_mean": 3.163344428044756,
+  "trips": 1,
+  "rec_med": 1.5380000000000003,
+  "rec_unrecovered": 0,
+  "trip_speeds": [
+   3.45
+  ],
+  "h_dips6cm": 2,
+  "h_min": 0.3586965805033902,
+  "h_med": 0.44166849124909163,
+  "dr": {
+   "spec": {
+    "payload_kg": 10.0,
+    "corner_xy": 0.07,
+    "payload_dz": 0.14,
+    "mu_lo": 0.25,
+    "mu_hi": 1.25
+   },
+   "salt": 8914,
+   "corner": [
+    -1,
+    -1
+   ],
+   "payload": [
+    10.0,
+    -0.07,
+    -0.07,
+    0.14
+   ],
+   "mu0": {
+    "FL": 1.1159238316980078,
+    "FR": 1.205153355198425,
+    "RL": 0.8649882465584479,
+    "RR": 1.1819687185407355
+   },
+   "shifts": 72,
+   "mu_shift_draws": 72
+  },
+  "tail": []
+ },
+ {
+  "model": "/home/team8914/interiit/xterra_high_speed_challenge/logs/pipeline/S4V/gates/2000/export/final.pt",
+  "scen": "cruise55",
+  "seed": 212,
+  "fell": null,
+  "dur": 59.985,
+  "dist": 194.5547956459162,
+  "v_mean": 3.3088184813597663,
+  "trips": 1,
+  "rec_med": 3.039999999999999,
+  "rec_unrecovered": 0,
+  "trip_speeds": [
+   3.23
+  ],
+  "h_dips6cm": 9,
+  "h_min": 0.3290758039994602,
+  "h_med": 0.4288893213887117,
+  "dr": {
+   "spec": {
+    "payload_kg": 10.0,
+    "corner_xy": 0.07,
+    "payload_dz": 0.14,
+    "mu_lo": 0.25,
+    "mu_hi": 1.25
+   },
+   "salt": 8914,
+   "corner": [
+    1,
+    1
+   ],
+   "payload": [
+    10.0,
+    0.07,
+    0.07,
+    0.14
+   ],
+   "mu0": {
+    "FL": 0.3959398254494986,
+    "FR": 1.1343592693529727,
+    "RL": 0.6604167175832926,
+    "RR": 0.9169735723349042
+   },
+   "shifts": 68,
+   "mu_shift_draws": 68
+  },
+  "tail": []
+ },
+ {
+  "model": "/home/team8914/interiit/xterra_high_speed_challenge/logs/pipeline/S4V/gates/2000/export/final.pt",
+  "scen": "cruise55",
+  "seed": 213,
+  "fell": null,
+  "dur": 59.985,
+  "dist": 202.2484104033164,
+  "v_mean": 3.4288244635997662,
+  "trips": 3,
+  "rec_med": 1.4969999999999999,
+  "rec_unrecovered": 0,
+  "trip_speeds": [
+   4.3,
+   4.24,
+   4.37
+  ],
+  "h_dips6cm": 9,
+  "h_min": 0.3239239389678598,
+  "h_med": 0.439508049633176,
+  "dr": {
+   "spec": {
+    "payload_kg": 10.0,
+    "corner_xy": 0.07,
+    "payload_dz": 0.14,
+    "mu_lo": 0.25,
+    "mu_hi": 1.25
+   },
+   "salt": 8914,
+   "corner": [
+    1,
+    -1
+   ],
+   "payload": [
+    10.0,
+    0.07,
+    -0.07,
+    0.14
+   ],
+   "mu0": {
+    "FL": 1.080130503964643,
+    "FR": 1.053455914912791,
+    "RL": 0.8359514490843285,
+    "RR": 1.1153002883489154
+   },
+   "shifts": 68,
+   "mu_shift_draws": 68
+  },
+  "tail": []
+ },
+ {
+  "model": "/home/team8914/interiit/xterra_high_speed_challenge/logs/pipeline/S4V/gates/2000/export/final.pt",
+  "scen": "cruise55",
+  "seed": 214,
+  "fell": null,
+  "dur": 59.985,
+  "dist": 162.558807118908,
+  "v_mean": 2.7590694029497818,
+  "trips": 0,
+  "rec_med": NaN,
+  "rec_unrecovered": 0,
+  "trip_speeds": [],
+  "h_dips6cm": 3,
+  "h_min": 0.35123339614142524,
+  "h_med": 0.42201776761081783,
+  "dr": {
+   "spec": {
+    "payload_kg": 10.0,
+    "corner_xy": 0.07,
+    "payload_dz": 0.14,
+    "mu_lo": 0.25,
+    "mu_hi": 1.25
+   },
+   "salt": 8914,
+   "corner": [
+    -1,
+    1
+   ],
+   "payload": [
+    10.0,
+    -0.07,
+    0.07,
+    0.14
+   ],
+   "mu0": {
+    "FL": 0.6282078709118808,
+    "FR": 1.0779791045217921,
+    "RL": 0.3603351900969777,
+    "RR": 1.152085624675944
+   },
+   "shifts": 72,
+   "mu_shift_draws": 72
+  },
+  "tail": []
+ },
+ {
+  "model": "/home/team8914/interiit/xterra_high_speed_challenge/logs/pipeline/S4V/gates/2000/export/final.pt",
+  "scen": "cruise55",
+  "seed": 215,
+  "fell": null,
+  "dur": 59.985,
+  "dist": 194.3567513492733,
+  "v_mean": 3.2972619343459675,
+  "trips": 1,
+  "rec_med": 2.6000000000000014,
+  "rec_unrecovered": 0,
+  "trip_speeds": [
+   3.69
+  ],
+  "h_dips6cm": 3,
+  "h_min": 0.3469440876883646,
+  "h_med": 0.4518586010046187,
+  "dr": {
+   "spec": {
+    "payload_kg": 10.0,
+    "corner_xy": 0.07,
+    "payload_dz": 0.14,
+    "mu_lo": 0.25,
+    "mu_hi": 1.25
+   },
+   "salt": 8914,
+   "corner": [
+    -1,
+    -1
+   ],
+   "payload": [
+    10.0,
+    -0.07,
+    -0.07,
+    0.14
+   ],
+   "mu0": {
+    "FL": 0.4541230106744487,
+    "FR": 0.4802576282210038,
+    "RL": 0.8554635060171726,
+    "RR": 0.5073322241885556
+   },
+   "shifts": 72,
+   "mu_shift_draws": 72
+  },
+  "tail": []
+ },
+ {
+  "model": "/home/team8914/interiit/xterra_high_speed_challenge/logs/pipeline/S4V/gates/2000/export/final.pt",
+  "scen": "cruise55",
+  "seed": 216,
+  "fell": null,
+  "dur": 59.985,
+  "dist": 215.61993328084327,
+  "v_mean": 3.6553452501320702,
+  "trips": 0,
+  "rec_med": NaN,
+  "rec_unrecovered": 0,
+  "trip_speeds": [],
+  "h_dips6cm": 9,
+  "h_min": 0.35977912431026937,
+  "h_med": 0.44882992782586817,
+  "dr": {
+   "spec": {
+    "payload_kg": 10.0,
+    "corner_xy": 0.07,
+    "payload_dz": 0.14,
+    "mu_lo": 0.25,
+    "mu_hi": 1.25
+   },
+   "salt": 8914,
+   "corner": [
+    1,
+    1
+   ],
+   "payload": [
+    10.0,
+    0.07,
+    0.07,
+    0.14
+   ],
+   "mu0": {
+    "FL": 0.4777188951024901,
+    "FR": 0.70371911188438,
+    "RL": 0.822473886061375,
+    "RR": 1.2287969758980943
+   },
+   "shifts": 72,
+   "mu_shift_draws": 72
+  },
+  "tail": []
+ },
+ {
+  "model": "/home/team8914/interiit/xterra_high_speed_challenge/logs/pipeline/S4V/gates/2000/export/final.pt",
+  "scen": "cruise55",
+  "seed": 217,
+  "fell": null,
+  "dur": 59.985,
+  "dist": 204.66280886002934,
+  "v_mean": 3.4697534920114967,
+  "trips": 4,
+  "rec_med": 4.280000000000001,
+  "rec_unrecovered": 1,
+  "trip_speeds": [
+   4.28,
+   3.86,
+   4.56,
+   4.22
+  ],
+  "h_dips6cm": 9,
+  "h_min": 0.3311237332416578,
+  "h_med": 0.44849553499492684,
+  "dr": {
+   "spec": {
+    "payload_kg": 10.0,
+    "corner_xy": 0.07,
+    "payload_dz": 0.14,
+    "mu_lo": 0.25,
+    "mu_hi": 1.25
+   },
+   "salt": 8914,
+   "corner": [
+    1,
+    -1
+   ],
+   "payload": [
+    10.0,
+    0.07,
+    -0.07,
+    0.14
+   ],
+   "mu0": {
+    "FL": 0.5450503231853,
+    "FR": 1.0045091362321596,
+    "RL": 0.5069976581288057,
+    "RR": 0.8642364816252253
+   },
+   "shifts": 68,
+   "mu_shift_draws": 68
+  },
+  "tail": []
+ },
+ {
+  "model": "/home/team8914/interiit/xterra_high_speed_challenge/logs/pipeline/S4V/gates/2000/export/final.pt",
+  "scen": "cruise55",
+  "seed": 218,
+  "fell": null,
+  "dur": 59.985,
+  "dist": 217.2511884356188,
+  "v_mean": 3.684135367597118,
+  "trips": 1,
+  "rec_med": 5.350000000000001,
+  "rec_unrecovered": 0,
+  "trip_speeds": [
+   4.41
+  ],
+  "h_dips6cm": 4,
+  "h_min": 0.34989642043290925,
+  "h_med": 0.452201075183265,
+  "dr": {
+   "spec": {
+    "payload_kg": 10.0,
+    "corner_xy": 0.07,
+    "payload_dz": 0.14,
+    "mu_lo": 0.25,
+    "mu_hi": 1.25
+   },
+   "salt": 8914,
+   "corner": [
+    -1,
+    1
+   ],
+   "payload": [
+    10.0,
+    -0.07,
+    0.07,
+    0.14
+   ],
+   "mu0": {
+    "FL": 0.7752440117732085,
+    "FR": 0.7914801746442123,
+    "RL": 0.7992931102585128,
+    "RR": 0.839201664874231
+   },
+   "shifts": 72,
+   "mu_shift_draws": 72
+  },
+  "tail": []
+ },
+ {
+  "model": "/home/team8914/interiit/xterra_high_speed_challenge/logs/pipeline/S4V/gates/2000/export/final.pt",
+  "scen": "cruise55",
+  "seed": 219,
+  "fell": null,
+  "dur": 59.985,
+  "dist": 199.6284276075641,
+  "v_mean": 3.3848552917256063,
+  "trips": 2,
+  "rec_med": 3.280000000000001,
+  "rec_unrecovered": 0,
+  "trip_speeds": [
+   3.96,
+   3.19
+  ],
+  "h_dips6cm": 3,
+  "h_min": 0.35339272556767826,
+  "h_med": 0.44274179864583746,
+  "dr": {
+   "spec": {
+    "payload_kg": 10.0,
+    "corner_xy": 0.07,
+    "payload_dz": 0.14,
+    "mu_lo": 0.25,
+    "mu_hi": 1.25
+   },
+   "salt": 8914,
+   "corner": [
+    -1,
+    -1
+   ],
+   "payload": [
+    10.0,
+    -0.07,
+    -0.07,
+    0.14
+   ],
+   "mu0": {
+    "FL": 0.6513303622392279,
+    "FR": 0.8808113193858484,
+    "RL": 0.26987870254555724,
+    "RR": 0.9904054189116825
+   },
+   "shifts": 72,
+   "mu_shift_draws": 72
+  },
+  "tail": []
+ },
+ {
+  "model": "/home/team8914/interiit/xterra_high_speed_challenge/logs/pipeline/S4V/gates/2000/export/final.pt",
+  "scen": "cruise55",
+  "seed": 220,
+  "fell": null,
+  "dur": 59.985,
+  "dist": 201.30362773528168,
+  "v_mean": 3.416896711865585,
+  "trips": 2,
+  "rec_med": 1.7800000000000011,
+  "rec_unrecovered": 1,
+  "trip_speeds": [
+   3.78,
+   4.59
+  ],
+  "h_dips6cm": 8,
+  "h_min": 0.220510101816255,
+  "h_med": 0.4452187149020836,
+  "dr": {
+   "spec": {
+    "payload_kg": 10.0,
+    "corner_xy": 0.07,
+    "payload_dz": 0.14,
+    "mu_lo": 0.25,
+    "mu_hi": 1.25
+   },
+   "salt": 8914,
+   "corner": [
+    1,
+    1
+   ],
+   "payload": [
+    10.0,
+    0.07,
+    0.07,
+    0.14
+   ],
+   "mu0": {
+    "FL": 0.5906041520232794,
+    "FR": 0.6687918488808247,
+    "RL": 0.5377758505596473,
+    "RR": 0.46749116918957145
+   },
+   "shifts": 76,
+   "mu_shift_draws": 76
+  },
+  "tail": []
+ },
+ {
+  "model": "/home/team8914/interiit/xterra_high_speed_challenge/logs/pipeline/S4V/gates/2000/export/final.pt",
+  "scen": "cruise55",
+  "seed": 221,
+  "fell": null,
+  "dur": 59.985,
+  "dist": 188.82279855016117,
+  "v_mean": 3.2005563845849503,
+  "trips": 1,
+  "rec_med": 4.250000000000002,
+  "rec_unrecovered": 0,
+  "trip_speeds": [
+   3.37
+  ],
+  "h_dips6cm": 8,
+  "h_min": 0.17924473984364686,
+  "h_med": 0.42918268033742396,
+  "dr": {
+   "spec": {
+    "payload_kg": 10.0,
+    "corner_xy": 0.07,
+    "payload_dz": 0.14,
+    "mu_lo": 0.25,
+    "mu_hi": 1.25
+   },
+   "salt": 8914,
+   "corner": [
+    1,
+    -1
+   ],
+   "payload": [
+    10.0,
+    0.07,
+    -0.07,
+    0.14
+   ],
+   "mu0": {
+    "FL": 0.36000986692946124,
+    "FR": 0.3146487948786131,
+    "RL": 0.7697001086796895,
+    "RR": 0.6182972642466583
+   },
+   "shifts": 72,
+   "mu_shift_draws": 72
+  },
+  "tail": []
+ },
+ {
+  "model": "/home/team8914/interiit/xterra_high_speed_challenge/logs/pipeline/S4V/gates/2000/export/final.pt",
+  "scen": "cruise55",
+  "seed": 222,
+  "fell": null,
+  "dur": 59.985,
+  "dist": 165.2576609082092,
+  "v_mean": 2.8040581136635265,
+  "trips": 0,
+  "rec_med": NaN,
+  "rec_unrecovered": 0,
+  "trip_speeds": [],
+  "h_dips6cm": 4,
+  "h_min": 0.3507361398436574,
+  "h_med": 0.43866291153001014,
+  "dr": {
+   "spec": {
+    "payload_kg": 10.0,
+    "corner_xy": 0.07,
+    "payload_dz": 0.14,
+    "mu_lo": 0.25,
+    "mu_hi": 1.25
+   },
+   "salt": 8914,
+   "corner": [
+    -1,
+    1
+   ],
+   "payload": [
+    10.0,
+    -0.07,
+    0.07,
+    0.14
+   ],
+   "mu0": {
+    "FL": 0.6869197606162368,
+    "FR": 0.8251406472964249,
+    "RL": 0.9427992655484494,
+    "RR": 0.8788932736552709
+   },
+   "shifts": 68,
+   "mu_shift_draws": 68
+  },
+  "tail": []
+ },
+ {
+  "model": "/home/team8914/interiit/xterra_high_speed_challenge/logs/pipeline/S4V/gates/2000/export/final.pt",
+  "scen": "cruise55",
+  "seed": 223,
+  "fell": null,
+  "dur": 59.985,
+  "dist": 198.24911771829892,
+  "v_mean": 3.3609820466202316,
+  "trips": 2,
+  "rec_med": 13.446000000000005,
+  "rec_unrecovered": 0,
+  "trip_speeds": [
+   4.43,
+   4.17
+  ],
+  "h_dips6cm": 4,
+  "h_min": 0.32941517759184835,
+  "h_med": 0.45435459326430483,
+  "dr": {
+   "spec": {
+    "payload_kg": 10.0,
+    "corner_xy": 0.07,
+    "payload_dz": 0.14,
+    "mu_lo": 0.25,
+    "mu_hi": 1.25
+   },
+   "salt": 8914,
+   "corner": [
+    -1,
+    -1
+   ],
+   "payload": [
+    10.0,
+    -0.07,
+    -0.07,
+    0.14
+   ],
+   "mu0": {
+    "FL": 0.9101206979170762,
+    "FR": 0.5807484948117358,
+    "RL": 0.9911418170435008,
+    "RR": 0.8578554507772266
+   },
+   "shifts": 72,
+   "mu_shift_draws": 72
+  },
+  "tail": []
+ },
+ {
+  "model": "/home/team8914/interiit/xterra_high_speed_challenge/logs/pipeline/S4V/gates/2000/export/final.pt",
+  "scen": "stopgo",
+  "seed": 200,
+  "fell": null,
+  "dur": 59.985,
+  "dist": 150.1451962594207,
+  "v_mean": 2.5438702057225426,
+  "trips": 1,
+  "rec_med": 1.0459999999999994,
+  "rec_unrecovered": 0,
+  "trip_speeds": [
+   4.45
+  ],
+  "h_dips6cm": 2,
+  "h_min": 0.37076074337370196,
+  "h_med": 0.43772577462494155,
+  "dr": {
+   "spec": {
+    "payload_kg": 10.0,
+    "corner_xy": 0.07,
+    "payload_dz": 0.14,
+    "mu_lo": 0.25,
+    "mu_hi": 1.25
+   },
+   "salt": 8914,
+   "corner": [
+    1,
+    1
+   ],
+   "payload": [
+    10.0,
+    0.07,
+    0.07,
+    0.14
+   ],
+   "mu0": {
+    "FL": 0.4069646504242972,
+    "FR": 1.1066147454286628,
+    "RL": 0.7705818140569574,
+    "RR": 1.1603989124668748
+   },
+   "shifts": 68,
+   "mu_shift_draws": 68
+  },
+  "tail": []
+ },
+ {
+  "model": "/home/team8914/interiit/xterra_high_speed_challenge/logs/pipeline/S4V/gates/2000/export/final.pt",
+  "scen": "stopgo",
+  "seed": 201,
+  "fell": null,
+  "dur": 59.985,
+  "dist": 148.7363157726888,
+  "v_mean": 2.5207784780551865,
+  "trips": 1,
+  "rec_med": 0.8800000000000026,
+  "rec_unrecovered": 0,
+  "trip_speeds": [
+   3.75
+  ],
+  "h_dips6cm": 3,
+  "h_min": 0.38292187897145896,
+  "h_med": 0.45019180500627937,
+  "dr": {
+   "spec": {
+    "payload_kg": 10.0,
+    "corner_xy": 0.07,
+    "payload_dz": 0.14,
+    "mu_lo": 0.25,
+    "mu_hi": 1.25
+   },
+   "salt": 8914,
+   "corner": [
+    1,
+    -1
+   ],
+   "payload": [
+    10.0,
+    0.07,
+    -0.07,
+    0.14
+   ],
+   "mu0": {
+    "FL": 0.3677806848570103,
+    "FR": 1.0001894387001293,
+    "RL": 0.7707389049124106,
+    "RR": 0.5818203236652508
+   },
+   "shifts": 68,
+   "mu_shift_draws": 68
+  },
+  "tail": []
+ },
+ {
+  "model": "/home/team8914/interiit/xterra_high_speed_challenge/logs/pipeline/S4V/gates/2000/export/final.pt",
+  "scen": "stopgo",
+  "seed": 202,
+  "fell": null,
+  "dur": 59.985,
+  "dist": 126.61651127377965,
+  "v_mean": 2.1476686297168723,
+  "trips": 1,
+  "rec_med": 12.817,
+  "rec_unrecovered": 0,
+  "trip_speeds": [
+   3.24
+  ],
+  "h_dips6cm": 2,
+  "h_min": 0.32501709619269786,
+  "h_med": 0.4380462195412746,
+  "dr": {
+   "spec": {
+    "payload_kg": 10.0,
+    "corner_xy": 0.07,
+    "payload_dz": 0.14,
+    "mu_lo": 0.25,
+    "mu_hi": 1.25
+   },
+   "salt": 8914,
+   "corner": [
+    -1,
+    1
+   ],
+   "payload": [
+    10.0,
+    -0.07,
+    0.07,
+    0.14
+   ],
+   "mu0": {
+    "FL": 0.9752340330480643,
+    "FR": 0.7541261150182533,
+    "RL": 0.4547895589676709,
+    "RR": 1.1936727855506444
+   },
+   "shifts": 72,
+   "mu_shift_draws": 72
+  },
+  "tail": []
+ },
+ {
+  "model": "/home/team8914/interiit/xterra_high_speed_challenge/logs/pipeline/S4V/gates/2000/export/final.pt",
+  "scen": "stopgo",
+  "seed": 203,
+  "fell": null,
+  "dur": 59.985,
+  "dist": 146.85771621310022,
+  "v_mean": 2.4898274729484746,
+  "trips": 0,
+  "rec_med": NaN,
+  "rec_unrecovered": 0,
+  "trip_speeds": [],
+  "h_dips6cm": 3,
+  "h_min": 0.30528644003441063,
+  "h_med": 0.45168553201882694,
+  "dr": {
+   "spec": {
+    "payload_kg": 10.0,
+    "corner_xy": 0.07,
+    "payload_dz": 0.14,
+    "mu_lo": 0.25,
+    "mu_hi": 1.25
+   },
+   "salt": 8914,
+   "corner": [
+    -1,
+    -1
+   ],
+   "payload": [
+    10.0,
+    -0.07,
+    -0.07,
+    0.14
+   ],
+   "mu0": {
+    "FL": 0.6025547460175859,
+    "FR": 0.4619146278310339,
+    "RL": 0.7965483896338589,
+    "RR": 0.28780444229672186
+   },
+   "shifts": 72,
+   "mu_shift_draws": 72
+  },
+  "tail": []
+ },
+ {
+  "model": "/home/team8914/interiit/xterra_high_speed_challenge/logs/pipeline/S4V/gates/2000/export/final.pt",
+  "scen": "stopgo",
+  "seed": 204,
+  "fell": null,
+  "dur": 59.985,
+  "dist": 141.59890730022377,
+  "v_mean": 2.3983142129223562,
+  "trips": 0,
+  "rec_med": NaN,
+  "rec_unrecovered": 0,
+  "trip_speeds": [],
+  "h_dips6cm": 5,
+  "h_min": 0.34843610890641574,
+  "h_med": 0.4416450930395971,
+  "dr": {
+   "spec": {
+    "payload_kg": 10.0,
+    "corner_xy": 0.07,
+    "payload_dz": 0.14,
+    "mu_lo": 0.25,
+    "mu_hi": 1.25
+   },
+   "salt": 8914,
+   "corner": [
+    1,
+    1
+   ],
+   "payload": [
+    10.0,
+    0.07,
+    0.07,
+    0.14
+   ],
+   "mu0": {
+    "FL": 0.7245218788912944,
+    "FR": 0.2559260822267714,
+    "RL": 0.2800105743259679,
+    "RR": 1.0709300240581716
+   },
+   "shifts": 72,
+   "mu_shift_draws": 72
+  },
+  "tail": []
+ },
+ {
+  "model": "/home/team8914/interiit/xterra_high_speed_challenge/logs/pipeline/S4V/gates/2000/export/final.pt",
+  "scen": "stopgo",
+  "seed": 205,
+  "fell": null,
+  "dur": 59.985,
+  "dist": 151.226051313543,
+  "v_mean": 2.561984870718967,
+  "trips": 1,
+  "rec_med": NaN,
+  "rec_unrecovered": 1,
+  "trip_speeds": [
+   4.07
+  ],
+  "h_dips6cm": 5,
+  "h_min": 0.3335072508277308,
+  "h_med": 0.4427125728965839,
+  "dr": {
+   "spec": {
+    "payload_kg": 10.0,
+    "corner_xy": 0.07,
+    "payload_dz": 0.14,
+    "mu_lo": 0.25,
+    "mu_hi": 1.25
+   },
+   "salt": 8914,
+   "corner": [
+    1,
+    -1
+   ],
+   "payload": [
+    10.0,
+    0.07,
+    -0.07,
+    0.14
+   ],
+   "mu0": {
+    "FL": 0.4193102524138028,
+    "FR": 0.48114238860914105,
+    "RL": 1.2067938458235823,
+    "RR": 0.7583188655706243
+   },
+   "shifts": 72,
+   "mu_shift_draws": 72
+  },
+  "tail": []
+ },
+ {
+  "model": "/home/team8914/interiit/xterra_high_speed_challenge/logs/pipeline/S4V/gates/2000/export/final.pt",
+  "scen": "stopgo",
+  "seed": 206,
+  "fell": null,
+  "dur": 59.985,
+  "dist": 133.47160023370392,
+  "v_mean": 2.2612858956736432,
+  "trips": 0,
+  "rec_med": NaN,
+  "rec_unrecovered": 0,
+  "trip_speeds": [],
+  "h_dips6cm": 2,
+  "h_min": 0.38215580650989345,
+  "h_med": 0.454094558872539,
+  "dr": {
+   "spec": {
+    "payload_kg": 10.0,
+    "corner_xy": 0.07,
+    "payload_dz": 0.14,
+    "mu_lo": 0.25,
+    "mu_hi": 1.25
+   },
+   "salt": 8914,
+   "corner": [
+    -1,
+    1
+   ],
+   "payload": [
+    10.0,
+    -0.07,
+    0.07,
+    0.14
+   ],
+   "mu0": {
+    "FL": 0.9136195430285129,
+    "FR": 0.6327539645650276,
+    "RL": 0.6507198193446674,
+    "RR": 0.6206327571301826
+   },
+   "shifts": 68,
+   "mu_shift_draws": 68
+  },
+  "tail": []
+ },
+ {
+  "model": "/home/team8914/interiit/xterra_high_speed_challenge/logs/pipeline/S4V/gates/2000/export/final.pt",
+  "scen": "stopgo",
+  "seed": 207,
+  "fell": null,
+  "dur": 59.985,
+  "dist": 120.31215962638097,
+  "v_mean": 2.0393613600889138,
+  "trips": 0,
+  "rec_med": NaN,
+  "rec_unrecovered": 0,
+  "trip_speeds": [],
+  "h_dips6cm": 3,
+  "h_min": 0.36444822197589544,
+  "h_med": 0.430610351617528,
+  "dr": {
+   "spec": {
+    "payload_kg": 10.0,
+    "corner_xy": 0.07,
+    "payload_dz": 0.14,
+    "mu_lo": 0.25,
+    "mu_hi": 1.25
+   },
+   "salt": 8914,
+   "corner": [
+    -1,
+    -1
+   ],
+   "payload": [
+    10.0,
+    -0.07,
+    -0.07,
+    0.14
+   ],
+   "mu0": {
+    "FL": 0.6020075237519803,
+    "FR": 0.5829469381799235,
+    "RL": 0.30509233378374867,
+    "RR": 0.41280298060884446
+   },
+   "shifts": 76,
+   "mu_shift_draws": 76
+  },
+  "tail": []
+ },
+ {
+  "model": "/home/team8914/interiit/xterra_high_speed_challenge/logs/pipeline/S4V/gates/2000/export/final.pt",
+  "scen": "stopgo",
+  "seed": 208,
+  "fell": null,
+  "dur": 59.985,
+  "dist": 147.8516573134417,
+  "v_mean": 2.5052808581261883,
+  "trips": 0,
+  "rec_med": NaN,
+  "rec_unrecovered": 0,
+  "trip_speeds": [],
+  "h_dips6cm": 1,
+  "h_min": 0.35033576033284297,
+  "h_med": 0.44127512740866703,
+  "dr": {
+   "spec": {
+    "payload_kg": 10.0,
+    "corner_xy": 0.07,
+    "payload_dz": 0.14,
+    "mu_lo": 0.25,
+    "mu_hi": 1.25
+   },
+   "salt": 8914,
+   "corner": [
+    1,
+    1
+   ],
+   "payload": [
+    10.0,
+    0.07,
+    0.07,
+    0.14
+   ],
+   "mu0": {
+    "FL": 0.37107073502283294,
+    "FR": 0.847101386020341,
+    "RL": 0.36725026879439504,
+    "RR": 0.6835943498526474
+   },
+   "shifts": 76,
+   "mu_shift_draws": 76
+  },
+  "tail": []
+ },
+ {
+  "model": "/home/team8914/interiit/xterra_high_speed_challenge/logs/pipeline/S4V/gates/2000/export/final.pt",
+  "scen": "stopgo",
+  "seed": 209,
+  "fell": null,
+  "dur": 59.985,
+  "dist": 129.87352263836428,
+  "v_mean": 2.2004488720324944,
+  "trips": 1,
+  "rec_med": 15.040999999999997,
+  "rec_unrecovered": 0,
+  "trip_speeds": [
+   3.46
+  ],
+  "h_dips6cm": 3,
+  "h_min": 0.32779572367697163,
+  "h_med": 0.434034937818941,
+  "dr": {
+   "spec": {
+    "payload_kg": 10.0,
+    "corner_xy": 0.07,
+    "payload_dz": 0.14,
+    "mu_lo": 0.25,
+    "mu_hi": 1.25
+   },
+   "salt": 8914,
+   "corner": [
+    1,
+    -1
+   ],
+   "payload": [
+    10.0,
+    0.07,
+    -0.07,
+    0.14
+   ],
+   "mu0": {
+    "FL": 0.2742622496358519,
+    "FR": 1.1420009300780114,
+    "RL": 1.2484067070870328,
+    "RR": 0.8518569608982743
+   },
+   "shifts": 68,
+   "mu_shift_draws": 68
+  },
+  "tail": []
+ },
+ {
+  "model": "/home/team8914/interiit/xterra_high_speed_challenge/logs/pipeline/S4V/gates/2000/export/final.pt",
+  "scen": "stopgo",
+  "seed": 210,
+  "fell": null,
+  "dur": 59.985,
+  "dist": 134.53386665574826,
+  "v_mean": 2.2794007161504974,
+  "trips": 1,
+  "rec_med": NaN,
+  "rec_unrecovered": 1,
+  "trip_speeds": [
+   4.34
+  ],
+  "h_dips6cm": 3,
+  "h_min": 0.37295520999995685,
+  "h_med": 0.44602477687027486,
+  "dr": {
+   "spec": {
+    "payload_kg": 10.0,
+    "corner_xy": 0.07,
+    "payload_dz": 0.14,
+    "mu_lo": 0.25,
+    "mu_hi": 1.25
+   },
+   "salt": 8914,
+   "corner": [
+    -1,
+    1
+   ],
+   "payload": [
+    10.0,
+    -0.07,
+    0.07,
+    0.14
+   ],
+   "mu0": {
+    "FL": 0.48573607019953136,
+    "FR": 1.009203891953352,
+    "RL": 0.5777432143781354,
+    "RR": 0.8747967888630547
+   },
+   "shifts": 68,
+   "mu_shift_draws": 68
+  },
+  "tail": []
+ },
+ {
+  "model": "/home/team8914/interiit/xterra_high_speed_challenge/logs/pipeline/S4V/gates/2000/export/final.pt",
+  "scen": "stopgo",
+  "seed": 211,
+  "fell": null,
+  "dur": 59.985,
+  "dist": 128.0838901193582,
+  "v_mean": 2.17193647049052,
+  "trips": 0,
+  "rec_med": NaN,
+  "rec_unrecovered": 0,
+  "trip_speeds": [],
+  "h_dips6cm": 2,
+  "h_min": 0.3729876863330524,
+  "h_med": 0.44212284025444504,
+  "dr": {
+   "spec": {
+    "payload_kg": 10.0,
+    "corner_xy": 0.07,
+    "payload_dz": 0.14,
+    "mu_lo": 0.25,
+    "mu_hi": 1.25
+   },
+   "salt": 8914,
+   "corner": [
+    -1,
+    -1
+   ],
+   "payload": [
+    10.0,
+    -0.07,
+    -0.07,
+    0.14
+   ],
+   "mu0": {
+    "FL": 1.1159238316980078,
+    "FR": 1.205153355198425,
+    "RL": 0.8649882465584479,
+    "RR": 1.1819687185407355
+   },
+   "shifts": 72,
+   "mu_shift_draws": 72
+  },
+  "tail": []
+ },
+ {
+  "model": "/home/team8914/interiit/xterra_high_speed_challenge/logs/pipeline/S4V/gates/2000/export/final.pt",
+  "scen": "stopgo",
+  "seed": 212,
+  "fell": null,
+  "dur": 59.985,
+  "dist": 139.252487229228,
+  "v_mean": 2.35960870703484,
+  "trips": 0,
+  "rec_med": NaN,
+  "rec_unrecovered": 0,
+  "trip_speeds": [],
+  "h_dips6cm": 3,
+  "h_min": 0.35802831482607017,
+  "h_med": 0.4323182998421059,
+  "dr": {
+   "spec": {
+    "payload_kg": 10.0,
+    "corner_xy": 0.07,
+    "payload_dz": 0.14,
+    "mu_lo": 0.25,
+    "mu_hi": 1.25
+   },
+   "salt": 8914,
+   "corner": [
+    1,
+    1
+   ],
+   "payload": [
+    10.0,
+    0.07,
+    0.07,
+    0.14
+   ],
+   "mu0": {
+    "FL": 0.3959398254494986,
+    "FR": 1.1343592693529727,
+    "RL": 0.6604167175832926,
+    "RR": 0.9169735723349042
+   },
+   "shifts": 72,
+   "mu_shift_draws": 72
+  },
+  "tail": []
+ },
+ {
+  "model": "/home/team8914/interiit/xterra_high_speed_challenge/logs/pipeline/S4V/gates/2000/export/final.pt",
+  "scen": "stopgo",
+  "seed": 213,
+  "fell": null,
+  "dur": 59.985,
+  "dist": 138.33587882115526,
+  "v_mean": 2.346091472613766,
+  "trips": 1,
+  "rec_med": NaN,
+  "rec_unrecovered": 1,
+  "trip_speeds": [
+   3.93
+  ],
+  "h_dips6cm": 3,
+  "h_min": 0.3279275675513138,
+  "h_med": 0.44389755497988304,
+  "dr": {
+   "spec": {
+    "payload_kg": 10.0,
+    "corner_xy": 0.07,
+    "payload_dz": 0.14,
+    "mu_lo": 0.25,
+    "mu_hi": 1.25
+   },
+   "salt": 8914,
+   "corner": [
+    1,
+    -1
+   ],
+   "payload": [
+    10.0,
+    0.07,
+    -0.07,
+    0.14
+   ],
+   "mu0": {
+    "FL": 1.080130503964643,
+    "FR": 1.053455914912791,
+    "RL": 0.8359514490843285,
+    "RR": 1.1153002883489154
+   },
+   "shifts": 72,
+   "mu_shift_draws": 72
+  },
+  "tail": []
+ },
+ {
+  "model": "/home/team8914/interiit/xterra_high_speed_challenge/logs/pipeline/S4V/gates/2000/export/final.pt",
+  "scen": "stopgo",
+  "seed": 214,
+  "fell": null,
+  "dur": 59.985,
+  "dist": 118.96437122633523,
+  "v_mean": 2.0183623693578956,
+  "trips": 0,
+  "rec_med": NaN,
+  "rec_unrecovered": 0,
+  "trip_speeds": [],
+  "h_dips6cm": 1,
+  "h_min": 0.35123339614142524,
+  "h_med": 0.4272855513824699,
+  "dr": {
+   "spec": {
+    "payload_kg": 10.0,
+    "corner_xy": 0.07,
+    "payload_dz": 0.14,
+    "mu_lo": 0.25,
+    "mu_hi": 1.25
+   },
+   "salt": 8914,
+   "corner": [
+    -1,
+    1
+   ],
+   "payload": [
+    10.0,
+    -0.07,
+    0.07,
+    0.14
+   ],
+   "mu0": {
+    "FL": 0.6282078709118808,
+    "FR": 1.0779791045217921,
+    "RL": 0.3603351900969777,
+    "RR": 1.152085624675944
+   },
+   "shifts": 72,
+   "mu_shift_draws": 72
+  },
+  "tail": []
+ },
+ {
+  "model": "/home/team8914/interiit/xterra_high_speed_challenge/logs/pipeline/S4V/gates/2000/export/final.pt",
+  "scen": "stopgo",
+  "seed": 215,
+  "fell": null,
+  "dur": 59.985,
+  "dist": 129.70059297428512,
+  "v_mean": 2.1982669107140906,
+  "trips": 1,
+  "rec_med": 2.0799999999999983,
+  "rec_unrecovered": 0,
+  "trip_speeds": [
+   3.51
+  ],
+  "h_dips6cm": 2,
+  "h_min": 0.38905505810966384,
+  "h_med": 0.4560648433138236,
+  "dr": {
+   "spec": {
+    "payload_kg": 10.0,
+    "corner_xy": 0.07,
+    "payload_dz": 0.14,
+    "mu_lo": 0.25,
+    "mu_hi": 1.25
+   },
+   "salt": 8914,
+   "corner": [
+    -1,
+    -1
+   ],
+   "payload": [
+    10.0,
+    -0.07,
+    -0.07,
+    0.14
+   ],
+   "mu0": {
+    "FL": 0.4541230106744487,
+    "FR": 0.4802576282210038,
+    "RL": 0.8554635060171726,
+    "RR": 0.5073322241885556
+   },
+   "shifts": 72,
+   "mu_shift_draws": 72
+  },
+  "tail": []
+ },
+ {
+  "model": "/home/team8914/interiit/xterra_high_speed_challenge/logs/pipeline/S4V/gates/2000/export/final.pt",
+  "scen": "stopgo",
+  "seed": 216,
+  "fell": null,
+  "dur": 59.985,
+  "dist": 145.43208124011358,
+  "v_mean": 2.463419956350027,
+  "trips": 0,
+  "rec_med": NaN,
+  "rec_unrecovered": 0,
+  "trip_speeds": [],
+  "h_dips6cm": 3,
+  "h_min": 0.3844368113175075,
+  "h_med": 0.4498228231216231,
+  "dr": {
+   "spec": {
+    "payload_kg": 10.0,
+    "corner_xy": 0.07,
+    "payload_dz": 0.14,
+    "mu_lo": 0.25,
+    "mu_hi": 1.25
+   },
+   "salt": 8914,
+   "corner": [
+    1,
+    1
+   ],
+   "payload": [
+    10.0,
+    0.07,
+    0.07,
+    0.14
+   ],
+   "mu0": {
+    "FL": 0.4777188951024901,
+    "FR": 0.70371911188438,
+    "RL": 0.822473886061375,
+    "RR": 1.2287969758980943
+   },
+   "shifts": 72,
+   "mu_shift_draws": 72
+  },
+  "tail": []
+ },
+ {
+  "model": "/home/team8914/interiit/xterra_high_speed_challenge/logs/pipeline/S4V/gates/2000/export/final.pt",
+  "scen": "stopgo",
+  "seed": 217,
+  "fell": null,
+  "dur": 59.985,
+  "dist": 139.3197057913324,
+  "v_mean": 2.3609326098072687,
+  "trips": 2,
+  "rec_med": 3.980000000000004,
+  "rec_unrecovered": 0,
+  "trip_speeds": [
+   3.65,
+   3.69
+  ],
+  "h_dips6cm": 7,
+  "h_min": 0.2966409404242398,
+  "h_med": 0.4498350437363416,
+  "dr": {
+   "spec": {
+    "payload_kg": 10.0,
+    "corner_xy": 0.07,
+    "payload_dz": 0.14,
+    "mu_lo": 0.25,
+    "mu_hi": 1.25
+   },
+   "salt": 8914,
+   "corner": [
+    1,
+    -1
+   ],
+   "payload": [
+    10.0,
+    0.07,
+    -0.07,
+    0.14
+   ],
+   "mu0": {
+    "FL": 0.5450503231853,
+    "FR": 1.0045091362321596,
+    "RL": 0.5069976581288057,
+    "RR": 0.8642364816252253
+   },
+   "shifts": 72,
+   "mu_shift_draws": 72
+  },
+  "tail": []
+ },
+ {
+  "model": "/home/team8914/interiit/xterra_high_speed_challenge/logs/pipeline/S4V/gates/2000/export/final.pt",
+  "scen": "stopgo",
+  "seed": 218,
+  "fell": null,
+  "dur": 59.985,
+  "dist": 143.30030790074576,
+  "v_mean": 2.428960017562919,
+  "trips": 0,
+  "rec_med": NaN,
+  "rec_unrecovered": 0,
+  "trip_speeds": [],
+  "h_dips6cm": 2,
+  "h_min": 0.3794774257886591,
+  "h_med": 0.4496398833581843,
+  "dr": {
+   "spec": {
+    "payload_kg": 10.0,
+    "corner_xy": 0.07,
+    "payload_dz": 0.14,
+    "mu_lo": 0.25,
+    "mu_hi": 1.25
+   },
+   "salt": 8914,
+   "corner": [
+    -1,
+    1
+   ],
+   "payload": [
+    10.0,
+    -0.07,
+    0.07,
+    0.14
+   ],
+   "mu0": {
+    "FL": 0.7752440117732085,
+    "FR": 0.7914801746442123,
+    "RL": 0.7992931102585128,
+    "RR": 0.839201664874231
+   },
+   "shifts": 72,
+   "mu_shift_draws": 72
+  },
+  "tail": []
+ },
+ {
+  "model": "/home/team8914/interiit/xterra_high_speed_challenge/logs/pipeline/S4V/gates/2000/export/final.pt",
+  "scen": "stopgo",
+  "seed": 219,
+  "fell": null,
+  "dur": 59.985,
+  "dist": 133.48727188599048,
+  "v_mean": 2.260951943940668,
+  "trips": 0,
+  "rec_med": NaN,
+  "rec_unrecovered": 0,
+  "trip_speeds": [],
+  "h_dips6cm": 1,
+  "h_min": 0.37359880990484917,
+  "h_med": 0.4412185085029082,
+  "dr": {
+   "spec": {
+    "payload_kg": 10.0,
+    "corner_xy": 0.07,
+    "payload_dz": 0.14,
+    "mu_lo": 0.25,
+    "mu_hi": 1.25
+   },
+   "salt": 8914,
+   "corner": [
+    -1,
+    -1
+   ],
+   "payload": [
+    10.0,
+    -0.07,
+    -0.07,
+    0.14
+   ],
+   "mu0": {
+    "FL": 0.6513303622392279,
+    "FR": 0.8808113193858484,
+    "RL": 0.26987870254555724,
+    "RR": 0.9904054189116825
+   },
+   "shifts": 76,
+   "mu_shift_draws": 76
+  },
+  "tail": []
+ },
+ {
+  "model": "/home/team8914/interiit/xterra_high_speed_challenge/logs/pipeline/S4V/gates/2000/export/final.pt",
+  "scen": "stopgo",
+  "seed": 220,
+  "fell": null,
+  "dur": 59.985,
+  "dist": 139.1331870130776,
+  "v_mean": 2.3609005342282923,
+  "trips": 1,
+  "rec_med": 3.8600000000000065,
+  "rec_unrecovered": 0,
+  "trip_speeds": [
+   3.68
+  ],
+  "h_dips6cm": 6,
+  "h_min": 0.3544183315938753,
+  "h_med": 0.44536741835920757,
+  "dr": {
+   "spec": {
+    "payload_kg": 10.0,
+    "corner_xy": 0.07,
+    "payload_dz": 0.14,
+    "mu_lo": 0.25,
+    "mu_hi": 1.25
+   },
+   "salt": 8914,
+   "corner": [
+    1,
+    1
+   ],
+   "payload": [
+    10.0,
+    0.07,
+    0.07,
+    0.14
+   ],
+   "mu0": {
+    "FL": 0.5906041520232794,
+    "FR": 0.6687918488808247,
+    "RL": 0.5377758505596473,
+    "RR": 0.46749116918957145
+   },
+   "shifts": 76,
+   "mu_shift_draws": 76
+  },
+  "tail": []
+ },
+ {
+  "model": "/home/team8914/interiit/xterra_high_speed_challenge/logs/pipeline/S4V/gates/2000/export/final.pt",
+  "scen": "stopgo",
+  "seed": 221,
+  "fell": null,
+  "dur": 59.985,
+  "dist": 137.01324818161748,
+  "v_mean": 2.3223788663198706,
+  "trips": 0,
+  "rec_med": NaN,
+  "rec_unrecovered": 0,
+  "trip_speeds": [],
+  "h_dips6cm": 5,
+  "h_min": 0.3298838776681795,
+  "h_med": 0.43741770042599615,
+  "dr": {
+   "spec": {
+    "payload_kg": 10.0,
+    "corner_xy": 0.07,
+    "payload_dz": 0.14,
+    "mu_lo": 0.25,
+    "mu_hi": 1.25
+   },
+   "salt": 8914,
+   "corner": [
+    1,
+    -1
+   ],
+   "payload": [
+    10.0,
+    0.07,
+    -0.07,
+    0.14
+   ],
+   "mu0": {
+    "FL": 0.36000986692946124,
+    "FR": 0.3146487948786131,
+    "RL": 0.7697001086796895,
+    "RR": 0.6182972642466583
+   },
+   "shifts": 76,
+   "mu_shift_draws": 76
+  },
+  "tail": []
+ },
+ {
+  "model": "/home/team8914/interiit/xterra_high_speed_challenge/logs/pipeline/S4V/gates/2000/export/final.pt",
+  "scen": "stopgo",
+  "seed": 222,
+  "fell": null,
+  "dur": 59.985,
+  "dist": 114.83019929602979,
+  "v_mean": 1.9483913746384194,
+  "trips": 1,
+  "rec_med": 16.569,
+  "rec_unrecovered": 0,
+  "trip_speeds": [
+   3.11
+  ],
+  "h_dips6cm": 4,
+  "h_min": 0.24274618861707356,
+  "h_med": 0.4399634170799899,
+  "dr": {
+   "spec": {
+    "payload_kg": 10.0,
+    "corner_xy": 0.07,
+    "payload_dz": 0.14,
+    "mu_lo": 0.25,
+    "mu_hi": 1.25
+   },
+   "salt": 8914,
+   "corner": [
+    -1,
+    1
+   ],
+   "payload": [
+    10.0,
+    -0.07,
+    0.07,
+    0.14
+   ],
+   "mu0": {
+    "FL": 0.6869197606162368,
+    "FR": 0.8251406472964249,
+    "RL": 0.9427992655484494,
+    "RR": 0.8788932736552709
+   },
+   "shifts": 72,
+   "mu_shift_draws": 72
+  },
+  "tail": []
+ },
+ {
+  "model": "/home/team8914/interiit/xterra_high_speed_challenge/logs/pipeline/S4V/gates/2000/export/final.pt",
+  "scen": "stopgo",
+  "seed": 223,
+  "fell": null,
+  "dur": 59.985,
+  "dist": 135.96676083736816,
+  "v_mean": 2.305477168755449,
+  "trips": 0,
+  "rec_med": NaN,
+  "rec_unrecovered": 0,
+  "trip_speeds": [],
+  "h_dips6cm": 3,
+  "h_min": 0.37735788858825664,
+  "h_med": 0.44765896515801124,
+  "dr": {
+   "spec": {
+    "payload_kg": 10.0,
+    "corner_xy": 0.07,
+    "payload_dz": 0.14,
+    "mu_lo": 0.25,
+    "mu_hi": 1.25
+   },
+   "salt": 8914,
+   "corner": [
+    -1,
+    -1
+   ],
+   "payload": [
+    10.0,
+    -0.07,
+    -0.07,
+    0.14
+   ],
+   "mu0": {
+    "FL": 0.9101206979170762,
+    "FR": 0.5807484948117358,
+    "RL": 0.9911418170435008,
+    "RR": 0.8578554507772266
+   },
+   "shifts": 68,
+   "mu_shift_draws": 68
+  },
+  "tail": []
+ },
+ {
+  "model": "/home/team8914/interiit/xterra_high_speed_challenge/logs/pipeline/S4V/gates/2000/export/final.pt",
+  "scen": "steer4",
+  "seed": 200,
+  "fell": null,
+  "dur": 59.985,
+  "dist": 233.6231119123124,
+  "v_mean": 4.024525639497263,
+  "trips": 2,
+  "rec_med": 1.6199999999999974,
+  "rec_unrecovered": 0,
+  "trip_speeds": [
+   4.18,
+   4.2
+  ],
+  "h_dips6cm": 4,
+  "h_min": 0.2875238697200783,
+  "h_med": 0.4287674906184355,
+  "dr": {
+   "spec": {
+    "payload_kg": 10.0,
+    "corner_xy": 0.07,
+    "payload_dz": 0.14,
+    "mu_lo": 0.25,
+    "mu_hi": 1.25
+   },
+   "salt": 8914,
+   "corner": [
+    1,
+    1
+   ],
+   "payload": [
+    10.0,
+    0.07,
+    0.07,
+    0.14
+   ],
+   "mu0": {
+    "FL": 0.4069646504242972,
+    "FR": 1.1066147454286628,
+    "RL": 0.7705818140569574,
+    "RR": 1.1603989124668748
+   },
+   "shifts": 72,
+   "mu_shift_draws": 72
+  },
+  "tail": []
+ },
+ {
+  "model": "/home/team8914/interiit/xterra_high_speed_challenge/logs/pipeline/S4V/gates/2000/export/final.pt",
+  "scen": "steer4",
+  "seed": 201,
+  "fell": null,
+  "dur": 59.985,
+  "dist": 239.2670956982425,
+  "v_mean": 4.122157509853126,
+  "trips": 3,
+  "rec_med": 0.7609999999999957,
+  "rec_unrecovered": 0,
+  "trip_speeds": [
+   4.43,
+   4.36,
+   4.38
+  ],
+  "h_dips6cm": 6,
+  "h_min": 0.30550580942542804,
+  "h_med": 0.4360852344418134,
+  "dr": {
+   "spec": {
+    "payload_kg": 10.0,
+    "corner_xy": 0.07,
+    "payload_dz": 0.14,
+    "mu_lo": 0.25,
+    "mu_hi": 1.25
+   },
+   "salt": 8914,
+   "corner": [
+    1,
+    -1
+   ],
+   "payload": [
+    10.0,
+    0.07,
+    -0.07,
+    0.14
+   ],
+   "mu0": {
+    "FL": 0.3677806848570103,
+    "FR": 1.0001894387001293,
+    "RL": 0.7707389049124106,
+    "RR": 0.5818203236652508
+   },
+   "shifts": 72,
+   "mu_shift_draws": 72
+  },
+  "tail": []
+ },
+ {
+  "model": "/home/team8914/interiit/xterra_high_speed_challenge/logs/pipeline/S4V/gates/2000/export/final.pt",
+  "scen": "steer4",
+  "seed": 202,
+  "fell": null,
+  "dur": 59.985,
+  "dist": 224.92994622971668,
+  "v_mean": 3.879070574750843,
+  "trips": 1,
+  "rec_med": 0.5949999999999989,
+  "rec_unrecovered": 0,
+  "trip_speeds": [
+   3.81
+  ],
+  "h_dips6cm": 4,
+  "h_min": 0.3023989777814014,
+  "h_med": 0.41728330792049,
+  "dr": {
+   "spec": {
+    "payload_kg": 10.0,
+    "corner_xy": 0.07,
+    "payload_dz": 0.14,
+    "mu_lo": 0.25,
+    "mu_hi": 1.25
+   },
+   "salt": 8914,
+   "corner": [
+    -1,
+    1
+   ],
+   "payload": [
+    10.0,
+    -0.07,
+    0.07,
+    0.14
+   ],
+   "mu0": {
+    "FL": 0.9752340330480643,
+    "FR": 0.7541261150182533,
+    "RL": 0.4547895589676709,
+    "RR": 1.1936727855506444
+   },
+   "shifts": 72,
+   "mu_shift_draws": 72
+  },
+  "tail": []
+ },
+ {
+  "model": "/home/team8914/interiit/xterra_high_speed_challenge/logs/pipeline/S4V/gates/2000/export/final.pt",
+  "scen": "steer4",
+  "seed": 203,
+  "fell": null,
+  "dur": 59.985,
+  "dist": 232.4181432895447,
+  "v_mean": 4.003479507301585,
+  "trips": 1,
+  "rec_med": 0.8000000000000007,
+  "rec_unrecovered": 0,
+  "trip_speeds": [
+   4.09
+  ],
+  "h_dips6cm": 3,
+  "h_min": 0.36203528830327697,
+  "h_med": 0.4377468869180987,
+  "dr": {
+   "spec": {
+    "payload_kg": 10.0,
+    "corner_xy": 0.07,
+    "payload_dz": 0.14,
+    "mu_lo": 0.25,
+    "mu_hi": 1.25
+   },
+   "salt": 8914,
+   "corner": [
+    -1,
+    -1
+   ],
+   "payload": [
+    10.0,
+    -0.07,
+    -0.07,
+    0.14
+   ],
+   "mu0": {
+    "FL": 0.6025547460175859,
+    "FR": 0.4619146278310339,
+    "RL": 0.7965483896338589,
+    "RR": 0.28780444229672186
+   },
+   "shifts": 68,
+   "mu_shift_draws": 68
+  },
+  "tail": []
+ },
+ {
+  "model": "/home/team8914/interiit/xterra_high_speed_challenge/logs/pipeline/S4V/gates/2000/export/final.pt",
+  "scen": "steer4",
+  "seed": 204,
+  "fell": null,
+  "dur": 59.985,
+  "dist": 232.27377087834145,
+  "v_mean": 3.9986870920247477,
+  "trips": 2,
+  "rec_med": 0.7999999999999972,
+  "rec_unrecovered": 0,
+  "trip_speeds": [
+   4.14,
+   4.2
+  ],
+  "h_dips6cm": 5,
+  "h_min": 0.3105931502361151,
+  "h_med": 0.42307579409569035,
+  "dr": {
+   "spec": {
+    "payload_kg": 10.0,
+    "corner_xy": 0.07,
+    "payload_dz": 0.14,
+    "mu_lo": 0.25,
+    "mu_hi": 1.25
+   },
+   "salt": 8914,
+   "corner": [
+    1,
+    1
+   ],
+   "payload": [
+    10.0,
+    0.07,
+    0.07,
+    0.14
+   ],
+   "mu0": {
+    "FL": 0.7245218788912944,
+    "FR": 0.2559260822267714,
+    "RL": 0.2800105743259679,
+    "RR": 1.0709300240581716
+   },
+   "shifts": 72,
+   "mu_shift_draws": 72
+  },
+  "tail": []
+ },
+ {
+  "model": "/home/team8914/interiit/xterra_high_speed_challenge/logs/pipeline/S4V/gates/2000/export/final.pt",
+  "scen": "steer4",
+  "seed": 205,
+  "fell": null,
+  "dur": 59.985,
+  "dist": 237.98611684767383,
+  "v_mean": 4.108917037890905,
+  "trips": 0,
+  "rec_med": NaN,
+  "rec_unrecovered": 0,
+  "trip_speeds": [],
+  "h_dips6cm": 8,
+  "h_min": 0.3196990607734891,
+  "h_med": 0.43508981269697267,
+  "dr": {
+   "spec": {
+    "payload_kg": 10.0,
+    "corner_xy": 0.07,
+    "payload_dz": 0.14,
+    "mu_lo": 0.25,
+    "mu_hi": 1.25
+   },
+   "salt": 8914,
+   "corner": [
+    1,
+    -1
+   ],
+   "payload": [
+    10.0,
+    0.07,
+    -0.07,
+    0.14
+   ],
+   "mu0": {
+    "FL": 0.4193102524138028,
+    "FR": 0.48114238860914105,
+    "RL": 1.2067938458235823,
+    "RR": 0.7583188655706243
+   },
+   "shifts": 72,
+   "mu_shift_draws": 72
+  },
+  "tail": []
+ },
+ {
+  "model": "/home/team8914/interiit/xterra_high_speed_challenge/logs/pipeline/S4V/gates/2000/export/final.pt",
+  "scen": "steer4",
+  "seed": 206,
+  "fell": null,
+  "dur": 59.985,
+  "dist": 237.96653401640006,
+  "v_mean": 4.102857837278669,
+  "trips": 0,
+  "rec_med": NaN,
+  "rec_unrecovered": 0,
+  "trip_speeds": [],
+  "h_dips6cm": 7,
+  "h_min": 0.3379909434619171,
+  "h_med": 0.43662646914495973,
+  "dr": {
+   "spec": {
+    "payload_kg": 10.0,
+    "corner_xy": 0.07,
+    "payload_dz": 0.14,
+    "mu_lo": 0.25,
+    "mu_hi": 1.25
+   },
+   "salt": 8914,
+   "corner": [
+    -1,
+    1
+   ],
+   "payload": [
+    10.0,
+    -0.07,
+    0.07,
+    0.14
+   ],
+   "mu0": {
+    "FL": 0.9136195430285129,
+    "FR": 0.6327539645650276,
+    "RL": 0.6507198193446674,
+    "RR": 0.6206327571301826
+   },
+   "shifts": 76,
+   "mu_shift_draws": 76
+  },
+  "tail": []
+ },
+ {
+  "model": "/home/team8914/interiit/xterra_high_speed_challenge/logs/pipeline/S4V/gates/2000/export/final.pt",
+  "scen": "steer4",
+  "seed": 207,
+  "fell": null,
+  "dur": 59.985,
+  "dist": 226.66697546187956,
+  "v_mean": 3.8965389524377407,
+  "trips": 0,
+  "rec_med": NaN,
+  "rec_unrecovered": 0,
+  "trip_speeds": [],
+  "h_dips6cm": 6,
+  "h_min": 0.295986031868267,
+  "h_med": 0.4135375623321527,
+  "dr": {
+   "spec": {
+    "payload_kg": 10.0,
+    "corner_xy": 0.07,
+    "payload_dz": 0.14,
+    "mu_lo": 0.25,
+    "mu_hi": 1.25
+   },
+   "salt": 8914,
+   "corner": [
+    -1,
+    -1
+   ],
+   "payload": [
+    10.0,
+    -0.07,
+    -0.07,
+    0.14
+   ],
+   "mu0": {
+    "FL": 0.6020075237519803,
+    "FR": 0.5829469381799235,
+    "RL": 0.30509233378374867,
+    "RR": 0.41280298060884446
+   },
+   "shifts": 68,
+   "mu_shift_draws": 68
+  },
+  "tail": []
+ },
+ {
+  "model": "/home/team8914/interiit/xterra_high_speed_challenge/logs/pipeline/S4V/gates/2000/export/final.pt",
+  "scen": "steer4",
+  "seed": 208,
+  "fell": null,
+  "dur": 59.985,
+  "dist": 238.07863277675716,
+  "v_mean": 4.095716795027282,
+  "trips": 1,
+  "rec_med": 1.3530000000000015,
+  "rec_unrecovered": 0,
+  "trip_speeds": [
+   4.39
+  ],
+  "h_dips6cm": 1,
+  "h_min": 0.37273517383773686,
+  "h_med": 0.4351976501566826,
+  "dr": {
+   "spec": {
+    "payload_kg": 10.0,
+    "corner_xy": 0.07,
+    "payload_dz": 0.14,
+    "mu_lo": 0.25,
+    "mu_hi": 1.25
+   },
+   "salt": 8914,
+   "corner": [
+    1,
+    1
+   ],
+   "payload": [
+    10.0,
+    0.07,
+    0.07,
+    0.14
+   ],
+   "mu0": {
+    "FL": 0.37107073502283294,
+    "FR": 0.847101386020341,
+    "RL": 0.36725026879439504,
+    "RR": 0.6835943498526474
+   },
+   "shifts": 72,
+   "mu_shift_draws": 72
+  },
+  "tail": []
+ },
+ {
+  "model": "/home/team8914/interiit/xterra_high_speed_challenge/logs/pipeline/S4V/gates/2000/export/final.pt",
+  "scen": "steer4",
+  "seed": 209,
+  "fell": null,
+  "dur": 59.985,
+  "dist": 224.49339545904965,
+  "v_mean": 3.862151352467273,
+  "trips": 2,
+  "rec_med": 0.9199999999999999,
+  "rec_unrecovered": 0,
+  "trip_speeds": [
+   3.62,
+   3.9
+  ],
+  "h_dips6cm": 8,
+  "h_min": 0.3021583730261502,
+  "h_med": 0.41799659079689067,
+  "dr": {
+   "spec": {
+    "payload_kg": 10.0,
+    "corner_xy": 0.07,
+    "payload_dz": 0.14,
+    "mu_lo": 0.25,
+    "mu_hi": 1.25
+   },
+   "salt": 8914,
+   "corner": [
+    1,
+    -1
+   ],
+   "payload": [
+    10.0,
+    0.07,
+    -0.07,
+    0.14
+   ],
+   "mu0": {
+    "FL": 0.2742622496358519,
+    "FR": 1.1420009300780114,
+    "RL": 1.2484067070870328,
+    "RR": 0.8518569608982743
+   },
+   "shifts": 68,
+   "mu_shift_draws": 68
+  },
+  "tail": []
+ },
+ {
+  "model": "/home/team8914/interiit/xterra_high_speed_challenge/logs/pipeline/S4V/gates/2000/export/final.pt",
+  "scen": "steer4",
+  "seed": 210,
+  "fell": null,
+  "dur": 59.985,
+  "dist": 226.24640355625863,
+  "v_mean": 3.899332979810185,
+  "trips": 1,
+  "rec_med": 0.7800000000000011,
+  "rec_unrecovered": 0,
+  "trip_speeds": [
+   3.92
+  ],
+  "h_dips6cm": 9,
+  "h_min": 0.3212964348084558,
+  "h_med": 0.43473325525591483,
+  "dr": {
+   "spec": {
+    "payload_kg": 10.0,
+    "corner_xy": 0.07,
+    "payload_dz": 0.14,
+    "mu_lo": 0.25,
+    "mu_hi": 1.25
+   },
+   "salt": 8914,
+   "corner": [
+    -1,
+    1
+   ],
+   "payload": [
+    10.0,
+    -0.07,
+    0.07,
+    0.14
+   ],
+   "mu0": {
+    "FL": 0.48573607019953136,
+    "FR": 1.009203891953352,
+    "RL": 0.5777432143781354,
+    "RR": 0.8747967888630547
+   },
+   "shifts": 72,
+   "mu_shift_draws": 72
+  },
+  "tail": []
+ },
+ {
+  "model": "/home/team8914/interiit/xterra_high_speed_challenge/logs/pipeline/S4V/gates/2000/export/final.pt",
+  "scen": "steer4",
+  "seed": 211,
+  "fell": null,
+  "dur": 59.985,
+  "dist": 228.06107331324208,
+  "v_mean": 3.925739929211433,
+  "trips": 0,
+  "rec_med": NaN,
+  "rec_unrecovered": 0,
+  "trip_speeds": [],
+  "h_dips6cm": 1,
+  "h_min": 0.35079013487790467,
+  "h_med": 0.42552890955684625,
+  "dr": {
+   "spec": {
+    "payload_kg": 10.0,
+    "corner_xy": 0.07,
+    "payload_dz": 0.14,
+    "mu_lo": 0.25,
+    "mu_hi": 1.25
+   },
+   "salt": 8914,
+   "corner": [
+    -1,
+    -1
+   ],
+   "payload": [
+    10.0,
+    -0.07,
+    -0.07,
+    0.14
+   ],
+   "mu0": {
+    "FL": 1.1159238316980078,
+    "FR": 1.205153355198425,
+    "RL": 0.8649882465584479,
+    "RR": 1.1819687185407355
+   },
+   "shifts": 68,
+   "mu_shift_draws": 68
+  },
+  "tail": []
+ },
+ {
+  "model": "/home/team8914/interiit/xterra_high_speed_challenge/logs/pipeline/S4V/gates/2000/export/final.pt",
+  "scen": "steer4",
+  "seed": 212,
+  "fell": null,
+  "dur": 59.985,
+  "dist": 229.00417418624488,
+  "v_mean": 3.944002801772182,
+  "trips": 0,
+  "rec_med": NaN,
+  "rec_unrecovered": 0,
+  "trip_speeds": [],
+  "h_dips6cm": 5,
+  "h_min": 0.3331056275180401,
+  "h_med": 0.41855510619653497,
+  "dr": {
+   "spec": {
+    "payload_kg": 10.0,
+    "corner_xy": 0.07,
+    "payload_dz": 0.14,
+    "mu_lo": 0.25,
+    "mu_hi": 1.25
+   },
+   "salt": 8914,
+   "corner": [
+    1,
+    1
+   ],
+   "payload": [
+    10.0,
+    0.07,
+    0.07,
+    0.14
+   ],
+   "mu0": {
+    "FL": 0.3959398254494986,
+    "FR": 1.1343592693529727,
+    "RL": 0.6604167175832926,
+    "RR": 0.9169735723349042
+   },
+   "shifts": 72,
+   "mu_shift_draws": 72
+  },
+  "tail": []
+ },
+ {
+  "model": "/home/team8914/interiit/xterra_high_speed_challenge/logs/pipeline/S4V/gates/2000/export/final.pt",
+  "scen": "steer4",
+  "seed": 213,
+  "fell": null,
+  "dur": 59.985,
+  "dist": 231.58601328048044,
+  "v_mean": 3.981992047867525,
+  "trips": 0,
+  "rec_med": NaN,
+  "rec_unrecovered": 0,
+  "trip_speeds": [],
+  "h_dips6cm": 6,
+  "h_min": 0.31113727408861985,
+  "h_med": 0.4269967214244666,
+  "dr": {
+   "spec": {
+    "payload_kg": 10.0,
+    "corner_xy": 0.07,
+    "payload_dz": 0.14,
+    "mu_lo": 0.25,
+    "mu_hi": 1.25
+   },
+   "salt": 8914,
+   "corner": [
+    1,
+    -1
+   ],
+   "payload": [
+    10.0,
+    0.07,
+    -0.07,
+    0.14
+   ],
+   "mu0": {
+    "FL": 1.080130503964643,
+    "FR": 1.053455914912791,
+    "RL": 0.8359514490843285,
+    "RR": 1.1153002883489154
+   },
+   "shifts": 76,
+   "mu_shift_draws": 76
+  },
+  "tail": []
+ },
+ {
+  "model": "/home/team8914/interiit/xterra_high_speed_challenge/logs/pipeline/S4V/gates/2000/export/final.pt",
+  "scen": "steer4",
+  "seed": 214,
+  "fell": null,
+  "dur": 59.985,
+  "dist": 220.59676093753185,
+  "v_mean": 3.8032147537295193,
+  "trips": 2,
+  "rec_med": 1.1600000000000037,
+  "rec_unrecovered": 0,
+  "trip_speeds": [
+   4.03,
+   4.01
+  ],
+  "h_dips6cm": 4,
+  "h_min": 0.313855841229888,
+  "h_med": 0.40266916326698676,
+  "dr": {
+   "spec": {
+    "payload_kg": 10.0,
+    "corner_xy": 0.07,
+    "payload_dz": 0.14,
+    "mu_lo": 0.25,
+    "mu_hi": 1.25
+   },
+   "salt": 8914,
+   "corner": [
+    -1,
+    1
+   ],
+   "payload": [
+    10.0,
+    -0.07,
+    0.07,
+    0.14
+   ],
+   "mu0": {
+    "FL": 0.6282078709118808,
+    "FR": 1.0779791045217921,
+    "RL": 0.3603351900969777,
+    "RR": 1.152085624675944
+   },
+   "shifts": 72,
+   "mu_shift_draws": 72
+  },
+  "tail": []
+ },
+ {
+  "model": "/home/team8914/interiit/xterra_high_speed_challenge/logs/pipeline/S4V/gates/2000/export/final.pt",
+  "scen": "steer4",
+  "seed": 215,
+  "fell": null,
+  "dur": 59.985,
+  "dist": 236.56623109651434,
+  "v_mean": 4.068128751438086,
+  "trips": 0,
+  "rec_med": NaN,
+  "rec_unrecovered": 0,
+  "trip_speeds": [],
+  "h_dips6cm": 4,
+  "h_min": 0.2935928868596672,
+  "h_med": 0.4365524618338233,
+  "dr": {
+   "spec": {
+    "payload_kg": 10.0,
+    "corner_xy": 0.07,
+    "payload_dz": 0.14,
+    "mu_lo": 0.25,
+    "mu_hi": 1.25
+   },
+   "salt": 8914,
+   "corner": [
+    -1,
+    -1
+   ],
+   "payload": [
+    10.0,
+    -0.07,
+    -0.07,
+    0.14
+   ],
+   "mu0": {
+    "FL": 0.4541230106744487,
+    "FR": 0.4802576282210038,
+    "RL": 0.8554635060171726,
+    "RR": 0.5073322241885556
+   },
+   "shifts": 72,
+   "mu_shift_draws": 72
+  },
+  "tail": []
+ },
+ {
+  "model": "/home/team8914/interiit/xterra_high_speed_challenge/logs/pipeline/S4V/gates/2000/export/final.pt",
+  "scen": "steer4",
+  "seed": 216,
+  "fell": null,
+  "dur": 59.985,
+  "dist": 239.63275155061584,
+  "v_mean": 4.127092857834095,
+  "trips": 0,
+  "rec_med": NaN,
+  "rec_unrecovered": 0,
+  "trip_speeds": [],
+  "h_dips6cm": 2,
+  "h_min": 0.33604669097207246,
+  "h_med": 0.43572803781942276,
+  "dr": {
+   "spec": {
+    "payload_kg": 10.0,
+    "corner_xy": 0.07,
+    "payload_dz": 0.14,
+    "mu_lo": 0.25,
+    "mu_hi": 1.25
+   },
+   "salt": 8914,
+   "corner": [
+    1,
+    1
+   ],
+   "payload": [
+    10.0,
+    0.07,
+    0.07,
+    0.14
+   ],
+   "mu0": {
+    "FL": 0.4777188951024901,
+    "FR": 0.70371911188438,
+    "RL": 0.822473886061375,
+    "RR": 1.2287969758980943
+   },
+   "shifts": 68,
+   "mu_shift_draws": 68
+  },
+  "tail": []
+ },
+ {
+  "model": "/home/team8914/interiit/xterra_high_speed_challenge/logs/pipeline/S4V/gates/2000/export/final.pt",
+  "scen": "steer4",
+  "seed": 217,
+  "fell": null,
+  "dur": 59.985,
+  "dist": 233.07726202501703,
+  "v_mean": 4.020850892822432,
+  "trips": 1,
+  "rec_med": 1.686,
+  "rec_unrecovered": 0,
+  "trip_speeds": [
+   4.05
+  ],
+  "h_dips6cm": 9,
+  "h_min": 0.24435149453075514,
+  "h_med": 0.4320226121956968,
+  "dr": {
+   "spec": {
+    "payload_kg": 10.0,
+    "corner_xy": 0.07,
+    "payload_dz": 0.14,
+    "mu_lo": 0.25,
+    "mu_hi": 1.25
+   },
+   "salt": 8914,
+   "corner": [
+    1,
+    -1
+   ],
+   "payload": [
+    10.0,
+    0.07,
+    -0.07,
+    0.14
+   ],
+   "mu0": {
+    "FL": 0.5450503231853,
+    "FR": 1.0045091362321596,
+    "RL": 0.5069976581288057,
+    "RR": 0.8642364816252253
+   },
+   "shifts": 76,
+   "mu_shift_draws": 76
+  },
+  "tail": []
+ },
+ {
+  "model": "/home/team8914/interiit/xterra_high_speed_challenge/logs/pipeline/S4V/gates/2000/export/final.pt",
+  "scen": "steer4",
+  "seed": 218,
+  "fell": null,
+  "dur": 59.985,
+  "dist": 239.4897983492913,
+  "v_mean": 4.126828531513391,
+  "trips": 0,
+  "rec_med": NaN,
+  "rec_unrecovered": 0,
+  "trip_speeds": [],
+  "h_dips6cm": 4,
+  "h_min": 0.3672577186024817,
+  "h_med": 0.4382111708707178,
+  "dr": {
+   "spec": {
+    "payload_kg": 10.0,
+    "corner_xy": 0.07,
+    "payload_dz": 0.14,
+    "mu_lo": 0.25,
+    "mu_hi": 1.25
+   },
+   "salt": 8914,
+   "corner": [
+    -1,
+    1
+   ],
+   "payload": [
+    10.0,
+    -0.07,
+    0.07,
+    0.14
+   ],
+   "mu0": {
+    "FL": 0.7752440117732085,
+    "FR": 0.7914801746442123,
+    "RL": 0.7992931102585128,
+    "RR": 0.839201664874231
+   },
+   "shifts": 72,
+   "mu_shift_draws": 72
+  },
+  "tail": []
+ },
+ {
+  "model": "/home/team8914/interiit/xterra_high_speed_challenge/logs/pipeline/S4V/gates/2000/export/final.pt",
+  "scen": "steer4",
+  "seed": 219,
+  "fell": null,
+  "dur": 59.985,
+  "dist": 234.21773856524305,
+  "v_mean": 4.0303181636536936,
+  "trips": 0,
+  "rec_med": NaN,
+  "rec_unrecovered": 0,
+  "trip_speeds": [],
+  "h_dips6cm": 6,
+  "h_min": 0.2939107978422619,
+  "h_med": 0.4287004700565374,
+  "dr": {
+   "spec": {
+    "payload_kg": 10.0,
+    "corner_xy": 0.07,
+    "payload_dz": 0.14,
+    "mu_lo": 0.25,
+    "mu_hi": 1.25
+   },
+   "salt": 8914,
+   "corner": [
+    -1,
+    -1
+   ],
+   "payload": [
+    10.0,
+    -0.07,
+    -0.07,
+    0.14
+   ],
+   "mu0": {
+    "FL": 0.6513303622392279,
+    "FR": 0.8808113193858484,
+    "RL": 0.26987870254555724,
+    "RR": 0.9904054189116825
+   },
+   "shifts": 72,
+   "mu_shift_draws": 72
+  },
+  "tail": []
+ },
+ {
+  "model": "/home/team8914/interiit/xterra_high_speed_challenge/logs/pipeline/S4V/gates/2000/export/final.pt",
+  "scen": "steer4",
+  "seed": 220,
+  "fell": null,
+  "dur": 59.985,
+  "dist": 236.4743950551005,
+  "v_mean": 4.06735032381061,
+  "trips": 0,
+  "rec_med": NaN,
+  "rec_unrecovered": 0,
+  "trip_speeds": [],
+  "h_dips6cm": 9,
+  "h_min": 0.30226201542562925,
+  "h_med": 0.4315240605127351,
+  "dr": {
+   "spec": {
+    "payload_kg": 10.0,
+    "corner_xy": 0.07,
+    "payload_dz": 0.14,
+    "mu_lo": 0.25,
+    "mu_hi": 1.25
+   },
+   "salt": 8914,
+   "corner": [
+    1,
+    1
+   ],
+   "payload": [
+    10.0,
+    0.07,
+    0.07,
+    0.14
+   ],
+   "mu0": {
+    "FL": 0.5906041520232794,
+    "FR": 0.6687918488808247,
+    "RL": 0.5377758505596473,
+    "RR": 0.46749116918957145
+   },
+   "shifts": 76,
+   "mu_shift_draws": 76
+  },
+  "tail": []
+ },
+ {
+  "model": "/home/team8914/interiit/xterra_high_speed_challenge/logs/pipeline/S4V/gates/2000/export/final.pt",
+  "scen": "steer4",
+  "seed": 221,
+  "fell": 52.44450000006839,
+  "dur": 52.445,
+  "dist": 202.64180055469672,
+  "v_mean": 4.003865519973448,
+  "trips": 1,
+  "rec_med": NaN,
+  "rec_unrecovered": 1,
+  "trip_speeds": [
+   4.19
+  ],
+  "h_dips6cm": 8,
+  "h_min": 0.2861888527608043,
+  "h_med": 0.4160671159024935,
+  "dr": {
+   "spec": {
+    "payload_kg": 10.0,
+    "corner_xy": 0.07,
+    "payload_dz": 0.14,
+    "mu_lo": 0.25,
+    "mu_hi": 1.25
+   },
+   "salt": 8914,
+   "corner": [
+    1,
+    -1
+   ],
+   "payload": [
+    10.0,
+    0.07,
+    -0.07,
+    0.14
+   ],
+   "mu0": {
+    "FL": 0.36000986692946124,
+    "FR": 0.3146487948786131,
+    "RL": 0.7697001086796895,
+    "RR": 0.6182972642466583
+   },
+   "shifts": 64,
+   "mu_shift_draws": 64
+  },
+  "tail": [
+   [
+    50.465,
+    188.8898885587185,
+    48.99108945961436,
+    0.393032019954955,
+    4.335658362132699,
+    0.019525126088528286,
+    0.06902150791186192,
+    0.0071114519828015315,
+    -0.20133790674654067,
+    -0.06560411123427039,
+    0.14942547144567603,
+    NaN
+   ],
+   [
+    50.485,
+    188.97639690526688,
+    48.99221699248848,
+    0.3939605917300395,
+    4.315153923278749,
+    0.021999903945957733,
+    0.06610299583942186,
+    0.0030677752525327248,
+    -0.08377286842274685,
+    -0.2754636595928763,
+    0.10348883417060159,
+    NaN
+   ],
+   [
+    50.505,
+    189.0626532177332,
+    48.99316201968022,
+    0.39524171325413604,
+    4.307070548653838,
+    0.020976636502323395,
+    0.06502084817439177,
+    -0.0040057098880307675,
+    -0.014795002039553407,
+    -0.3680019029152751,
+    -0.09935024642663336,
+    NaN
+   ],
+   [
+    50.525,
+    189.14861704762615,
+    48.993697542428215,
+    0.39817868433527254,
+    4.292153829752246,
+    0.01799668455340805,
+    0.06579485876366062,
+    -0.009369351760612573,
+    0.08434180123750454,
+    -0.1874254738573006,
+    -0.16986833559512643,
+    NaN
+   ],
+   [
+    50.545,
+    189.23455155494528,
+    48.994001471739544,
+    0.40284003077463637,
+    4.301147049978085,
+    0.013391331890260112,
+    0.06714203817606822,
+    -0.013019071365458313,
+    0.0703697088312557,
+    -0.1940463256275161,
+    -0.21998404621145687,
+    NaN
+   ],
+   [
+    50.565,
+    189.3207889903246,
+    48.994382374051156,
+    0.408513855094122,
+    4.324398190010537,
+    0.009167758997425323,
+    0.06823725039289566,
+    -0.016665591669822868,
+    -0.0035644834095665484,
+    -0.230359069223862,
+    -0.1564845512637075,
+    NaN
+   ],
+   [
+    50.585,
+    189.40755732270262,
+    48.99453027002169,
+    0.413628598220946,
+    4.354980020888172,
+    0.006962940194969646,
+    0.06647805290766748,
+    -0.021361448628409774,
+    -0.2011906693460365,
+    -0.31809444961870187,
+    -0.07251130533743105,
+    NaN
+   ],
+   [
+    50.605,
+    189.4947749115493,
+    48.99452007761741,
+    0.41622301761716185,
+    4.36497118182956,
+    0.0008053516606031822,
+    0.05802705623966838,
+    -0.0261092169710765,
+    -0.561412547378435,
+    -0.22050180007400522,
+    -0.3570131268630597,
+    NaN
+   ],
+   [
+    50.625,
+    189.5820559554131,
+    48.99463958180967,
+    0.41618994509902263,
+    4.348981726249094,
+    -0.0033369650761017507,
+    0.04784821718974368,
+    -0.03172510495097873,
+    -0.25906298674813577,
+    -0.4177455701403369,
+    -0.01684495280192104,
+    NaN
+   ],
+   [
+    50.645,
+    189.66873151507627,
+    48.99492750781887,
+    0.4160671159024935,
+    4.318720424202028,
+    -0.0035348263797993005,
+    0.04486228445912867,
+    -0.03856983196625751,
+    -0.04597074228520157,
+    -0.25056568868612555,
+    0.015912947932403724,
+    NaN
+   ],
+   [
+    50.665,
+    189.7549348789101,
+    48.99551193628681,
+    0.4168608691090654,
+    4.305238878970219,
+    -0.004089112051367699,
+    0.04460710075448873,
+    -0.0406495912386369,
+    0.021304236371746877,
+    0.002991457784855649,
+    -0.05907148599772698,
+    NaN
+   ],
+   [
+    50.685,
+    189.84108702542122,
+    48.99617129382927,
+    0.4184578575011736,
+    4.310036998444874,
+    -0.005177008050048694,
+    0.04629804246174659,
+    -0.03959013290829431,
+    0.132566733163402,
+    0.08836682992702999,
+    -0.05771476110252231,
+    NaN
+   ],
+   [
+    50.705,
+    189.9273628525557,
+    48.99665471329844,
+    0.4206928124569175,
+    4.32009347433906,
+    -0.006400381868643505,
+    0.048956942611679835,
+    -0.03623343210932885,
+    0.12254545168371085,
+    0.21021554162781633,
+    -0.062015212278862766,
+    NaN
+   ],
+   [
+    50.725,
+    190.01397863118305,
+    48.99690247578151,
+    0.42293468676688883,
+    4.3448671069021705,
+    -0.007361547482373584,
+    0.05089380487569032,
+    -0.03160215576696488,
+    0.040901997779046705,
+    0.19680666049646797,
+    -0.044941140440902215,
+    NaN
+   ],
+   [
+    50.745,
+    190.10126357707017,
+    48.99687662581154,
+    0.4237087283865205,
+    4.380833001431026,
+    -0.008774942776238281,
+    0.04910898995320338,
+    -0.028511890718213202,
+    -0.22389492022145668,
+    0.09225781009418316,
+    -0.11246538542603471,
+    NaN
+   ],
+   [
+    50.765,
+    190.1885998294733,
+    48.99656803399061,
+    0.42247579820788816,
+    4.346258491667639,
+    -0.0064632324464863385,
+    0.045130849616864484,
+    -0.02636368827042101,
+    -0.11552464056734728,
+    0.10889274886135483,
+    0.2756564678015816,
+    NaN
+   ],
+   [
+    50.785,
+    190.275345618098,
+    48.99646117384869,
+    0.42063895138601515,
+    4.325085357780604,
+    -0.003562345505189302,
+    0.04319107603466669,
+    -0.025637613901711428,
+    -0.02775661274318294,
+    0.016095739315200787,
+    0.08966409072123044,
+    NaN
+   ],
+   [
+    50.805,
+    190.3616147978686,
+    48.99628681992097,
+    0.4191363555007113,
+    4.305574486395403,
+    -0.0016095497753139227,
+    0.0445743014976242,
+    -0.026550190178767603,
+    0.10576138682519359,
+    -0.06346812518910336,
+    0.05337433305420038,
+    NaN
+   ],
+   [
+    50.825,
+    190.44756895718083,
+    48.99582346029418,
+    0.4183332847548224,
+    4.288821221306286,
+    -0.0019344185787684158,
+    0.04619434736801736,
+    -0.02741250011782647,
+    0.08452044330205276,
+    -0.04220829074279577,
+    -0.02355504203067844,
+    NaN
+   ],
+   [
+    50.845,
+    190.53313496407344,
+    48.995288690619454,
+    0.4183262772603886,
+    4.269689569359224,
+    -0.0012533919314932748,
+    0.048316292188719016,
+    -0.028695149985639868,
+    0.12563346714020968,
+    -0.0677441276206548,
+    0.0875870662548161,
+    NaN
+   ],
+   [
+    50.865,
+    190.61847878394497,
+    48.9948162288283,
+    0.41889989713614767,
+    4.2642490778415985,
+    -0.0011140569808176502,
+    0.050006972465523075,
+    -0.028753456474447974,
+    0.047368233132258034,
+    0.15792290283376986,
+    -0.10295559495020787,
+    NaN
+   ],
+   [
+    50.885,
+    190.7037207921126,
+    48.99484140122362,
+    0.41977708618825194,
+    4.261902222959399,
+    -0.0014056597267258777,
+    0.05137869977476419,
+    -0.0270223405483237,
+    0.016407683409553096,
+    0.023370804446590378,
+    -0.014160740336267701,
+    NaN
+   ],
+   [
+    50.905,
+    190.7888954178399,
+    48.99532906975041,
+    0.4196273404800294,
+    4.253080096269693,
+    -0.0043082324290439735,
+    0.0480881868788702,
+    -0.026025601644906846,
+    -0.3395379060676401,
+    0.08236069493376352,
+    -0.2195845587526811,
+    NaN
+   ],
+   [
+    50.925,
+    190.87353432714144,
+    48.995864396461876,
+    0.41865943185690585,
+    4.212963852119339,
+    -0.006544039826034519,
+    0.046048470378066114,
+    -0.02785151658937661,
+    -0.09819445643128097,
+    -0.10365572393054064,
+    -0.06894873197834166,
+    NaN
+   ],
+   [
+    50.945,
+    190.95745836145522,
+    48.996061665527776,
+    0.41727875660502467,
+    4.182900031492212,
+    -0.007943960884149111,
+    0.043015766822019394,
+    -0.02931671803364936,
+    -0.17294007041539053,
+    -0.03571873931450664,
+    -0.058180594395983776,
+    NaN
+   ],
+   [
+    50.965,
+    191.04098645650245,
+    48.99617801818162,
+    0.4160982079661855,
+    4.169475083273785,
+    -0.008300797893258015,
+    0.040388090352362134,
+    -0.028998936413130463,
+    -0.06641266212496583,
+    0.05709099381867545,
+    0.012413073186775633,
+    NaN
+   ],
+   [
+    50.985,
+    191.12430008382097,
+    48.996440109112896,
+    0.4155771481409822,
+    4.163531012519967,
+    -0.007604036311969416,
+    0.040124374942159244,
+    -0.02688174371301812,
+    0.031000913963379086,
+    0.13502708788565299,
+    0.02344311485678576,
+    NaN
+   ],
+   [
+    51.005,
+    191.20764250243906,
+    48.996674487847315,
+    0.41579953242758566,
+    4.171537390419341,
+    -0.008449245177072563,
+    0.04077261215915329,
+    -0.024008088226249506,
+    0.029171887154925774,
+    0.1463591714070625,
+    -0.093115408330386,
+    NaN
+   ],
+   [
+    51.025,
+    191.29119175026935,
+    48.996695984354474,
+    0.4163270026273093,
+    4.18456391523524,
+    -0.011020104644884291,
+    0.041024030503941225,
+    -0.020316719983889852,
+    -0.020813591850603073,
+    0.17370200091357277,
+    -0.13851534443397837,
+    NaN
+   ],
+   [
+    51.045,
+    191.37503597879035,
+    48.996540551181845,
+    0.4162562215210922,
+    4.184186852045321,
+    -0.012513155774816877,
+    0.03953062334324292,
+    -0.018457459718185312,
+    -0.038774502245842474,
+    0.10094970137818776,
+    0.11732585719045466,
+    NaN
+   ],
+   [
+    51.065,
+    191.45852230292198,
+    48.996265125970034,
+    0.4160496856225132,
+    4.162461833923785,
+    -0.008787135397295259,
+    0.03918344441780198,
+    -0.015349151625832157,
+    -0.025067659774058153,
+    0.14510918391763877,
+    0.21575048904685512,
+    NaN
+   ],
+   [
+    51.085,
+    191.54146885867956,
+    48.99602370797159,
+    0.415218940489562,
+    4.131021135326523,
+    -0.004865932398392907,
+    0.037362651289302995,
+    -0.014803612222007427,
+    -0.09820283881682466,
+    -0.0499070179505851,
+    0.21168987535683792,
+    NaN
+   ],
+   [
+    51.105,
+    191.62385198438898,
+    48.995900816302985,
+    0.4142424118391799,
+    4.109626192625345,
+    -0.0006899990267754735,
+    0.036007119991360054,
+    -0.01705569573346765,
+    -0.07174653430234536,
+    -0.14248731806871284,
+    0.16999525040583857,
+    NaN
+   ],
+   [
+    51.125,
+    191.7059653947943,
+    48.99554497539574,
+    0.413571411298601,
+    4.100812232734042,
+    0.0004076304969972523,
+    0.03361724708336826,
+    -0.020161701207847445,
+    -0.12173297646197631,
+    -0.15493188499618069,
+    -0.01565646618807493,
+    NaN
+   ],
+   [
+    51.145,
+    191.78786442136283,
+    48.99497587129288,
+    0.4135655692492859,
+    4.089385863727113,
+    -0.0005532749056775683,
+    0.03243096990656781,
+    -0.023264149866511263,
+    -0.0019044618045991864,
+    -0.1602132365549666,
+    -0.032559450971205287,
+    NaN
+   ],
+   [
+    51.165,
+    191.86959487512343,
+    48.994268877685016,
+    0.414222413955947,
+    4.086749234870182,
+    -0.0006940306774307582,
+    0.032677801108007484,
+    -0.026795366870199844,
+    0.017445515647692224,
+    -0.197274794415737,
+    0.024738588535722927,
+    NaN
+   ],
+   [
+    51.185,
+    191.9512989797151,
+    48.9935243826471,
+    0.4154866888169289,
+    4.0886525097349145,
+    -0.002860022879684493,
+    0.03204408426458495,
+    -0.02517864660581614,
+    -0.019142457607185644,
+    0.1296032163837332,
+    -0.09386183043145369,
+    NaN
+   ],
+   [
+    51.205,
+    192.03320125919205,
+    48.9930770130741,
+    0.4161802717309233,
+    4.1003747038045475,
+    -0.005152901806088289,
+    0.030845500572672702,
+    -0.02288954490781871,
+    -0.1130613089489711,
+    0.09338247891838874,
+    -0.09865775654588876,
+    NaN
+   ],
+   [
+    51.225,
+    192.11515169970286,
+    48.992774181273795,
+    0.41549513483500683,
+    4.090980683969629,
+    -0.0065577339898734285,
+    0.029022909353887974,
+    -0.02217160360996524,
+    -0.05182694892758264,
+    -0.039285217848371926,
+    -0.033421740097719706,
+    NaN
+   ],
+   [
+    51.245,
+    192.1967211405463,
+    48.992406768060114,
+    0.4140934871200648,
+    4.069894002303108,
+    -0.006693530923493142,
+    0.02773898127415275,
+    -0.023472087121258256,
+    -0.06494379809844754,
+    -0.06454222857888034,
+    -0.008820273212694909,
+    NaN
+   ],
+   [
+    51.265,
+    192.27806874093898,
+    48.992109923568385,
+    0.41294664440907924,
+    4.065550063760659,
+    -0.007912089604638755,
+    0.027057868902354617,
+    -0.024177815077180212,
+    0.01854343338580432,
+    0.005177304422071821,
+    -0.09011376610424614,
+    NaN
+   ],
+   [
+    51.285,
+    192.35941398114088,
+    48.992110601368424,
+    0.41273877715056145,
+    4.068882841429707,
+    -0.008786299371144522,
+    0.029791330969614466,
+    -0.02369014703506052,
+    0.22829794819187788,
+    0.040997793739738164,
+    -0.017870197314416997,
+    NaN
+   ],
+   [
+    51.305,
+    192.4408843365364,
+    48.99237479015651,
+    0.41371244372957283,
+    4.08002134231671,
+    -0.009075620328625283,
+    0.03545312917604454,
+    -0.022470917947183616,
+    0.3221309353834933,
+    0.0717698052079838,
+    -0.012098463089131067,
+    NaN
+   ],
+   [
+    51.325,
+    192.52271180860498,
+    48.9927635428616,
+    0.4156156604165906,
+    4.10279562382408,
+    -0.00981161175800251,
+    0.041669674173250994,
+    -0.020177911360071504,
+    0.273725936039942,
+    0.1333945444672752,
+    -0.0402062866311651,
+    NaN
+   ],
+   [
+    51.345,
+    192.6050197885863,
+    48.99307666308989,
+    0.41759401243102573,
+    4.128887204331659,
+    -0.009975410040727,
+    0.04577424843526866,
+    -0.01758523480302105,
+    0.09976517103344384,
+    0.12014183675079931,
+    -0.018284273960377864,
+    NaN
+   ],
+   [
+    51.365,
+    192.68794299187928,
+    48.993147838205985,
+    0.41819474699580506,
+    4.160220199538698,
+    -0.011433391243814584,
+    0.04490921330492379,
+    -0.015909023046046005,
+    -0.1839967627850454,
+    0.02797455312601314,
+    -0.14282247336529094,
+    NaN
+   ],
+   [
+    51.385,
+    192.7704994833551,
+    48.99315815155207,
+    0.4173664349607776,
+    4.109336546990833,
+    -0.00816566189851113,
+    0.04248584455993659,
+    -0.016711114260177025,
+    -0.10753794965475263,
+    -0.07610674905580919,
+    0.24724017961783612,
+    NaN
+   ],
+   [
+    51.405,
+    192.8525217219116,
+    48.99328939198874,
+    0.4159736825266015,
+    4.09026816138809,
+    -0.0044845727808775415,
+    0.0405930031018643,
+    -0.0203862526900995,
+    -0.034363028116074064,
+    -0.21491888468526457,
+    0.18578324751511907,
+    NaN
+   ],
+   [
+    51.425,
+    192.93412843121735,
+    48.99347149620841,
+    0.4151810742926368,
+    4.073251605644075,
+    0.00011026038338777394,
+    0.04188004138310184,
+    -0.02445292683165154,
+    0.11549751174630514,
+    -0.16703891542604743,
+    0.25380381316595096,
+    NaN
+   ],
+   [
+    51.445,
+    193.01561521463614,
+    48.99340687742185,
+    0.415213277751519,
+    4.077195536302911,
+    0.003524808095931568,
+    0.042755351638973434,
+    -0.02782908654306537,
+    -0.02429241421242531,
+    -0.1685968956989578,
+    0.08830383590700222,
+    NaN
+   ],
+   [
+    51.465,
+    193.09720580545414,
+    48.99292361032232,
+    0.41596971456497106,
+    4.0834906488251335,
+    0.003842455935350497,
+    0.041445400157191524,
+    -0.03069354927948253,
+    -0.10186601441625277,
+    -0.12267036813709267,
+    -0.019300425451024207,
+    NaN
+   ],
+   [
+    51.485,
+    193.17895359802577,
+    48.99220962450848,
+    0.41712575904478955,
+    4.0967564734634,
+    0.00407488613275209,
+    0.03909607115023015,
+    -0.03195952737923104,
+    -0.12005666252238448,
+    -0.042660660656764014,
+    0.04347521962602,
+    NaN
+   ],
+   [
+    51.505,
+    193.26116378730325,
+    48.99150603792954,
+    0.4183518638007913,
+    4.123622128862134,
+    0.002887583144211501,
+    0.03577356653097308,
+    -0.030204097094819794,
+    -0.20243881179901901,
+    0.16502062899604908,
+    -0.14984241119954594,
+    NaN
+   ],
+   [
+    51.525,
+    193.34388113127906,
+    48.9913217995585,
+    0.4186766081680466,
+    4.145295659534335,
+    -0.0007709440835125121,
+    0.03140606315932917,
+    -0.028154513153152854,
+    -0.27991014992390517,
+    0.045160717288194444,
+    -0.21638282448297239,
+    NaN
+   ],
+   [
+    51.545,
+    193.42686646542165,
+    48.99147359409173,
+    0.416995777275565,
+    4.146252182888209,
+    -0.005664208767722397,
+    0.02359654527743343,
+    -0.026760272143653237,
+    -0.3978630983466952,
+    0.05239050143865556,
+    -0.22178335342328598,
+    NaN
+   ],
+   [
+    51.565,
+    193.50963535319886,
+    48.991609184009505,
+    0.41478956286726737,
+    4.133762604534972,
+    -0.007546576647710448,
+    0.020972546226236975,
+    -0.028906355084635283,
+    -0.008474456216435021,
+    -0.15794732328404826,
+    -0.01148562587127974,
+    NaN
+   ],
+   [
+    51.585,
+    193.59218139328686,
+    48.99202301461403,
+    0.4131422798018673,
+    4.12457800868708,
+    -0.007846652744309518,
+    0.021748404467884237,
+    -0.03041720075203468,
+    0.11410861676912651,
+    -0.026666184824998863,
+    0.006128841278933183,
+    NaN
+   ],
+   [
+    51.605,
+    193.67470114561297,
+    48.99287177260535,
+    0.41276814848963495,
+    4.127972703942063,
+    -0.008077771521555333,
+    0.026115456194610715,
+    -0.02976877740537806,
+    0.3021214183296293,
+    0.08566809905568791,
+    -0.00847026550825452,
+    NaN
+   ],
+   [
+    51.625,
+    193.75737778001016,
+    48.99400711704063,
+    0.4137066034987799,
+    4.141590867841486,
+    -0.00761390238774101,
+    0.03295907425792025,
+    -0.026720210776962825,
+    0.36607347110861027,
+    0.1851920546842719,
+    0.04527908960569184,
+    NaN
+   ],
+   [
+    51.645,
+    193.84048600021427,
+    48.99515445358322,
+    0.4155429769443835,
+    4.171578936470268,
+    -0.007349281446746251,
+    0.03954517343301088,
+    -0.02227002644188239,
+    0.2734598192745958,
+    0.23146899172489063,
+    -0.029307991098594752,
+    NaN
+   ],
+   [
+    51.665,
+    193.92434863620122,
+    48.996250221160565,
+    0.4173170306273463,
+    4.2113989722708585,
+    -0.009359224055200416,
+    0.04296776578310379,
+    -0.01708067240117988,
+    0.05863067153324364,
+    0.2418662276370488,
+    -0.15017979873896037,
+    NaN
+   ],
+   [
+    51.685,
+    194.00885454362438,
+    48.997126392043135,
+    0.4171396009423571,
+    4.225525620472722,
+    -0.011140963213899232,
+    0.04131449051258415,
+    -0.014216858427924695,
+    -0.1892376262132238,
+    -0.09273666558725661,
+    0.04026258372567093,
+    NaN
+   ],
+   [
+    51.705,
+    194.0926979211771,
+    48.99795489888363,
+    0.41575850847435974,
+    4.178061469481434,
+    -0.004426930422309444,
+    0.03875241021531834,
+    -0.013810072135865478,
+    -0.16798117403296475,
+    -0.030447454105382847,
+    0.35751012400397586,
+    NaN
+   ],
+   [
+    51.725,
+    194.17615146928526,
+    48.99883087404755,
+    0.4139072550833046,
+    4.163891747770264,
+    -7.343883886087282e-05,
+    0.03507012193298639,
+    -0.01585700712436002,
+    -0.13876914545858632,
+    -0.12356241947052987,
+    0.1672023470503574,
+    NaN
+   ],
+   [
+    51.745,
+    194.25929205691162,
+    48.999626708446236,
+    0.4128585648140826,
+    4.154444194333283,
+    0.0032927849839644095,
+    0.034189759705760416,
+    -0.01857595335456388,
+    -0.0128135229189945,
+    -0.13600940016656593,
+    0.1263606043776855,
+    NaN
+   ],
+   [
+    51.765,
+    194.34241325581831,
+    48.99992790601823,
+    0.41284640448676935,
+    4.158226903901178,
+    0.0039013987635721403,
+    0.03287753319272183,
+    -0.021020808918562495,
+    -0.095805436353466,
+    -0.10584795520768372,
+    -0.04148148049319097,
+    NaN
+   ],
+   [
+    51.785,
+    194.42563713882598,
+    49.000008663809346,
+    0.4137142090983452,
+    4.165202588299177,
+    0.0025478343758658464,
+    0.031578320999940866,
+    -0.022472651647830088,
+    -0.047121795313439345,
+    -0.038950896841965614,
+    -0.059127485036743935,
+    NaN
+   ],
+   [
+    51.805,
+    194.50911704994095,
+    48.99981860094474,
+    0.415149528058643,
+    4.187072185962077,
+    0.00182925993109796,
+    0.030439873761182526,
+    -0.02268739379458598,
+    -0.05055929437445088,
+    -0.02329718204097374,
+    -0.012415894808296898,
+    NaN
+   ],
+   [
+    51.825,
+    194.5931169758586,
+    48.999638532262345,
+    0.41639166857294935,
+    4.211454662878292,
+    -9.888494329749671e-06,
+    0.028934598973657293,
+    -0.020374709108625697,
+    -0.10494268838528921,
+    0.18466126106729536,
+    -0.14983911951475165,
+    NaN
+   ],
+   [
+    51.845,
+    194.67744769807067,
+    48.99983186491513,
+    0.4162061514000612,
+    4.220939964301273,
+    -0.0038382157322290845,
+    0.025501887406380035,
+    -0.017492883020099402,
+    -0.2622323261107577,
+    0.10429326724658632,
+    -0.20667868323871968,
+    NaN
+   ],
+   [
+    51.865,
+    194.76173417350924,
+    49.00004090723231,
+    0.41444889263737006,
+    4.204133630136567,
+    -0.006090637437839938,
+    0.022862933828964004,
+    -0.01850158184196422,
+    -0.02531709848194908,
+    -0.13756845419468788,
+    -0.049087692951018294,
+    NaN
+   ],
+   [
+    51.885,
+    194.84563920343572,
+    49.000292198862304,
+    0.41281607299612166,
+    4.1888636162915,
+    -0.007153211709347799,
+    0.022964502409031664,
+    -0.02009018347160686,
+    0.0556527193857499,
+    -0.02771660563094311,
+    -0.045404277620639207,
+    NaN
+   ],
+   [
+    51.905,
+    194.92942453990025,
+    49.00081606855399,
+    0.41217847307879785,
+    4.189410855626805,
+    -0.007000476519531144,
+    0.026200537644362837,
+    -0.02054431168866155,
+    0.2721324409170392,
+    -0.015395281435381386,
+    0.0655832919723907,
+    NaN
+   ],
+   [
+    51.925,
+    195.01324094826086,
+    49.00165732661487,
+    0.41292385842737006,
+    4.194748150079383,
+    -0.00540669164303466,
+    0.03305681887350645,
+    -0.019385219376103387,
+    0.39548321134203146,
+    0.1069741635870067,
+    0.09789439963775179,
+    NaN
+   ],
+   [
+    51.945,
+    195.09733978633142,
+    49.00263764652363,
+    0.41478715581700193,
+    4.218701969587992,
+    -0.003693408866898274,
+    0.04046632761691296,
+    -0.016083076123245103,
+    0.3320522982462472,
+    0.20219303936271818,
+    0.04350493215863571,
+    NaN
+   ],
+   [
+    51.965,
+    195.18144593569173,
+    49.00411551298826,
+    0.4174335502708983,
+    4.18085232080079,
+    -0.00720035222161392,
+    0.045644802072582306,
+    -0.008819970634074666,
+    0.20490542497303016,
+    0.5088034523337323,
+    -0.3919266322989473,
+    NaN
+   ],
+   [
+    51.985,
+    195.26441006643233,
+    49.00547367526367,
+    0.41952501100732004,
+    4.0874026250149065,
+    -0.013225671867438333,
+    0.04986553712097368,
+    0.0020837412433851077,
+    0.1620042156530599,
+    0.7017955630154679,
+    -0.17150117900314008,
+    NaN
+   ],
+   [
+    52.005,
+    195.34510719155767,
+    49.00612055404508,
+    0.4197816623743611,
+    3.981597264800667,
+    -0.014538639129098519,
+    0.05129722990501367,
+    0.018819369530417688,
+    -0.008492184006457203,
+    0.8551200799663926,
+    0.04185527709190186,
+    NaN
+   ],
+   [
+    52.025,
+    195.42420940071028,
+    49.005535571016075,
+    0.41853846110015325,
+    3.941755669076369,
+    -0.013460827936221187,
+    0.045974599244891286,
+    0.028073363871200817,
+    -0.33600543728406235,
+    0.19053017170358036,
+    -0.017435075847812002,
+    NaN
+   ],
+   [
+    52.045,
+    195.50321297517695,
+    49.00388165136702,
+    0.41691348315606724,
+    3.9569452722698184,
+    -0.015961705143244978,
+    0.04415968107133822,
+    0.03196917870761256,
+    0.18158238685819372,
+    0.2850861580990506,
+    -0.2695959903391909,
+    NaN
+   ],
+   [
+    52.065,
+    195.58228015227314,
+    49.001353463210265,
+    0.4152591981111482,
+    3.9348486399692963,
+    -0.02338057902721637,
+    0.05265954372073634,
+    0.04245630119690767,
+    0.7179237797416411,
+    0.6242027300749852,
+    -0.39588741024811924,
+    NaN
+   ],
+   [
+    52.085,
+    195.66101477919077,
+    48.99999585166245,
+    0.41436619148115206,
+    3.934894681641647,
+    -0.0283784003691637,
+    0.06858226045348673,
+    0.0459363408613818,
+    0.813887852858954,
+    -0.18946161289528513,
+    -0.1593355851744466,
+    NaN
+   ],
+   [
+    52.105,
+    195.7394763432202,
+    48.99934955444291,
+    0.41233557518810743,
+    3.912854981125624,
+    -0.03169374874452447,
+    0.08275730768944231,
+    0.04063969349972861,
+    0.5062455485170426,
+    -0.337735906834125,
+    -0.16847078909251081,
+    NaN
+   ],
+   [
+    52.125,
+    195.8161920436129,
+    48.999571971911735,
+    0.407774751999542,
+    3.809539718082008,
+    -0.05266601027242308,
+    0.08074271781588459,
+    0.053521082126097456,
+    -0.3853111930799266,
+    0.7934359985389594,
+    -1.2274377220276376,
+    NaN
+   ],
+   [
+    52.145,
+    195.89225437810364,
+    49.000034052772726,
+    0.3999824459542289,
+    3.7258771725819373,
+    -0.06482885461441164,
+    0.07269138088877798,
+    0.06768528615232222,
+    -0.48532123067485805,
+    0.8745163609952735,
+    0.00630411947994397,
+    NaN
+   ],
+   [
+    52.165,
+    195.96510594731933,
+    48.999505893483594,
+    0.3903368374805715,
+    3.6094479199539173,
+    -0.05235718768165102,
+    0.06639796522301643,
+    0.08933734952704091,
+    -0.2257872809142215,
+    1.0101090156852106,
+    0.681890332297553,
+    NaN
+   ],
+   [
+    52.185,
+    196.03521219874668,
+    48.9983201199932,
+    0.381513255719314,
+    3.4366854102748623,
+    -0.04388577675825093,
+    0.0583213650740667,
+    0.11826074759736073,
+    -0.5022382081113608,
+    1.5377543451916897,
+    0.16316417788171905,
+    NaN
+   ],
+   [
+    52.205,
+    196.102062280632,
+    48.996313502660385,
+    0.37296004636442065,
+    3.284505530107715,
+    -0.035521091265820426,
+    0.04937943450325247,
+    0.15373547872168336,
+    -0.43492222842289624,
+    1.898018277848661,
+    0.34110325888334786,
+    NaN
+   ],
+   [
+    52.225,
+    196.16570463135412,
+    48.99396670261188,
+    0.36274064411489165,
+    3.1168735528811387,
+    -0.027076603224772223,
+    0.044301922737050324,
+    0.19765516891300808,
+    -0.1812932966181638,
+    2.3153075404380288,
+    0.3646945917702243,
+    NaN
+   ],
+   [
+    52.245,
+    196.22631201306785,
+    48.991768260827094,
+    0.3503964472199278,
+    2.950984041228436,
+    -0.017565305967703088,
+    0.043427565962055104,
+    0.24863768733745134,
+    -0.06672067255921953,
+    2.756664262819641,
+    0.3643272045436469,
+    NaN
+   ],
+   [
+    52.265,
+    196.28378189438902,
+    48.98990776996698,
+    0.33557370182693025,
+    2.80004669334122,
+    -0.006234717559886441,
+    0.049060475945144205,
+    0.30391304474247716,
+    0.3976586281724368,
+    2.8431626963117784,
+    0.4604397452717567,
+    NaN
+   ],
+   [
+    52.285,
+    196.3389701709135,
+    48.988547728031364,
+    0.3191581336605752,
+    2.699833782793347,
+    0.008598090060801103,
+    0.07043159215494396,
+    0.3589742642987624,
+    1.1986999210629625,
+    2.8963830680830864,
+    0.6581104241174188,
+    NaN
+   ],
+   [
+    52.305,
+    196.39143568957286,
+    48.98780602869146,
+    0.30232968713739944,
+    2.5163078610584293,
+    0.03358371218516814,
+    0.11383427950240406,
+    0.42323192109167823,
+    2.1826396422147782,
+    3.8987752044362227,
+    0.9692071962289379,
+    NaN
+   ],
+   [
+    52.325,
+    196.4352885212892,
+    48.987034540849166,
+    0.2861888527608043,
+    2.0870478101555694,
+    0.0652411000494572,
+    0.18623534075073228,
+    0.5375688462022262,
+    3.5032791898785702,
+    6.239047525704443,
+    0.46352270406448554,
+    NaN
+   ],
+   [
+    52.345,
+    196.46257631328066,
+    48.993513034076486,
+    0.29262588853595256,
+    1.0370230772037705,
+    0.10167820722131901,
+    0.29041763727794556,
+    0.6752788506072746,
+    4.1941443402072025,
+    7.286133205283374,
+    -0.9040831260272021,
+    NaN
+   ],
+   [
+    52.365,
+    196.48454882231223,
+    49.00231110626402,
+    0.3108293065601184,
+    1.3879595936642395,
+    0.11582536988128647,
+    0.39456826172065923,
+    0.8040504104895005,
+    6.753624522363366,
+    4.484760166458417,
+    -2.486211584046486,
+    NaN
+   ],
+   [
+    52.385,
+    196.51517559593864,
+    49.00841657782972,
+    0.33655157602528246,
+    1.6780517664469898,
+    0.08835881319080599,
+    0.5272905706025066,
+    0.9092322211725535,
+    7.949084458695084,
+    4.370287540959977,
+    -3.666575703305883,
+    NaN
+   ],
+   [
+    52.405,
+    196.54990421901442,
+    49.01282097810041,
+    0.3653225372092097,
+    1.8053123954482801,
+    0.05319205920882753,
+    0.6413919453422544,
+    1.036753810042178,
+    6.405504421950543,
+    5.091805893719864,
+    -4.941539905808642,
+    NaN
+   ],
+   [
+    52.425,
+    196.58682573758188,
+    49.01389155744892,
+    0.39374401997529096,
+    1.8912280800698682,
+    0.013690328524061433,
+    0.699584534786667,
+    1.188326517788154,
+    3.1009420735293287,
+    5.639696147960938,
+    -5.675634266464217,
+    NaN
+   ],
+   [
+    52.445,
+    196.6258095866843,
+    49.01010443194797,
+    0.42104463299680317,
+    2.000856638117877,
+    -0.01309612867535811,
+    0.7249709685092591,
+    1.350161541871195,
+    2.3092847689743428,
+    5.997457841044833,
+    -5.403458209291872,
+    NaN
+   ]
+  ]
+ },
+ {
+  "model": "/home/team8914/interiit/xterra_high_speed_challenge/logs/pipeline/S4V/gates/2000/export/final.pt",
+  "scen": "steer4",
+  "seed": 222,
+  "fell": null,
+  "dur": 59.985,
+  "dist": 225.27562815982463,
+  "v_mean": 3.881354329556413,
+  "trips": 4,
+  "rec_med": 1.7800000000000011,
+  "rec_unrecovered": 0,
+  "trip_speeds": [
+   4.34,
+   4.14,
+   4.18,
+   4.05
+  ],
+  "h_dips6cm": 9,
+  "h_min": 0.2473199358875962,
+  "h_med": 0.4146268754716133,
+  "dr": {
+   "spec": {
+    "payload_kg": 10.0,
+    "corner_xy": 0.07,
+    "payload_dz": 0.14,
+    "mu_lo": 0.25,
+    "mu_hi": 1.25
+   },
+   "salt": 8914,
+   "corner": [
+    -1,
+    1
+   ],
+   "payload": [
+    10.0,
+    -0.07,
+    0.07,
+    0.14
+   ],
+   "mu0": {
+    "FL": 0.6869197606162368,
+    "FR": 0.8251406472964249,
+    "RL": 0.9427992655484494,
+    "RR": 0.8788932736552709
+   },
+   "shifts": 68,
+   "mu_shift_draws": 68
+  },
+  "tail": []
+ },
+ {
+  "model": "/home/team8914/interiit/xterra_high_speed_challenge/logs/pipeline/S4V/gates/2000/export/final.pt",
+  "scen": "steer4",
+  "seed": 223,
+  "fell": null,
+  "dur": 59.985,
+  "dist": 233.84395264626056,
+  "v_mean": 4.02588023418337,
+  "trips": 1,
+  "rec_med": 0.7600000000000051,
+  "rec_unrecovered": 0,
+  "trip_speeds": [
+   4.1
+  ],
+  "h_dips6cm": 8,
+  "h_min": 0.3233303048226169,
+  "h_med": 0.4394117277074759,
+  "dr": {
+   "spec": {
+    "payload_kg": 10.0,
+    "corner_xy": 0.07,
+    "payload_dz": 0.14,
+    "mu_lo": 0.25,
+    "mu_hi": 1.25
+   },
+   "salt": 8914,
+   "corner": [
+    -1,
+    -1
+   ],
+   "payload": [
+    10.0,
+    -0.07,
+    -0.07,
+    0.14
+   ],
+   "mu0": {
+    "FL": 0.9101206979170762,
+    "FR": 0.5807484948117358,
+    "RL": 0.9911418170435008,
+    "RR": 0.8578554507772266
+   },
+   "shifts": 72,
+   "mu_shift_draws": 72
+  },
+  "tail": []
+ }
+]
