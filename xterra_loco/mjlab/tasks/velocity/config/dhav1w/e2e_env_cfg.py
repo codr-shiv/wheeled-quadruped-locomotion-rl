@@ -20,6 +20,7 @@ the ADR ranges reached by earlier stages, frozen as "fixed" dims).
 
 from __future__ import annotations
 
+import copy
 import dataclasses
 import json
 import math
@@ -382,6 +383,7 @@ def e2e_env_cfg(stage: str, play: bool = False) -> ManagerBasedRlEnvCfg:
         if nz is not None and hasattr(nz, "n_min"):
             cfg.observations["actor"].terms[name] = dataclasses.replace(
                 term, func=adr.obs_noise_scaled(term.func, float(nz.n_min), float(nz.n_max)))
+    cfg.observations["critic"] = copy.deepcopy(cfg.observations["actor"])
     dr_names = tuple(P["dr_dims"])
     if k == 3:
         _adr_events(cfg, P, _dims(P["dr_dims"]), play, moving=True)
@@ -404,6 +406,7 @@ def e2e_env_cfg(stage: str, play: bool = False) -> ManagerBasedRlEnvCfg:
     for name in _DELAY_TERMS:
         t = cfg.observations["actor"].terms[name]
         cfg.observations["actor"].terms[name] = dataclasses.replace(t, func=adr.obs_delayed(t.func, name))
+    cfg.observations["critic"] = copy.deepcopy(cfg.observations["actor"])
     robot = cfg.scene.entities["robot"]
     acts = []
     for a in robot.articulation.actuators:

@@ -5,7 +5,7 @@ obs_groups:
   actor: !!python/tuple
   - actor
   critic: !!python/tuple
-  - critic
+  - actor
 save_interval: 100
 experiment_name: mjlab/dhav1w/e2e
 run_name: e2e_S4V

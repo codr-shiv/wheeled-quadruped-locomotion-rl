@@ -9,8 +9,11 @@ policy for the DHAV-Hy / Dhav1w wheel-legged quadruped, 50 Hz, 360-d input (6 ×
 position targets + 4 wheel velocity targets). Built on mjlab 1.5.3 + rsl_rl. The whole policy is produced by one
 scripted pipeline (`train/run_pipeline.py`) from iteration 0 to `final.pt`, run once on branch `scratch_run`.
 
-**State (2026-12-01), branch `curriculum_till_speed`:** the curriculum S0 → S1 → S2 → S3 → S4 → S4S → S4T → S4V
-(+ `final`), trained from iteration 0 by one command (`train/launch.sh` → `run_pipeline.py run`). It combines the chain
+**State (2026-12-01), branch `curriculum_till_speed` (`symcritic` ablation):** the curriculum S0 → S1 → S2 → S3 → S4 → S4S → S4T → S4V
+(+ `final`), trained from iteration 0 by one command (`train/launch.sh` → `run_pipeline.py run`). In this ablation,
+the critic receives the **exact same 360-d observation as the actor** (`obs_groups={"actor": ("actor",), "critic": ("actor",)}`
+in `rl_cfg.py`, `observations["critic"]` mirrored from `observations["actor"]` in `env_cfgs.py`/`phase1_env_cfg.py`/`e2e_env_cfg.py`,
+and `symmetry_dhav1w.py` mirroring both `actor` and symmetric `critic`). It combines the chain
 as run on `scratch_run` (S4V accepted by user override, `final.pt` = S4V winner with the zero-command wheel lock) with
 this branch's improvements: every stage gates its last checkpoint (`gates.gate_last`), every stage's gates use the broad
 Terrain.py screen (`gates.screen`), and S4T / S4V gates run the turning + slope-hold battery (`gates.turn_hold`, a

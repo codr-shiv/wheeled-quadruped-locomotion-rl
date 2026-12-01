@@ -35,6 +35,7 @@ to the deploy contract the exported controller configs assume
 Rewards are not configured here — the phase1 recipe replaces them wholesale.
 """
 
+import copy
 import math
 
 from mjlab.envs import ManagerBasedRlEnvCfg
@@ -197,7 +198,7 @@ def dhav1w_rough_env_cfg(play: bool = False) -> ManagerBasedRlEnvCfg:
     # --- HIM-compatible observation layout (deploy contract) ---
     # Actor: command(3) + base_ang_vel(3) + projected_gravity(3) +
     #        joint_pos_zeroed_wheels(16) + joint_vel(16) + actions(16) = 57
-    # Critic: [actor_obs(57)] + base_lin_vel(3) + extras
+    # Critic (symmetric-critic ablation): exact copy of actor obs (no privileged terms).
     # All three joint blocks share the interleaved 16-slot per-joint order.
     _all_joints_cfg = SceneEntityCfg("robot")
     cfg.observations["actor"] = ObservationGroupCfg(
@@ -240,48 +241,9 @@ def dhav1w_rough_env_cfg(play: bool = False) -> ManagerBasedRlEnvCfg:
         history_length=int(os.environ.get("XT_ACTOR_HISTORY_LEN", 6)),
     )
 
-    cfg.observations["critic"] = ObservationGroupCfg(
-        terms={
-            "command": ObservationTermCfg(
-                func=mdp.generated_commands,
-                params={"command_name": "twist"},
-            ),
-            "base_ang_vel": ObservationTermCfg(
-                func=mdp.builtin_sensor,
-                params={"sensor_name": "robot/imu_ang_vel"},
-                scale=0.25,
-            ),
-            "projected_gravity": ObservationTermCfg(func=mdp.projected_gravity),
-            "joint_pos": ObservationTermCfg(
-                func=xo.joint_pos_rel_without_wheel,
-                params={"asset_cfg": _all_joints_cfg},
-            ),
-            "joint_vel": ObservationTermCfg(func=mdp.joint_vel_rel, scale=0.05),
-            "actions": ObservationTermCfg(func=mdp.last_action),
-            "base_lin_vel": ObservationTermCfg(
-                func=mdp.builtin_sensor,
-                params={"sensor_name": "robot/imu_lin_vel"},
-            ),
-            "height_scan": ObservationTermCfg(
-                func=envs_mdp.height_scan,
-                params={"sensor_name": "terrain_scan"},
-            ),
-            "foot_air_time": ObservationTermCfg(
-                func=mdp.foot_air_time,
-                params={"sensor_name": "wheels_ground_contact"},
-            ),
-            "foot_contact": ObservationTermCfg(
-                func=mdp.foot_contact,
-                params={"sensor_name": "wheels_ground_contact"},
-            ),
-            "foot_contact_forces": ObservationTermCfg(
-                func=mdp.foot_contact_forces,
-                params={"sensor_name": "wheels_ground_contact"},
-            ),
-        },
-        concatenate_terms=True,
-        enable_corruption=False,
-    )
+    # Symmetric-critic ablation: critic receives the exact same observation group
+    # as actor (no privileged terms, no unbiased joint_pos, same history/corruption).
+    cfg.observations["critic"] = copy.deepcopy(cfg.observations["actor"])
 
     # IsaacLab-parity obs bound of ±100 on every term: pathological states
     # (robots off the terrain grid with missed rays, solver escapes) must not

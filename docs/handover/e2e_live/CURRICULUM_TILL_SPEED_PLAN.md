@@ -1,4 +1,10 @@
-# Branch `curriculum_till_speed`: clean, improved curriculum S0 → S4V (2026-12-01)
+# Branch `curriculum_till_speed` (`symcritic` ablation): clean, improved curriculum S0 → S4V (2026-12-01)
+
+> **Ablation (`symcritic`):** The critic receives the **exact same 360-d observation as the actor** (no privileged
+> `base_lin_vel`, `height_scan`, `foot_terrain_history`, `foot_contact*`, or unbiased `joint_pos`):
+> `rl_cfg.py` sets `obs_groups={"actor": ("actor",), "critic": ("actor",)}`, `env_cfgs.py` / `phase1_env_cfg.py` /
+> `e2e_env_cfg.py` mirror `observations["actor"]` → `observations["critic"]`, and `symmetry_dhav1w.py` mirrors both
+> `actor` and symmetric `critic` observations. Reproducible from iteration 0 via `python train/run_pipeline.py run`.
 
 **User decisions (~14:05):** T4 and J3 IN; **T1 OUT** (S4S pyramids stay in the chain, so the T1 validation is not
 needed); J1/J2/J4/J5 are already in the tree. Push after S4V is frozen. Fine-tuning: single GPU; its D1-D7 stay open

@@ -1,4 +1,6 @@
-# Branch `curriculum_till_speed`: train the whole curriculum from 0
+# Branch `curriculum_till_speed` (`symcritic` ablation): train the whole curriculum from 0
+
+> **Ablation (`symcritic`):** The critic receives the **exact same 360-d observation as the actor** (`obs_groups={"actor": ("actor",), "critic": ("actor",)}` in `rl_cfg.py`, `observations["critic"]` mirrored from `observations["actor"]` in `env_cfgs.py` / `phase1_env_cfg.py` / `e2e_env_cfg.py`, and `symmetry_dhav1w.py` mirroring both). No privileged critic terms (`base_lin_vel`, `height_scan`, `foot_terrain_history`, `foot_contact*`, or unbiased `joint_pos`). Actor, rewards, curriculum (`S0 -> ... -> S4V`), and `train/run_pipeline.py run` from iteration 0 are otherwise identical.
 
 ```bash
 PY=/path/to/conda/envs/dhav/bin/python                    # mjlab 1.5.3 + rsl_rl (see docs/handover)
@@ -72,8 +74,8 @@ touch logs/pipeline/STOP                 # clean stop after the current checkpoi
 ```
 
 Seed 42, 4096 environments, 24 steps per environment per iteration, PPO (lr 1e-3 adaptive KL 0.01, 5 epochs,
-8 minibatches, gamma 0.99, lambda 0.95, entropy 0.01, clip 0.2), symmetry augmentation, privileged critic for training
-only. Eight stages (32,500 iterations at most); every stage warm-starts from the previous stage's selected checkpoint
+8 minibatches, gamma 0.99, lambda 0.95, entropy 0.01, clip 0.2), symmetry augmentation, symmetric critic (exact same 360-d
+observation as actor; no privileged critic terms). Eight stages (32,500 iterations at most); every stage warm-starts from the previous stage's selected checkpoint
 (curriculum and terrain levels carried) and, from S2 on, is KL-anchored to it:
 
 | stage | adds | iterations (cap / min) |

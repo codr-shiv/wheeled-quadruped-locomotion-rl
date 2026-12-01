@@ -418,38 +418,13 @@ def dhav1w_phase1_env_cfg(play: bool = False) -> ManagerBasedRlEnvCfg:
         func=mjlab_mdp.generated_commands,
         params={"command_name": "base_pose"},
     )
-    
-    critic_terms = cfg.observations["critic"].terms
-    reordered: dict[str, ObservationTermCfg] = {}
-    for name in list(critic_terms):
-        reordered[name] = critic_terms[name]
-        if name == "actions":
-            reordered["pose_commands"] = ObservationTermCfg(
-                func=mjlab_mdp.generated_commands,
-                params={"command_name": "base_pose"},
-            )
-        if name == "base_lin_vel":
-            reordered["height_scan"] = ObservationTermCfg(
-                func=envs_mdp.height_scan,
-                params={"sensor_name": "terrain_scan"},
-            )
-    reordered["base_lin_vel"].scale = 2.0
-    reordered["foot_terrain_history"] = ObservationTermCfg(
-        func=xo.foot_terrain_height_history,
-        params={
-            "asset_cfg": SceneEntityCfg("robot", site_names=AXLE_SITES),
-            "sensor_name": "foot_terrain_patch",
-            "history_len": 4,
-            "stride": 2,
-        },
-    )
-    cfg.observations["critic"].terms = reordered
 
-    # Re-apply the +-100 obs clip to the terms added or rebuilt above
-    # (pose_commands, foot_terrain_history).
-    for group in ("actor", "critic"):
-        for term in cfg.observations[group].terms.values():
-            term.clip = (-100.0, 100.0)
+    # Re-apply the +-100 obs clip to the terms added above (pose_commands), then
+    # mirror actor -> critic verbatim (symmetric-critic ablation: no privileged
+    # base_lin_vel, height_scan, or foot_terrain_history).
+    for term in cfg.observations["actor"].terms.values():
+        term.clip = (-100.0, 100.0)
+    cfg.observations["critic"] = copy.deepcopy(cfg.observations["actor"])
 
     cfg.scene.sensors = (cfg.scene.sensors or ()) + (
         TerrainHeightSensorCfg(

@@ -85,15 +85,20 @@ def mirror_actions(actions: torch.Tensor) -> torch.Tensor:
 def data_augmentation_func(env=None, obs=None, actions=None):
     """rsl_rl ``Symmetry`` callback: returns ([orig; mirrored] obs, [orig; mirrored] actions).
 
-    Only the actor group is mirrored; the critic group is duplicated unchanged. Used with
-    ``use_data_augmentation=True`` (rl_cfg ``_SYMMETRY_CFG``, every Deploy / E2E task): the mirrored actor
-    samples reuse the original advantages (the task is left/right symmetric), and the critic simply sees its
-    original observation twice, which leaves its targets unbiased. A mirrored critic would only add data."""
+    Mirrors ``obs["actor"]`` and, when ``obs["critic"]`` has the same width as
+    ``obs["actor"]`` (symmetric-critic ablation: 360-d actor obs), mirrors
+    ``obs["critic"]`` with the same sagittal-plane map. Legacy privileged critic
+    tensors (e.g. 414-d) are duplicated unchanged. Used with
+    ``use_data_augmentation=True`` (rl_cfg ``_SYMMETRY_CFG``, every Deploy / E2E
+    task): mirrored samples reuse the original advantages (the task is left/right
+    symmetric)."""
     del env
     out_obs = out_act = None
     if obs is not None:
         mirrored = obs.clone()
         mirrored["actor"] = mirror_actor_obs(obs["actor"])
+        if "critic" in obs.keys() and obs["critic"].shape[-1] == obs["actor"].shape[-1]:
+            mirrored["critic"] = mirror_actor_obs(obs["critic"])
         out_obs = torch.cat([obs, mirrored], dim=0)
     if actions is not None:
         out_act = torch.cat([actions, mirror_actions(actions)], dim=0)

@@ -1,5 +1,14 @@
 # End-to-end training pipeline: ONE run from iteration 0 to final.pt (train/run_pipeline.py).
 #
+# Ablation: SYMMETRIC CRITIC (`symcritic` variant of `curriculum_till_speed`).
+# The critic receives the exact same 360-d observation as the actor (no privileged terms, no unbiased joint_pos,
+# no base_lin_vel / height_scan / ground contact / foot_terrain_history):
+#   - rl_cfg.py sets `obs_groups={"actor": ("actor",), "critic": ("actor",)}`
+#   - env_cfgs.py, phase1_env_cfg.py, and e2e_env_cfg.py mirror `observations["actor"]` -> `observations["critic"]`
+#   - symmetry_dhav1w.py mirrors both `actor` and symmetric `critic` observations
+# Everything else (actor obs, rewards, terrain, ADR, stages S0 -> S4V, seeds, PPO hyperparameters) is identical to
+# `curriculum_till_speed` and reproducible from iteration 0 via `python train/run_pipeline.py run`.
+#
 # Every stage setting lives here; the env (xterra_loco/.../config/dhav1w/e2e_env_cfg.py) and the orchestrator read
 # this file, and the orchestrator records the resolved environment of every stage in logs/pipeline/<stage>/.
 # Robot constants (gains, efforts, speeds, stance, collision, motor curve) are NOT here: they come only from

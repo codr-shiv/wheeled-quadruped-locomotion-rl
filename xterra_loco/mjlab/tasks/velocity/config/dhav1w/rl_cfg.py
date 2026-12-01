@@ -97,11 +97,13 @@ _CRITIC_CFG = RslRlModelCfg(
 
 
 def dhav1w_ppo_runner_cfg() -> RslRlOnPolicyRunnerCfg:
-    """Base PPO runner cfg for the dhav1w envs.
+    """Base PPO runner cfg for the dhav1w envs (symmetric-critic ablation).
 
     Pair with :class:`Dhav1wVelocityRunner` (60-dim one-step obs x 6 frames).
+    Both actor and critic read the ``"actor"`` obs group (no privileged critic obs).
     """
     return RslRlOnPolicyRunnerCfg(
+        obs_groups={"actor": ("actor",), "critic": ("actor",)},
         actor=RslRlModelCfg(
             hidden_dims=(512, 256, 128),
             activation="elu",
@@ -178,10 +180,10 @@ def dhav1w_phase1_ppo_runner_cfg() -> RslRlOnPolicyRunnerCfg:
 # Mittal et al., ICRA 2024 (arXiv 2403.04359): symmetry DATA AUGMENTATION
 # (preferred over the mirror loss in their experiments; the paper gives no fixed
 # mirror-loss weight). rsl_rl 5.4's built-in ``Symmetry`` extension; mjlab's PPO
-# cfg has no ``symmetry_cfg`` field, so the runner injects it. Only the actor
-# observation is mirrored (verified against MuJoCo: outputs/diag/check_symmetry.py);
-# mirrored samples reuse the original advantages/log-probs (the paper's on-policy
-# argument), and the critic sees its original observation twice.
+# cfg has no ``symmetry_cfg`` field, so the runner injects it. Both ``actor``
+# and symmetric ``critic`` observations (when matching actor width) are mirrored
+# (verified against MuJoCo: outputs/diag/check_symmetry.py); mirrored samples
+# reuse the original advantages/log-probs (the paper's on-policy argument).
 _SYMMETRY_CFG = {
     "data_augmentation_func": "xterra_loco.mjlab.tasks.velocity.mdp.symmetry_dhav1w:data_augmentation_func",
     "use_data_augmentation": True,
