@@ -92,6 +92,11 @@
   committed S0 gates 500 / 1000, train.log), our S0 run dirs MOVED there, checkpoint paths rewritten; logs/pipeline
   untracked + gitignored on lstm_scratch (a branch switch can no longer overwrite it); relaunched from the worktree.
   **The run now lives in /home/robotics/xterra_lstm_run; do not edit code there while it runs.**
+- 2026-12-01 ~17:00 [recovery] gate S0/1500 from the worktree: (1) the GPU probes (run as scripts from train/eval)
+  imported xterra_loco from the editable pip install = the ORIGINAL folder, now on scratch_run (KeyError 'slope');
+  the trainer was fine (scripts/mjlab/train.py puts its own repo first; ramp metrics present). Fix: the units set
+  PYTHONPATH=<repo>. (2) ramp_runup_probe workers each rewrote scene_flat.xml (write_scene always writes) and raced
+  into "ParseXML: empty file"; the parent now writes it once. Orchestrator restarted after model_1500.
 - 2026-11-30 ~19:00: user stopped `abl_cg` (S0 gate 5500) and chose to build here.
 - 2026-11-30 ~19:00–21:00: v2 implemented; tests 247 passed; LSTM S0 training smoke (512 envs) OK; benchmark at 4096
   envs; full-pipeline smoke run (`train/smoke_run.py`) started.

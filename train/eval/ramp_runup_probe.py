@@ -33,8 +33,13 @@ def run_one(job: dict) -> dict:
     import mujoco
     import numpy as np
 
+    import _scene_builder as scenebuild
     import eval_policy_dhav1w as ev
     from slope_view import build_ramp_model
+
+    # the flat scene is written ONCE by the parent: write_scene rewrites the file on every call, and parallel workers
+    # rewriting it raced into "ParseXML: empty file" (gate S0/1500, 2026-12-01)
+    scenebuild.resolve_scene = lambda token, robot="dhav1w": Path(job["scene"])
 
     class _A:   # actuator args as the audit passes them
         actuator_model = job["law"]
@@ -87,6 +92,10 @@ def main() -> int:
              "ramp_start": a.ramp_start, "ramp_len": a.ramp_len, "max_s": a.max_s}
             for d in a.angles for c in cmds for k in a.payloads]
     os.environ.setdefault("OMP_NUM_THREADS", "1")
+    import _scene_builder as scenebuild
+    src = scenebuild.resolve_scene("flat")   # written once here; workers only read it
+    for j in jobs:
+        j["scene"] = str(src)
     with mp.get_context("spawn").Pool(max(1, min(a.workers, len(jobs)))) as pool:
         rows = pool.map(run_one, jobs)
     out = {"rows": rows, "runs": len(rows), "falls": sum(r["fell"] for r in rows),

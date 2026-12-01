@@ -75,6 +75,8 @@ Description=$2
 WorkingDirectory=$REPO
 Environment=PY=$PY
 Environment=OMP_NUM_THREADS=8
+# every subprocess imports THIS checkout's xterra_loco (the editable pip install may point at another folder)
+Environment=PYTHONPATH=$REPO
 ExecStart=$3
 Restart=on-failure
 RestartSec=60
