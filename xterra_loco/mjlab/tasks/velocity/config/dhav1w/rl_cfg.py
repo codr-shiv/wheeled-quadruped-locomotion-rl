@@ -197,3 +197,62 @@ class Dhav1wSymmetryRunner(Dhav1wVelocityRunner):
         train_cfg = dict(train_cfg)
         train_cfg["algorithm"] = {**train_cfg["algorithm"], "symmetry_cfg": dict(_SYMMETRY_CFG)}
         super().__init__(env, train_cfg, log_dir, device, **kwargs)
+
+
+# --- Curriculum v2: stateful LSTM actor / critic (docs/handover/e2e_live/CURRICULUM_V2_PLAN.md section 3) --------
+from dataclasses import dataclass as _dataclass  # noqa: E402
+
+
+@_dataclass
+class XtRnnModelCfg(RslRlModelCfg):
+    """``RslRlModelCfg`` + the stateful-memory switches of ``StatefulRNNModel`` (passed through as model kwargs)."""
+
+    keep_state: bool = True
+    """Keep the hidden state across episode ends (never cleared, as on the robot after power-on)."""
+    zero_frac: float = 0.07
+    """Share of resets that start from h = c = 0 (the power-on state stays in distribution)."""
+
+
+_STATEFUL_RNN = "xterra_loco.mjlab.rl.stateful_rnn:StatefulRNNModel"
+
+
+def _policy_cfg() -> dict:
+    """``policy`` block of configs/pipeline.yaml (the only training config); defaults = the plan's values."""
+    try:
+        from .e2e_env_cfg import load_pipeline_cfg
+
+        return dict(load_pipeline_cfg().get("policy") or {})
+    except Exception:  # noqa: BLE001
+        return {}
+
+
+def dhav1w_e2e_lstm_runner_cfg() -> RslRlOnPolicyRunnerCfg:
+    """E2E stages: LSTM(60 -> 256, 1 layer) -> MLP 512-256-128 (ELU) -> 16, critic the same shape on the privileged
+    group, stateful memory with a 7 % zero-state share, 64-step rollouts (truncated BPTT window 1.28 s), 16
+    mini-batches (each the same size as 24 steps x 8), 5 epochs, lr 1e-3 adaptive, entropy 0.01 (XT_ENTROPY_COEF=0
+    only in the convergence stage). PPO is always ``AnchoredPPO`` (it draws the shared zero-state mask and runs the
+    critic warm-up; with XT_ANCHOR_BETA unset it is plain PPO). No symmetry augmentation: rsl_rl rejects it for
+    recurrent models, and mirroring single steps would be wrong for a memory."""
+    pc = _policy_cfg()
+    cfg = dhav1w_ppo_runner_cfg()
+    rnn = dict(rnn_type=str(pc.get("rnn_type", "lstm")), rnn_hidden_dim=int(pc.get("rnn_hidden", 256)),
+               rnn_num_layers=int(pc.get("rnn_layers", 1)), keep_state=bool(pc.get("keep_state", True)),
+               zero_frac=float(pc.get("zero_frac", 0.07)), class_name=_STATEFUL_RNN)
+    mlp = tuple(int(x) for x in pc.get("mlp", (512, 256, 128)))
+    dist = dict(cfg.actor.distribution_cfg)
+    # 2026-12-01 (S0 it 1000, measured): with entropy 0.01 the 4 wheel stds ran to the 4.0 cap (legs 1.0 -> 1.55) and
+    # the action-rate / smoothness / attitude-rate penalties rose until the reward fell 90 -> 8. Cap and coefficient
+    # come from configs/pipeline.yaml policy (std_max, entropy_coef); XT_ENTROPY_COEF still overrides (S7: 0).
+    dist["std_range"] = (1e-6, float(pc.get("std_max", 4.0)))
+    cfg.actor = XtRnnModelCfg(hidden_dims=mlp, activation="elu", obs_normalization=False,
+                              distribution_cfg=dist, **rnn)
+    cfg.critic = XtRnnModelCfg(hidden_dims=mlp, activation="elu", obs_normalization=False, **rnn)
+    cfg.num_steps_per_env = int(pc.get("num_steps_per_env", 64))
+    import copy as _copy
+
+    alg = _copy.deepcopy(_PPO_CFG)
+    alg.num_mini_batches = int(pc.get("num_mini_batches", 16))
+    alg.entropy_coef = float(__import__("os").environ.get("XT_ENTROPY_COEF", pc.get("entropy_coef", 0.01)))
+    alg.class_name = "xterra_loco.mjlab.rl.anchored_ppo:AnchoredPPO"
+    cfg.algorithm = alg
+    return cfg

@@ -704,9 +704,24 @@ def _build_torch_policy(
             )
         scripted = torch.jit.load(policy_path, map_location="cpu")
         scripted.eval()
+        if hasattr(scripted, "reset_state"):   # stateful LSTM export: power-on state
+            scripted.reset_state(1)
         print(f"[INFO] Loaded TorchScript policy: {policy_path}")
         n1, hist = _resolve_obs_split(None, deploy_cfg)
         return ("jit", scripted, n1, hist)
+
+    # Stateful LSTM checkpoint (branch lstm_scratch): the architecture lives in runners/policy.py.
+    if "rnn.rnn.weight_ih_l0" in ckpt["actor_state_dict"]:
+        import sys as _sys
+        _root = str(Path(__file__).resolve().parents[1])
+        if _root not in _sys.path:
+            _sys.path.insert(0, _root)
+        from runners.policy import StatefulLSTMPolicy
+
+        pol = StatefulLSTMPolicy.from_actor_state_dict(ckpt["actor_state_dict"])
+        pol.reset_state(1)
+        print(f"[INFO] Loaded stateful LSTM checkpoint: {policy_path} (obs {pol.obs_dim}, memory {pol.rnn_hidden})")
+        return ("jit", pol, int(pol.obs_dim), 1)
 
     sd = ckpt["actor_state_dict"]
     lin = sorted(
@@ -1218,6 +1233,8 @@ def build_context(args):
     if args.spawn_z is None and args.spawn_surface_z:
         spawn_base_z += float(args.spawn_surface_z)
     mujoco.mj_resetData(model, data)
+    if hasattr(torch_policy, "reset_state"):   # stateful LSTM: a robot reset is a power-on (h = c = 0)
+        torch_policy.reset_state(1)
     bjid = mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_JOINT, "floating_base")
     data.qpos[model.jnt_qposadr[bjid] + 0] = float(args.spawn_x)
     data.qpos[model.jnt_qposadr[bjid] + 1] = float(args.spawn_y)
@@ -1413,6 +1430,8 @@ def _rollout(*, _NAN_SLIP, _WHEEL_BODY_IDS, _act_hist, _is_position_joint,
             obs_history = np.zeros(num_obs_history, dtype=np.float32)
             history_primed = False
             last_action = np.zeros(NUM_JOINTS, dtype=np.float32)
+            if hasattr(torch_policy, "reset_state"):   # stateful LSTM: a reset is a power-on
+                torch_policy.reset_state(1)
             targets = default_joint_pos.copy()
             for i in range(NUM_JOINTS):
                 if per_joint_kind[i] == "velocity":

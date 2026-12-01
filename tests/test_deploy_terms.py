@@ -253,22 +253,25 @@ class TestSpeed2Fixes(unittest.TestCase):
         self.assertTrue(torch.equal(lat_acc_clip(vx, wz, 0.0), wz))  # disabled
 
     def test_clamped_policy_lat_acc(self):
+        """The command clamp + lateral-acceleration envelope live in the stateful LSTM module (runners/policy.py)."""
         import sys
         from pathlib import Path
-        sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
-        from export_deploy import ClampedPolicy
+        sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+        from runners.policy import StatefulLSTMPolicy
 
-        class Echo(torch.nn.Module):
-            def forward(self, x):
-                return x[:, :18]
-        lo = torch.tensor([-1.5, -1.0, -1.5] * 6); hi = torch.tensor([5.5, 1.0, 1.5] * 6)
-        pol = torch.jit.script(ClampedPolicy(Echo(), lo, hi, 2.943))
-        obs = torch.zeros(1, 360); obs[0, 0:3] = torch.tensor([5.5, 0.0, -1.2]); obs[0, 3:6] = torch.tensor([1.0, 0.2, 1.4])
-        out = pol(obs)[0]
-        self.assertAlmostEqual(float(out[2]), -2.943 / 5.5, places=5)   # fast frame: envelope
-        self.assertAlmostEqual(float(out[5]), 1.4, places=5)            # slow frame: untouched
-        off = torch.jit.script(ClampedPolicy(Echo(), lo, hi, 0.0))(obs)[0]
-        self.assertAlmostEqual(float(off[2]), -1.2, places=5)
+        pol = StatefulLSTMPolicy()
+        pol.set_command_clamp([-1.5, -1.0, -1.5], [5.5, 1.0, 1.5], 2.943)
+        obs = torch.zeros(2, 60)
+        obs[0, 0:3] = torch.tensor([5.5, 0.0, -1.2])      # fast: envelope
+        obs[1, 0:3] = torch.tensor([1.0, 0.2, 1.4])       # slow: untouched
+        out = pol._clamp_obs(obs)
+        self.assertAlmostEqual(float(out[0, 2]), -2.943 / 5.5, places=5)
+        self.assertAlmostEqual(float(out[1, 2]), 1.4, places=5)
+        big = obs.clone(); big[0, 0] = 9.0
+        self.assertAlmostEqual(float(pol._clamp_obs(big)[0, 0]), 5.5, places=5)   # forward clamp
+        pol.set_command_clamp([-1.5, -1.0, -1.5], [5.5, 1.0, 1.5], 0.0)
+        self.assertAlmostEqual(float(pol._clamp_obs(obs)[0, 2]), -1.2, places=5)
+        self.assertTrue(torch.equal(pol._clamp_obs(obs)[:, 3:], obs[:, 3:]))
 
     def test_pooled_band_curriculum(self):
         from types import SimpleNamespace as NS

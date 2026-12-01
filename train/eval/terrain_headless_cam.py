@@ -150,6 +150,8 @@ def run_one(job):
         TR.pdr.ActuatorModel = mod.ActuatorModel
     def _load(*a, **k):
         holder["bundle"] = _lb(*a, **k)
+        if hasattr(holder["bundle"].module, "reset_state"):   # stateful LSTM final.pt: power-on per run
+            holder["bundle"].module.reset_state(1)
         if law != "auto":
             holder["bundle"].actuator_args.actuator_model = law
         return holder["bundle"]

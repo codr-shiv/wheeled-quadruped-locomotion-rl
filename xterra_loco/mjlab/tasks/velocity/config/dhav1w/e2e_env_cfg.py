@@ -142,6 +142,9 @@ def _base(play: bool, P: dict) -> ManagerBasedRlEnvCfg:
     cfg = dhav1w_deploy_ride_env_cfg(play=play)
     _swap_to_official_curve(cfg)
     cfg.rewards["soft_torque_limit"].params["law"] = "plant"
+    # branch lstm_final: 60-d single frame, the stateful LSTM's memory replaces the 6-frame history
+    # (deploy.yaml history_size follows this)
+    cfg.observations["actor"].history_length = int((P.get("policy") or {}).get("history", 1))
     # cg bound parameters from the pipeline config (novelty; same values as best_s2)
     g = P["reward"]["cg"]
     cfg.rewards["cg_circle"] = dataclasses.replace(cfg.rewards["cg_circle"], weight=g["w_circle"],

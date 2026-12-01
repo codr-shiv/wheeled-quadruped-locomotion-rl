@@ -17,6 +17,7 @@ from mjlab.tasks.registry import register_mjlab_task
 
 from .phase1_highspeed_env_cfg import dhav1w_phase1_highspeed_env_cfg
 from .rl_cfg import (
+    dhav1w_e2e_lstm_runner_cfg,
     Dhav1wSymmetryRunner,
     Dhav1wVelocityRunner,
     dhav1w_phase1_ppo_runner_cfg,
@@ -167,8 +168,10 @@ for _st in _E2E_STAGES + _E2E_EXTRA:
         task_id=f"xTerra-Mjlab-Velocity-Dhav1w-E2E-{_st}",
         env_cfg=_b(),
         play_env_cfg=_b(play=True),
-        rl_cfg=dhav1w_phase1_ppo_runner_cfg(),
-        runner_cls=Dhav1wSymmetryRunner,
+        # branch lstm_final: stateful LSTM actor / critic; no symmetry augmentation (rsl_rl rejects it for
+        # recurrent models, and mirroring single steps would be wrong for a memory)
+        rl_cfg=dhav1w_e2e_lstm_runner_cfg(),
+        runner_cls=Dhav1wVelocityRunner,
     )
 
 register_mjlab_task(

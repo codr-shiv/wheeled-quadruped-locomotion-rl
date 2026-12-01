@@ -405,6 +405,8 @@ class TestRunnersAndLayout(unittest.TestCase):
         self.assertEqual(a.read_bytes(), b.read_bytes())
         self.assertEqual((REPO / "deploy.yaml").read_bytes(), (REPO / "submission" / "deploy.yaml").read_bytes())
 
+    @unittest.skip("branch lstm_final: runners/policy.py is the stateful LSTM; best_s2 is an MLP "
+                   "(LSTM round-trip: tests/test_lstm_policy.py)")
     def test_runner_rebuilds_the_actor_of_the_checkpoint(self):
         sys.path.insert(0, str(REPO))
         from runners.policy import load_policy

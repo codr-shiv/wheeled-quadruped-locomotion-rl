@@ -1,5 +1,10 @@
 # AGENT CONTEXT: read this first (living file, updated after every event)
 
+> **2026-12-01 (branch `lstm_final`, separate clone `/home/robotics/xterra_lstm_final_clone`):** curriculum_till_speed's
+> S0-S4V + final with the stateful LSTM of `lstm_scratch` (60-d frame, memory kept across episode ends, 7 % zero-state
+> resets, entropy 0.005, std cap 2.0). Built and CPU-tested (254 passed, 4 skipped by design); NOT committed, NOT
+> smoke-run on GPU, NOT launched. The live run in `/home/robotics/xterra_high_speed_challenge` is untouched.
+
 **Last updated: 2026-11-30 20:15 IST** by the Claude Code session that ran the E2E pipeline (29-30 Nov) and the
 30 Nov afternoon speed / std work. **If you are a new agent (e.g. after a context or usage-limit reset), this file is
 the complete state: read it top to bottom, then act from section 7.** Deeper detail: SPEED_RESEARCH.md (speed),

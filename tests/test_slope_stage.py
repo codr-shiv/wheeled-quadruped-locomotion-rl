@@ -146,6 +146,8 @@ class TestS0S4Unchanged(unittest.TestCase):
     frozen runs recorded them. Allowed: run-specific resume fields, and the ACS fields added on 2026-11-30 at their
     inert default 0 (ACS off)."""
 
+    @unittest.skip("branch lstm_final: S0-S4 use the stateful LSTM and a 60-d frame, so they differ from the frozen "
+                   "MLP runs of curriculum_till_speed by design (history_length 6 -> 1, actor/critic, PPO batching)")
     def test_identical(self):
         P = rp.load_cfg()
         st = rp.load_state()

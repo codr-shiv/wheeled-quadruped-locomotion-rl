@@ -18,6 +18,15 @@ selection tie-break after falls). The horizontal CG guard projects COM and wheel
 (`cg_contact`). Plans: `docs/handover/e2e_live/CURRICULUM_TILL_SPEED_PLAN.md`, `PLAN_AND_CURRICULUM.md`; fine-tuning
 (S4F, single GPU): `fine_tune/`.
 
+**Branch `lstm_final` (clone `/home/robotics/xterra_lstm_final_clone`, 2026-12-01):** the same S0 → S4V curriculum
+and config, but the policy is the **stateful LSTM** ported from `lstm_scratch`: one 60-d frame per step
+(`policy.history: 1`) → LSTM 256 → MLP 512-256-128 → 16 (`configs/pipeline.yaml` `policy:`). The memory is **never
+cleared at an episode end** except for 7 % of resets (`zero_frac`), so power-on stays in distribution
+(`xterra_loco/mjlab/rl/stateful_rnn.py`; `AnchoredPPO.process_env_step` draws one shared mask for actor and critic).
+No symmetry augmentation (rsl_rl rejects it for recurrent models). `final.pt` = TorchScript `StatefulLSTMPolicy`
+(`runners/policy.py`: h, c held inside, `reset_state(B)`, `step(obs, h, c)`, command clamp + lat-acc envelope +
+zero-command wheel lock in the module). Tests that pin the MLP runs (`TestS0S4Unchanged`, best_s2 loader) are skipped.
+
 **Before doing anything, read `docs/handover/e2e_live/AGENT_CONTEXT.md`** (the living summary: task list, what is
 running, open decisions, event log; **keep it and its "Last updated" line current after every event**, the user may
 switch agents at any time), then `FINDINGS_2026-11-30.md`, then `docs/handover/e2e_live/README.md` and the files it
