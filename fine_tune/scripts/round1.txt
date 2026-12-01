@@ -1,0 +1,12 @@
+# S4F round 1 (FINE_TUNE_STAGE.md 4): one group at a time, x2 / x0.5, from S4V's winner, 500 iterations each.
+# Priority order (delete lines from the BOTTOM if time is short). G4 x2 is skipped: harder effort penalties hurt before.
+# TAG     launch_screen.py --set overrides (none = S4V's weights)
+CTRL
+CTRL2     seed=43
+G3x2      fine_tune.scales.G3=2.0
+G1x2      fine_tune.scales.G1=2.0
+G3x0.5    fine_tune.scales.G3=0.5
+G1x0.5    fine_tune.scales.G1=0.5
+G4x0.5    fine_tune.scales.G4=0.5
+G2x2      fine_tune.scales.G2=2.0
+G2x0.5    fine_tune.scales.G2=0.5

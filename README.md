@@ -1,3 +1,24 @@
+# Branch `curriculum_till_speed`: train the whole curriculum from 0
+
+```bash
+PY=/path/to/conda/envs/dhav/bin/python                    # mjlab 1.5.3 + rsl_rl (see docs/handover)
+OMP_NUM_THREADS=1 $PY -m pytest -q tests/                  # all must pass
+$PY train/run_pipeline.py plan                             # every stage's resolved command and environment
+train/launch.sh                                            # S0 -> ... -> S4V as systemd unit xt-e2e (~17 h on one GPU + gates)
+$PY train/run_pipeline.py status                           # progress; log: logs/pipeline/pipeline.log
+```
+
+- **Chain:** S0 foundation → S1 speed → S2 corner payload → S3 motor/sensor ADR → S4 forces → S4S pyramid slopes →
+  S4T tilted-gravity slopes ≤ 25° + yaw + zero-command hold → S4V speed (cap 6.5) → stop.
+- **Settings:** every value comes from `configs/pipeline.yaml`.
+- **Reproducible:** the same procedure and seed give comparable results, not bit-identical ones (GPU nondeterminism).
+- **Reference results:** the chain as it actually ran on 2026-11-29/12-01 is in `logs/pipeline/` (gates, selections,
+  selected checkpoints, provenance).
+- **Details:** `docs/handover/e2e_live/CURRICULUM_TILL_SPEED_PLAN.md`, `PLAN_AND_CURRICULUM.md` and
+  `REPRODUCIBILITY.md`.
+
+---
+
 # DHAV-Hy high-speed locomotion: team 8914
 
 One blind (proprioception-only) RL policy for xTerra's DHAV-Hy wheeled-legged quadruped, trained end to end from

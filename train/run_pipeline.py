@@ -107,6 +107,32 @@ def improved(new: dict, best: dict | None, speed_tol: float = 0.02) -> bool:
     return fn == fb and new.get("cruise_v", 0.0) > best.get("cruise_v", 0.0) * (1 + speed_tol)
 
 
+def speed_at(g: dict, cmd: float) -> float | None:
+    """Flat speed at command `cmd`, mean over the probed payloads, from the gate's speedprobe.json (None if absent)."""
+    try:
+        rows = json.load(open(PIPE / g["stage"] / "gates" / str(g["iter"]) / "speedprobe.json"))
+    except Exception:  # noqa: BLE001
+        return None
+    v = [float(r["vx_mean"]) for r in rows if abs(float(r["v_cmd"]) - cmd) < 1e-6]
+    return sum(v) / len(v) if v else None
+
+
+def gate_speed_progress(P: dict, stage: str, new: dict, best: dict | None) -> bool:
+    """`gates.speed_progress` stages (user 2026-12-01: "if it reaches 5.5 we increase the bar to 6, and we don't
+    compromise on stability"): a gate is also progress when it is faster at the target command (mean of 0 / 10 kg,
+    + min_gain) while stability holds: broad falls not significantly worse than the best gate (Wilson) and slope
+    falls not higher."""
+    sp = P["gates"].get("speed_progress") or {}
+    if base_stage(stage) not in sp.get("stages", []) or best is None or not gate_valid(new):
+        return False
+    cmd, gain = float(sp["cmd"]), float(sp.get("min_gain", 0.1))
+    vn, vb = speed_at(new, cmd), speed_at(best, cmd)
+    if vn is None or vb is None or vn < vb + gain:
+        return False
+    stable = wilson(new["falls"], new["runs"])[0] <= wilson(best["falls"], best["runs"])[1]
+    return stable and new.get("slope_falls", 0) <= best.get("slope_falls", 0)
+
+
 def adr_complete(adr_state: dict | None) -> bool:
     """Every ADR-moved dimension at both of its limits."""
     if not adr_state:
@@ -446,10 +472,27 @@ def summarize_terrain(rows: list[dict], model: str | None = None) -> dict:
             "cruise_v": t.get("cruise55", {}).get("v_mean", 0.0), "per_scen": t}
 
 
-def export(ckpt: Path, out: Path, vx_max: float | None = None) -> Path:
+def export_flags(P: dict) -> list[str]:
+    """Extra export_deploy.py flags from the config: the zero-command wheel lock (user decision 2026-12-01,
+    SLOPE_ROOT_CAUSE.md 16) is part of every export the pipeline judges, so gates / selection judge what ships."""
+    w = (P.get("export") or {}).get("wheel_lock") or {}
+    if not w.get("enabled", False):
+        return []
+    return ["--wheel-lock", "--lock-cmd-eps", str(float(w["cmd_eps"])), "--lock-w-eps", str(float(w["w_eps"])),
+            *(["--lock-brake-k", str(float(w["brake_k"]))] if float(w.get("brake_k", 0.0)) > 0 else [])]
+
+
+def slope_only(P: dict) -> list[str]:
+    """`--only slope15 slope20 ...` from gates.slope_angles (user scope <= 25 deg); [] = the full battery."""
+    ang = P["gates"].get("slope_angles")
+    return ["--only", *[f"slope{float(a):g}" for a in ang]] if ang else []
+
+
+def export(ckpt: Path, out: Path, vx_max: float | None = None, P: dict | None = None) -> Path:
     cmd = [PY, "scripts/export_deploy.py", str(ckpt), "--out", str(out), "--lat-acc", "2.943"]
     if vx_max is not None:
         cmd += ["--vx-max", str(vx_max)]
+    cmd += export_flags(P if P is not None else load_cfg())
     _run(cmd, out.parent / f"{out.name}.export.log", {**os.environ, "OMP_NUM_THREADS": "1"})
     if not (out / "final.pt").exists():
         raise RuntimeError(f"export of {ckpt} produced no final.pt (see {out.parent / (out.name + '.export.log')})")
@@ -461,7 +504,7 @@ def slope_gate(P: dict, pol: Path, G: Path) -> dict:
     gate's export, summarised by train/eval/slope_summary.py: falls, self-contact scenarios, 7.1 targets met,
     hold roll-back at 25 / 30 deg (0 kg)."""
     env1 = {**os.environ, "OMP_NUM_THREADS": "1"}
-    _run([PY, "scripts/deploy_audit.py", "--policy", str(pol), "--slopes", "--workers", str(P["gates"]["workers"]),
+    _run([PY, "scripts/deploy_audit.py", "--policy", str(pol), "--slopes", *slope_only(P), "--workers", str(P["gates"]["workers"]),
           "--actuator-model", "xterra2026", "--out", str(G / "slope")], G / "slope.log", env1)
     sys.path.insert(0, str(EVAL))
     import slope_summary
@@ -469,6 +512,40 @@ def slope_gate(P: dict, pol: Path, G: Path) -> dict:
     hold = {f"slope_hold_{d:g}": rows.get((d, "0kg"), {}).get("hold") for d in (25.0, 30.0)}
     return {"slope_falls": tot["falls"], "slope_runs": tot["scenarios"], "slope_selfc": tot["selfc"],
             "slope_targets_met": tot["targets_met"], "slope_targets": tot["targets"], **hold}
+
+
+def summarize_turn_hold(results: dict) -> dict:
+    """Summary of deploy_audit --slope-yaw (spin / 3 m/s turn / zero-command hold on 0-25 deg, 0 / 10 kg):
+    falls, mean yaw-rate ratio of the turns on flat (0 deg) and on slopes, mean spin ratio, and the worst zero-command
+    hold speed (any movement; the old roll-back metric missed uphill creep, SLOPE_ROOT_CAUSE.md 17)."""
+    def mean(xs):
+        xs = [x for x in xs if x is not None]
+        return sum(xs) / len(xs) if xs else None
+    turn = lambda flat: mean([abs(r.get("wz_ratio") or 0) for k, r in results.items()   # noqa: E731
+                              if "_turn" in k and (k.startswith("syaw0_") == flat)])
+    holds = [r.get("hold_speed_mps") for k, r in results.items() if "_hold_" in k and r.get("hold_speed_mps") is not None]
+    return {"yaw_falls": sum(1 for r in results.values() if r.get("fell")),
+            "yaw_selfc": sum(1 for r in results.values() if r.get("self_contact_ticks", 0) > 0),
+            "turn_ratio_flat": turn(True), "turn_ratio_slope": turn(False),
+            "spin_ratio": mean([abs(r.get("wz_ratio") or 0) for k, r in results.items() if "_spin_" in k]),
+            "hold_max_mps": max(holds) if holds else None}
+
+
+def turn_hold_gate(P: dict, pol: Path, G: Path) -> dict:
+    """`gates.turn_hold` stages (user 2026-12-01, branch curriculum_till_speed J3): the turning and slope-hold battery
+    on every gate's export, so creep or lost turning is visible at the gate and breaks ties in selection."""
+    _run([PY, "scripts/deploy_audit.py", "--policy", str(pol), "--slope-yaw", "--workers", str(P["gates"]["workers"]),
+          "--actuator-model", "xterra2026", "--out", str(G / "turn_hold")], G / "turn_hold.log",
+         {**os.environ, "OMP_NUM_THREADS": "1"})
+    return summarize_turn_hold(json.load(open(G / "turn_hold" / "audit.json"))["results"])
+
+
+def selection_key(r: dict) -> tuple:
+    """Slope stages: fewest falls (96-seed broad + slope battery + turning/hold battery), then the slowest worst-case
+    zero-command hold (0.05 m/s steps), then the best turning on slopes (0.05 steps), then the faster cruise."""
+    q = lambda x, d: round(x / 0.05) if x is not None else d   # noqa: E731
+    return (r["sel_falls"] + r.get("slope_falls", 0) + r.get("yaw_falls", 0),
+            q(r.get("hold_max_mps"), 0), -q(r.get("turn_ratio_slope"), 0), -r["sel_cruise_v"])
 
 
 def same_side_gap(audit: dict) -> float:
@@ -487,10 +564,24 @@ def apply_accept(P: dict, st: dict, name: str, ref_name: str) -> None:
         return {**g, **(s.get("winner") or {})}, top_speed_0kg(g)
     new, new_top = info(name)
     ref, ref_top = info(ref_name)
+    if P["gates"].get("s4v_ww", True):   # same-side wheel contacts, both winners in the S4V env at its cap (GPU)
+        for d, stg in ((new, name), (ref, ref_name)):
+            d["ww_events"] = ww_count(P, st, name, Path(st["stages"][stg]["selected"]),
+                                      PIPE / name / "accept" / f"ww_{stg}.json")
     ok, why = s4v_accepts(P, ref, new, ref_top, new_top)
     st["stages"][name]["accepted"] = ok
     log(st, f"[{name}] {'ACCEPTED' if ok else 'REJECTED'} vs {ref_name}: {why}")
     save_state(st)
+
+
+def ww_count(P: dict, st: dict, stage: str, ckpt: Path, out: Path) -> int:
+    """Same-side front-rear wheel-wheel contacts of `ckpt` in `stage`'s environment at its cap (train/eval/ww_probe.py,
+    1024 robots x 1500 steps, seed 7; GPU, run only with no trainer). Cached in `out`."""
+    if not out.exists():
+        out.parent.mkdir(parents=True, exist_ok=True)
+        _run([PY, str(EVAL / "ww_probe.py"), "--task", stage_spec(P, stage)["task"], "--ckpt", str(ckpt),
+              "--out", str(out)], out.with_suffix(".log"), stage_env(P, st, stage))
+    return len(json.load(open(out))["events"])
 
 
 def s4v_accepts(P: dict, ref: dict, new: dict, ref_top: float | None, new_top: float | None) -> tuple[bool, str]:
@@ -506,6 +597,10 @@ def s4v_accepts(P: dict, ref: dict, new: dict, ref_top: float | None, new_top: f
     floor = float(P["speed"]["same_side"]["floor"])
     if not (new.get("same_side_gap_min", 1.0) >= floor):
         return False, f"same-side gap {new.get('same_side_gap_min')} < {floor}"
+    if "ww_events" in new and "ww_events" in ref and ww_worse(ref["ww_events"], new["ww_events"]):
+        # user 2026-12-01: "0 wheel-wheel contacts" cannot hold (S4T's winner already has 27 in ww_probe at cap 6.5);
+        # not more than the reference beyond Poisson noise (S6's ww_worse rule)
+        return False, f"same-side wheel contacts {new['ww_events']} vs {ref['ww_events']} (beyond Poisson noise)"
     if ref_top is not None and (new_top is None or new_top < ref_top + 0.1):
         return False, f"top speed {new_top} not above {ref_top} + 0.1"
     return True, "ok"
@@ -538,6 +633,8 @@ def gate(P: dict, stage: str, ckpt: Path, n: int, seeds: int) -> dict:
     g = summarize_terrain(terrain([pol], G / "terrain.json", seeds, P["gates"]["select_seed0"], P, stage=stage))
     if base_stage(stage) in P["gates"].get("slope_stages", []):   # SLOPE_PLAN.md 7.1: slope battery on the export
         g.update(slope_gate(P, pol, G))
+    if base_stage(stage) in (P["gates"].get("turn_hold") or {}).get("stages", []):
+        g.update(turn_hold_gate(P, pol, G))
     if g["runs"] == 0:
         raise RuntimeError(f"gate {stage}/{n}: Terrain.py screen produced 0 runs (see {G / 'terrain.log'})")
     g.update({"stage": stage, "iter": n, "ckpt": str(ckpt), "seeds": seeds, "screen": screen})
@@ -617,7 +714,15 @@ def select(P: dict, st: dict, stage: str, gates: list[dict], lat_ref: str | None
     if len(clean) < len(gates):
         log(st, f"[{stage}] selection: {len(gates) - len(clean)} gate(s) excluded for audit self-contact / falls"
                 + ("" if clean else " -- none clean, using all"))
-    top = sorted(pool, key=gate_score)[:3]
+    sp = P["gates"].get("speed_progress") or {}
+    spd = base_stage(stage) in sp.get("stages", [])
+    if spd:   # speed stages: the 3 fastest gates (target command) among those as stable as the most stable one
+        m = min(pool, key=gate_score)
+        hi = wilson(m["falls"] + m.get("slope_falls", 0), m["runs"])[1]
+        stable = [g for g in pool if wilson(g["falls"] + g.get("slope_falls", 0), g["runs"])[0] <= hi]
+        top = sorted(stable, key=lambda g: -(speed_at(g, float(sp["cmd"])) or 0.0))[:3]
+    else:
+        top = sorted(pool, key=gate_score)[:3]
     out = PIPE / stage / "selection"
     pols = [export(Path(g["ckpt"]), out / f"exp_{g['iter']}") for g in top]
     rows = terrain(pols, out / "terrain96.json", P["gates"]["select_seeds"], P["gates"]["select_seed0"], P, stage=stage)
@@ -637,8 +742,18 @@ def select(P: dict, st: dict, stage: str, gates: list[dict], lat_ref: str | None
             f"{r['iter']}: {r['sel_falls']}/{r['sel_runs']} at 0 ms + {r['sel_lat_falls']}/{r['sel_lat_runs']} at "
             f"{lat_ref['ms']} ms" for r in res) + f"; {lat_ref['stage']} winner at {lat_ref['ms']} ms: "
             f"{lat_ref['falls']}/{lat_ref['runs']}")
+    elif spd:   # fastest at the target command among candidates as stable as the most stable one (288 runs)
+        m = min(res, key=selection_key)
+        hi = wilson(m["sel_falls"], m["sel_runs"])[1]
+        ok = [r for r in res if wilson(r["sel_falls"], r["sel_runs"])[0] <= hi
+              and r.get("slope_falls", 0) <= m.get("slope_falls", 0)
+              and r.get("yaw_falls", 0) <= m.get("yaw_falls", 0)]   # J3: no more falls in the turning / hold battery
+        best = max(ok or [m], key=lambda r: (speed_at(r, float(sp["cmd"])) or 0.0, -r["sel_falls"]))
+        log(st, f"[{stage}] selection (speed): " + "; ".join(
+            f"{r['iter']}: {r['sel_falls']}/{r['sel_runs']}, {speed_at(r, float(sp['cmd'])) or 0:.2f} m/s at cmd {sp['cmd']}"
+            for r in res) + f" -> {best['iter']}")
     else:   # slope stages: + the gate's slope-battery falls (deterministic, the same scenarios for every candidate)
-        best = min(res, key=lambda r: (r["sel_falls"] + r.get("slope_falls", 0), -r["sel_cruise_v"]))
+        best = min(res, key=selection_key)
     json.dump({"candidates": res, "winner": best, "latency_reference": lat_ref}, open(out / "selection.json", "w"), indent=1)
     return best
 
@@ -803,6 +918,9 @@ def run_stage(P: dict, st: dict, name: str, cap_override: float | None = None, i
         tr = _Done()
         log(st, f"[{tag}] ADOPTED offline run {ad['run_dir']} up to model_{ad['upto']} (config checks: {ad['checks']}); "
                 f"no training, the stage's gates / selection / acceptance run as for a trained stage")
+    elif ck and max(ck) >= max_iter - 1:   # training already finished (restart at the stage end): gates + selection only
+        tr = _Done()
+        log(st, f"[{tag}] training already complete (model_{max(ck)}); no trainer, stage-end gates and selection only")
     elif ck:   # pipeline restarted mid-stage (reboot): resume from the last checkpoint
         last = max(ck)
         tr = Trainer(train_cmd(P, name, max_iter, f"{run_name}_r{len(dirs)}", resume=(ck[last].parent.name, ck[last].name)),
@@ -872,7 +990,7 @@ def run_stage(P: dict, st: dict, name: str, cap_override: float | None = None, i
             g = done_g
             gates.append(g)
             s["gates"] = gates
-            imp = improved(g, best_gate)
+            imp = improved(g, best_gate) or gate_speed_progress(P, tag, g, best_gate)
             best_gate = g if imp else best_gate
             flat = 0 if imp else flat + (1 if s.get("curriculum_done") else 0)
             log(st, f"[{tag}] gate {g['iter']}: falls {g['falls']}/{g['runs']} cruise {g['cruise_v']:.2f} "
@@ -942,7 +1060,8 @@ def run_stage(P: dict, st: dict, name: str, cap_override: float | None = None, i
         if getattr(gate_thread, "_res", {}).get("g"):
             gates.append(gate_thread._res.pop("g"))   # type: ignore[attr-defined]
     ck = stage_ck(stage_dirs())
-    for n in end_gate_points(ck, every, max_iter, step=iters is not None):   # the stage's last gated checkpoint(s)
+    last_too = iters is not None or tag in (P["gates"].get("gate_last") or [])   # gates.gate_last (2026-12-01)
+    for n in end_gate_points(ck, every, max_iter, step=last_too):   # the stage's last gated checkpoint(s)
         if n not in [g["iter"] for g in gates] and not end_reason.startswith("HARD"):
             gates.append(gate(P, tag, ck[n], n, P["gates"]["screen_seeds"]))
     s["gates"] = gates
@@ -1615,12 +1734,15 @@ def cmd_plan(P: dict) -> None:
 
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("cmd", choices=("plan", "run", "status", "gate", "final", "adopt"))
+    ap.add_argument("cmd", choices=("plan", "run", "status", "gate", "final", "adopt", "export-flags"))
     ap.add_argument("args", nargs="*")
     a = ap.parse_args()
     P = load_cfg()
     if a.cmd == "plan":
         cmd_plan(P)
+        return 0
+    if a.cmd == "export-flags":   # for shell screens: `export-flags` = export lock flags, `export-flags slope` = --only
+        print(" ".join(slope_only(P) if a.args[:1] == ["slope"] else export_flags(P)))
         return 0
     PIPE.mkdir(parents=True, exist_ok=True)
     st = load_state()

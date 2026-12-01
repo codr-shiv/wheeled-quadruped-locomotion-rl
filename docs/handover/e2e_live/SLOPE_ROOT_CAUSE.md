@@ -273,3 +273,61 @@ is dominated by the noise: E|N(mu, 19)| changes by ~2 % between mu = 0 and 3.4, 
 Low std alone does not remove the bias either: conv2 (S4, std 0.25, 1000 it, no zero-command term) +3.01 rad/s, 0.081 m/s.
 Candidate (not built): an auxiliary loss on the actor's MEAN wheel output for zero-command samples (std-independent,
 same mechanism as the KL anchor in AnchoredPPO), or the zero-command reward applied during the std-convergence step.
+
+
+## 16. Wheel lock in final.pt (user decision 2026-12-01) -- evaluation
+`scripts/export_deploy.py --wheel-lock` (`WheelLockPolicy`): newest command |vx|,|vy|,|wz| < 0.05 AND every wheel
+slower than 2 rad/s -> the 4 wheel actions are 0 (velocity target 0: the loop brakes the wheel); otherwise the output is
+unchanged (asserted at export, `tests/test_wheel_lock.py`). Same seeds, lock off -> on (logs/branches/screens/eval/wheel_lock):
+- zero-command drift (stand_10kg): S4 0.078 -> PASS, T30 0.117 -> PASS.
+- broad 72: S4 5 -> 3 falls, T30 3 -> 1. Every run differs because every Terrain.py scenario starts with 1 s at zero
+  command (the lock correctly holds the robot) and the different start then diverges; the screen itself is
+  deterministic (3 seeds re-run: identical).
+- audit: no check lost except one joint-acceleration failure that moved from lat_+0.5 to lat_-0.5 (T30; noise).
+- slope battery: T30 identical (0 falls, 0 self-contacts); S4 one more fall (slope25_up_3_0kg).
+Adopted (A1 criteria met); wired into every pipeline export via `export.wheel_lock` in configs/pipeline.yaml.
+
+## 17. Yaw tracking and zero-command hold on slopes (deploy_audit --slope-yaw, 2026-12-01 ~07:30)
+New scenario set `slope_yaw_battery` (0 / 15 / 20 / 25 deg, 0 / 10 kg): spin in place wz +-1 / +-0.5, a 3 m/s turn at
+wz 0.8 starting uphill / across, zero-command hold facing up / down / across; new metric `hold_speed_mps` (any
+movement; the gates' `rollback_mps` counted only rolling back and missed uphill creep). Exports with the wheel lock.
+Results in logs/branches/screens/eval/slope_yaw/{S4,S4S,S4T_g1000}. S4T gate 1000 (0 falls in the set; S4 4, S4S 2):
+- hold, 0 / 10 kg: flat 0.00; facing uphill 0.46-0.66 m/s (drives uphill); facing downhill 0.03-0.40 (drives
+  downhill); across 0.00. The policy's forward wheel push turns the wheels faster than the lock's 2 rad/s threshold
+  whenever gravity has a component along the wheels, so the lock never engages.
+- yaw, measured / commanded: spin +-1: flat 1.01-1.06, 25 deg 0.84-0.86. Spin +-0.5: flat 0.78-1.03, slopes 0.64-0.88.
+  **Turning while driving (3 m/s, wz 0.8): flat 0.72-0.75 (weak even on flat), uphill 0.47-0.68, across the slope at
+  20-25 deg 0.01-0.12 (0 kg; 0.88 at 25 deg with 10 kg).** S4 / S4S are similar or worse (S4: 0.03 across at 25 deg).
+- Training already gives tilted robots the same yaw commands (+-1.5 rad/s, 50 % heading control) and the same reward
+  (track_ang_vel_z_exp, std 0.5, weight 3). With std 0.5 a 0.2 rad/s error still earns 85 % of the reward, so
+  under-turning while driving costs little; nothing in the gates measured yaw on slopes.
+
+## 18. Holding still on a slope cannot come from the wheel lock (measured 2026-12-01 ~07:45)
+S4T m1000, hold at zero command (`hold_speed_mps`, any movement), facing up / down, 0 / 10 kg:
+- lock w_eps 2 (current): 15-25 deg 0.03-0.66 m/s (the policy's forward push turns the wheels faster than 2 rad/s,
+  so the lock never engages).
+- lock w_eps 8 (engages): 25 deg 0.24-0.42 m/s, now sliding DOWNHILL whichever way the robot faces.
+  Cause: the wheel velocity loop's gain is 0.5 N m s/rad (`damping` 0.5, constants), so a zero target brakes with
+  0.5 * w only and the robot must slide ~0.3 m/s for that torque to balance gravity on 25 deg.
+- brake gain (locked target = -k * wheel speed, `--lock-brake-k`): k 5 and k 10 both leave ~0.13 m/s. Trace (k 5, 25 deg
+  uphill): the front wheels slip forward at +2.6 rad/s against a saturated -10 target while the body slides back,
+  and every 1-2 s all four targets flip between +10 and -10: with the 20-40 ms observation delay the feedback through
+  the policy loop oscillates instead of settling. k 10 is no better than k 5.
+=> With the fixed PD gains (rule: no PD changes) a hold on a slope needs the POLICY to output the holding wheel
+target itself. The wrapper can only remove the flat-ground creep. `brake_k` stays 0 (off). Open item for the user.
+**Adopted 2026-12-01 ~08:15: `export.wheel_lock.w_eps` 2 -> 8 rad/s** (brake_k 0). S4T m1000, lock 8 vs lock 2:
+broad 72 identical (6/72, same runs), slope battery 0/72 falls, 0 self-contacts, audit failed-check list identical
+(fwd_1mps re-run alone: 20/20; its first run hit the deploy_audit scene-file race), zero-command hold on slopes
+halved (25 deg 0.48 -> 0.28 m/s facing up, 0 kg), flat 0.00 unchanged.
+
+## 19. S4T re-run (yaw_track std 0.25 / weight 4.5) winner m1500: turning test (2026-12-01 10:35)
+Selected m1500: broad 16/288 (first S4T 23/288, S4 9/288), slopes 0 falls / 0 self-contacts, check PASS.
+Slope yaw set vs the first S4T m1000 (ratio measured / commanded):
+- spin in place: clearly better on slopes (25 deg +-1: 0.97 vs 0.85; +-0.5: 0.97 vs 0.74 at 0 kg).
+- turning while driving 3 m/s: flat 0.76-0.85 (was 0.72-0.75); uphill 0.39-0.67 (was 0.47-0.68);
+  **across the slope at 25 deg: 0.00 (was 0.01 / 0.88)**: still cannot turn while crossing a steep slope.
+- hold (lock w_eps 8): slides 0.09-0.49 m/s on 15-25 deg (downhill), flat 0.
+=> The tighter yaw reward fixed turning in place, not turning while driving on slopes. Open item for the user.
+S4V baseline on m1500 (cap 6.5): flat speed at cmd 5.0 / 5.5 / 6.0 / 6.5: 5.04 / 4.73 / 2.85 / 1.38 m/s (0 kg),
+4.88 / 3.80 / 1.79 / 1.02 (10 kg): it collapses above its 4.19 training cap; ww_probe 8 same-side wheel contacts;
+broad 2/72.

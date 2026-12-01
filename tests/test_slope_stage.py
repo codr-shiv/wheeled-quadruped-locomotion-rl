@@ -348,3 +348,28 @@ class TestStandWheel(unittest.TestCase):
         cmd = torch.tensor([[0.0, 0.0, 0.0], [1.0, 0.0, 0.0]])
         env = N(command_manager=N(get_command=lambda _: cmd))
         self.assertEqual(term(env).tolist(), [3.0, 0.0])   # penalised only at zero command
+
+
+class TestYawTrack(unittest.TestCase):
+    """SLOPE_ROOT_CAUSE.md 17: slope_tilt.yaw_track tightens track_ang_vel_z_exp from S4T on; null = unchanged."""
+
+    def _cfg(self, stage, y):
+        import tempfile
+        import yaml
+        from xterra_loco.mjlab.tasks.velocity.config.dhav1w import e2e_env_cfg as E
+        P = yaml.safe_load((REPO / "configs/pipeline.yaml").read_text())
+        P["slope_tilt"]["yaw_track"] = y
+        with tempfile.NamedTemporaryFile("w", suffix=".yaml", delete=False) as f:
+            yaml.safe_dump(P, f)
+        old = E.CONFIG_PATH
+        try:
+            E.CONFIG_PATH = Path(f.name)
+            return E.e2e_env_cfg(stage)
+        finally:
+            E.CONFIG_PATH = old
+
+    def test_yaw_track(self):
+        base = self._cfg("S4T", None).rewards["track_ang_vel_z_exp"]
+        t = self._cfg("S4T", {"std": 0.25, "weight": 4.5}).rewards["track_ang_vel_z_exp"]
+        self.assertEqual((t.params["std"], t.weight), (0.25, 4.5))
+        self.assertEqual(base.params["std"], self._cfg("S4", {"std": 0.25, "weight": 4.5}).rewards["track_ang_vel_z_exp"].params["std"])
