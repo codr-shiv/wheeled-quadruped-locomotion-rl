@@ -69,6 +69,9 @@
   2 x 500 it (+ speed stages: top speed not rising > 0.1); extension +500 (max +50 % of the cap) only if the last 2
   gates each improved (or top speed +0.2) AND reward +3 %. Stage ends / decisions -> configs/stage_log.yaml.
   Orchestrator restarted at S0 iteration 16 (resumed from model_0).
+- 2026-12-01 ~08:57 [recovery] ramp curriculum bug: `ramp_tracker` only counted robots on ramps steeper than tan 0.07,
+  but every ramp robot starts at row 0 (flat), so none could ever promote (ramp_deg stuck at 0 by S0 it 191). Fix:
+  track every ramp-column robot. Restarted right after model_200 (resumed from it).
 - 2026-11-30 ~19:00: user stopped `abl_cg` (S0 gate 5500) and chose to build here.
 - 2026-11-30 ~19:00–21:00: v2 implemented; tests 247 passed; LSTM S0 training smoke (512 envs) OK; benchmark at 4096
   envs; full-pipeline smoke run (`train/smoke_run.py`) started.

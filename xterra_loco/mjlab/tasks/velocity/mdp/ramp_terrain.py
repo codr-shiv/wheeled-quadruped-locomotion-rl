@@ -258,14 +258,16 @@ class ramp_tracker:
         self._was_still = torch.zeros(n, dtype=torch.bool, device=dev)
 
     def __call__(self, env, env_ids=None, command_name: str = "twist", up_min: float = 0.3, still_thr: float = 0.1,
-                 min_tan: float = 0.07, asset_name: str = "robot"):
+                 asset_name: str = "robot"):
         S = env._xt_ramp_stats
         fresh = env.episode_length_buf <= 0
         if bool(fresh.any()):
             for k in self.KEYS:
                 S[k][fresh] = 0.0
             self._was_still[fresh] = False
-        m = ramp_mask(env) & (ramp_tan(env) > min_tan)
+        # every ramp-column robot, flat rows included: row 0 is flat (tan 0) and its robots must be able to promote
+        # ("uphill" = towards the crest). 2026-12-01: a tan > 0.07 filter here kept every robot at row 0.
+        m = ramp_mask(env)
         a = env.scene[asset_name]
         p = a.data.root_link_pos_w[:, :2]
         dx = p[:, 0] - env.scene.env_origins[:, 0]
