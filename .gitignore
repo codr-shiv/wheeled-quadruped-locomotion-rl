@@ -52,3 +52,6 @@ logs/pipeline/*/topspeed*/export/
 logs/pipeline/_aborted_*/**/export/
 logs/pipeline/_aborted_*/**/selection/exp_*/
 logs/pipeline/_aborted_*/**/train.log
+
+# live run state (written by train/run_pipeline.py while training; commit a curated copy only when asked)
+logs/pipeline/

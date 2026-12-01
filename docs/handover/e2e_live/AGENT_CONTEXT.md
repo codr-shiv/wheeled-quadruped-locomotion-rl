@@ -82,6 +82,16 @@
 - 2026-12-01 13:37 false hard failure 5 min after that resume ("episode length fell": every episode restarts at a
   resume). Stopped during the selection again. [recovery]: the hard-failure check runs only after 300 iterations of
   the current trainer process (fresh start, resume or cap continuation). S0 resumed from model_1000 again.
+- 2026-12-01 15:37 [incident] in /home/robotics/xterra_high_speed_challenge someone (VS Code started 15:36) ran
+  `git stash` x2 + `git checkout scratch_run` (later pulled to fd0c9c4) while the run was live from that folder.
+  scratch_run tracks run 1's logs/pipeline, so the checkout overwrote the live pipeline.log / S0 gate files and would
+  have fed run-1 gate.json files (S0 1500..6000) to our selection, and the next gate / stage would have loaded the MLP
+  code. [recovery] (no force-checkout of the user's folder): stopped our units at S0 it ~1420 (last ckpt 1300);
+  backup of the live logs/pipeline at /home/robotics/xt_backup_20261201_1540/; NEW WORKTREE
+  **/home/robotics/xterra_lstm_run** (branch lstm_scratch); live state rebuilt there (state.json from memory,
+  committed S0 gates 500 / 1000, train.log), our S0 run dirs MOVED there, checkpoint paths rewritten; logs/pipeline
+  untracked + gitignored on lstm_scratch (a branch switch can no longer overwrite it); relaunched from the worktree.
+  **The run now lives in /home/robotics/xterra_lstm_run; do not edit code there while it runs.**
 - 2026-11-30 ~19:00: user stopped `abl_cg` (S0 gate 5500) and chose to build here.
 - 2026-11-30 ~19:00–21:00: v2 implemented; tests 247 passed; LSTM S0 training smoke (512 envs) OK; benchmark at 4096
   envs; full-pipeline smoke run (`train/smoke_run.py`) started.
