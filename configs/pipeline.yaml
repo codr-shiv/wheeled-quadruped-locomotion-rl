@@ -155,6 +155,22 @@ stages:
   - {name: S7, task: xTerra-Mjlab-Velocity-Dhav1w-E2E-S7, iterations: 1500, min: 1000, warm: S5, anchor: true,
      exit: convergence}
 
+# User 2026-12-01: adaptive stage length (S0-S4; not the S5 latency steps or S7's std anneal). Every decision is logged
+# as [decision] in logs/pipeline/pipeline.log and written to configs/stage_log.yaml with the stage's end iteration.
+plateau:
+  enabled: true
+  min_frac: 0.5             # never promoted on a plateau before 50 % of the stage's original cap
+  window: 2                 # plateau: none of the last 2 gates improved on the best earlier gate (falls, then cruise),
+  reward_win: 500           #   training reward moved < reward_tol between the last two 500-iteration windows,
+  reward_tol: 0.03          #   and (speed stages) top speed of those gates not > earlier best + speed_tol
+  speed_tol: 0.1
+  extend:                   # at the cap: + step iterations (up to max_frac x the cap in total) ONLY if improving strongly:
+    step: 500               #   the last 2 gates each improved (or top speed +speed_gain over them) AND the training
+    max_frac: 0.5           #   reward rose >= reward_gain between the last two reward_win windows
+    speed_gain: 0.2
+    reward_win: 250
+    reward_gain: 0.03
+
 final:
   enabled: true
   # The S7 winner ships if its mean action std < convergence.max_std and its broad + slope falls on fresh seeds are not

@@ -1,0 +1,17 @@
+{
+ "stages": {
+  "S0": {
+   "status": "running",
+   "run_name": "e2e_S0",
+   "max_iter": 4500,
+   "gates": [],
+   "run_dirs": [
+    "/home/robotics/xterra_high_speed_challenge/logs/him_rsl_rl/mjlab/e2e/dhav1w/2026-12-01_07-49-07_e2e_S0"
+   ],
+   "curriculum_done": false
+  }
+ },
+ "events": [
+  "2026-12-01 07:49:04 [S0] start: task xTerra-Mjlab-Velocity-Dhav1w-E2E-S0, 4500 iterations (min 3000), warm None, anchor off, forward range up to 7.0 m/s from S1"
+ ]
+}

@@ -412,3 +412,40 @@ def test_speed_probe_fall_rows_count_as_zero(tmp_path, monkeypatch):
     _json.dump(rows, open(d / "speedprobe.json", "w"))
     monkeypatch.setattr(rp, "PIPE", tmp_path)
     assert rp.top_speed_0kg({"stage": "S5", "iter": 100}) == 0.0
+
+
+def _g(it, falls, cruise=1.0, top=0.0):
+    return {"iter": it, "falls": falls, "runs": 72, "cruise_v": cruise, "top_speed": top, "stage": "S1"}
+
+
+def test_plateau_detection():
+    cfg = {"window": 2, "reward_win": 100, "reward_tol": 0.03, "speed_tol": 0.1}
+    flat_rew = [10.0] * 400
+    gs = [_g(500, 20), _g(1000, 10), _g(1500, 11), _g(2000, 12)]
+    assert rp.plateau(gs, flat_rew, cfg, speed=False)[0]
+    assert not rp.plateau(gs[:3], flat_rew, cfg, speed=False)[0]                        # too few gates
+    assert not rp.plateau(gs[:3] + [_g(2000, 5)], flat_rew, cfg, speed=False)[0]       # last gate improved
+    assert not rp.plateau(gs, [10.0 + 0.01 * i for i in range(400)], cfg, speed=False)[0]   # reward still rising
+    assert not rp.plateau([_g(500, 20, top=4.0), _g(1000, 10, top=4.5), _g(1500, 11, top=4.6), _g(2000, 12, top=5.0)],
+                          flat_rew, cfg, speed=True)[0]                                 # top speed rising
+
+
+def test_strong_progress_for_cap_extension():
+    cfg = {"speed_gain": 0.2, "reward_win": 100, "reward_gain": 0.03}
+    up = [10.0 + 0.01 * i for i in range(400)]
+    gs = [_g(500, 30), _g(1000, 20), _g(1500, 12)]
+    assert rp.strong_progress(gs, up, cfg, speed=False)[0]
+    assert not rp.strong_progress(gs, [10.0] * 400, cfg, speed=False)[0]               # reward flat
+    assert not rp.strong_progress([_g(500, 30), _g(1000, 20), _g(1500, 25)], up, cfg, speed=False)[0]
+    assert rp.strong_progress([_g(500, 30, top=4.0), _g(1000, 30, top=4.2), _g(1500, 30, top=4.4)], up, cfg,
+                              speed=True)[0]                                            # speed rising
+
+
+def test_stage_log_written(tmp_path, monkeypatch):
+    import yaml as _yaml
+    monkeypatch.setattr(rp, "PIPE", tmp_path)
+    rp.stage_log("S0", event={"plateau_promotion": 2500, "why": "x"})
+    rp.stage_log("S0", end_iter=2500, cap=4500, final_cap=4500, end_reason="plateau")
+    d = _yaml.safe_load(open(tmp_path / "stage_log.yaml"))
+    assert d["stages"]["S0"]["end_iter"] == 2500 and d["stages"]["S0"]["events"][0]["plateau_promotion"] == 2500
+    assert not rp.STAGE_LOG.exists() or rp.STAGE_LOG != tmp_path / "stage_log.yaml"

@@ -93,6 +93,89 @@ def gate_score(g: dict) -> tuple:
     return (g.get("falls", 1e9) + g.get("slope_falls", 0), -g.get("cruise_v", 0.0))
 
 
+def _mean(x: list[float]) -> float:
+    return sum(x) / len(x) if x else float("nan")
+
+
+def reward_trend(rew: list[float], win: int) -> float | None:
+    """Relative change of the mean training reward: last `win` iterations vs the `win` before them (None if short)."""
+    if len(rew) < 2 * win:
+        return None
+    a, b = _mean(rew[-2 * win:-win]), _mean(rew[-win:])
+    return (b - a) / max(abs(a), 1e-6)
+
+
+def plateau(gates: list[dict], rew: list[float], cfg: dict, speed: bool) -> tuple[bool, str]:
+    """User 2026-12-01: a stage that has stopped improving is promoted. Plateau = none of the last `window` valid gates
+    improved on the best earlier gate (falls first, then cruise; improved()), the training reward moved less than
+    `reward_tol` (relative) between the last two `reward_win`-iteration windows, and (speed stages) the flat top speed
+    of those gates is not above the earlier best by more than `speed_tol` m/s."""
+    w = int(cfg.get("window", 3))
+    gs = sorted((g for g in gates if gate_valid(g)), key=lambda g: g["iter"])
+    if len(gs) < w + 1:
+        return False, f"{len(gs)} valid gates (< {w + 1})"
+    old, new = gs[:-w], gs[-w:]
+    best = min(old, key=gate_score)
+    for g in new:
+        if improved(g, best):
+            return False, f"gate {g['iter']} improved on {best['iter']}"
+        best = g if gate_score(g) < gate_score(best) else best
+    if speed:
+        t_old = max(float(g.get("top_speed") or 0.0) for g in old)
+        t_new = max(float(g.get("top_speed") or 0.0) for g in new)
+        if t_new > t_old + float(cfg.get("speed_tol", 0.1)):
+            return False, f"top speed rising {t_old:.2f} -> {t_new:.2f}"
+    tr = reward_trend(rew, int(cfg.get("reward_win", 500)))
+    if tr is None:
+        return False, "reward history too short"
+    if abs(tr) > float(cfg.get("reward_tol", 0.03)):
+        return False, f"reward still moving ({tr:+.1%})"
+    return True, (f"no gate improved in {[g['iter'] for g in new]} (best {min(gs, key=gate_score)['iter']}), "
+                  f"reward {tr:+.1%}")
+
+
+def strong_progress(gates: list[dict], rew: list[float], cfg: dict, speed: bool) -> tuple[bool, str]:
+    """User 2026-12-01: a stage at its cap gets more iterations only if it is still improving strongly: the last two
+    valid gates each improved on everything before them (improved()), or (speed stages) the flat top speed rose by
+    >= `speed_gain` m/s over the last two gates; AND the training reward rose by >= `reward_gain` (relative) between
+    the last two `reward_win` windows."""
+    gs = sorted((g for g in gates if gate_valid(g)), key=lambda g: g["iter"])
+    if len(gs) < 3:
+        return False, f"{len(gs)} valid gates (< 3)"
+    a, b, c = gs[-3], gs[-2], gs[-1]
+    best_a = min(gs[:-2], key=gate_score)
+    gates_up = improved(b, best_a) and improved(c, min(gs[:-1], key=gate_score))
+    speed_up = speed and float(c.get("top_speed") or 0.0) >= float(a.get("top_speed") or 0.0) + \
+        float(cfg.get("speed_gain", 0.2))
+    tr = reward_trend(rew, int(cfg.get("reward_win", 250)))
+    rew_up = tr is not None and tr >= float(cfg.get("reward_gain", 0.03))
+    why = f"gates {b['iter']},{c['iter']} improved {gates_up}, top speed up {speed_up}, reward {tr if tr is None else f'{tr:+.1%}'}"
+    return (gates_up or speed_up) and rew_up, why
+
+
+STAGE_LOG = REPO / "configs" / "stage_log.yaml"
+
+
+def stage_log(tag: str, **kw) -> None:
+    """User 2026-12-01: where each stage ended (and every plateau / cap-extension decision) is written to
+    configs/stage_log.yaml (written by the run; not an input). Redirected with the pipeline dir in smoke / tests."""
+    path = STAGE_LOG if PIPE == REPO / "logs" / "pipeline" else PIPE / "stage_log.yaml"
+    try:
+        d = yaml.safe_load(open(path)) if path.exists() else None
+    except Exception:  # noqa: BLE001
+        d = None
+    d = d or {"note": "written by train/run_pipeline.py: stage end iterations and plateau / cap-extension decisions",
+              "stages": {}}
+    e = d["stages"].setdefault(tag, {})
+    ev = kw.pop("event", None)
+    e.update({k: v for k, v in kw.items() if v is not None})
+    if ev:
+        e.setdefault("events", []).append({"time": time.strftime("%Y-%m-%d %H:%M:%S"), **ev})
+    tmp = path.with_suffix(".tmp")
+    yaml.safe_dump(d, open(tmp, "w"), sort_keys=False)
+    os.replace(tmp, path)
+
+
 def gate_valid(g: dict) -> bool:
     """A gate counts only if its Terrain.py screen actually ran (a broken evaluator gives 0 runs = "0 falls")."""
     return int(g.get("runs", 0)) > 0 and not g.get("invalid")
@@ -839,7 +922,12 @@ def run_stage(P: dict, st: dict, name: str, cap_override: float | None = None, i
     json.dump(rec, open(PIPE / tag / "stage_env.json", "w"), indent=1)
     record_provenance(PIPE / tag)
     warm = selected_ckpt(st, spec["warm"]) if spec.get("warm") else None
-    s.update({"status": "running", "run_name": run_name, "max_iter": max_iter})
+    cap0 = max_iter
+    max_iter = max(max_iter, int(s.get("max_iter", max_iter)))   # a cap already extended before a restart is kept
+    s.update({"status": "running", "run_name": run_name, "max_iter": max_iter, "cap0": cap0})
+    PL = P.get("plateau") or {}
+    adaptive = iters is None and spec["exit"] not in ("convergence", "latency_steps") and bool(PL.get("enabled", True))
+    is_speed = speed_stage(P, name)
     log(st, f"[{tag}] start: task {spec['task']}, {max_iter} iterations (min {min_iter}), warm {warm}, "
             f"anchor {env.get('XT_ANCHOR_BETA', 'off')}, forward range up to {P['command']['speed_cap']} m/s from "
             f"{P['command'].get('speed_from', 'S1')}")
@@ -857,6 +945,7 @@ def run_stage(P: dict, st: dict, name: str, cap_override: float | None = None, i
     dirs = stage_dirs()
     ck = stage_ck(dirs)
     resumes = 0
+    target = max_iter   # the iteration the current trainer process ends at
     if ck:   # pipeline restarted mid-stage (reboot): resume from the last checkpoint
         last = max(ck)
         tr = Trainer(train_cmd(P, name, max_iter, f"{run_name}_r{len(dirs)}", resume=(ck[last].parent.name, ck[last].name)),
@@ -974,14 +1063,41 @@ def run_stage(P: dict, st: dict, name: str, cap_override: float | None = None, i
             end_reason = f"exit criterion {spec['exit']} held since {since}"
         elif it >= min_iter and flat >= 2:
             end_reason = "2 consecutive gates without improvement after the curriculum finished"
-        elif it >= max_iter - 1:
-            end_reason = "iteration cap"
+        elif adaptive and it >= int(float(PL.get("min_frac", 0.5)) * cap0) and done_g is not None:
+            ok_p, why_p = plateau(gates, tb_series(dirs, "Train/mean_reward"), PL, is_speed)
+            if ok_p:
+                end_reason = f"plateau at {it}: {why_p}"
+                log(st, f"[decision] {tag}: promoted on plateau at iteration {it} ({why_p})")
+                stage_log(tag, event={"plateau_promotion": it, "why": why_p})
+        if not end_reason and it >= max_iter - 1:
+            ext = PL.get("extend") or {}
+            room = int(float(ext.get("max_frac", 0.5)) * cap0) - (max_iter - cap0)
+            ok_e, why_e = (strong_progress(gates, tb_series(dirs, "Train/mean_reward"), ext, is_speed)
+                           if adaptive and room > 0 else (False, "no extension room" if adaptive else "fixed stage"))
+            if ok_e and gates and max(g["iter"] for g in gates) >= max_iter - int(P["gates"]["every"]) - 1:
+                step_ = min(int(ext.get("step", 500)), room)
+                log(st, f"[decision] {tag}: cap {max_iter} -> {max_iter + step_}: still improving strongly ({why_e})")
+                stage_log(tag, event={"cap_extended": [max_iter, max_iter + step_], "why": why_e})
+                max_iter += step_
+                s["max_iter"] = max_iter
+            elif ok_e:
+                pass   # wait for the cap's gate before deciding
+            else:
+                end_reason = "iteration cap" + (f" (not extended: {why_e})" if adaptive else "")
         if end_reason:
             break
         if not tr.alive():   # crashed or finished
+            if ck and max(ck) >= target - 1 and max_iter > target:   # planned continuation after a cap extension
+                last = max(ck)
+                target = max_iter
+                log(st, f"[{tag}] continuing from {last} to the extended cap {max_iter}")
+                tr = Trainer(train_cmd(P, name, max_iter - last, f"{run_name}_x{max_iter}",
+                                       resume=(ck[last].parent.name, ck[last].name)), env, PIPE / tag / "train.log")
+                save_state(st)
+                continue
             if ck and max(ck) >= max_iter - 1:
-                end_reason = "iteration cap"
-                break
+                save_state(st)
+                continue   # at the cap: the end-of-stage check above decides (gate of the cap first)
             resumes += 1
             if resumes > 5 or not ck:
                 end_reason = "training process died; no more resumes"
@@ -1003,6 +1119,7 @@ def run_stage(P: dict, st: dict, name: str, cap_override: float | None = None, i
     s["gates"] = gates
     s["end_reason"] = end_reason
     log(st, f"[{tag}] end: {end_reason}")
+    stage_log(tag, end_iter=max(ck) if ck else 0, cap=cap0, final_cap=max_iter, end_reason=end_reason)
     if end_reason.startswith(("STOP", "PILOT")) or not gates:
         s["status"] = "stopped"
         save_state(st)
@@ -1012,6 +1129,7 @@ def run_stage(P: dict, st: dict, name: str, cap_override: float | None = None, i
         gates = [g for g in gates if g["iter"] < fail_at - 500] or gates[:1]
     win = select(P, st, tag, gates, lat_ref=lat_ref)
     freeze(P, st, tag, Path(win["ckpt"]))
+    stage_log(tag, selected_iter=int(win["iter"]))
     s["status"] = "done"
     s["winner"] = {k: win[k] for k in ("iter", "sel_falls", "sel_runs", "sel_cruise_v", "sel_lat_falls", "sel_lat_runs",
                                        "top_speed", "meets_target", "slope_falls", "mean_std") if k in win}

@@ -62,6 +62,13 @@
   logs/_aborted_20261201_halve_caps/). Caps / minimums: S0 4500/3000, S1 3000/2500, S2 1500/750, S3 1750/750,
   S4 1500/750, S5 1000/250 (latency steps 250 each), S7 unchanged 1500/1000 (proven std anneal). Total 14 750.
   Relaunched from S0.
+- 2026-12-01 ~07:55 [decision] user (going to sleep, "do not wait for my approval for anything now"): promote a stage
+  when it plateaus and extend a cap only when a stage is still improving strongly; log the iterations in a config
+  file. Implemented (`plateau` block in configs/pipeline.yaml; run_pipeline.plateau / strong_progress): S0-S4 only;
+  plateau after >= 50 % of the cap = last 2 gates no better than the best earlier gate + reward within 3 % over
+  2 x 500 it (+ speed stages: top speed not rising > 0.1); extension +500 (max +50 % of the cap) only if the last 2
+  gates each improved (or top speed +0.2) AND reward +3 %. Stage ends / decisions -> configs/stage_log.yaml.
+  Orchestrator restarted at S0 iteration 16 (resumed from model_0).
 - 2026-11-30 ~19:00: user stopped `abl_cg` (S0 gate 5500) and chose to build here.
 - 2026-11-30 ~19:00–21:00: v2 implemented; tests 247 passed; LSTM S0 training smoke (512 envs) OK; benchmark at 4096
   envs; full-pipeline smoke run (`train/smoke_run.py`) started.

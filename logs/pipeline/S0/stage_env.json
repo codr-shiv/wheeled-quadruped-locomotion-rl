@@ -1,0 +1,6 @@
+{
+ "OMP_NUM_THREADS": "8",
+ "XT_E2E_CONFIG": "/home/robotics/xterra_high_speed_challenge/configs/pipeline.yaml",
+ "PYTORCH_CUDA_ALLOC_CONF": "expandable_segments:True",
+ "seed": 42
+}

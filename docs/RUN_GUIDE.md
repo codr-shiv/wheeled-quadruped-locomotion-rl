@@ -193,6 +193,12 @@ Code or config changes:
 - Log every change as a `[decision]` line (see `docs/handover/e2e_live/COMMANDS.md`).
 - Never edit `train/launch.sh` while a unit runs it.
 
+### Adaptive stage length (S0-S4)
+
+`plateau` in `configs/pipeline.yaml`: a stage is promoted early when its gates and reward stop improving (after at
+least half its cap), and its cap grows by 500 (up to +50 %) only while it is still improving strongly. Every stage's
+end iteration, reason, final cap, selected checkpoint and each decision are written to `configs/stage_log.yaml`.
+
 ## 6. What the run produces
 
 `final` compares the S5 winner with the S7 winner on fresh seeds 300–495: broad Terrain.py, the slope screen, 40 ms
