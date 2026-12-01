@@ -1,0 +1,119 @@
+/home/shiv/.conda/envs/dhav/lib/python3.12/site-packages/gymnasium/spaces/box.py:297: UserWarning: [33mWARN: Box low's precision lowered by casting to float32, current low.dtype=float64[0m
+  gym.logger.warn(
+/home/shiv/.conda/envs/dhav/lib/python3.12/site-packages/gymnasium/spaces/box.py:364: UserWarning: [33mWARN: Box high's precision lowered by casting to float32, current high.dtype=float64[0m
+  gym.logger.warn(
+{
+ "clip": "4_friction",
+ "title": "Practice lane  \u00b7  low grip",
+ "fell": false,
+ "reason": null,
+ "t": 12.0,
+ "distance": 27.0,
+ "max_tilt": 8.5,
+ "segments": [
+  {
+   "segment": "Sprint  \u00b7  5 m/s",
+   "cmd": [
+    5.0,
+    0.0,
+    0.0
+   ],
+   "measured": [
+    3.36,
+    0.01,
+    -0.0
+   ],
+   "max_tilt": 8.5
+  },
+  {
+   "segment": "Turn left at 4 m/s",
+   "cmd": [
+    4.0,
+    0.0,
+    0.6
+   ],
+   "measured": [
+    2.56,
+    -0.01,
+    0.22
+   ],
+   "max_tilt": 4.8
+  },
+  {
+   "segment": "Straight  \u00b7  4 m/s",
+   "cmd": [
+    4.0,
+    0.0,
+    0.0
+   ],
+   "measured": [
+    2.88,
+    -0.16,
+    -0.07
+   ],
+   "max_tilt": 3.5
+  },
+  {
+   "segment": "Turn right at 4 m/s",
+   "cmd": [
+    4.0,
+    0.0,
+    -0.6
+   ],
+   "measured": [
+    1.9,
+    -0.18,
+    -0.38
+   ],
+   "max_tilt": 3.9
+  },
+  {
+   "segment": "Straight  \u00b7  4 m/s",
+   "cmd": [
+    4.0,
+    0.0,
+    0.0
+   ],
+   "measured": [
+    2.67,
+    0.11,
+    0.07
+   ],
+   "max_tilt": 4.6
+  },
+  {
+   "segment": "Sideways left  \u00b7  0.8 m/s",
+   "cmd": [
+    1.0,
+    0.8,
+    0.0
+   ],
+   "measured": [
+    0.58,
+    0.69,
+    -0.2
+   ],
+   "max_tilt": 3.3
+  },
+  {
+   "segment": "Sideways right  \u00b7  0.8 m/s",
+   "cmd": [
+    1.0,
+    -0.8,
+    0.0
+   ],
+   "measured": [
+    0.64,
+    -0.65,
+    0.09
+   ],
+   "max_tilt": 6.0
+  }
+ ],
+ "touched": 13,
+ "policy": "/home/shiv/Desktop/code/xterra/xterra_high_speed_challenge/submission/final.pt",
+ "pushes": [],
+ "max_abs_y": 0.62,
+ "mean_vx": 2.3,
+ "max_lateral_off_path": 1.28
+}

@@ -1,0 +1,78 @@
+# Workspace snapshot of ~/Desktop/code/xterra. Generated 2026-12-01.
+# (git does not allow comments at the end of a pattern line, so the branch names are listed above each block.)
+
+# --- Nested clones of team-8914/xterra_high_speed_challenge (each branch is already on GitHub) ---
+# cg_implementation
+/cg_latest/xterra_high_speed_challenge/
+/compare_h6_h50/cg_implementation/
+# constrained_test
+/compare_h6_h50/constrained_test/
+/constrained_test/
+# doomsday
+/compare_h6_h50/doomsday/
+# fine_tuning
+/fresh/xt/
+# test/heading_hold
+/heading_hold/
+/het-implementation/
+# MUJICA
+/het-mujika/xterra_high_speed_challenge/
+# curriculum_till_speed (latest_main_nohist also has local, unpushed no-history ablation edits)
+/latest_main/
+/latest_main_nohist/
+# ablation/symcritic
+/latest_main_symcritic/
+# speed
+/speed-run/xterra_high_speed_challenge/
+# main
+/teammate_snapshot/
+/test/test/
+/xterra_high_speed_challenge/
+/xterra_main_clean/
+/xterra_old/
+# upcomming_leaderboard
+/test/latest/
+# ultimate_test
+/ultimate_test/
+# git worktree of xterra_high_speed_challenge
+/xterra_cts/
+# scratch_run x3 (two with local ablation edits) and ultimate_test
+/xterra_hpc/
+# approach/b0_baseline
+/xterra_teacher/
+
+# --- Third-party clones (public upstream repos) ---
+/gym-quadruped/
+/mujoco/
+/mujoco_mpc/
+/mujoco_playground/
+/myoassist.terrains/
+/quadruped-robotics-stack/
+
+# --- Largest folders ---
+# 4.0 GB
+/archive/
+# 3.3 GB
+/hpc_results/
+# 396 MB
+/resources/
+# 144 MB, one 121 MB csv (over GitHub's 100 MB file limit)
+/het-mujika/mujica_local/
+# 161 MB and 92 MB
+/xterra_ft_ct/
+/xterra_ft/
+
+# --- General ---
+*.mp4
+*.zip
+__pycache__/
+*.py[cod]
+/.vscode/
+
+# --- Credentials and account details: never commit ---
+# HPC password
+/hpc_access/
+# chat export with account passwords
+/xTerra _ M1(1)/
+# says "keep this file out of every git repo" (cluster paths and account details)
+/HPC_GUIDE.md

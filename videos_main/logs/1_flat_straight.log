@@ -1,0 +1,38 @@
+/home/shiv/.conda/envs/dhav/lib/python3.12/site-packages/gymnasium/spaces/box.py:297: UserWarning: [33mWARN: Box low's precision lowered by casting to float32, current low.dtype=float64[0m
+  gym.logger.warn(
+/home/shiv/.conda/envs/dhav/lib/python3.12/site-packages/gymnasium/spaces/box.py:364: UserWarning: [33mWARN: Box high's precision lowered by casting to float32, current high.dtype=float64[0m
+  gym.logger.warn(
+{
+ "scene": "flat",
+ "schedule": "straight",
+ "fell": false,
+ "end": "time limit",
+ "t": 18.0,
+ "dist_x": 88.58,
+ "vx_after_2s": 5.29,
+ "segments": [
+  {
+   "segment": "straight 5.5 m/s",
+   "cmd": [
+    5.5,
+    0.0,
+    0.0
+   ],
+   "mean": [
+    5.16,
+    0.01,
+    0.0
+   ]
+  }
+ ],
+ "xy_min": [
+  -0.0,
+  -0.38
+ ],
+ "xy_max": [
+  88.58,
+  0.01
+ ],
+ "policy_sha256": "d0ad5c570f9bbd9c8228e9e8954e5530d3d9192dc4f5b2c2a36001517432799d",
+ "video": "clips/1_flat_straight.mp4"
+}

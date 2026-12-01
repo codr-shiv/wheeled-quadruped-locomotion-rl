@@ -1,0 +1,32 @@
+/home/shiv/.conda/envs/dhav/lib/python3.12/site-packages/gymnasium/spaces/box.py:297: UserWarning: [33mWARN: Box low's precision lowered by casting to float32, current low.dtype=float64[0m
+  gym.logger.warn(
+/home/shiv/.conda/envs/dhav/lib/python3.12/site-packages/gymnasium/spaces/box.py:364: UserWarning: [33mWARN: Box high's precision lowered by casting to float32, current high.dtype=float64[0m
+  gym.logger.warn(
+{
+ "clip": "1_sprint",
+ "title": "Sprint on flat ground",
+ "fell": false,
+ "reason": null,
+ "t": 7.0,
+ "distance": 29.7,
+ "max_tilt": 2.5,
+ "segments": [
+  {
+   "segment": "sprint",
+   "cmd": [
+    5.5,
+    0.0,
+    0.0
+   ],
+   "measured": [
+    5.33,
+    -0.0,
+    -0.0
+   ],
+   "max_tilt": 1.7
+  }
+ ],
+ "touched": null,
+ "policy": "/home/shiv/Desktop/code/xterra/xterra_high_speed_challenge/submission/final.pt",
+ "pushes": []
+}

@@ -1,0 +1,181 @@
+/home/shiv/.conda/envs/dhav/lib/python3.12/site-packages/gymnasium/spaces/box.py:297: UserWarning: [33mWARN: Box low's precision lowered by casting to float32, current low.dtype=float64[0m
+  gym.logger.warn(
+/home/shiv/.conda/envs/dhav/lib/python3.12/site-packages/gymnasium/spaces/box.py:364: UserWarning: [33mWARN: Box high's precision lowered by casting to float32, current high.dtype=float64[0m
+  gym.logger.warn(
+{
+ "scene": "myo_dense",
+ "schedule": "mixed",
+ "fell": false,
+ "end": "time limit",
+ "t": 31.0,
+ "dist_x": 21.2,
+ "vx_after_2s": 0.82,
+ "segments": [
+  {
+   "segment": "forward",
+   "cmd": [
+    3.0,
+    0.0,
+    0.0
+   ],
+   "mean": [
+    2.94,
+    -0.0,
+    -0.01
+   ]
+  },
+  {
+   "segment": "sideways left",
+   "cmd": [
+    0.0,
+    1.0,
+    0.0
+   ],
+   "mean": [
+    0.01,
+    0.97,
+    0.01
+   ]
+  },
+  {
+   "segment": "sideways right",
+   "cmd": [
+    0.0,
+    -1.0,
+    0.0
+   ],
+   "mean": [
+    0.01,
+    -0.94,
+    0.0
+   ]
+  },
+  {
+   "segment": "spin left",
+   "cmd": [
+    0.0,
+    0.0,
+    1.5
+   ],
+   "mean": [
+    0.05,
+    0.08,
+    1.48
+   ]
+  },
+  {
+   "segment": "spin right",
+   "cmd": [
+    0.0,
+    0.0,
+    -1.5
+   ],
+   "mean": [
+    0.07,
+    -0.09,
+    -1.5
+   ]
+  },
+  {
+   "segment": "arc left: forward + yaw",
+   "cmd": [
+    2.0,
+    0.0,
+    1.0
+   ],
+   "mean": [
+    1.87,
+    0.09,
+    0.9
+   ]
+  },
+  {
+   "segment": "arc right: forward + yaw",
+   "cmd": [
+    2.0,
+    0.0,
+    -1.0
+   ],
+   "mean": [
+    1.84,
+    -0.1,
+    -0.85
+   ]
+  },
+  {
+   "segment": "diagonal left",
+   "cmd": [
+    2.0,
+    0.7,
+    0.0
+   ],
+   "mean": [
+    1.89,
+    0.66,
+    0.0
+   ]
+  },
+  {
+   "segment": "forward + sideways right + yaw right",
+   "cmd": [
+    2.0,
+    -0.7,
+    -0.8
+   ],
+   "mean": [
+    1.81,
+    -0.76,
+    -0.7
+   ]
+  },
+  {
+   "segment": "forward + sideways left + yaw left",
+   "cmd": [
+    2.0,
+    0.7,
+    0.8
+   ],
+   "mean": [
+    1.74,
+    0.7,
+    0.76
+   ]
+  },
+  {
+   "segment": "reverse",
+   "cmd": [
+    -1.5,
+    0.0,
+    0.0
+   ],
+   "mean": [
+    -1.4,
+    -0.02,
+    0.0
+   ]
+  },
+  {
+   "segment": "stop",
+   "cmd": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "mean": [
+    0.02,
+    -0.0,
+    0.0
+   ]
+  }
+ ],
+ "xy_min": [
+  5.0,
+  -3.52
+ ],
+ "xy_max": [
+  28.46,
+  3.87
+ ],
+ "policy_sha256": "d0ad5c570f9bbd9c8228e9e8954e5530d3d9192dc4f5b2c2a36001517432799d",
+ "video": "clips/4_obstacles_mixed.mp4"
+}

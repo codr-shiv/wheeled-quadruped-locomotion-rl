@@ -1,0 +1,1290 @@
+cpu-bind=MASK - gpu1, task  0  0 [3113868]: mask 0x10000000000080f0000000000003000010000000000080f0000000000003000 set
+HOST=gpu1 CUDA_VISIBLE_DEVICES=0,1 XT_FAST=1
+0, NVIDIA A100-SXM4-40GB, 40960 MiB, 0 %
+1, NVIDIA A100-SXM4-40GB, 40960 MiB, 0 %
+[WARN] clip_actions=100.0: deploy applies per-joint clips from deploy.yaml, NOT this global box — sim and robot will differ unless the controller mirrors it.
+[INFO] substrate: mjlab=1.5.3, mujoco-warp=3.10.0.3, warp-lang=1.15.0, rsl-rl-lib=5.4.0
+[INFO] Launching training with 2 GPUs
+INFO:torchrunx:Launching "run_train" on localhost.
+INFO:torchrunx.localhost:OpenGL.acceleratesupport:No OpenGL_accelerate module loaded: No module named 'OpenGL_accelerate'
+INFO:torchrunx.localhost:Starting 2 worker processes.
+WARNING:torchrunx.localhost.0:py.warnings:/iitjhome/interiit_ps1/miniconda3/envs/dhav_cu124/lib/python3.12/site-packages/mjlab/scene/scene.py:66: UserWarning: Entity 'robot' has 3 keyframes; only the first one will be used.
+  self._add_entities()
+
+WARNING:torchrunx.localhost.0:py.warnings:/iitjhome/interiit_ps1/miniconda3/envs/dhav_cu124/lib/python3.12/site-packages/mjlab/scene/scene.py:66: UserWarning: Entity 'robot' has non-default <option> fields (cone, impratio, integrator, timestep) that will not be propagated by MjSpec.attach(). Use MujocoCfg instead.
+  self._add_entities()
+
+ERROR:torchrunx.localhost.0:WARNING: Attach conflict when attaching 'dhav1w' to 'mjlab scene', policy is 'warning'
+ERROR:torchrunx.localhost.0:timestep: parent has 0.002, child has 0.0005, keeping parent value
+ERROR:torchrunx.localhost.0:impratio: parent has 1, child has 100, keeping parent value
+ERROR:torchrunx.localhost.0:integrator: parent has 0, child has 1, keeping parent value
+ERROR:torchrunx.localhost.0:cone: parent has 0, child has 1, keeping parent value
+ERROR:torchrunx.localhost.0:
+WARNING:torchrunx.localhost.0:py.warnings:/iitjhome/interiit_ps1/miniconda3/envs/dhav_cu124/lib/python3.12/site-packages/mjlab/sim/sim.py:252: UserWarning: Attach conflict when attaching 'dhav1w' to 'mjlab scene', policy is 'warning'
+timestep: parent has 0.002, child has 0.0005, keeping parent value
+impratio: parent has 1, child has 100, keeping parent value
+integrator: parent has 0, child has 1, keeping parent value
+cone: parent has 0, child has 1, keeping parent value
+  compiled = spec.compile()
+
+INFO:torchrunx.localhost.0:[INFO] Training with: device=cuda:0, seed=42, rank=0
+INFO:torchrunx.localhost.0:[INFO] Logging experiment in directory: logs/him_rsl_rl/mjlab/bench/highspeed/2026-11-27_04-12-25_gpu1_opt_2gpu_5it
+INFO:torchrunx.localhost.0:Setting seed: 42
+INFO:torchrunx.localhost.0:Warp 1.15.0 initialized:
+INFO:torchrunx.localhost.0:   CUDA Toolkit 12.9, Driver 12.5
+INFO:torchrunx.localhost.0:   Devices:
+INFO:torchrunx.localhost.0:     "cpu"      : "x86_64"
+INFO:torchrunx.localhost.0:     "cuda:0"   : "NVIDIA A100-SXM4-40GB" (39 GiB, sm_80, mempool enabled)
+INFO:torchrunx.localhost.0:     "cuda:1"   : "NVIDIA A100-SXM4-40GB" (39 GiB, sm_80, mempool enabled)
+INFO:torchrunx.localhost.0:   CUDA peer access:
+INFO:torchrunx.localhost.0:     Supported fully (all-directional)
+INFO:torchrunx.localhost.0:   Kernel cache:
+INFO:torchrunx.localhost.0:     /iitjhome/interiit_ps1/.cache/warp/1.15.0
+INFO:torchrunx.localhost.0:Module mujoco_warp._src.smooth c4020f1 load on device 'cuda:0' took 36.07 ms  (cached)
+INFO:torchrunx.localhost.0:Module _nxn_broadphase__locals__kernel_cd21dc9b cd21dc9 load on device 'cuda:0' took 21.60 ms  (cached)
+INFO:torchrunx.localhost.0:Module ccd_hfield_kernel_builder__locals__ccd_hfield_kernel_0d470a88 0d470a8 load on device 'cuda:0' took 7.99 ms  (cached)
+INFO:torchrunx.localhost.0:Module ccd_hfield_kernel_builder__locals__ccd_hfield_kernel_9351116c 9351116 load on device 'cuda:0' took 4.03 ms  (cached)
+INFO:torchrunx.localhost.0:Module ccd_kernel_builder__locals__ccd_kernel_3c2dbb73 3c2dbb7 load on device 'cuda:0' took 4.18 ms  (cached)
+INFO:torchrunx.localhost.0:Module ccd_kernel_builder__locals__ccd_kernel_3c2dbb73 9d781a9 load on device 'cuda:0' took 10.73 ms  (cached)
+INFO:torchrunx.localhost.0:Module ccd_kernel_builder__locals__ccd_kernel_cbeadd26 cbeadd2 load on device 'cuda:0' took 6.80 ms  (cached)
+INFO:torchrunx.localhost.0:Module ccd_kernel_builder__locals__ccd_kernel_cbeadd26 5934896 load on device 'cuda:0' took 6.05 ms  (cached)
+INFO:torchrunx.localhost.0:Module _primitive_narrowphase__locals__primitive_narrowphase_a33400a1 a33400a load on device 'cuda:0' took 24.68 ms  (cached)
+INFO:torchrunx.localhost.0:Module mujoco_warp._src.constraint 36c8060 load on device 'cuda:0' took 23.44 ms  (cached)
+INFO:torchrunx.localhost.0:Module _friction_dof__locals__kernel_0cd98302 0cd9830 load on device 'cuda:0' took 15.19 ms  (cached)
+INFO:torchrunx.localhost.0:Module _limit_slide_hinge__locals__kernel_7e77232e 7e77232 load on device 'cuda:0' took 3.33 ms  (cached)
+INFO:torchrunx.localhost.0:Module _efc_contact_init__locals__kernel_db957632 db95763 load on device 'cuda:0' took 27.39 ms  (cached)
+INFO:torchrunx.localhost.0:Module _efc_contact_jac_dense__locals__kernel_15133f64 884864c load on device 'cuda:0' took 7.65 ms  (cached)
+INFO:torchrunx.localhost.0:Module _efc_contact_update__locals__kernel_e1a06f21 e1a06f2 load on device 'cuda:0' took 23.74 ms  (cached)
+INFO:torchrunx.localhost.0:Module mujoco_warp._src.sensor de892d8 load on device 'cuda:0' took 3.38 ms  (cached)
+INFO:torchrunx.localhost.0:Module mujoco_warp._src.forward bfd9fb5 load on device 'cuda:0' took 3.93 ms  (cached)
+INFO:torchrunx.localhost.0:Module mujoco_warp._src.passive d8c18c6 load on device 'cuda:0' took 27.25 ms  (cached)
+INFO:torchrunx.localhost.0:Module mujoco_warp._src.forward b068ad6 load on device 'cuda:0' took 4.47 ms  (cached)
+INFO:torchrunx.localhost.0:Module _qfrc_smooth__locals__kernel_3ac7164a 3ac7164 load on device 'cuda:0' took 16.34 ms  (cached)
+INFO:torchrunx.localhost.0:Module mujoco_warp._src.support ca784c5 load on device 'cuda:0' took 13.18 ms  (cached)
+INFO:torchrunx.localhost.0:Module _tile_cholesky_factorize_solve_block__locals__kernel_60466b99 75f6622 load on device 'cuda:0' took 57.06 ms  (cached)
+INFO:torchrunx.localhost.0:Module _solve_init_dof__locals__kernel_03c5735a 03c5735 load on device 'cuda:0' took 4.05 ms  (cached)
+INFO:torchrunx.localhost.0:Module mujoco_warp._src.solver 3a105a0 load on device 'cuda:0' took 33.69 ms  (cached)
+INFO:torchrunx.localhost.0:Module _solve_init_jaref_kernel__locals__kernel_b7c4a241 b7c4a24 load on device 'cuda:0' took 9.06 ms  (cached)
+INFO:torchrunx.localhost.0:Module mul_m_kernel__locals___mul_m_4f80c25f 4f80c25 load on device 'cuda:0' took 21.22 ms  (cached)
+INFO:torchrunx.localhost.0:Module _update_constraint_efc__locals__kernel_7b921a6e 7b921a6 load on device 'cuda:0' took 18.43 ms  (cached)
+INFO:torchrunx.localhost.0:Module _update_constraint_init_qfrc_constraint_dense__locals__kernel_87c13c1d 87c13c1 load on device 'cuda:0' took 5.69 ms  (cached)
+INFO:torchrunx.localhost.0:Module _update_gradient_zero_grad_dot__locals__kernel_ca4acd13 ca4acd1 load on device 'cuda:0' took 5.08 ms  (cached)
+INFO:torchrunx.localhost.0:Module _update_gradient_grad__locals__kernel_9e296ebd 9e296eb load on device 'cuda:0' took 2.33 ms  (cached)
+INFO:torchrunx.localhost.0:Module _update_gradient_JTDAJ_dense_tiled__locals__kernel_2f90a2d7 fa6332f load on device 'cuda:0' took 17.10 ms  (cached)
+INFO:torchrunx.localhost.0:Module _update_gradient_cholesky__locals__kernel_34625f6b 7497c59 load on device 'cuda:0' took 73.10 ms  (cached)
+INFO:torchrunx.localhost.0:Module _linesearch_iterative_kernel__locals__kernel_d431e7de 4c12f05 load on device 'cuda:0' took 12.74 ms  (cached)
+INFO:torchrunx.localhost.0:Module _contact_sort__locals__contact_sort_8d950af1 a76bf05 load on device 'cuda:0' took 3.13 ms  (cached)
+INFO:torchrunx.localhost.0:Module mujoco_warp._src.derivative 833f5d0 load on device 'cuda:0' took 3.50 ms  (cached)
+INFO:torchrunx.localhost.0:Module _next_time_builder__locals___next_time_8c8bbcbc 8c8bbcb load on device 'cuda:0' took 9.39 ms  (cached)
+INFO:torchrunx.localhost.0:Module reset_data__locals__reset_xfrc_applied_aec370af aec370a load on device 'cuda:0' took 12.46 ms  (cached)
+INFO:torchrunx.localhost.0:Module reset_data__locals__reset_M_96396a8d 96396a8 load on device 'cuda:0' took 5.94 ms  (cached)
+INFO:torchrunx.localhost.0:Module reset_data__locals__reset_mocap_b321694c b321694 load on device 'cuda:0' took 3.47 ms  (cached)
+INFO:torchrunx.localhost.0:Module reset_data__locals__reset_contact_88cd7446 88cd744 load on device 'cuda:0' took 2.27 ms  (cached)
+INFO:torchrunx.localhost.0:Module reset_data__locals__reset_sleep_1c5b28e7 1c5b28e load on device 'cuda:0' took 16.47 ms  (cached)
+INFO:torchrunx.localhost.0:Module reset_data__locals__reset_nworld_1ba8fb6e 1ba8fb6 load on device 'cuda:0' took 9.33 ms  (cached)
+INFO:torchrunx.localhost.0:Module mujoco_warp._src.render_util 97c6606 load on device 'cuda:0' took 31.10 ms  (cached)
+INFO:torchrunx.localhost.0:Module mujoco_warp._src.bvh f2c5137 load on device 'cuda:0' took 9.24 ms  (cached)
+INFO:torchrunx.localhost.0:Module mujoco_warp._src.ray afebb35 load on device 'cuda:0' took 5.82 ms  (cached)
+INFO:torchrunx.localhost.0:
+INFO:torchrunx.localhost.0:+---------------------------------+
+INFO:torchrunx.localhost.0:|         Base Environment        |
+INFO:torchrunx.localhost.0:+------------------------+--------+
+INFO:torchrunx.localhost.0:| Property               | Value  |
+INFO:torchrunx.localhost.0:+------------------------+--------+
+INFO:torchrunx.localhost.0:| Number of environments | 2048   |
+INFO:torchrunx.localhost.0:| Environment device     | cuda:0 |
+INFO:torchrunx.localhost.0:| Environment seed       | 42     |
+INFO:torchrunx.localhost.0:| Physics step-size      | 0.005  |
+INFO:torchrunx.localhost.0:| Environment step-size  | 0.02   |
+INFO:torchrunx.localhost.0:+------------------------+--------+
+INFO:torchrunx.localhost.0:
+INFO:torchrunx.localhost.0:[INFO] <EventManager> contains 4 active terms.
+INFO:torchrunx.localhost.0:+-------------------------------------+
+INFO:torchrunx.localhost.0:| Active Event Terms in Mode: 'reset' |
+INFO:torchrunx.localhost.0:+--------+----------------------------+
+INFO:torchrunx.localhost.0:| Index  | Name                       |
+INFO:torchrunx.localhost.0:+--------+----------------------------+
+INFO:torchrunx.localhost.0:|   0    | reset_base                 |
+INFO:torchrunx.localhost.0:|   1    | reset_robot_joints         |
+INFO:torchrunx.localhost.0:|   2    | foot_friction              |
+INFO:torchrunx.localhost.0:+--------+----------------------------+
+INFO:torchrunx.localhost.0:+---------------------------------------+
+INFO:torchrunx.localhost.0:| Active Event Terms in Mode: 'startup' |
+INFO:torchrunx.localhost.0:+------------+--------------------------+
+INFO:torchrunx.localhost.0:|   Index    | Name                     |
+INFO:torchrunx.localhost.0:+------------+--------------------------+
+INFO:torchrunx.localhost.0:|     0      | encoder_bias             |
+INFO:torchrunx.localhost.0:+------------+--------------------------+
+INFO:torchrunx.localhost.0:+------------------------------------------------+
+INFO:torchrunx.localhost.0:|     Active Event Terms in Mode: 'interval'     |
+INFO:torchrunx.localhost.0:+-------+--------------+-------------------------+
+INFO:torchrunx.localhost.0:| Index | Name         | Interval time range (s) |
+INFO:torchrunx.localhost.0:+-------+--------------+-------------------------+
+INFO:torchrunx.localhost.0:|   0   | base_inertia |        (4.0, 6.0)       |
+INFO:torchrunx.localhost.0:+-------+--------------+-------------------------+
+INFO:torchrunx.localhost.0:+------------------------------------+
+INFO:torchrunx.localhost.0:| Active Event Terms in Mode: 'step' |
+INFO:torchrunx.localhost.0:+-----------+------------------------+
+INFO:torchrunx.localhost.0:|   Index   | Name                   |
+INFO:torchrunx.localhost.0:+-----------+------------------------+
+INFO:torchrunx.localhost.0:|     0     | push_impulse           |
+INFO:torchrunx.localhost.0:+-----------+------------------------+
+INFO:torchrunx.localhost.0:+-----------------------------+
+INFO:torchrunx.localhost.0:| Domain Randomization Fields |
+INFO:torchrunx.localhost.0:+-------+---------------------+
+INFO:torchrunx.localhost.0:| Index | Field Name          |
+INFO:torchrunx.localhost.0:+-------+---------------------+
+INFO:torchrunx.localhost.0:|   0   | geom_friction       |
+INFO:torchrunx.localhost.0:|   1   | body_mass           |
+INFO:torchrunx.localhost.0:|   2   | body_ipos           |
+INFO:torchrunx.localhost.0:|   3   | body_inertia        |
+INFO:torchrunx.localhost.0:|   4   | body_iquat          |
+INFO:torchrunx.localhost.0:|   5   | body_subtreemass    |
+INFO:torchrunx.localhost.0:|   6   | dof_invweight0      |
+INFO:torchrunx.localhost.0:|   7   | body_invweight0     |
+INFO:torchrunx.localhost.0:|   8   | tendon_length0      |
+INFO:torchrunx.localhost.0:|   9   | tendon_invweight0   |
+INFO:torchrunx.localhost.0:|   10  | actuator_acc0       |
+INFO:torchrunx.localhost.0:+-------+---------------------+
+INFO:torchrunx.localhost.0:
+INFO:torchrunx.localhost.0:Module repeat_array_kernel_f3ffbc3f f56645b load on device 'cuda:0' took 13.53 ms  (cached)
+INFO:torchrunx.localhost.0:Module repeat_array_kernel_f3ffbc3f 4f333d3 load on device 'cuda:0' took 16.50 ms  (cached)
+INFO:torchrunx.localhost.0:Module repeat_array_kernel_f3ffbc3f 4e2538d load on device 'cuda:0' took 2.90 ms  (cached)
+INFO:torchrunx.localhost.0:Module repeat_array_kernel_f3ffbc3f a3edeb9 load on device 'cuda:0' took 14.02 ms  (cached)
+INFO:torchrunx.localhost.0:[INFO] <CommandManager> contains 2 active terms.
+INFO:torchrunx.localhost.0:+--------------------------------------------+
+INFO:torchrunx.localhost.0:|            Active Command Terms            |
+INFO:torchrunx.localhost.0:+-------+-----------+------------------------+
+INFO:torchrunx.localhost.0:| Index | Name      |          Type          |
+INFO:torchrunx.localhost.0:+-------+-----------+------------------------+
+INFO:torchrunx.localhost.0:|   0   | twist     | TwoFoldVelocityCommand |
+INFO:torchrunx.localhost.0:|   1   | base_pose | UniformBasePoseCommand |
+INFO:torchrunx.localhost.0:+-------+-----------+------------------------+
+INFO:torchrunx.localhost.0:
+INFO:torchrunx.localhost.0:[INFO] <ActionManager> contains 8 active terms.
+INFO:torchrunx.localhost.0:+---------------------------------+
+INFO:torchrunx.localhost.0:| Active Action Terms (shape: 16) |
+INFO:torchrunx.localhost.0:+--------+---------+--------------+
+INFO:torchrunx.localhost.0:| Index  | Name    |    Dimension |
+INFO:torchrunx.localhost.0:+--------+---------+--------------+
+INFO:torchrunx.localhost.0:|   0    | Pos_FL  |            3 |
+INFO:torchrunx.localhost.0:|   1    | Vel_FL  |            1 |
+INFO:torchrunx.localhost.0:|   2    | Pos_FR  |            3 |
+INFO:torchrunx.localhost.0:|   3    | Vel_FR  |            1 |
+INFO:torchrunx.localhost.0:|   4    | Pos_RL  |            3 |
+INFO:torchrunx.localhost.0:|   5    | Vel_RL  |            1 |
+INFO:torchrunx.localhost.0:|   6    | Pos_RR  |            3 |
+INFO:torchrunx.localhost.0:|   7    | Vel_RR  |            1 |
+INFO:torchrunx.localhost.0:+--------+---------+--------------+
+INFO:torchrunx.localhost.0:
+INFO:torchrunx.localhost.0:[INFO] <ObservationManager> contains 4 groups.
+INFO:torchrunx.localhost.0:+-------------------------------------------------------------+
+INFO:torchrunx.localhost.0:| Active Observation Terms in Group: 'actor' (shape: (3000,)) |
+INFO:torchrunx.localhost.0:+--------+------------------------+---------------------------+
+INFO:torchrunx.localhost.0:| Index  | Name                   |           Shape           |
+INFO:torchrunx.localhost.0:+--------+------------------------+---------------------------+
+INFO:torchrunx.localhost.0:|   0    | command                |     (150,)  ← 50×(3,)     |
+INFO:torchrunx.localhost.0:|   1    | base_ang_vel           |     (150,)  ← 50×(3,)     |
+INFO:torchrunx.localhost.0:|   2    | projected_gravity      |     (150,)  ← 50×(3,)     |
+INFO:torchrunx.localhost.0:|   3    | joint_pos              |     (800,)  ← 50×(16,)    |
+INFO:torchrunx.localhost.0:|   4    | joint_vel              |     (800,)  ← 50×(16,)    |
+INFO:torchrunx.localhost.0:|   5    | actions                |     (800,)  ← 50×(16,)    |
+INFO:torchrunx.localhost.0:|   6    | pose_commands          |     (150,)  ← 50×(3,)     |
+INFO:torchrunx.localhost.0:+--------+------------------------+---------------------------+
+INFO:torchrunx.localhost.0:+-------------------------------------------------------------+
+INFO:torchrunx.localhost.0:| Active Observation Terms in Group: 'critic' (shape: (456,)) |
+INFO:torchrunx.localhost.0:+----------+------------------------------------+-------------+
+INFO:torchrunx.localhost.0:|  Index   | Name                               |    Shape    |
+INFO:torchrunx.localhost.0:+----------+------------------------------------+-------------+
+INFO:torchrunx.localhost.0:|    0     | command                            |     (3,)    |
+INFO:torchrunx.localhost.0:|    1     | base_ang_vel                       |     (3,)    |
+INFO:torchrunx.localhost.0:|    2     | projected_gravity                  |     (3,)    |
+INFO:torchrunx.localhost.0:|    3     | joint_pos                          |    (16,)    |
+INFO:torchrunx.localhost.0:|    4     | joint_vel                          |    (16,)    |
+INFO:torchrunx.localhost.0:|    5     | actions                            |    (16,)    |
+INFO:torchrunx.localhost.0:|    6     | pose_commands                      |     (3,)    |
+INFO:torchrunx.localhost.0:|    7     | base_lin_vel                       |     (3,)    |
+INFO:torchrunx.localhost.0:|    8     | height_scan                        |    (187,)   |
+INFO:torchrunx.localhost.0:|    9     | foot_air_time                      |     (4,)    |
+INFO:torchrunx.localhost.0:|    10    | foot_contact                       |     (4,)    |
+INFO:torchrunx.localhost.0:|    11    | foot_contact_forces                |    (12,)    |
+INFO:torchrunx.localhost.0:|    12    | foot_terrain_history               |    (144,)   |
+INFO:torchrunx.localhost.0:|    13    | payload                            |     (8,)    |
+INFO:torchrunx.localhost.0:|    14    | friction                           |     (1,)    |
+INFO:torchrunx.localhost.0:|    15    | cg_privileged                      |    (23,)    |
+INFO:torchrunx.localhost.0:|    16    | stability_privileged               |    (10,)    |
+INFO:torchrunx.localhost.0:+----------+------------------------------------+-------------+
+INFO:torchrunx.localhost.0:+----------------------------------------------------------------+
+INFO:torchrunx.localhost.0:| Active Observation Terms in Group: 'est_target' (shape: (16,)) |
+INFO:torchrunx.localhost.0:+--------------+--------------------------------+----------------+
+INFO:torchrunx.localhost.0:|    Index     | Name                           |     Shape      |
+INFO:torchrunx.localhost.0:+--------------+--------------------------------+----------------+
+INFO:torchrunx.localhost.0:|      0       | base_lin_vel                   |      (3,)      |
+INFO:torchrunx.localhost.0:|      1       | payload                        |      (8,)      |
+INFO:torchrunx.localhost.0:|      2       | foot_contact                   |      (4,)      |
+INFO:torchrunx.localhost.0:|      3       | friction                       |      (1,)      |
+INFO:torchrunx.localhost.0:+--------------+--------------------------------+----------------+
+INFO:torchrunx.localhost.0:+---------------------------------------------------------------+
+INFO:torchrunx.localhost.0:| Active Observation Terms in Group: 'cg_target' (shape: (24,)) |
+INFO:torchrunx.localhost.0:+-----------------+--------------------------+------------------+
+INFO:torchrunx.localhost.0:|      Index      | Name                     |      Shape       |
+INFO:torchrunx.localhost.0:+-----------------+--------------------------+------------------+
+INFO:torchrunx.localhost.0:|        0        | cg_label                 |      (24,)       |
+INFO:torchrunx.localhost.0:+-----------------+--------------------------+------------------+
+INFO:torchrunx.localhost.0:
+INFO:torchrunx.localhost.0:[INFO] <TerminationManager> contains 5 active terms.
+INFO:torchrunx.localhost.0:+-------------------------------------------+
+INFO:torchrunx.localhost.0:|          Active Termination Terms         |
+INFO:torchrunx.localhost.0:+-------+------------------------+----------+
+INFO:torchrunx.localhost.0:| Index | Name                   | Time Out |
+INFO:torchrunx.localhost.0:+-------+------------------------+----------+
+INFO:torchrunx.localhost.0:|   0   | time_out               |   True   |
+INFO:torchrunx.localhost.0:|   1   | fell_over              |  False   |
+INFO:torchrunx.localhost.0:|   2   | illegal_ground_contact |  False   |
+INFO:torchrunx.localhost.0:|   3   | bad_root_state         |  False   |
+INFO:torchrunx.localhost.0:|   4   | nonfinite_obs          |   True   |
+INFO:torchrunx.localhost.0:+-------+------------------------+----------+
+INFO:torchrunx.localhost.0:
+INFO:torchrunx.localhost.0:[INFO] <RewardManager> contains 37 active terms.
+INFO:torchrunx.localhost.0:+-----------------------------------------------+
+INFO:torchrunx.localhost.0:|              Active Reward Terms              |
+INFO:torchrunx.localhost.0:+-------+----------------------------+----------+
+INFO:torchrunx.localhost.0:| Index | Name                       |   Weight |
+INFO:torchrunx.localhost.0:+-------+----------------------------+----------+
+INFO:torchrunx.localhost.0:|   0   | track_lin_vel_x            |      1.0 |
+INFO:torchrunx.localhost.0:|   1   | low_speed_linear           |      4.0 |
+INFO:torchrunx.localhost.0:|   2   | speed_beyond_rolling       |      2.0 |
+INFO:torchrunx.localhost.0:|   3   | track_lin_vel_y            |      1.5 |
+INFO:torchrunx.localhost.0:|   4   | track_ang_vel_z_lin        |      3.0 |
+INFO:torchrunx.localhost.0:|   5   | track_ang_vel_z            |      1.5 |
+INFO:torchrunx.localhost.0:|   6   | heading_hold               |     -5.0 |
+INFO:torchrunx.localhost.0:|   7   | fall                       |   -250.0 |
+INFO:torchrunx.localhost.0:|   8   | flat_orientation           |     -2.5 |
+INFO:torchrunx.localhost.0:|   9   | ang_vel_xy                 |    -0.05 |
+INFO:torchrunx.localhost.0:|   10  | cg_vertical                |     -4.0 |
+INFO:torchrunx.localhost.0:|   11  | cg_zone_reward             |      1.0 |
+INFO:torchrunx.localhost.0:|   12  | cg_zone_penalty            |     -3.0 |
+INFO:torchrunx.localhost.0:|   13  | cg_height_limits           |    -10.0 |
+INFO:torchrunx.localhost.0:|   14  | tip_margin_lateral         |     -3.0 |
+INFO:torchrunx.localhost.0:|   15  | tip_margin_longitudinal    |     -1.5 |
+INFO:torchrunx.localhost.0:|   16  | hip_posture                |     -1.0 |
+INFO:torchrunx.localhost.0:|   17  | hip_limit                  |     -1.0 |
+INFO:torchrunx.localhost.0:|   18  | stance_hold                |     -0.5 |
+INFO:torchrunx.localhost.0:|   19  | knee_height                |     -2.0 |
+INFO:torchrunx.localhost.0:|   20  | front_thigh_above_parallel |     -2.0 |
+INFO:torchrunx.localhost.0:|   21  | wheel_fore_aft_range       |     -1.0 |
+INFO:torchrunx.localhost.0:|   22  | stance_width               |     -1.0 |
+INFO:torchrunx.localhost.0:|   23  | diagonal_gait              |      1.0 |
+INFO:torchrunx.localhost.0:|   24  | gait_pattern               |     -1.5 |
+INFO:torchrunx.localhost.0:|   25  | swing_clearance            |      0.3 |
+INFO:torchrunx.localhost.0:|   26  | stride_air_time            |      1.0 |
+INFO:torchrunx.localhost.0:|   27  | wheel_air_dwell            |     -1.0 |
+INFO:torchrunx.localhost.0:|   28  | coordinated_stroke         |      5.0 |
+INFO:torchrunx.localhost.0:|   29  | self_collision             |     -2.0 |
+INFO:torchrunx.localhost.0:|   30  | wheel_min_distance         |     -2.0 |
+INFO:torchrunx.localhost.0:|   31  | joint_stop_proximity       |     -5.0 |
+INFO:torchrunx.localhost.0:|   32  | cost_of_transport          |     -0.4 |
+INFO:torchrunx.localhost.0:|   33  | action_rate                |    -0.06 |
+INFO:torchrunx.localhost.0:|   34  | joint_acc_legs             | -2.5e-07 |
+INFO:torchrunx.localhost.0:|   35  | actuator_saturation        |     -0.3 |
+INFO:torchrunx.localhost.0:|   36  | no_command_motion          |    -0.05 |
+INFO:torchrunx.localhost.0:+-------+----------------------------+----------+
+INFO:torchrunx.localhost.0:
+INFO:torchrunx.localhost.0:[INFO] <CurriculumManager> contains 4 active terms.
+INFO:torchrunx.localhost.0:+-------------------------+
+INFO:torchrunx.localhost.0:| Active Curriculum Terms |
+INFO:torchrunx.localhost.0:+-------+-----------------+
+INFO:torchrunx.localhost.0:| Index | Name            |
+INFO:torchrunx.localhost.0:+-------+-----------------+
+INFO:torchrunx.localhost.0:|   0   | one_shot        |
+INFO:torchrunx.localhost.0:|   1   | terrain_levels  |
+INFO:torchrunx.localhost.0:|   2   | monitor         |
+INFO:torchrunx.localhost.0:|   3   | cg_band         |
+INFO:torchrunx.localhost.0:+-------+-----------------+
+INFO:torchrunx.localhost.0:
+INFO:torchrunx.localhost.0:[INFO] <MetricsManager> contains 1 active terms.
+INFO:torchrunx.localhost.0:+-------------------------+
+INFO:torchrunx.localhost.0:|   Active Metrics Terms  |
+INFO:torchrunx.localhost.0:+-------+-----------------+
+INFO:torchrunx.localhost.0:| Index | Name            |
+INFO:torchrunx.localhost.0:+-------+-----------------+
+INFO:torchrunx.localhost.0:|   0   | mean_action_acc |
+INFO:torchrunx.localhost.0:+-------+-----------------+
+INFO:torchrunx.localhost.0:
+INFO:torchrunx.localhost.0:[INFO] <NullRecorderManager> (inactive)
+INFO:torchrunx.localhost.0:--------------------------------------------------------------------------------
+INFO:torchrunx.localhost.0:Resolved observation sets:
+INFO:torchrunx.localhost.0:	 actor :  ('actor',)
+INFO:torchrunx.localhost.0:	 critic :  ('critic',)
+INFO:torchrunx.localhost.0:--------------------------------------------------------------------------------
+INFO:torchrunx.localhost.0:Actor Model: CgPredictorWindowRNNModel(
+INFO:torchrunx.localhost.0:  (obs_normalizer): Identity()
+INFO:torchrunx.localhost.0:  (distribution): GaussianDistribution()
+INFO:torchrunx.localhost.0:  (mlp): CmdFFHead(
+INFO:torchrunx.localhost.0:    (mlp): MLP(
+INFO:torchrunx.localhost.0:      (0): Linear(in_features=332, out_features=512, bias=True)
+INFO:torchrunx.localhost.0:      (1): ELU(alpha=1.0)
+INFO:torchrunx.localhost.0:      (2): Linear(in_features=512, out_features=256, bias=True)
+INFO:torchrunx.localhost.0:      (3): ELU(alpha=1.0)
+INFO:torchrunx.localhost.0:      (4): Linear(in_features=256, out_features=128, bias=True)
+INFO:torchrunx.localhost.0:      (5): ELU(alpha=1.0)
+INFO:torchrunx.localhost.0:      (6): Linear(in_features=128, out_features=16, bias=True)
+INFO:torchrunx.localhost.0:    )
+INFO:torchrunx.localhost.0:  )
+INFO:torchrunx.localhost.0:  (rnn): LSTM(60, 128, batch_first=True)
+INFO:torchrunx.localhost.0:  (predictor): TemporalPredictor(
+INFO:torchrunx.localhost.0:    (conv): Sequential(
+INFO:torchrunx.localhost.0:      (0): Conv1d(60, 64, kernel_size=(5,), stride=(2,))
+INFO:torchrunx.localhost.0:      (1): ELU(alpha=1.0)
+INFO:torchrunx.localhost.0:      (2): Conv1d(64, 64, kernel_size=(5,), stride=(2,))
+INFO:torchrunx.localhost.0:      (3): ELU(alpha=1.0)
+INFO:torchrunx.localhost.0:      (4): Conv1d(64, 64, kernel_size=(3,), stride=(2,))
+INFO:torchrunx.localhost.0:      (5): ELU(alpha=1.0)
+INFO:torchrunx.localhost.0:    )
+INFO:torchrunx.localhost.0:    (features): HistoryFeatures()
+INFO:torchrunx.localhost.0:    (mlp): Sequential(
+INFO:torchrunx.localhost.0:      (0): Linear(in_features=256, out_features=256, bias=True)
+INFO:torchrunx.localhost.0:      (1): ELU(alpha=1.0)
+INFO:torchrunx.localhost.0:      (2): Linear(in_features=256, out_features=128, bias=True)
+INFO:torchrunx.localhost.0:      (3): ELU(alpha=1.0)
+INFO:torchrunx.localhost.0:      (4): Linear(in_features=128, out_features=20, bias=True)
+INFO:torchrunx.localhost.0:    )
+INFO:torchrunx.localhost.0:  )
+INFO:torchrunx.localhost.0:  (physics): PhysicsWrapper()
+INFO:torchrunx.localhost.0:  (p2): CgP2(
+INFO:torchrunx.localhost.0:    (conv): Sequential(
+INFO:torchrunx.localhost.0:      (0): Conv1d(117, 96, kernel_size=(5,), stride=(2,))
+INFO:torchrunx.localhost.0:      (1): ELU(alpha=1.0)
+INFO:torchrunx.localhost.0:      (2): Conv1d(96, 96, kernel_size=(5,), stride=(2,))
+INFO:torchrunx.localhost.0:      (3): ELU(alpha=1.0)
+INFO:torchrunx.localhost.0:      (4): Conv1d(96, 64, kernel_size=(3,), stride=(2,))
+INFO:torchrunx.localhost.0:      (5): ELU(alpha=1.0)
+INFO:torchrunx.localhost.0:    )
+INFO:torchrunx.localhost.0:    (mlp): Sequential(
+INFO:torchrunx.localhost.0:      (0): Linear(in_features=263, out_features=256, bias=True)
+INFO:torchrunx.localhost.0:      (1): ELU(alpha=1.0)
+INFO:torchrunx.localhost.0:      (2): Linear(in_features=256, out_features=128, bias=True)
+INFO:torchrunx.localhost.0:      (3): ELU(alpha=1.0)
+INFO:torchrunx.localhost.0:      (4): Linear(in_features=128, out_features=30, bias=True)
+INFO:torchrunx.localhost.0:    )
+INFO:torchrunx.localhost.0:  )
+INFO:torchrunx.localhost.0:  (derived): CgDerived(
+INFO:torchrunx.localhost.0:    (band): CgBand()
+INFO:torchrunx.localhost.0:  )
+INFO:torchrunx.localhost.0:)
+INFO:torchrunx.localhost.0:Critic Model: WideningMLPModel(
+INFO:torchrunx.localhost.0:  (obs_normalizer): Identity()
+INFO:torchrunx.localhost.0:  (mlp): MLP(
+INFO:torchrunx.localhost.0:    (0): Linear(in_features=456, out_features=512, bias=True)
+INFO:torchrunx.localhost.0:    (1): ELU(alpha=1.0)
+INFO:torchrunx.localhost.0:    (2): Linear(in_features=512, out_features=256, bias=True)
+INFO:torchrunx.localhost.0:    (3): ELU(alpha=1.0)
+INFO:torchrunx.localhost.0:    (4): Linear(in_features=256, out_features=128, bias=True)
+INFO:torchrunx.localhost.0:    (5): ELU(alpha=1.0)
+INFO:torchrunx.localhost.0:    (6): Linear(in_features=128, out_features=1, bias=True)
+INFO:torchrunx.localhost.0:  )
+INFO:torchrunx.localhost.0:)
+INFO:torchrunx.localhost.0:[fast] rsl_rl check_nan deferred to once per iteration
+INFO:torchrunx.localhost.0:[fast] optimizer: fused Adam
+INFO:torchrunx.localhost.0:[fast] pred_optimizer: fused Adam
+INFO:torchrunx.localhost.0:[fast] p2_optimizer: fused Adam
+INFO:torchrunx.localhost.0:[INFO] CgPPO stages: P2 warm-up 300-1500 (gates x50), critic 150, then fine-tune. Starting in phase 2.
+INFO:torchrunx.localhost.0:[INFO] Wrote deploy descriptor: logs/him_rsl_rl/mjlab/bench/highspeed/2026-11-27_04-12-25_gpu1_opt_2gpu_5it/params/deploy.yaml
+INFO:torchrunx.localhost.0:Synchronizing parameters for rank 0...
+INFO:torchrunx.localhost.0:Could not find git repository in /iitjhome/interiit_ps1/miniconda3/envs/dhav_cu124/lib/python3.12/site-packages/rsl_rl/__init__.py. Skipping.
+INFO:torchrunx.localhost.0:Could not find git repository in /iitjhome/interiit_ps1/miniconda3/envs/dhav_cu124/lib/python3.12/site-packages/mjlab/scripts/train.py. Skipping.
+INFO:torchrunx.localhost.0:################################################################################
+INFO:torchrunx.localhost.0:[1m                             Learning iteration 0/5                             [0m
+INFO:torchrunx.localhost.0:
+INFO:torchrunx.localhost.0:                                     Run name: gpu1_opt_2gpu_5it
+INFO:torchrunx.localhost.0:                                  Total steps: 98,304
+INFO:torchrunx.localhost.0:                             Steps per second: 11,257
+INFO:torchrunx.localhost.0:                   Collection / learning time: 5.486s / 3.247s
+INFO:torchrunx.localhost.0:------------------------------------- PPO --------------------------------------
+INFO:torchrunx.localhost.0:                              mean value loss: 13.9430
+INFO:torchrunx.localhost.0:                          mean surrogate loss: 0.0145
+INFO:torchrunx.localhost.0:                            mean entropy loss: 22.7124
+INFO:torchrunx.localhost.0:                           mean symmetry loss: 0.0107
+INFO:torchrunx.localhost.0:                           mean cg_phase loss: 2.0000
+INFO:torchrunx.localhost.0:                          mean predictor loss: 0.9416
+INFO:torchrunx.localhost.0:              mean predictor_vel_err_mps loss: 0.3434
+INFO:torchrunx.localhost.0:               mean predictor_com_err_cm loss: 0.1650
+INFO:torchrunx.localhost.0:              mean predictor_mass_err_kg loss: 0.0379
+INFO:torchrunx.localhost.0:              mean predictor_contact_acc loss: 0.6170
+INFO:torchrunx.localhost.0:             mean predictor_friction_err loss: 0.2319
+INFO:torchrunx.localhost.0:                      mean predictor_mse loss: 0.3451
+INFO:torchrunx.localhost.0:                      mean predictor_nll loss: -0.0835
+INFO:torchrunx.localhost.0:                      mean predictor_bce loss: 0.6800
+INFO:torchrunx.localhost.0:                         mean cg_p2_loss loss: 3.4426
+INFO:torchrunx.localhost.0:                     mean cg_vel_err_0_1 loss: 0.2447
+INFO:torchrunx.localhost.0:                    mean cg_h_err_cm_0_1 loss: 1.1271
+INFO:torchrunx.localhost.0:                   mean cg_xy_err_cm_0_1 loss: 1.5604
+INFO:torchrunx.localhost.0:                    mean cg_mass_err_0_1 loss: 0.5788
+INFO:torchrunx.localhost.0:                 mean cg_contact_acc_0_1 loss: 0.6671
+INFO:torchrunx.localhost.0:                      mean cg_fn_err_0_1 loss: 0.4311
+INFO:torchrunx.localhost.0:             mean cg_contact_chatter_0_1 loss: 0.2354
+INFO:torchrunx.localhost.0:                      mean cg_mu_err_0_1 loss: 0.1868
+INFO:torchrunx.localhost.0:                        mean cg_gates_ok loss: 0.0000
+INFO:torchrunx.localhost.0:                          mean cg_streak loss: 0.0000
+INFO:torchrunx.localhost.0:                        mean cg_ft_iters loss: 1.0000
+INFO:torchrunx.localhost.0:                        mean cg_p2_alpha loss: 0.0000
+INFO:torchrunx.localhost.0:                                learning rate: 1.00e-05
+INFO:torchrunx.localhost.0:                              mean action std: 1.00
+INFO:torchrunx.localhost.0:                       action std min/med/max: 1.00 / 1.00 / 1.00
+INFO:torchrunx.localhost.0:                                  mean reward: -4.48
+INFO:torchrunx.localhost.0:                          mean episode length: 13.60
+INFO:torchrunx.localhost.0:-------------------------------- Episode Reward --------------------------------
+INFO:torchrunx.localhost.0:                                  action_rate: -0.0244
+INFO:torchrunx.localhost.0:                          actuator_saturation: -0.0004
+INFO:torchrunx.localhost.0:                                   ang_vel_xy: -0.0024
+INFO:torchrunx.localhost.0:                             cg_height_limits: -0.0007
+INFO:torchrunx.localhost.0:                                  cg_vertical: -0.2056
+INFO:torchrunx.localhost.0:                              cg_zone_penalty: 0.0000
+INFO:torchrunx.localhost.0:                               cg_zone_reward: 0.0179
+INFO:torchrunx.localhost.0:                           coordinated_stroke: 0.0000
+INFO:torchrunx.localhost.0:                            cost_of_transport: -0.0163
+INFO:torchrunx.localhost.0:                                diagonal_gait: 0.0252
+INFO:torchrunx.localhost.0:                                         fall: 0.0000
+INFO:torchrunx.localhost.0:                             flat_orientation: -0.0008
+INFO:torchrunx.localhost.0:                   front_thigh_above_parallel: 0.0000
+INFO:torchrunx.localhost.0:                                 gait_pattern: -0.0234
+INFO:torchrunx.localhost.0:                                 heading_hold: -0.0011
+INFO:torchrunx.localhost.0:                                    hip_limit: 0.0000
+INFO:torchrunx.localhost.0:                                  hip_posture: -0.0106
+INFO:torchrunx.localhost.0:                               joint_acc_legs: -0.0020
+INFO:torchrunx.localhost.0:                         joint_stop_proximity: -0.0011
+INFO:torchrunx.localhost.0:                                  knee_height: -0.0083
+INFO:torchrunx.localhost.0:                             low_speed_linear: 0.0158
+INFO:torchrunx.localhost.0:                            no_command_motion: -0.0160
+INFO:torchrunx.localhost.0:                               self_collision: -0.0000
+INFO:torchrunx.localhost.0:                         speed_beyond_rolling: 0.0000
+INFO:torchrunx.localhost.0:                                  stance_hold: -0.1138
+INFO:torchrunx.localhost.0:                                 stance_width: -0.0001
+INFO:torchrunx.localhost.0:                              stride_air_time: 0.0005
+INFO:torchrunx.localhost.0:                              swing_clearance: 0.0007
+INFO:torchrunx.localhost.0:                           tip_margin_lateral: 0.0000
+INFO:torchrunx.localhost.0:                      tip_margin_longitudinal: -0.0000
+INFO:torchrunx.localhost.0:                              track_ang_vel_z: 0.0128
+INFO:torchrunx.localhost.0:                          track_ang_vel_z_lin: 0.0358
+INFO:torchrunx.localhost.0:                              track_lin_vel_x: 0.0043
+INFO:torchrunx.localhost.0:                              track_lin_vel_y: 0.0233
+INFO:torchrunx.localhost.0:                              wheel_air_dwell: -0.0024
+INFO:torchrunx.localhost.0:                         wheel_fore_aft_range: -0.0000
+INFO:torchrunx.localhost.0:                           wheel_min_distance: 0.0000
+INFO:torchrunx.localhost.0:----------------------------- Episode Termination ------------------------------
+INFO:torchrunx.localhost.0:                               bad_root_state: 0.0000
+INFO:torchrunx.localhost.0:                                    fell_over: 0.0000
+INFO:torchrunx.localhost.0:                       illegal_ground_contact: 0.0000
+INFO:torchrunx.localhost.0:                                nonfinite_obs: 0.0000
+INFO:torchrunx.localhost.0:                                     time_out: 2.9167
+INFO:torchrunx.localhost.0:------------------------------- Episode Metrics --------------------------------
+INFO:torchrunx.localhost.0:                              mean_action_acc: 1.7828
+INFO:torchrunx.localhost.0:---------------------------------- Curriculum ----------------------------------
+INFO:torchrunx.localhost.0:                       cg_band/evidence_steps: 0.0080
+INFO:torchrunx.localhost.0:                          cg_band/h_limit_4ms: 0.5210
+INFO:torchrunx.localhost.0:                             cg_band/h_lo_2ms: 0.2800
+INFO:torchrunx.localhost.0:                             cg_band/h_lo_6ms: 0.2800
+INFO:torchrunx.localhost.0:                           cg_band/h_safe_2ms: 0.4860
+INFO:torchrunx.localhost.0:                           cg_band/h_safe_4ms: 0.4790
+INFO:torchrunx.localhost.0:                           cg_band/h_safe_6ms: 0.4790
+INFO:torchrunx.localhost.0:                              cg_band/version: 0.0000
+INFO:torchrunx.localhost.0:                     monitor/band_inside_frac: 1.0000
+INFO:torchrunx.localhost.0:                         monitor/band_version: 0.0000
+INFO:torchrunx.localhost.0:                      monitor/below_band_frac: 0.0000
+INFO:torchrunx.localhost.0:               monitor/below_half_stance_frac: 0.0000
+INFO:torchrunx.localhost.0:                             monitor/cg_d_p95: 0.0029
+INFO:torchrunx.localhost.0:                             monitor/cg_h_p01: 0.4346
+INFO:torchrunx.localhost.0:                        monitor/cg_zone1_frac: 1.0000
+INFO:torchrunx.localhost.0:                        monitor/cg_zone3_frac: 0.0000
+INFO:torchrunx.localhost.0:                        monitor/cg_zone4_frac: 0.0000
+INFO:torchrunx.localhost.0:                     monitor/fast_flight_frac: 0.0011
+INFO:torchrunx.localhost.0:                  monitor/fast_neighbor_pairs: 0.0257
+INFO:torchrunx.localhost.0:                  monitor/fast_one_wheel_frac: 0.0058
+INFO:torchrunx.localhost.0:                     monitor/friction_use_p95: 0.0490
+INFO:torchrunx.localhost.0:                     monitor/front_knee_h_p01: 0.0058
+INFO:torchrunx.localhost.0:                    monitor/front_power_share: nan
+INFO:torchrunx.localhost.0:                    monitor/front_support_p05: 0.2251
+INFO:torchrunx.localhost.0:                   monitor/front_thigh_dz_max: -0.2437
+INFO:torchrunx.localhost.0:                             monitor/h_lo_6ms: 0.2800
+INFO:torchrunx.localhost.0:                           monitor/h_min_mean: 0.1772
+INFO:torchrunx.localhost.0:           monitor/h_minus_stance_mean_moving: 0.0816
+INFO:torchrunx.localhost.0:                           monitor/h_safe_2ms: 0.4860
+INFO:torchrunx.localhost.0:                      monitor/heading_err_abs: 0.0030
+INFO:torchrunx.localhost.0:                         monitor/hip_abs_mean: 0.0023
+INFO:torchrunx.localhost.0:                          monitor/hip_abs_p99: 0.0078
+INFO:torchrunx.localhost.0:                  monitor/near_collision_frac: 0.0000
+INFO:torchrunx.localhost.0:                            monitor/r_lat_p95: 0.0022
+INFO:torchrunx.localhost.0:                         monitor/self_gap_min: 0.1791
+INFO:torchrunx.localhost.0:                    monitor/self_overlap_frac: 0.0000
+INFO:torchrunx.localhost.0:                          monitor/support_p05: 0.1958
+INFO:torchrunx.localhost.0:                          monitor/wheel_d_min: 0.3890
+INFO:torchrunx.localhost.0:                               one_shot/cap_x: 1.0000
+INFO:torchrunx.localhost.0:                               one_shot/cap_y: 0.2000
+INFO:torchrunx.localhost.0:                             one_shot/cap_yaw: 0.3000
+INFO:torchrunx.localhost.0:                    one_shot/locked_decisions: 0.0000
+INFO:torchrunx.localhost.0:                                 one_shot/rho: 0.0000
+INFO:torchrunx.localhost.0:                            one_shot/skate_vx: nan
+INFO:torchrunx.localhost.0:                      one_shot/speed_unlocked: 0.0000
+INFO:torchrunx.localhost.0:                   one_shot/stage_cap_ceiling: 0.0000
+INFO:torchrunx.localhost.0:                         one_shot/stage_stage: 1.0000
+INFO:torchrunx.localhost.0:                   one_shot/stage_stage_iters: 0.5208
+INFO:torchrunx.localhost.0:                          terrain_levels/drop: 0.0000
+INFO:torchrunx.localhost.0:                          terrain_levels/flat: 0.0000
+INFO:torchrunx.localhost.0:              terrain_levels/hf_pyramid_slope: 0.0000
+INFO:torchrunx.localhost.0:          terrain_levels/hf_pyramid_slope_inv: 0.0000
+INFO:torchrunx.localhost.0:                         terrain_levels/kerbs: 0.0000
+INFO:torchrunx.localhost.0:                           terrain_levels/max: 0.0000
+INFO:torchrunx.localhost.0:                          terrain_levels/mean: 0.0000
+INFO:torchrunx.localhost.0:                     terrain_levels/obstacles: 0.0000
+INFO:torchrunx.localhost.0:                  terrain_levels/random_rough: 0.0000
+INFO:torchrunx.localhost.0:----------------------------------- Metrics ------------------------------------
+INFO:torchrunx.localhost.0:                       base_pose/error_height: 0.0548
+INFO:torchrunx.localhost.0:                  base_pose/error_orientation: 0.1198
+INFO:torchrunx.localhost.0:                             twist/band_x_cnt: 1.8063
+INFO:torchrunx.localhost.0:                             twist/band_x_err: 1.7600
+INFO:torchrunx.localhost.0:                             twist/band_x_mag: 1.6506
+INFO:torchrunx.localhost.0:                             twist/band_y_cnt: 0.1285
+INFO:torchrunx.localhost.0:                             twist/band_y_err: 0.0175
+INFO:torchrunx.localhost.0:                             twist/band_y_mag: 0.0240
+INFO:torchrunx.localhost.0:                           twist/band_yaw_cnt: 0.3500
+INFO:torchrunx.localhost.0:                           twist/band_yaw_err: 0.1367
+INFO:torchrunx.localhost.0:                           twist/band_yaw_mag: 0.1008
+INFO:torchrunx.localhost.0:                           twist/error_vel_xy: 0.0121
+INFO:torchrunx.localhost.0:                          twist/error_vel_yaw: 0.0112
+INFO:torchrunx.localhost.0:                        twist/expected_net_dx: 0.0092
+INFO:torchrunx.localhost.0:                        twist/expected_net_dy: -0.0161
+INFO:torchrunx.localhost.0:                               twist/lo_x_cnt: 2.8236
+INFO:torchrunx.localhost.0:                               twist/lo_x_err: 0.9762
+INFO:torchrunx.localhost.0:                               twist/lo_x_mag: 0.8369
+INFO:torchrunx.localhost.0:                               twist/lo_y_cnt: 0.4090
+INFO:torchrunx.localhost.0:                               twist/lo_y_err: 0.0754
+INFO:torchrunx.localhost.0:                               twist/lo_y_mag: 0.0704
+INFO:torchrunx.localhost.0:                             twist/lo_yaw_cnt: 1.6556
+INFO:torchrunx.localhost.0:                             twist/lo_yaw_err: 0.6546
+INFO:torchrunx.localhost.0:                             twist/lo_yaw_mag: 0.3726
+INFO:torchrunx.localhost.0:                             twist/moving_cnt: 5.7701
+INFO:torchrunx.localhost.0:                         twist/moving_err_sum: 3.2760
+INFO:torchrunx.localhost.0:--------------------------------------------------------------------------------
+INFO:torchrunx.localhost.0:                               Iteration time: 8.73s
+INFO:torchrunx.localhost.0:                                 Time elapsed: 0:00:08
+INFO:torchrunx.localhost.0:                                          ETA: 0:00:34
+INFO:torchrunx.localhost.0:
+INFO:torchrunx.localhost.0:[INFO] Wrote deploy descriptor: logs/him_rsl_rl/mjlab/bench/highspeed/2026-11-27_04-12-25_gpu1_opt_2gpu_5it/params/deploy.yaml
+INFO:torchrunx.localhost.0:################################################################################
+INFO:torchrunx.localhost.0:[1m                             Learning iteration 1/5                             [0m
+INFO:torchrunx.localhost.0:
+INFO:torchrunx.localhost.0:                                     Run name: gpu1_opt_2gpu_5it
+INFO:torchrunx.localhost.0:                                  Total steps: 196,608
+INFO:torchrunx.localhost.0:                             Steps per second: 20,108
+INFO:torchrunx.localhost.0:                   Collection / learning time: 3.077s / 1.811s
+INFO:torchrunx.localhost.0:------------------------------------- PPO --------------------------------------
+INFO:torchrunx.localhost.0:                              mean value loss: 7.4877
+INFO:torchrunx.localhost.0:                          mean surrogate loss: -0.0038
+INFO:torchrunx.localhost.0:                            mean entropy loss: 22.7122
+INFO:torchrunx.localhost.0:                           mean symmetry loss: 0.0006
+INFO:torchrunx.localhost.0:                           mean cg_phase loss: 2.0000
+INFO:torchrunx.localhost.0:                          mean predictor loss: 0.1746
+INFO:torchrunx.localhost.0:              mean predictor_vel_err_mps loss: 0.2931
+INFO:torchrunx.localhost.0:               mean predictor_com_err_cm loss: 0.2517
+INFO:torchrunx.localhost.0:              mean predictor_mass_err_kg loss: 0.1402
+INFO:torchrunx.localhost.0:              mean predictor_contact_acc loss: 0.7144
+INFO:torchrunx.localhost.0:             mean predictor_friction_err loss: 0.2633
+INFO:torchrunx.localhost.0:                      mean predictor_mse loss: 0.3613
+INFO:torchrunx.localhost.0:                      mean predictor_nll loss: -0.8517
+INFO:torchrunx.localhost.0:                      mean predictor_bce loss: 0.6650
+INFO:torchrunx.localhost.0:                         mean cg_p2_loss loss: 3.0578
+INFO:torchrunx.localhost.0:                     mean cg_vel_err_0_1 loss: 0.2329
+INFO:torchrunx.localhost.0:                    mean cg_h_err_cm_0_1 loss: 0.7653
+INFO:torchrunx.localhost.0:                   mean cg_xy_err_cm_0_1 loss: 1.2093
+INFO:torchrunx.localhost.0:                    mean cg_mass_err_0_1 loss: 0.5733
+INFO:torchrunx.localhost.0:                 mean cg_contact_acc_0_1 loss: 0.6472
+INFO:torchrunx.localhost.0:                      mean cg_fn_err_0_1 loss: 0.4237
+INFO:torchrunx.localhost.0:             mean cg_contact_chatter_0_1 loss: 0.2613
+INFO:torchrunx.localhost.0:                      mean cg_mu_err_0_1 loss: 0.1929
+INFO:torchrunx.localhost.0:                        mean cg_gates_ok loss: 0.0000
+INFO:torchrunx.localhost.0:                          mean cg_streak loss: 0.0000
+INFO:torchrunx.localhost.0:                        mean cg_ft_iters loss: 2.0000
+INFO:torchrunx.localhost.0:                        mean cg_p2_alpha loss: 0.0000
+INFO:torchrunx.localhost.0:                                learning rate: 3.38e-05
+INFO:torchrunx.localhost.0:                              mean action std: 1.00
+INFO:torchrunx.localhost.0:                       action std min/med/max: 1.00 / 1.00 / 1.00
+INFO:torchrunx.localhost.0:                                  mean reward: -14.35
+INFO:torchrunx.localhost.0:                          mean episode length: 36.19
+INFO:torchrunx.localhost.0:-------------------------------- Episode Reward --------------------------------
+INFO:torchrunx.localhost.0:                                  action_rate: -0.0739
+INFO:torchrunx.localhost.0:                          actuator_saturation: -0.0006
+INFO:torchrunx.localhost.0:                                   ang_vel_xy: -0.0071
+INFO:torchrunx.localhost.0:                             cg_height_limits: -0.0131
+INFO:torchrunx.localhost.0:                                  cg_vertical: -0.5648
+INFO:torchrunx.localhost.0:                              cg_zone_penalty: -0.0002
+INFO:torchrunx.localhost.0:                               cg_zone_reward: 0.0521
+INFO:torchrunx.localhost.0:                           coordinated_stroke: 0.0000
+INFO:torchrunx.localhost.0:                            cost_of_transport: -0.0411
+INFO:torchrunx.localhost.0:                                diagonal_gait: 0.0468
+INFO:torchrunx.localhost.0:                                         fall: -0.0651
+INFO:torchrunx.localhost.0:                             flat_orientation: -0.0049
+INFO:torchrunx.localhost.0:                   front_thigh_above_parallel: 0.0000
+INFO:torchrunx.localhost.0:                                 gait_pattern: -0.0488
+INFO:torchrunx.localhost.0:                                 heading_hold: -0.0080
+INFO:torchrunx.localhost.0:                                    hip_limit: 0.0000
+INFO:torchrunx.localhost.0:                                  hip_posture: -0.0359
+INFO:torchrunx.localhost.0:                               joint_acc_legs: -0.0042
+INFO:torchrunx.localhost.0:                         joint_stop_proximity: -0.0015
+INFO:torchrunx.localhost.0:                                  knee_height: -0.1450
+INFO:torchrunx.localhost.0:                             low_speed_linear: 0.0420
+INFO:torchrunx.localhost.0:                            no_command_motion: -0.0457
+INFO:torchrunx.localhost.0:                               self_collision: -0.0002
+INFO:torchrunx.localhost.0:                         speed_beyond_rolling: 0.0000
+INFO:torchrunx.localhost.0:                                  stance_hold: -0.2724
+INFO:torchrunx.localhost.0:                                 stance_width: -0.0013
+INFO:torchrunx.localhost.0:                              stride_air_time: 0.0023
+INFO:torchrunx.localhost.0:                              swing_clearance: 0.0013
+INFO:torchrunx.localhost.0:                           tip_margin_lateral: 0.0000
+INFO:torchrunx.localhost.0:                      tip_margin_longitudinal: -0.0000
+INFO:torchrunx.localhost.0:                              track_ang_vel_z: 0.0292
+INFO:torchrunx.localhost.0:                          track_ang_vel_z_lin: 0.0909
+INFO:torchrunx.localhost.0:                              track_lin_vel_x: 0.0096
+INFO:torchrunx.localhost.0:                              track_lin_vel_y: 0.0627
+INFO:torchrunx.localhost.0:                              wheel_air_dwell: -0.0054
+INFO:torchrunx.localhost.0:                         wheel_fore_aft_range: -0.0019
+INFO:torchrunx.localhost.0:                           wheel_min_distance: -0.0000
+INFO:torchrunx.localhost.0:----------------------------- Episode Termination ------------------------------
+INFO:torchrunx.localhost.0:                               bad_root_state: 0.0000
+INFO:torchrunx.localhost.0:                                    fell_over: 0.0000
+INFO:torchrunx.localhost.0:                       illegal_ground_contact: 0.8261
+INFO:torchrunx.localhost.0:                                nonfinite_obs: 0.0000
+INFO:torchrunx.localhost.0:                                     time_out: 3.5652
+INFO:torchrunx.localhost.0:------------------------------- Episode Metrics --------------------------------
+INFO:torchrunx.localhost.0:                              mean_action_acc: 1.9138
+INFO:torchrunx.localhost.0:---------------------------------- Curriculum ----------------------------------
+INFO:torchrunx.localhost.0:                       cg_band/evidence_steps: 0.0295
+INFO:torchrunx.localhost.0:                          cg_band/h_limit_4ms: 0.5210
+INFO:torchrunx.localhost.0:                             cg_band/h_lo_2ms: 0.2800
+INFO:torchrunx.localhost.0:                             cg_band/h_lo_6ms: 0.2800
+INFO:torchrunx.localhost.0:                           cg_band/h_safe_2ms: 0.4860
+INFO:torchrunx.localhost.0:                           cg_band/h_safe_4ms: 0.4790
+INFO:torchrunx.localhost.0:                           cg_band/h_safe_6ms: 0.4790
+INFO:torchrunx.localhost.0:                              cg_band/version: 0.0000
+INFO:torchrunx.localhost.0:                     monitor/band_inside_frac: 1.0000
+INFO:torchrunx.localhost.0:                         monitor/band_version: 0.0000
+INFO:torchrunx.localhost.0:                      monitor/below_band_frac: 0.0000
+INFO:torchrunx.localhost.0:               monitor/below_half_stance_frac: 0.0000
+INFO:torchrunx.localhost.0:                             monitor/cg_d_p95: 0.0377
+INFO:torchrunx.localhost.0:                             monitor/cg_h_p01: 0.3059
+INFO:torchrunx.localhost.0:                        monitor/cg_zone1_frac: 0.9990
+INFO:torchrunx.localhost.0:                        monitor/cg_zone3_frac: 0.0000
+INFO:torchrunx.localhost.0:                        monitor/cg_zone4_frac: 0.0000
+INFO:torchrunx.localhost.0:                     monitor/fast_flight_frac: 0.0252
+INFO:torchrunx.localhost.0:                  monitor/fast_neighbor_pairs: 0.6054
+INFO:torchrunx.localhost.0:                  monitor/fast_one_wheel_frac: 0.1352
+INFO:torchrunx.localhost.0:                     monitor/friction_use_p95: 1.1771
+INFO:torchrunx.localhost.0:                     monitor/front_knee_h_p01: 0.1376
+INFO:torchrunx.localhost.0:                    monitor/front_power_share: nan
+INFO:torchrunx.localhost.0:                    monitor/front_support_p05: 0.2308
+INFO:torchrunx.localhost.0:                   monitor/front_thigh_dz_max: -0.0999
+INFO:torchrunx.localhost.0:                             monitor/h_lo_6ms: 0.2800
+INFO:torchrunx.localhost.0:                           monitor/h_min_mean: 0.1772
+INFO:torchrunx.localhost.0:           monitor/h_minus_stance_mean_moving: -0.0174
+INFO:torchrunx.localhost.0:                           monitor/h_safe_2ms: 0.4860
+INFO:torchrunx.localhost.0:                      monitor/heading_err_abs: 0.0725
+INFO:torchrunx.localhost.0:                         monitor/hip_abs_mean: 0.0550
+INFO:torchrunx.localhost.0:                          monitor/hip_abs_p99: 0.1889
+INFO:torchrunx.localhost.0:                  monitor/near_collision_frac: 0.0000
+INFO:torchrunx.localhost.0:                            monitor/r_lat_p95: 0.0532
+INFO:torchrunx.localhost.0:                         monitor/self_gap_min: 0.0467
+INFO:torchrunx.localhost.0:                    monitor/self_overlap_frac: 0.0000
+INFO:torchrunx.localhost.0:                          monitor/support_p05: 0.1533
+INFO:torchrunx.localhost.0:                          monitor/wheel_d_min: 0.2462
+INFO:torchrunx.localhost.0:                               one_shot/cap_x: 1.0000
+INFO:torchrunx.localhost.0:                               one_shot/cap_y: 0.2000
+INFO:torchrunx.localhost.0:                             one_shot/cap_yaw: 0.3000
+INFO:torchrunx.localhost.0:                    one_shot/locked_decisions: 0.0000
+INFO:torchrunx.localhost.0:                                 one_shot/rho: 0.0000
+INFO:torchrunx.localhost.0:                            one_shot/skate_vx: nan
+INFO:torchrunx.localhost.0:                      one_shot/speed_unlocked: 0.0000
+INFO:torchrunx.localhost.0:                   one_shot/stage_cap_ceiling: 0.0000
+INFO:torchrunx.localhost.0:                         one_shot/stage_stage: 1.0000
+INFO:torchrunx.localhost.0:                   one_shot/stage_stage_iters: 1.5344
+INFO:torchrunx.localhost.0:                          terrain_levels/drop: 0.0000
+INFO:torchrunx.localhost.0:                          terrain_levels/flat: 0.0000
+INFO:torchrunx.localhost.0:              terrain_levels/hf_pyramid_slope: 0.0000
+INFO:torchrunx.localhost.0:          terrain_levels/hf_pyramid_slope_inv: 0.0000
+INFO:torchrunx.localhost.0:                         terrain_levels/kerbs: 0.0000
+INFO:torchrunx.localhost.0:                           terrain_levels/max: 0.0000
+INFO:torchrunx.localhost.0:                          terrain_levels/mean: 0.0000
+INFO:torchrunx.localhost.0:                     terrain_levels/obstacles: 0.0000
+INFO:torchrunx.localhost.0:                  terrain_levels/random_rough: 0.0000
+INFO:torchrunx.localhost.0:----------------------------------- Metrics ------------------------------------
+INFO:torchrunx.localhost.0:                       base_pose/error_height: 0.0517
+INFO:torchrunx.localhost.0:                  base_pose/error_orientation: 0.1843
+INFO:torchrunx.localhost.0:                             twist/band_x_cnt: 8.2729
+INFO:torchrunx.localhost.0:                             twist/band_x_err: 8.3942
+INFO:torchrunx.localhost.0:                             twist/band_x_mag: 7.4113
+INFO:torchrunx.localhost.0:                             twist/band_y_cnt: 0.8638
+INFO:torchrunx.localhost.0:                             twist/band_y_err: 0.2495
+INFO:torchrunx.localhost.0:                             twist/band_y_mag: 0.1662
+INFO:torchrunx.localhost.0:                           twist/band_yaw_cnt: 1.4355
+INFO:torchrunx.localhost.0:                           twist/band_yaw_err: 0.7788
+INFO:torchrunx.localhost.0:                           twist/band_yaw_mag: 0.4050
+INFO:torchrunx.localhost.0:                           twist/error_vel_xy: 0.0516
+INFO:torchrunx.localhost.0:                          twist/error_vel_yaw: 0.0454
+INFO:torchrunx.localhost.0:                        twist/expected_net_dx: 0.0196
+INFO:torchrunx.localhost.0:                        twist/expected_net_dy: 0.0146
+INFO:torchrunx.localhost.0:                               twist/lo_x_cnt: 6.5836
+INFO:torchrunx.localhost.0:                               twist/lo_x_err: 2.0137
+INFO:torchrunx.localhost.0:                               twist/lo_x_mag: 2.0411
+INFO:torchrunx.localhost.0:                               twist/lo_y_cnt: 2.8072
+INFO:torchrunx.localhost.0:                               twist/lo_y_err: 0.6046
+INFO:torchrunx.localhost.0:                               twist/lo_y_mag: 0.4953
+INFO:torchrunx.localhost.0:                             twist/lo_yaw_cnt: 2.0522
+INFO:torchrunx.localhost.0:                             twist/lo_yaw_err: 1.1798
+INFO:torchrunx.localhost.0:                             twist/lo_yaw_mag: 0.5371
+INFO:torchrunx.localhost.0:                             twist/moving_cnt: 20.6701
+INFO:torchrunx.localhost.0:                         twist/moving_err_sum: 14.2485
+INFO:torchrunx.localhost.0:--------------------------------------------------------------------------------
+INFO:torchrunx.localhost.0:                               Iteration time: 4.89s
+INFO:torchrunx.localhost.0:                                 Time elapsed: 0:00:13
+INFO:torchrunx.localhost.0:                                          ETA: 0:00:20
+INFO:torchrunx.localhost.0:
+INFO:torchrunx.localhost.0:################################################################################
+INFO:torchrunx.localhost.0:[1m                             Learning iteration 2/5                             [0m
+INFO:torchrunx.localhost.0:
+INFO:torchrunx.localhost.0:                                     Run name: gpu1_opt_2gpu_5it
+INFO:torchrunx.localhost.0:                                  Total steps: 294,912
+INFO:torchrunx.localhost.0:                             Steps per second: 20,131
+INFO:torchrunx.localhost.0:                   Collection / learning time: 3.065s / 1.818s
+INFO:torchrunx.localhost.0:------------------------------------- PPO --------------------------------------
+INFO:torchrunx.localhost.0:                              mean value loss: 5.2558
+INFO:torchrunx.localhost.0:                          mean surrogate loss: -0.0008
+INFO:torchrunx.localhost.0:                            mean entropy loss: 22.7083
+INFO:torchrunx.localhost.0:                           mean symmetry loss: 0.0021
+INFO:torchrunx.localhost.0:                           mean cg_phase loss: 2.0000
+INFO:torchrunx.localhost.0:                          mean predictor loss: 2.3210
+INFO:torchrunx.localhost.0:              mean predictor_vel_err_mps loss: 0.3068
+INFO:torchrunx.localhost.0:               mean predictor_com_err_cm loss: 0.1617
+INFO:torchrunx.localhost.0:              mean predictor_mass_err_kg loss: 0.1432
+INFO:torchrunx.localhost.0:              mean predictor_contact_acc loss: 0.7063
+INFO:torchrunx.localhost.0:             mean predictor_friction_err loss: 0.2284
+INFO:torchrunx.localhost.0:                      mean predictor_mse loss: 0.6908
+INFO:torchrunx.localhost.0:                      mean predictor_nll loss: 0.5568
+INFO:torchrunx.localhost.0:                      mean predictor_bce loss: 1.0735
+INFO:torchrunx.localhost.0:                         mean cg_p2_loss loss: 2.8261
+INFO:torchrunx.localhost.0:                     mean cg_vel_err_0_1 loss: 0.2251
+INFO:torchrunx.localhost.0:                    mean cg_h_err_cm_0_1 loss: 0.6869
+INFO:torchrunx.localhost.0:                   mean cg_xy_err_cm_0_1 loss: 1.2659
+INFO:torchrunx.localhost.0:                    mean cg_mass_err_0_1 loss: 0.4988
+INFO:torchrunx.localhost.0:                 mean cg_contact_acc_0_1 loss: 0.6488
+INFO:torchrunx.localhost.0:                      mean cg_fn_err_0_1 loss: 0.4295
+INFO:torchrunx.localhost.0:             mean cg_contact_chatter_0_1 loss: 0.2625
+INFO:torchrunx.localhost.0:                      mean cg_mu_err_0_1 loss: 0.1954
+INFO:torchrunx.localhost.0:                        mean cg_gates_ok loss: 0.0000
+INFO:torchrunx.localhost.0:                          mean cg_streak loss: 0.0000
+INFO:torchrunx.localhost.0:                        mean cg_ft_iters loss: 3.0000
+INFO:torchrunx.localhost.0:                        mean cg_p2_alpha loss: 0.0000
+INFO:torchrunx.localhost.0:                                learning rate: 1.00e-05
+INFO:torchrunx.localhost.0:                              mean action std: 1.00
+INFO:torchrunx.localhost.0:                       action std min/med/max: 1.00 / 1.00 / 1.00
+INFO:torchrunx.localhost.0:                                  mean reward: -19.10
+INFO:torchrunx.localhost.0:                          mean episode length: 59.91
+INFO:torchrunx.localhost.0:-------------------------------- Episode Reward --------------------------------
+INFO:torchrunx.localhost.0:                                  action_rate: -0.1247
+INFO:torchrunx.localhost.0:                          actuator_saturation: -0.0009
+INFO:torchrunx.localhost.0:                                   ang_vel_xy: -0.0118
+INFO:torchrunx.localhost.0:                             cg_height_limits: -0.0248
+INFO:torchrunx.localhost.0:                                  cg_vertical: -0.7075
+INFO:torchrunx.localhost.0:                              cg_zone_penalty: -0.0006
+INFO:torchrunx.localhost.0:                               cg_zone_reward: 0.0857
+INFO:torchrunx.localhost.0:                           coordinated_stroke: 0.0000
+INFO:torchrunx.localhost.0:                            cost_of_transport: -0.0656
+INFO:torchrunx.localhost.0:                                diagonal_gait: 0.1213
+INFO:torchrunx.localhost.0:                                         fall: -0.0957
+INFO:torchrunx.localhost.0:                             flat_orientation: -0.0078
+INFO:torchrunx.localhost.0:                   front_thigh_above_parallel: 0.0000
+INFO:torchrunx.localhost.0:                                 gait_pattern: -0.0715
+INFO:torchrunx.localhost.0:                                 heading_hold: -0.0180
+INFO:torchrunx.localhost.0:                                    hip_limit: -0.0019
+INFO:torchrunx.localhost.0:                                  hip_posture: -0.0665
+INFO:torchrunx.localhost.0:                               joint_acc_legs: -0.0066
+INFO:torchrunx.localhost.0:                         joint_stop_proximity: -0.0015
+INFO:torchrunx.localhost.0:                                  knee_height: -0.2219
+INFO:torchrunx.localhost.0:                             low_speed_linear: 0.0745
+INFO:torchrunx.localhost.0:                            no_command_motion: -0.0668
+INFO:torchrunx.localhost.0:                               self_collision: -0.0001
+INFO:torchrunx.localhost.0:                         speed_beyond_rolling: 0.0000
+INFO:torchrunx.localhost.0:                                  stance_hold: -0.3746
+INFO:torchrunx.localhost.0:                                 stance_width: -0.0031
+INFO:torchrunx.localhost.0:                              stride_air_time: 0.0034
+INFO:torchrunx.localhost.0:                              swing_clearance: 0.0022
+INFO:torchrunx.localhost.0:                           tip_margin_lateral: 0.0000
+INFO:torchrunx.localhost.0:                      tip_margin_longitudinal: -0.0000
+INFO:torchrunx.localhost.0:                              track_ang_vel_z: 0.0482
+INFO:torchrunx.localhost.0:                          track_ang_vel_z_lin: 0.1470
+INFO:torchrunx.localhost.0:                              track_lin_vel_x: 0.0139
+INFO:torchrunx.localhost.0:                              track_lin_vel_y: 0.1034
+INFO:torchrunx.localhost.0:                              wheel_air_dwell: -0.0075
+INFO:torchrunx.localhost.0:                         wheel_fore_aft_range: -0.0040
+INFO:torchrunx.localhost.0:                           wheel_min_distance: -0.0005
+INFO:torchrunx.localhost.0:----------------------------- Episode Termination ------------------------------
+INFO:torchrunx.localhost.0:                               bad_root_state: 0.0000
+INFO:torchrunx.localhost.0:                                    fell_over: 0.0417
+INFO:torchrunx.localhost.0:                       illegal_ground_contact: 1.0417
+INFO:torchrunx.localhost.0:                                nonfinite_obs: 0.0000
+INFO:torchrunx.localhost.0:                                     time_out: 2.8333
+INFO:torchrunx.localhost.0:------------------------------- Episode Metrics --------------------------------
+INFO:torchrunx.localhost.0:                              mean_action_acc: 1.9421
+INFO:torchrunx.localhost.0:---------------------------------- Curriculum ----------------------------------
+INFO:torchrunx.localhost.0:                       cg_band/evidence_steps: 0.0515
+INFO:torchrunx.localhost.0:                          cg_band/h_limit_4ms: 0.5210
+INFO:torchrunx.localhost.0:                             cg_band/h_lo_2ms: 0.2800
+INFO:torchrunx.localhost.0:                             cg_band/h_lo_6ms: 0.2800
+INFO:torchrunx.localhost.0:                           cg_band/h_safe_2ms: 0.4860
+INFO:torchrunx.localhost.0:                           cg_band/h_safe_4ms: 0.4790
+INFO:torchrunx.localhost.0:                           cg_band/h_safe_6ms: 0.4790
+INFO:torchrunx.localhost.0:                              cg_band/version: 0.0000
+INFO:torchrunx.localhost.0:                     monitor/band_inside_frac: 0.9990
+INFO:torchrunx.localhost.0:                         monitor/band_version: 0.0000
+INFO:torchrunx.localhost.0:                      monitor/below_band_frac: 0.0005
+INFO:torchrunx.localhost.0:               monitor/below_half_stance_frac: 0.0000
+INFO:torchrunx.localhost.0:                             monitor/cg_d_p95: 0.0378
+INFO:torchrunx.localhost.0:                             monitor/cg_h_p01: 0.2954
+INFO:torchrunx.localhost.0:                        monitor/cg_zone1_frac: 0.9999
+INFO:torchrunx.localhost.0:                        monitor/cg_zone3_frac: 0.0000
+INFO:torchrunx.localhost.0:                        monitor/cg_zone4_frac: 0.0000
+INFO:torchrunx.localhost.0:                     monitor/fast_flight_frac: 0.0102
+INFO:torchrunx.localhost.0:                  monitor/fast_neighbor_pairs: 0.3479
+INFO:torchrunx.localhost.0:                  monitor/fast_one_wheel_frac: 0.0708
+INFO:torchrunx.localhost.0:                     monitor/friction_use_p95: 1.2197
+INFO:torchrunx.localhost.0:                     monitor/front_knee_h_p01: 0.1264
+INFO:torchrunx.localhost.0:                    monitor/front_power_share: nan
+INFO:torchrunx.localhost.0:                    monitor/front_support_p05: 0.2261
+INFO:torchrunx.localhost.0:                   monitor/front_thigh_dz_max: -0.1145
+INFO:torchrunx.localhost.0:                             monitor/h_lo_6ms: 0.2800
+INFO:torchrunx.localhost.0:                           monitor/h_min_mean: 0.1772
+INFO:torchrunx.localhost.0:           monitor/h_minus_stance_mean_moving: -0.0256
+INFO:torchrunx.localhost.0:                           monitor/h_safe_2ms: 0.4860
+INFO:torchrunx.localhost.0:                      monitor/heading_err_abs: 0.1027
+INFO:torchrunx.localhost.0:                         monitor/hip_abs_mean: 0.0598
+INFO:torchrunx.localhost.0:                          monitor/hip_abs_p99: 0.2112
+INFO:torchrunx.localhost.0:                  monitor/near_collision_frac: 0.0000
+INFO:torchrunx.localhost.0:                            monitor/r_lat_p95: 0.0444
+INFO:torchrunx.localhost.0:                         monitor/self_gap_min: 0.0571
+INFO:torchrunx.localhost.0:                    monitor/self_overlap_frac: 0.0000
+INFO:torchrunx.localhost.0:                          monitor/support_p05: 0.1496
+INFO:torchrunx.localhost.0:                          monitor/wheel_d_min: 0.2443
+INFO:torchrunx.localhost.0:                               one_shot/cap_x: 1.0000
+INFO:torchrunx.localhost.0:                               one_shot/cap_y: 0.2000
+INFO:torchrunx.localhost.0:                             one_shot/cap_yaw: 0.3000
+INFO:torchrunx.localhost.0:                    one_shot/locked_decisions: 0.0000
+INFO:torchrunx.localhost.0:                                 one_shot/rho: 0.0000
+INFO:torchrunx.localhost.0:                            one_shot/skate_vx: nan
+INFO:torchrunx.localhost.0:                      one_shot/speed_unlocked: 0.0000
+INFO:torchrunx.localhost.0:                   one_shot/stage_cap_ceiling: 0.0000
+INFO:torchrunx.localhost.0:                         one_shot/stage_stage: 1.0000
+INFO:torchrunx.localhost.0:                   one_shot/stage_stage_iters: 2.5208
+INFO:torchrunx.localhost.0:                          terrain_levels/drop: 0.0000
+INFO:torchrunx.localhost.0:                          terrain_levels/flat: 0.0000
+INFO:torchrunx.localhost.0:              terrain_levels/hf_pyramid_slope: 0.0000
+INFO:torchrunx.localhost.0:          terrain_levels/hf_pyramid_slope_inv: 0.0000
+INFO:torchrunx.localhost.0:                         terrain_levels/kerbs: 0.0000
+INFO:torchrunx.localhost.0:                           terrain_levels/max: 0.0000
+INFO:torchrunx.localhost.0:                          terrain_levels/mean: 0.0000
+INFO:torchrunx.localhost.0:                     terrain_levels/obstacles: 0.0000
+INFO:torchrunx.localhost.0:                  terrain_levels/random_rough: 0.0000
+INFO:torchrunx.localhost.0:----------------------------------- Metrics ------------------------------------
+INFO:torchrunx.localhost.0:                       base_pose/error_height: 0.0541
+INFO:torchrunx.localhost.0:                  base_pose/error_orientation: 0.2067
+INFO:torchrunx.localhost.0:                             twist/band_x_cnt: 9.6182
+INFO:torchrunx.localhost.0:                             twist/band_x_err: 9.3806
+INFO:torchrunx.localhost.0:                             twist/band_x_mag: 8.3683
+INFO:torchrunx.localhost.0:                             twist/band_y_cnt: 1.6778
+INFO:torchrunx.localhost.0:                             twist/band_y_err: 0.3788
+INFO:torchrunx.localhost.0:                             twist/band_y_mag: 0.3237
+INFO:torchrunx.localhost.0:                           twist/band_yaw_cnt: 2.9139
+INFO:torchrunx.localhost.0:                           twist/band_yaw_err: 1.8451
+INFO:torchrunx.localhost.0:                           twist/band_yaw_mag: 0.8456
+INFO:torchrunx.localhost.0:                           twist/error_vel_xy: 0.0814
+INFO:torchrunx.localhost.0:                          twist/error_vel_yaw: 0.0782
+INFO:torchrunx.localhost.0:                        twist/expected_net_dx: -0.0302
+INFO:torchrunx.localhost.0:                        twist/expected_net_dy: -0.0417
+INFO:torchrunx.localhost.0:                               twist/lo_x_cnt: 14.3334
+INFO:torchrunx.localhost.0:                               twist/lo_x_err: 5.6082
+INFO:torchrunx.localhost.0:                               twist/lo_x_mag: 4.8454
+INFO:torchrunx.localhost.0:                               twist/lo_y_cnt: 4.4283
+INFO:torchrunx.localhost.0:                               twist/lo_y_err: 0.9365
+INFO:torchrunx.localhost.0:                               twist/lo_y_mag: 0.7798
+INFO:torchrunx.localhost.0:                             twist/lo_yaw_cnt: 9.6345
+INFO:torchrunx.localhost.0:                             twist/lo_yaw_err: 5.9957
+INFO:torchrunx.localhost.0:                             twist/lo_yaw_mag: 2.4375
+INFO:torchrunx.localhost.0:                             twist/moving_cnt: 34.7580
+INFO:torchrunx.localhost.0:                         twist/moving_err_sum: 22.6227
+INFO:torchrunx.localhost.0:--------------------------------------------------------------------------------
+INFO:torchrunx.localhost.0:                               Iteration time: 4.88s
+INFO:torchrunx.localhost.0:                                 Time elapsed: 0:00:18
+INFO:torchrunx.localhost.0:                                          ETA: 0:00:12
+INFO:torchrunx.localhost.0:
+INFO:torchrunx.localhost.0:################################################################################
+INFO:torchrunx.localhost.0:[1m                             Learning iteration 3/5                             [0m
+INFO:torchrunx.localhost.0:
+INFO:torchrunx.localhost.0:                                     Run name: gpu1_opt_2gpu_5it
+INFO:torchrunx.localhost.0:                                  Total steps: 393,216
+INFO:torchrunx.localhost.0:                             Steps per second: 20,154
+INFO:torchrunx.localhost.0:                   Collection / learning time: 3.070s / 1.808s
+INFO:torchrunx.localhost.0:------------------------------------- PPO --------------------------------------
+INFO:torchrunx.localhost.0:                              mean value loss: 4.1194
+INFO:torchrunx.localhost.0:                          mean surrogate loss: -0.0021
+INFO:torchrunx.localhost.0:                            mean entropy loss: 22.6984
+INFO:torchrunx.localhost.0:                           mean symmetry loss: 0.0001
+INFO:torchrunx.localhost.0:                           mean cg_phase loss: 2.0000
+INFO:torchrunx.localhost.0:                          mean predictor loss: 4.4543
+INFO:torchrunx.localhost.0:              mean predictor_vel_err_mps loss: 0.3227
+INFO:torchrunx.localhost.0:               mean predictor_com_err_cm loss: 0.3436
+INFO:torchrunx.localhost.0:              mean predictor_mass_err_kg loss: 0.0272
+INFO:torchrunx.localhost.0:              mean predictor_contact_acc loss: 0.7094
+INFO:torchrunx.localhost.0:             mean predictor_friction_err loss: 0.2582
+INFO:torchrunx.localhost.0:                      mean predictor_mse loss: 0.7883
+INFO:torchrunx.localhost.0:                      mean predictor_nll loss: 2.3256
+INFO:torchrunx.localhost.0:                      mean predictor_bce loss: 1.3404
+INFO:torchrunx.localhost.0:                         mean cg_p2_loss loss: 2.7692
+INFO:torchrunx.localhost.0:                     mean cg_vel_err_0_1 loss: 0.2241
+INFO:torchrunx.localhost.0:                    mean cg_h_err_cm_0_1 loss: 0.5894
+INFO:torchrunx.localhost.0:                   mean cg_xy_err_cm_0_1 loss: 1.2024
+INFO:torchrunx.localhost.0:                    mean cg_mass_err_0_1 loss: 0.4305
+INFO:torchrunx.localhost.0:                 mean cg_contact_acc_0_1 loss: 0.6405
+INFO:torchrunx.localhost.0:                      mean cg_fn_err_0_1 loss: 0.4287
+INFO:torchrunx.localhost.0:             mean cg_contact_chatter_0_1 loss: 0.2631
+INFO:torchrunx.localhost.0:                      mean cg_mu_err_0_1 loss: 0.1996
+INFO:torchrunx.localhost.0:                        mean cg_gates_ok loss: 0.0000
+INFO:torchrunx.localhost.0:                          mean cg_streak loss: 0.0000
+INFO:torchrunx.localhost.0:                        mean cg_ft_iters loss: 4.0000
+INFO:torchrunx.localhost.0:                        mean cg_p2_alpha loss: 0.0000
+INFO:torchrunx.localhost.0:                                learning rate: 1.14e-04
+INFO:torchrunx.localhost.0:                              mean action std: 1.00
+INFO:torchrunx.localhost.0:                       action std min/med/max: 0.99 / 1.00 / 1.00
+INFO:torchrunx.localhost.0:                                  mean reward: -21.89
+INFO:torchrunx.localhost.0:                          mean episode length: 83.99
+INFO:torchrunx.localhost.0:-------------------------------- Episode Reward --------------------------------
+INFO:torchrunx.localhost.0:                                  action_rate: -0.1708
+INFO:torchrunx.localhost.0:                          actuator_saturation: -0.0010
+INFO:torchrunx.localhost.0:                                   ang_vel_xy: -0.0160
+INFO:torchrunx.localhost.0:                             cg_height_limits: -0.0239
+INFO:torchrunx.localhost.0:                                  cg_vertical: -0.7778
+INFO:torchrunx.localhost.0:                              cg_zone_penalty: -0.0002
+INFO:torchrunx.localhost.0:                               cg_zone_reward: 0.1206
+INFO:torchrunx.localhost.0:                           coordinated_stroke: 0.0000
+INFO:torchrunx.localhost.0:                            cost_of_transport: -0.0892
+INFO:torchrunx.localhost.0:                                diagonal_gait: 0.1867
+INFO:torchrunx.localhost.0:                                         fall: -0.0795
+INFO:torchrunx.localhost.0:                             flat_orientation: -0.0093
+INFO:torchrunx.localhost.0:                   front_thigh_above_parallel: 0.0000
+INFO:torchrunx.localhost.0:                                 gait_pattern: -0.0931
+INFO:torchrunx.localhost.0:                                 heading_hold: -0.0319
+INFO:torchrunx.localhost.0:                                    hip_limit: -0.0134
+INFO:torchrunx.localhost.0:                                  hip_posture: -0.1022
+INFO:torchrunx.localhost.0:                               joint_acc_legs: -0.0089
+INFO:torchrunx.localhost.0:                         joint_stop_proximity: -0.0014
+INFO:torchrunx.localhost.0:                                  knee_height: -0.3695
+INFO:torchrunx.localhost.0:                             low_speed_linear: 0.0766
+INFO:torchrunx.localhost.0:                            no_command_motion: -0.0867
+INFO:torchrunx.localhost.0:                               self_collision: -0.0003
+INFO:torchrunx.localhost.0:                         speed_beyond_rolling: 0.0000
+INFO:torchrunx.localhost.0:                                  stance_hold: -0.5164
+INFO:torchrunx.localhost.0:                                 stance_width: -0.0064
+INFO:torchrunx.localhost.0:                              stride_air_time: 0.0067
+INFO:torchrunx.localhost.0:                              swing_clearance: 0.0032
+INFO:torchrunx.localhost.0:                           tip_margin_lateral: 0.0000
+INFO:torchrunx.localhost.0:                      tip_margin_longitudinal: -0.0000
+INFO:torchrunx.localhost.0:                              track_ang_vel_z: 0.0604
+INFO:torchrunx.localhost.0:                          track_ang_vel_z_lin: 0.1964
+INFO:torchrunx.localhost.0:                              track_lin_vel_x: 0.0175
+INFO:torchrunx.localhost.0:                              track_lin_vel_y: 0.1424
+INFO:torchrunx.localhost.0:                              wheel_air_dwell: -0.0087
+INFO:torchrunx.localhost.0:                         wheel_fore_aft_range: -0.0054
+INFO:torchrunx.localhost.0:                           wheel_min_distance: -0.0003
+INFO:torchrunx.localhost.0:----------------------------- Episode Termination ------------------------------
+INFO:torchrunx.localhost.0:                               bad_root_state: 0.0000
+INFO:torchrunx.localhost.0:                                    fell_over: 0.0000
+INFO:torchrunx.localhost.0:                       illegal_ground_contact: 0.7917
+INFO:torchrunx.localhost.0:                                nonfinite_obs: 0.0000
+INFO:torchrunx.localhost.0:                                     time_out: 2.9583
+INFO:torchrunx.localhost.0:------------------------------- Episode Metrics --------------------------------
+INFO:torchrunx.localhost.0:                              mean_action_acc: 1.9328
+INFO:torchrunx.localhost.0:---------------------------------- Curriculum ----------------------------------
+INFO:torchrunx.localhost.0:                       cg_band/evidence_steps: 0.0740
+INFO:torchrunx.localhost.0:                          cg_band/h_limit_4ms: 0.5210
+INFO:torchrunx.localhost.0:                             cg_band/h_lo_2ms: 0.2800
+INFO:torchrunx.localhost.0:                             cg_band/h_lo_6ms: 0.2800
+INFO:torchrunx.localhost.0:                           cg_band/h_safe_2ms: 0.4860
+INFO:torchrunx.localhost.0:                           cg_band/h_safe_4ms: 0.4790
+INFO:torchrunx.localhost.0:                           cg_band/h_safe_6ms: 0.4790
+INFO:torchrunx.localhost.0:                              cg_band/version: 0.0000
+INFO:torchrunx.localhost.0:                     monitor/band_inside_frac: 0.9999
+INFO:torchrunx.localhost.0:                         monitor/band_version: 0.0000
+INFO:torchrunx.localhost.0:                      monitor/below_band_frac: 0.0005
+INFO:torchrunx.localhost.0:               monitor/below_half_stance_frac: 0.0000
+INFO:torchrunx.localhost.0:                             monitor/cg_d_p95: 0.0395
+INFO:torchrunx.localhost.0:                             monitor/cg_h_p01: 0.2973
+INFO:torchrunx.localhost.0:                        monitor/cg_zone1_frac: 0.9968
+INFO:torchrunx.localhost.0:                        monitor/cg_zone3_frac: 0.0000
+INFO:torchrunx.localhost.0:                        monitor/cg_zone4_frac: 0.0000
+INFO:torchrunx.localhost.0:                     monitor/fast_flight_frac: 0.0084
+INFO:torchrunx.localhost.0:                  monitor/fast_neighbor_pairs: 0.3660
+INFO:torchrunx.localhost.0:                  monitor/fast_one_wheel_frac: 0.0827
+INFO:torchrunx.localhost.0:                     monitor/friction_use_p95: 1.1627
+INFO:torchrunx.localhost.0:                     monitor/front_knee_h_p01: 0.1302
+INFO:torchrunx.localhost.0:                    monitor/front_power_share: nan
+INFO:torchrunx.localhost.0:                    monitor/front_support_p05: 0.2176
+INFO:torchrunx.localhost.0:                   monitor/front_thigh_dz_max: -0.0797
+INFO:torchrunx.localhost.0:                             monitor/h_lo_6ms: 0.2800
+INFO:torchrunx.localhost.0:                           monitor/h_min_mean: 0.1772
+INFO:torchrunx.localhost.0:           monitor/h_minus_stance_mean_moving: -0.0225
+INFO:torchrunx.localhost.0:                           monitor/h_safe_2ms: 0.4860
+INFO:torchrunx.localhost.0:                      monitor/heading_err_abs: 0.1277
+INFO:torchrunx.localhost.0:                         monitor/hip_abs_mean: 0.0607
+INFO:torchrunx.localhost.0:                          monitor/hip_abs_p99: 0.2168
+INFO:torchrunx.localhost.0:                  monitor/near_collision_frac: 0.0000
+INFO:torchrunx.localhost.0:                            monitor/r_lat_p95: 0.0376
+INFO:torchrunx.localhost.0:                         monitor/self_gap_min: 0.0410
+INFO:torchrunx.localhost.0:                    monitor/self_overlap_frac: 0.0000
+INFO:torchrunx.localhost.0:                          monitor/support_p05: 0.1473
+INFO:torchrunx.localhost.0:                          monitor/wheel_d_min: 0.2164
+INFO:torchrunx.localhost.0:                               one_shot/cap_x: 1.0000
+INFO:torchrunx.localhost.0:                               one_shot/cap_y: 0.2000
+INFO:torchrunx.localhost.0:                             one_shot/cap_yaw: 0.3000
+INFO:torchrunx.localhost.0:                    one_shot/locked_decisions: 0.0000
+INFO:torchrunx.localhost.0:                                 one_shot/rho: 0.0000
+INFO:torchrunx.localhost.0:                            one_shot/skate_vx: nan
+INFO:torchrunx.localhost.0:                      one_shot/speed_unlocked: 0.0000
+INFO:torchrunx.localhost.0:                   one_shot/stage_cap_ceiling: 0.0000
+INFO:torchrunx.localhost.0:                         one_shot/stage_stage: 1.0000
+INFO:torchrunx.localhost.0:                   one_shot/stage_stage_iters: 3.5208
+INFO:torchrunx.localhost.0:                          terrain_levels/drop: 0.0000
+INFO:torchrunx.localhost.0:                          terrain_levels/flat: 0.0000
+INFO:torchrunx.localhost.0:              terrain_levels/hf_pyramid_slope: 0.0000
+INFO:torchrunx.localhost.0:          terrain_levels/hf_pyramid_slope_inv: 0.0000
+INFO:torchrunx.localhost.0:                         terrain_levels/kerbs: 0.0000
+INFO:torchrunx.localhost.0:                           terrain_levels/max: 0.0000
+INFO:torchrunx.localhost.0:                          terrain_levels/mean: 0.0000
+INFO:torchrunx.localhost.0:                     terrain_levels/obstacles: 0.0000
+INFO:torchrunx.localhost.0:                  terrain_levels/random_rough: 0.0000
+INFO:torchrunx.localhost.0:----------------------------------- Metrics ------------------------------------
+INFO:torchrunx.localhost.0:                       base_pose/error_height: 0.0419
+INFO:torchrunx.localhost.0:                  base_pose/error_orientation: 0.1968
+INFO:torchrunx.localhost.0:                             twist/band_x_cnt: 28.3715
+INFO:torchrunx.localhost.0:                             twist/band_x_err: 28.4601
+INFO:torchrunx.localhost.0:                             twist/band_x_mag: 25.8494
+INFO:torchrunx.localhost.0:                             twist/band_y_cnt: 1.3259
+INFO:torchrunx.localhost.0:                             twist/band_y_err: 0.2457
+INFO:torchrunx.localhost.0:                             twist/band_y_mag: 0.2580
+INFO:torchrunx.localhost.0:                           twist/band_yaw_cnt: 4.6215
+INFO:torchrunx.localhost.0:                           twist/band_yaw_err: 2.5364
+INFO:torchrunx.localhost.0:                           twist/band_yaw_mag: 1.3328
+INFO:torchrunx.localhost.0:                           twist/error_vel_xy: 0.1375
+INFO:torchrunx.localhost.0:                          twist/error_vel_yaw: 0.1160
+INFO:torchrunx.localhost.0:                        twist/expected_net_dx: -0.0399
+INFO:torchrunx.localhost.0:                        twist/expected_net_dy: -0.1376
+INFO:torchrunx.localhost.0:                               twist/lo_x_cnt: 11.4549
+INFO:torchrunx.localhost.0:                               twist/lo_x_err: 3.9589
+INFO:torchrunx.localhost.0:                               twist/lo_x_mag: 3.4295
+INFO:torchrunx.localhost.0:                               twist/lo_y_cnt: 5.5749
+INFO:torchrunx.localhost.0:                               twist/lo_y_err: 1.0710
+INFO:torchrunx.localhost.0:                               twist/lo_y_mag: 0.9167
+INFO:torchrunx.localhost.0:                             twist/lo_yaw_cnt: 14.9043
+INFO:torchrunx.localhost.0:                             twist/lo_yaw_err: 7.9079
+INFO:torchrunx.localhost.0:                             twist/lo_yaw_mag: 3.4813
+INFO:torchrunx.localhost.0:                             twist/moving_cnt: 52.1439
+INFO:torchrunx.localhost.0:                         twist/moving_err_sum: 41.2753
+INFO:torchrunx.localhost.0:--------------------------------------------------------------------------------
+INFO:torchrunx.localhost.0:                               Iteration time: 4.88s
+INFO:torchrunx.localhost.0:                                 Time elapsed: 0:00:23
+INFO:torchrunx.localhost.0:                                          ETA: 0:00:05
+INFO:torchrunx.localhost.0:
+INFO:torchrunx.localhost.0:################################################################################
+INFO:torchrunx.localhost.0:[1m                             Learning iteration 4/5                             [0m
+INFO:torchrunx.localhost.0:
+INFO:torchrunx.localhost.0:                                     Run name: gpu1_opt_2gpu_5it
+INFO:torchrunx.localhost.0:                                  Total steps: 491,520
+INFO:torchrunx.localhost.0:                             Steps per second: 20,110
+INFO:torchrunx.localhost.0:                   Collection / learning time: 3.070s / 1.818s
+INFO:torchrunx.localhost.0:------------------------------------- PPO --------------------------------------
+INFO:torchrunx.localhost.0:                              mean value loss: 3.7846
+INFO:torchrunx.localhost.0:                          mean surrogate loss: -0.0026
+INFO:torchrunx.localhost.0:                            mean entropy loss: 22.6622
+INFO:torchrunx.localhost.0:                           mean symmetry loss: 0.0001
+INFO:torchrunx.localhost.0:                           mean cg_phase loss: 2.0000
+INFO:torchrunx.localhost.0:                          mean predictor loss: 3.2209
+INFO:torchrunx.localhost.0:              mean predictor_vel_err_mps loss: 0.2786
+INFO:torchrunx.localhost.0:               mean predictor_com_err_cm loss: 0.3645
+INFO:torchrunx.localhost.0:              mean predictor_mass_err_kg loss: 0.0670
+INFO:torchrunx.localhost.0:              mean predictor_contact_acc loss: 0.7043
+INFO:torchrunx.localhost.0:             mean predictor_friction_err loss: 0.2425
+INFO:torchrunx.localhost.0:                      mean predictor_mse loss: 0.4478
+INFO:torchrunx.localhost.0:                      mean predictor_nll loss: 1.4811
+INFO:torchrunx.localhost.0:                      mean predictor_bce loss: 1.2920
+INFO:torchrunx.localhost.0:                         mean cg_p2_loss loss: 2.7241
+INFO:torchrunx.localhost.0:                     mean cg_vel_err_0_1 loss: 0.2261
+INFO:torchrunx.localhost.0:                    mean cg_h_err_cm_0_1 loss: 0.5475
+INFO:torchrunx.localhost.0:                   mean cg_xy_err_cm_0_1 loss: 1.1005
+INFO:torchrunx.localhost.0:                    mean cg_mass_err_0_1 loss: 0.4204
+INFO:torchrunx.localhost.0:                 mean cg_contact_acc_0_1 loss: 0.6382
+INFO:torchrunx.localhost.0:                      mean cg_fn_err_0_1 loss: 0.4350
+INFO:torchrunx.localhost.0:             mean cg_contact_chatter_0_1 loss: 0.2627
+INFO:torchrunx.localhost.0:                      mean cg_mu_err_0_1 loss: 0.1979
+INFO:torchrunx.localhost.0:                        mean cg_gates_ok loss: 0.0000
+INFO:torchrunx.localhost.0:                          mean cg_streak loss: 0.0000
+INFO:torchrunx.localhost.0:                        mean cg_ft_iters loss: 5.0000
+INFO:torchrunx.localhost.0:                        mean cg_p2_alpha loss: 0.0000
+INFO:torchrunx.localhost.0:                                learning rate: 2.56e-04
+INFO:torchrunx.localhost.0:                              mean action std: 1.00
+INFO:torchrunx.localhost.0:                       action std min/med/max: 0.99 / 1.00 / 1.00
+INFO:torchrunx.localhost.0:                                  mean reward: -22.50
+INFO:torchrunx.localhost.0:                          mean episode length: 106.78
+INFO:torchrunx.localhost.0:-------------------------------- Episode Reward --------------------------------
+INFO:torchrunx.localhost.0:                                  action_rate: -0.2166
+INFO:torchrunx.localhost.0:                          actuator_saturation: -0.0013
+INFO:torchrunx.localhost.0:                                   ang_vel_xy: -0.0201
+INFO:torchrunx.localhost.0:                             cg_height_limits: -0.0421
+INFO:torchrunx.localhost.0:                                  cg_vertical: -0.7874
+INFO:torchrunx.localhost.0:                              cg_zone_penalty: -0.0016
+INFO:torchrunx.localhost.0:                               cg_zone_reward: 0.1510
+INFO:torchrunx.localhost.0:                           coordinated_stroke: 0.0000
+INFO:torchrunx.localhost.0:                            cost_of_transport: -0.1123
+INFO:torchrunx.localhost.0:                                diagonal_gait: 0.2263
+INFO:torchrunx.localhost.0:                                         fall: -0.0709
+INFO:torchrunx.localhost.0:                             flat_orientation: -0.0143
+INFO:torchrunx.localhost.0:                   front_thigh_above_parallel: -0.0000
+INFO:torchrunx.localhost.0:                                 gait_pattern: -0.1136
+INFO:torchrunx.localhost.0:                                 heading_hold: -0.0481
+INFO:torchrunx.localhost.0:                                    hip_limit: -0.0033
+INFO:torchrunx.localhost.0:                                  hip_posture: -0.1327
+INFO:torchrunx.localhost.0:                               joint_acc_legs: -0.0110
+INFO:torchrunx.localhost.0:                         joint_stop_proximity: -0.0013
+INFO:torchrunx.localhost.0:                                  knee_height: -0.4009
+INFO:torchrunx.localhost.0:                             low_speed_linear: 0.1277
+INFO:torchrunx.localhost.0:                            no_command_motion: -0.1064
+INFO:torchrunx.localhost.0:                               self_collision: -0.0002
+INFO:torchrunx.localhost.0:                         speed_beyond_rolling: 0.0000
+INFO:torchrunx.localhost.0:                                  stance_hold: -0.6732
+INFO:torchrunx.localhost.0:                                 stance_width: -0.0077
+INFO:torchrunx.localhost.0:                              stride_air_time: 0.0083
+INFO:torchrunx.localhost.0:                              swing_clearance: 0.0041
+INFO:torchrunx.localhost.0:                           tip_margin_lateral: 0.0000
+INFO:torchrunx.localhost.0:                      tip_margin_longitudinal: -0.0000
+INFO:torchrunx.localhost.0:                              track_ang_vel_z: 0.0797
+INFO:torchrunx.localhost.0:                          track_ang_vel_z_lin: 0.2532
+INFO:torchrunx.localhost.0:                              track_lin_vel_x: 0.0269
+INFO:torchrunx.localhost.0:                              track_lin_vel_y: 0.1806
+INFO:torchrunx.localhost.0:                              wheel_air_dwell: -0.0113
+INFO:torchrunx.localhost.0:                         wheel_fore_aft_range: -0.0077
+INFO:torchrunx.localhost.0:                           wheel_min_distance: -0.0001
+INFO:torchrunx.localhost.0:----------------------------- Episode Termination ------------------------------
+INFO:torchrunx.localhost.0:                               bad_root_state: 0.0000
+INFO:torchrunx.localhost.0:                                    fell_over: 0.0000
+INFO:torchrunx.localhost.0:                       illegal_ground_contact: 0.7500
+INFO:torchrunx.localhost.0:                                nonfinite_obs: 0.0000
+INFO:torchrunx.localhost.0:                                     time_out: 3.2917
+INFO:torchrunx.localhost.0:------------------------------- Episode Metrics --------------------------------
+INFO:torchrunx.localhost.0:                              mean_action_acc: 1.9345
+INFO:torchrunx.localhost.0:---------------------------------- Curriculum ----------------------------------
+INFO:torchrunx.localhost.0:                       cg_band/evidence_steps: 0.0965
+INFO:torchrunx.localhost.0:                          cg_band/h_limit_4ms: 0.5210
+INFO:torchrunx.localhost.0:                             cg_band/h_lo_2ms: 0.2800
+INFO:torchrunx.localhost.0:                             cg_band/h_lo_6ms: 0.2800
+INFO:torchrunx.localhost.0:                           cg_band/h_safe_2ms: 0.4860
+INFO:torchrunx.localhost.0:                           cg_band/h_safe_4ms: 0.4790
+INFO:torchrunx.localhost.0:                           cg_band/h_safe_6ms: 0.4790
+INFO:torchrunx.localhost.0:                              cg_band/version: 0.0000
+INFO:torchrunx.localhost.0:                     monitor/band_inside_frac: 0.9981
+INFO:torchrunx.localhost.0:                         monitor/band_version: 0.0000
+INFO:torchrunx.localhost.0:                      monitor/below_band_frac: 0.0014
+INFO:torchrunx.localhost.0:               monitor/below_half_stance_frac: 0.0000
+INFO:torchrunx.localhost.0:                             monitor/cg_d_p95: 0.0413
+INFO:torchrunx.localhost.0:                             monitor/cg_h_p01: 0.2998
+INFO:torchrunx.localhost.0:                        monitor/cg_zone1_frac: 0.9930
+INFO:torchrunx.localhost.0:                        monitor/cg_zone3_frac: 0.0000
+INFO:torchrunx.localhost.0:                        monitor/cg_zone4_frac: 0.0000
+INFO:torchrunx.localhost.0:                     monitor/fast_flight_frac: 0.0104
+INFO:torchrunx.localhost.0:                  monitor/fast_neighbor_pairs: 0.3736
+INFO:torchrunx.localhost.0:                  monitor/fast_one_wheel_frac: 0.0763
+INFO:torchrunx.localhost.0:                     monitor/friction_use_p95: 1.2693
+INFO:torchrunx.localhost.0:                     monitor/front_knee_h_p01: 0.1320
+INFO:torchrunx.localhost.0:                    monitor/front_power_share: nan
+INFO:torchrunx.localhost.0:                    monitor/front_support_p05: 0.2193
+INFO:torchrunx.localhost.0:                   monitor/front_thigh_dz_max: -0.0357
+INFO:torchrunx.localhost.0:                             monitor/h_lo_6ms: 0.2800
+INFO:torchrunx.localhost.0:                           monitor/h_min_mean: 0.1772
+INFO:torchrunx.localhost.0:           monitor/h_minus_stance_mean_moving: -0.0209
+INFO:torchrunx.localhost.0:                           monitor/h_safe_2ms: 0.4860
+INFO:torchrunx.localhost.0:                      monitor/heading_err_abs: 0.1483
+INFO:torchrunx.localhost.0:                         monitor/hip_abs_mean: 0.0598
+INFO:torchrunx.localhost.0:                          monitor/hip_abs_p99: 0.2145
+INFO:torchrunx.localhost.0:                  monitor/near_collision_frac: 0.0000
+INFO:torchrunx.localhost.0:                            monitor/r_lat_p95: 0.0402
+INFO:torchrunx.localhost.0:                         monitor/self_gap_min: 0.0281
+INFO:torchrunx.localhost.0:                    monitor/self_overlap_frac: 0.0000
+INFO:torchrunx.localhost.0:                          monitor/support_p05: 0.1477
+INFO:torchrunx.localhost.0:                          monitor/wheel_d_min: 0.2642
+INFO:torchrunx.localhost.0:                               one_shot/cap_x: 1.0000
+INFO:torchrunx.localhost.0:                               one_shot/cap_y: 0.2000
+INFO:torchrunx.localhost.0:                             one_shot/cap_yaw: 0.3000
+INFO:torchrunx.localhost.0:                    one_shot/locked_decisions: 0.0000
+INFO:torchrunx.localhost.0:                                 one_shot/rho: 0.0000
+INFO:torchrunx.localhost.0:                            one_shot/skate_vx: nan
+INFO:torchrunx.localhost.0:                      one_shot/speed_unlocked: 0.0000
+INFO:torchrunx.localhost.0:                   one_shot/stage_cap_ceiling: 0.0000
+INFO:torchrunx.localhost.0:                         one_shot/stage_stage: 1.0000
+INFO:torchrunx.localhost.0:                   one_shot/stage_stage_iters: 4.5208
+INFO:torchrunx.localhost.0:                          terrain_levels/drop: 0.0000
+INFO:torchrunx.localhost.0:                          terrain_levels/flat: 0.0000
+INFO:torchrunx.localhost.0:              terrain_levels/hf_pyramid_slope: 0.0000
+INFO:torchrunx.localhost.0:          terrain_levels/hf_pyramid_slope_inv: 0.0000
+INFO:torchrunx.localhost.0:                         terrain_levels/kerbs: 0.0000
+INFO:torchrunx.localhost.0:                           terrain_levels/max: 0.0000
+INFO:torchrunx.localhost.0:                          terrain_levels/mean: 0.0000
+INFO:torchrunx.localhost.0:                     terrain_levels/obstacles: 0.0000
+INFO:torchrunx.localhost.0:                  terrain_levels/random_rough: 0.0000
+INFO:torchrunx.localhost.0:----------------------------------- Metrics ------------------------------------
+INFO:torchrunx.localhost.0:                       base_pose/error_height: 0.0569
+INFO:torchrunx.localhost.0:                  base_pose/error_orientation: 0.2087
+INFO:torchrunx.localhost.0:                             twist/band_x_cnt: 29.1562
+INFO:torchrunx.localhost.0:                             twist/band_x_err: 30.5707
+INFO:torchrunx.localhost.0:                             twist/band_x_mag: 27.7923
+INFO:torchrunx.localhost.0:                             twist/band_y_cnt: 4.8972
+INFO:torchrunx.localhost.0:                             twist/band_y_err: 1.0128
+INFO:torchrunx.localhost.0:                             twist/band_y_mag: 0.9183
+INFO:torchrunx.localhost.0:                           twist/band_yaw_cnt: 4.4222
+INFO:torchrunx.localhost.0:                           twist/band_yaw_err: 2.9605
+INFO:torchrunx.localhost.0:                           twist/band_yaw_mag: 1.2979
+INFO:torchrunx.localhost.0:                           twist/error_vel_xy: 0.1610
+INFO:torchrunx.localhost.0:                          twist/error_vel_yaw: 0.1442
+INFO:torchrunx.localhost.0:                        twist/expected_net_dx: 0.0749
+INFO:torchrunx.localhost.0:                        twist/expected_net_dy: -0.1355
+INFO:torchrunx.localhost.0:                               twist/lo_x_cnt: 21.5049
+INFO:torchrunx.localhost.0:                               twist/lo_x_err: 9.2495
+INFO:torchrunx.localhost.0:                               twist/lo_x_mag: 7.3887
+INFO:torchrunx.localhost.0:                               twist/lo_y_cnt: 10.4306
+INFO:torchrunx.localhost.0:                               twist/lo_y_err: 2.4408
+INFO:torchrunx.localhost.0:                               twist/lo_y_mag: 1.8102
+INFO:torchrunx.localhost.0:                             twist/lo_yaw_cnt: 19.1153
+INFO:torchrunx.localhost.0:                             twist/lo_yaw_err: 11.2341
+INFO:torchrunx.localhost.0:                             twist/lo_yaw_mag: 4.5076
+INFO:torchrunx.localhost.0:                             twist/moving_cnt: 67.7882
+INFO:torchrunx.localhost.0:                         twist/moving_err_sum: 48.8777
+INFO:torchrunx.localhost.0:--------------------------------------------------------------------------------
+INFO:torchrunx.localhost.0:                               Iteration time: 4.89s
+INFO:torchrunx.localhost.0:                                 Time elapsed: 0:00:28
+INFO:torchrunx.localhost.0:                                          ETA: 0:00:00
+INFO:torchrunx.localhost.0:
+INFO:torchrunx.localhost.0:[INFO] Wrote deploy descriptor: logs/him_rsl_rl/mjlab/bench/highspeed/2026-11-27_04-12-25_gpu1_opt_2gpu_5it/params/deploy.yaml
+INFO:torchrunx:All workers completed successfully.
+INFO:torchrunx.localhost:Workers exited without errors.
+ERROR:torchrunx.localhost:Exception ignored in atexit callback: <bound method finalize._exitfunc of <class 'weakref.finalize'>>
+ERROR:torchrunx.localhost:Traceback (most recent call last):
+ERROR:torchrunx.localhost:  File "/iitjhome/interiit_ps1/miniconda3/envs/dhav_cu124/lib/python3.12/weakref.py", line 656, in _exitfunc
+ERROR:torchrunx.localhost:    pending = cls._select_for_exit()
+ERROR:torchrunx.localhost:              ^^^^^^^^^^^^^^^^^^^^^^
+ERROR:torchrunx.localhost:  File "/iitjhome/interiit_ps1/miniconda3/envs/dhav_cu124/lib/python3.12/weakref.py", line 637, in _select_for_exit
+ERROR:torchrunx.localhost:    L = [(f,i) for (f,i) in cls._registry.items() if i.atexit]
+ERROR:torchrunx.localhost:         ^^^^^
+ERROR:torchrunx.localhost:  File "/iitjhome/interiit_ps1/miniconda3/envs/dhav_cu124/lib/python3.12/site-packages/torch/distributed/elastic/multiprocessing/api.py", line 84, in _terminate_process_handler
+ERROR:torchrunx.localhost:    raise SignalException(f"Process {os.getpid()} got signal: {sigval}", sigval=sigval)
+ERROR:torchrunx.localhost:torch.distributed.elastic.multiprocessing.api.SignalException: Process 3113918 got signal: 15

@@ -1,0 +1,118 @@
+/home/shiv/.conda/envs/dhav/lib/python3.12/site-packages/gymnasium/spaces/box.py:297: UserWarning: [33mWARN: Box low's precision lowered by casting to float32, current low.dtype=float64[0m
+  gym.logger.warn(
+/home/shiv/.conda/envs/dhav/lib/python3.12/site-packages/gymnasium/spaces/box.py:364: UserWarning: [33mWARN: Box high's precision lowered by casting to float32, current high.dtype=float64[0m
+  gym.logger.warn(
+{
+ "clip": "1_flat",
+ "title": "Flat ground",
+ "fell": false,
+ "reason": null,
+ "t": 13.0,
+ "distance": 37.6,
+ "max_tilt": 7.7,
+ "segments": [
+  {
+   "segment": "Sprint  \u00b7  5.5 m/s",
+   "cmd": [
+    5.5,
+    0.0,
+    0.0
+   ],
+   "measured": [
+    3.52,
+    0.01,
+    -0.0
+   ],
+   "max_tilt": 4.0
+  },
+  {
+   "segment": "Turn left at 5.5 m/s",
+   "cmd": [
+    5.5,
+    0.0,
+    0.5
+   ],
+   "measured": [
+    5.18,
+    0.08,
+    0.26
+   ],
+   "max_tilt": 6.5
+  },
+  {
+   "segment": "Turn right at 5.5 m/s",
+   "cmd": [
+    5.5,
+    0.0,
+    -0.5
+   ],
+   "measured": [
+    5.22,
+    0.04,
+    -0.18
+   ],
+   "max_tilt": 3.7
+  },
+  {
+   "segment": "Sideways left  \u00b7  1 m/s",
+   "cmd": [
+    0.0,
+    1.0,
+    0.0
+   ],
+   "measured": [
+    0.08,
+    0.83,
+    -0.01
+   ],
+   "max_tilt": 3.4
+  },
+  {
+   "segment": "Sideways right  \u00b7  1 m/s",
+   "cmd": [
+    0.0,
+    -1.0,
+    0.0
+   ],
+   "measured": [
+    -0.0,
+    -1.0,
+    -0.03
+   ],
+   "max_tilt": 2.7
+  }
+ ],
+ "touched": null,
+ "policy": "/home/shiv/Desktop/code/xterra/xterra_high_speed_challenge/submission/final.pt",
+ "pushes": [
+  {
+   "t": 1.5,
+   "dir": "from the left",
+   "cmd_vx": 5.5,
+   "dy": -0.12,
+   "dyaw_deg": -0.0
+  },
+  {
+   "t": 3.8,
+   "dir": "from behind",
+   "cmd_vx": 5.5,
+   "dy": 0.06,
+   "dyaw_deg": 3.1
+  },
+  {
+   "t": 6.7,
+   "dir": "from the right",
+   "cmd_vx": 5.5,
+   "dy": 2.91,
+   "dyaw_deg": -4.2
+  },
+  {
+   "t": 8.9,
+   "dir": "from the right",
+   "cmd_vx": 5.5,
+   "dy": 1.32,
+   "dyaw_deg": 0.5
+  }
+ ],
+ "max_abs_y": 6.8
+}

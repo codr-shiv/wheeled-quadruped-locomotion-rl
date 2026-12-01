@@ -1,0 +1,58 @@
+ambiguity:
+[kerb] = the terrain sensor sees a step ≥ 6 cm within ±10 cm of a wheel. The stall timer refills once the robot makes progress again. The $[v_x \ge 2.5]$ guard means a robot standing still under a fast command does not unlock the legs (this closed the "step in place" hack).
+track_lin_vel_x weight
+2.6 straight_yaw_bias, w = +2.5 (new form)
+increase coordinated_stroke weight??? its relation with flight gate and galloping
+what is tip_margin_lateral, tip_margin_longitudinal, action_rate, wheel_action_rate, joint_stop_proximity
+self collision radius confirm (maybe reduce, maybe angular)
+how much to increase kerb_lift
+wheel_slip_low_mu does it apply counter torque/off command or something?
+Rolling friction	eval model has 0.01; ramp it in only after every $G_{air}$ gate is in	switching it on at once took flight from 0.05 to 0.19
+
+
+
+give to claude:
+whatever changes we are recommending here, you must test whether they do the intended behaviour or not. no reward hacking must happen anytime. you can use test runs for this.
+
+gradually increase kerb velocity limit
+hip joint put more penalty on outer limit and less on inner limit
+give higher priority to contact points quadrilateral if its smaller than trunk boundary projection
+increase track_ang_vel_z_lin to 5
+test run that determines whether each reward term is fulfulling its purpose or not
+increase weight of cg_vertical
+maaybe reduce threshold of knee height to 15cm
+increase cgxyzone reward
+wheel center must not go behind the forward edge of trunk
+increase weight magnitude of hip_limit
+wheel_min_distance to 15cm or 10 cm for left-right distance (run the test), 30cm for front-rear
+
+
+
+
+training flags
+kerb
+
+
+
+
+
+1. h6 with same rewards (hpc) 
+2. lstm a and b (saigirish hpc) 
+3. h6 with changes (inside)
+
+ablations:
+1. without history 
+2. sym critic 
+3. fine tuning 
+
+
+compute
+
+1 inside
+2 workstation
+2 hpc
+1 eagle
+1 saigirish
+1 taksh
+
+

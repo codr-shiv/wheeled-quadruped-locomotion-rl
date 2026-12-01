@@ -1,0 +1,119 @@
+/home/shiv/.conda/envs/dhav/lib/python3.12/site-packages/gymnasium/spaces/box.py:297: UserWarning: [33mWARN: Box low's precision lowered by casting to float32, current low.dtype=float64[0m
+  gym.logger.warn(
+/home/shiv/.conda/envs/dhav/lib/python3.12/site-packages/gymnasium/spaces/box.py:364: UserWarning: [33mWARN: Box high's precision lowered by casting to float32, current high.dtype=float64[0m
+  gym.logger.warn(
+{
+ "clip": "3_omni",
+ "fell": false,
+ "reason": null,
+ "seconds": 20.0,
+ "distance": 3.2,
+ "max_tilt": 9.7,
+ "max_abs_y": 3.72,
+ "payload_cm": [
+  2.1,
+  -6.4,
+  7.1
+ ],
+ "t_100m": null,
+ "segments": [
+  {
+   "segment": "Sideways left, 1 m/s",
+   "cmd": [
+    0.0,
+    1.0,
+    0.0
+   ],
+   "robot": [
+    -0.05,
+    0.87,
+    0.0
+   ],
+   "max_tilt": 7.6
+  },
+  {
+   "segment": "Sideways right, 1 m/s",
+   "cmd": [
+    0.0,
+    -1.0,
+    0.0
+   ],
+   "robot": [
+    -0.03,
+    -0.89,
+    -0.01
+   ],
+   "max_tilt": 2.8
+  },
+  {
+   "segment": "Spin left, 1.5 rad/s",
+   "cmd": [
+    0.0,
+    0.0,
+    1.5
+   ],
+   "robot": [
+    0.1,
+    0.03,
+    1.45
+   ],
+   "max_tilt": 2.3
+  },
+  {
+   "segment": "Spin right, 1.5 rad/s",
+   "cmd": [
+    0.0,
+    0.0,
+    -1.5
+   ],
+   "robot": [
+    0.09,
+    -0.07,
+    -1.42
+   ],
+   "max_tilt": 3.8
+  },
+  {
+   "segment": "Diagonal, 3 m/s forward + 1 m/s left",
+   "cmd": [
+    3.0,
+    1.0,
+    0.0
+   ],
+   "robot": [
+    2.76,
+    0.87,
+    0.03
+   ],
+   "max_tilt": 5.6
+  },
+  {
+   "segment": "Reverse, 1.5 m/s",
+   "cmd": [
+    -1.5,
+    0.0,
+    0.0
+   ],
+   "robot": [
+    -1.41,
+    -0.0,
+    0.02
+   ],
+   "max_tilt": 9.7
+  },
+  {
+   "segment": "Stop and hold",
+   "cmd": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "robot": [
+    0.04,
+    0.0,
+    -0.0
+   ],
+   "max_tilt": 1.0
+  }
+ ]
+}

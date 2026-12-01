@@ -1,0 +1,88 @@
+/home/shiv/.conda/envs/dhav/lib/python3.12/site-packages/gymnasium/spaces/box.py:297: UserWarning: [33mWARN: Box low's precision lowered by casting to float32, current low.dtype=float64[0m
+  gym.logger.warn(
+/home/shiv/.conda/envs/dhav/lib/python3.12/site-packages/gymnasium/spaces/box.py:364: UserWarning: [33mWARN: Box high's precision lowered by casting to float32, current high.dtype=float64[0m
+  gym.logger.warn(
+{
+ "clip": "2_flat",
+ "title": "Random commands on flat ground",
+ "fell": false,
+ "reason": null,
+ "t": 10.0,
+ "distance": 26.5,
+ "max_tilt": 3.8,
+ "segments": [
+  {
+   "segment": "random command",
+   "cmd": [
+    3.3,
+    -0.5,
+    0.0
+   ],
+   "measured": [
+    3.09,
+    -0.47,
+    0.01
+   ],
+   "max_tilt": 3.6
+  },
+  {
+   "segment": "random command",
+   "cmd": [
+    3.0,
+    0.6,
+    -0.5
+   ],
+   "measured": [
+    2.94,
+    0.48,
+    -0.35
+   ],
+   "max_tilt": 2.5
+  },
+  {
+   "segment": "random command",
+   "cmd": [
+    3.4,
+    0.0,
+    0.7
+   ],
+   "measured": [
+    3.29,
+    -0.01,
+    0.51
+   ],
+   "max_tilt": 3.3
+  },
+  {
+   "segment": "random command",
+   "cmd": [
+    3.1,
+    0.0,
+    -0.6
+   ],
+   "measured": [
+    2.91,
+    -0.0,
+    -0.44
+   ],
+   "max_tilt": 3.8
+  },
+  {
+   "segment": "random command",
+   "cmd": [
+    2.4,
+    -0.6,
+    1.2
+   ],
+   "measured": [
+    2.46,
+    -0.5,
+    1.02
+   ],
+   "max_tilt": 3.5
+  }
+ ],
+ "touched": null,
+ "policy": "/home/shiv/Desktop/code/xterra/xterra_high_speed_challenge/submission/final.pt",
+ "pushes": []
+}

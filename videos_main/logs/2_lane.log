@@ -1,0 +1,148 @@
+/home/shiv/.conda/envs/dhav/lib/python3.12/site-packages/gymnasium/spaces/box.py:297: UserWarning: [33mWARN: Box low's precision lowered by casting to float32, current low.dtype=float64[0m
+  gym.logger.warn(
+/home/shiv/.conda/envs/dhav/lib/python3.12/site-packages/gymnasium/spaces/box.py:364: UserWarning: [33mWARN: Box high's precision lowered by casting to float32, current high.dtype=float64[0m
+  gym.logger.warn(
+{
+ "clip": "2_lane",
+ "title": "Practice lane",
+ "fell": false,
+ "reason": null,
+ "t": 12.0,
+ "distance": 19.7,
+ "max_tilt": 12.2,
+ "segments": [
+  {
+   "segment": "Sprint  \u00b7  5.5 m/s",
+   "cmd": [
+    5.5,
+    0.0,
+    0.0
+   ],
+   "measured": [
+    2.62,
+    -0.02,
+    0.03
+   ],
+   "max_tilt": 9.7
+  },
+  {
+   "segment": "Turn left at 5.5 m/s",
+   "cmd": [
+    5.5,
+    0.0,
+    0.5
+   ],
+   "measured": [
+    1.8,
+    0.51,
+    0.48
+   ],
+   "max_tilt": 6.3
+  },
+  {
+   "segment": "Straight  \u00b7  5.5 m/s",
+   "cmd": [
+    5.5,
+    0.0,
+    0.0
+   ],
+   "measured": [
+    1.94,
+    0.04,
+    -0.5
+   ],
+   "max_tilt": 5.9
+  },
+  {
+   "segment": "Turn right at 5.5 m/s",
+   "cmd": [
+    5.5,
+    0.0,
+    -0.5
+   ],
+   "measured": [
+    2.28,
+    -0.05,
+    -0.5
+   ],
+   "max_tilt": 2.8
+  },
+  {
+   "segment": "Straight  \u00b7  5.5 m/s",
+   "cmd": [
+    5.5,
+    0.0,
+    0.0
+   ],
+   "measured": [
+    2.88,
+    0.04,
+    0.21
+   ],
+   "max_tilt": 4.3
+  },
+  {
+   "segment": "Sideways left  \u00b7  1 m/s",
+   "cmd": [
+    0.0,
+    1.0,
+    0.0
+   ],
+   "measured": [
+    -0.12,
+    0.74,
+    -0.06
+   ],
+   "max_tilt": 12.2
+  },
+  {
+   "segment": "Sideways right  \u00b7  1 m/s",
+   "cmd": [
+    0.0,
+    -1.0,
+    0.0
+   ],
+   "measured": [
+    0.12,
+    -0.31,
+    -0.09
+   ],
+   "max_tilt": 6.3
+  }
+ ],
+ "touched": 9,
+ "policy": "/home/shiv/Desktop/code/xterra/xterra_high_speed_challenge/submission/final.pt",
+ "pushes": [
+  {
+   "t": 1.5,
+   "dir": "from the front",
+   "cmd_vx": 5.5,
+   "dy": -0.01,
+   "dyaw_deg": 1.1
+  },
+  {
+   "t": 4.8,
+   "dir": "from the right",
+   "cmd_vx": 5.5,
+   "dy": 1.18,
+   "dyaw_deg": -21.1
+  },
+  {
+   "t": 6.8,
+   "dir": "from the front",
+   "cmd_vx": 5.5,
+   "dy": -1.31,
+   "dyaw_deg": -6.2
+  },
+  {
+   "t": 9.5,
+   "dir": "from the right",
+   "cmd_vx": 0.0,
+   "dy": 0.7,
+   "dyaw_deg": -4.2
+  }
+ ],
+ "max_abs_y": 1.6,
+ "mean_vx": 1.7,
+ "max_lateral_off_path": 2.47
+}

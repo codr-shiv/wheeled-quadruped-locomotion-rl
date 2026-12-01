@@ -1,0 +1,119 @@
+/home/shiv/.conda/envs/dhav/lib/python3.12/site-packages/gymnasium/spaces/box.py:297: UserWarning: [33mWARN: Box low's precision lowered by casting to float32, current low.dtype=float64[0m
+  gym.logger.warn(
+/home/shiv/.conda/envs/dhav/lib/python3.12/site-packages/gymnasium/spaces/box.py:364: UserWarning: [33mWARN: Box high's precision lowered by casting to float32, current high.dtype=float64[0m
+  gym.logger.warn(
+{
+ "clip": "3_payload",
+ "title": "Practice lane  \u00b7  10 kg payload",
+ "fell": false,
+ "reason": null,
+ "t": 12.0,
+ "distance": 23.5,
+ "max_tilt": 19.7,
+ "segments": [
+  {
+   "segment": "Sprint  \u00b7  5 m/s",
+   "cmd": [
+    5.0,
+    0.0,
+    0.0
+   ],
+   "measured": [
+    2.77,
+    -0.01,
+    -0.01
+   ],
+   "max_tilt": 19.7
+  },
+  {
+   "segment": "Turn left at 4 m/s",
+   "cmd": [
+    4.0,
+    0.0,
+    0.6
+   ],
+   "measured": [
+    1.51,
+    0.07,
+    0.41
+   ],
+   "max_tilt": 8.9
+  },
+  {
+   "segment": "Straight  \u00b7  4 m/s",
+   "cmd": [
+    4.0,
+    0.0,
+    0.0
+   ],
+   "measured": [
+    2.66,
+    -0.03,
+    -0.12
+   ],
+   "max_tilt": 7.3
+  },
+  {
+   "segment": "Turn right at 4 m/s",
+   "cmd": [
+    4.0,
+    0.0,
+    -0.6
+   ],
+   "measured": [
+    2.58,
+    -0.15,
+    -0.23
+   ],
+   "max_tilt": 5.8
+  },
+  {
+   "segment": "Straight  \u00b7  4 m/s",
+   "cmd": [
+    4.0,
+    0.0,
+    0.0
+   ],
+   "measured": [
+    2.05,
+    0.06,
+    0.24
+   ],
+   "max_tilt": 9.8
+  },
+  {
+   "segment": "Sideways left  \u00b7  0.8 m/s",
+   "cmd": [
+    1.0,
+    0.8,
+    0.0
+   ],
+   "measured": [
+    0.89,
+    0.69,
+    -0.09
+   ],
+   "max_tilt": 5.9
+  },
+  {
+   "segment": "Sideways right  \u00b7  0.8 m/s",
+   "cmd": [
+    1.0,
+    -0.8,
+    0.0
+   ],
+   "measured": [
+    0.94,
+    -0.67,
+    0.1
+   ],
+   "max_tilt": 8.0
+  }
+ ],
+ "touched": 8,
+ "policy": "/home/shiv/Desktop/code/xterra/xterra_high_speed_challenge/submission/final.pt",
+ "pushes": [],
+ "max_abs_y": 0.65,
+ "mean_vx": 1.95,
+ "max_lateral_off_path": 1.79
+}

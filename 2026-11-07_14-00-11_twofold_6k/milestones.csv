@@ -1,0 +1,12 @@
+milestone,iteration
+return reached 50% of its total gain,302
+return reached 90% of its total gain,416
+episode length reached 90% of its final level,168
+fall share first at or below 10%,0
+cap_x first >= 1.4,262
+cap_x first >= 2.0,321
+cap_x first >= 3.0,467
+cap_x first >= 3.44,554
+cap_x first >= 4.0,613
+mean terrain level first >= 5,492
+mean terrain level first >= 10,1614

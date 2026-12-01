@@ -1,0 +1,181 @@
+/home/shiv/.conda/envs/dhav/lib/python3.12/site-packages/gymnasium/spaces/box.py:297: UserWarning: [33mWARN: Box low's precision lowered by casting to float32, current low.dtype=float64[0m
+  gym.logger.warn(
+/home/shiv/.conda/envs/dhav/lib/python3.12/site-packages/gymnasium/spaces/box.py:364: UserWarning: [33mWARN: Box high's precision lowered by casting to float32, current high.dtype=float64[0m
+  gym.logger.warn(
+{
+ "scene": "flat",
+ "schedule": "mixed",
+ "fell": false,
+ "end": "time limit",
+ "t": 31.0,
+ "dist_x": 20.72,
+ "vx_after_2s": 0.86,
+ "segments": [
+  {
+   "segment": "forward",
+   "cmd": [
+    3.0,
+    0.0,
+    0.0
+   ],
+   "mean": [
+    3.03,
+    0.0,
+    -0.01
+   ]
+  },
+  {
+   "segment": "sideways left",
+   "cmd": [
+    0.0,
+    1.0,
+    0.0
+   ],
+   "mean": [
+    0.01,
+    0.94,
+    0.01
+   ]
+  },
+  {
+   "segment": "sideways right",
+   "cmd": [
+    0.0,
+    -1.0,
+    0.0
+   ],
+   "mean": [
+    0.01,
+    -0.93,
+    0.01
+   ]
+  },
+  {
+   "segment": "spin left",
+   "cmd": [
+    0.0,
+    0.0,
+    1.5
+   ],
+   "mean": [
+    0.1,
+    0.08,
+    1.5
+   ]
+  },
+  {
+   "segment": "spin right",
+   "cmd": [
+    0.0,
+    0.0,
+    -1.5
+   ],
+   "mean": [
+    0.09,
+    -0.08,
+    -1.5
+   ]
+  },
+  {
+   "segment": "arc left: forward + yaw",
+   "cmd": [
+    2.0,
+    0.0,
+    1.0
+   ],
+   "mean": [
+    1.93,
+    0.1,
+    0.92
+   ]
+  },
+  {
+   "segment": "arc right: forward + yaw",
+   "cmd": [
+    2.0,
+    0.0,
+    -1.0
+   ],
+   "mean": [
+    1.91,
+    -0.09,
+    -0.93
+   ]
+  },
+  {
+   "segment": "diagonal left",
+   "cmd": [
+    2.0,
+    0.7,
+    0.0
+   ],
+   "mean": [
+    1.93,
+    0.68,
+    0.0
+   ]
+  },
+  {
+   "segment": "forward + sideways right + yaw right",
+   "cmd": [
+    2.0,
+    -0.7,
+    -0.8
+   ],
+   "mean": [
+    1.95,
+    -0.71,
+    -0.77
+   ]
+  },
+  {
+   "segment": "forward + sideways left + yaw left",
+   "cmd": [
+    2.0,
+    0.7,
+    0.8
+   ],
+   "mean": [
+    1.96,
+    0.7,
+    0.77
+   ]
+  },
+  {
+   "segment": "reverse",
+   "cmd": [
+    -1.5,
+    0.0,
+    0.0
+   ],
+   "mean": [
+    -1.4,
+    -0.0,
+    -0.01
+   ]
+  },
+  {
+   "segment": "stop",
+   "cmd": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "mean": [
+    0.04,
+    0.0,
+    0.0
+   ]
+  }
+ ],
+ "xy_min": [
+  0.0,
+  -0.19
+ ],
+ "xy_max": [
+  23.03,
+  7.19
+ ],
+ "policy_sha256": "d0ad5c570f9bbd9c8228e9e8954e5530d3d9192dc4f5b2c2a36001517432799d",
+ "video": "clips/3_flat_mixed.mp4"
+}

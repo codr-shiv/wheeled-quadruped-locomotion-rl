@@ -1,0 +1,157 @@
+{
+ "clip": "5_obstacle_moves",
+ "fell": false,
+ "reason": null,
+ "seconds": 21.0,
+ "distance": 28.1,
+ "max_tilt": 9.2,
+ "max_abs_y": 1.46,
+ "payload_cm": [
+  1.0,
+  0.4,
+  12.3
+ ],
+ "t_100m": null,
+ "segments": [
+  {
+   "segment": "Full speed, 5.5 m/s",
+   "cmd": [
+    5.5,
+    0.0,
+    0.0
+   ],
+   "robot": [
+    2.72,
+    0.04,
+    -0.04
+   ],
+   "max_tilt": 4.9
+  },
+  {
+   "segment": "Turn left at 5.5 m/s",
+   "cmd": [
+    5.5,
+    0.0,
+    0.5
+   ],
+   "robot": [
+    2.76,
+    0.05,
+    0.31
+   ],
+   "max_tilt": 3.5
+  },
+  {
+   "segment": "Full speed, 5.5 m/s",
+   "cmd": [
+    5.5,
+    0.0,
+    0.0
+   ],
+   "robot": [
+    2.42,
+    0.15,
+    -0.16
+   ],
+   "max_tilt": 4.7
+  },
+  {
+   "segment": "Turn right at 5.5 m/s",
+   "cmd": [
+    5.5,
+    0.0,
+    -0.5
+   ],
+   "robot": [
+    1.94,
+    0.01,
+    0.07
+   ],
+   "max_tilt": 2.4
+  },
+  {
+   "segment": "Full speed, 5.5 m/s",
+   "cmd": [
+    5.5,
+    0.0,
+    0.0
+   ],
+   "robot": [
+    1.52,
+    -0.04,
+    0.01
+   ],
+   "max_tilt": 4.5
+  },
+  {
+   "segment": "Sideways left, 1 m/s",
+   "cmd": [
+    0.0,
+    1.0,
+    0.0
+   ],
+   "robot": [
+    0.0,
+    0.86,
+    -0.02
+   ],
+   "max_tilt": 4.6
+  },
+  {
+   "segment": "Sideways right, 1 m/s",
+   "cmd": [
+    0.0,
+    -1.0,
+    0.0
+   ],
+   "robot": [
+    0.01,
+    -0.85,
+    0.0
+   ],
+   "max_tilt": 6.0
+  },
+  {
+   "segment": "Spin left, 1.5 rad/s",
+   "cmd": [
+    0.0,
+    0.0,
+    1.5
+   ],
+   "robot": [
+    0.04,
+    0.06,
+    1.25
+   ],
+   "max_tilt": 6.8
+  },
+  {
+   "segment": "Spin right, 1.5 rad/s",
+   "cmd": [
+    0.0,
+    0.0,
+    -1.5
+   ],
+   "robot": [
+    0.08,
+    -0.1,
+    -1.26
+   ],
+   "max_tilt": 4.7
+  },
+  {
+   "segment": "Full speed, 5.5 m/s",
+   "cmd": [
+    5.5,
+    0.0,
+    0.0
+   ],
+   "robot": [
+    2.28,
+    -0.01,
+    0.04
+   ],
+   "max_tilt": 5.3
+  }
+ ]
+}

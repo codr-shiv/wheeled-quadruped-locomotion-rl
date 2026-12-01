@@ -1,0 +1,118 @@
+/home/shiv/.conda/envs/dhav/lib/python3.12/site-packages/gymnasium/spaces/box.py:297: UserWarning: [33mWARN: Box low's precision lowered by casting to float32, current low.dtype=float64[0m
+  gym.logger.warn(
+/home/shiv/.conda/envs/dhav/lib/python3.12/site-packages/gymnasium/spaces/box.py:364: UserWarning: [33mWARN: Box high's precision lowered by casting to float32, current high.dtype=float64[0m
+  gym.logger.warn(
+{
+ "clip": "4_payload",
+ "title": "Same, carrying a 10 kg payload",
+ "fell": false,
+ "reason": null,
+ "t": 10.0,
+ "distance": 26.4,
+ "max_tilt": 7.0,
+ "segments": [
+  {
+   "segment": "random command",
+   "cmd": [
+    1.8,
+    0.0,
+    -1.1
+   ],
+   "measured": [
+    1.77,
+    -0.06,
+    -1.12
+   ],
+   "max_tilt": 3.7
+  },
+  {
+   "segment": "random command",
+   "cmd": [
+    1.8,
+    0.4,
+    0.0
+   ],
+   "measured": [
+    1.77,
+    0.4,
+    0.23
+   ],
+   "max_tilt": 2.5
+  },
+  {
+   "segment": "random command",
+   "cmd": [
+    4.1,
+    0.0,
+    -0.8
+   ],
+   "measured": [
+    3.04,
+    -0.13,
+    -0.38
+   ],
+   "max_tilt": 2.5
+  },
+  {
+   "segment": "random command",
+   "cmd": [
+    3.3,
+    -0.5,
+    0.0
+   ],
+   "measured": [
+    3.24,
+    -0.47,
+    0.1
+   ],
+   "max_tilt": 4.9
+  },
+  {
+   "segment": "random command",
+   "cmd": [
+    4.1,
+    0.4,
+    -1.0
+   ],
+   "measured": [
+    3.99,
+    0.33,
+    -0.33
+   ],
+   "max_tilt": 2.0
+  },
+  {
+   "segment": "random command",
+   "cmd": [
+    3.9,
+    0.0,
+    0.0
+   ],
+   "measured": [
+    3.83,
+    0.02,
+    0.12
+   ],
+   "max_tilt": 4.6
+  },
+  {
+   "segment": "random command",
+   "cmd": [
+    1.5,
+    -0.4,
+    -0.7
+   ],
+   "measured": [
+    1.48,
+    -0.13,
+    -0.55
+   ],
+   "max_tilt": 6.5
+  }
+ ],
+ "touched": 1,
+ "policy": "/home/shiv/Desktop/code/xterra/xterra_high_speed_challenge/submission/final.pt",
+ "pushes": [],
+ "mean_vx": 3.06,
+ "max_lateral_off_path": 6.21
+}

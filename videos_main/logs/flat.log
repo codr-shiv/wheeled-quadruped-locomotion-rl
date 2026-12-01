@@ -1,0 +1,189 @@
+/home/shiv/.conda/envs/dhav/lib/python3.12/site-packages/gymnasium/spaces/box.py:297: UserWarning: [33mWARN: Box low's precision lowered by casting to float32, current low.dtype=float64[0m
+  gym.logger.warn(
+/home/shiv/.conda/envs/dhav/lib/python3.12/site-packages/gymnasium/spaces/box.py:364: UserWarning: [33mWARN: Box high's precision lowered by casting to float32, current high.dtype=float64[0m
+  gym.logger.warn(
+{
+ "clip": "flat",
+ "fell": false,
+ "reason": null,
+ "seconds": 43.0,
+ "distance": 110.8,
+ "max_tilt": 6.0,
+ "max_abs_y": 12.71,
+ "payload_cm": [
+  2.8,
+  -3.0,
+  9.0
+ ],
+ "t_100m": null,
+ "segments": [
+  {
+   "segment": "Sprint, 5.5 m/s",
+   "cmd": [
+    5.5,
+    0.0,
+    0.0
+   ],
+   "robot": [
+    4.72,
+    0.03,
+    0.0
+   ],
+   "max_tilt": 6.0
+  },
+  {
+   "segment": "Turn left at 5.5 m/s",
+   "cmd": [
+    5.5,
+    0.0,
+    0.5
+   ],
+   "robot": [
+    5.22,
+    0.07,
+    0.16
+   ],
+   "max_tilt": 3.1
+  },
+  {
+   "segment": "Turn right at 5.5 m/s",
+   "cmd": [
+    5.5,
+    0.0,
+    -0.5
+   ],
+   "robot": [
+    5.19,
+    -0.04,
+    -0.2
+   ],
+   "max_tilt": 3.7
+  },
+  {
+   "segment": "Turn left at 5.5 m/s",
+   "cmd": [
+    5.5,
+    0.0,
+    0.5
+   ],
+   "robot": [
+    5.22,
+    0.07,
+    0.17
+   ],
+   "max_tilt": 3.2
+  },
+  {
+   "segment": "Turn right at 5.5 m/s",
+   "cmd": [
+    5.5,
+    0.0,
+    -0.5
+   ],
+   "robot": [
+    5.2,
+    -0.01,
+    -0.21
+   ],
+   "max_tilt": 5.9
+  },
+  {
+   "segment": "Sideways left, 1 m/s",
+   "cmd": [
+    0.0,
+    1.0,
+    0.0
+   ],
+   "robot": [
+    0.13,
+    0.72,
+    0.04
+   ],
+   "max_tilt": 5.2
+  },
+  {
+   "segment": "Sideways right, 1 m/s",
+   "cmd": [
+    0.0,
+    -1.0,
+    0.0
+   ],
+   "robot": [
+    0.01,
+    -0.9,
+    -0.02
+   ],
+   "max_tilt": 2.0
+  },
+  {
+   "segment": "Spin left, 1.5 rad/s",
+   "cmd": [
+    0.0,
+    0.0,
+    1.5
+   ],
+   "robot": [
+    0.11,
+    0.05,
+    1.46
+   ],
+   "max_tilt": 1.2
+  },
+  {
+   "segment": "Spin right, 1.5 rad/s",
+   "cmd": [
+    0.0,
+    0.0,
+    -1.5
+   ],
+   "robot": [
+    0.1,
+    -0.05,
+    -1.47
+   ],
+   "max_tilt": 2.6
+  },
+  {
+   "segment": "Diagonal, 5.5 m/s + 1 m/s",
+   "cmd": [
+    5.5,
+    1.0,
+    0.0
+   ],
+   "robot": [
+    2.25,
+    0.93,
+    0.0
+   ],
+   "max_tilt": 3.2
+  },
+  {
+   "segment": "Reverse, 1.5 m/s",
+   "cmd": [
+    -1.5,
+    0.0,
+    0.0
+   ],
+   "robot": [
+    -1.36,
+    -0.01,
+    0.03
+   ],
+   "max_tilt": 4.0
+  },
+  {
+   "segment": "Stop and hold",
+   "cmd": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "robot": [
+    0.01,
+    -0.0,
+    0.0
+   ],
+   "max_tilt": 1.0
+  }
+ ]
+}

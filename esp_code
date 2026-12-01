@@ -1,0 +1,39 @@
+const int PINS[6] = {32, 33, 25, 26, 27, 14};
+volatile unsigned long riseTime[6];
+volatile int pulseWidth[6] = {1500, 1500, 1000, 1500, 1000, 1000};
+
+void IRAM_ATTR handleInterrupt(int ch) {
+  if (digitalRead(PINS[ch]) == HIGH) {
+    riseTime[ch] = micros();
+  } else {
+    unsigned long dt = micros() - riseTime[ch];
+    if (dt >= 900 && dt <= 2100) {
+      pulseWidth[ch] = dt;
+    }
+  }
+}
+
+void IRAM_ATTR isr0() { handleInterrupt(0); }
+void IRAM_ATTR isr1() { handleInterrupt(1); }
+void IRAM_ATTR isr2() { handleInterrupt(2); }
+void IRAM_ATTR isr3() { handleInterrupt(3); }
+void IRAM_ATTR isr4() { handleInterrupt(4); }
+void IRAM_ATTR isr5() { handleInterrupt(5); }
+
+void setup() {
+  Serial.begin(115200);
+  void (*isrs[6])() = {isr0, isr1, isr2, isr3, isr4, isr5};
+  for (int i = 0; i < 6; i++) {
+    pinMode(PINS[i], INPUT);
+    attachInterrupt(digitalPinToInterrupt(PINS[i]), isrs[i], CHANGE);
+  }
+}
+
+void loop() {
+  for (int i = 0; i < 6; i++) {
+    Serial.print(pulseWidth[i]);
+    if (i < 5) Serial.print(",");
+  }
+  Serial.println();
+  delay(20); // 50 Hz update rate
+}

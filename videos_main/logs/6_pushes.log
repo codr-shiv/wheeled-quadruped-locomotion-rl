@@ -1,0 +1,133 @@
+/home/shiv/.conda/envs/dhav/lib/python3.12/site-packages/gymnasium/spaces/box.py:297: UserWarning: [33mWARN: Box low's precision lowered by casting to float32, current low.dtype=float64[0m
+  gym.logger.warn(
+/home/shiv/.conda/envs/dhav/lib/python3.12/site-packages/gymnasium/spaces/box.py:364: UserWarning: [33mWARN: Box high's precision lowered by casting to float32, current high.dtype=float64[0m
+  gym.logger.warn(
+{
+ "clip": "6_pushes",
+ "title": "Same, with side pushes",
+ "fell": false,
+ "reason": null,
+ "t": 10.0,
+ "distance": 26.8,
+ "max_tilt": 4.9,
+ "segments": [
+  {
+   "segment": "random command",
+   "cmd": [
+    4.3,
+    0.5,
+    0.5
+   ],
+   "measured": [
+    1.23,
+    0.53,
+    0.57
+   ],
+   "max_tilt": 1.9
+  },
+  {
+   "segment": "random command",
+   "cmd": [
+    2.9,
+    0.0,
+    0.0
+   ],
+   "measured": [
+    2.82,
+    0.03,
+    -0.13
+   ],
+   "max_tilt": 4.2
+  },
+  {
+   "segment": "random command",
+   "cmd": [
+    1.7,
+    -0.5,
+    0.7
+   ],
+   "measured": [
+    1.64,
+    -0.31,
+    0.57
+   ],
+   "max_tilt": 4.2
+  },
+  {
+   "segment": "random command",
+   "cmd": [
+    3.0,
+    0.6,
+    0.0
+   ],
+   "measured": [
+    2.89,
+    0.53,
+    -0.14
+   ],
+   "max_tilt": 3.0
+  },
+  {
+   "segment": "random command",
+   "cmd": [
+    4.5,
+    0.0,
+    0.8
+   ],
+   "measured": [
+    4.02,
+    -0.25,
+    0.08
+   ],
+   "max_tilt": 3.4
+  },
+  {
+   "segment": "random command",
+   "cmd": [
+    3.9,
+    0.0,
+    0.0
+   ],
+   "measured": [
+    3.77,
+    0.02,
+    -0.06
+   ],
+   "max_tilt": 2.2
+  },
+  {
+   "segment": "random command",
+   "cmd": [
+    3.4,
+    0.0,
+    1.1
+   ],
+   "measured": [
+    3.13,
+    -0.07,
+    0.55
+   ],
+   "max_tilt": 4.9
+  }
+ ],
+ "touched": 1,
+ "policy": "/home/shiv/Desktop/code/xterra/xterra_high_speed_challenge/submission/final.pt",
+ "pushes": [
+  {
+   "t": 3.0,
+   "dir": "left",
+   "cmd_vx": 1.7000000476837158,
+   "dy": 1.04,
+   "dyaw_deg": 15.6
+  },
+  {
+   "t": 6.5,
+   "dir": "right",
+   "cmd_vx": 4.5,
+   "dy": 0.92,
+   "dyaw_deg": -10.4
+  }
+ ],
+ "mean_vx": 3.09,
+ "max_lateral_off_path": 6.05
+}

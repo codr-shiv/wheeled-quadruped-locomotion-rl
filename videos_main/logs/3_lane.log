@@ -1,0 +1,132 @@
+/home/shiv/.conda/envs/dhav/lib/python3.12/site-packages/gymnasium/spaces/box.py:297: UserWarning: [33mWARN: Box low's precision lowered by casting to float32, current low.dtype=float64[0m
+  gym.logger.warn(
+/home/shiv/.conda/envs/dhav/lib/python3.12/site-packages/gymnasium/spaces/box.py:364: UserWarning: [33mWARN: Box high's precision lowered by casting to float32, current high.dtype=float64[0m
+  gym.logger.warn(
+{
+ "clip": "3_lane",
+ "title": "Random commands on the endless practice lane",
+ "fell": false,
+ "reason": null,
+ "t": 12.0,
+ "distance": 32.9,
+ "max_tilt": 5.2,
+ "segments": [
+  {
+   "segment": "random command",
+   "cmd": [
+    2.4,
+    0.0,
+    1.1
+   ],
+   "measured": [
+    2.29,
+    0.07,
+    0.94
+   ],
+   "max_tilt": 4.1
+  },
+  {
+   "segment": "random command",
+   "cmd": [
+    3.6,
+    0.4,
+    0.0
+   ],
+   "measured": [
+    3.47,
+    0.39,
+    -0.42
+   ],
+   "max_tilt": 3.6
+  },
+  {
+   "segment": "random command",
+   "cmd": [
+    2.5,
+    -0.5,
+    0.6
+   ],
+   "measured": [
+    2.4,
+    -0.42,
+    0.54
+   ],
+   "max_tilt": 2.0
+  },
+  {
+   "segment": "random command",
+   "cmd": [
+    3.0,
+    -0.4,
+    0.0
+   ],
+   "measured": [
+    2.89,
+    -0.31,
+    -0.16
+   ],
+   "max_tilt": 2.5
+  },
+  {
+   "segment": "random command",
+   "cmd": [
+    3.7,
+    0.5,
+    0.8
+   ],
+   "measured": [
+    3.53,
+    0.48,
+    0.48
+   ],
+   "max_tilt": 3.8
+  },
+  {
+   "segment": "random command",
+   "cmd": [
+    2.2,
+    0.0,
+    0.0
+   ],
+   "measured": [
+    2.14,
+    0.01,
+    -0.07
+   ],
+   "max_tilt": 1.6
+  },
+  {
+   "segment": "random command",
+   "cmd": [
+    3.3,
+    0.5,
+    0.7
+   ],
+   "measured": [
+    3.16,
+    0.49,
+    0.51
+   ],
+   "max_tilt": 2.7
+  },
+  {
+   "segment": "random command",
+   "cmd": [
+    4.7,
+    -0.5,
+    0.0
+   ],
+   "measured": [
+    4.45,
+    -0.52,
+    -0.22
+   ],
+   "max_tilt": 2.6
+  }
+ ],
+ "touched": 0,
+ "policy": "/home/shiv/Desktop/code/xterra/xterra_high_speed_challenge/submission/final.pt",
+ "pushes": [],
+ "mean_vx": 3.07,
+ "max_lateral_off_path": 9.58
+}

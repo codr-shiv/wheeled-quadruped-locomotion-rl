@@ -1,0 +1,35 @@
+/home/shiv/.conda/envs/dhav/lib/python3.12/site-packages/gymnasium/spaces/box.py:297: UserWarning: [33mWARN: Box low's precision lowered by casting to float32, current low.dtype=float64[0m
+  gym.logger.warn(
+/home/shiv/.conda/envs/dhav/lib/python3.12/site-packages/gymnasium/spaces/box.py:364: UserWarning: [33mWARN: Box high's precision lowered by casting to float32, current high.dtype=float64[0m
+  gym.logger.warn(
+{
+ "clip": "1_dash",
+ "fell": false,
+ "reason": null,
+ "seconds": 20.02,
+ "distance": 100.0,
+ "max_tilt": 20.8,
+ "max_abs_y": 0.23,
+ "payload_cm": [
+  6.4,
+  3.8,
+  7.9
+ ],
+ "t_100m": 20.02,
+ "segments": [
+  {
+   "segment": "Full speed, 5.5 m/s",
+   "cmd": [
+    5.5,
+    0.0,
+    0.0
+   ],
+   "robot": [
+    5.15,
+    0.06,
+    -0.0
+   ],
+   "max_tilt": 20.8
+  }
+ ]
+}
