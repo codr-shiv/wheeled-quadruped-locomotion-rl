@@ -75,11 +75,30 @@ class TestStages(unittest.TestCase):
         self.assertEqual(list(v.observations["critic"].terms), list(s4s.observations["critic"].terms))
         self.assertIn("track_lin_vel_x_wide", v.rewards)
         self.assertEqual(v.commands["twist"].acs_delta, 1.0)
-        self.assertEqual(v.rewards["self_clearance"].params["same_side"], P["speed"]["same_side"])
+        if P["speed"]["same_side"].get("enabled", True):
+            self.assertEqual(v.rewards["self_clearance"].params["same_side"],
+                             {k: x for k, x in P["speed"]["same_side"].items() if k != "enabled"})
+        else:   # G picked 2026-12-01: today's 2 cm rule (test_same_side_switch_off covers the switch)
+            self.assertNotIn("same_side", v.rewards["self_clearance"].params)
         self.assertNotIn("same_side", s4s.rewards["self_clearance"].params)
         self.assertEqual("thigh_drive" in v.rewards, float(P["speed"]["thigh_drive"]["weight"]) > 0)
         self.assertIs(v.rewards["stand_hold"].func, dt.stand_hold)                   # S4T terms carried into S4V
         self.assertIn("tilt_gravity", v.events)
+
+    def test_same_side_switch_off(self):
+        import yaml, tempfile
+        from xterra_loco.mjlab.tasks.velocity.config.dhav1w import e2e_env_cfg as E
+        P = yaml.safe_load((REPO / "configs/pipeline.yaml").read_text())
+        P["speed"]["same_side"]["enabled"] = False
+        with tempfile.NamedTemporaryFile("w", suffix=".yaml", delete=False) as f:
+            yaml.safe_dump(P, f)
+        old = E.CONFIG_PATH
+        try:
+            E.CONFIG_PATH = Path(f.name)
+            v = E.e2e_env_cfg("S4V")
+        finally:
+            E.CONFIG_PATH = old
+        self.assertNotIn("same_side", v.rewards["self_clearance"].params)   # today's 2 cm rule
 
     def test_s4v_stage_env(self):
         P = rp.load_cfg()
@@ -101,6 +120,8 @@ class TestStages(unittest.TestCase):
         self.assertFalse(rp.s4v_accepts(P, ref, {**ok, "slope_falls": 9}, 4.3, 5.5)[0])       # slopes worse
         self.assertFalse(rp.s4v_accepts(P, ref, {**ok, "same_side_gap_min": 0.03}, 4.3, 5.5)[0])   # gap < 4 cm
         self.assertFalse(rp.s4v_accepts(P, ref, ok, 4.3, 4.35)[0])                            # no speed gain
+        self.assertTrue(rp.s4v_accepts(P, {**ref, "ww_events": 27}, {**ok, "ww_events": 35}, 4.3, 5.5)[0])   # within noise
+        self.assertFalse(rp.s4v_accepts(P, {**ref, "ww_events": 27}, {**ok, "ww_events": 45}, 4.3, 5.5)[0])  # 45 > 27+2*sqrt(28)+2
 
     def test_same_side_gap_from_audit(self):
         a = {"results": {"x": {"min_same_side_clear_m": 0.05}, "y": {"min_same_side_clear_m": 0.042}, "z": {}}}
@@ -109,3 +130,34 @@ class TestStages(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TestGateLast(unittest.TestCase):
+    """gates.gate_last (user 2026-12-01): S4T / S4V also gate their last checkpoint (model_1999 / model_1000)."""
+
+    def test_config_and_points(self):
+        P = rp.load_cfg()
+        self.assertEqual(P["gates"]["gate_last"], ["S4T", "S4V"])
+        ck = {n: Path(f"m{n}") for n in (100, 500, 1000, 1500, 1900, 1999)}
+        self.assertEqual(rp.end_gate_points(ck, 500, 2000, step=False), [500, 1000, 1500])
+        self.assertEqual(rp.end_gate_points(ck, 500, 2000, step=True), [500, 1000, 1500, 1999])
+
+
+class TestSpeedProgress(unittest.TestCase):
+    """gates.speed_progress (user 2026-12-01): faster at cmd 6.0 counts as progress only if stability holds."""
+
+    def test_rule(self):
+        P = rp.load_cfg()
+        sp = {("S4V", 500): 4.4, ("S4V", 1000): 4.7, ("S4V", 1500): 4.75}
+        old = rp.speed_at
+        try:
+            rp.speed_at = lambda g, cmd: sp[(g["stage"], g["iter"])]
+            b = {"stage": "S4V", "iter": 500, "falls": 1, "runs": 72, "slope_falls": 0}
+            n = {"stage": "S4V", "iter": 1000, "falls": 6, "runs": 72, "slope_falls": 0}
+            self.assertTrue(rp.gate_speed_progress(P, "S4V", n, b))                                # +0.3, falls not sig. worse
+            self.assertFalse(rp.gate_speed_progress(P, "S4V", {**n, "falls": 20}, b))              # falls significantly worse
+            self.assertFalse(rp.gate_speed_progress(P, "S4V", {**n, "slope_falls": 1}, b))         # slopes worse
+            self.assertFalse(rp.gate_speed_progress(P, "S4V", {**n, "iter": 1500}, {**b, "iter": 1000}))   # +0.05 < 0.1
+            self.assertFalse(rp.gate_speed_progress(P, "S4T", n, b))                               # other stages unchanged
+        finally:
+            rp.speed_at = old

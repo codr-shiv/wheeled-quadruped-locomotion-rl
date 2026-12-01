@@ -7,10 +7,11 @@ cd "$(dirname "$0")/../.."
 R=$PWD; PY=~/miniconda3/envs/dhav/bin/python
 CK=$1; TAG=$2; W=${3:-4}; VX=${4:-4.19}; CMDS=${5:-"4.19 5.0"}
 O=$R/logs/branches/screens/eval/$TAG; mkdir -p "$O"
+LOCK=$("$PY" train/run_pipeline.py export-flags); SLOPES=$("$PY" train/run_pipeline.py export-flags slope)   # as the pipeline
 echo "$(date +%T) $TAG: export $CK (vx-max $VX)"
-"$PY" scripts/export_deploy.py "$CK" --out "$O/export" --lat-acc 2.943 --vx-max "$VX" > "$O/export.log" 2>&1
+"$PY" scripts/export_deploy.py "$CK" --out "$O/export" --lat-acc 2.943 --vx-max "$VX" $LOCK > "$O/export.log" 2>&1
 echo "$(date +%T) $TAG: slope battery"
-OMP_NUM_THREADS=1 "$PY" scripts/deploy_audit.py --policy "$O/export/final.pt" --slopes --workers "$W" --actuator-model xterra2026 --out "$O/slope" > "$O/slope.log" 2>&1
+OMP_NUM_THREADS=1 "$PY" scripts/deploy_audit.py --policy "$O/export/final.pt" --slopes $SLOPES --workers "$W" --actuator-model xterra2026 --out "$O/slope" > "$O/slope.log" 2>&1
 "$PY" train/eval/slope_summary.py "$TAG=$O/slope/audit.json" --json="$O/slope_summary.json" > "$O/slope_summary.txt"
 echo "$(date +%T) $TAG: audit"
 OMP_NUM_THREADS=1 "$PY" scripts/deploy_audit.py --policy "$O/export/final.pt" --workers "$W" --actuator-model xterra2026 --out "$O/audit" > "$O/audit.log" 2>&1

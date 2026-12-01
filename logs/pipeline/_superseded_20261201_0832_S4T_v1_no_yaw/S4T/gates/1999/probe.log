@@ -1,0 +1,72 @@
+~/interiit/xterra_high_speed_challenge/scripts/sim2sim_mujoco_dhav1w.py:696: UserWarning: 'torch.load' received a zip file that looks like a TorchScript archive dispatching to 'torch.jit.load' (call 'torch.jit.load' directly to silence this warning)
+  ckpt = torch.load(policy_path, map_location="cpu", weights_only=False)
+~/interiit/xterra_high_speed_challenge/scripts/sim2sim_mujoco_dhav1w.py:696: UserWarning: 'torch.load' received a zip file that looks like a TorchScript archive dispatching to 'torch.jit.load' (call 'torch.jit.load' directly to silence this warning)
+  ckpt = torch.load(policy_path, map_location="cpu", weights_only=False)
+~/interiit/xterra_high_speed_challenge/scripts/sim2sim_mujoco_dhav1w.py:696: UserWarning: 'torch.load' received a zip file that looks like a TorchScript archive dispatching to 'torch.jit.load' (call 'torch.jit.load' directly to silence this warning)
+  ckpt = torch.load(policy_path, map_location="cpu", weights_only=False)
+[INFO] Reading deploy descriptor: ~/interiit/xterra_high_speed_challenge/logs/pipeline/S4T/gates/1999/export/deploy.yaml
+[WARN] Could not parse ~/interiit/xterra_high_speed_challenge/logs/pipeline/S4T/gates/1999/export/params/env.yaml for legacy obs detection: while constructing a Python object
+cannot find 'OriginType' in the module 'mjlab.viewer.viewer_config'
+  in "~/interiit/xterra_high_speed_challenge/logs/pipeline/S4T/gates/1999/export/params/env.yaml", line 1715, column 16
+[INFO] Actuator model: DC motor torque-speed curve (deploy.yaml+xterra2026); per-joint JOINT-side parameters:
+         hip/thigh x8         tau_lim= 40.0 N.m  sat= 40.0  v_nl= 19.03 rad/s  v_corner= 38.06  [xterra2026]
+         calf x4              tau_lim= 80.0 N.m  sat= 80.0  v_nl=  9.52 rad/s  v_corner= 19.03  [xterra2026]
+         wheel x4             tau_lim= 14.0 N.m  sat= 14.0  v_nl= 45.00 rad/s  v_corner= 90.00  [deploy.yaml]
+[INFO] Raw action clip: ±100 (training wrapper contract)
+[INFO] final: policy history layout: term_major_oldest_first
+[INFO] Loaded TorchScript policy: ~/interiit/xterra_high_speed_challenge/logs/pipeline/S4T/gates/1999/export/final.pt
+[WARN] height minimum -0.3 m is below the trained 0 m; the lowest height commands extrapolate.
+[INFO] 6-D command policy: pose command (height, pitch, roll) = (+0.00 m from nominal → 0.44 m absolute, 0.00 rad, 0.00 rad) — held constant across the battery.
+[INFO] Reading deploy descriptor: ~/interiit/xterra_high_speed_challenge/logs/pipeline/S4T/gates/1999/export/deploy.yaml
+[WARN] Could not parse ~/interiit/xterra_high_speed_challenge/logs/pipeline/S4T/gates/1999/export/params/env.yaml for legacy obs detection: while constructing a Python object
+cannot find 'OriginType' in the module 'mjlab.viewer.viewer_config'
+  in "~/interiit/xterra_high_speed_challenge/logs/pipeline/S4T/gates/1999/export/params/env.yaml", line 1715, column 16
+[INFO] Actuator model: DC motor torque-speed curve (deploy.yaml+xterra2026); per-joint JOINT-side parameters:
+         hip/thigh x8         tau_lim= 40.0 N.m  sat= 40.0  v_nl= 19.03 rad/s  v_corner= 38.06  [xterra2026]
+         calf x4              tau_lim= 80.0 N.m  sat= 80.0  v_nl=  9.52 rad/s  v_corner= 19.03  [xterra2026]
+         wheel x4             tau_lim= 14.0 N.m  sat= 14.0  v_nl= 45.00 rad/s  v_corner= 90.00  [deploy.yaml]
+[INFO] Raw action clip: ±100 (training wrapper contract)
+[INFO] final: policy history layout: term_major_oldest_first
+[INFO] Loaded TorchScript policy: ~/interiit/xterra_high_speed_challenge/logs/pipeline/S4T/gates/1999/export/final.pt
+[WARN] height minimum -0.3 m is below the trained 0 m; the lowest height commands extrapolate.
+[INFO] 6-D command policy: pose command (height, pitch, roll) = (+0.00 m from nominal → 0.44 m absolute, 0.00 rad, 0.00 rad) — held constant across the battery.
+[INFO] Reading deploy descriptor: ~/interiit/xterra_high_speed_challenge/logs/pipeline/S4T/gates/1999/export/deploy.yaml
+[WARN] Could not parse ~/interiit/xterra_high_speed_challenge/logs/pipeline/S4T/gates/1999/export/params/env.yaml for legacy obs detection: while constructing a Python object
+cannot find 'OriginType' in the module 'mjlab.viewer.viewer_config'
+  in "~/interiit/xterra_high_speed_challenge/logs/pipeline/S4T/gates/1999/export/params/env.yaml", line 1715, column 16
+[INFO] Actuator model: DC motor torque-speed curve (deploy.yaml+xterra2026); per-joint JOINT-side parameters:
+         hip/thigh x8         tau_lim= 40.0 N.m  sat= 40.0  v_nl= 19.03 rad/s  v_corner= 38.06  [xterra2026]
+         calf x4              tau_lim= 80.0 N.m  sat= 80.0  v_nl=  9.52 rad/s  v_corner= 19.03  [xterra2026]
+         wheel x4             tau_lim= 14.0 N.m  sat= 14.0  v_nl= 45.00 rad/s  v_corner= 90.00  [deploy.yaml]
+[INFO] Raw action clip: ±100 (training wrapper contract)
+[INFO] final: policy history layout: term_major_oldest_first
+[INFO] Loaded TorchScript policy: ~/interiit/xterra_high_speed_challenge/logs/pipeline/S4T/gates/1999/export/final.pt
+[WARN] height minimum -0.3 m is below the trained 0 m; the lowest height commands extrapolate.
+[INFO] 6-D command policy: pose command (height, pitch, roll) = (+0.00 m from nominal → 0.44 m absolute, 0.00 rad, 0.00 rad) — held constant across the battery.
+[INFO] Reading deploy descriptor: ~/interiit/xterra_high_speed_challenge/logs/pipeline/S4T/gates/1999/export/deploy.yaml
+[WARN] Could not parse ~/interiit/xterra_high_speed_challenge/logs/pipeline/S4T/gates/1999/export/params/env.yaml for legacy obs detection: while constructing a Python object
+cannot find 'OriginType' in the module 'mjlab.viewer.viewer_config'
+  in "~/interiit/xterra_high_speed_challenge/logs/pipeline/S4T/gates/1999/export/params/env.yaml", line 1715, column 16
+[INFO] Actuator model: DC motor torque-speed curve (deploy.yaml+xterra2026); per-joint JOINT-side parameters:
+         hip/thigh x8         tau_lim= 40.0 N.m  sat= 40.0  v_nl= 19.03 rad/s  v_corner= 38.06  [xterra2026]
+         calf x4              tau_lim= 80.0 N.m  sat= 80.0  v_nl=  9.52 rad/s  v_corner= 19.03  [xterra2026]
+         wheel x4             tau_lim= 14.0 N.m  sat= 14.0  v_nl= 45.00 rad/s  v_corner= 90.00  [deploy.yaml]
+[INFO] Raw action clip: ±100 (training wrapper contract)
+[INFO] final: policy history layout: term_major_oldest_first
+[INFO] Loaded TorchScript policy: ~/interiit/xterra_high_speed_challenge/logs/pipeline/S4T/gates/1999/export/final.pt
+[WARN] height minimum -0.3 m is below the trained 0 m; the lowest height commands extrapolate.
+[INFO] 6-D command policy: pose command (height, pitch, roll) = (+0.00 m from nominal → 0.44 m absolute, 0.00 rad, 0.00 rad) — held constant across the battery.
+ cmd  kg    vx     h |               hip               |              thigh              |              calf               |              wheel              | stride thighA calfA contact
+                      spd95  >75%  tq95   sat     W |  spd95  >75%  tq95   sat     W |  spd95  >75%  tq95   sat     W |  spd95  >75%  tq95   sat     W
+ 4.0   0  4.11 0.454 |   0.05  0.00  0.41  0.00     2 |   0.21  0.00  0.48  0.00    24 |   0.65  0.00  0.36  0.00    73 |   0.89  0.98  1.00  1.00   312 |  3.30  0.19  0.21 0.47/0.47/0.54/0.55
+ 5.0   0  4.32 0.453 |   0.05  0.00  0.44  0.00     3 |   0.24  0.00  0.54  0.00    27 |   0.77  0.07  0.38  0.00    92 |   0.89  0.96  1.00  1.00   313 |  3.30  0.21  0.23 0.45/0.44/0.51/0.51
+ 5.5   0  4.32 0.453 |   0.05  0.00  0.43  0.00     3 |   0.23  0.00  0.53  0.00    27 |   0.77  0.07  0.38  0.00    93 |   0.89  0.97  1.00  1.00   312 |  3.30  0.21  0.23 0.44/0.43/0.49/0.49
+ 4.0  10  4.09 0.422 |   0.05  0.00  0.52  0.00     2 |   0.26  0.00  0.55  0.00    43 |   0.61  0.02  0.50  0.00    87 |   0.90  0.84  1.00  1.00   334 |  3.30  0.23  0.20 0.53/0.53/0.61/0.64
+ 5.0  10  4.29 0.420 |   0.05  0.00  0.54  0.00     2 |   0.29  0.00  0.62  0.00    49 |   0.71  0.03  0.52  0.00   108 |   0.90  0.84  1.00  1.00   334 |  3.30  0.25  0.23 0.54/0.52/0.58/0.60
+ 5.5  10  4.29 0.420 |   0.05  0.00  0.54  0.00     2 |   0.28  0.00  0.62  0.00    49 |   0.71  0.03  0.52  0.00   106 |   0.90  0.83  1.00  1.00   334 |  3.30  0.25  0.23 0.50/0.52/0.59/0.60
+cmd 4.0 0kg per-leg FL/FR/RL/RR: calf spd95 0.67/0.69/0.56/0.56  thigh spd95 0.21/0.21/0.21/0.21  calf sat 0.00/0.00/0.00/0.00  thigh sat 0.00/0.00/0.00/0.00  wheel rad/s 39/39/38/38
+cmd 5.0 0kg per-leg FL/FR/RL/RR: calf spd95 0.79/0.79/0.70/0.69  thigh spd95 0.24/0.25/0.23/0.23  calf sat 0.00/0.00/0.00/0.00  thigh sat 0.00/0.00/0.00/0.00  wheel rad/s 39/39/38/38
+cmd 5.5 0kg per-leg FL/FR/RL/RR: calf spd95 0.78/0.80/0.71/0.70  thigh spd95 0.25/0.25/0.23/0.23  calf sat 0.00/0.00/0.00/0.00  thigh sat 0.00/0.00/0.00/0.00  wheel rad/s 39/39/38/38
+cmd 4.0 10kg per-leg FL/FR/RL/RR: calf spd95 0.69/0.69/0.54/0.54  thigh spd95 0.24/0.24/0.26/0.27  calf sat 0.00/0.00/0.00/0.00  thigh sat 0.00/0.00/0.00/0.00  wheel rad/s 38/38/37/37
+cmd 5.0 10kg per-leg FL/FR/RL/RR: calf spd95 0.75/0.80/0.63/0.62  thigh spd95 0.27/0.27/0.29/0.29  calf sat 0.00/0.00/0.00/0.00  thigh sat 0.00/0.00/0.00/0.00  wheel rad/s 38/38/37/37
+cmd 5.5 10kg per-leg FL/FR/RL/RR: calf spd95 0.78/0.76/0.63/0.62  thigh spd95 0.27/0.27/0.29/0.29  calf sat 0.00/0.00/0.00/0.00  thigh sat 0.00/0.00/0.00/0.00  wheel rad/s 38/38/37/37

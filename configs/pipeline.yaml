@@ -11,7 +11,7 @@
 seed: 42
 num_envs: 4096
 experiment: mjlab/dhav1w/e2e
-total_iterations: 29500   # sum of stage caps (S1 cut 8000 -> 6000 on 2026-11-29; 2026-11-30: S5 + S6 (8500) out, S4S 2000 + S4V 1000 in), S4T 2000 in
+total_iterations: 32500   # sum of stage caps (S1 cut 8000 -> 6000 on 2026-11-29; 2026-11-30: S5 + S6 (8500) out, S4S 2000 + S4V 1000 in), S4T 2000 in, S4V 1000 -> 2000 -> 4000 (2026-12-01, run to plateau)
 save_interval: 100
 
 reward:
@@ -103,11 +103,12 @@ slope:
 speed:
   cap: 6.5                   # forward command cap (user: 5.5 is "very modest"); shipped clamp chosen later on fresh seeds
   acs: {delta: 1.0, floor: wheel_limit}   # adaptive command scheduling (branch G)
-  same_side: {floor: 0.04, soft: 0.05, steep: 10.0}   # FL-RL / FR-RR pairs: free above 5 cm, never below 4 cm
+  same_side: {enabled: false, floor: 0.04, soft: 0.05, steep: 10.0}   # OFF: screen picked G (today's 2 cm rule); when on: FL-RL / FR-RR free above 5 cm, never below 4 cm
   thigh_drive: {weight: 0.0, cap: 0.6}    # off unless the screen picks the light stroke term (branch I used 3.0)
 
 # Stage S4T (slopes by tilted gravity, <= 25 deg; user 2026-12-01; docs/handover/e2e_live/SLOPE_ROOT_CAUSE.md 7-11).
-# S4's terrain unchanged (no pyramids: their faces are <= ~4 m). Values PROVISIONAL until the validation run.
+# S4's terrain unchanged (no pyramids: their faces are <= ~4 m). Values CHOSEN 2026-12-01 = validation T30 (user):
+# 0 falls / 0 self-contacts <= 25 deg, broad 3/72 (SLOPE_ROOT_CAUSE.md 12-15). Zero-command creep: export wheel lock.
 slope_tilt:
   tilt: {share: 0.3, max_deg: 25.0}       # robots per episode on a sustained incline, theta ~ U(0, max_deg), any direction
   gate: {lo_deg: 4.0, hi_deg: 8.0, rms_max: 0.02}   # slope angle = ground normal vs gravity
@@ -115,7 +116,8 @@ slope_tilt:
   relax_terms: [joint_pos_penalty, joint_mirror, stand_still, joint_deviation_hip]
   normal_vz: true
   stand_hold: {weight: 3.0, cmd_thr: 0.1, yaw_coef: 0.5, cap: 1.0}   # zero command => no motion, ALL terrain
-  stand_wheel: {weight: 0.0, cap: 10.0}   # zero command => zero wheel target [rad/s]; 0 = off (validation pending)
+  yaw_track: {std: 0.25, weight: 4.5}              # {std, weight} for track_ang_vel_z_exp in S4T+ (null = S4's std 0.5, weight 3); screen 2026-12-01
+  stand_wheel: {weight: 0.0, cap: 10.0}   # OFF: did not remove the creep (exploration noise, SLOPE_ROOT_CAUSE.md 15)
   cg_k: 1.0
   cg_contact: true
   friction_margin: 0.1       # wheel friction >= tan(theta) + margin on tilted robots
@@ -189,11 +191,16 @@ stages:
      exit: gates_flat_2}
   # S4T: slopes <= 25 deg by tilted gravity + zero-command stand-still rule (2026-12-01), warm from S4S's winner.
   - {name: S4T, task: xTerra-Mjlab-Velocity-Dhav1w-E2E-S4T, iterations: 2000, min: 1000, warm: S4S, anchor: true,
-     exit: gates_flat_2, hold: true}   # until its validation passes
+     exit: gates_flat_2}   # validation passed 2026-12-01 (T30 values; SLOPE_ROOT_CAUSE.md 12-16)
   # S4V: speed (SLOPE_PLAN.md 10): cap from speed.cap, KL anchor 0.3 to S4T's winner (branch G), accepted vs S4T.
-  - {name: S4V, task: xTerra-Mjlab-Velocity-Dhav1w-E2E-S4V, iterations: 1000, min: 500, warm: S4T, anchor: true,
-     anchor_beta: 0.3, cap_from: speed.cap, exit: gates_flat_2, accept_vs: S4T,
-     hold: true}   # until the S4V screen picks its values
+  - {name: S4V, task: xTerra-Mjlab-Velocity-Dhav1w-E2E-S4V, iterations: 4000, min: 500, warm: S4T, anchor: true,
+     anchor_beta: 0.3, cap_from: speed.cap, exit: gates_flat_2, accept_vs: S4T}   # values picked 2026-12-01 11:42 by the S4V screens: variant G (pipeline.log [decision])
+
+# Every pipeline export (gates, selection, final) carries the zero-command wheel lock (user decision 2026-12-01,
+# SLOPE_ROOT_CAUSE.md 16, RULES_AND_DECISIONS.md): newest command |vx|,|vy|,|wz| < cmd_eps AND every wheel slower
+# than w_eps rad/s -> wheel actions 0 (velocity target 0 brakes). Any other case: the policy's output unchanged.
+export:
+  wheel_lock: {enabled: true, cmd_eps: 0.05, w_eps: 8.0, brake_k: 0.0}   # w_eps 2 -> 8 (2026-12-01, SLOPE_ROOT_CAUSE.md 18)
 
 final:
   # Off until the speed stages exist again (user 2026-11-30): `run` ends after the last stage.
@@ -244,6 +251,15 @@ gates:
   # SLOPE_PLAN.md 7.1: the slope battery (deploy_audit --slopes) runs in every gate of these stages; its falls
   # count in gate_score / improved / selection.
   slope_stages: [S4S, S4T, S4V]
+  # also gate each stage's LAST checkpoint (a 2000-iteration run ends at model_1999, which multiples of `every` miss;
+  # user 2026-12-01: "we need to check 2000 itr too"). From S4T on; S0-S4S ran without it (their procedure unchanged).
+  gate_last: [S4T, S4V]
+  slope_angles: [15, 20, 25]
+  # user 2026-12-01 12:35: "if it reaches 5.5 we increase the bar to 6 ... we don't compromise on stability".
+  # S4V: a gate faster at cmd 6.0 (mean 0 / 10 kg, +0.1 m/s) with falls not significantly worse and slope falls not
+  # higher also counts as progress (no early exit); selection = fastest at cmd 6.0 among the equally stable.
+  speed_progress: {stages: [S4V], cmd: 6.0, min_gain: 0.1}
+  s4v_ww: true   # S4V acceptance: same-side wheel contacts (ww_probe, S4V env at cap) not above S4T's beyond Poisson noise (user 2026-12-01)   # slope battery in gates / selection: the user's <= 25 deg scope (2026-12-01)
   # speed-probe commands per stage (default 4.0 / 5.0 / 5.5); S4V trains up to 6.5
   speed_cmds: {S4V: [5.0, 5.5, 6.0, 6.5]}
   # P1 (user 2026-11-29 23:20): an S6 step is accepted only if its flat top speed at its own cap beats the previous

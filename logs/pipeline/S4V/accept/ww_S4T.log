@@ -1,0 +1,311 @@
+~/miniconda3/envs/dhav/lib/python3.12/site-packages/mjlab/scene/scene.py:66: UserWarning: Entity 'robot' has 3 keyframes; only the first one will be used.
+  self._add_entities()
+~/miniconda3/envs/dhav/lib/python3.12/site-packages/mjlab/scene/scene.py:66: UserWarning: Entity 'robot' has non-default <option> fields (cone, impratio, integrator, timestep) that will not be propagated by MjSpec.attach(). Use MujocoCfg instead.
+  self._add_entities()
+WARNING: Attach conflict when attaching 'dhav1w' to 'mjlab scene', policy is 'warning'
+timestep: parent has 0.002, child has 0.0005, keeping parent value
+impratio: parent has 1, child has 100, keeping parent value
+integrator: parent has 0, child has 1, keeping parent value
+cone: parent has 0, child has 1, keeping parent value
+
+~/miniconda3/envs/dhav/lib/python3.12/site-packages/mjlab/sim/sim.py:252: UserWarning: Attach conflict when attaching 'dhav1w' to 'mjlab scene', policy is 'warning'
+timestep: parent has 0.002, child has 0.0005, keeping parent value
+impratio: parent has 1, child has 100, keeping parent value
+integrator: parent has 0, child has 1, keeping parent value
+cone: parent has 0, child has 1, keeping parent value
+  compiled = spec.compile()
+Setting seed: 7
+Warp 1.15.0 initialized:
+   CUDA Toolkit 12.9, Driver 13.2
+   Devices:
+     "cpu"      : "x86_64"
+     "cuda:0"   : "NVIDIA GeForce RTX 4090" (22 GiB, sm_89, mempool enabled)
+   Kernel cache:
+     ~/.cache/warp/1.15.0
+Module mujoco_warp._src.smooth c4020f1 load on device 'cuda:0' took 1.78 ms  (cached)
+Module _nxn_broadphase__locals__kernel_cd21dc9b cd21dc9 load on device 'cuda:0' took 0.26 ms  (cached)
+Module ccd_hfield_kernel_builder__locals__ccd_hfield_kernel_0d470a88 0d470a8 load on device 'cuda:0' took 0.87 ms  (cached)
+Module ccd_hfield_kernel_builder__locals__ccd_hfield_kernel_9351116c 9351116 load on device 'cuda:0' took 0.84 ms  (cached)
+Module ccd_kernel_builder__locals__ccd_kernel_a7343ea3 a7343ea load on device 'cuda:0' took 0.72 ms  (cached)
+Module ccd_kernel_builder__locals__ccd_kernel_a7343ea3 d0387bb load on device 'cuda:0' took 0.74 ms  (cached)
+Module ccd_kernel_builder__locals__ccd_kernel_3c2dbb73 3c2dbb7 load on device 'cuda:0' took 0.72 ms  (cached)
+Module ccd_kernel_builder__locals__ccd_kernel_3c2dbb73 9d781a9 load on device 'cuda:0' took 0.72 ms  (cached)
+Module ccd_kernel_builder__locals__ccd_kernel_cbeadd26 cbeadd2 load on device 'cuda:0' took 1.03 ms  (cached)
+Module ccd_kernel_builder__locals__ccd_kernel_cbeadd26 5934896 load on device 'cuda:0' took 1.01 ms  (cached)
+Module _primitive_narrowphase__locals__primitive_narrowphase_a33400a1 a33400a load on device 'cuda:0' took 0.22 ms  (cached)
+Module mujoco_warp._src.constraint 36c8060 load on device 'cuda:0' took 0.18 ms  (cached)
+Module _friction_dof__locals__kernel_0cd98302 0cd9830 load on device 'cuda:0' took 0.27 ms  (cached)
+Module _limit_slide_hinge__locals__kernel_7e77232e 7e77232 load on device 'cuda:0' took 0.28 ms  (cached)
+Module _efc_contact_init__locals__kernel_db957632 db95763 load on device 'cuda:0' took 0.24 ms  (cached)
+Module _efc_contact_jac_dense__locals__kernel_15133f64 884864c load on device 'cuda:0' took 0.27 ms  (cached)
+Module _efc_contact_update__locals__kernel_e1a06f21 e1a06f2 load on device 'cuda:0' took 0.25 ms  (cached)
+Module mujoco_warp._src.sensor de892d8 load on device 'cuda:0' took 1.25 ms  (cached)
+Module mujoco_warp._src.forward bfd9fb5 load on device 'cuda:0' took 0.59 ms  (cached)
+Module mujoco_warp._src.passive d8c18c6 load on device 'cuda:0' took 0.79 ms  (cached)
+Module mujoco_warp._src.forward b068ad6 load on device 'cuda:0' took 0.61 ms  (cached)
+Module _qfrc_smooth__locals__kernel_3ac7164a 3ac7164 load on device 'cuda:0' took 0.21 ms  (cached)
+Module mujoco_warp._src.support ca784c5 load on device 'cuda:0' took 0.22 ms  (cached)
+Module _tile_cholesky_factorize_solve_block__locals__kernel_60466b99 75f6622 load on device 'cuda:0' took 15.93 ms  (cached)
+Module _solve_init_dof__locals__kernel_03c5735a 03c5735 load on device 'cuda:0' took 0.21 ms  (cached)
+Module mujoco_warp._src.solver 3a105a0 load on device 'cuda:0' took 0.95 ms  (cached)
+Module _solve_init_jaref_kernel__locals__kernel_b7c4a241 b7c4a24 load on device 'cuda:0' took 0.24 ms  (cached)
+Module mul_m_kernel__locals___mul_m_4f80c25f 4f80c25 load on device 'cuda:0' took 0.24 ms  (cached)
+Module _update_constraint_efc__locals__kernel_7b921a6e 7b921a6 load on device 'cuda:0' took 0.23 ms  (cached)
+Module _update_constraint_init_qfrc_constraint_dense__locals__kernel_87c13c1d 87c13c1 load on device 'cuda:0' took 0.21 ms  (cached)
+Module _update_gradient_zero_grad_dot__locals__kernel_ca4acd13 ca4acd1 load on device 'cuda:0' took 0.20 ms  (cached)
+Module _update_gradient_grad__locals__kernel_9e296ebd 9e296eb load on device 'cuda:0' took 0.20 ms  (cached)
+Module _update_gradient_JTDAJ_dense_tiled__locals__kernel_2f90a2d7 fa6332f load on device 'cuda:0' took 0.54 ms  (cached)
+Module _update_gradient_cholesky__locals__kernel_34625f6b 7497c59 load on device 'cuda:0' took 16.39 ms  (cached)
+Module _linesearch_iterative_kernel__locals__kernel_d431e7de 4c12f05 load on device 'cuda:0' took 0.48 ms  (cached)
+Module _contact_sort__locals__contact_sort_8d950af1 a76bf05 load on device 'cuda:0' took 0.25 ms  (cached)
+Module mujoco_warp._src.derivative 833f5d0 load on device 'cuda:0' took 0.57 ms  (cached)
+Module _next_time_builder__locals___next_time_8c8bbcbc 8c8bbcb load on device 'cuda:0' took 0.24 ms  (cached)
+Module reset_data__locals__reset_xfrc_applied_aec370af aec370a load on device 'cuda:0' took 0.23 ms  (cached)
+Module reset_data__locals__reset_M_96396a8d 96396a8 load on device 'cuda:0' took 0.18 ms  (cached)
+Module reset_data__locals__reset_mocap_b321694c b321694 load on device 'cuda:0' took 0.18 ms  (cached)
+Module reset_data__locals__reset_contact_88cd7446 88cd744 load on device 'cuda:0' took 0.18 ms  (cached)
+Module reset_data__locals__reset_sleep_1c5b28e7 1c5b28e load on device 'cuda:0' took 0.18 ms  (cached)
+Module reset_data__locals__reset_nworld_1ba8fb6e 1ba8fb6 load on device 'cuda:0' took 0.22 ms  (cached)
+Module mujoco_warp._src.render_util 97c6606 load on device 'cuda:0' took 0.36 ms  (cached)
+Module mujoco_warp._src.bvh f2c5137 load on device 'cuda:0' took 0.56 ms  (cached)
+Module mujoco_warp._src.ray afebb35 load on device 'cuda:0' took 0.64 ms  (cached)
+
++---------------------------------+
+|         Base Environment        |
++------------------------+--------+
+| Property               | Value  |
++------------------------+--------+
+| Number of environments | 1024   |
+| Environment device     | cuda:0 |
+| Environment seed       | 7      |
+| Physics step-size      | 0.005  |
+| Environment step-size  | 0.02   |
++------------------------+--------+
+
+[INFO] <EventManager> contains 4 active terms.
++-------------------------------------+
+| Active Event Terms in Mode: 'reset' |
++--------+----------------------------+
+| Index  | Name                       |
++--------+----------------------------+
+|   0    | reset_base                 |
+|   1    | reset_robot_joints         |
+|   2    | xt_adr_sample              |
+|   3    | tilt_gravity               |
++--------+----------------------------+
++---------------------------------------+
+| Active Event Terms in Mode: 'startup' |
++------------+--------------------------+
+|   Index    | Name                     |
++------------+--------------------------+
+|     0      | encoder_bias             |
++------------+--------------------------+
++--------------------------------------------------+
+|      Active Event Terms in Mode: 'interval'      |
++-------+----------------+-------------------------+
+| Index | Name           | Interval time range (s) |
++-------+----------------+-------------------------+
+|   0   | base_inertia   |        (4.0, 6.0)       |
+|   1   | wheel_friction |        (2.5, 4.0)       |
++-------+----------------+-------------------------+
++------------------------------------+
+| Active Event Terms in Mode: 'step' |
++-----------+------------------------+
+|   Index   | Name                   |
++-----------+------------------------+
+|     0     | omni_forces            |
++-----------+------------------------+
++-----------------------------+
+| Domain Randomization Fields |
++-------+---------------------+
+| Index | Field Name          |
++-------+---------------------+
+|   0   | body_mass           |
+|   1   | body_ipos           |
+|   2   | body_inertia        |
+|   3   | body_iquat          |
+|   4   | body_subtreemass    |
+|   5   | dof_invweight0      |
+|   6   | body_invweight0     |
+|   7   | tendon_length0      |
+|   8   | tendon_invweight0   |
+|   9   | actuator_acc0       |
+|   10  | geom_friction       |
+|   11  | dof_damping         |
++-------+---------------------+
+
+Module repeat_array_kernel_f3ffbc3f f56645b load on device 'cuda:0' took 0.24 ms  (cached)
+Module repeat_array_kernel_f3ffbc3f 4f333d3 load on device 'cuda:0' took 0.22 ms  (cached)
+Module repeat_array_kernel_f3ffbc3f 4e2538d load on device 'cuda:0' took 0.25 ms  (cached)
+Module repeat_array_kernel_f3ffbc3f a3edeb9 load on device 'cuda:0' took 0.25 ms  (cached)
+[INFO] <CommandManager> contains 2 active terms.
++-----------------------------------------------+
+|              Active Command Terms             |
++-------+-----------+---------------------------+
+| Index | Name      |            Type           |
++-------+-----------+---------------------------+
+|   0   | twist     | DeployRampVelocityCommand |
+|   1   | base_pose |   UniformBasePoseCommand  |
++-------+-----------+---------------------------+
+
+[INFO] <ActionManager> contains 8 active terms.
++---------------------------------+
+| Active Action Terms (shape: 16) |
++--------+---------+--------------+
+| Index  | Name    |    Dimension |
++--------+---------+--------------+
+|   0    | Pos_FL  |            3 |
+|   1    | Vel_FL  |            1 |
+|   2    | Pos_FR  |            3 |
+|   3    | Vel_FR  |            1 |
+|   4    | Pos_RL  |            3 |
+|   5    | Vel_RL  |            1 |
+|   6    | Pos_RR  |            3 |
+|   7    | Vel_RR  |            1 |
++--------+---------+--------------+
+
+[INFO] <ObservationManager> contains 2 groups.
++------------------------------------------------------------+
+| Active Observation Terms in Group: 'actor' (shape: (360,)) |
++--------+-------------------------+-------------------------+
+| Index  | Name                    |          Shape          |
++--------+-------------------------+-------------------------+
+|   0    | command                 |     (18,)  ← 6×(3,)     |
+|   1    | base_ang_vel            |     (18,)  ← 6×(3,)     |
+|   2    | projected_gravity       |     (18,)  ← 6×(3,)     |
+|   3    | joint_pos               |     (96,)  ← 6×(16,)    |
+|   4    | joint_vel               |     (96,)  ← 6×(16,)    |
+|   5    | actions                 |     (96,)  ← 6×(16,)    |
+|   6    | pose_commands           |     (18,)  ← 6×(3,)     |
++--------+-------------------------+-------------------------+
++-------------------------------------------------------------+
+| Active Observation Terms in Group: 'critic' (shape: (414,)) |
++----------+------------------------------------+-------------+
+|  Index   | Name                               |    Shape    |
++----------+------------------------------------+-------------+
+|    0     | command                            |     (3,)    |
+|    1     | base_ang_vel                       |     (3,)    |
+|    2     | projected_gravity                  |     (3,)    |
+|    3     | joint_pos                          |    (16,)    |
+|    4     | joint_vel                          |    (16,)    |
+|    5     | actions                            |    (16,)    |
+|    6     | pose_commands                      |     (3,)    |
+|    7     | base_lin_vel                       |     (3,)    |
+|    8     | height_scan                        |    (187,)   |
+|    9     | foot_air_time                      |     (4,)    |
+|    10    | foot_contact                       |     (4,)    |
+|    11    | foot_contact_forces                |    (12,)    |
+|    12    | foot_terrain_history               |    (144,)   |
++----------+------------------------------------+-------------+
+
+[INFO] <TerminationManager> contains 6 active terms.
++-----------------------------------+
+|      Active Termination Terms     |
++-------+----------------+----------+
+| Index | Name           | Time Out |
++-------+----------------+----------+
+|   0   | time_out       |   True   |
+|   1   | base_contact   |  False   |
+|   2   | bad_root_state |  False   |
+|   3   | fell_over      |  False   |
+|   4   | nonfinite_obs  |   True   |
+|   5   | off_grid       |   True   |
++-------+----------------+----------+
+
+[INFO] <RewardManager> contains 37 active terms.
++---------------------------------------------+
+|             Active Reward Terms             |
++-------+--------------------------+----------+
+| Index | Name                     |   Weight |
++-------+--------------------------+----------+
+|   0   | stumble_reflex           |      2.0 |
+|   1   | lin_vel_z_l2             |     -2.0 |
+|   2   | ang_vel_xy_l2            |    -0.05 |
+|   3   | flat_orientation_l2      |     -2.0 |
+|   4   | upward                   |      1.0 |
+|   5   | base_height              |   -100.0 |
+|   6   | joint_torques_l2         | -2.5e-05 |
+|   7   | joint_acc_l2             | -2.5e-07 |
+|   8   | joint_acc_wheel_l2       | -2.5e-09 |
+|   9   | joint_pos_limits         |     -5.0 |
+|   10  | joint_power              |   -2e-05 |
+|   11  | soft_torque_limit        |     -5.0 |
+|   12  | stand_still              |     -2.0 |
+|   13  | joint_pos_penalty        |     -1.0 |
+|   14  | joint_deviation_hip      |     -0.1 |
+|   15  | joint_mirror             |    -0.05 |
+|   16  | action_rate_l2           |    -0.01 |
+|   17  | smoothness_legs          |    -0.01 |
+|   18  | undesired_contacts       |     -1.0 |
+|   19  | contact_forces           | -0.00015 |
+|   20  | track_lin_vel_x_exp      |      2.0 |
+|   21  | track_lin_vel_y_exp      |      2.0 |
+|   22  | track_ang_vel_z_exp      |      4.5 |
+|   23  | feet_air_time_step       |      1.0 |
+|   24  | feet_air_time_variance   |     -1.0 |
+|   25  | self_clearance           |     -1.0 |
+|   26  | nose_down_rate           |     -0.4 |
+|   27  | cg_circle                |     -1.0 |
+|   28  | cg_rate                  |     -1.0 |
+|   29  | cg_outside               |    -10.0 |
+|   30  | diagonal_pair_gait       |      1.2 |
+|   31  | stroke_headroom          |      0.7 |
+|   32  | track_lin_vel_x_progress |      2.0 |
+|   33  | ride_attitude_rate       |   -2.462 |
+|   34  | fall_penalty             | -12500.0 |
+|   35  | stand_hold               |     -3.0 |
+|   36  | track_lin_vel_x_wide     |      3.0 |
++-------+--------------------------+----------+
+
+[INFO] <NullCurriculumManager> (inactive)
+[INFO] <MetricsManager> contains 1 active terms.
++-------------------------+
+|   Active Metrics Terms  |
++-------+-----------------+
+| Index | Name            |
++-------+-----------------+
+|   0   | mean_action_acc |
++-------+-----------------+
+
+[INFO] <NullRecorderManager> (inactive)
+Module mujoco_warp._src.io 466491b load on device 'cuda:0' took 1.09 ms  (cached)
+Module _tile_cholesky_factorize_block__locals__kernel_74c7d8fe 481b1b3 load on device 'cuda:0' took 14.30 ms  (cached)
+Module _tile_cholesky_solve_block__locals__kernel_569fe69b 47fb506 load on device 'cuda:0' took 13.62 ms  (cached)
+--------------------------------------------------------------------------------
+Resolved observation sets: 
+	 actor :  ('actor',)
+	 critic :  ('critic',)
+--------------------------------------------------------------------------------
+Actor Model: MLPModel(
+  (obs_normalizer): Identity()
+  (distribution): GaussianDistribution()
+  (mlp): MLP(
+    (0): Linear(in_features=360, out_features=512, bias=True)
+    (1): ELU(alpha=1.0)
+    (2): Linear(in_features=512, out_features=256, bias=True)
+    (3): ELU(alpha=1.0)
+    (4): Linear(in_features=256, out_features=128, bias=True)
+    (5): ELU(alpha=1.0)
+    (6): Linear(in_features=128, out_features=16, bias=True)
+  )
+)
+Critic Model: MLPModel(
+  (obs_normalizer): Identity()
+  (mlp): MLP(
+    (0): Linear(in_features=414, out_features=512, bias=True)
+    (1): ELU(alpha=1.0)
+    (2): Linear(in_features=512, out_features=256, bias=True)
+    (3): ELU(alpha=1.0)
+    (4): Linear(in_features=256, out_features=128, bias=True)
+    (5): ELU(alpha=1.0)
+    (6): Linear(in_features=128, out_features=1, bias=True)
+  )
+)
+[INFO] AnchoredPPO: beta=0.3 reference=~/interiit/xterra_high_speed_challenge/logs/pipeline/S4T/selected/model_1500.pt
+[INFO] restored speed-curriculum state: {'_xt_speed_deploy_curr': {'last_step': 35999, 'band_pool': [25902.0, 43921.512954711914, 101289.3948020935], 'ranges': {'lin_vel_x': [-1.5, 4.1899999999999995], 'lin_vel_y': [-1.0, 1.0], 'ang_vel_z': [-1.5, 1.5]}, 'band_x_rel_err': 0.373728183322849, 'band_x_pool_cnt': 993682.0, 'band_windows': [0.2101943203174673, 0.2023942115316817, 0.20341046364580698, 0.23215736386709268, 0.23221100251247911, 0.21849686176469696, 0.21273155369608937, 0.21504255989218435, 0.22136020328376246, 0.2221640331345837, 0.21489782349096542, 0.219534501618879, 0.22330694319291486, 0.23616435477178513, 0.2479768499925707, 0.21717784516842134, 0.22778052595919018, 0.2352703525814194, 0.24210123298750752, 0.24686186755978357, 0.24219348492581355, 0.2614644690024676, 0.26235557996660613, 0.26400694514056594, 0.25525457169764093, 0.2653791456827045, 0.2653395626084874, 0.27525039962048065, 0.282276971401332, 0.28955507918355267, 0.30260362485838527, 0.284171139964822, 0.2857471528352852, 0.2772548848524669, 0.2745356517377244, 0.2915864148416431, 0.2796765092565441, 0.2789792826774886, 0.2558395111993349, 0.2748143074808547, 0.28429463769619895, 0.29697959088130316, 0.27651107438333095, 0.2650700454839635, 0.26735139258798196, 0.29015153752162437, 0.27197002056718933, 0.27231103932166273, 0.2872775733312972, 0.2790642584449793, 0.2694672446006478, 0.27640753301655174, 0.2693594876315696, 0.2672080351527396, 0.24284380967682523, 0.25564147586302505, 0.26092680850228456, 0.2695670846605091, 0.2744202668378494, 0.3018815320343736, 0.2826448743848976, 0.27216789808653763, 0.2776773306978212, 0.29025904451148976, 0.2828022509780841, 0.2789984306829471, 0.29223149331013176, 0.3041654392408393, 0.3085580244092229, 0.3310720925990804, 0.36167616266784286, 0.38484479303739305, 0.42352367076637903, 0.4709078364061823, 0.4703251767903665, 0.46681935335759167, 0.4661256933567132, 0.4741365363518134, 0.4417662105417182, 0.44999850466222596, 0.45324273125359343, 0.48042711647656405, 0.4884557017984352, 0.46610471074819887, 0.47951772605113047, 0.49219310838320635, 0.4742198509855992, 0.48700118796040975, 0.4783010189124691, 0.45182634961088736, 0.3584532424891567, 0.37727483883863105, 0.3967330376295463, 0.38199160502374313, 0.37717298156981444, 0.3787353452812004, 0.3753507823108953, 0.37252778288959815, 0.3861741837778264, 0.3809109942459393, 0.3743095738672956, 0.3910009364083208, 0.381936421709022, 0.35664083950690123, 0.3694595541161698, 0.3722550120738494, 0.3669148628787341, 0.3589760641660084, 0.3669383171898255, 0.36143114468438753, 0.38086656155180637, 0.38945826695932706, 0.39051980258826496, 0.3981589608488867, 0.3775634874435272, 0.3876313668309084, 0.42030339298989955, 0.42983246266253383, 0.4039998078587851, 0.37203128940534996, 0.3625677306391033, 0.3714598343181928, 0.3984883505447394, 0.38965409632362946, 0.36876137719160773, 0.373728183322849], 'band_x_level_err': 0.3773812189460288}, '_xt_speed_adr': {'dims': {'kp_scale': {'nominal': 1.0, 'lim_lo': 0.75, 'lim_hi': 1.25, 'delta': 0.05, 'lo': 0.75, 'hi': 1.05, 'buf_lo': [], 'buf_hi': [], 'last_lo': nan, 'last_hi': nan, 'moves_lo': 0, 'moves_hi': 0, 'fixed': True}, 'kd_scale': {'nominal': 1.0, 'lim_lo': 0.75, 'lim_hi': 1.25, 'delta': 0.05, 'lo': 0.75, 'hi': 1.25, 'buf_lo': [], 'buf_hi': [], 'last_lo': nan, 'last_hi': nan, 'moves_lo': 0, 'moves_hi': 0, 'fixed': True}, 'effort_scale': {'nominal': 1.0, 'lim_lo': 0.85, 'lim_hi': 1.15, 'delta': 0.03, 'lo': 0.85, 'hi': 1.15, 'buf_lo': [], 'buf_hi': [], 'last_lo': nan, 'last_hi': nan, 'moves_lo': 0, 'moves_hi': 0, 'fixed': True}, 'motor_noise': {'nominal': 0.0, 'lim_lo': 0.0, 'lim_hi': 0.08, 'delta': 0.016, 'lo': 0.0, 'hi': 0.08, 'buf_lo': [], 'buf_hi': [], 'last_lo': nan, 'last_hi': nan, 'moves_lo': 0, 'moves_hi': 0, 'fixed': True}, 'link_mass_scale': {'nominal': 1.0, 'lim_lo': 0.92, 'lim_hi': 1.08, 'delta': 0.016, 'lo': 0.92, 'hi': 1.08, 'buf_lo': [], 'buf_hi': [], 'last_lo': nan, 'last_hi': nan, 'moves_lo': 0, 'moves_hi': 0, 'fixed': True}, 'joint_damping_scale': {'nominal': 1.0, 'lim_lo': 0.85, 'lim_hi': 1.15, 'delta': 0.03, 'lo': 0.85, 'hi': 1.15, 'buf_lo': [], 'buf_hi': [], 'last_lo': nan, 'last_hi': nan, 'moves_lo': 0, 'moves_hi': 0, 'fixed': True}, 'wheel_mu_spin': {'nominal': 0.02, 'lim_lo': 0.003, 'lim_hi': 0.05, 'delta': 0.006, 'lo': 0.003, 'hi': 0.05, 'buf_lo': [], 'buf_hi': [], 'last_lo': nan, 'last_hi': nan, 'moves_lo': 0, 'moves_hi': 0, 'fixed': True}, 'wheel_mu_roll': {'nominal': 0.01, 'lim_lo': 0.001, 'lim_hi': 0.025, 'delta': 0.003, 'lo': 0.001, 'hi': 0.025, 'buf_lo': [], 'buf_hi': [], 'last_lo': nan, 'last_hi': nan, 'moves_lo': 0, 'moves_hi': 0, 'fixed': True}, 'obs_noise_scale': {'nominal': 1.0, 'lim_lo': 1.0, 'lim_hi': 1.5, 'delta': 0.1, 'lo': 1.0, 'hi': 1.5, 'buf_lo': [], 'buf_hi': [], 'last_lo': nan, 'last_hi': nan, 'moves_lo': 0, 'moves_hi': 0, 'fixed': True}, 'push_offset': {'nominal': 0.0, 'lim_lo': 0.0, 'lim_hi': 1.0, 'delta': 0.2, 'lo': 0.0, 'hi': 1.0, 'buf_lo': [], 'buf_hi': [[0.0, 0.00011058448111570528], [0.0, 0.006766515267698542], [0.0, 0.011125683093181031], [0.0, 0.00010947863630454823], [0.0, 0.01228128520976233], [0.0, 0.011125683093181031], [0.0, 0.00480279037571677], [0.0, 0.00010947863630454823], [0.0, 0.009944969221186067], [0.0, 0.008777631837910582], [0.0, 0.009944969221186067], [0.0, 0.008777631837910582], [0.0, 0.006766515267698542], [0.0, 0.011125683093181031], [0.0, 0.012036887634088058], [0.0, 0.03365128421308124], [0.0, 0.0047547624719596025], [0.0, 0.008777631837910582], [0.0, 0.0047547624719596025], [0.0, 0.0047547624719596025], [0.0, 0.00010947863630454823], [0.0, 0.009944969221186067], [0.0, 0.009944969221186067], [0.0, 0.007583290934180136], [0.0, 0.0066988501150215575], [0.0, 0.0066988501150215575], [0.0, 0.0066988501150215575], [0.0, 0.0047547624719596025], [0.0, 0.00010947863630454823], [0.0, 0.00010947863630454823], [0.0, 0.006631861613871342], [0.0, 0.011014426262249221], [0.0, 0.011014426262249221], [0.0, 0.004707214847240006], [0.0, 0.012036887634088058], [0.0, 0.008777631837910582], [0.0, 0.009944969221186067], [0.0, 0.009944969221186067], [0.0, 0.00010838384994150275], [0.0, 0.008777631837910582], [0.0, 0.0329816220737281], [0.0, 0.010795239179630461], [0.0, 0.006631861613871342], [0.0, 0.010687286787834156], [0.0, 0.009845519528972349], [0.0, 0.00010838384994150275], [0.0, 0.009845519528972349], [0.0, 0.0085169273946928], [0.0, 0.00010730001144208772], [0.0, 0.010580413919955815], [0.0, 0.011916518757747178], [0.0, 0.00010730001144208772], [0.0, 0.0085169273946928], [0.0, 0.006631861613871342], [0.0, 0.006631861613871342], [0.0, 0.006631861613871342], [0.0, 0.0085169273946928], [0.0, 0.011916518757747178], [0.0, 0.0329816220737281], [0.0, 0.011916518757747178], [0.0, 0.009845519528972349], [0.0, 0.009845519528972349], [0.0, 0.009845519528972349], [0.0, 0.010580413919955815], [0.0, 0.010580413919955815], [0.0, 0.006565542997732629], [0.0, 0.0085169273946928], [0.0, 0.016069851066013375], [0.0, 0.006565542997732629], [0.0, 0.006565542997732629], [0.0, 0.0085169273946928], [0.0, 0.00010411309380224627], [0.0, 0.011916518757747178], [0.0, 0.006565542997732629], [0.0, 0.010580413919955815], [0.0, 0.03265180508088992], [0.0, 0.009845519528972349], [0.0, 0.011916518757747178], [0.0, 0.03265180508088992], [1.0, 0.008431758120745873], [0.0, 0.004660142698767606], [0.0, 0.009845519528972349], [0.0, 0.006565542997732629], [0.0, 0.00010411309380224627], [0.0, 0.006565542997732629], [0.0, 0.008431758120745873]], 'last_lo': nan, 'last_hi': 2.938197698082682, 'moves_lo': 0, 'moves_hi': 63, 'fixed': False}, 'push_vertical': {'nominal': 0.0, 'lim_lo': 0.0, 'lim_hi': 0.7, 'delta': 0.14, 'lo': 0.0, 'hi': 0.56, 'buf_lo': [], 'buf_hi': [[0.0, 0.0085169273946928], [0.0, 0.007507458024118313], [0.0, 0.00010730001144208772], [0.0, 0.011916518757747178], [0.0, 0.00010622701132766684], [0.0, 0.010580413919955815], [0.0, 0.006631861613871342], [0.0, 0.004660142698767606], [0.0, 0.009845519528972349], [0.0, 0.007507458024118313], [0.0, 0.010580413919955815], [0.0, 0.00010516474121439017], [0.0, 0.0329816220737281], [0.0, 0.011916518757747178], [0.0, 0.011916518757747178], [0.0, 0.011916518757747178], [0.0, 0.0085169273946928], [0.0, 0.010580413919955815], [0.0, 0.010580413919955815], [0.0, 0.0085169273946928], [0.0, 0.006565542997732629], [0.0, 0.004660142698767606], [0.0, 0.010580413919955815], [0.0, 0.010580413919955815], [0.0, 0.006565542997732629], [0.0, 0.00010411309380224627], [0.0, 0.00010411309380224627], [0.0, 0.004660142698767606], [0.0, 0.011797353570169707], [0.0, 0.00010411309380224627], [0.0, 0.016069851066013375], [0.0, 0.006565542997732629], [0.0, 0.00010411309380224627]], 'last_lo': nan, 'last_hi': 1.418174806227905, 'moves_lo': 0, 'moves_hi': 61, 'fixed': False}, 'kick_force': {'nominal': 0.0, 'lim_lo': 0.0, 'lim_hi': 100.0, 'delta': 20.0, 'lo': 0.0, 'hi': 100.0, 'buf_lo': [], 'buf_hi': [[0.0, 0.0329816220737281], [0.0, 0.0085169273946928], [0.0, 0.010580413919955815], [0.0, 0.011916518757747178], [0.0, 0.004660142698767606], [0.0, 0.0085169273946928], [0.0, 0.00010730001144208772], [0.0, 0.0085169273946928], [0.0, 0.0085169273946928], [0.0, 0.009845519528972349], [0.0, 0.004660142698767606], [0.0, 0.010580413919955815], [0.0, 0.007507458024118313], [0.0, 0.011916518757747178], [0.0, 0.010580413919955815], [0.0, 0.010580413919955815], [0.0, 0.00010622701132766684], [0.0, 0.007507458024118313], [0.0, 0.0085169273946928], [0.0, 0.0085169273946928], [0.0, 0.009845519528972349], [0.0, 0.004660142698767606], [0.0, 0.0085169273946928], [0.0, 0.004660142698767606], [0.0, 0.00010516474121439017], [0.0, 0.009845519528972349], [0.0, 0.009845519528972349], [0.0, 0.0085169273946928], [0.0, 0.007507458024118313], [0.0, 0.009845519528972349], [0.0, 0.004660142698767606], [0.0, 0.006565542997732629], [0.0, 0.010580413919955815], [0.0, 0.010580413919955815], [0.0, 0.011916518757747178], [0.0, 0.00010411309380224627], [0.0, 0.00010411309380224627], [0.0, 0.004660142698767606], [0.0, 0.00010411309380224627], [0.0, 0.00010411309380224627], [0.0, 0.010580413919955815]], 'last_lo': nan, 'last_hi': 1.3825287073145622, 'moves_lo': 0, 'moves_hi': 57, 'fixed': False}, 'pull_force': {'nominal': 0.0, 'lim_lo': 0.0, 'lim_hi': 60.0, 'delta': 12.0, 'lo': 0.0, 'hi': 12.0, 'buf_lo': [], 'buf_hi': [[0.0, 0.016232172794511397], [0.0, 0.011582062570904321], [0.0, 0.009323225607566123], [0.0, 0.007659889833247249], [0.0, 0.004949804519758105], [0.0, 0.009229993351490462], [0.0, 0.004949804519758105], [0.0, 0.011582062570904321], [0.0, 0.010563121514059578], [0.0, 0.009229993351490462], [0.0, 0.009229993351490462], [0.0, 0.011582062570904321], [0.0, 0.0071152324552818036], [0.0, 0.012405338595719524], [0.0, 0.0071152324552818036], [0.0, 0.004949804519758105], [0.0, 0.011582062570904321], [0.0, 0.009229993351490462], [1.0, 0.011582062570904321], [0.0, 0.012405338595719524], [0.0, 0.011582062570904321], [0.0, 0.010563121514059578], [0.0, 0.012405338595719524], [0.0, 0.007659889833247249], [0.0, 0.004900306474560524], [0.0, 0.011582062570904321], [0.0, 0.011582062570904321], [0.0, 0.007044080130728985], [0.0, 0.011582062570904321], [0.0, 0.010563121514059578], [0.0, 0.004900306474560524], [0.0, 0.009137693417975557], [0.0, 0.010352915395925665], [0.0, 0.007044080130728985], [0.0, 0.011582062570904321], [0.0, 0.009137693417975557], [0.0, 0.009137693417975557], [0.0, 0.00011396948890569328], [0.0, 0.009137693417975557], [0.0, 0.009137693417975557], [0.0, 0.007659889833247249], [0.0, 0.010352915395925665], [0.0, 0.0090463164837958], [0.0, 0.0090463164837958], [0.0, 0.00011396948890569328], [0.0, 0.0090463164837958], [0.0, 0.0090463164837958], [0.0, 0.016232172794511397], [0.0, 0.016232172794511397], [0.0, 0.011582062570904321], [0.0, 0.004900306474560524], [0.0, 0.0090463164837958], [0.0, 0.012405338595719524], [0.0, 0.011582062570904321], [0.0, 0.006973639329421696], [0.0, 0.00011396948890569328], [0.0, 0.03365128421308124], [0.0, 0.0090463164837958], [0.0, 0.0090463164837958], [0.0, 0.012405338595719524], [0.0, 0.006973639329421696], [0.0, 0.0090463164837958], [0.0, 0.004900306474560524], [0.0, 0.00011396948890569328], [0.0, 0.010249386241964396], [0.0, 0.00011396948890569328], [0.0, 0.03365128421308124], [0.0, 0.006973639329421696], [0.0, 0.006973639329421696], [0.0, 0.012405338595719524], [0.0, 0.004851303409814919], [0.0, 0.016069851066013375], [1.0, 0.00011396948890569328], [0.0, 0.006973639329421696], [0.0, 0.012405338595719524], [0.0, 0.00011282979401663635], [0.0, 0.0090463164837958], [0.0, 0.004851303409814919], [0.0, 0.006973639329421696], [0.0, 0.011466241945195276], [0.0, 0.0090463164837958], [0.0, 0.004851303409814919], [0.0, 0.011351579525743324], [0.0, 0.004851303409814919], [0.0, 0.01228128520976233], [0.0, 0.01228128520976233], [0.0, 0.01228128520976233], [0.0, 0.00011170149607646998], [0.0, 0.00011170149607646998], [0.0, 0.011351579525743324], [0.0, 0.00011058448111570528], [0.0, 0.0090463164837958], [0.0, 0.010146892379542779], [0.0, 0.006973639329421696], [0.0, 0.016069851066013375], [0.0, 0.00011058448111570528], [0.0, 0.007659889833247249], [0.0, 0.006973639329421696], [0.0, 0.008866294785768265], [0.0, 0.010146892379542779], [0.0, 0.006903902936127479], [0.0, 0.008777631837910582], [0.0, 0.011125683093181031], [0.0, 0.00011058448111570528], [0.0, 0.00480279037571677], [0.0, 0.008777631837910582], [0.0, 0.008777631837910582], [0.0, 0.00011058448111570528], [0.0, 0.00011058448111570528], [0.0, 0.008777631837910582], [0.0, 0.011125683093181031], [0.0, 0.01228128520976233], [0.0, 0.008777631837910582], [0.0, 0.01228128520976233], [0.0, 0.006903902936127479], [0.0, 0.008777631837910582], [0.0, 0.008777631837910582], [0.0, 0.011125683093181031], [0.0, 0.008777631837910582], [0.0, 0.00011058448111570528], [0.0, 0.011125683093181031], [0.0, 0.006766515267698542], [0.0, 0.006766515267698542], [0.0, 0.008777631837910582], [0.0, 0.009944969221186067], [0.0, 0.00010947863630454823], [0.0, 0.011125683093181031], [0.0, 0.009944969221186067], [0.0, 0.011125683093181031], [0.0, 0.006766515267698542], [0.0, 0.007583290934180136], [0.0, 0.008777631837910582], [0.0, 0.011125683093181031], [0.0, 0.00010947863630454823], [0.0, 0.01228128520976233], [0.0, 0.011125683093181031], [0.0, 0.00010947863630454823], [0.0, 0.0047547624719596025], [0.0, 0.00010947863630454823], [0.0, 0.00010947863630454823], [0.0, 0.009944969221186067], [0.0, 0.008777631837910582], [0.0, 0.0066988501150215575], [0.0, 0.0047547624719596025], [0.0, 0.0047547624719596025], [0.0, 0.007583290934180136], [0.0, 0.006631861613871342], [0.0, 0.011014426262249221], [0.0, 0.012036887634088058], [0.0, 0.03331477056717759], [0.0, 0.008777631837910582], [0.0, 0.00010947863630454823], [0.0, 0.004707214847240006], [0.0, 0.006631861613871342], [0.0, 0.011014426262249221], [0.0, 0.011014426262249221], [0.0, 0.012036887634088058], [0.0, 0.007583290934180136], [0.0, 0.010904281999626729], [0.0, 0.004707214847240006], [0.0, 0.006631861613871342], [0.0, 0.010904281999626729], [0.0, 0.004707214847240006], [0.0, 0.009845519528972349], [0.0, 0.010795239179630461], [0.0, 0.00010838384994150275], [0.0, 0.006631861613871342], [0.0, 0.010687286787834156], [0.0, 0.004660142698767606], [0.0, 0.006631861613871342], [0.0, 0.004660142698767606], [0.0, 0.00010838384994150275], [0.0, 0.00010838384994150275], [0.0, 0.011916518757747178], [0.0, 0.010580413919955815], [0.0, 0.004660142698767606], [0.0, 0.0085169273946928], [0.0, 0.006631861613871342], [0.0, 0.010580413919955815], [0.0, 0.00010730001144208772], [0.0, 0.0085169273946928], [1.0, 0.007583290934180136], [0.0, 0.00010730001144208772], [0.0, 0.010580413919955815], [0.0, 0.006631861613871342], [0.0, 0.004660142698767606], [0.0, 0.00010730001144208772], [0.0, 0.0085169273946928], [0.0, 0.004660142698767606], [0.0, 0.007507458024118313], [0.0, 0.009845519528972349], [0.0, 0.009845519528972349], [0.0, 0.0085169273946928], [1.0, 0.0085169273946928], [0.0, 0.007507458024118313], [0.0, 0.011916518757747178], [0.0, 0.0085169273946928], [0.0, 0.006565542997732629], [0.0, 0.011916518757747178], [0.0, 0.010580413919955815], [0.0, 0.0085169273946928], [0.0, 0.00010411309380224627], [0.0, 0.006565542997732629], [0.0, 0.016069851066013375], [0.0, 0.006565542997732629], [0.0, 0.010580413919955815], [0.0, 0.011916518757747178], [0.0, 0.009845519528972349], [0.0, 0.008431758120745873], [0.0, 0.010580413919955815], [0.0, 0.010580413919955815], [0.0, 0.009845519528972349], [0.0, 0.008431758120745873], [0.0, 0.006565542997732629]], 'last_lo': nan, 'last_hi': 2.402646596547892, 'moves_lo': 0, 'moves_hi': 34, 'fixed': False}}, 'updates': 1397, 'ref': {'0': [1.6069851011275298, 99.99999965937408], '6': [0.6565542997732576, 99.9999999999992], '9': [1.0580413919955731, 99.9999999999992], '4': [1.1797353570169613, 99.9999999999992], '5': [0.46135412717798935, 99.9999999999992], '8': [0.8431758120745805, 99.9999999999992], '7': [0.010411309380224543, 99.9999999999992], '3': [0.9845519528788457, 99.99999999813222], '2': [0.7507457952836188, 99.99999905051584], '1': [3.2651728643081577, 99.99976590020627]}, 'log': [(17086, 'pull_force', 'hi', 'narrow'), (17178, 'kick_force', 'hi', 'widen'), (17303, 'push_vertical', 'hi', 'narrow'), (17396, 'push_offset', 'hi', 'narrow'), (17432, 'pull_force', 'hi', 'narrow'), (17614, 'kick_force', 'hi', 'hold'), (17718, 'push_vertical', 'hi', 'narrow'), (17769, 'push_offset', 'hi', 'narrow'), (17786, 'pull_force', 'hi', 'narrow'), (17987, 'kick_force', 'hi', 'widen'), (18090, 'push_vertical', 'hi', 'widen'), (18162, 'push_offset', 'hi', 'narrow'), (18213, 'pull_force', 'hi', 'widen'), (18342, 'kick_force', 'hi', 'narrow'), (18496, 'push_vertical', 'hi', 'widen'), (18546, 'push_offset', 'hi', 'hold'), (18627, 'pull_force', 'hi', 'narrow'), (18747, 'kick_force', 'hi', 'hold'), (18858, 'push_vertical', 'hi', 'narrow'), (18967, 'push_offset', 'hi', 'narrow'), (18998, 'pull_force', 'hi', 'narrow'), (19124, 'kick_force', 'hi', 'narrow'), (19244, 'push_vertical', 'hi', 'widen'), (19345, 'push_offset', 'hi', 'narrow'), (19390, 'pull_force', 'hi', 'narrow'), (19438, 'kick_force', 'hi', 'narrow'), (19651, 'push_vertical', 'hi', 'widen'), (19705, 'push_offset', 'hi', 'widen'), (19767, 'pull_force', 'hi', 'narrow'), (19802, 'kick_force', 'hi', 'hold'), (20047, 'push_vertical', 'hi', 'widen'), (20148, 'push_offset', 'hi', 'narrow'), (20158, 'pull_force', 'hi', 'narrow'), (20204, 'kick_force', 'hi', 'narrow'), (20423, 'push_vertical', 'hi', 'narrow'), (20511, 'push_offset', 'hi', 'narrow'), (20551, 'pull_force', 'hi', 'widen'), (20575, 'kick_force', 'hi', 'narrow'), (20847, 'push_vertical', 'hi', 'hold'), (20849, 'push_offset', 'hi', 'widen'), (20957, 'pull_force', 'hi', 'narrow'), (20982, 'kick_force', 'hi', 'narrow'), (21252, 'push_offset', 'hi', 'narrow'), (21273, 'push_vertical', 'hi', 'narrow'), (21330, 'pull_force', 'hi', 'narrow'), (21357, 'kick_force', 'hi', 'narrow'), (21603, 'push_offset', 'hi', 'narrow'), (21613, 'push_vertical', 'hi', 'narrow'), (21704, 'pull_force', 'hi', 'narrow'), (21745, 'kick_force', 'hi', 'narrow'), (21976, 'push_offset', 'hi', 'hold'), (22024, 'push_vertical', 'hi', 'narrow'), (22094, 'pull_force', 'hi', 'narrow'), (22118, 'kick_force', 'hi', 'narrow'), (22376, 'push_offset', 'hi', 'narrow'), (22386, 'push_vertical', 'hi', 'narrow'), (22492, 'kick_force', 'hi', 'narrow'), (22494, 'pull_force', 'hi', 'narrow'), (22736, 'push_offset', 'hi', 'narrow'), (22747, 'push_vertical', 'hi', 'narrow'), (22834, 'kick_force', 'hi', 'narrow'), (22847, 'pull_force', 'hi', 'narrow'), (23115, 'push_offset', 'hi', 'narrow'), (23115, 'push_vertical', 'hi', 'narrow'), (23189, 'kick_force', 'hi', 'narrow'), (23246, 'pull_force', 'hi', 'narrow'), (23510, 'push_offset', 'hi', 'hold'), (23543, 'push_vertical', 'hi', 'narrow'), (23548, 'kick_force', 'hi', 'narrow'), (23622, 'pull_force', 'hi', 'narrow'), (23855, 'push_offset', 'hi', 'narrow'), (23926, 'kick_force', 'hi', 'narrow'), (23934, 'push_vertical', 'hi', 'narrow'), (23966, 'pull_force', 'hi', 'narrow'), (24218, 'push_offset', 'hi', 'narrow'), (24294, 'push_vertical', 'hi', 'narrow'), (24312, 'kick_force', 'hi', 'narrow'), (24340, 'pull_force', 'hi', 'narrow'), (24620, 'push_offset', 'hi', 'narrow'), (24647, 'push_vertical', 'hi', 'narrow'), (24677, 'kick_force', 'hi', 'narrow'), (24737, 'pull_force', 'hi', 'narrow'), (25003, 'push_offset', 'hi', 'narrow'), (25016, 'push_vertical', 'hi', 'narrow'), (25018, 'kick_force', 'hi', 'narrow'), (25112, 'pull_force', 'hi', 'narrow'), (25382, 'push_offset', 'hi', 'hold'), (25386, 'kick_force', 'hi', 'narrow'), (25389, 'push_vertical', 'hi', 'narrow'), (25496, 'pull_force', 'hi', 'narrow'), (25760, 'push_offset', 'hi', 'narrow'), (25766, 'kick_force', 'hi', 'narrow'), (25818, 'push_vertical', 'hi', 'narrow'), (25859, 'pull_force', 'hi', 'narrow'), (26171, 'kick_force', 'hi', 'narrow'), (26183, 'push_offset', 'hi', 'narrow'), (26186, 'push_vertical', 'hi', 'narrow'), (26252, 'pull_force', 'hi', 'narrow'), (26548, 'push_offset', 'hi', 'narrow'), (26557, 'kick_force', 'hi', 'narrow'), (26594, 'push_vertical', 'hi', 'narrow'), (26631, 'pull_force', 'hi', 'narrow'), (26931, 'kick_force', 'hi', 'narrow'), (26944, 'push_offset', 'hi', 'widen'), (26982, 'push_vertical', 'hi', 'narrow'), (27016, 'pull_force', 'hi', 'narrow'), (27307, 'kick_force', 'hi', 'narrow'), (27351, 'push_offset', 'hi', 'narrow'), (27388, 'push_vertical', 'hi', 'narrow'), (27399, 'pull_force', 'hi', 'narrow'), (27714, 'kick_force', 'hi', 'narrow'), (27716, 'push_offset', 'hi', 'narrow'), (27759, 'pull_force', 'hi', 'narrow'), (27787, 'push_vertical', 'hi', 'narrow'), (28049, 'kick_force', 'hi', 'widen'), (28096, 'push_offset', 'hi', 'widen'), (28096, 'pull_force', 'hi', 'widen'), (28175, 'push_vertical', 'hi', 'widen'), (28430, 'kick_force', 'hi', 'narrow'), (28467, 'pull_force', 'hi', 'narrow'), (28503, 'push_offset', 'hi', 'widen'), (28567, 'push_vertical', 'hi', 'narrow'), (28765, 'kick_force', 'hi', 'narrow'), (28829, 'pull_force', 'hi', 'narrow'), (28900, 'push_offset', 'hi', 'narrow'), (28967, 'push_vertical', 'hi', 'widen'), (29122, 'kick_force', 'hi', 'narrow'), (29206, 'pull_force', 'hi', 'narrow'), (29288, 'push_offset', 'hi', 'narrow'), (29389, 'push_vertical', 'hi', 'narrow'), (29490, 'kick_force', 'hi', 'narrow'), (29560, 'pull_force', 'hi', 'narrow'), (29633, 'push_offset', 'hi', 'widen'), (29765, 'push_vertical', 'hi', 'narrow'), (29869, 'kick_force', 'hi', 'widen'), (29959, 'pull_force', 'hi', 'narrow'), (29967, 'push_offset', 'hi', 'narrow'), (30176, 'push_vertical', 'hi', 'widen'), (30275, 'kick_force', 'hi', 'widen'), (30352, 'push_offset', 'hi', 'narrow'), (30357, 'pull_force', 'hi', 'narrow'), (30569, 'push_vertical', 'hi', 'narrow'), (30685, 'kick_force', 'hi', 'widen'), (30706, 'push_offset', 'hi', 'widen'), (30749, 'pull_force', 'hi', 'widen'), (30928, 'push_vertical', 'hi', 'widen'), (31063, 'kick_force', 'hi', 'widen'), (31091, 'push_offset', 'hi', 'narrow'), (31147, 'pull_force', 'hi', 'widen'), (31286, 'push_vertical', 'hi', 'widen'), (31414, 'kick_force', 'hi', 'widen'), (31481, 'push_offset', 'hi', 'widen'), (31547, 'pull_force', 'hi', 'hold'), (31689, 'push_vertical', 'hi', 'widen'), (31736, 'kick_force', 'hi', 'narrow'), (31859, 'push_offset', 'hi', 'narrow'), (31934, 'pull_force', 'hi', 'narrow'), (32070, 'push_vertical', 'hi', 'widen'), (32072, 'kick_force', 'hi', 'widen'), (32223, 'push_offset', 'hi', 'widen'), (32344, 'pull_force', 'hi', 'narrow'), (32461, 'push_vertical', 'hi', 'hold'), (32505, 'kick_force', 'hi', 'narrow'), (32590, 'push_offset', 'hi', 'widen'), (32698, 'pull_force', 'hi', 'narrow'), (32842, 'push_vertical', 'hi', 'narrow'), (32846, 'kick_force', 'hi', 'narrow'), (32966, 'push_offset', 'hi', 'widen'), (33087, 'pull_force', 'hi', 'widen'), (33224, 'push_vertical', 'hi', 'hold'), (33269, 'kick_force', 'hi', 'hold'), (33308, 'push_offset', 'hi', 'hold'), (33475, 'pull_force', 'hi', 'narrow'), (33605, 'push_vertical', 'hi', 'widen'), (33683, 'kick_force', 'hi', 'hold'), (33721, 'push_offset', 'hi', 'hold'), (33857, 'pull_force', 'hi', 'widen'), (33964, 'push_vertical', 'hi', 'narrow'), (34064, 'kick_force', 'hi', 'widen'), (34099, 'push_offset', 'hi', 'widen'), (34212, 'pull_force', 'hi', 'narrow'), (34337, 'push_vertical', 'hi', 'narrow'), (34429, 'push_offset', 'hi', 'widen'), (34471, 'kick_force', 'hi', 'widen'), (34580, 'pull_force', 'hi', 'narrow'), (34750, 'push_vertical', 'hi', 'widen'), (34786, 'push_offset', 'hi', 'narrow'), (34819, 'kick_force', 'hi', 'narrow'), (34952, 'pull_force', 'hi', 'widen'), (35144, 'push_vertical', 'hi', 'narrow'), (35159, 'push_offset', 'hi', 'widen'), (35181, 'kick_force', 'hi', 'widen'), (35330, 'pull_force', 'hi', 'narrow'), (35535, 'push_offset', 'hi', 'widen'), (35576, 'push_vertical', 'hi', 'widen'), (35587, 'kick_force', 'hi', 'widen'), (35721, 'pull_force', 'hi', 'widen'), (35879, 'push_offset', 'hi', 'widen'), (35960, 'kick_force', 'hi', 'widen'), (35972, 'push_vertical', 'hi', 'widen')]}}
+[WARN] warm start: terrain state not carried (grid (10, 6) vs (10, 6), envs 4096 vs 1024)
+~/interiit/xterra_high_speed_challenge/logs/pipeline/S4T/selected/model_1500.pt: 7 first same-side wheel-wheel contacts, 2 followed by a fall within 1 s
+  cmd vx -1.5..2.0: robot-steps 722597, wheel-centre distance <0.20 m 0.0017%, <0.25 m 0.0058%, <0.30 m 0.0165%
+  cmd vx 2.0..3.44: robot-steps 159820, wheel-centre distance <0.20 m 0.0000%, <0.25 m 0.0056%, <0.30 m 0.0770%
+  cmd vx 3.4399999999999995..4.0: robot-steps 61090, wheel-centre distance <0.20 m 0.0131%, <0.25 m 0.0507%, <0.30 m 0.3012%
+  cmd vx 4.0..6.5: robot-steps 464718, wheel-centre distance <0.20 m 0.0084%, <0.25 m 0.0499%, <0.30 m 0.4138%
