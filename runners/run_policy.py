@@ -4,8 +4,8 @@ The observation builder follows deploy.yaml exactly (the organisers' contract, a
 scripts/sim2sim_mujoco_dhav1w.py): each 60-d frame is the concatenation, in deploy.yaml order, of
 ``velocity_commands`` (3), ``base_ang_vel`` (3, x 0.25), ``projected_gravity`` (3), ``joint_pos_rel`` (16, relative
 to default, wheels zeroed), ``joint_vel_rel`` (16, x 0.05), ``last_action`` (16, the previous raw action) and
-``pose_commands`` (3, the nominal pose = 0); the 6 frames are stacked TERM-major, oldest first, the first frame
-backfilled. Actions: leg target = default_pos + scale x action (position), wheel target = scale x action (velocity,
+``pose_commands`` (3, the nominal pose = 0); stacked TERM-major, oldest first (1 frame = 60-d in the nohist ablation,
+first frame backfilled when ``history_size > 1``). Actions: leg target = default_pos + scale x action (position), wheel target = scale x action (velocity,
 clipped to deploy.yaml's wheel clip).
 
     from runners.run_policy import PolicyRunner
@@ -47,6 +47,7 @@ class PolicyRunner:
         self.lo = np.asarray([lo[j] for j in order], dtype=np.float32)
         self.hi = np.asarray([hi[j] for j in order], dtype=np.float32)
         self.raw_clip = float(self.dep.get("raw_action_clip", 100.0))
+        self.history = int(self.dep.get("history_size", HISTORY) or HISTORY)
         self.last_action = np.zeros(ACTION_DIM, dtype=np.float32)
         self.hist: dict[str, deque] = {}
 
@@ -72,7 +73,7 @@ class PolicyRunner:
         """One 50 Hz step -> 16 joint targets (legs: positions, wheels: velocities), in action_joint_order."""
         frame = self._frame_terms(cmd, gyro, gravity, q, dq)
         for name, v in frame.items():
-            h = self.hist.setdefault(name, deque([v] * HISTORY, maxlen=HISTORY))   # backfill on the first step
+            h = self.hist.setdefault(name, deque([v] * self.history, maxlen=self.history))   # backfill on the first step
             h.append(v)
         obs = np.concatenate([np.concatenate(list(self.hist[n])) for n, _ in self.terms])[None].astype(np.float32)
         with torch.inference_mode():

@@ -5,9 +5,15 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 ## What this is
 
 Team 8914's entry to the xTerra high-speed challenge (Inter IIT Tech Meet 15): one blind (proprioception-only) PPO
-policy for the DHAV-Hy / Dhav1w wheel-legged quadruped, 50 Hz, 360-d input (6 × 60 history), 16-d output (12 leg
+policy for the DHAV-Hy / Dhav1w wheel-legged quadruped, 50 Hz, 60-d input (1 × 60 single-frame in this `nohist` ablation;
+critic unchanged), 16-d output (12 leg
 position targets + 4 wheel velocity targets). Built on mjlab 1.5.3 + rsl_rl. The whole policy is produced by one
 scripted pipeline (`train/run_pipeline.py`) from iteration 0 to `final.pt`, run once on branch `scratch_run`.
+
+**Ablation (`nohist`):** This copy is the `nohist` ablation of `curriculum_till_speed` (`XT_ACTOR_HISTORY_LEN=1` default
+in `env_cfgs.py`). From-0 `train/run_pipeline.py run` (`S0.warm: null`) produces 60-d checkpoints and `deploy.yaml` with
+`history_size: 1`, `history_length: 0`. The pre-existing `final.pt` / `deploy.yaml` at repo root and in `submission/`
+are from the 6-frame (360-d) reference run.
 
 **State (2026-12-01), branch `curriculum_till_speed`:** the curriculum S0 → S1 → S2 → S3 → S4 → S4S → S4T → S4V
 (+ `final`), trained from iteration 0 by one command (`train/launch.sh` → `run_pipeline.py run`). It combines the chain
@@ -143,7 +149,7 @@ dir's `params/env.yaml` matches the previous segment. Change training only at a 
 - PPO / symmetry / KL anchor / warm start with curriculum + terrain carry: `config/dhav1w/rl_cfg.py`,
   `xterra_loco/mjlab/rl/{runner,anchored_ppo}.py`. Std anneal: `XT_STD_ANNEAL="target,iters"` in `AnchoredPPO`
   plus `XT_ENTROPY_COEF=0`; v2 options `XT_ANCHOR_SCALE`, `XT_STD_TIMING`, `XT_ACT_PERTURB` (v1 failed: 82/288 falls).
-- Deployment: `runners/policy.py` (MLP 360→512→256→128→16, ELU, loader), `runners/run_policy.py` (50 Hz loop, obs
+- Deployment: `runners/policy.py` (MLP 60→512→256→128→16, ELU, loader), `runners/run_policy.py` (50 Hz loop, obs
   builder from `deploy.yaml`). `final.pt` = TorchScript of command clamp + lateral-acceleration envelope + actor.
 - Eval tools in `train/eval/` (terrain_broad, terrain_headless, speed_probe, selfcol_probe, ww_probe, track_probe,
   fall_diagnosis, knee_work_probe, tb_sync, …); TensorBoard units `xt-e2e-tbsync` (merges all stages into one run

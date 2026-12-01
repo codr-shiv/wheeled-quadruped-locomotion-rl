@@ -6,7 +6,7 @@ the wheels with the legs held near the calibrated stance, up to the wheel
 rolling limit (3.44 m/s). Speed beyond that is Stage 3.
 
 Built on the organisers' ``dhav1w_phase1_env_cfg`` (scene, 16-d interleaved
-action, 6 x 60 actor observation, 414-d privileged critic, delayed actuators,
+action, 1 x 60 (60-d, nohist ablation) actor observation, 414-d privileged critic, delayed actuators,
 encoder bias), so the deploy contract is untouched. Everything this file
 changes is listed below with its source:
 

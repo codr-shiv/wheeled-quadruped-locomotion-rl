@@ -1,4 +1,10 @@
-# Branch `curriculum_till_speed`: train the whole curriculum from 0
+# Branch `curriculum_till_speed` (`nohist` ablation): train the whole curriculum from 0
+
+> **No-History Ablation (`nohist`):** This repository is configured for the **1-frame (60-d) actor input** ablation
+> (`XT_ACTOR_HISTORY_LEN=1` default in `env_cfgs.py`, critic unchanged). Running `train/run_pipeline.py run` from
+> iteration 0 trains the full chain from scratch (`S0.warm: null`) and produces 60-d checkpoints and `deploy.yaml` with
+> `history_size: 1`, `history_length: 0`. Note that the pre-existing `final.pt` / `deploy.yaml` at the repo root and in
+> `submission/` are retained from the 6-frame (360-d) reference run until replaced by a `nohist` pipeline run.
 
 ```bash
 PY=/path/to/conda/envs/dhav/bin/python                    # mjlab 1.5.3 + rsl_rl (see docs/handover)
@@ -22,7 +28,7 @@ $PY train/run_pipeline.py status                           # progress; log: logs
 # DHAV-Hy high-speed locomotion: team 8914
 
 One blind (proprioception-only) RL policy for xTerra's DHAV-Hy wheeled-legged quadruped, trained end to end from
-iteration 0 by a single scripted pipeline. It runs at 50 Hz: 360-d input (6 x 60 history of joint states and IMU),
+iteration 0 by a single scripted pipeline. It runs at 50 Hz: 60-d input (1 x 60 single-frame joint states and IMU in the `nohist` ablation),
 16-d output (12 leg position targets, 4 wheel velocity targets). The organisers' starter README (submission contract,
 robot notes, leaderboard) is kept at [docs/ORGANISERS_README.md](docs/ORGANISERS_README.md).
 
@@ -38,7 +44,7 @@ robot notes, leaderboard) is kept at [docs/ORGANISERS_README.md](docs/ORGANISERS
 |---|---|
 | `final.pt` | latest policy: TorchScript (command clamp + lateral-acceleration envelope + zero-command wheel lock + actor), stateless, no governor |
 | `deploy.yaml` | the policy's contract (observation layout, action scales, gains, clips, actuator), read beside `final.pt` |
-| `runners/` | `policy.py` = the architecture (MLP 360 -> 512 -> 256 -> 128 -> 16, ELU) and loader; `run_policy.py` = the 50 Hz inference loop and observation builder |
+| `runners/` | `policy.py` = the architecture (MLP 60 -> 512 -> 256 -> 128 -> 16, ELU) and loader; `run_policy.py` = the 50 Hz inference loop and observation builder |
 | `train/` | `run_pipeline.py` (the whole training, iteration 0 -> final.pt), `launch.sh` (systemd unit), `eval/` (gate and evaluation tools) |
 | `configs/` | `pipeline.yaml`: every stage, curriculum, domain randomisation, ADR range, latency, force, reward parameter and seed |
 | `xterra_loco/` | environment, reward, curriculum and DR code (the organisers' package, extended); robot constants in `xterra_loco/mjlab/assets/dhav1w/dhav1w_constants.py` |
@@ -109,7 +115,7 @@ seeds 300-395 and 400-495 against `baselines/best_s2`, with the S4V winner expor
 ## Evaluation
 
 ```bash
-python runners/policy.py final.pt                       # loads, 360 -> 16
+python runners/policy.py final.pt                       # loads, 60 -> 16
 python scripts/export_final.py --check final.pt
 scripts/eval_hs_dhav1w.sh final.pt                      # organisers' starter evaluation
 python scripts/deploy_audit.py --policy final.pt --actuator-model xterra2026 --out analysis/audit/final

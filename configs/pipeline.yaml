@@ -1,4 +1,6 @@
 # End-to-end training pipeline: ONE run from iteration 0 to final.pt (train/run_pipeline.py).
+# Ablation: nohist (1-frame / 60-d actor input, XT_ACTOR_HISTORY_LEN=1 default; privileged critic unchanged).
+# S0 starts from scratch (warm: null); running `train/run_pipeline.py run` from iter 0 produces 60-d checkpoints.
 #
 # Every stage setting lives here; the env (xterra_loco/.../config/dhav1w/e2e_env_cfg.py) and the orchestrator read
 # this file, and the orchestrator records the resolved environment of every stage in logs/pipeline/<stage>/.

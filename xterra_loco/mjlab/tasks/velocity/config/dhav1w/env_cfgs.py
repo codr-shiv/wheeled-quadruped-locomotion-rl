@@ -234,10 +234,10 @@ def dhav1w_rough_env_cfg(play: bool = False) -> ManagerBasedRlEnvCfg:
         concatenate_terms=True,
         enable_corruption=True,
         # The HIM estimator's temporal_steps derives from this
-        # (him_model: history_size = obs_dim // num_one_step_obs), so adopting
-        # an estimator trained at a different window length means changing it
-        # here. Defaults to 6; only a bootstrap run sets the env var.
-        history_length=int(os.environ.get("XT_ACTOR_HISTORY_LEN", 6)),
+        # (him_model: history_size = obs_dim // num_one_step_obs).
+        # Defaults to 1 (no-history ablation: 60-d single-frame actor input);
+        # XT_ACTOR_HISTORY_LEN can still override if needed.
+        history_length=int(os.environ.get("XT_ACTOR_HISTORY_LEN", 1)),
     )
 
     cfg.observations["critic"] = ObservationGroupCfg(

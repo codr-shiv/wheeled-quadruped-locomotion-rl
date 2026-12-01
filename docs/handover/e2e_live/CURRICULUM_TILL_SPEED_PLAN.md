@@ -1,4 +1,11 @@
-# Branch `curriculum_till_speed`: clean, improved curriculum S0 → S4V (2026-12-01)
+# Branch `curriculum_till_speed` (`nohist` ablation): clean, improved curriculum S0 → S4V (2026-12-01)
+
+> **No-History Ablation (`nohist`):** This repository is the `nohist` ablation of `curriculum_till_speed`: the actor receives
+> only **1 frame (60 dims)** instead of 6 frames (360 dims) (`XT_ACTOR_HISTORY_LEN=1` default in `env_cfgs.py`,
+> `runners/policy.py` `OBS_DIM=60`, `scripts/export_deploy.py` `HISTORY=1`, `scripts/sim2sim_mujoco_dhav1w.py` `HISTORY_LEN=1`),
+> while the privileged critic is unchanged. Running `train/run_pipeline.py run` from iteration 0 (`S0.warm: null`) trains
+> 60-d checkpoints from scratch and emits `deploy.yaml` with `history_size: 1`, `history_length: 0`. The pre-existing
+> `final.pt` and `logs/pipeline/` artifacts in the tree are from the 6-frame (360-d) reference run.
 
 **User decisions (~14:05):** T4 and J3 IN; **T1 OUT** (S4S pyramids stay in the chain, so the T1 validation is not
 needed); J1/J2/J4/J5 are already in the tree. Push after S4V is frozen. Fine-tuning: single GPU; its D1-D7 stay open

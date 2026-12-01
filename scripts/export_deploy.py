@@ -4,8 +4,8 @@ The PDF allows commands outside the trained range to be ignored, and the Terrain
 stress test showed every out-of-range command (5-9 m/s, 3 m/s sideways) ending in a
 fall. This wraps the stock export (``scripts/export_final.py``) so the policy itself
 clamps the velocity command it sees to the trained range. The command term is the
-first term of the term-major actor observation (6 frames x 3, oldest first), so the
-contract (360-d in, 16-d out) is unchanged. ``deploy.yaml``'s ``twist_command`` is
+first term of the term-major actor observation (1 frame x 3 in the nohist ablation), so the
+contract (60-d in, 16-d out) is unchanged. ``deploy.yaml``'s ``twist_command`` is
 rewritten to the trained range (the run's file records the curriculum's start).
 
     python scripts/export_deploy.py <run>/model_N.pt --out outputs/exports/<name>
@@ -24,7 +24,7 @@ import yaml
 from xterra_loco.mjlab.assets.dhav1w.dhav1w_constants import WHEEL_ROLL_LIMIT  # noqa: E402
 
 TRAINED = {"lin_vel_x": (-1.5, WHEEL_ROLL_LIMIT), "lin_vel_y": (-1.0, 1.0), "ang_vel_z": (-1.5, 1.5)}
-ONE_STEP, HISTORY = 60, 6
+ONE_STEP, HISTORY = 60, 1
 
 
 def checkpoint_vx_cap(path: Path):
@@ -156,9 +156,10 @@ def main() -> int:
     wrapped = torch.jit.script(ClampedPolicy(pol, lo, hi, a.lat_acc))
     x = torch.randn(4, ONE_STEP * HISTORY)
     assert torch.allclose(wrapped(x.clamp(-0.9, 0.9)), pol(x.clamp(-0.9, 0.9)), atol=1e-6), "clamp changed in-range output"
-    big = x.clone(); big[:, :18] *= 20
+    ncmd = 3 * HISTORY
+    big = x.clone(); big[:, :ncmd] *= 20
     if a.lat_acc <= 0:
-        assert torch.allclose(wrapped(big), pol(torch.cat([big[:, :18].clamp(lo, hi), big[:, 18:]], 1)), atol=1e-6)
+        assert torch.allclose(wrapped(big), pol(torch.cat([big[:, :ncmd].clamp(lo, hi), big[:, ncmd:]], 1)), atol=1e-6)
     else:  # slow frames (|vx| <= lat_acc / 1.5) are untouched by the envelope
         assert torch.allclose(wrapped(x.clamp(-0.9, 0.9)), pol(x.clamp(-0.9, 0.9)), atol=1e-6)
     if a.wheel_lock:

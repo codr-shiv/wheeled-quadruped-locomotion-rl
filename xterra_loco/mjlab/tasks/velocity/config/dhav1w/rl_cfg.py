@@ -1,8 +1,8 @@
 """RL configuration for the xTerra DHAV-1W (wheeled) velocity tasks.
 
-The actor obs group is 6 frames of a 60-dim one-step obs (3 command +
+The actor obs group is 1 frame of a 60-dim one-step obs (3 command +
 3 ang_vel + 3 gravity + 16 joint_pos with zeroed wheels + 16 joint_vel +
-16 actions + 3 pose_commands) = 360 dims, laid out TERM-MAJOR: mjlab flattens
+16 actions + 3 pose_commands) = 60 dims (no-history ablation), laid out TERM-MAJOR: mjlab flattens
 each term's history buffer oldest->newest and concatenates per term. The stock
 ``MLPModel`` actor consumes that vector verbatim.
 

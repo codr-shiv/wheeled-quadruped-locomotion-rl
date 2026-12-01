@@ -166,7 +166,7 @@ ONE_STEP_TERM_DIMS = {
 LAYOUT_TERM_MAJOR = "term_major_oldest_first"
 LAYOUT_STEP_MAJOR = "step_major_newest_first"
 
-HISTORY_LEN = 6           # 1 current + 5 prior, matches history_length=5 in cfg
+HISTORY_LEN = 1           # 1 current + 0 prior (nohist ablation), matches history_length=0 in cfg
 NUM_ONE_STEP_OBS = 3 + 3 + 3 + NUM_JOINTS + NUM_JOINTS + NUM_JOINTS  # 57
 NUM_ONE_STEP_OBS_POSE = NUM_ONE_STEP_OBS + 3  # 60 (with pose_commands)
 NUM_OBS_HISTORY = HISTORY_LEN * NUM_ONE_STEP_OBS  # 342

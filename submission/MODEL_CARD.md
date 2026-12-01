@@ -1,5 +1,10 @@
 # Model card
 
+> **Note (`nohist` ablation repo):** This repository is configured for the **1-frame (60-d) actor input** `nohist` ablation
+> of `curriculum_till_speed` (privileged critic unchanged). A from-0 `train/run_pipeline.py run` produces 60-d checkpoints
+> (`MLP 60 -> 512 -> 256 -> 128 -> 16`, `history_size: 1`, `history_length: 0`). The pre-existing `final.pt` / `deploy.yaml`
+> currently in `submission/` and at the repo root are from the 6-frame (360-d) reference run documented below.
+
 - Policy: stage S4V of the end-to-end pipeline (`train/run_pipeline.py`, `configs/pipeline.yaml`), trained from iteration 0, seed 42.
 - Forward command clamp: 5.5 m/s, picked on fresh Terrain.py seeds: the fastest clamp whose fall rate is no worse than best_s2 raw (meets the bar; `logs/pipeline/final/decision.json`).
 - Architecture: MLP 360 -> 512 -> 256 -> 128 -> 16 (ELU), `runners/policy.py`; 50 Hz; 6 x 60 history, term-major, oldest first.
