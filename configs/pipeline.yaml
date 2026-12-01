@@ -194,7 +194,9 @@ stages:
      exit: gates_flat_2}   # validation passed 2026-12-01 (T30 values; SLOPE_ROOT_CAUSE.md 12-16)
   # S4V: speed (SLOPE_PLAN.md 10): cap from speed.cap, KL anchor 0.3 to S4T's winner (branch G), accepted vs S4T.
   - {name: S4V, task: xTerra-Mjlab-Velocity-Dhav1w-E2E-S4V, iterations: 4000, min: 500, warm: S4T, anchor: true,
-     anchor_beta: 0.3, cap_from: speed.cap, exit: gates_flat_2, accept_vs: S4T}   # values picked 2026-12-01 11:42 by the S4V screens: variant G (pipeline.log [decision])
+     anchor_beta: 0.3, cap_from: speed.cap, exit: gates_flat_2, accept_vs: S4T,
+     accept_override: "user 2026-12-01 ~15:05: accept S4V anyway (rule failed only on same-side wheel contacts 18 vs 7; falls 7/288 vs 16/288)"}
+     # values picked 2026-12-01 11:42 by the S4V screens: variant G (pipeline.log [decision])
 
 # Every pipeline export (gates, selection, final) carries the zero-command wheel lock (user decision 2026-12-01,
 # SLOPE_ROOT_CAUSE.md 16, RULES_AND_DECISIONS.md): newest command |vx|,|vy|,|wz| < cmd_eps AND every wheel slower

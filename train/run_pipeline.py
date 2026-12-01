@@ -535,6 +535,12 @@ def apply_accept(P: dict, st: dict, name: str, ref_name: str) -> None:
             d["ww_events"] = ww_count(P, st, name, Path(st["stages"][stg]["selected"]),
                                       PIPE / name / "accept" / f"ww_{stg}.json")
     ok, why = s4v_accepts(P, ref, new, ref_top, new_top)
+    ov = stage_spec(P, name).get("accept_override")   # a user decision recorded in the config (reproducible)
+    if not ok and ov:
+        st["stages"][name].update({"accepted": True, "accept_rule_failed": why, "accept_override": ov})
+        log(st, f"[{name}] ACCEPTED vs {ref_name} BY USER OVERRIDE ({ov}); the rule failed: {why}")
+        save_state(st)
+        return
     st["stages"][name]["accepted"] = ok
     log(st, f"[{name}] {'ACCEPTED' if ok else 'REJECTED'} vs {ref_name}: {why}")
     save_state(st)
