@@ -194,7 +194,9 @@ stages:
      exit: gates_flat_2}   # validation passed 2026-12-01 (T30 values; SLOPE_ROOT_CAUSE.md 12-16)
   # S4V: speed (SLOPE_PLAN.md 10): cap from speed.cap, KL anchor 0.3 to S4T's winner (branch G), accepted vs S4T.
   - {name: S4V, task: xTerra-Mjlab-Velocity-Dhav1w-E2E-S4V, iterations: 4000, min: 500, warm: S4T, anchor: true,
-     anchor_beta: 0.3, cap_from: speed.cap, exit: gates_flat_2, accept_vs: S4T}   # values picked 2026-12-01 11:42 by the S4V screens: variant G (pipeline.log [decision])
+     anchor_beta: 0.3, cap_from: speed.cap, exit: gates_flat_2, accept_vs: S4T,
+     accept_override: "user 2026-12-01 ~15:05: accept S4V anyway (rule failed only on same-side wheel contacts 18 vs 7; falls 7/288 vs 16/288)"}
+     # values picked 2026-12-01 11:42 by the S4V screens: variant G (pipeline.log [decision])
 
 # Every pipeline export (gates, selection, final) carries the zero-command wheel lock (user decision 2026-12-01,
 # SLOPE_ROOT_CAUSE.md 16, RULES_AND_DECISIONS.md): newest command |vx|,|vy|,|wz| < cmd_eps AND every wheel slower
@@ -203,13 +205,16 @@ export:
   wheel_lock: {enabled: true, cmd_eps: 0.05, w_eps: 8.0, brake_k: 0.0}   # w_eps 2 -> 8 (2026-12-01, SLOPE_ROOT_CAUSE.md 18)
 
 final:
-  # Off until the speed stages exist again (user 2026-11-30): `run` ends after the last stage.
-  enabled: false
+  # On again 2026-12-01 (user: "prepare the submission ... make sure the pipeline so far is reproducible"):
+  # candidates = the accepted S4V winner (S4T if S4V were rejected), clamped at its 6.5 cap and at vx_clamps below.
+  enabled: true
+  candidates: [S4V]
+  fallback: {S4V: S4T}
   # Forward clamps evaluated at `final` below each candidate's trained cap (plus the other candidate's cap), on the
   # fresh seeds; the fastest variant whose fall rate is <= best_s2 raw's ships (run_pipeline.final_pick).
   # A safety net: falls at gamma 1 are mainly caused by the 10 kg corner payload (docs/handover/e2e_live/
   # S1_FALLS_DIAGNOSIS.md, correction 21:15), so a lower clamp ships only if it is measurably safer on fresh seeds.
-  vx_clamps: [3.44, 3.8]
+  vx_clamps: [5.5, 6.0]   # 2026-12-01: S4V trained to 6.5; lower clamps judged on fresh seeds
 
 gates:
   every: 500                    # export + audit + speed probe + Terrain.py screen, on CPU while training runs
@@ -239,7 +244,9 @@ gates:
   # User 2026-11-30 00:25: no retraining in any case. S0-S2 were chosen by the pinned screen and stay as run (recorded
   # here so one command reproduces the run as it happened); the broad screen chooses from S3 on (S3's gates re-run on
   # it at the restart that loads this). The S0-S2 re-score (analysis/broad_rescore/) is reported, not acted on.
-  screen: {S0: pinned, S1: pinned, S2: pinned, default: broad}
+  # Branch curriculum_till_speed (user 2026-12-01: "the correct test script in the entire training"): the broad
+  # screen judges every stage from S0 (see README). The as-run chain (logs/pipeline/, scratch_run) used pinned in S0-S2.
+  screen: {default: broad}
   broad: {payload_kg: 10.0, corner_xy: 0.07, payload_dz: 0.14, mu_lo: 0.25, mu_hi: 1.25}
   # S6 step acceptance also runs train/eval/selfcol_probe.py (GPU, between S6 sub-stages): same-side front-rear
   # wheel self-contacts must not rise beyond Poisson noise vs the S5 winner (user decision 2026-11-29 22:40).

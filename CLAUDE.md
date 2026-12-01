@@ -9,13 +9,14 @@ policy for the DHAV-Hy / Dhav1w wheel-legged quadruped, 50 Hz, 360-d input (6 ×
 position targets + 4 wheel velocity targets). Built on mjlab 1.5.3 + rsl_rl. The whole policy is produced by one
 scripted pipeline (`train/run_pipeline.py`) from iteration 0 to `final.pt`, run once on branch `scratch_run`.
 
-**Branch `curriculum_till_speed` (2026-12-01):** the curriculum S0 → S1 → S2 → S3 → S4 → S4S → S4T → S4V, trained from
-iteration 0 by one command (`train/launch.sh` → `run_pipeline.py run`), then STOP (`final.enabled: false`). Compared
-with the chain as it actually ran (whose results are in `logs/pipeline/` as the reference): every stage also gates its
-last checkpoint (`gates.gate_last`), and S4T / S4V gates run the turning + slope-hold battery (`gates.turn_hold`), used as
-a selection tie-break after falls. Every export carries the zero-command wheel lock (`export.wheel_lock`, the only allowed
-output change). Plan: `docs/handover/e2e_live/CURRICULUM_TILL_SPEED_PLAN.md`; fine-tuning (S4F, single GPU, decisions
-open): `fine_tune/`.
+**State (2026-12-01), branch `curriculum_till_speed`:** the curriculum S0 → S1 → S2 → S3 → S4 → S4S → S4T → S4V
+(+ `final`), trained from iteration 0 by one command (`train/launch.sh` → `run_pipeline.py run`). It combines the chain
+as run on `scratch_run` (S4V accepted by user override, `final.pt` = S4V winner with the zero-command wheel lock) with
+this branch's improvements: every stage gates its last checkpoint (`gates.gate_last`), every stage's gates use the broad
+Terrain.py screen (`gates.screen`), and S4T / S4V gates run the turning + slope-hold battery (`gates.turn_hold`, a
+selection tie-break after falls). The horizontal CG guard projects COM and wheel contact points along gravity from S4S on
+(`cg_contact`). Plans: `docs/handover/e2e_live/CURRICULUM_TILL_SPEED_PLAN.md`, `PLAN_AND_CURRICULUM.md`; fine-tuning
+(S4F, single GPU): `fine_tune/`.
 
 **Before doing anything, read `docs/handover/e2e_live/AGENT_CONTEXT.md`** (the living summary: task list, what is
 running, open decisions, event log; **keep it and its "Last updated" line current after every event**, the user may
@@ -58,7 +59,7 @@ still says "interim / pipeline not yet run": it is stale until the user asks to 
 Python env: `PY=/home/team8914/miniconda3/envs/dhav/bin/python` (conda env `dhav`). Run from the repo root.
 
 ```bash
-OMP_NUM_THREADS=1 $PY -m pytest -q tests/                 # 233 CPU tests (2 skip without the offline runs), all must pass
+OMP_NUM_THREADS=1 $PY -m pytest -q tests/                 # 234 CPU tests (2 skip without the offline runs), all must pass
 $PY -m pytest -q tests/test_pipeline.py -k s6             # single test / subset
 $PY train/run_pipeline.py plan                            # resolved cmd + env per stage, no run
 $PY train/run_pipeline.py status                          # progress (log: logs/pipeline/pipeline.log)

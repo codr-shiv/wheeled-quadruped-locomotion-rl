@@ -26,15 +26,16 @@ iteration 0 by a single scripted pipeline. It runs at 50 Hz: 360-d input (6 x 60
 16-d output (12 leg position targets, 4 wheel velocity targets). The organisers' starter README (submission contract,
 robot notes, leaderboard) is kept at [docs/ORGANISERS_README.md](docs/ORGANISERS_README.md).
 
-> **Status (2026-11-29): repository prepared, pipeline not yet run.** `final.pt` at the root is, until the pipeline
-> finishes, the previous best policy `baselines/best_s2` **without** its governor (clamp + actor), trained on the
-> older braking law. It is replaced by `train/run_pipeline.py final`.
+> **Status (2026-12-01): pipeline run complete.** `final.pt` = the S4V stage winner (model_3000) at its trained 6.5 m/s cap, exported by
+> the pipeline's export (the fresh-seed clamp choice of `train/run_pipeline.py final` is still to be run). What it is and what it
+> cannot do: [submission/MODEL_CARD.md](submission/MODEL_CARD.md); the evaluation in `logs/eval/` (speed, CoT, push recovery,
+> payload, latency) is still that of the previous final.pt (S5@4.19) until `final` is re-run; every decision: `logs/pipeline/pipeline.log`.
 
 ## Repository layout (endterm guidelines, section 2)
 
 | path | contents |
 |---|---|
-| `final.pt` | latest policy: TorchScript (command clamp + lateral-acceleration envelope + actor), stateless, no governor |
+| `final.pt` | latest policy: TorchScript (command clamp + lateral-acceleration envelope + zero-command wheel lock + actor), stateless, no governor |
 | `deploy.yaml` | the policy's contract (observation layout, action scales, gains, clips, actuator), read beside `final.pt` |
 | `runners/` | `policy.py` = the architecture (MLP 360 -> 512 -> 256 -> 128 -> 16, ELU) and loader; `run_policy.py` = the 50 Hz inference loop and observation builder |
 | `train/` | `run_pipeline.py` (the whole training, iteration 0 -> final.pt), `launch.sh` (systemd unit), `eval/` (gate and evaluation tools) |
@@ -54,7 +55,7 @@ conda create -n dhav -c conda-forge python=3.12 && conda activate dhav
 pip install -e .
 pip install -r requirements.txt          # torch from the PyTorch index for your CUDA version
 python -c "import mjlab, torch, mujoco, xterra_loco; print('ok')"
-python -m pytest -q tests/               # ~110 CPU tests, all must pass
+OMP_NUM_THREADS=1 python -m pytest -q tests/   # 234 CPU tests (2 skip without the offline runs), all must pass
 ```
 
 Evaluation with the team's Terrain.py (our own stress test, not an organiser script) needs nothing outside this repository: it is vendored unmodified at
@@ -71,25 +72,30 @@ touch logs/pipeline/STOP                 # clean stop after the current checkpoi
 
 Seed 42, 4096 environments, 24 steps per environment per iteration, PPO (lr 1e-3 adaptive KL 0.01, 5 epochs,
 8 minibatches, gamma 0.99, lambda 0.95, entropy 0.01, clip 0.2), symmetry augmentation, privileged critic for training
-only. About 35,000 iterations in seven stages; every stage warm-starts from the previous stage's selected checkpoint:
+only. Eight stages (32,500 iterations at most); every stage warm-starts from the previous stage's selected checkpoint
+(curriculum and terrain levels carried) and, from S2 on, is KL-anchored to it:
 
 | stage | adds | iterations (cap / min) |
 |---|---|---|
-| S0 foundation | from scratch: official leg curve, obstacle grid with terrain curriculum, payload, pushes, per-wheel friction 0.3-1.6, commands widened up to the 3.44 m/s wheel limit; **no fall penalty** (learn to stand and roll first) | 9000 / 6000 |
-| S1 speed | forward cap 3.44 -> 5.5 m/s (hysteresis), friction 0.15-1.6; **fall penalty -250 per fall from here on**, when the legs start to stroke | 8000 / 5000 |
-| S2 payload | 10 kg corner-payload lane (30 %), KL anchor to S1 | 3000 / 1500 |
+| S0 foundation | from scratch: official leg curve, obstacle grid with terrain curriculum, payload, pushes, per-wheel friction 0.3-1.6, commands widened up to the 3.44 m/s wheel limit; **no fall penalty** | 9000 / 6000 |
+| S1 speed | forward cap 3.44 -> 4.19 m/s, friction 0.15-1.6; **fall penalty -250 per fall from here on** | 6000 / 5000 |
+| S2 payload | 10 kg corner-payload lane (30 %) | 3000 / 1500 |
 | S3 motor / sensor DR | ADR: PD gains, effort, motor noise, link mass, damping, wheel spin / roll friction, sensor noise | 3500 / 1500 |
 | S4 forces anywhere | ADR: pushes at any point of the trunk in any direction, leg / wheel kicks, sustained pulls | 3000 / 1500 |
-| S5 latency | ADR: total sensor-to-actuation latency 20 -> 40 ms (sensor ticks + leg and wheel actuator lag) | 5000 / 2000 |
-| S6 speed polish | wide forward-tracking kernel, cap 5.75 / 6.0, kept only if it passes the gates | 3500 / 1000 |
+| S4S slopes (pyramids) | sloped terrain columns, slope-gated posture relaxation, CG guard on wheel contact points projected along gravity | 2000 / 1000 |
+| S4T slopes (tilted gravity) | 30 % of robots on a sustained incline U(0, 25 deg) in any direction (per-robot gravity), zero-command `stand_hold`, tighter yaw tracking | 2000 / 1000 |
+| S4V speed | forward cap 6.5 m/s, adaptive command scheduling (+1 m/s over the robot's speed), wide tracking kernel; slopes, obstacles and forces still trained; runs until speed at cmd 6.0 and falls plateau | 4000 / 500 |
 
-S0 ends early once forward (3.44) and sideways (1.0) command ranges have held their targets for 1000 iterations, never
-before 6000; from S1 on, vy and yaw are held at +-1 / +-1.5. Every stage (re)start records the exact config, git commit
-and a code snapshot in `logs/pipeline/<stage>/provenance/`, so `train/run_pipeline.py run` reproduces the run.
+The values each stage uses were chosen by short offline screens (`train/branches/`), written into
+`configs/pipeline.yaml` and logged as `[decision]` lines; `train/run_pipeline.py run` then reproduces every stage and
+`final` from that one file. The full chain and every choice: `docs/handover/e2e_live/PLAN_AND_CURRICULUM.md`
+("Chain as run, 2026-12-01"). Every stage (re)start records the exact config, git commit and a code snapshot in
+`logs/pipeline/<stage>/provenance/`.
 
 Gates every 500 iterations (export, deployability audit, speed probe, headless Terrain.py on the official curve) run on
 CPU while the GPU trains; each stage's checkpoint is chosen on 96 Terrain.py seeds; the final choice is made on fresh
-seeds 300-395 and 400-495 against `baselines/best_s2`. Details: [train/README.md](train/README.md).
+seeds 300-395 and 400-495 against `baselines/best_s2`, with the S4V winner exported at its 6.5 cap and at 5.5 / 6.0
+(the fastest clamp that falls no more often than best_s2 ships). Details: [train/README.md](train/README.md).
 
 ## Robot and motor model (all values in `dhav1w_constants.py`)
 
@@ -107,7 +113,9 @@ python scripts/export_final.py --check final.pt
 scripts/eval_hs_dhav1w.sh final.pt                      # organisers' starter evaluation
 python scripts/deploy_audit.py --policy final.pt --actuator-model xterra2026 --out analysis/audit/final
 XT_ACT_LAW=xterra2026 python train/eval/terrain_headless.py --models $PWD/final.pt --scen cruise55 stopgo steer4 \
-    --seeds 96 --seed0 300 --workers 12 --out analysis/terrain_final.json
+    --seeds 96 --seed0 300 --workers 8 --out analysis/terrain_final.json
+python scripts/deploy_audit.py --policy final.pt --slope-yaw --out analysis/audit/slope_yaw   # yaw + hold on 0-25 deg
+python train/eval/terrain_ramps.py --model final.pt --gamma 1.0  # Terrain.py + a 10-25 deg ramp course (viewer)
 ```
 
 `--actuator-model xterra2026` = the training law (flipped braking); `xterra2026_dcbrake` = the law best_s2 was

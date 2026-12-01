@@ -99,7 +99,7 @@ class TestPipelineScreen(unittest.TestCase):
         sys.path.insert(0, str(REPO / "train"))
         import run_pipeline as rp
         P = legacy(rp.load_cfg())
-        self.assertEqual(P["gates"]["screen"], {"S0": "pinned", "S1": "pinned", "S2": "pinned", "default": "broad"})
+        self.assertEqual(P["gates"]["screen"], {"default": "broad"})   # curriculum_till_speed: broad in every stage
         P1 = {**P, "gates": {**P["gates"], "screen": "pinned"}}
         tool, extra = rp.screen_tool(P1)
         self.assertEqual((tool.name, extra), ("terrain_headless.py", []))

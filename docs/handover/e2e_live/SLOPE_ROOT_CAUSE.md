@@ -331,3 +331,15 @@ Slope yaw set vs the first S4T m1000 (ratio measured / commanded):
 S4V baseline on m1500 (cap 6.5): flat speed at cmd 5.0 / 5.5 / 6.0 / 6.5: 5.04 / 4.73 / 2.85 / 1.38 m/s (0 kg),
 4.88 / 3.80 / 1.79 / 1.02 (10 kg): it collapses above its 4.19 training cap; ww_probe 8 same-side wheel contacts;
 broad 2/72.
+
+## 20. S4V result (2026-12-01 15:00): selected m3000, REJECTED vs S4T on same-side wheel contacts
+Selection (speed rule): m3000 7/288 falls, 4.70 m/s at cmd 6.0 (mean 0 / 10 kg); m2000 7/288, 4.68; m1000 22/288, 4.66.
+Acceptance (`s4v_accepts`): falls 7/288 vs S4T 16/288 (better), slopes 0 / 0, gap 5 cm, top speed above S4T -- but
+ww_probe same-side wheel contacts 18 vs 7 (limit 7 + 2 sqrt(8) + 2 = 14.7) -> REJECTED. Fair comparison: same commanded
+exposure (~450k robot-steps at cmd 4-6.5 each), contacts at the same command (~4.44, ACS) and body speed (3-4.4 m/s);
+falls within 1 s of a contact: 2 / 18 (S4V) vs 2 / 7 (S4T). The faster, more leg-driven stride brings the same-side
+wheels together more often. Per the rule S4T m1500 stays the pipeline result; overriding is the user's decision.
+**User decision ~15:05: "Accept S4V anyway".** Recorded as `accept_override` on the S4V stage in configs/pipeline.yaml
+(apply_accept logs "ACCEPTED ... BY USER OVERRIDE" and keeps the failed rule in state as `accept_rule_failed`), so a
+fresh run reproduces the decision. S4V m3000 is the accepted result of the chain. Known cost: same-side wheel contacts
+18 vs 7 in ww_probe (organisers' no-self-collision gate); candidate fix in fine-tuning (4 cm same-side floor on).

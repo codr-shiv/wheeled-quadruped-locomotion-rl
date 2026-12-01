@@ -66,3 +66,14 @@ S0 (9000 cap) → S1 (6000) → S2 (3000) → S3 (3500) → S4 (3000) → S4S (2
 2. **Optional, recommended:** the 400-iteration S4T-from-S4 check (T1's risk). It needs the GPU after S4V, about 1 h.
 3. **After S4V is frozen:** copy in S4V's final logs and selected checkpoint, commit, and **push
    `curriculum_till_speed`**.
+
+## 8. Combined with scratch_run (2026-12-01 ~16:20, user: "combine what we did in curriculum till speed and scratch_run")
+- Merged `scratch_run` (fd0c9c4) into this branch. It brings in the S4V acceptance override, the config-driven `final`
+  (candidates [S4V], fallback S4T), `final.pt` / `submission/` = S4V m3000 at 6.5 with the wheel lock, and the ramp viewer.
+- Kept from this branch: T4 `gate_last` in every stage, J3 `turn_hold` gates + `selection_key`, `fine_tune/`
+  (the single-GPU version).
+- **New: the broad Terrain.py screen judges every stage** (`gates.screen: {default: broad}`; the as-run chain used
+  pinned in S0-S2). User: "the correct test script in the entire training".
+- Unchanged in both: the horizontal CG guard projects COM and wheel contact points along gravity from S4S on
+  (`cg_contact`).
+- Tests: 232 pass, 2 skip.

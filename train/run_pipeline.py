@@ -569,6 +569,12 @@ def apply_accept(P: dict, st: dict, name: str, ref_name: str) -> None:
             d["ww_events"] = ww_count(P, st, name, Path(st["stages"][stg]["selected"]),
                                       PIPE / name / "accept" / f"ww_{stg}.json")
     ok, why = s4v_accepts(P, ref, new, ref_top, new_top)
+    ov = stage_spec(P, name).get("accept_override")   # a user decision recorded in the config (reproducible)
+    if not ok and ov:
+        st["stages"][name].update({"accepted": True, "accept_rule_failed": why, "accept_override": ov})
+        log(st, f"[{name}] ACCEPTED vs {ref_name} BY USER OVERRIDE ({ov}); the rule failed: {why}")
+        save_state(st)
+        return
     st["stages"][name]["accepted"] = ok
     log(st, f"[{name}] {'ACCEPTED' if ok else 'REJECTED'} vs {ref_name}: {why}")
     save_state(st)
@@ -1575,9 +1581,18 @@ def final(P: dict, st: dict) -> None:
     and at lower forward clamps (`final_variants`), with best_s2 (raw and governed) as the bar: the fastest variant
     that falls no more often than best_s2 raw ships (`final_pick`). Exports to ./final.pt, ./deploy.yaml and
     submission/."""
-    cands = {"S5": Path(st["stages"]["S5"]["selected"])}
-    if st["stages"].get("S6", {}).get("accepted_tag"):
-        cands["S6"] = Path(st["stages"]["S6"]["selected"])
+    F = P.get("final") or {}
+    if F.get("candidates"):   # chain from 2026-12-01: config-listed stages; a rejected stage falls back to its ref
+        cands = {}
+        for name in F["candidates"]:
+            s_ = st["stages"][name]
+            if s_.get("accepted") is False and F.get("fallback", {}).get(name):
+                name = F["fallback"][name]; s_ = st["stages"][name]
+            cands[name] = Path(s_["selected"])
+    else:   # the S5 / S6 chain of 2026-11-30
+        cands = {"S5": Path(st["stages"]["S5"]["selected"])}
+        if st["stages"].get("S6", {}).get("accepted_tag"):
+            cands["S6"] = Path(st["stages"]["S6"]["selected"])
     caps = {k: (lambda c: None if c is None else float(c))(st["stages"][k].get("cap")) for k in cands}
     variants = final_variants(P, caps)
     out = PIPE / "final"
@@ -1608,7 +1623,7 @@ def final(P: dict, st: dict) -> None:
         shutil.copy2(src / f, EXPORT_ROOT / f)
         shutil.copy2(src / f, sub / f)
     shutil.copy2(cands[pick], sub / "final_weights.pt")
-    tag = "S5" if pick == "S5" else st["stages"]["S6"]["accepted_tag"]
+    tag = pick if F.get("candidates") else ("S5" if pick == "S5" else st["stages"]["S6"]["accepted_tag"])
     for d in st["stages"][tag].get("run_dirs", [])[:1]:
         if (Path(d) / "params" / "agent.yaml").exists():
             shutil.copy2(Path(d) / "params" / "agent.yaml", sub / "agent.yaml")
@@ -1688,12 +1703,15 @@ def write_reports(P: dict, st: dict, pol: Path, fresh: dict, lat: dict) -> None:
     sub = EXPORT_ROOT / "submission"
     card = ["# Model card", "", f"- Policy: stage {st['final']['tag']} of the end-to-end pipeline "
             f"(`train/run_pipeline.py`, `configs/pipeline.yaml`), trained from iteration 0, seed {P['seed']}.",
-            f"- Forward command clamp: {st['final'].get('clamp')} m/s, the fastest clamp whose fresh-seed Terrain.py "
-            "fall rate is no worse than best_s2 raw (`logs/pipeline/final/decision.json`).",
+            f"- Forward command clamp: {st['final'].get('clamp')} m/s, picked on fresh Terrain.py seeds: the fastest "
+            f"clamp whose fall rate is no worse than best_s2 raw ({st['final'].get('why', '')}; "
+            "`logs/pipeline/final/decision.json`).",
             "- Architecture: MLP 360 -> 512 -> 256 -> 128 -> 16 (ELU), `runners/policy.py`; 50 Hz; 6 x 60 history, "
             "term-major, oldest first.",
-            "- `final.pt`: TorchScript, command clamp to the trained range + lateral-acceleration envelope + actor. "
-            "Stateless, no governor.",
+            "- `final.pt`: TorchScript, command clamp to the trained range + lateral-acceleration envelope + actor"
+            + (" + zero-command wheel lock (newest command all < cmd_eps and every wheel slower than w_eps -> wheel "
+               "targets 0; `export.wheel_lock`, user decision 2026-12-01)" if (P.get("export") or {}).get("wheel_lock", {}).get("enabled") else "")
+            + ". Stateless, no governor.",
             "- Leg motor model: official XTerra curve, braking = the curve flipped; wheels DC law (dhav1w_constants.py).",
             "- Stages and every per-stage decision: `logs/pipeline/pipeline.log`; evaluation: `logs/eval/EVALUATION.md`.",
             f"- Deployability audit: {npass}/{ntot} checks (training law), {npass_dc}/{ntot_dc} (DC default).",
