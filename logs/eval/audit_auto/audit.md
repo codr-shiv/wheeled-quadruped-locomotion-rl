@@ -1,64 +1,67 @@
 # Deployability audit: `~/interiit/xterra_high_speed_challenge/final.pt`
 
-**Gate: FAIL**, 281/307 checks pass. Top speed: top_speed_0kg 4.29 m/s, top_speed_10kg 4.36 m/s.
+**Gate: FAIL**, 278/307 checks pass. Top speed: top_speed_0kg 5.43 m/s, top_speed_10kg 5.19 m/s.
 
 ## Failed checks
 
 | Scenario | Rule | Value | Threshold |
 |---|---|---|---|
-| stand_10kg | no drift at zero command (speed) | 0.0779 | 0.05 |
-| onset_step_2mps | no wheel lift at command step (accel) | 0.0405 | 0.025 |
-| top_speed_0kg | top speed >= 5 m/s | 4.29 | 5.0 |
-| lat_+0.5mps | smooth targets (rate): violation fraction | 0.735 | 0.025 |
-| lat_+0.5mps | smooth joints (acceleration): violation fraction | 0.05 | 0.025 |
-| lat_+0.5mps | tracks vy | 0.278 | 0.2 |
-| lat_-0.5mps | smooth targets (rate): violation fraction | 0.765 | 0.025 |
-| lat_-0.5mps | smooth joints (acceleration): violation fraction | 0.07 | 0.025 |
-| lat_-0.5mps | tracks vy | 0.25 | 0.2 |
-| lat_+1mps | joint speed <= 75% no-load: violation fraction | 0.065 | 0.025 |
-| lat_+1mps | torque <= 75% available (derating): violation fraction | 0.25 | 0.025 |
-| lat_+1mps | smooth targets (rate): violation fraction | 0.675 | 0.025 |
-| lat_+1mps | smooth joints (acceleration): violation fraction | 0.18 | 0.025 |
-| lat_+1mps | no large contact forces: violation fraction | 0.185 | 0.025 |
-| yaw_+1_mu0.4 | smooth targets (rate): violation fraction | 0.595 | 0.025 |
+| onset_step_2mps | no wheel lift at command step (brake) | 0.0667 | 0.025 |
+| lat_+0.5mps | smooth targets (rate): violation fraction | 0.635 | 0.025 |
+| lat_+0.5mps | smooth joints (acceleration): violation fraction | 0.04 | 0.025 |
+| lat_+0.5mps | tracks vy | 0.222 | 0.2 |
+| lat_+0.5mps | no drift on idle axis vx | 0.073 | 0.05 |
+| lat_-0.5mps | smooth targets (rate): violation fraction | 0.63 | 0.025 |
+| lat_-0.5mps | smooth joints (acceleration): violation fraction | 0.03 | 0.025 |
+| lat_-0.5mps | tracks vy | 0.212 | 0.2 |
+| lat_-0.5mps | no drift on idle axis vx | 0.073 | 0.05 |
+| lat_+1mps | joint speed <= 75% no-load: violation fraction | 0.03 | 0.025 |
+| lat_+1mps | torque <= 75% available (derating): violation fraction | 0.21 | 0.025 |
+| lat_+1mps | smooth targets (rate): violation fraction | 0.65 | 0.025 |
+| lat_+1mps | smooth joints (acceleration): violation fraction | 0.15 | 0.025 |
+| lat_+1mps | no large contact forces: violation fraction | 0.165 | 0.025 |
+| lat_+1mps | no drift on idle axis vx | 0.101 | 0.05 |
+| yaw_+1_mu0.4 | smooth targets (rate): violation fraction | 0.65 | 0.025 |
+| yaw_+1_mu0.4 | no drift on idle axis vx | 0.085 | 0.05 |
 | yaw_+1_mu1 | hips near 0 | 0.205 | 0.2 |
-| yaw_+1_mu1 | smooth targets (rate): violation fraction | 0.685 | 0.025 |
-| yaw_+1_mu1.6 | hips near 0 | 0.28 | 0.2 |
-| yaw_+1_mu1.6 | smooth targets (rate): violation fraction | 0.53 | 0.025 |
-| yaw_-1_mu1.6 | hips near 0 | 0.245 | 0.2 |
-| yaw_-1_mu1.6 | smooth targets (rate): violation fraction | 0.665 | 0.025 |
-| turn_3mps_0.8 | front wheels not behind hips | 0.059 | 0.05 |
-| turn_3mps_0.8 | smooth targets (rate): violation fraction | 0.665 | 0.025 |
-| turn_3mps_0.8 | smooth joints (acceleration): violation fraction | 0.03 | 0.025 |
-| turn_3mps_0.8 | legs quiet when wheels suffice (wheel lift) | 0.475 | 0.025 |
-| turn_3mps_0.8 | tracks wz | 0.239 | 0.2 |
+| yaw_+1_mu1 | smooth targets (rate): violation fraction | 0.66 | 0.025 |
+| yaw_+1_mu1 | no drift on idle axis vx | 0.081 | 0.05 |
+| yaw_+1_mu1.6 | hips near 0 | 0.271 | 0.2 |
+| yaw_+1_mu1.6 | smooth targets (rate): violation fraction | 0.7 | 0.025 |
+| yaw_+1_mu1.6 | no drift on idle axis vx | 0.074 | 0.05 |
+| yaw_-1_mu1.6 | hips near 0 | 0.251 | 0.2 |
+| yaw_-1_mu1.6 | smooth targets (rate): violation fraction | 0.71 | 0.025 |
+| yaw_-1_mu1.6 | no drift on idle axis vx | 0.077 | 0.05 |
+| turn_3mps_0.8 | smooth targets (rate): violation fraction | 0.555 | 0.025 |
+| turn_3mps_0.8 | smooth joints (acceleration): violation fraction | 0.04 | 0.025 |
+| turn_3mps_0.8 | legs quiet when wheels suffice (wheel lift) | 0.665 | 0.025 |
 
 ## Per-scenario summary
 
 | Scenario | Fell | vx | vy | wz | height dev | tilt RMS | hip p95 | min clear | power W | CoT | CG off max | CG margin min |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
-| stand_10kg | no | 0.08 | 0.00 | 0.00 | 0.003 | 0.003 | 0.030 | 0.0416 | 4 | - | 0.024 | 0.198 |
-| stand_push_corner10kg | no | 0.09 | 0.00 | 0.01 | 0.002 | 0.021 | 0.048 | 0.0361 | 6 | - | 0.070 | 0.130 |
-| onset_step_2mps | no | 2.10 | 0.01 | -0.02 | 0.024 | 0.027 | 0.088 | 0.0347 | 199 | 0.29 | 0.032 | 0.182 |
-| fwd_1mps | no | 1.10 | 0.00 | -0.00 | 0.020 | 0.006 | 0.059 | 0.0416 | 79 | 0.22 | 0.024 | 0.198 |
-| fwd_2mps | no | 2.10 | 0.01 | -0.04 | 0.024 | 0.027 | 0.100 | 0.0407 | 199 | 0.29 | 0.041 | 0.198 |
-| fwd_3mps | no | 3.05 | 0.01 | 0.01 | 0.013 | 0.020 | 0.069 | 0.0357 | 349 | 0.35 | 0.055 | 0.171 |
-| fwd_4mps | no | 4.11 | 0.00 | 0.01 | 0.024 | 0.021 | 0.045 | 0.0339 | 471 | 0.35 | 0.024 | 0.161 |
-| fwd_5mps | no | 4.32 | -0.00 | 0.00 | 0.026 | 0.021 | 0.059 | 0.0342 | 507 | 0.36 | 0.024 | 0.166 |
-| top_speed_0kg | no | 4.24 | -0.01 | 0.01 | 0.010 | 0.009 | 0.083 | 0.0333 | 448 | 0.47 | 0.037 | 0.139 |
-| top_speed_10kg | no | 4.32 | -0.00 | 0.00 | 0.025 | 0.022 | 0.059 | 0.0339 | 505 | 0.36 | 0.024 | 0.161 |
-| lat_+0.5mps | no | 0.01 | 0.36 | -0.00 | 0.017 | 0.017 | 0.158 | 0.0357 | 60 | 0.51 | 0.034 | 0.176 |
-| lat_-0.5mps | no | 0.01 | -0.38 | 0.01 | 0.017 | 0.016 | 0.166 | 0.0356 | 61 | 0.50 | 0.037 | 0.174 |
-| lat_+1mps | no | 0.00 | 0.81 | 0.00 | 0.010 | 0.010 | 0.162 | 0.0328 | 130 | 0.50 | 0.037 | 0.169 |
-| yaw_+1_mu0.4 | no | 0.02 | 0.02 | 1.01 | 0.023 | 0.013 | 0.133 | 0.0396 | 59 | - | 0.024 | 0.183 |
-| yaw_+1_mu1 | no | 0.01 | 0.00 | 0.95 | 0.027 | 0.019 | 0.205 | 0.0344 | 72 | - | 0.024 | 0.165 |
-| yaw_+1_mu1.6 | no | -0.01 | -0.00 | 0.91 | 0.029 | 0.022 | 0.280 | 0.0322 | 81 | - | 0.024 | 0.158 |
-| yaw_-1_mu1.6 | no | -0.01 | -0.01 | -0.91 | 0.029 | 0.021 | 0.245 | 0.0296 | 77 | - | 0.024 | 0.163 |
-| turn_3mps_0.8 | no | 3.03 | -0.01 | 0.61 | 0.018 | 0.062 | 0.114 | 0.0296 | 391 | 0.40 | 0.031 | 0.161 |
-| push_moving_1mps | no | 1.10 | 0.00 | -0.00 | 0.021 | 0.044 | 0.072 | 0.0351 | 82 | 0.23 | 0.067 | 0.129 |
-| push_moving_3mps | no | 3.06 | -0.00 | 0.01 | 0.014 | 0.047 | 0.100 | 0.0292 | 351 | 0.35 | 0.062 | 0.120 |
-| push_moving_5mps | no | 4.26 | 0.00 | -0.01 | 0.029 | 0.057 | 0.093 | 0.0335 | 526 | 0.38 | 0.066 | 0.127 |
-| rough10cm_2mps | no | 2.06 | 0.00 | -0.01 | 0.018 | 0.042 | 0.100 | 0.0350 | 253 | 0.38 | 0.050 | 0.170 |
+| stand_10kg | no | 0.00 | -0.00 | -0.00 | 0.004 | 0.006 | 0.007 | 0.0416 | 0 | - | 0.030 | 0.198 |
+| stand_push_corner10kg | no | 0.00 | 0.00 | -0.00 | 0.003 | 0.028 | 0.054 | 0.0337 | 1 | - | 0.081 | 0.129 |
+| onset_step_2mps | no | 2.04 | -0.00 | 0.02 | 0.027 | 0.034 | 0.052 | 0.0346 | 190 | 0.29 | 0.054 | 0.177 |
+| fwd_1mps | no | 1.06 | -0.00 | -0.00 | 0.024 | 0.011 | 0.043 | 0.0416 | 76 | 0.22 | 0.029 | 0.198 |
+| fwd_2mps | no | 2.04 | -0.00 | 0.02 | 0.027 | 0.034 | 0.055 | 0.0400 | 190 | 0.29 | 0.031 | 0.194 |
+| fwd_3mps | no | 3.05 | 0.00 | 0.02 | 0.018 | 0.040 | 0.121 | 0.0343 | 350 | 0.36 | 0.048 | 0.168 |
+| fwd_4mps | no | 4.04 | -0.01 | 0.01 | 0.021 | 0.041 | 0.095 | 0.0307 | 462 | 0.35 | 0.043 | 0.137 |
+| fwd_5mps | no | 4.97 | -0.02 | 0.01 | 0.033 | 0.037 | 0.174 | 0.0325 | 616 | 0.38 | 0.048 | 0.148 |
+| top_speed_0kg | no | 5.36 | -0.03 | 0.00 | 0.003 | 0.038 | 0.228 | 0.0301 | 590 | 0.49 | 0.040 | 0.127 |
+| top_speed_10kg | no | 5.03 | -0.03 | 0.01 | 0.036 | 0.038 | 0.181 | 0.0309 | 621 | 0.38 | 0.043 | 0.136 |
+| lat_+0.5mps | no | 0.07 | 0.39 | 0.01 | 0.015 | 0.016 | 0.132 | 0.0366 | 59 | 0.46 | 0.037 | 0.170 |
+| lat_-0.5mps | no | 0.07 | -0.39 | -0.01 | 0.015 | 0.015 | 0.125 | 0.0362 | 59 | 0.45 | 0.041 | 0.165 |
+| lat_+1mps | no | 0.10 | 0.84 | 0.00 | 0.010 | 0.007 | 0.175 | 0.0346 | 126 | 0.46 | 0.034 | 0.175 |
+| yaw_+1_mu0.4 | no | 0.08 | 0.02 | 1.01 | 0.026 | 0.024 | 0.134 | 0.0398 | 58 | - | 0.029 | 0.192 |
+| yaw_+1_mu1 | no | 0.08 | 0.02 | 0.99 | 0.029 | 0.021 | 0.205 | 0.0305 | 76 | - | 0.029 | 0.164 |
+| yaw_+1_mu1.6 | no | 0.07 | 0.03 | 0.98 | 0.032 | 0.022 | 0.271 | 0.0276 | 85 | - | 0.032 | 0.157 |
+| yaw_-1_mu1.6 | no | 0.08 | -0.02 | -0.98 | 0.031 | 0.020 | 0.251 | 0.0286 | 82 | - | 0.031 | 0.158 |
+| turn_3mps_0.8 | no | 2.77 | -0.01 | 0.72 | 0.031 | 0.094 | 0.161 | 0.0290 | 362 | 0.41 | 0.061 | 0.138 |
+| push_moving_1mps | no | 1.05 | 0.00 | -0.01 | 0.026 | 0.038 | 0.062 | 0.0354 | 78 | 0.23 | 0.072 | 0.132 |
+| push_moving_3mps | no | 3.05 | -0.00 | -0.01 | 0.019 | 0.041 | 0.155 | 0.0268 | 351 | 0.36 | 0.058 | 0.110 |
+| push_moving_5mps | no | 4.84 | 0.04 | -0.01 | 0.039 | 0.050 | 0.188 | 0.0322 | 613 | 0.39 | 0.082 | 0.129 |
+| rough10cm_2mps | no | 2.00 | -0.01 | -0.01 | 0.025 | 0.042 | 0.094 | 0.0375 | 236 | 0.36 | 0.056 | 0.157 |
 
 ## Thresholds and sources
 

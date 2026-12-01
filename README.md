@@ -5,10 +5,11 @@ iteration 0 by a single scripted pipeline. It runs at 50 Hz: 360-d input (6 x 60
 16-d output (12 leg position targets, 4 wheel velocity targets). The organisers' starter README (submission contract,
 robot notes, leaderboard) is kept at [docs/ORGANISERS_README.md](docs/ORGANISERS_README.md).
 
-> **Status (2026-12-01): pipeline run complete.** `final.pt` = the S4V stage winner (model_3000) at its trained 6.5 m/s cap, exported by
-> the pipeline's export (the fresh-seed clamp choice of `train/run_pipeline.py final` is still to be run). What it is and what it
-> cannot do: [submission/MODEL_CARD.md](submission/MODEL_CARD.md); the evaluation in `logs/eval/` (speed, CoT, push recovery,
-> payload, latency) is still that of the previous final.pt (S5@4.19) until `final` is re-run; every decision: `logs/pipeline/pipeline.log`.
+> **Status (2026-12-01): pipeline run complete.** `final.pt` = the S4V stage winner (model_3000) with a 5.5 m/s
+> forward clamp, chosen by `train/run_pipeline.py final` on fresh Terrain.py seeds: 13 / 576 falls vs 26 / 576 for
+> best_s2 (clamps 5.5 / 6.0 / 6.5 tie; Terrain.py commands at most 5.5). What it is and what it cannot do:
+> [submission/MODEL_CARD.md](submission/MODEL_CARD.md); evaluation (speed, CoT, push recovery, payload, latency):
+> [logs/eval/EVALUATION.md](logs/eval/EVALUATION.md); every decision: `logs/pipeline/pipeline.log`.
 
 ## Repository layout (endterm guidelines, section 2)
 
