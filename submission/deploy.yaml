@@ -339,18 +339,25 @@ pose_command:
 twist_command:
   lin_vel_x:
   - -1.5
-  - 4.19
+  - 6.5
   lin_vel_y:
   - -1.0
   - 1.0
   ang_vel_z:
   - -1.5
   - 1.5
+wheel_lock:
+  in_policy: true
+  cmd_eps: 0.05
+  wheel_speed_eps_rad_s: 8.0
+  brake_k: 0.0
+  rule: 'newest frame: all |cmd| < cmd_eps and all |wheel speed| < eps -> wheel actions
+    0'
 command_clamp:
   in_policy: true
   lin_vel_x:
   - -1.5
-  - 4.19
+  - 6.5
   lin_vel_y:
   - -1.0
   - 1.0
