@@ -192,3 +192,4 @@ gates:
   # their falls count in gate_score / selection; flat speed probe at speed_cmds + top_cmd (0 / 10 kg)
   runup: {angles: [15, 25, 30], cmds: [2, 4, cap], payloads: [0]}
   speed_cmds: [5.5, 6.0, 6.5]
+  gpu_probe_envs: 128        # COM-height probe + slope replay fleet (fits beside training: ~1.4 GB free on 16 GB)

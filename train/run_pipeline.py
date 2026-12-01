@@ -603,15 +603,17 @@ def gate_probes(P: dict, stage: str, ckpt: Path, pol: Path, G: Path) -> None:
     _run([PY, str(EVAL / "torque_rms_probe.py"), f"gate={pol}", "--cmds", "5.5", "--payloads", "0", "10",
           "--workers", "3", "--out", str(G / "torque.json")], G / "torque.log", env1)
     if os.environ.get("XT_GATE_GPU_PROBES", "1") == "1":
+        # fleet of the GPU probes: small enough to fit beside the 4096-env training (A4000: ~1.4 GB free)
+        gpu_n = str(int(P["gates"].get("gpu_probe_envs", 128)))
         spec = stage_spec(P, stage)
         env_g = {**os.environ, "OMP_NUM_THREADS": "1", "XT_E2E_CONFIG": str(CONFIG_PATH)}
         names = [s_["name"] for s_ in P["stages"]]
         if names.index(base_stage(stage)) >= 4 and spec.get("warm"):
             env_g["XT_E2E_CARRIED"] = str(PIPE / spec["warm"] / "carried_ranges.json")
-        _run([PY, str(EVAL / "com_height_probe.py"), "--task", spec["task"], "--ckpt", str(ckpt), "--num-envs", "256",
+        _run([PY, str(EVAL / "com_height_probe.py"), "--task", spec["task"], "--ckpt", str(ckpt), "--num-envs", gpu_n,
               "--steps", "600", "--out", str(G / "com_height.json")], G / "com_height.log", env_g)
         # plan 8: in-training slope replay (exposure and uphill achievement by angle, the checkpoint's own terrain)
-        _run([PY, str(EVAL / "slope_train_probe.py"), "--task", spec["task"], "--ckpt", str(ckpt), "--num-envs", "512",
+        _run([PY, str(EVAL / "slope_train_probe.py"), "--task", spec["task"], "--ckpt", str(ckpt), "--num-envs", gpu_n,
               "--steps", "500", "--out", str(G / "slope_train.json")], G / "slope_train.log", env_g)
 
 

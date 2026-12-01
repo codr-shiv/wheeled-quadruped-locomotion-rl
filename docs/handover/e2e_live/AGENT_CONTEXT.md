@@ -53,6 +53,10 @@
   slope replay, torque, COM height, Terrain.py. One crash fixed on the way: a speed-probe row of a fallen run has no
   `vx_mean` (top_speed_0kg KeyError in S5 selection); now counted as 0 (test added). Tests 279 passed, 1 skipped.
   Then: commit + push `lstm_scratch`, launch the full run here (user: "start the training once done").
+- 2026-12-01 06:56: full run launched (commit 406fb42); S0 at ~16.4 s/it, training holds 13.0 GB of 16 GB.
+- 2026-12-01 ~07:10 [decision] user: stop, shrink the gate GPU probes, restart S0. Stopped at iteration 8 (files moved
+  to logs/_aborted_20261201_gpu_probe/). COM-height probe + slope replay now use gates.gpu_probe_envs = 128 (were
+  256 / 512): measured beside a 4096-env training, peak 15.8 / 16.4 GB, both probes OK, training unaffected.
 - 2026-11-30 ~19:00: user stopped `abl_cg` (S0 gate 5500) and chose to build here.
 - 2026-11-30 ~19:00–21:00: v2 implemented; tests 247 passed; LSTM S0 training smoke (512 envs) OK; benchmark at 4096
   envs; full-pipeline smoke run (`train/smoke_run.py`) started.
