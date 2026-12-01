@@ -339,3 +339,7 @@ ww_probe same-side wheel contacts 18 vs 7 (limit 7 + 2 sqrt(8) + 2 = 14.7) -> RE
 exposure (~450k robot-steps at cmd 4-6.5 each), contacts at the same command (~4.44, ACS) and body speed (3-4.4 m/s);
 falls within 1 s of a contact: 2 / 18 (S4V) vs 2 / 7 (S4T). The faster, more leg-driven stride brings the same-side
 wheels together more often. Per the rule S4T m1500 stays the pipeline result; overriding is the user's decision.
+**User decision ~15:05: "Accept S4V anyway".** Recorded as `accept_override` on the S4V stage in configs/pipeline.yaml
+(apply_accept logs "ACCEPTED ... BY USER OVERRIDE" and keeps the failed rule in state as `accept_rule_failed`), so a
+fresh run reproduces the decision. S4V m3000 is the accepted result of the chain. Known cost: same-side wheel contacts
+18 vs 7 in ww_probe (organisers' no-self-collision gate); candidate fix in fine-tuning (4 cm same-side floor on).

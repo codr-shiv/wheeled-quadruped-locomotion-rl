@@ -161,3 +161,34 @@ class TestSpeedProgress(unittest.TestCase):
             self.assertFalse(rp.gate_speed_progress(P, "S4T", n, b))                               # other stages unchanged
         finally:
             rp.speed_at = old
+
+
+class TestAcceptOverride(unittest.TestCase):
+    def test_override_recorded(self):
+        P = rp.load_cfg()
+        self.assertIn("accept_override", rp.stage_spec(P, "S4V"))
+        st = {"stages": {"S4V": {}}, "events": []}
+        old = (rp.s4v_accepts, rp.save_state, rp.log, rp.top_speed_0kg)
+        try:
+            rp.s4v_accepts = lambda *a: (False, "wheel contacts")
+            rp.save_state = lambda s: None
+            rp.log = lambda s, m: s["events"].append(m)
+            import json as _j
+            info = {"selected_iter": 1, "winner": {}}
+            st["stages"] = {"S4V": dict(info), "S4T": dict(info)}
+            orig_load = _j.load
+            _j.load = lambda f: {"stage": "x", "iter": 1}
+            rp.top_speed_0kg = lambda g: 5.0
+            import builtins
+            orig_open = builtins.open
+            builtins.open = lambda *a, **k: None
+            try:
+                P2 = {**P, "gates": {**P["gates"], "s4v_ww": False}}
+                rp.apply_accept(P2, st, "S4V", "S4T")
+            finally:
+                builtins.open = orig_open; _j.load = orig_load
+        finally:
+            rp.s4v_accepts, rp.save_state, rp.log, rp.top_speed_0kg = old
+        s = st["stages"]["S4V"]
+        self.assertTrue(s["accepted"]); self.assertEqual(s["accept_rule_failed"], "wheel contacts")
+        self.assertIn("USER OVERRIDE", st["events"][-1])
