@@ -52,3 +52,9 @@ logs/pipeline/*/topspeed*/export/
 logs/pipeline/_aborted_*/**/export/
 logs/pipeline/_aborted_*/**/selection/exp_*/
 logs/pipeline/_aborted_*/**/train.log
+# superseded stage archives (2026-12-01 on): same exclusions as _aborted_; the raw training run moved out of
+# logs/him_rsl_rl stays local (it holds every checkpoint)
+logs/pipeline/_superseded_20261201_*/*/train.log
+logs/pipeline/_superseded_20261201_*/*/gates/*/export/
+logs/pipeline/_superseded_20261201_*/*/selection/exp_*/
+logs/pipeline/_superseded_20261201_*/20*_e2e_*/

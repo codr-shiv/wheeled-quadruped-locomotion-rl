@@ -350,3 +350,19 @@ nondeterminism).
   - `self_clearance(same_side=...)` floor;
   - exact same-side clearance in the audit (`min_same_side_clear_m`, `run_pipeline.same_side_gap`);
   - `hold: true` until its screen picks values: `run` stops cleanly before a held stage.
+
+
+## 13. Revisions 2026-12-01
+- **S4T replaces pyramids for slopes <= 25 deg** (SLOPE_ROOT_CAUSE.md 7-12): tilted gravity per robot, T30 values
+  (share 0.3, `stand_hold` 3, `stand_wheel` off). Scope <= 25 deg (user).
+- **S4V warms from S4T's winner** (not S4S), anchor 0.3 to it; S4V's env is S4T's + the speed block, so 30 % of robots
+  keep training on inclines.
+- **Zero-command creep -> wheel lock in every export** (`export.wheel_lock`; RULES_AND_DECISIONS.md exception).
+- **Slope gates use 15 / 20 / 25 deg only** (`gates.slope_angles`).
+- Fine-tuning (S4F) and std convergence (S4C) removed from the current plan (user: plan only to the end of S4V).
+- The user pre-authorised running S4T -> S4V screens -> S4V to the end with the checks and thresholds defined here
+  (stop and report on any failed check; thresholds are never relaxed).
+- **S4V wheel-contact rule (user 2026-12-01):** "0 wheel-wheel contacts" (10.3) is replaced by "not more than the
+  S4T winner beyond Poisson noise" (`ww_worse`: new > ref + 2 sqrt(ref + 1) + 2), both measured with `ww_probe` in the
+  S4V environment at cap 6.5 (`gates.s4v_ww`, `run_pipeline.ww_count` in `apply_accept`). Reason: S4T m1000 already
+  has 27 contacts there. The 4 cm same-side gap floor stays.

@@ -9,13 +9,12 @@ policy for the DHAV-Hy / Dhav1w wheel-legged quadruped, 50 Hz, 360-d input (6 ×
 position targets + 4 wheel velocity targets). Built on mjlab 1.5.3 + rsl_rl. The whole policy is produced by one
 scripted pipeline (`train/run_pipeline.py`) from iteration 0 to `final.pt`, run once on branch `scratch_run`.
 
-**State (2026-11-30 16:20):** the first run finished 07:43 with `final.pt` = S5@4.19 (S4 checkpoint 1500, 4.19 m/s
-clamp). At 16:15 the user made S6 **fixed mode**: S5 winner → S6_G (first 600 iterations of offline branch G) → S6_I
-(branch I), cap 5.5. Both phases were **adopted** from the offline runs (`run_pipeline.py adopt`, configs proven
-identical), not re-trained; the steps-mode S6 and the old final are archived in
-`logs/pipeline/_superseded_20261130_s6_steps_mode/`. S6 gates / selection / `final` still have to run (`xt-e2e`).
-Failed branches (B, B2, control, D, D+C, E, F, H, std convergence v1) were removed 16:20; std convergence v2
-(`train/branches/launch_conv2.sh`) is the planned LAST step before final and is not a pipeline stage yet.
+**State (2026-12-01):** chain S0-S4 (frozen) -> S4S (slopes, pyramids; done, m1000) -> **S4T** (tilted-gravity slopes
+<= 25 deg, T30 values) -> **S4V** (speed, cap 6.5, G recipe + 4 cm same-side floor), then STOP (latency, fine-tuning, std
+convergence and `final` are out of scope until the user decides; S5/S6/G/I archived). Every pipeline export carries the
+zero-command **wheel lock** (`export.wheel_lock`, the only allowed output modification). The user pre-authorised running
+to the end of S4V with the defined checks; stop and report on any failed check. Plan: `docs/handover/e2e_live/
+PLAN_AND_CURRICULUM.md` (chain from 2026-12-01), `SLOPE_PLAN.md` 10-13, `SLOPE_ROOT_CAUSE.md` 12-16.
 
 **Before doing anything, read `docs/handover/e2e_live/AGENT_CONTEXT.md`** (the living summary: task list, what is
 running, open decisions, event log; **keep it and its "Last updated" line current after every event**, the user may
@@ -58,7 +57,7 @@ still says "interim / pipeline not yet run": it is stale until the user asks to 
 Python env: `PY=/home/team8914/miniconda3/envs/dhav/bin/python` (conda env `dhav`). Run from the repo root.
 
 ```bash
-OMP_NUM_THREADS=1 $PY -m pytest -q tests/                 # 184 CPU tests, all must pass
+OMP_NUM_THREADS=1 $PY -m pytest -q tests/                 # 229 CPU tests, all must pass
 $PY -m pytest -q tests/test_pipeline.py -k s6             # single test / subset
 $PY train/run_pipeline.py plan                            # resolved cmd + env per stage, no run
 $PY train/run_pipeline.py status                          # progress (log: logs/pipeline/pipeline.log)
@@ -74,7 +73,7 @@ corners by seed, random per-wheel friction) is the screen that chooses checkpoin
 is the pinned screen (10 kg always at the +7/+7 cm corner):
 
 ```bash
-$PY scripts/export_deploy.py <model.pt> --out <dir> --lat-acc 2.943 [--vx-max 4.19]
+$PY scripts/export_deploy.py <model.pt> --out <dir> --lat-acc 2.943 [--vx-max 4.19] $($PY train/run_pipeline.py export-flags)
 OMP_NUM_THREADS=1 XT_ACT_LAW=xterra2026 \
   $PY train/eval/terrain_broad.py --models <dir>/final.pt --scen cruise55 stopgo steer4 \
   --seeds 96 --seed0 200 --workers 8 --out <out>.json          # 288 runs; --seeds 24 = 72-run quick screen

@@ -45,7 +45,7 @@ tw = cfg.commands["twist"]
 tw.ranges.lin_vel_x = (-1.5, CAP)
 tw.ranges.lin_vel_y = (-1.0, 1.0)
 tw.ranges.ang_vel_z = (-1.5, 1.5)
-for k in ("command_levels", "terrain_levels"):
+for k in ("command_levels", "terrain_levels", "xt_adr"):   # xt_adr counts self_collision as failure; ranges stay at the carried ones
     cfg.curriculum.pop(k, None)
 cfg.scene.terrain.max_init_terrain_level = cfg.scene.terrain.terrain_generator.num_rows - 1
 cfg.terminations.pop("self_collision")
