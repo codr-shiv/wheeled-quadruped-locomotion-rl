@@ -81,3 +81,58 @@ slower, falls at 40 ms not higher (`s5_accepts`). The first rejected step ends S
 and S6 trains with that latency range (`S5/carried_ranges.json` `loop_latency_ms`). Selection inside each step is P2's
 (0 ms + 40 ms, candidates significantly worse than the reference at 40 ms dropped). Stage tags `S5_25` ... `S5_40`.
 GPU smoke: ceiling 30 -> total 5-30 ms (47 % <= 20 ms), 40 -> 5-40 ms (38 % <= 20 ms).
+
+
+## Chain from 2026-12-01 (supersedes the S5 / S6 sections above; user scope: up to the end of S4V)
+
+`train/run_pipeline.py run` with `configs/pipeline.yaml` trains, gates, selects and freezes, in order:
+
+| stage | warm start | iterations (min) | anchor | what it adds | acceptance |
+|---|---|---|---|---|---|
+| S0-S4 | (as before) | frozen | | foundation, speed, payload, motor/sensor ADR, forces | unchanged |
+| S4S | S4 m1500 | 2000 (1000) | 0.1 to S4 | pyramid slopes, slope-gated posture relaxation, contact-point CG guard | done: m1000 |
+| **S4T** | S4S m1000 | 2000 (1000), exit gates_flat_2 | 0.1 to S4S | tilted gravity per robot (30 % of robots on a sustained incline U(0, 25 deg), any direction), `stand_hold` 3 (T30 values) | slope battery 15/20/25 deg 0 falls / 0 self-contacts; 25 deg uphill no fall; broad 288 not worse than S4 (Wilson); audit drift < 0.05 with the lock |
+| **S4V** | S4T winner | 1000 (500), exit gates_flat_2 | 0.3 to S4T | cap 6.5, ACS (+1 m/s), wide x kernel + 20 % at-cap lane (branch G), same-side clearance floor 4 cm; tilt slopes, stand_hold, CG guard carried | `s4v_accepts` vs S4T (SLOPE_PLAN.md 10.3): falls, slopes, cross gap, audit not worse; same-side gap >= 4 cm, 0 wheel contacts; flat top speed above S4T beyond noise |
+
+- **Every pipeline export carries the zero-command wheel lock** (`export.wheel_lock`, `run_pipeline.export_flags`):
+  the gates, the selection and any later final judge exactly the `final.pt` that would ship (SLOPE_ROOT_CAUSE.md 16).
+- **Slope battery in gates / selection: 15 / 20 / 25 deg only** (`gates.slope_angles`, the user's <= 25 deg scope).
+- S4V's values are fixed by 400-iteration screens first (SLOPE_PLAN.md 10.4, offline `branch_*` runs, per-run config
+  copies), written to the config as a `[decision]` line; then the pipeline trains S4V itself.
+- **Out of scope until the user decides:** latency stage, fine-tuning, std convergence (< 0.3), `final`
+  (`final.enabled: false`). The run stops after S4V.
+
+## Chain as run, 2026-12-01 (what `run_pipeline.py run` with today's `configs/pipeline.yaml` reproduces)
+Every value below is in `configs/pipeline.yaml`; the screens that chose them are offline `branch_*` runs whose only
+output is the value (each pick is a `[decision]` line in `logs/pipeline/pipeline.log`, with its rule in the pick script).
+
+| stage | warm | iterations (min) / exit | anchor | settings chosen | chosen by |
+|---|---|---|---|---|---|
+| S4T | S4S m1000 | 2000 (1000) / gates_flat_2 | 0.1 to S4S | `slope_tilt`: tilt share 0.3, U(0, 25 deg); `stand_hold` 3; **`yaw_track` {std 0.25, weight 4.5}** (track_ang_vel_z_exp, S4T+) | T30 validation (12-01 02:30); yaw screen Y3 vs Y45 (`train/branches/pick_yaw_and_launch.py`, 08:32) |
+| S4V | S4T winner | **2000** (500) / gates_flat_2 | 0.3 to S4T | `speed`: cap 6.5, ACS +1.0 m/s, **`same_side.enabled: false`** (variant G: today's 2 cm rule), `thigh_drive` 0 | S4V screens G / 4 / 4a / 4t (`train/branches/pick_s4v_and_launch.py`, 11:42); iterations 1000 -> 2000 by the user (12:13) |
+
+- **Exports (gates, selection, final):** `export.wheel_lock` {cmd_eps 0.05, **w_eps 8.0**, brake_k 0}
+  (SLOPE_ROOT_CAUSE.md 16, 18).
+- **Gates:**
+  - slope battery 15 / 20 / 25 deg (`gates.slope_angles`);
+  - the last checkpoint is gated too (`gates.gate_last` [S4T, S4V]).
+- **S4V acceptance vs S4T (`s4v_accepts`):**
+  - falls (288) not significantly worse;
+  - slope falls not higher;
+  - same-side gap >= 4 cm;
+  - **same-side wheel contacts (`ww_probe`, S4V env at cap 6.5) not above S4T's beyond Poisson noise** (`gates.s4v_ww`);
+  - flat top speed > S4T + 0.1 m/s.
+- **This live S4V run** was stopped cleanly after model_800 and resumed with the 2000 cap (run dirs `..._e2e_S4V` and
+  `..._e2e_S4V_r1`); a fresh run trains the same 2000-iteration stage in one go (same procedure, not bit-identical).
+- **Archived, not in the lineage:** `logs/pipeline/_superseded_20261201_0832_S4T_v1_no_yaw/` (the first S4T, yaw_track off).
+- **After S4V the run stops.** Fine-tuning, std convergence (< 0.3) and `final` are the user's next decisions.
+- **Open items:**
+  - holding still at zero command on slopes (slides 0.1-0.5 m/s, SLOPE_ROOT_CAUSE.md 18);
+  - turning while driving on slopes (25 deg across: 0, SLOPE_ROOT_CAUSE.md 19).
+- **Update 12:37:**
+  - S4V iterations 4000, run to plateau.
+  - New rule `gates.speed_progress` {stages [S4V], cmd 6.0, min_gain 0.1}:
+    - a gate that is faster at cmd 6.0 also counts as progress, as long as stability holds (falls not
+      significantly worse, slope falls not higher);
+    - S4V selection picks the fastest checkpoint at cmd 6.0 among those as stable as the most stable one.
+  - The live run resumed from model_1300 (run dirs `_e2e_S4V`, `_r1`, `_r2`).

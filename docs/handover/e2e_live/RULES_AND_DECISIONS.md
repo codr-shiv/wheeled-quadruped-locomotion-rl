@@ -14,7 +14,9 @@
    - flipped braking |τ| ≤ τ(|ω|) in all quadrants;
    - never the DC curve for the legs;
    - wheels on the DC law;
-   - no governor wrapper.
+   - no governor wrapper. **Single exception (user 2026-12-01):** the zero-command wheel lock in `final.pt`
+     (`export.wheel_lock`: newest command all < 0.05 and every wheel < 2 rad/s -> wheel actions 0; SLOPE_ROOT_CAUSE.md
+     16). Nothing else may alter the policy's outputs.
 5. **Rules of the submission:**
    - the "xTerra Endterm Submission Guidelines" PDF, word for word, including its directory layout;
    - "XTerra Robotics Review Meet-1.pdf";

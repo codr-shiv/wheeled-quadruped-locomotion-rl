@@ -170,6 +170,27 @@ def slope_battery(angles=SLOPE_ANGLES, speeds=SLOPE_SPEEDS):
     return S
 
 
+def slope_yaw_battery(angles=(0.0, 15.0, 20.0, 25.0)):
+    """Yaw tracking and zero-command hold on slopes (user 2026-12-01: "yaw tracking is very bad" on slopes; the robot
+    drives uphill at zero command). Per angle (0 = flat reference) and payload: spin in place at wz +-1 and +-0.5
+    (the robot sweeps through every heading on the incline), a 3 m/s turn at wz 0.8 starting uphill / across, and a
+    zero-command hold facing uphill / downhill / across. Not part of the gates' slope battery."""
+    S = []
+    for deg in angles:
+        for tag, pl in (("0kg", P0), ("10kg", P10_CORNER)):
+            n = f"syaw{deg:g}"
+            for wz in (1.0, -1.0, 0.5, -0.5):
+                S.append(Scenario(f"{n}_spin_{wz:+g}_{tag}", 9.0, ramp(0.0, wz=wz), (3.0, 9.0), payload=pl, kind="slope",
+                                  slope=(deg, 0.0), cmd_ref=(0.0, 0.0, wz), extra={"what": "spin"}))
+            for d, dn in ((0.0, "up"), (90.0, "across")):
+                S.append(Scenario(f"{n}_turn3_{dn}_{tag}", 9.0, ramp(3.0, wz=0.8), (4.0, 9.0), payload=pl, kind="slope",
+                                  slope=(deg, d), cmd_ref=(3.0, 0.0, 0.8), extra={"what": "turn"}))
+            for d, dn in ((0.0, "up"), (180.0, "down"), (90.0, "across")):
+                S.append(Scenario(f"{n}_hold_{dn}_{tag}", 10.0, steps(), (2.0, 10.0), payload=pl, kind="slope",
+                                  slope=(deg, d), extra={"what": "hold"}))
+    return S
+
+
 def battery():
     S = []
     S.append(Scenario("stand_10kg", 8.0, steps(), (3.0, 8.0), kind="stand"))
@@ -465,9 +486,19 @@ def slope_metrics(sc: Scenario, A: dict) -> dict:
         m["uphill_disp_m"] = float(pw[-1] - pw[0])
         m["uphill_speed_mps"] = m["uphill_disp_m"] / max(dur, 1e-6)
         m["rollback_mps"] = max(0.0, -m["uphill_speed_mps"]) if sc.extra.get("what") == "hold" else None
+        m["hold_speed_mps"] = None   # any movement at zero command (the roll-back alone missed uphill creep)
         m["horiz_speed_mps"] = float(np.linalg.norm(A["pxy"][W][-1] - A["pxy"][W][0]) / max(dur, 1e-6))
         m["vx_body_mean"] = float(A["v"][W, 0].mean())
         m["vy_body_mean"] = float(A["v"][W, 1].mean())
+        if sc.extra.get("what") == "hold":
+            m["hold_speed_mps"] = m["horiz_speed_mps"]
+        if sc.extra.get("what") in ("spin", "turn"):   # yaw tracking by step: mean |error|, spread, slip while turning
+            wz = np.asarray(A["w"])[W, 2]
+            ref = float(sc.cmd_ref[2])
+            m["wz_abs_err_mean"] = float(np.abs(wz - ref).mean())
+            m["wz_ratio"] = float(wz.mean() / ref) if abs(ref) > 1e-6 else None
+            m["wz_p05"], m["wz_p95"] = float(np.percentile(wz, 5)), float(np.percentile(wz, 95))
+            m["downhill_slip_mps"] = max(0.0, -m["uphill_speed_mps"])
     return m
 
 
@@ -689,7 +720,7 @@ def checks_for(sc: Scenario, m: dict) -> list[dict]:
 # --------------------------------------------------------------------------- #
 def _worker(job):
     name, policy, deploy_cfg, act_model = job
-    sc = next(s for s in battery() + force_battery() + brake_battery() + slope_battery() if s.name == name)  # closures: rebuild
+    sc = next(s for s in battery() + force_battery() + brake_battery() + slope_battery() + slope_yaw_battery() if s.name == name)  # closures: rebuild
     ns = argparse.Namespace(actuator_model=act_model, actuator_report=False)
     try:
         return sc.name, run_scenario(sc, policy, deploy_cfg, ns), None
@@ -736,13 +767,15 @@ def main():
     ap.add_argument("--brake", action="store_true", help="Also run hard-braking scenarios at 5.5 m/s (brake_battery).")
     ap.add_argument("--forces", action="store_true",
                     help="Also run the section-12 stage-3 force scenarios (wheel / leg kicks, off-CoM and vertical pushes).")
+    ap.add_argument("--slope-yaw", action="store_true",
+                    help="yaw tracking + zero-command hold on slopes 0/15/20/25 deg (slope_yaw_battery)")
     ap.add_argument("--slopes", action="store_true",
                     help="Run ONLY the slope battery (SLOPE_PLAN.md 7.1; tilted gravity 15-33 deg, 0 / 10 kg).")
     add_actuator_args(ap)
     a = ap.parse_args()
     out = Path(a.out) if a.out else _SCRIPT_DIR.parent / "analysis" / "audit" / Path(a.policy).resolve().parent.name / Path(a.policy).stem
     out.mkdir(parents=True, exist_ok=True)
-    base = slope_battery() if a.slopes else battery() + (force_battery() if a.forces else []) + (brake_battery() if a.brake else [])
+    base = slope_yaw_battery() if a.slope_yaw else slope_battery() if a.slopes else battery() + (force_battery() if a.forces else []) + (brake_battery() if a.brake else [])
     scen = [s for s in base if not a.only or any(o in s.name for o in a.only)]
     jobs = [(s.name, a.policy, a.deploy_cfg, a.actuator_model) for s in scen]
     t0 = time.perf_counter()

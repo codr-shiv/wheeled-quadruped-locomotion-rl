@@ -66,9 +66,17 @@ class WheelLockPolicy(torch.nn.Module):
     or a robot still rolling (stopping from speed), passes the policy's output through unchanged."""
 
     def __init__(self, inner: torch.nn.Module, cmd_idx: list[int], wvel_idx: list[int], wact_idx: list[int],
-                 wvel_scale: float, cmd_eps: float, w_eps: float):
+                 wvel_scale: float, cmd_eps: float, w_eps: float, brake_k: float = 0.0, act_scale: float = 5.0,
+                 target_max: float = 10.0):
         super().__init__()
         self.inner = inner
+        # brake_k > 0 (SLOPE_ROOT_CAUSE.md 18): wheel target = -brake_k * measured wheel speed instead of 0. The wheel
+        # velocity loop's gain is 0.5 N m s/rad, so a zero target brakes with only 0.5 * w and the robot slides
+        # ~0.3 m/s on 25 deg; -k * w raises the braking torque to 0.5 (1 + k) w. |target| <= target_max.
+        self.register_buffer("brake_k", torch.tensor(float(brake_k)))
+        self.register_buffer("inv_wvel_scale", torch.tensor(1.0 / float(wvel_scale)))
+        self.register_buffer("inv_act_scale", torch.tensor(1.0 / float(act_scale)))
+        self.register_buffer("target_max", torch.tensor(float(target_max)))
         self.register_buffer("cmd_idx", torch.tensor(cmd_idx, dtype=torch.long))
         self.register_buffer("wvel_idx", torch.tensor(wvel_idx, dtype=torch.long))
         self.register_buffer("wact_idx", torch.tensor(wact_idx, dtype=torch.long))
@@ -82,7 +90,11 @@ class WheelLockPolicy(torch.nn.Module):
         lock = (zero_cmd & stopped).unsqueeze(1)
         keep = torch.ones_like(act)
         keep[:, self.wact_idx] = 0.0
-        return torch.where(lock, act * keep, act)
+        hold = act * keep
+        w = obs[:, self.wvel_idx] * self.inv_wvel_scale                       # wheel speeds [rad/s]
+        tgt = torch.clamp(-self.brake_k * w, -self.target_max, self.target_max)
+        hold[:, self.wact_idx] = tgt * self.inv_act_scale                     # raw action = target / action scale
+        return torch.where(lock, hold, act)
 
 
 def wheel_lock_indices(dep: dict) -> tuple[list[int], list[int], list[int], float]:
@@ -118,6 +130,8 @@ def main() -> int:
                     help="zero-command wheel lock (WheelLockPolicy; user decision 2026-12-01)")
     ap.add_argument("--lock-cmd-eps", type=float, default=0.05, help="command |vx|,|vy|,|wz| below this = zero")
     ap.add_argument("--lock-w-eps", type=float, default=2.0, help="lock only when every wheel is below this [rad/s]")
+    ap.add_argument("--lock-brake-k", type=float, default=0.0,
+                    help="locked wheel target = -k * wheel speed (0 = plain zero target)")
     a = ap.parse_args()
     cur_cap = checkpoint_vx_cap(a.checkpoint)
     vx_max = a.vx_max if a.vx_max is not None else (cur_cap if cur_cap is not None else TRAINED["lin_vel_x"][1])
@@ -150,10 +164,13 @@ def main() -> int:
     if a.wheel_lock:
         ci, wv, wa, sc = wheel_lock_indices(dep)
         clamped = wrapped
-        wrapped = torch.jit.script(WheelLockPolicy(clamped, ci, wv, wa, sc, a.lock_cmd_eps, a.lock_w_eps))
+        wscale = float(dep["actions"]["Vel_FL"]["scale"][0])
+        wrapped = torch.jit.script(WheelLockPolicy(clamped, ci, wv, wa, sc, a.lock_cmd_eps, a.lock_w_eps,
+                                                   a.lock_brake_k, wscale))
         moving = torch.randn(4, ONE_STEP * HISTORY); moving[:, ci] = 0.5
         assert torch.equal(wrapped(moving), clamped(moving)), "wheel lock changed a non-zero-command output"
         dep["wheel_lock"] = {"in_policy": True, "cmd_eps": a.lock_cmd_eps, "wheel_speed_eps_rad_s": a.lock_w_eps,
+                             "brake_k": a.lock_brake_k,
                              "rule": "newest frame: all |cmd| < cmd_eps and all |wheel speed| < eps -> wheel actions 0"}
     else:
         dep.pop("wheel_lock", None)

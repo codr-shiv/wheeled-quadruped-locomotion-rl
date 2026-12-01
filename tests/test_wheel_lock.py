@@ -54,3 +54,51 @@ class TestWheelLock(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TestPipelineWiring(unittest.TestCase):
+    """Every pipeline export carries the lock from configs/pipeline.yaml; slope gates use gates.slope_angles."""
+
+    def setUp(self):
+        sys.path.insert(0, str(REPO / "train"))
+        import run_pipeline as rp
+        self.rp = rp
+        self.P = rp.load_cfg()
+
+    def test_export_flags_from_config(self):
+        w = self.P["export"]["wheel_lock"]
+        self.assertTrue(w["enabled"])
+        self.assertEqual(self.rp.export_flags(self.P), ["--wheel-lock", "--lock-cmd-eps", str(float(w["cmd_eps"])),
+                                                        "--lock-w-eps", str(float(w["w_eps"]))])
+        off = {**self.P, "export": {"wheel_lock": {**w, "enabled": False}}}
+        self.assertEqual(self.rp.export_flags(off), [])
+        self.assertEqual(self.rp.export_flags({k: v for k, v in self.P.items() if k != "export"}), [])
+
+    def test_slope_gate_angles(self):
+        self.assertEqual(self.rp.slope_only(self.P), ["--only", "slope15", "slope20", "slope25"])
+        P = {**self.P, "gates": {**self.P["gates"], "slope_angles": None}}
+        self.assertEqual(self.rp.slope_only(P), [])
+
+    def test_export_cmd_has_lock(self):
+        seen = {}
+        old = self.rp._run
+        try:
+            self.rp._run = lambda cmd, log, env: seen.setdefault("cmd", cmd)
+            with self.assertRaises(RuntimeError):     # no final.pt is produced by the stub
+                self.rp.export(Path("/x/model_1.pt"), Path("/nonexistent/exp"), 4.19, self.P)
+        finally:
+            self.rp._run = old
+        self.assertIn("--wheel-lock", seen["cmd"])
+
+
+class TestBrakeK(unittest.TestCase):
+    def test_brake_target(self):
+        ci, wv, wa, sc = ed.wheel_lock_indices(DEP)
+        p = torch.jit.script(ed.WheelLockPolicy(Bias(), ci, wv, wa, sc, 0.05, 8.0, 10.0, 5.0, 10.0))
+        o = torch.zeros(1, 360); o[0, wv] = 0.5 * 0.05          # every wheel turning +0.5 rad/s, zero command
+        a = p(o)
+        self.assertTrue(torch.allclose(a[0, wa], torch.full((4,), -5.0 / 5.0)))   # target -k*w = -5 rad/s -> raw -1
+        o[0, wv] = 3.0 * 0.05                                    # 3 rad/s -> -30 clipped to -10 -> raw -2
+        self.assertTrue(torch.allclose(p(o)[0, wa], torch.full((4,), -2.0)))
+        o[0, ci[0]] = 0.5                                        # command given: untouched
+        self.assertTrue(torch.all(p(o) == 0.7))
