@@ -97,6 +97,14 @@
   the trainer was fine (scripts/mjlab/train.py puts its own repo first; ramp metrics present). Fix: the units set
   PYTHONPATH=<repo>. (2) ramp_runup_probe workers each rewrote scene_flat.xml (write_scene always writes) and raced
   into "ParseXML: empty file"; the parent now writes it once. Orchestrator restarted after model_1500.
+- 2026-12-01 17:27 gate S0/1500: broad 13/72 falls (gate 500: 64/72), slope battery + run-up 45/129 (84/129), flat top
+  3.1 m/s at 0 / 10 kg, audit 259/307 -> IMPROVED.
+- 2026-12-01 17:46:29 someone touched logs/pipeline/STOP in THIS worktree (clean stop at 17:47, end: STOP file, S0 at
+  ~it 1585, last checkpoint model_1500 in ..._e2e_S0_r6) and at 17:47 re-installed the xt-e2e units from
+  /home/robotics/xterra_high_speed_challenge (scratch_run pipeline, S0 9000 its, its own GPU job). Not restarted:
+  it is someone else's GPU job (rule: never stop it; both cannot fit on 16 GB). To resume THIS run later (after the
+  other job ends or with the user's go): `cd /home/robotics/xterra_lstm_run && rm logs/pipeline/STOP &&
+  train/launch.sh --skip-tests` (note: launch.sh rewrites the shared xt-e2e unit names).
 - 2026-11-30 ~19:00: user stopped `abl_cg` (S0 gate 5500) and chose to build here.
 - 2026-11-30 ~19:00–21:00: v2 implemented; tests 247 passed; LSTM S0 training smoke (512 envs) OK; benchmark at 4096
   envs; full-pipeline smoke run (`train/smoke_run.py`) started.
