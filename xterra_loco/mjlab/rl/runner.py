@@ -55,6 +55,22 @@ _WARM_START_LOAD_CFG = {
 _CURRICULUM_PREFIXES = ("_xt_speed",)
 
 
+def carry_levels_appended(old_levels: torch.Tensor, old_types: torch.Tensor, new_types: torch.Tensor,
+                          old_cols: int, seed: int = 0) -> torch.Tensor:
+    """Terrain levels for a grid that keeps the donor's columns (same sub-terrains, same order) and appends new ones
+    (stage S4S appends the slope columns, SLOPE_PLAN.md 6.2). A robot on a kept column gets a level drawn from the
+    donor's robots on that column (the reached distribution is kept, whatever the new robot-to-column assignment);
+    a robot on a new column starts at row 0."""
+    g = torch.Generator().manual_seed(seed)
+    out = torch.zeros_like(new_types)
+    for c in range(old_cols):
+        src = old_levels[old_types == c]
+        dst = (new_types == c).nonzero(as_tuple=True)[0]
+        if len(dst) and len(src):
+            out[dst] = src[torch.randint(len(src), (len(dst),), generator=g)]
+    return out
+
+
 class XTerraOnPolicyRunner(MjlabOnPolicyRunner):
     """Stock actor-critic runner + deploy descriptor + curriculum persistence."""
 
@@ -267,6 +283,16 @@ class XTerraOnPolicyRunner(MjlabOnPolicyRunner):
             return
         uenv = getattr(self.env, "unwrapped", self.env)
         t = uenv.scene.terrain
+        grid = None if t.terrain_origins is None else tuple(t.terrain_origins.shape[:2])
+        if grid is not None and grid[0] == st["grid"][0] and grid[1] != st["grid"][1] \
+                and st["levels"].shape[0] == uenv.num_envs:   # columns appended (S4S) or dropped (S4T): common prefix
+            new = carry_levels_appended(st["levels"].cpu(), st["types"].cpu(), t.terrain_types.cpu(),
+                                        min(int(st["grid"][1]), int(grid[1])))
+            t.terrain_levels[:] = new.to(t.terrain_levels.device, t.terrain_levels.dtype)
+            t.env_origins[:] = t.terrain_origins[t.terrain_levels, t.terrain_types]
+            print(f"[INFO] terrain levels carried onto a changed grid {st['grid']} -> {grid}: common columns from "
+                  f"the donor, new columns at row 0 (mean {t.terrain_levels.float().mean():.2f})")
+            return
         if t.terrain_origins is None or tuple(t.terrain_origins.shape[:2]) != tuple(st["grid"]) \
                 or st["levels"].shape[0] != uenv.num_envs:
             print(f"[WARN] warm start: terrain state not carried (grid {st['grid']} vs "

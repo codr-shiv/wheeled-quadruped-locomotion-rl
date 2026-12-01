@@ -1,0 +1,17 @@
+7f617b4dae33d3abb1e7c3cf95d8b5336c2f189d
+ M CLAUDE.md
+ M configs/pipeline.yaml
+ M docs/handover/e2e_live/CURRICULUM_V2_PLAN.md
+ M docs/handover/e2e_live/PLAN_AND_CURRICULUM.md
+ M docs/handover/e2e_live/REPRODUCIBILITY.md
+ M docs/handover/e2e_live/RULES_AND_DECISIONS.md
+ M docs/handover/e2e_live/SLOPE_PLAN.md
+ M docs/handover/e2e_live/SLOPE_ROOT_CAUSE.md
+ M logs/pipeline/pipeline.log
+ M logs/pipeline/state.json
+ M tests/test_speed_cg.py
+ M tests/test_wheel_lock.py
+ M train/branches/eval_screen.sh
+ M train/run_pipeline.py
+ M xterra_loco/mjlab/tasks/velocity/config/dhav1w/e2e_env_cfg.py
+?? logs/pipeline/S4T/

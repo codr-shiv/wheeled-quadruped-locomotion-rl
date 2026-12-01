@@ -134,6 +134,61 @@ class Scenario:
     # General external forces (section 12 stage 3, test-only, --forces): ((t, dur, body, (fx, fy, fz) in the base
     # frame, (px, py, pz) application point in the base frame or None for the body CoM), ...)
     forces: tuple = ()
+    # Slope (SLOPE_PLAN.md, stage S4S, 2026-11-30): (angle_deg, uphill_dir_deg) in the world frame, made by tilting
+    # gravity on the flat scene (rigid-body rotation: physically identical to an infinite incline; the IMU sees the
+    # true tilt). The robot spawns facing +x (yaw 0): uphill_dir 0 = facing uphill, 180 = downhill, 90 = slope rising
+    # to its left (sideways / traverse).
+    slope: tuple | None = None
+
+
+SLOPE_ANGLES = (15.0, 20.0, 25.0, 30.0, 33.0)
+SLOPE_SPEEDS = (1.0, 2.0, 3.0, 4.19)
+P0 = (0.0, 0.0, 0.0, 0.0)
+
+
+def slope_battery(angles=SLOPE_ANGLES, speeds=SLOPE_SPEEDS):
+    """Slope probe (SLOPE_PLAN.md 7.1): per angle and payload (0 kg; 10 kg corner):
+    hold (zero command 10 s), up / down at each speed, forward traverse across the slope at 2 m/s, sideways
+    up / down at vy 1. Wheel friction 0.8 (MJCF default, >= tan 33 deg = 0.65)."""
+    S = []
+    for deg in angles:
+        for tag, pl in (("0kg", P0), ("10kg", P10_CORNER)):
+            n = f"slope{deg:g}"
+            S.append(Scenario(f"{n}_hold_{tag}", 10.0, steps(), (2.0, 10.0), payload=pl, kind="slope",
+                              slope=(deg, 0.0), extra={"what": "hold"}))
+            for v in speeds:
+                S.append(Scenario(f"{n}_up_{v:g}_{tag}", 9.0, ramp(v), (4.0, 9.0), payload=pl, kind="slope",
+                                  slope=(deg, 0.0), cmd_ref=(v, 0.0, 0.0), extra={"what": "up"}))
+                S.append(Scenario(f"{n}_down_{v:g}_{tag}", 9.0, ramp(v), (4.0, 9.0), payload=pl, kind="slope",
+                                  slope=(deg, 180.0), cmd_ref=(v, 0.0, 0.0), extra={"what": "down"}))
+            S.append(Scenario(f"{n}_traverse_2_{tag}", 9.0, ramp(2.0), (4.0, 9.0), payload=pl, kind="slope",
+                              slope=(deg, 90.0), cmd_ref=(2.0, 0.0, 0.0), extra={"what": "traverse"}))
+            S.append(Scenario(f"{n}_latup_1_{tag}", 8.0, ramp(0.0, vy=1.0), (3.0, 8.0), payload=pl, kind="slope",
+                              slope=(deg, 90.0), cmd_ref=(0.0, 1.0, 0.0), extra={"what": "lat_up"}))
+            S.append(Scenario(f"{n}_latdown_1_{tag}", 8.0, ramp(0.0, vy=-1.0), (3.0, 8.0), payload=pl, kind="slope",
+                              slope=(deg, 90.0), cmd_ref=(0.0, -1.0, 0.0), extra={"what": "lat_down"}))
+    return S
+
+
+def slope_yaw_battery(angles=(0.0, 15.0, 20.0, 25.0)):
+    """Yaw tracking and zero-command hold on slopes (user 2026-12-01: "yaw tracking is very bad" on slopes; the robot
+    drives uphill at zero command). Per angle (0 = flat reference) and payload: spin in place at wz +-1 and +-0.5
+    (the robot sweeps through every heading on the incline), a 3 m/s turn at wz 0.8 starting uphill / across, and a
+    zero-command hold facing uphill / downhill / across. Not part of the gates' slope battery."""
+    S = []
+    for deg in angles:
+        for tag, pl in (("0kg", P0), ("10kg", P10_CORNER)):
+            n = f"syaw{deg:g}"
+            for wz in (1.0, -1.0, 0.5, -0.5):
+                S.append(Scenario(f"{n}_spin_{wz:+g}_{tag}", 9.0, ramp(0.0, wz=wz), (3.0, 9.0), payload=pl, kind="slope",
+                                  slope=(deg, 0.0), cmd_ref=(0.0, 0.0, wz), extra={"what": "spin"}))
+            for d, dn in ((0.0, "up"), (90.0, "across")):
+                S.append(Scenario(f"{n}_turn3_{dn}_{tag}", 9.0, ramp(3.0, wz=0.8), (4.0, 9.0), payload=pl, kind="slope",
+                                  slope=(deg, d), cmd_ref=(3.0, 0.0, 0.8), extra={"what": "turn"}))
+            for d, dn in ((0.0, "up"), (180.0, "down"), (90.0, "across")):
+                S.append(Scenario(f"{n}_hold_{dn}_{tag}", 10.0, steps(), (2.0, 10.0), payload=pl, kind="slope",
+                                  slope=(deg, d), extra={"what": "hold"}))
+    return S
 
 
 def battery():
@@ -291,6 +346,10 @@ def run_scenario(sc: Scenario, policy: str, deploy_cfg, actuator_args) -> dict:
         # Wheel geoms carry priority=1 in the MJCF, so their friction is the one MuJoCo uses.
         for g in wheel_gids:
             model.geom_friction[g, 0] = sc.mu
+    if sc.slope is not None:   # incline by tilted gravity (see Scenario.slope)
+        th, ph = math.radians(sc.slope[0]), math.radians(sc.slope[1])
+        g0 = float(np.linalg.norm(model.opt.gravity))
+        model.opt.gravity[:] = (-g0 * math.sin(th) * math.cos(ph), -g0 * math.sin(th) * math.sin(ph), -g0 * math.cos(th))
     data = mujoco.MjData(model)
     idx = ev.index_model(model)
     base = idx.base_id
@@ -305,9 +364,16 @@ def run_scenario(sc: Scenario, policy: str, deploy_cfg, actuator_args) -> dict:
     fromto = np.zeros(6)
     scratch = mujoco.MjData(model)
 
+    ghat = np.asarray(model.opt.gravity, dtype=float) / max(float(np.linalg.norm(model.opt.gravity)), 1e-9)
+    e1 = np.array([1.0, 0.0, 0.0]) - ghat[0] * ghat
+    e1 /= max(np.linalg.norm(e1), 1e-9)
+    e2 = np.cross(-ghat, e1)
+    wheel_r = np.array([float(model.geom_size[g][0]) for g in wheel_gids])
     T = {k: [] for k in ("t", "cmd", "v", "w", "g", "pz", "pxy", "yaw", "q", "dq", "tgt", "tau",
                          "tau_hi", "tau_lo", "act", "wheel_rel", "thigh_rel", "com_rel",
-                         "fz_max", "lift", "selfc", "ground", "clear", "pair", "cg_off", "cg_margin")}
+                         "fz_max", "lift", "selfc", "ground", "clear", "pair", "cg_off", "cg_margin", "clear_ss")}
+    _leg = lambda g: (model.geom(int(g)).name or "").split("_", 1)[0]  # noqa: E731
+    ss_pair = np.array([{_leg(a), _leg(b)} in ({"FL", "RL"}, {"FR", "RR"}) for a, b in pairs], dtype=bool)
     acc = {"fz": np.zeros(4), "selfc": 0, "ground": 0}
 
     def step_hook(d):
@@ -351,11 +417,13 @@ def run_scenario(sc: Scenario, policy: str, deploy_cfg, actuator_args) -> dict:
         cen = d.geom_xpos
         dc = np.linalg.norm(cen[pairs[:, 0]] - cen[pairs[:, 1]], axis=1) - rbound.sum(axis=1)
         cand = np.nonzero(dc < 0.05)[0]
-        best, best_pair = 0.05, -1
+        best, best_pair, best_ss = 0.05, -1, 0.05
         for k in cand:
             dist = pair_distance(model, d, scratch, int(pairs[k, 0]), int(pairs[k, 1]), 0.05, fromto)
             if dist < best:
                 best, best_pair = dist, int(k)
+            if ss_pair[k] and dist < best_ss:
+                best_ss = dist
         yaw = math.atan2(R[1, 0], R[0, 0])
         T["t"].append(d.time); T["cmd"].append(info["cmd"]); T["v"].append(info["lin_vel"])
         T["w"].append(info["ang_vel"]); T["g"].append(info["proj_grav"]); T["pz"].append(bp[2])
@@ -368,11 +436,16 @@ def run_scenario(sc: Scenario, policy: str, deploy_cfg, actuator_args) -> dict:
         T["com_rel"].append(R.T @ (d.subtree_com[base] - bp))
         T["fz_max"].append(acc["fz"].copy()); T["lift"].append(acc["fz"] < 1.0)
         T["selfc"].append(acc["selfc"]); T["ground"].append(acc["ground"])
-        T["clear"].append(best); T["pair"].append(best_pair)
+        T["clear"].append(best); T["pair"].append(best_pair); T["clear_ss"].append(best_ss)
         # COM ground projection vs the 4-wheel rectangle (professor's CG idea, info only):
         # offset from the rectangle's centroid and signed distance to its edges (>0 inside).
-        wxy = np.stack([d.geom_xpos[g][:2] for g in wheel_gids])[[0, 1, 3, 2]]  # FL, FR, RR, RL (cycle)
-        cxy = d.subtree_com[base][:2]
+        # Wheel ground contacts (centre - r along the ground normal = world z: the scene's ground is the world plane,
+        # slopes tilt gravity) and the COM, projected along gravity onto the gravity-normal plane (same geometry as
+        # the reward's cg_guard(contact=True)); with vertical gravity this is the old world-xy check, minus nothing.
+        cp = np.stack([d.geom_xpos[g] - np.array([0.0, 0.0, r]) for g, r in zip(wheel_gids, wheel_r)])[[0, 1, 3, 2]]
+        wxy = np.stack([cp @ e1, cp @ e2], axis=-1)   # FL, FR, RR, RL (cycle)
+        c3 = d.subtree_com[base]
+        cxy = np.array([c3 @ e1, c3 @ e2])
         T["cg_off"].append(float(np.linalg.norm(cxy - wxy.mean(axis=0))))
         T["cg_margin"].append(polygon_margin(wxy, cxy))
         acc["fz"] = np.zeros(4); acc["selfc"] = 0; acc["ground"] = 0
@@ -390,9 +463,43 @@ def run_scenario(sc: Scenario, policy: str, deploy_cfg, actuator_args) -> dict:
     A = {k: np.asarray(v) for k, v in T.items()}
     names = [f"{model.geom(int(a)).name}~{model.geom(int(b)).name}" for a, b in pairs]
     out = metrics(sc, A, mass, rt.policy_dt, rt.default_joint_pos, state, names)
+    if sc.slope is not None:
+        out.update(slope_metrics(sc, A))
     out["wall_s"] = round(time.perf_counter() - t0, 1)
     out["mass_kg"] = round(mass, 2)
     return out
+
+
+def slope_metrics(sc: Scenario, A: dict) -> dict:
+    """Uphill displacement and speed of the base in the window (uphill direction of the tilted gravity), the
+    roll-back speed for hold, and the robot's actual speed along its command for the moving cases."""
+    t = A["t"]
+    if len(t) < 3:
+        return {"slope_deg": sc.slope[0]}
+    ph = math.radians(sc.slope[1])
+    u = np.array([math.cos(ph), math.sin(ph)])
+    W = (t >= sc.window[0]) & (t <= sc.window[1])
+    m = {"slope_deg": sc.slope[0], "slope_what": sc.extra.get("what")}
+    if W.sum() >= 2:
+        tw, pw = t[W], A["pxy"][W] @ u
+        dur = float(tw[-1] - tw[0])
+        m["uphill_disp_m"] = float(pw[-1] - pw[0])
+        m["uphill_speed_mps"] = m["uphill_disp_m"] / max(dur, 1e-6)
+        m["rollback_mps"] = max(0.0, -m["uphill_speed_mps"]) if sc.extra.get("what") == "hold" else None
+        m["hold_speed_mps"] = None   # any movement at zero command (the roll-back alone missed uphill creep)
+        m["horiz_speed_mps"] = float(np.linalg.norm(A["pxy"][W][-1] - A["pxy"][W][0]) / max(dur, 1e-6))
+        m["vx_body_mean"] = float(A["v"][W, 0].mean())
+        m["vy_body_mean"] = float(A["v"][W, 1].mean())
+        if sc.extra.get("what") == "hold":
+            m["hold_speed_mps"] = m["horiz_speed_mps"]
+        if sc.extra.get("what") in ("spin", "turn"):   # yaw tracking by step: mean |error|, spread, slip while turning
+            wz = np.asarray(A["w"])[W, 2]
+            ref = float(sc.cmd_ref[2])
+            m["wz_abs_err_mean"] = float(np.abs(wz - ref).mean())
+            m["wz_ratio"] = float(wz.mean() / ref) if abs(ref) > 1e-6 else None
+            m["wz_p05"], m["wz_p95"] = float(np.percentile(wz, 5)), float(np.percentile(wz, 95))
+            m["downhill_slip_mps"] = max(0.0, -m["uphill_speed_mps"])
+    return m
 
 
 def polygon_margin(poly: np.ndarray, p: np.ndarray) -> float:
@@ -460,6 +567,7 @@ def metrics(sc: Scenario, A: dict, mass: float, dt: float, q0: np.ndarray, state
     k = int(np.argmin(A["clear"]))
     m["min_self_clear_m"] = float(A["clear"][k])
     m["min_clear_pair"] = pair_names[int(A["pair"][k])] if A["pair"][k] >= 0 else None
+    m["min_same_side_clear_m"] = float(A["clear_ss"].min()) if len(A["clear_ss"]) else None   # capped at 0.05
     m["max_tilt_rad"] = float(tilt.max())
     cg = A["cg_off"]; mg = A["cg_margin"]
     m["cg_off_p95_m"] = float(np.percentile(cg, 95)); m["cg_off_max_m"] = float(cg.max())
@@ -612,7 +720,7 @@ def checks_for(sc: Scenario, m: dict) -> list[dict]:
 # --------------------------------------------------------------------------- #
 def _worker(job):
     name, policy, deploy_cfg, act_model = job
-    sc = next(s for s in battery() + force_battery() + brake_battery() if s.name == name)  # closures: rebuild
+    sc = next(s for s in battery() + force_battery() + brake_battery() + slope_battery() + slope_yaw_battery() if s.name == name)  # closures: rebuild
     ns = argparse.Namespace(actuator_model=act_model, actuator_report=False)
     try:
         return sc.name, run_scenario(sc, policy, deploy_cfg, ns), None
@@ -659,12 +767,16 @@ def main():
     ap.add_argument("--brake", action="store_true", help="Also run hard-braking scenarios at 5.5 m/s (brake_battery).")
     ap.add_argument("--forces", action="store_true",
                     help="Also run the section-12 stage-3 force scenarios (wheel / leg kicks, off-CoM and vertical pushes).")
+    ap.add_argument("--slope-yaw", action="store_true",
+                    help="yaw tracking + zero-command hold on slopes 0/15/20/25 deg (slope_yaw_battery)")
+    ap.add_argument("--slopes", action="store_true",
+                    help="Run ONLY the slope battery (SLOPE_PLAN.md 7.1; tilted gravity 15-33 deg, 0 / 10 kg).")
     add_actuator_args(ap)
     a = ap.parse_args()
     out = Path(a.out) if a.out else _SCRIPT_DIR.parent / "analysis" / "audit" / Path(a.policy).resolve().parent.name / Path(a.policy).stem
     out.mkdir(parents=True, exist_ok=True)
-    scen = [s for s in battery() + (force_battery() if a.forces else []) + (brake_battery() if a.brake else [])
-            if not a.only or any(o in s.name for o in a.only)]
+    base = slope_yaw_battery() if a.slope_yaw else slope_battery() if a.slopes else battery() + (force_battery() if a.forces else []) + (brake_battery() if a.brake else [])
+    scen = [s for s in base if not a.only or any(o in s.name for o in a.only)]
     jobs = [(s.name, a.policy, a.deploy_cfg, a.actuator_model) for s in scen]
     t0 = time.perf_counter()
     results, errors = {}, {}

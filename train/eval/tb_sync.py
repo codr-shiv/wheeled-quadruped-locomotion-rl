@@ -27,7 +27,7 @@ REPO = Path(__file__).resolve().parents[2]
 PIPE = REPO / "logs" / "pipeline"
 OUT = REPO / "logs" / "tensorboard" / "pipeline"
 CURSOR = OUT / "_cursor.json"
-STAGES = ("S0", "S1", "S2", "S3", "S4", "S5", "S6")
+STAGES = ("S0", "S1", "S2", "S3", "S4", "S4S", "S4T", "S4V", "S4F", "S4C", "S5", "S6")   # pipeline order; S4S..S4C (slopes, speed, fine-tune, std; 2026-11-30) follow S4, S5 / S6 are archived
 SKIP = ("/std/dim_", "/time", "Perf/collection_time", "Perf/learning_time")
 
 HINT = {
@@ -41,7 +41,7 @@ HINT = {
     "Curriculum/command_levels/band_x_level_err": "DOWN, < 0.20", "Curriculum/command_levels/x_demotions": "FLAT",
     "Curriculum/terrain_levels/mean": "UP then plateau", "Curriculum/terrain_levels/max": "UP",
     "Metrics/twist/error_vel_xy": "DOWN", "Metrics/twist/error_vel_yaw": "DOWN",
-    "Pipeline/stage": "stage index 0..6", "Perf/total_fps": "flat",
+    "Pipeline/stage": "stage index (S0..S4 = 0..4, S4S 5, S4T 6, S4V 7, S4F 8, S4C 9)", "Perf/total_fps": "flat",
     "Gate/terrain_falls_total": "DOWN (best_s2 raw flipped-braking bar: 31/288 = 10.8 %)",
     "Gate/terrain_fall_rate": "DOWN", "Gate/audit_pass": "UP (best_s2: 283/307)",
     "Gate/turn_3mps_yaw_err": "DOWN (best_s2 0.243)",
@@ -159,7 +159,7 @@ def _gate_scalars(gdir: Path) -> dict[str, float]:
     return {k: v for k, v in s.items() if isinstance(v, (int, float)) and math.isfinite(v)}
 
 
-def _stage_runs() -> list[tuple[str, list[Path]]]:
+def _stage_runs() -> list[tuple[str, list[Path], int | None]]:
     try:
         st = json.load(open(PIPE / "state.json"))["stages"]
     except Exception:  # noqa: BLE001
@@ -168,8 +168,10 @@ def _stage_runs() -> list[tuple[str, list[Path]]]:
     order = [t for s in STAGES for t in st if t == s or t.startswith(s + "_")]
     for tag in order:
         dirs = [Path(d) for d in st[tag].get("run_dirs", []) if Path(d).exists()]
+        # an adopted offline run (run_pipeline.adopt) counts only up to the checkpoint the stage used
+        cut = int(st[tag]["adopted"]["upto"]) if st[tag].get("adopted") else None
         if dirs:
-            out.append((tag, dirs))
+            out.append((tag, dirs, cut))
     return out
 
 
@@ -203,11 +205,13 @@ def sync() -> int:
             break
     w = SummaryWriter(str(OUT))
     offset, n_new, tags = 0, 0, set(cur["tags"])
-    for tag, dirs in _stage_runs():
+    for tag, dirs, cut in _stage_runs():
         sk = STAGES.index(tag.split("_", 1)[0])
         merged: dict[str, dict[int, float]] = {}
         for k, d in enumerate(dirs):         # resumed runs continue the iteration count
             sc = _scalars(d)
+            if cut is not None:
+                sc = {t: [(it, v) for it, v in pts if it <= cut] for t, pts in sc.items()}
             start = min((it for pts in sc.values() for it, _ in pts), default=0)
             for t, pts in sc.items():
                 if not (sk == 0 and k == 0) and _episode_stat(t):

@@ -1,419 +1,115 @@
-# DHAV-Hy — High-Speed Locomotion
+# DHAV-Hy high-speed locomotion: team 8914
 
-Starter code for **Inter IIT Tech Meet 15.0 — High speed locomotion policy for a
-wheeled quadruped** (xTerra Robotics).
+One blind (proprioception-only) RL policy for xTerra's DHAV-Hy wheeled-legged quadruped, trained end to end from
+iteration 0 by a single scripted pipeline. It runs at 50 Hz: 360-d input (6 x 60 history of joint states and IMU),
+16-d output (12 leg position targets, 4 wheel velocity targets). The organisers' starter README (submission contract,
+robot notes, leaderboard) is kept at [docs/ORGANISERS_README.md](docs/ORGANISERS_README.md).
 
-Your job: train a blind RL locomotion policy that drives DHAV-Hy as fast as it can, without falling, while staying controllable. This repo
-gives you a working train → evaluate loop so you don't start from zero. The
-interesting work — architecture, reward design, curriculum, training
-methodology — is yours.
+> **Status (2026-12-01): pipeline run complete.** `final.pt` = the S4V stage winner (model_3000) at its trained 6.5 m/s cap, exported by
+> the pipeline's export (the fresh-seed clamp choice of `train/run_pipeline.py final` is still to be run). What it is and what it
+> cannot do: [submission/MODEL_CARD.md](submission/MODEL_CARD.md); the evaluation in `logs/eval/` (speed, CoT, push recovery,
+> payload, latency) is still that of the previous final.pt (S5@4.19) until `final` is re-run; every decision: `logs/pipeline/pipeline.log`.
 
-Read `xTerra Robotics.pdf` in this repo for the full problem statement.
+## Repository layout (endterm guidelines, section 2)
 
----
+| path | contents |
+|---|---|
+| `final.pt` | latest policy: TorchScript (command clamp + lateral-acceleration envelope + zero-command wheel lock + actor), stateless, no governor |
+| `deploy.yaml` | the policy's contract (observation layout, action scales, gains, clips, actuator), read beside `final.pt` |
+| `runners/` | `policy.py` = the architecture (MLP 360 -> 512 -> 256 -> 128 -> 16, ELU) and loader; `run_policy.py` = the 50 Hz inference loop and observation builder |
+| `train/` | `run_pipeline.py` (the whole training, iteration 0 -> final.pt), `launch.sh` (systemd unit), `eval/` (gate and evaluation tools) |
+| `configs/` | `pipeline.yaml`: every stage, curriculum, domain randomisation, ADR range, latency, force, reward parameter and seed |
+| `xterra_loco/` | environment, reward, curriculum and DR code (the organisers' package, extended); robot constants in `xterra_loco/mjlab/assets/dhav1w/dhav1w_constants.py` |
+| `logs/` | `pipeline/<stage>/` (resolved params, stage environment, console log, tensorboard events, selected checkpoint, ADR ranges), `gates/`, `eval/` (speed, CoT, push recovery, payload, latency) |
+| `report/team8914_technical_report.pdf` | technical report (draft outline in `report/`) |
+| `presentation/team8914_novelty_presentation.pdf` | novelty presentation (outline in `presentation/`) |
+| `submission/` | the organisers' documented copy: `final.pt`, `final_weights.pt`, `deploy.yaml`, `agent.yaml`, `MODEL_CARD.md` |
+| `baselines/best_s2/` | the previous best policy and its evaluations, the bar the new run must meet |
+| `docs/` | research log, handover, training guide of the earlier lineage |
 
-## Leaderboard
-
-_Updated 2026-11-30 · 23 teams · 23 evaluated._
-
-**xTerra baseline** is the organisers' reference policy, shown for scale. It is not an entrant: it takes no rank and is not counted in the totals above.
-
-| Team | Falls | Self-contact | Max vx (m/s) |
-| --- | :-: | :-: | --: |
-| xTerra baseline | 4 | 3 | 5.37 |
-| 6621 | 23 | 5 | 3.13 |
-| 3962 | 27 | 8 | 5.74 |
-| 7669 | 8 | 9 | 4.87 |
-| 7114 | 8 | 7 | 8.26 |
-| 9309 | 3 | 0 | 5.84 |
-| 4389 | 0 | 0 | 6.03 |
-| 6739 | 3 | 1 | 6.17 |
-| 1960 | 2 | 2 | 8.37 |
-| IIT_8511 | 2 | 3 | 7.86 |
-| 7532 | 3 | 3 | 7.48 |
-| 9786 | 0 | 0 | 5.81 |
-| IIT_2477 | 12 | 6 | 5.67 |
-| 4860 | 1 | 1 | 3.21 |
-| 5624 | 3 | 4 | 6.45 |
-| 7882 | 0 | 0 | 5.81 |
-| 5709 | 5 | 6 | 9.18 |
-| 2152 | 2 | 2 | 7.48 |
-| 8914 | 1 | 1 | 5.38 |
-| 2792 | 5 | 6 | 8.37 |
-| 3089 | 4 | 2 | 5.00 |
-| 9984 | 27 | 5 | 6.14 |
-| 2259 | 16 | 6 | 7.76 |
-| 6522 | 4 | 1 | 5.65 |
-
----
-
-## 1. Submission contract — read this first
-
-**The architecture in your committed code must match the weights in your
-`final.pt`, at every commit.**
-
-We reconstruct your policy from the runner/model files in your repo and load
-your checkpoint into it. If the code at that commit builds a different network
-than the one your weights were trained in, the load fails or — worse — silently
-succeeds with the wrong shape and your policy behaves like noise. Either way we
-cannot score you.
-
-### What you submit: the `submission/` folder
-
-```
-submission/
-  final.pt           your policy as TorchScript
-  final_weights.pt   the raw checkpoint, weights only
-  deploy.yaml        the contract the evaluator reads your policy through
-  agent.yaml         the runner config it trained under
-  MODEL_CARD.md      what the policy is and what it cannot do
-```
-
-All from the same run. `final.pt` must be **TorchScript** — we do not import
-code from your repository, so a bare checkpoint only loads while your
-architecture matches ours.
-
-`scripts/export_final.py` produces both files and copies the two yamls:
-
-```bash
-python scripts/export_final.py logs/.../<run>/model_<N>.pt
-python scripts/export_final.py --check submission/final.pt
-```
-
-It only knows the stock MLP actor, so if you changed the architecture you will
-need to adapt it. Its docstring has the three-line recipe and the input/output
-contract.
-
-Replace the example that ships here.
-
-Practically:
-
-- Commit the architecture change **in the same commit** as the checkpoint it
-  produced. Never push a `final.pt` from an architecture you have since edited.
-- If you add layers, change widths, change the observation layout, change the
-  history length, or swap the activation — that is an architecture change.
-- Anything needed to reproduce your result end-to-end belongs in the repo.
-
-**Check `deploy.yaml` before every push.** Open it and confirm the **velocity
-limits** are what you actually trained against, along with the joint order,
-action scales, PD gains and per-joint clips. A stale or wrong velocity limit
-means your policy is replayed against a different actuator envelope than it
-learned in, and it will underperform for reasons that have nothing to do with
-your policy. Cheap check, expensive class of mistake.
-
-Sanity check before you push: in a clean checkout of that exact commit, run
-
-```bash
-scripts/eval_hs_dhav1w.sh submission/final.pt
-```
-
-If that works, we can score it.
-
----
-
-## 2. Setup
+## Setup
 
 ```bash
 conda create -n dhav -c conda-forge python=3.12 && conda activate dhav
 pip install -e .
-pip install -r requirements.txt
-```
-
-`requirements.txt` lists the exact versions we develop against — a known-good
-set rather than a hard floor. Install **torch from the PyTorch index** for your
-own CUDA version rather than from that file; ours is a CUDA 12.8 build.
-
-Verify:
-
-```bash
+pip install -r requirements.txt          # torch from the PyTorch index for your CUDA version
 python -c "import mjlab, torch, mujoco, xterra_loco; print('ok')"
+OMP_NUM_THREADS=1 python -m pytest -q tests/   # 231 CPU tests, all must pass
 ```
 
-Everything runs on MuJoCo via [mjlab](https://github.com/mujocolab/mjlab) with
-`rsl_rl` PPO. No Isaac Sim required. We are not limiting you to mjlab though, feel free to try isaaclab
+Evaluation with the team's Terrain.py (our own stress test, not an organiser script) needs nothing outside this repository: it is vendored unmodified at
+`third_party/xterra_ultimate_test/` (commit `6f3d298`; see its README), and every tool defaults to it.
 
----
-
-## 3. Quick start
-
-**Train:**
+## Training: one command
 
 ```bash
-scripts/train_hs_dhav1w.sh                        # background, nohup
-FOREGROUND=1 scripts/train_hs_dhav1w.sh           # watch it
-NUM_ENVS=1024 MAX_ITER=5000 scripts/train_hs_dhav1w.sh
-scripts/train_hs_dhav1w.sh --seed 7               # extra args pass through
+python train/run_pipeline.py plan        # print every stage's resolved command and environment (no run)
+train/launch.sh                          # run the whole pipeline as the systemd user unit xt-e2e
+python train/run_pipeline.py status      # progress; full log in logs/pipeline/pipeline.log
+touch logs/pipeline/STOP                 # clean stop after the current checkpoint; `train/launch.sh` resumes
 ```
 
-Checkpoints and `params/deploy.yaml` land under
-`logs/him_rsl_rl/<experiment>/<run>/`.
+Seed 42, 4096 environments, 24 steps per environment per iteration, PPO (lr 1e-3 adaptive KL 0.01, 5 epochs,
+8 minibatches, gamma 0.99, lambda 0.95, entropy 0.01, clip 0.2), symmetry augmentation, privileged critic for training
+only. Eight stages (32,500 iterations at most); every stage warm-starts from the previous stage's selected checkpoint
+(curriculum and terrain levels carried) and, from S2 on, is KL-anchored to it:
 
-**Watch training with TensorBoard.** Every run logs there by default:
+| stage | adds | iterations (cap / min) |
+|---|---|---|
+| S0 foundation | from scratch: official leg curve, obstacle grid with terrain curriculum, payload, pushes, per-wheel friction 0.3-1.6, commands widened up to the 3.44 m/s wheel limit; **no fall penalty** | 9000 / 6000 |
+| S1 speed | forward cap 3.44 -> 4.19 m/s, friction 0.15-1.6; **fall penalty -250 per fall from here on** | 6000 / 5000 |
+| S2 payload | 10 kg corner-payload lane (30 %) | 3000 / 1500 |
+| S3 motor / sensor DR | ADR: PD gains, effort, motor noise, link mass, damping, wheel spin / roll friction, sensor noise | 3500 / 1500 |
+| S4 forces anywhere | ADR: pushes at any point of the trunk in any direction, leg / wheel kicks, sustained pulls | 3000 / 1500 |
+| S4S slopes (pyramids) | sloped terrain columns, slope-gated posture relaxation, CG guard on wheel contact points projected along gravity | 2000 / 1000 |
+| S4T slopes (tilted gravity) | 30 % of robots on a sustained incline U(0, 25 deg) in any direction (per-robot gravity), zero-command `stand_hold`, tighter yaw tracking | 2000 / 1000 |
+| S4V speed | forward cap 6.5 m/s, adaptive command scheduling (+1 m/s over the robot's speed), wide tracking kernel; slopes, obstacles and forces still trained; runs until speed at cmd 6.0 and falls plateau | 4000 / 500 |
+
+The values each stage uses were chosen by short offline screens (`train/branches/`), written into
+`configs/pipeline.yaml` and logged as `[decision]` lines; `train/run_pipeline.py run` then reproduces every stage and
+`final` from that one file. The full chain and every choice: `docs/handover/e2e_live/PLAN_AND_CURRICULUM.md`
+("Chain as run, 2026-12-01"). Every stage (re)start records the exact config, git commit and a code snapshot in
+`logs/pipeline/<stage>/provenance/`.
+
+Gates every 500 iterations (export, deployability audit, speed probe, headless Terrain.py on the official curve) run on
+CPU while the GPU trains; each stage's checkpoint is chosen on 96 Terrain.py seeds; the final choice is made on fresh
+seeds 300-395 and 400-495 against `baselines/best_s2`, with the S4V winner exported at its 6.5 cap and at 5.5 / 6.0
+(the fastest clamp that falls no more often than best_s2 ships). Details: [train/README.md](train/README.md).
+
+## Robot and motor model (all values in `dhav1w_constants.py`)
+
+- Leg joints follow the **official XTerra leg curve** from iteration 0: tau(w) = min(38.71, 53.34 - 0.9759 w -
+  0.04997 w^2), 0 <= w <= 24.3 rad/s (hip / thigh); knee 2 x tau(2 w); braking = the same curve flipped (Review Meet
+  1); motor noise and effort scale randomised in S3. Wheels: DC law, 14 N.m, 45 rad/s (wheel curve not yet published).
+- PD gains, efforts, armature, stance, action scales and the collision model (conaffinity 1, wheel condim 6,
+  solimp width 0.001, as the evaluation MJCF) are never changed; `tests/test_constants_consistency.py` enforces it.
+
+## Evaluation
 
 ```bash
-tensorboard --logdir logs/
+python runners/policy.py final.pt                       # loads, 360 -> 16
+python scripts/export_final.py --check final.pt
+scripts/eval_hs_dhav1w.sh final.pt                      # organisers' starter evaluation
+python scripts/deploy_audit.py --policy final.pt --actuator-model xterra2026 --out analysis/audit/final
+XT_ACT_LAW=xterra2026 python train/eval/terrain_headless.py --models $PWD/final.pt --scen cruise55 stopgo steer4 \
+    --seeds 96 --seed0 300 --workers 8 --out analysis/terrain_final.json
+python scripts/deploy_audit.py --policy final.pt --slope-yaw --out analysis/audit/slope_yaw   # yaw + hold on 0-25 deg
+python train/eval/terrain_ramps.py --model final.pt --gamma 1.0  # Terrain.py + a 10-25 deg ramp course (viewer)
 ```
 
-Then open <http://localhost:6006>. Point `--logdir` at `logs/` rather than a
-single run and you get every run overlaid on the same axes, which is how you
-compare two ideas. The curves worth watching first are the episode reward, the
-per-term reward breakdown (which term is actually paying, and which is just
-noise), episode length (are episodes ending early because the robot is
-falling?), the action-noise standard deviation, and your curriculum level. A
-run that has gone flat on all of them is finished — see the training guidance
-below.
+`--actuator-model xterra2026` = the training law (flipped braking); `xterra2026_dcbrake` = the law best_s2 was
+trained on; `auto` = the organisers' DC default.
 
-**Warm-start from an earlier policy** to train in stages:
+## Novelty: the centre-of-gravity bound on the stroking gait
 
-```bash
-python scripts/mjlab/train.py --task <task> --warm_start logs/.../model_500.pt
-```
+Above the 3.44 m/s wheel limit the extra speed comes from leg strokes on driven wheels, which no published RL
+controller does. Strokes need leg freedom, which lets the body's mass swing off its support. Three reward terms bound
+the whole-robot COM ground projection against the four-wheel axle rectangle: quadratic outside a 7 cm circle around
+its centre, linear in the offset rate, and a large penalty outside the rectangle. In the earlier lineage this cut the
+COM offset at a 5 m/s command from 29.6 to 4.5 cm. Formulation and evidence:
+`xterra_loco/mjlab/tasks/velocity/mdp/deploy_terms.py` (`cg_guard`) and the technical report.
 
-That transfers the actor and critic weights only; the optimizer, iteration
-counter and curriculum all start fresh, so the new stage runs its full
-schedule against an already-competent policy. It is different from `--resume`,
-which continues the *same* run and restores the optimizer and iteration count
-as well. The donor must have the same observation and action widths — loading
-is strict, so a mismatch fails immediately rather than half-loading.
+## Sources and licences
 
-**Evaluate:**
-
-```bash
-scripts/eval_hs_dhav1w.sh <path/to/model_N.pt>
-VIEWER=1 scripts/eval_hs_dhav1w.sh <ckpt.pt>      # watch it live
-TERRAIN=1 scripts/eval_hs_dhav1w.sh <ckpt.pt>     # + terrain pass
-```
-
-This sweeps the command box and writes `runs.csv`, `summary.csv` and figures
-under `analysis/hs_dhav1w/`. It reads the run's own `deploy.yaml`, so it
-replays your policy with exactly the gains, action scales, joint order and
-clips it trained with.
-
-**Look at the robot:**
-
-```bash
-python -m xterra_loco.mjlab.assets.dhav1w.dhav1w_constants
-```
-
----
-
-## 4. Layout
-
-```
-scripts/
-  train_hs_dhav1w.sh            training entry point (ignoreable)
-  eval_hs_dhav1w.sh             evaluation entry point
-  mjlab/train.py                the trainer the wrapper calls
-  eval_policy_dhav1w.py         command-sweep evaluator
-  sim2sim_mujoco_dhav1w.py      single-rollout MuJoCo driver + obs/action contract
-  _*.py                         helpers: actuator model, scenes, contacts, analytics
-
-xterra_loco/mjlab/
-  assets/dhav1w/                MJCF, meshes, robot constants
-  rl/                           the runner (architecture lives here)
-  tasks/velocity/
-    config/dhav1w/              env + PPO configs for the task
-    mdp/                        rewards, curricula, observations, terminations,
-                                domain randomization
-  terrains/                     terrain generators
-  deploy/                       writes deploy.yaml (the policy contract)
-```
-
-The two files you will spend most of your time in are
-`tasks/velocity/config/dhav1w/phase1_highspeed_env_cfg.py` (env, rewards,
-curriculum, terrain) and `tasks/velocity/mdp/rewards.py` (reward
-implementations).
-
----
-
-## 5. Know the robot
-
-Most wasted weeks come from fighting a limit that is in the hardware, not the
-reward table.
-
-**Rolling tops out at ~3.44 m/s — the robot does not.** Wheels cannot exceed
-40 rad/s, so rolling gives `40 × 0.086 m = 3.44 m/s`. That bounds the *wheels*.
-This is a wheeled quadruped: past that point the wheels contribute no
-propulsion and the legs have to. Whether you go there, and how, is the
-interesting part of the problem.
-
-(45 rad/s is the no-load intercept, where torque is zero — not a reachable
-speed. `45 × 0.086 = 3.87 m/s` is a trap.)
-
-What matters more than the ceiling is the **surplus torque left at the speed
-you command**, which falls to zero as the wheels approach 40 rad/s. Budget for
-that: near the top there is little left for slopes or acceleration.
-
-**Legs:** hip and thigh 40 N·m at 19.03 rad/s no-load, the knee 80 N·m at
-9.52 rad/s (same motor, 2:1 reduction). Leg limits rarely bind. The wheel is
-what constrains you.
-
-### Actuator torque falls with speed
-
-**A motor's available torque is not constant.** A policy that assumes full
-torque at full speed fails exactly where it matters — at the top of the dash,
-where margin is thinnest.
-
-**The endpoints are real; the curve between them is an approximation.** Max
-torque and max speed per joint are correct. What the simulator draws between
-them is a linear droop — the standard first-order BLDC model, not a measured
-characterisation, and we may refine it. You do not need a perfect curve. You
-do need something BLDC-shaped. Modelling *no* curve is what hurts: a flat cap
-lets the policy believe in acceleration it cannot have.
-
-Curves live in `xterra_loco/mjlab/assets/dhav1w/dhav1w_constants.py` —
-`saturation_effort` (stall torque), `velocity_limit` (no-load speed),
-`effort_limit` (flat cap on top). The simulator and `deploy.yaml` both read
-from there, so a change reaches training and evaluation together. Note the
-wheel's joint damping is derived from the two wheel speeds and must stay
-consistent with `xmls/dhav1w.xml`.
-
-### At zero command, stand in the robot's actual stance
-
-When the velocity command is zero, your policy should settle into the stance
-the hardware is calibrated to — `INIT_STATE`, recorded in `deploy.yaml` as
-`default_joint_pos`:
-
-```
-hip 0.0 · thigh 0.65 front / 0.87 rear · calf −1.44 front / −1.37528 rear
-→ base at 0.44049 m, all four wheels level
-```
-
-Nothing stops a policy drifting off it: a reward table that pays for progress
-and says nothing about posture will happily settle into a crouch. That costs
-you on the day — **we hand you the robot zero-calibrated in its standing pose,
-and the dash starts from standing.** A policy whose "at rest" is lower and
-splayed lurches into its own stance before the run begins, with 10 kg on top.
-
-Check it: command zero, let it settle, compare against `default_joint_pos`. If
-they disagree, add a posture penalty gated on near-zero command.
-
-### Operating envelope
-
-- payload ≥10 kg on top; COM shifts ±7 cm in x/y, +14 cm in z
-- lateral push 250 N for 0.1 s
-- surface friction unknown — part of the sim-to-real gap
-- obstacles to ~10 cm, uneven terrain
-- 70° pitch/roll = fall = run over
-
-### These numbers may change, and some you should ask about
-
-We are still developing DHAV-Hy; masses, inertias and actuator parameters may
-be updated, and we will tell you when they are. Do not build anything that
-depends on the third decimal place. If a model update breaks your policy
-outright, it was overfitted to the characterisation — which is what fails on
-hardware too.
-
-PD gains, action scales, torque and velocity limits, joint limits, masses and
-inertias are **characterisations, not hyperparameters**. Tuning them to make a
-simulated policy faster just makes your simulation a worse model. Leave them
-alone by default, and **ask us** before changing anything hardware-coupled.
-
-## 6. Training guidance
-
-**Any time you are not training a policy is wasted GPU time.** Queue the next
-experiment before you analyse the last one.
-
-**Warm-starting helps a lot.** Train something that works at modest difficulty,
-warm-start from it, raise one thing, repeat. Two catches: observation and
-action widths must be unchanged between stages, and anything scheduled on
-iteration count restarts from zero.
-
-**Stop once the reward and curriculum have converged.** Training on in hope of
-improvement wastes resources. **~2 hours is usually enough to see whether an
-idea works.**
-
-**Tune PPO when you make big changes** — a new architecture, for instance.
-Sweeping it against a fixed setup is rarely where the wins are.
-
-**Keep decimation at 2 or 4.** We use 2.
-
-**Too much domain randomisation hurts.** Randomise too hard and the policy
-hedges across every world you showed it, which means slow.
-
-**Curriculum design will be vital**, in our experience. What ships is
-deliberately simple; we expect you to replace it.
-
-## 7. Evaluation guidance
-
-**Know the physics behind any number you quote.** Measured top speed is a
-function of the ground it was measured on — wheel friction above all, then
-payload, terrain and spawn height. When comparing two policies, confirm you
-are comparing them on the same world; most surprising regressions are a
-changed eval setting.
-
-**Evaluate the whole command range, not your best point.** Good mean tracking
-hides a failing high-command tail. A policy that tracks 1 m/s beautifully and
-freezes above 2.5 m/s looks fine on average and scores badly in the dash.
-
-**Low action-noise σ means smooth motion.** A converged policy drives σ down;
-one still thrashing, or chasing a reward it cannot satisfy, keeps it high —
-and high σ shows up as jitter on hardware.
-
-**Remember what is scored.** Speed is the main criterion, but cost of
-transport, yaw control at speed, push recovery and not falling all count, and
-the real run is 60%. A great top speed with one fall scores zero on that run.
-
-## 8. Things that will cost you time if you don't know them
-
-- **The policy is blind.** No terrain information reaches the actor. If you add
-  a privileged observation, it can only go to the critic — anything the actor
-  sees must exist on the real robot from joint encoders and the IMU.
-- **The critic may see more than the actor.** That asymmetry is free and useful.
-- **The robot starts the dash from a standing pose.** Acceleration off the line
-  is part of your time.
-- **Only two attempts on hardware**, best counted. No re-run if the policy falls
-  through its own fault.
-- **`deploy.yaml` is the contract.** The trainer writes it next to every
-  checkpoint — joint order, action scales, PD gains, per-joint clips, observation
-  layout. The evaluator reads it. If you change the action or observation
-  structure, make sure that file still describes it, or your eval silently grades
-  something other than what you trained.
-- **Change the history length if you want; do not change the ordering.** The
-  number of frames the actor sees is yours to tune — more history gives the
-  policy more to infer contact and slip from, at the cost of input width. The
-  *layout* is not: the observation is term-major, each term holding its own
-  frames contiguously, oldest first. If you rebuild that vector anywhere
-  yourself, match it exactly. A wrong ordering raises no error at all — it just
-  produces a policy that behaves like noise.
-- **Check your GPU is not throttling.** If iterations are slower than you expect,
-  look at clocks and memory before optimizing code.
-- **Keep checkpoints you care about.** Copy a good `model_N.pt` somewhere safe,
-  along with its `params/` directory — the architecture and activation cannot
-  always be recovered from the weights alone.
-
----
-
-## 9. Where to look in the code
-
-| I want to... | File |
-|---|---|
-| change rewards / weights | `tasks/velocity/config/dhav1w/phase1_highspeed_env_cfg.py` |
-| write a new reward term | `tasks/velocity/mdp/rewards.py` |
-| change the command range or curriculum | `..._env_cfg.py` → `speed_levels` |
-| change terrain | `..._env_cfg.py` → terrain config, `mjlab/terrains/` |
-| change domain randomization | `tasks/velocity/mdp/domain_randomization.py` |
-| change PPO hyperparameters | `tasks/velocity/config/dhav1w/rl_cfg.py` |
-| change the network architecture | `xterra_loco/mjlab/rl/` and `rl_cfg.py` |
-| change robot masses / actuators | `assets/dhav1w/dhav1w_constants.py`, `assets/dhav1w/xmls/dhav1w.xml` |
-| understand the obs/action contract | `scripts/sim2sim_mujoco_dhav1w.py` (module docstring) |
-
-## 10. Read the papers — recent ones
-
-Blind high-speed locomotion is a fast-moving area, and the published work on
-velocity curricula, history encoders, state estimation from proprioception and
-terrain-robust reward design applies almost directly to this problem.
-
-**Restrict yourself to work from 2023 onward, and prefer the newest.** The
-field moved substantially after 2023, and a 2020-era paper will send you down
-an approach that has since been superseded — you will spend a week
-reimplementing something that a later paper shows is unnecessary. If you find
-two papers solving the same problem, read the more recent one first and work
-backwards through its references only if you need the background.
-
-When you read, look for what the authors did about the things you are stuck
-on: how they scheduled command difficulty, what went into the actor versus the
-critic, how they kept a blind policy stable at speed, and what they randomized
-and by how much. Those details are usually in the appendix, not the abstract.
-
-Good luck.
+Every public paper, codebase and model used is listed with its licence in `licenses/README.md` and in the technical
+report. The provided URDF / MJCF and starter code are xTerra's and are not redistributed.

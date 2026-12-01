@@ -165,6 +165,23 @@ class SelfClearance:
         return G.min(dim=-1).values, G
 
 
+def same_side_mask(names: list[str]) -> torch.Tensor:
+    """Pairs between the front and the rear leg of the same side (FL-RL, FR-RR): wheel-wheel, wheel-calf, calf-calf."""
+    out = []
+    for n in names:
+        legs = {p.split("_", 1)[0] for p in n.split("~")}
+        out.append(legs in ({"FL", "RL"}, {"FR", "RR"}))
+    return torch.tensor(out, dtype=torch.bool)
+
+
+def floor_penalty(gaps: torch.Tensor, floor: float, soft: float, steep: float) -> torch.Tensor:
+    """Per pair: 0 above `soft`; ((soft - gap) / (soft - floor))^2 up to 1 at `floor`; plus steep * ((floor - gap) /
+    floor)^2 below `floor` (stage S4V, SLOPE_PLAN.md 10.2: same-side wheels may close to the 4 cm floor, never below)."""
+    a = ((soft - gaps) / (soft - floor)).clamp(0.0, 1.0) ** 2
+    b = steep * ((floor - gaps) / floor).clamp(0.0, 1.0) ** 2
+    return (a + b).sum(dim=-1)
+
+
 def margin_penalty(gaps: torch.Tensor, margin: float) -> torch.Tensor:
     """sum over pairs of (relu(margin - gap) / margin)^2, capped at 1 per pair."""
     return (((margin - gaps) / margin).clamp(0.0, 1.0) ** 2).sum(dim=-1)

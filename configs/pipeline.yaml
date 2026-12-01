@@ -11,7 +11,7 @@
 seed: 42
 num_envs: 4096
 experiment: mjlab/dhav1w/e2e
-total_iterations: 33000   # sum of stage caps (S1 cut 8000 -> 6000 on 2026-11-29)
+total_iterations: 32500   # sum of stage caps (S1 cut 8000 -> 6000 on 2026-11-29; 2026-11-30: S5 + S6 (8500) out, S4S 2000 + S4V 1000 in), S4T 2000 in, S4V 1000 -> 2000 -> 4000 (2026-12-01, run to plateau)
 save_interval: 100
 
 reward:
@@ -47,6 +47,80 @@ command:
   # each step is kept only if its gate passes against S5 (s6_accepts), and the first rejected step ends S6.
   # User decision 2026-11-29 20:30: replaces the 5.75 -> 6.0 jumps (S1 stalled at 4.44, a 1.3 m/s jump would fail).
   s6_steps: {step: 0.25, max: 6.0, iters: 500}
+
+# S6 mode (speed push, 2026-11-30, docs/handover/e2e_live/SPEED_RESEARCH.md). 'steps' = command.s6_steps, the run as it
+# happened (S6_4.44 rejected). 'fixed' = s6_fixed: one fixed forward cap, consecutive phases, each warm-started from the
+# previous phase's frozen checkpoint (S5 winner first), with its own config overlay (XT_E2E_PHASE) and KL anchor
+# (`anchor` stage's selected checkpoint, `anchor_beta`); `take_last` freezes the phase's last checkpoint without
+# selection (it only prepares the next phase). The last phase is judged like an S6 step (s6_accepts vs the S5 winner:
+# falls, 40 ms latency, audit, wheel contacts at the same cap, flat top speed) and `final` then compares it with the S5
+# winner on fresh seeds. Switching s6_mode to 'fixed' is a user decision, logged as [decision]; it re-runs S6 + final.
+# 2026-11-30 16:15 (user): s6_mode fixed = S5 winner -> S6_G (first 600 iterations of branch G) -> S6_I (branch I).
+# The two phases were trained offline with exactly these configs and adopted (`run_pipeline.py adopt`, configs
+# proven identical); a fresh `run` trains them. The steps run (S6_4.44 rejected) is archived in
+# logs/pipeline/_superseded_20261130_s6_steps_mode/.
+s6_mode: fixed
+s6_fixed:
+  cap: 5.5
+  phases:
+    # branch G (offline 13:56): cap 5.5, ACS, anchor 0.3 to the S5 winner; 601 iterations -> model_600 (= G model_600)
+    - {tag: S6_G, iters: 601, anchor: S5, anchor_beta: 0.3, take_last: true,
+       overlay: {command: {acs: {delta: 1.0, floor: wheel_limit}}}}
+    # branch I (offline 14:52): from S6_G's model_600, + thigh_drive (thigh-led stroke), anchor 0.1 to the S5 winner
+    - {tag: S6_I, iters: 700, anchor: S5, anchor_beta: 0.1,
+       overlay: {command: {acs: {delta: 1.0, floor: wheel_limit}}, reward: {thigh_drive: {weight: 3.0, cap: 0.6}}}}
+  # Alternative if branch H wins (offline 14:21): phases: [{tag: S6_H, iters: 1000, anchor: S5, anchor_beta: 0.1}]
+
+# Stage S4S (slopes; docs/handover/e2e_live/SLOPE_PLAN.md, user 2026-11-30). Everything the stage changes is here.
+slope:
+  terrain:
+    max_deg: 33.0            # curriculum rows 0 -> 33 deg (30 deg goal + 3 deg margin); smooth pyramids, no obstacles
+    slope_share: 0.4         # robots on slope columns (half up = inverted pyramid, half down = pyramid)
+    shares: {flat: 0.1, random_rough: 0.1, boxes_a: 0.1, boxes_b: 0.1, boxes_c: 0.1, boxes_d: 0.1}
+    platform_m: 2.0
+    horizontal_scale: 0.2
+  gate: {lo_deg: 4.0, hi_deg: 8.0, rms_max: 0.02}   # terrain-scan plane fit: slope angle ramp, flatness required
+  relax_r: 0.5               # posture terms x (1 - r * gate) on slopes (screen: 0.5 / 0.8)
+  normal_vz: true            # lin_vel_z_l2 measured along the slope normal on slopes (false only in the control)
+  relax_terms: [joint_pos_penalty, joint_mirror, stand_still, joint_deviation_hip]
+  hold: {weight: 2.0, cmd_thr: 0.1, cap: 1.0}       # slope_hold: zero command on a slope -> penalty on base speed
+  cg_k: 1.0                  # add-on 1: horizontal CG guard x k on slopes (1 = off)
+  cg_contact: true           # CG guard on wheel CONTACT points (axle - r * ground normal), COM and contacts projected
+                             # along gravity onto the gravity-normal plane, on EVERY terrain from S4S on (user
+                             # 2026-11-30: "even on normal runs"); flat ground + vertical gravity = the old result.
+                             # S0-S4 keep the term they trained with (frozen stages, reproducibility).
+  friction_margin: 0.1       # wheel friction >= tan(tile slope) + margin on slope tiles
+  # Fixes from docs/handover/e2e_live/SLOPE_ROOT_CAUSE.md (off = 0; validated before use):
+  row_mix: 0.0               # F1: share of slope-column robots on a uniform random row each episode (data on 25-33 deg)
+  track_widen: 0.0           # F2: x-tracking kernel std x (1 + widen * sin(theta)) on detected slopes (uphill signal)
+  slope_standing: 0.0        # F3: extra zero-command probability per resample on slope columns (hold data)
+  # F1-F3 failed validation (2026-12-01): robots start on the flat tile centre and reach steep uphill only if they can
+  # already climb (SLOPE_ROOT_CAUSE.md section 6). incline_spawn: share of slope-column robots starting ON the incline.
+  incline_spawn: 0.0
+
+# Stage S4V (speed after slopes; SLOPE_PLAN.md 10, user 2026-11-30): branch G's recipe at a higher cap + the same-side
+# clearance floor. Everything the stage changes is here.
+speed:
+  cap: 6.5                   # forward command cap (user: 5.5 is "very modest"); shipped clamp chosen later on fresh seeds
+  acs: {delta: 1.0, floor: wheel_limit}   # adaptive command scheduling (branch G)
+  same_side: {enabled: false, floor: 0.04, soft: 0.05, steep: 10.0}   # OFF: screen picked G (today's 2 cm rule); when on: FL-RL / FR-RR free above 5 cm, never below 4 cm
+  thigh_drive: {weight: 0.0, cap: 0.6}    # off unless the screen picks the light stroke term (branch I used 3.0)
+
+# Stage S4T (slopes by tilted gravity, <= 25 deg; user 2026-12-01; docs/handover/e2e_live/SLOPE_ROOT_CAUSE.md 7-11).
+# S4's terrain unchanged (no pyramids: their faces are <= ~4 m). Values CHOSEN 2026-12-01 = validation T30 (user):
+# 0 falls / 0 self-contacts <= 25 deg, broad 3/72 (SLOPE_ROOT_CAUSE.md 12-15). Zero-command creep: export wheel lock.
+slope_tilt:
+  tilt: {share: 0.3, max_deg: 25.0}       # robots per episode on a sustained incline, theta ~ U(0, max_deg), any direction
+  gate: {lo_deg: 4.0, hi_deg: 8.0, rms_max: 0.02}   # slope angle = ground normal vs gravity
+  relax_r: 0.5
+  relax_terms: [joint_pos_penalty, joint_mirror, stand_still, joint_deviation_hip]
+  normal_vz: true
+  stand_hold: {weight: 3.0, cmd_thr: 0.1, yaw_coef: 0.5, cap: 1.0}   # zero command => no motion, ALL terrain
+  yaw_track: {std: 0.25, weight: 4.5}              # {std, weight} for track_ang_vel_z_exp in S4T+ (null = S4's std 0.5, weight 3); screen 2026-12-01
+  stand_wheel: {weight: 0.0, cap: 10.0}   # OFF: did not remove the creep (exploration noise, SLOPE_ROOT_CAUSE.md 15)
+  cg_k: 1.0
+  cg_contact: true
+  friction_margin: 0.1       # wheel friction >= tan(theta) + margin on tilted robots
 
 friction:
   s0: [0.3, 1.6]        # per wheel, re-sampled every 2.5-4 s
@@ -110,17 +184,37 @@ stages:
      exit: adr_complete_500}
   - {name: S4, task: xTerra-Mjlab-Velocity-Dhav1w-E2E-S4, iterations: 3000, min: 1500, warm: S3, anchor: true,
      exit: adr_complete_500}
-  - {name: S5, task: xTerra-Mjlab-Velocity-Dhav1w-E2E-S5, iterations: 5000, min: 2000, warm: S4, anchor: true,
-     exit: adr_complete_1000}
-  - {name: S6, task: xTerra-Mjlab-Velocity-Dhav1w-E2E-S6, iterations: 3500, min: 1000, warm: S5, anchor: true,
-     exit: cap_steps, optional: true}
+  # User 2026-11-30: S5 (latency), S6 and the G / I runs are set aside (state archived in
+  # logs/pipeline/_superseded_20261130_s5_s6_GI/; their code and config blocks stay). The vertical CG bound stage
+  # S4Z was tried and removed (19:2x). S4S (slopes) follows S4 (SLOPE_PLAN.md); S4V (speed) is added after it.
+  - {name: S4S, task: xTerra-Mjlab-Velocity-Dhav1w-E2E-S4S, iterations: 2000, min: 1000, warm: S4, anchor: true,
+     exit: gates_flat_2}
+  # S4T: slopes <= 25 deg by tilted gravity + zero-command stand-still rule (2026-12-01), warm from S4S's winner.
+  - {name: S4T, task: xTerra-Mjlab-Velocity-Dhav1w-E2E-S4T, iterations: 2000, min: 1000, warm: S4S, anchor: true,
+     exit: gates_flat_2}   # validation passed 2026-12-01 (T30 values; SLOPE_ROOT_CAUSE.md 12-16)
+  # S4V: speed (SLOPE_PLAN.md 10): cap from speed.cap, KL anchor 0.3 to S4T's winner (branch G), accepted vs S4T.
+  - {name: S4V, task: xTerra-Mjlab-Velocity-Dhav1w-E2E-S4V, iterations: 4000, min: 500, warm: S4T, anchor: true,
+     anchor_beta: 0.3, cap_from: speed.cap, exit: gates_flat_2, accept_vs: S4T,
+     accept_override: "user 2026-12-01 ~15:05: accept S4V anyway (rule failed only on same-side wheel contacts 18 vs 7; falls 7/288 vs 16/288)"}
+     # values picked 2026-12-01 11:42 by the S4V screens: variant G (pipeline.log [decision])
+
+# Every pipeline export (gates, selection, final) carries the zero-command wheel lock (user decision 2026-12-01,
+# SLOPE_ROOT_CAUSE.md 16, RULES_AND_DECISIONS.md): newest command |vx|,|vy|,|wz| < cmd_eps AND every wheel slower
+# than w_eps rad/s -> wheel actions 0 (velocity target 0 brakes). Any other case: the policy's output unchanged.
+export:
+  wheel_lock: {enabled: true, cmd_eps: 0.05, w_eps: 8.0, brake_k: 0.0}   # w_eps 2 -> 8 (2026-12-01, SLOPE_ROOT_CAUSE.md 18)
 
 final:
+  # On again 2026-12-01 (user: "prepare the submission ... make sure the pipeline so far is reproducible"):
+  # candidates = the accepted S4V winner (S4T if S4V were rejected), clamped at its 6.5 cap and at vx_clamps below.
+  enabled: true
+  candidates: [S4V]
+  fallback: {S4V: S4T}
   # Forward clamps evaluated at `final` below each candidate's trained cap (plus the other candidate's cap), on the
   # fresh seeds; the fastest variant whose fall rate is <= best_s2 raw's ships (run_pipeline.final_pick).
   # A safety net: falls at gamma 1 are mainly caused by the 10 kg corner payload (docs/handover/e2e_live/
   # S1_FALLS_DIAGNOSIS.md, correction 21:15), so a lower clamp ships only if it is measurably safer on fresh seeds.
-  vx_clamps: [3.44, 3.8]
+  vx_clamps: [5.5, 6.0]   # 2026-12-01: S4V trained to 6.5; lower clamps judged on fresh seeds
 
 gates:
   every: 500                    # export + audit + speed probe + Terrain.py screen, on CPU while training runs
@@ -159,6 +253,20 @@ gates:
   # the selection of each stage in select_stages also runs its candidates and the previous stage's winner at select_ms
   # on the 96 selection seeds and drops candidates significantly worse there (run_pipeline.latency_selection).
   latency: {screen_seeds: 24, select_ms: 40, select_stages: [S5]}
+  # SLOPE_PLAN.md 7.1: the slope battery (deploy_audit --slopes) runs in every gate of these stages; its falls
+  # count in gate_score / improved / selection.
+  slope_stages: [S4S, S4T, S4V]
+  # also gate each stage's LAST checkpoint (a 2000-iteration run ends at model_1999, which multiples of `every` miss;
+  # user 2026-12-01: "we need to check 2000 itr too"). From S4T on; S0-S4S ran without it (their procedure unchanged).
+  gate_last: [S4T, S4V]
+  slope_angles: [15, 20, 25]
+  # user 2026-12-01 12:35: "if it reaches 5.5 we increase the bar to 6 ... we don't compromise on stability".
+  # S4V: a gate faster at cmd 6.0 (mean 0 / 10 kg, +0.1 m/s) with falls not significantly worse and slope falls not
+  # higher also counts as progress (no early exit); selection = fastest at cmd 6.0 among the equally stable.
+  speed_progress: {stages: [S4V], cmd: 6.0, min_gain: 0.1}
+  s4v_ww: true   # S4V acceptance: same-side wheel contacts (ww_probe, S4V env at cap) not above S4T's beyond Poisson noise (user 2026-12-01)   # slope battery in gates / selection: the user's <= 25 deg scope (2026-12-01)
+  # speed-probe commands per stage (default 4.0 / 5.0 / 5.5); S4V trains up to 6.5
+  speed_cmds: {S4V: [5.0, 5.5, 6.0, 6.5]}
   # P1 (user 2026-11-29 23:20): an S6 step is accepted only if its flat top speed at its own cap beats the previous
   # accepted step's (the S5 winner at S1's cap for the first step) by more than min_gain m/s at EVERY payload; otherwise
   # the step bought risk and no speed. Probe: train/eval/speed_probe.py on the step's export clamped at its cap.

@@ -1,4 +1,5 @@
 """P3 (user 2026-11-30 02:20): S5 as fixed latency steps. Orchestrator logic with stubbed stages; S5 env with a ceiling."""
+from legacy_stages import legacy  # noqa: E402  (S5 / S6 set aside 2026-11-30)
 import json
 import os
 import sys
@@ -13,7 +14,7 @@ import run_pipeline as rp  # noqa: E402
 
 class TestP3(unittest.TestCase):
     def test_config(self):
-        P = rp.load_cfg()
+        P = legacy(rp.load_cfg())
         L = P["latency"]["steps"]
         self.assertEqual(L["ceilings"], [25, 30, 35, 40])
         self.assertLessEqual(L["iters"] * len(L["ceilings"]), int(rp.stage_spec(P, "S5")["iterations"]))
@@ -29,7 +30,7 @@ class TestP3(unittest.TestCase):
         self.assertEqual(rp.end_gate_points({100: Path("a")}, 500, 500, step=True), [])  # cap not reached: no gate
 
     def test_s5_accepts(self):
-        P = rp.load_cfg()
+        P = legacy(rp.load_cfg())
         prev = {"falls0": 24, "runs0": 288, "cruise0": 3.90, "lat_falls": 40, "lat_runs": 288}
         ok = {"falls0": 26, "runs0": 288, "cruise0": 3.85, "lat_falls": 30, "lat_runs": 288}
         self.assertTrue(rp.s5_accepts(P, prev, ok)[0])
@@ -39,7 +40,7 @@ class TestP3(unittest.TestCase):
         self.assertTrue(rp.s5_accepts(P, prev, {**ok, "lat_falls": 40})[0])             # equal is kept
 
     def test_stage_env_ceiling(self):
-        P = rp.load_cfg()
+        P = legacy(rp.load_cfg())
         st = {"stages": {"S1": {"cap": 4.19}, "S4": {"selected": __file__}}}
         env = rp.stage_env(P, st, "S5", lat_ceil=30.0, check=False)
         self.assertEqual(env["XT_E2E_LAT_CEIL"], "30")
@@ -47,7 +48,7 @@ class TestP3(unittest.TestCase):
 
     def test_run_s5_chain(self):
         """Steps 25 and 30 accepted, 35 rejected: S5 = step 30, latency [20, 30] carried to S6, 40 never run."""
-        P = rp.load_cfg()
+        P = legacy(rp.load_cfg())
         P["stages"] = [dict(s) for s in P["stages"]]
         ran = []
         results = {"S5_25": (22, 3.92, 30), "S5_30": (23, 3.90, 25), "S5_35": (25, 3.70, 20)}   # 35: cruise -5 %
@@ -89,7 +90,7 @@ class TestP3(unittest.TestCase):
 
     def test_s6_reference_when_s5_kept_no_step(self):
         """S5 = the S4 checkpoint (no step accepted): S6's reference is that checkpoint gated as S5, with lat40."""
-        P = rp.load_cfg()
+        P = legacy(rp.load_cfg())
         calls = []
         old = (rp.gate, rp.log, rp.save_state)
         try:
@@ -133,6 +134,28 @@ class TestP3(unittest.TestCase):
         self.assertEqual(r.lin_vel_x, (-1.5, 4.44))
         dt.raise_to_floor(r, {}, None)
         self.assertEqual(r.lin_vel_x, (-1.5, 4.44))
+
+    def test_std_anneal_schedule(self):
+        """Convergence stage: std goes geometrically from its start to the target and is held and frozen there."""
+        import types
+        import torch
+        from xterra_loco.mjlab.rl import anchored_ppo as A
+        actor = torch.nn.Module(); actor.std_param = torch.nn.Parameter(torch.tensor([1.6, 3.3, 0.2]))
+        fake = types.SimpleNamespace(actor=actor, _std0=None)
+        old = os.environ.get("XT_STD_ANNEAL")
+        try:
+            os.environ["XT_STD_ANNEAL"] = "0.25,4"
+            vals = [A.AnchoredPPO._std_schedule_step(fake) for _ in range(6)]
+        finally:
+            if old is None:
+                os.environ.pop("XT_STD_ANNEAL", None)
+            else:
+                os.environ["XT_STD_ANNEAL"] = old
+        s = actor.std_param.detach()
+        self.assertTrue(torch.allclose(s, torch.tensor([0.25, 0.25, 0.2])))      # held at target; 0.2 untouched
+        self.assertFalse(actor.std_param.requires_grad)
+        self.assertGreater(vals[0], vals[2])                                       # decreasing
+        self.assertAlmostEqual(vals[-1], (0.25 + 0.25 + 0.2) / 3, places=5)
 
     def test_s5_env_with_ceiling(self):
         """The S5 env reads XT_E2E_LAT_CEIL: latency fixed at [lim_lo, ceiling], no ADR curriculum."""

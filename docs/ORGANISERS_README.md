@@ -14,36 +14,51 @@ Read `xTerra Robotics.pdf` in this repo for the full problem statement.
 
 ## Leaderboard
 
-_Updated 2026-11-30 · 23 teams · 23 evaluated._
+_Updated 2026-11-13 · 22 teams · 21 evaluated._
 
 **xTerra baseline** is the organisers' reference policy, shown for scale. It is not an entrant: it takes no rank and is not counted in the totals above.
 
-| Team | Falls | Self-contact | Max vx (m/s) |
+### Ranked
+
+No fall and no self-collision in any evaluation scenario.
+
+| Team | Fell | Self-collision | Max vx (m/s) |
 | --- | :-: | :-: | --: |
-| xTerra baseline | 2 | 2 | 5.37 |
-| 6621 | 5 | 3 | 3.13 |
-| 3962 | 12 | 6 | 5.74 |
-| 7669 | 5 | 6 | 4.87 |
-| 7114 | 5 | 4 | 8.26 |
-| 9309 | 3 | 0 | 5.84 |
-| 4389 | 0 | 0 | 6.03 |
-| 6739 | 3 | 1 | 6.17 |
-| 1960 | 2 | 2 | 8.37 |
-| IIT_8511 | 0 | 1 | 7.86 |
-| 7532 | 3 | 3 | 7.48 |
-| 9786 | 0 | 0 | 5.81 |
-| IIT_2477 | 5 | 6 | 5.67 |
-| 4860 | 1 | 1 | 3.21 |
-| 5624 | 3 | 4 | 6.45 |
-| 7882 | 0 | 0 | 5.81 |
-| 5709 | 3 | 4 | 9.18 |
-| 2152 | 1 | 2 | 7.48 |
-| 8914 | 1 | 1 | 5.38 |
-| 2792 | 2 | 3 | 8.37 |
-| 3089 | 2 | 0 | 5.00 |
-| 9984 | 9 | 5 | 6.14 |
-| 2259 | 7 | 3 | 7.76 |
-| 6522 | 1 | 1 | 7.15 |
+| IIT_8511 | no | no | 8.43 |
+| 9309 | no | no | 6.38 |
+| 9786 | no | no | 6.28 |
+| 1960 | no | no | 6.25 |
+| 6522 | no | no | 6.01 |
+| 7882 | no | no | 5.73 |
+| 2152 | no | no | 5.71 |
+| 7532 | no | no | 5.61 |
+| xTerra baseline | no | no | 5.54 |
+| 2259 | no | no | 5.29 |
+| 7114 | no | no | 5.00 |
+| IIT_2477 | no | no | 3.07 |
+| 3962 | no | no | 0.47 |
+
+### Not ranked
+
+Fell or self-collided in at least one evaluation scenario. The speed reached is still shown.
+
+| Team | Fell | Self-collision | Max vx (m/s) |
+| --- | :-: | :-: | --: |
+| 5624 | yes | yes | 7.20 |
+| 7669 | yes | yes | 6.31 |
+| 4389 | yes | yes | 6.07 |
+| 5709 | yes | yes | 6.05 |
+| 8914 | yes | no | 6.01 |
+| 6621 | yes | no | 5.63 |
+| 9984 | yes | yes | 5.45 |
+| 6739 | yes | yes | 3.14 |
+| 4860 | yes | yes | 3.12 |
+
+### Not evaluated
+
+| Team |
+| --- |
+| 3089 |
 
 ---
 
