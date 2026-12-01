@@ -1,0 +1,97 @@
+{
+ "rows": [
+  {
+   "deg": 15.0,
+   "cmd": 2.0,
+   "kg": 0.0,
+   "fell": true,
+   "reached_top": false,
+   "climbed_frac": 0.701,
+   "v_ramp": 0.672,
+   "t_end": 19.979999999998785
+  },
+  {
+   "deg": 15.0,
+   "cmd": 4.0,
+   "kg": 0.0,
+   "fell": true,
+   "reached_top": false,
+   "climbed_frac": 1.0,
+   "v_ramp": 2.37,
+   "t_end": 12.240000000003468
+  },
+  {
+   "deg": 15.0,
+   "cmd": 7.0,
+   "kg": 0.0,
+   "fell": false,
+   "reached_top": false,
+   "climbed_frac": 0.955,
+   "v_ramp": 2.37,
+   "t_end": 7.8399999999983745
+  },
+  {
+   "deg": 25.0,
+   "cmd": 2.0,
+   "kg": 0.0,
+   "fell": true,
+   "reached_top": false,
+   "climbed_frac": 0.135,
+   "v_ramp": 0.361,
+   "t_end": 19.979999999998785
+  },
+  {
+   "deg": 25.0,
+   "cmd": 4.0,
+   "kg": 0.0,
+   "fell": true,
+   "reached_top": false,
+   "climbed_frac": 0.233,
+   "v_ramp": 0.606,
+   "t_end": 11.780000000002905
+  },
+  {
+   "deg": 25.0,
+   "cmd": 7.0,
+   "kg": 0.0,
+   "fell": false,
+   "reached_top": false,
+   "climbed_frac": 0.233,
+   "v_ramp": 0.814,
+   "t_end": 7.579999999998519
+  },
+  {
+   "deg": 30.0,
+   "cmd": 2.0,
+   "kg": 0.0,
+   "fell": true,
+   "reached_top": false,
+   "climbed_frac": 0.071,
+   "v_ramp": 0.051,
+   "t_end": 19.979999999998785
+  },
+  {
+   "deg": 30.0,
+   "cmd": 4.0,
+   "kg": 0.0,
+   "fell": false,
+   "reached_top": false,
+   "climbed_frac": 0.1,
+   "v_ramp": 0.621,
+   "t_end": 11.480000000002539
+  },
+  {
+   "deg": 30.0,
+   "cmd": 7.0,
+   "kg": 0.0,
+   "fell": false,
+   "reached_top": false,
+   "climbed_frac": 0.1,
+   "v_ramp": 0.621,
+   "t_end": 7.419999999998607
+  }
+ ],
+ "runs": 9,
+ "falls": 5,
+ "reached": 0
+}

@@ -390,3 +390,16 @@ class TestCommandClamp:
         x = lo(obs)
         lo.reset_state(1)
         torch.testing.assert_close(x, lo(ref))
+
+
+def test_e2e_runner_entropy_and_std_cap_from_config(monkeypatch):
+    """2026-12-01: the wheel stds ran to the 4.0 cap under entropy 0.01; both now come from configs policy."""
+    import yaml
+    from xterra_loco.mjlab.tasks.velocity.config.dhav1w import rl_cfg
+    monkeypatch.delenv("XT_ENTROPY_COEF", raising=False)
+    pc = yaml.safe_load(open(Path(__file__).resolve().parents[1] / "configs" / "pipeline.yaml"))["policy"]
+    cfg = rl_cfg.dhav1w_e2e_lstm_runner_cfg()
+    assert cfg.algorithm.entropy_coef == pytest.approx(float(pc["entropy_coef"]))
+    assert cfg.actor.distribution_cfg["std_range"][1] == pytest.approx(float(pc["std_max"]))
+    monkeypatch.setenv("XT_ENTROPY_COEF", "0")
+    assert rl_cfg.dhav1w_e2e_lstm_runner_cfg().algorithm.entropy_coef == 0.0

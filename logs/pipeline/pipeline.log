@@ -1,2 +1,6 @@
 2026-12-01 07:49:04 [S0] start: task xTerra-Mjlab-Velocity-Dhav1w-E2E-S0, 4500 iterations (min 3000), warm None, anchor off, forward range up to 7.0 m/s from S1
 2026-12-01 07:55:45 [S0] start: task xTerra-Mjlab-Velocity-Dhav1w-E2E-S0, 4500 iterations (min 3000), warm None, anchor off, forward range up to 7.0 m/s from S1
+2026-12-01 09:01:44 [S0] start: task xTerra-Mjlab-Velocity-Dhav1w-E2E-S0, 4500 iterations (min 3000), warm None, anchor off, forward range up to 7.0 m/s from S1
+2026-12-01 10:48:35 [S0] gate 500: falls 64/72 cruise 2.32 audit 256/307 -> IMPROVED (flat 0)
+2026-12-01 13:29:02 [S0] end: HARD FAILURE: mean reward 8.21 < 50% of the stage peak 99
+2026-12-01 13:29:02 [S0] selection: 1 gate(s) excluded for audit self-contact / falls -- none clean, using all

@@ -196,7 +196,11 @@ class TestOrchestratorRules(unittest.TestCase):
         self.assertIsNone(rp.hard_failure(spiky, std, [100.0] * 450, P, [0.02] * 400 + [0.08] * 50))
         self.assertIsNone(rp.hard_failure([0.5] * 450, [1.5] * 450, [100.0] * 450, P))
         rew = [100.0] * 1000 + [10.0] * 60
-        self.assertIn("mean reward", rp.hard_failure([0.5] * 1060, [1.5] * 1060, rew, P))
+        # a reward drop alone is not a collapse (S0 2026-12-01: terrain + noise, episodes steady, falls down) ...
+        self.assertIsNone(rp.hard_failure([0.5] * 1060, [1.5] * 1060, rew, P, None, [800.0] * 1060))
+        # ... it is with episodes shortening
+        self.assertIn("episode length fell",
+                      rp.hard_failure([0.5] * 1060, [1.5] * 1060, rew, P, None, [800.0] * 1000 + [300.0] * 60))
 
     def test_selfcol_probe_kinds(self):
         import ast

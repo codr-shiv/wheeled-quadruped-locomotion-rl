@@ -1,0 +1,2 @@
+[export] forward clamp 3.4399999999999995 m/s (checkpoint range: 3.4399999999999995); box {'lin_vel_x': (-1.5, 3.4399999999999995), 'lin_vel_y': (-1.0, 1.0), 'ang_vel_z': (-1.5, 1.5)}
+[OK] stateful LSTM policy -> /home/robotics/xterra_high_speed_challenge/logs/pipeline/S0/selection/exp_500/final.pt (obs 60 -> 16, trained range {'lin_vel_x': (-1.5, 3.4399999999999995), 'lin_vel_y': (-1.0, 1.0), 'ang_vel_z': (-1.5, 1.5)})

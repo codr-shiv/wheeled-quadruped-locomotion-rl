@@ -239,14 +239,20 @@ def dhav1w_e2e_lstm_runner_cfg() -> RslRlOnPolicyRunnerCfg:
                rnn_num_layers=int(pc.get("rnn_layers", 1)), keep_state=bool(pc.get("keep_state", True)),
                zero_frac=float(pc.get("zero_frac", 0.07)), class_name=_STATEFUL_RNN)
     mlp = tuple(int(x) for x in pc.get("mlp", (512, 256, 128)))
+    dist = dict(cfg.actor.distribution_cfg)
+    # 2026-12-01 (S0 it 1000, measured): with entropy 0.01 the 4 wheel stds ran to the 4.0 cap (legs 1.0 -> 1.55) and
+    # the action-rate / smoothness / attitude-rate penalties rose until the reward fell 90 -> 8. Cap and coefficient
+    # come from configs/pipeline.yaml policy (std_max, entropy_coef); XT_ENTROPY_COEF still overrides (S7: 0).
+    dist["std_range"] = (1e-6, float(pc.get("std_max", 4.0)))
     cfg.actor = XtRnnModelCfg(hidden_dims=mlp, activation="elu", obs_normalization=False,
-                              distribution_cfg=dict(cfg.actor.distribution_cfg), **rnn)
+                              distribution_cfg=dist, **rnn)
     cfg.critic = XtRnnModelCfg(hidden_dims=mlp, activation="elu", obs_normalization=False, **rnn)
     cfg.num_steps_per_env = int(pc.get("num_steps_per_env", 64))
     import copy as _copy
 
     alg = _copy.deepcopy(_PPO_CFG)
     alg.num_mini_batches = int(pc.get("num_mini_batches", 16))
+    alg.entropy_coef = float(__import__("os").environ.get("XT_ENTROPY_COEF", pc.get("entropy_coef", 0.01)))
     alg.class_name = "xterra_loco.mjlab.rl.anchored_ppo:AnchoredPPO"
     cfg.algorithm = alg
     return cfg

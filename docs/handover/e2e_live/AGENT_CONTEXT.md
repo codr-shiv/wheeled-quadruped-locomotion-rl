@@ -72,6 +72,13 @@
 - 2026-12-01 ~08:57 [recovery] ramp curriculum bug: `ramp_tracker` only counted robots on ramps steeper than tan 0.07,
   but every ramp robot starts at row 0 (flat), so none could ever promote (ramp_deg stuck at 0 by S0 it 191). Fix:
   track every ramp-column robot. Restarted right after model_200 (resumed from it).
+- 2026-12-01 13:29 S0 ended by the hard-failure rule at it ~1011 ("mean reward 8.21 < 50 % of the stage peak 99");
+  the orchestrator would have selected gate 500 and gone to S1 -> stopped it during the selection (S0 not frozen).
+  Diagnosis (TensorBoard, checkpoints): episode length steady ~800, tip-overs DOWN; reward 90 -> 8 from terrain levels
+  0 -> 5.4 (by it 500) and then noise: the 4 WHEEL stds ran to the 4.0 cap (legs 1.0 -> 1.55), action-rate /
+  smoothness / attitude-rate / soft-torque penalties up, self-collision terminations up. [recovery]: policy
+  entropy_coef 0.01 -> 0.005 and std cap 4.0 -> 2.0 (configs policy; S7 still 0 entropy); the reward-only collapse
+  rule now also needs episodes to shorten or falls to double. S0 resumed from model_1000.
 - 2026-11-30 ~19:00: user stopped `abl_cg` (S0 gate 5500) and chose to build here.
 - 2026-11-30 ~19:00–21:00: v2 implemented; tests 247 passed; LSTM S0 training smoke (512 envs) OK; benchmark at 4096
   envs; full-pipeline smoke run (`train/smoke_run.py`) started.

@@ -24,6 +24,11 @@ policy:
   zero_frac: 0.07           # 7 % of resets start from h = c = 0 (power-on state stays in distribution)
   num_steps_per_env: 64     # 1.28 s rollouts = the truncated-BPTT window
   num_mini_batches: 16      # 4096 x 64 / 16 = 16384 transitions per mini-batch (same size as 24 x 8)
+  # 2026-12-01 [recovery] S0 it 1000: wheel stds ran to the 4.0 cap under entropy 0.01 (legs 1.0 -> 1.55) and the
+  # noise penalties pulled the reward 90 -> 8. Cap 2.0 (legs operate < 1; wheels 3 sigma = 6 < the 12 saturation) and
+  # entropy 0.005 for S0-S5 (S7 keeps 0 via convergence.entropy_coef).
+  entropy_coef: 0.005
+  std_max: 2.0
 
 training:
   # Critic warm-up + weight ramp at every stage start that adds / re-weights a term and at every unlock (plan 4.9).

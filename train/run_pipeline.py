@@ -301,7 +301,7 @@ def _med(x: list[float]) -> float:
 
 
 def hard_failure(vl: list[float], std: list[float], rew: list[float], P: dict,
-                 falls: list[float] | None = None) -> str | None:
+                 falls: list[float] | None = None, ep_len: list[float] | None = None) -> str | None:
     """A training COLLAPSE, as in phase 1b of the earlier run (value loss x13, std 1.58 -> 2.24, reward 112 -> 12,
     falls doubling). Two independent signatures:
       * the critic blows up (recent MEDIAN value loss > k x the stage median, robust to the rare large rewards such as
@@ -317,6 +317,10 @@ def hard_failure(vl: list[float], std: list[float], rew: list[float], P: dict,
         if len(rew) >= 100 else 0.0
     rew_now = sum(rew[-50:]) / max(1, len(rew[-50:]))
     reward_collapsed = peak > 0 and rew_now < (1 - h["reward_drop"]) * peak
+    # 2026-12-01: a reward decline alone is not a collapse (S0 it 1000: terrain levels 0 -> 5.4 and std growth halved the
+    # reward while episodes stayed ~800 steps and falls went down); it also needs episodes to shorten or falls to rise.
+    el = ep_len or []
+    ep_drop = len(el) >= 300 and _mean(el[-50:]) < 0.8 * max(_mean(el[i:i + 50]) for i in range(0, len(el) - 50, 25))
     falls_up = False
     if falls and len(falls) >= 300:
         early = sum(falls[50:250]) / 200
@@ -330,8 +334,9 @@ def hard_failure(vl: list[float], std: list[float], rew: list[float], P: dict,
                 and (falls_up or reward_collapsed):
             return (f"value loss median {recent:.3g} > {h['value_loss_x_median']}x stage median {med:.3g}, std "
                     f"{s0:.3f} -> {s1:.3f}, and {'falls doubled' if falls_up else 'reward collapsed'}")
-    if len(rew) >= 1000 and reward_collapsed:
-        return f"mean reward {rew_now:.3g} < {1 - h['reward_drop']:.0%} of the stage peak {peak:.3g}"
+    if len(rew) >= 1000 and reward_collapsed and (falls_up or ep_drop):
+        return (f"mean reward {rew_now:.3g} < {1 - h['reward_drop']:.0%} of the stage peak {peak:.3g} and "
+                f"{'falls doubled' if falls_up else 'episode length fell'}")
     return None
 
 
@@ -1039,7 +1044,8 @@ def run_stage(P: dict, st: dict, name: str, cap_override: float | None = None, i
         why = hard_failure(tb_series(dirs, "Loss/value"), tb_series(dirs, "Policy/mean_std"),
                            tb_series(dirs, "Train/mean_reward"), P,
                            [a + b for a, b in zip(tb_series(dirs, "Episode_Termination/fell_over"),
-                                                  tb_series(dirs, "Episode_Termination/base_contact"))]) \
+                                                  tb_series(dirs, "Episode_Termination/base_contact"))],
+                           tb_series(dirs, "Train/mean_episode_length")) \
             if it >= 300 and polls % 5 == 0 else None
         if why:
             end_reason = f"HARD FAILURE: {why}"
