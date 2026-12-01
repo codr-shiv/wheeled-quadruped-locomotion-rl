@@ -11,16 +11,16 @@
 /home/team8914/interiit/xterra_high_speed_challenge/scripts/sim2sim_mujoco_dhav1w.py:696: UserWarning: 'torch.load' received a zip file that looks like a TorchScript archive dispatching to 'torch.jit.load' (call 'torch.jit.load' directly to silence this warning)
   ckpt = torch.load(policy_path, map_location="cpu", weights_only=False)
 [audit] stand_10kg: done
-[audit] fwd_1mps: done
-[audit] fwd_2mps: done
-[audit] fwd_3mps: done
-[audit] onset_step_2mps: done
 [audit] stand_push_corner10kg: done
+[audit] fwd_1mps: done
+[audit] onset_step_2mps: done
+[audit] fwd_3mps: done
+[audit] fwd_2mps: done
 [audit] fwd_4mps: done
 [audit] fwd_5mps: done
 [audit] lat_+0.5mps: done
-[audit] top_speed_0kg: done
 [audit] lat_-0.5mps: done
+[audit] top_speed_0kg: done
 [audit] top_speed_10kg: done
 [audit] lat_+1mps: done
 [audit] yaw_+1_mu0.4: done
@@ -252,4 +252,4 @@
 [INFO] Loaded TorchScript policy: /home/team8914/interiit/xterra_high_speed_challenge/final.pt
 [WARN] height minimum -0.3 m is below the trained 0 m; the lowest height commands extrapolate.
 [INFO] 6-D command policy: pose command (height, pitch, roll) = (+0.00 m from nominal → 0.44 m absolute, 0.00 rad, 0.00 rad) — held constant across the battery.
-[audit] gate FAIL 281/307  (18 s) -> /home/team8914/interiit/xterra_high_speed_challenge/logs/eval/audit_xterra2026/audit.md
+[audit] gate FAIL 277/307  (17 s) -> /home/team8914/interiit/xterra_high_speed_challenge/logs/eval/audit_xterra2026/audit.md
