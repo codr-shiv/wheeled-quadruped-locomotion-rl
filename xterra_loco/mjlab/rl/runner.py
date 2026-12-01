@@ -5,7 +5,7 @@ the rollout loop are all inherited unchanged from
 ``mjlab.rl.MjlabOnPolicyRunner`` -> ``rsl_rl.runners.OnPolicyRunner``. The
 actor is rsl-rl's ``MLPModel`` and it consumes the env's ``actor`` obs group
 verbatim: mjlab flattens each obs term's history buffer oldest->newest and
-concatenates per term, so the 360-d input is TERM-MAJOR (6 frames of a 60-d
+concatenates per term, so the 3000-d input (his50 ablation) is TERM-MAJOR (50 frames of a 60-d
 one-step obs, each term holding its own 6 frames contiguously). There is no
 history permutation and no estimator.
 
@@ -198,7 +198,7 @@ class XTerraOnPolicyRunner(MjlabOnPolicyRunner):
 
     # ------------------------------------------------------------------ obs
     def _num_one_step_obs(self) -> int:
-        """Width of ONE frame of the actor group (360 / 6 = 60 for dhav1w).
+        """Width of ONE frame of the actor group (3000 / 50 = 60 for dhav1w his50).
 
         Derived from the env rather than pinned, so an obs-term edit cannot
         leave deploy.yaml describing a stale frame width.

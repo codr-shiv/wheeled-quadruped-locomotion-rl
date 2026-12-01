@@ -92,7 +92,7 @@ def check(path: Path) -> int:
         print("       Run this script on your checkpoint to convert it.")
         return 1
     ts.eval()
-    for dim in (360, 270, 60):
+    for dim in (3000, 360, 270, 60):
         try:
             with torch.inference_mode():
                 out = ts(torch.zeros(1, dim))

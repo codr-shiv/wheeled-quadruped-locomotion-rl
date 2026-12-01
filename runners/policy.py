@@ -2,8 +2,8 @@
 runner files so the checkpoint loads without extra code").
 
 Architecture (stock rsl-rl actor, unchanged from the organisers' starter):
-    input   360 = 6 history frames x 60, term-major, oldest first (deploy.yaml ``observations``)
-    MLP     360 -> 512 -> 256 -> 128 -> 16, ELU between layers, no output activation
+    input   3000 = 50 history frames x 60 (his50 ablation), term-major, oldest first (deploy.yaml ``observations``)
+    MLP     3000 -> 512 -> 256 -> 128 -> 16, ELU between layers, no output activation
     output  16 = FL, FR, RL, RR x (hip, thigh, calf position targets; wheel velocity target), at 50 Hz
 
 ``final.pt`` at the repository root is TorchScript: a command clamp to the trained range (plus a lateral-acceleration
@@ -19,9 +19,9 @@ from pathlib import Path
 import torch
 import torch.nn as nn
 
-OBS_DIM = 360
+OBS_DIM = 3000   # his50 ablation: 50 frames x 60
 ONE_STEP_OBS = 60
-HISTORY = 6
+HISTORY = 50
 ACTION_DIM = 16
 HIDDEN = (512, 256, 128)
 
@@ -43,13 +43,14 @@ class DhavActor(nn.Module):
 
 def actor_from_checkpoint(ckpt: dict) -> DhavActor:
     sd = {k: v for k, v in ckpt["actor_state_dict"].items() if k.startswith("mlp.")}
-    actor = DhavActor()
+    obs_dim = int(sd["mlp.0.weight"].shape[1]) if "mlp.0.weight" in sd else OBS_DIM
+    actor = DhavActor(obs_dim=obs_dim)
     actor.load_state_dict(sd, strict=True)
     return actor.eval()
 
 
 def load_policy(path: str | Path = "final.pt", device: str = "cpu") -> torch.nn.Module:
-    """TorchScript final.pt or a raw checkpoint -> a module mapping (B, 360) -> (B, 16)."""
+    """TorchScript final.pt or a raw checkpoint -> a module mapping (B, obs_dim) -> (B, 16)."""
     path = Path(path)
     try:
         pol = torch.jit.load(str(path), map_location=device)

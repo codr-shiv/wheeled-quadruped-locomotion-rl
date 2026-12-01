@@ -4,7 +4,7 @@ The observation builder follows deploy.yaml exactly (the organisers' contract, a
 scripts/sim2sim_mujoco_dhav1w.py): each 60-d frame is the concatenation, in deploy.yaml order, of
 ``velocity_commands`` (3), ``base_ang_vel`` (3, x 0.25), ``projected_gravity`` (3), ``joint_pos_rel`` (16, relative
 to default, wheels zeroed), ``joint_vel_rel`` (16, x 0.05), ``last_action`` (16, the previous raw action) and
-``pose_commands`` (3, the nominal pose = 0); the 6 frames are stacked TERM-major, oldest first, the first frame
+``pose_commands`` (3, the nominal pose = 0); the frames (deploy.yaml ``history_size``, 50 in the his50 ablation) are stacked TERM-major, oldest first, the first frame
 backfilled. Actions: leg target = default_pos + scale x action (position), wheel target = scale x action (velocity,
 clipped to deploy.yaml's wheel clip).
 
@@ -29,6 +29,7 @@ class PolicyRunner:
     def __init__(self, policy_path: str | Path = "final.pt", deploy_yaml: str | Path = "deploy.yaml"):
         self.policy = load_policy(policy_path)
         self.dep = yaml.safe_load(open(deploy_yaml))
+        self.history = int(self.dep.get("history_size", HISTORY) or HISTORY)   # frames per term, from deploy.yaml
         assert self.dep.get("history_layout") == "term_major_oldest_first", self.dep.get("history_layout")
         self.terms = [(t["name"], float(t.get("scale", 1.0))) for t in self.dep["observations"]]
         order = self.dep["action_joint_order"]
@@ -72,7 +73,7 @@ class PolicyRunner:
         """One 50 Hz step -> 16 joint targets (legs: positions, wheels: velocities), in action_joint_order."""
         frame = self._frame_terms(cmd, gyro, gravity, q, dq)
         for name, v in frame.items():
-            h = self.hist.setdefault(name, deque([v] * HISTORY, maxlen=HISTORY))   # backfill on the first step
+            h = self.hist.setdefault(name, deque([v] * self.history, maxlen=self.history))   # backfill on the first step
             h.append(v)
         obs = np.concatenate([np.concatenate(list(self.hist[n])) for n, _ in self.terms])[None].astype(np.float32)
         with torch.inference_mode():

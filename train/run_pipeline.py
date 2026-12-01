@@ -288,7 +288,11 @@ def record_provenance(d: Path) -> None:
     p = d / "provenance" / stamp
     p.mkdir(parents=True, exist_ok=True)
     shutil.copy2(CONFIG_PATH, p / "pipeline.yaml")
-    git = lambda *a: subprocess.run(["git", *a], cwd=REPO, capture_output=True, text=True).stdout  # noqa: E731
+    def git(*a: str) -> str:   # clusters without git (or a copy without .git) still run; the snapshot below keeps the code
+        try:
+            return subprocess.run(["git", *a], cwd=REPO, capture_output=True, text=True).stdout
+        except OSError:
+            return f"(git unavailable: git {' '.join(a)})\n"
     (p / "git_head.txt").write_text(git("rev-parse", "HEAD") + git("status", "--short"))
     import tarfile
 
@@ -1706,7 +1710,7 @@ def write_reports(P: dict, st: dict, pol: Path, fresh: dict, lat: dict) -> None:
             f"- Forward command clamp: {st['final'].get('clamp')} m/s, picked on fresh Terrain.py seeds: the fastest "
             f"clamp whose fall rate is no worse than best_s2 raw ({st['final'].get('why', '')}; "
             "`logs/pipeline/final/decision.json`).",
-            "- Architecture: MLP 360 -> 512 -> 256 -> 128 -> 16 (ELU), `runners/policy.py`; 50 Hz; 6 x 60 history, "
+            "- Architecture: MLP 3000 -> 512 -> 256 -> 128 -> 16 (ELU), `runners/policy.py`; 50 Hz; 50 x 60 history (his50 ablation), "
             "term-major, oldest first.",
             "- `final.pt`: TorchScript, command clamp to the trained range + lateral-acceleration envelope + actor"
             + (" + zero-command wheel lock (newest command all < cmd_eps and every wheel slower than w_eps -> wheel "

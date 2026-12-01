@@ -1,5 +1,10 @@
 # End-to-end training pipeline: ONE run from iteration 0 to final.pt (train/run_pipeline.py).
 #
+# Ablation: HIS50 (`his50` variant of `curriculum_till_speed`). The actor sees 50 frames of the 60-d one-step obs
+# (3000-d, term-major, oldest first) instead of 6 (360-d): XT_ACTOR_HISTORY_LEN defaults to 50 in env_cfgs.py.
+# The privileged critic (414-d) and everything else (rewards, terrain, ADR, stages, seeds, PPO) are unchanged.
+# S0 starts from scratch (no main-run checkpoint fits a 3000-d actor).
+#
 # Every stage setting lives here; the env (xterra_loco/.../config/dhav1w/e2e_env_cfg.py) and the orchestrator read
 # this file, and the orchestrator records the resolved environment of every stage in logs/pipeline/<stage>/.
 # Robot constants (gains, efforts, speeds, stance, collision, motor curve) are NOT here: they come only from

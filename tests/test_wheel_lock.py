@@ -27,12 +27,12 @@ class TestWheelLock(unittest.TestCase):
         self.p = torch.jit.script(ed.WheelLockPolicy(Bias(), self.ci, self.wv, self.wa, sc, 0.05, 2.0))
 
     def test_indices(self):
-        self.assertEqual(self.ci, [15, 16, 17])                 # newest command frame
-        self.assertEqual(self.wv, [233, 237, 241, 245])         # newest joint_vel frame, wheels
+        self.assertEqual(self.ci, [147, 148, 149])              # newest command frame (his50: 50 frames)
+        self.assertEqual(self.wv, [2037, 2041, 2045, 2049])     # newest joint_vel frame, wheels
         self.assertEqual(self.wa, [3, 7, 11, 15])
 
     def _obs(self, cmd=(0.0, 0.0, 0.0), wheel=0.0):
-        o = torch.zeros(1, 360)
+        o = torch.zeros(1, 3000)
         o[0, self.ci] = torch.tensor(cmd, dtype=torch.float32)
         o[0, self.wv] = wheel * 0.05
         return o
@@ -48,7 +48,7 @@ class TestWheelLock(unittest.TestCase):
             self.assertTrue(torch.all(self.p(self._obs(cmd, w)) == 0.7), (cmd, w))
 
     def test_older_frames_do_not_matter(self):
-        o = self._obs(); o[0, :15] = 3.0                         # older command frames non-zero
+        o = self._obs(); o[0, :147] = 3.0                        # older command frames non-zero
         self.assertTrue(torch.all(self.p(o)[0, self.wa] == 0))
 
 
@@ -95,7 +95,7 @@ class TestBrakeK(unittest.TestCase):
     def test_brake_target(self):
         ci, wv, wa, sc = ed.wheel_lock_indices(DEP)
         p = torch.jit.script(ed.WheelLockPolicy(Bias(), ci, wv, wa, sc, 0.05, 8.0, 10.0, 5.0, 10.0))
-        o = torch.zeros(1, 360); o[0, wv] = 0.5 * 0.05          # every wheel turning +0.5 rad/s, zero command
+        o = torch.zeros(1, 3000); o[0, wv] = 0.5 * 0.05          # every wheel turning +0.5 rad/s, zero command
         a = p(o)
         self.assertTrue(torch.allclose(a[0, wa], torch.full((4,), -5.0 / 5.0)))   # target -k*w = -5 rad/s -> raw -1
         o[0, wv] = 3.0 * 0.05                                    # 3 rad/s -> -30 clipped to -10 -> raw -2
