@@ -84,7 +84,7 @@ Read `Iteration time` in the output. Then delete the run: `rm -rf logs/him_rsl_r
 
 Reference: an RTX A4000 does about 12.8 s/it. Each iteration is 4096 envs × 64 steps = 262k transitions. That is
 2.7× the samples of a run-1 iteration (24 steps). Budget = sum of the stage caps in `configs/pipeline.yaml`
-(28 000 iterations) × s/it, plus gates.
+(14 750 iterations since 2026-12-01: caps halved, S7 kept) × s/it, plus gates. On the A4000: ~16 s/it, ~2.5-3 days.
 
 ### Smoke run of the whole pipeline (optional, a few hours)
 

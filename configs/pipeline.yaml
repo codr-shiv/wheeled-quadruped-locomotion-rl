@@ -9,7 +9,8 @@
 seed: 42
 num_envs: 4096          # every run (controls included) uses the same fleet; lower only if the GPU cannot fit 4096
 experiment: mjlab/dhav1w/e2e
-total_iterations: 28000 # sum of the stage caps below (informational)
+total_iterations: 14750 # sum of the stage caps below (informational). User 2026-12-01: caps and minimums halved
+                        # (S0-S5; S7 kept: its 1000-iteration std anneal is the proven recipe); was 28000
 save_interval: 100
 
 # ---- policy: stateful LSTM (plan section 3) -------------------------------------------------------------------
@@ -125,7 +126,7 @@ latency:                    # S5: total sensor-to-actuation latency per robot pe
   p_nominal: 0.3
   obs_prob: 0.5
   # fixed steps (ceilings), each warm-started from the last accepted one; the first rejected step ends S5
-  steps: {ceilings: [25, 30, 35, 40], iters: 500, max_cruise_drop: 0.03}
+  steps: {ceilings: [25, 30, 35, 40], iters: 250, max_cruise_drop: 0.03}
 
 convergence:                # S7 (LAST training step; organisers: mean action std < 0.3), plan section 7
   std_target: 0.25
@@ -139,17 +140,17 @@ convergence:                # S7 (LAST training step; organisers: mean action st
 
 stages:
   # iterations: the stage's cap; min: never ends earlier; exit: what ends it early (train/run_pipeline.py)
-  - {name: S0, task: xTerra-Mjlab-Velocity-Dhav1w-E2E-S0, iterations: 9000, min: 6000, warm: null, anchor: false,
+  - {name: S0, task: xTerra-Mjlab-Velocity-Dhav1w-E2E-S0, iterations: 4500, min: 3000, warm: null, anchor: false,
      exit: command_ranges_at_max_1000, exit_axes: [lin_vel_x, lin_vel_y]}
-  - {name: S1, task: xTerra-Mjlab-Velocity-Dhav1w-E2E-S1, iterations: 6000, min: 5000, warm: S0, anchor: false,
+  - {name: S1, task: xTerra-Mjlab-Velocity-Dhav1w-E2E-S1, iterations: 3000, min: 2500, warm: S0, anchor: false,
      exit: top_speed_held_1500}
-  - {name: S2, task: xTerra-Mjlab-Velocity-Dhav1w-E2E-S2, iterations: 3000, min: 1500, warm: S1, anchor: true,
+  - {name: S2, task: xTerra-Mjlab-Velocity-Dhav1w-E2E-S2, iterations: 1500, min: 750, warm: S1, anchor: true,
      exit: gates_flat_2}
-  - {name: S3, task: xTerra-Mjlab-Velocity-Dhav1w-E2E-S3, iterations: 3500, min: 1500, warm: S2, anchor: true,
+  - {name: S3, task: xTerra-Mjlab-Velocity-Dhav1w-E2E-S3, iterations: 1750, min: 750, warm: S2, anchor: true,
      exit: adr_complete_500}
-  - {name: S4, task: xTerra-Mjlab-Velocity-Dhav1w-E2E-S4, iterations: 3000, min: 1500, warm: S3, anchor: true,
+  - {name: S4, task: xTerra-Mjlab-Velocity-Dhav1w-E2E-S4, iterations: 1500, min: 750, warm: S3, anchor: true,
      exit: adr_complete_500}
-  - {name: S5, task: xTerra-Mjlab-Velocity-Dhav1w-E2E-S5, iterations: 2000, min: 500, warm: S4, anchor: true,
+  - {name: S5, task: xTerra-Mjlab-Velocity-Dhav1w-E2E-S5, iterations: 1000, min: 250, warm: S4, anchor: true,
      exit: latency_steps}
   - {name: S7, task: xTerra-Mjlab-Velocity-Dhav1w-E2E-S7, iterations: 1500, min: 1000, warm: S5, anchor: true,
      exit: convergence}

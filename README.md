@@ -43,12 +43,12 @@ selected checkpoint; a critic warm-up + weight ramp runs whenever a reward term 
 
 | stage | adds | iterations (cap / min) |
 |---|---|---|
-| S0 foundation | from scratch: official leg curve, obstacle grid on 20 x 10 m tiles + long straight ramps (25 % of robots, <= 15 deg, spawned on the incline, ramp curriculum), slope-gated posture relaxation / slope-normal vertical velocity / slope hold / friction floor, CG bound (horizontal on contact points projected along gravity; vertical height bound), lateral drift (unlocked once yaw is learned), payload, pushes, friction 0.3-1.6, commands widened to the 3.44 m/s wheel limit; no fall penalty | 9000 / 6000 |
-| S1 speed | forward -1.5 .. 7.0 m/s from the start with adaptive command scheduling and a 20 % at-cap lane, thigh-led stroke reward, wide forward kernel, same-side clearance floor 4 cm, fall penalty -250, ramps <= 33 deg with a slope command mix, friction 0.15-1.6 | 6000 / 5000 |
-| S2 payload | 10 kg corner-payload lane (30 %), KL anchor to S1 | 3000 / 1500 |
-| S3 motor / sensor DR | ADR: PD gains, effort, motor noise, link mass, damping, wheel spin / roll friction, sensor noise | 3500 / 1500 |
-| S4 forces anywhere | ADR: pushes at any point of the trunk in any direction, leg / wheel kicks, sustained pulls | 3000 / 1500 |
-| S5 latency | total loop latency in fixed steps 25 / 30 / 35 / 40 ms; the first rejected step ends it | 2000 / 500 |
+| S0 foundation | from scratch: official leg curve, obstacle grid on 20 x 10 m tiles + long straight ramps (25 % of robots, <= 15 deg, spawned on the incline, ramp curriculum), slope-gated posture relaxation / slope-normal vertical velocity / slope hold / friction floor, CG bound (horizontal on contact points projected along gravity; vertical height bound), lateral drift (unlocked once yaw is learned), payload, pushes, friction 0.3-1.6, commands widened to the 3.44 m/s wheel limit; no fall penalty | 4500 / 3000 |
+| S1 speed | forward -1.5 .. 7.0 m/s from the start with adaptive command scheduling and a 20 % at-cap lane, thigh-led stroke reward, wide forward kernel, same-side clearance floor 4 cm, fall penalty -250, ramps <= 33 deg with a slope command mix, friction 0.15-1.6 | 3000 / 2500 |
+| S2 payload | 10 kg corner-payload lane (30 %), KL anchor to S1 | 1500 / 750 |
+| S3 motor / sensor DR | ADR: PD gains, effort, motor noise, link mass, damping, wheel spin / roll friction, sensor noise | 1750 / 750 |
+| S4 forces anywhere | ADR: pushes at any point of the trunk in any direction, leg / wheel kicks, sustained pulls | 1500 / 750 |
+| S5 latency | total loop latency in fixed steps 25 / 30 / 35 / 40 ms; the first rejected step ends it | 1000 / 250 |
 | S7 std convergence | mean action std annealed to 0.25 (organisers: < 0.3), entropy 0, anchor to S5; always LAST | 1500 / 1000 |
 
 Gates every 500 iterations (export, deployability audit, flat speed probe to 7 m/s at 0 / 10 kg, slope battery 15-33

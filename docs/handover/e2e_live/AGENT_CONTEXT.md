@@ -57,6 +57,11 @@
 - 2026-12-01 ~07:10 [decision] user: stop, shrink the gate GPU probes, restart S0. Stopped at iteration 8 (files moved
   to logs/_aborted_20261201_gpu_probe/). COM-height probe + slope replay now use gates.gpu_probe_envs = 128 (were
   256 / 512): measured beside a 4096-env training, peak 15.8 / 16.4 GB, both probes OK, training unaffected.
+- 2026-12-01 ~07:50 [decision] user: halve the stage caps (iteration time cannot drop without changing what is
+  trained; each v2 iteration = 2.7x a run-1 iteration's samples). Stopped at S0 iteration 124 (files moved to
+  logs/_aborted_20261201_halve_caps/). Caps / minimums: S0 4500/3000, S1 3000/2500, S2 1500/750, S3 1750/750,
+  S4 1500/750, S5 1000/250 (latency steps 250 each), S7 unchanged 1500/1000 (proven std anneal). Total 14 750.
+  Relaunched from S0.
 - 2026-11-30 ~19:00: user stopped `abl_cg` (S0 gate 5500) and chose to build here.
 - 2026-11-30 ~19:00–21:00: v2 implemented; tests 247 passed; LSTM S0 training smoke (512 envs) OK; benchmark at 4096
   envs; full-pipeline smoke run (`train/smoke_run.py`) started.
