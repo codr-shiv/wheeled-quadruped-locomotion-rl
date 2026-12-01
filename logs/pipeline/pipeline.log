@@ -188,3 +188,5 @@
 2026-12-01 14:57:34 [S4V] SELECTED iteration 3000: 7/288 falls on 96 seeds, cruise 3.35 m/s; cap 6.5
 2026-12-01 15:00:22 [S4V] REJECTED vs S4T: same-side wheel contacts 18 vs 7 (beyond Poisson noise)
 2026-12-01 15:00:22 [run] all stages done (S4V last); final not run: final.enabled is false
+2026-12-01 15:06:26 [decision] USER 15:10: 'Accept S4V anyway'. Recorded as stages[S4V].accept_override in configs/pipeline.yaml; apply_accept re-run below (cached ww probes).
+2026-12-01 15:06:26 [S4V] ACCEPTED vs S4T BY USER OVERRIDE (user 2026-12-01 15:10: accept S4V anyway (rule failed only on same-side wheel contacts 18 vs 7; falls 7/288 vs 16/288)); the rule failed: same-side wheel contacts 18 vs 7 (beyond Poisson noise)
