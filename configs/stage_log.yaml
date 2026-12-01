@@ -5,4 +5,5 @@ stages:
     end_iter: 1000
     cap: 4500
     final_cap: 4500
-    end_reason: 'HARD FAILURE: mean reward 8.21 < 50% of the stage peak 99'
+    end_reason: 'HARD FAILURE: mean reward 14.1 < 50% of the stage peak 99 and episode
+      length fell'

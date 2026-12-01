@@ -951,6 +951,7 @@ def run_stage(P: dict, st: dict, name: str, cap_override: float | None = None, i
     ck = stage_ck(dirs)
     resumes = 0
     target = max_iter   # the iteration the current trainer process ends at
+    seg_start = max(ck) if ck else 0   # iteration the current trainer process started at (resume transient guard)
     if ck:   # pipeline restarted mid-stage (reboot): resume from the last checkpoint
         last = max(ck)
         tr = Trainer(train_cmd(P, name, max_iter, f"{run_name}_r{len(dirs)}", resume=(ck[last].parent.name, ck[last].name)),
@@ -1046,7 +1047,7 @@ def run_stage(P: dict, st: dict, name: str, cap_override: float | None = None, i
                            [a + b for a, b in zip(tb_series(dirs, "Episode_Termination/fell_over"),
                                                   tb_series(dirs, "Episode_Termination/base_contact"))],
                            tb_series(dirs, "Train/mean_episode_length")) \
-            if it >= 300 and polls % 5 == 0 else None
+            if it - seg_start >= 300 and polls % 5 == 0 else None   # never in the first 300 its after a (re)start
         if why:
             end_reason = f"HARD FAILURE: {why}"
             break
@@ -1096,6 +1097,7 @@ def run_stage(P: dict, st: dict, name: str, cap_override: float | None = None, i
             if ck and max(ck) >= target - 1 and max_iter > target:   # planned continuation after a cap extension
                 last = max(ck)
                 target = max_iter
+                seg_start = last
                 log(st, f"[{tag}] continuing from {last} to the extended cap {max_iter}")
                 tr = Trainer(train_cmd(P, name, max_iter - last, f"{run_name}_x{max_iter}",
                                        resume=(ck[last].parent.name, ck[last].name)), env, PIPE / tag / "train.log")
@@ -1109,6 +1111,7 @@ def run_stage(P: dict, st: dict, name: str, cap_override: float | None = None, i
                 end_reason = "training process died; no more resumes"
                 break
             last = max(ck)
+            seg_start = last
             log(st, f"[{tag}] trainer exited at {last}; resume {resumes}")
             tr = Trainer(train_cmd(P, name, max_iter, f"{run_name}_r{resumes}", resume=(ck[last].parent.name, ck[last].name)),
                          env, PIPE / tag / "train.log")

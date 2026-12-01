@@ -269,12 +269,13 @@
    "run_dirs": [
     "/home/robotics/xterra_high_speed_challenge/logs/him_rsl_rl/mjlab/e2e/dhav1w/2026-12-01_07-49-07_e2e_S0",
     "/home/robotics/xterra_high_speed_challenge/logs/him_rsl_rl/mjlab/e2e/dhav1w/2026-12-01_07-55-48_e2e_S0_r1",
-    "/home/robotics/xterra_high_speed_challenge/logs/him_rsl_rl/mjlab/e2e/dhav1w/2026-12-01_09-01-47_e2e_S0_r2"
+    "/home/robotics/xterra_high_speed_challenge/logs/him_rsl_rl/mjlab/e2e/dhav1w/2026-12-01_09-01-47_e2e_S0_r2",
+    "/home/robotics/xterra_high_speed_challenge/logs/him_rsl_rl/mjlab/e2e/dhav1w/2026-12-01_13-31-59_e2e_S0_r3"
    ],
    "curriculum_done": true,
    "cap0": 4500,
    "pilot_ok": true,
-   "end_reason": "HARD FAILURE: mean reward 8.21 < 50% of the stage peak 99"
+   "end_reason": "HARD FAILURE: mean reward 14.1 < 50% of the stage peak 99 and episode length fell"
   }
  },
  "events": [
@@ -283,6 +284,9 @@
   "2026-12-01 09:01:44 [S0] start: task xTerra-Mjlab-Velocity-Dhav1w-E2E-S0, 4500 iterations (min 3000), warm None, anchor off, forward range up to 7.0 m/s from S1",
   "2026-12-01 10:48:35 [S0] gate 500: falls 64/72 cruise 2.32 audit 256/307 -> IMPROVED (flat 0)",
   "2026-12-01 13:29:02 [S0] end: HARD FAILURE: mean reward 8.21 < 50% of the stage peak 99",
-  "2026-12-01 13:29:02 [S0] selection: 1 gate(s) excluded for audit self-contact / falls -- none clean, using all"
+  "2026-12-01 13:29:02 [S0] selection: 1 gate(s) excluded for audit self-contact / falls -- none clean, using all",
+  "2026-12-01 13:31:56 [S0] start: task xTerra-Mjlab-Velocity-Dhav1w-E2E-S0, 4500 iterations (min 3000), warm None, anchor off, forward range up to 7.0 m/s from S1",
+  "2026-12-01 13:37:07 [S0] end: HARD FAILURE: mean reward 14.1 < 50% of the stage peak 99 and episode length fell",
+  "2026-12-01 13:37:07 [S0] selection: 1 gate(s) excluded for audit self-contact / falls -- none clean, using all"
  ]
 }

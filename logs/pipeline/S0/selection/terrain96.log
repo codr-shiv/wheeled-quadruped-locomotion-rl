@@ -1,10 +1,4 @@
-0 runs resumed from terrain96.json.partial.jsonl, 288 to run
-/home/robotics/xterra_high_speed_challenge/third_party/xterra_ultimate_test/scripts/_ps_dr.py:116: UserWarning: 'torch.load' received a zip file that looks like a TorchScript archive dispatching to 'torch.jit.load' (call 'torch.jit.load' directly to silence this warning)
-  ckpt = torch.load(pp, map_location="cpu", weights_only=False)
-/home/robotics/xterra_high_speed_challenge/third_party/xterra_ultimate_test/scripts/_ps_dr.py:116: UserWarning: 'torch.load' received a zip file that looks like a TorchScript archive dispatching to 'torch.jit.load' (call 'torch.jit.load' directly to silence this warning)
-  ckpt = torch.load(pp, map_location="cpu", weights_only=False)
-/home/robotics/xterra_high_speed_challenge/third_party/xterra_ultimate_test/scripts/_ps_dr.py:116: UserWarning: 'torch.load' received a zip file that looks like a TorchScript archive dispatching to 'torch.jit.load' (call 'torch.jit.load' directly to silence this warning)
-  ckpt = torch.load(pp, map_location="cpu", weights_only=False)
+20 runs resumed from terrain96.json.partial.jsonl, 268 to run
 /home/robotics/xterra_high_speed_challenge/third_party/xterra_ultimate_test/scripts/_ps_dr.py:116: UserWarning: 'torch.load' received a zip file that looks like a TorchScript archive dispatching to 'torch.jit.load' (call 'torch.jit.load' directly to silence this warning)
   ckpt = torch.load(pp, map_location="cpu", weights_only=False)
 /home/robotics/xterra_high_speed_challenge/third_party/xterra_ultimate_test/scripts/_ps_dr.py:116: UserWarning: 'torch.load' received a zip file that looks like a TorchScript archive dispatching to 'torch.jit.load' (call 'torch.jit.load' directly to silence this warning)
