@@ -23,7 +23,9 @@ class TestConfig(unittest.TestCase):
         names = [s["name"] for s in P["stages"]]
         self.assertEqual(names, ["S0", "S1", "S2", "S3", "S4", "S4S", "S4T", "S4V"])
         self.assertEqual(stage(P, "S4S")["warm"], "S4")
-        self.assertFalse(P["final"]["enabled"])
+        self.assertTrue(P["final"]["enabled"])   # 2026-12-01: final from the accepted S4V winner (S4T as fallback)
+        self.assertEqual(P["final"]["candidates"], ["S4V"])
+        self.assertEqual(P["final"]["fallback"], {"S4V": "S4T"})
         for s in P["stages"]:
             self.assertLessEqual(int(s["min"]), int(s["iterations"]))
             if s["warm"]:
