@@ -41,7 +41,8 @@ def smoke_cfg(P: dict, iters: int = 101) -> dict:
     g.update({"every": 100, "screen_seeds": 1, "stage_seeds": 1, "select_seeds": 1, "final_seeds": 1,
               "latency_seeds": 1, "eval_workers": 6})
     g["latency"]["screen_seeds"] = 1
-    g["slope"]["seeds"] = 1
+    g["runup"] = {"angles": [25], "cmds": [4], "payloads": [0]}
+    S["final"]["clamps"] = [5.5, 7.0]
     return S
 
 

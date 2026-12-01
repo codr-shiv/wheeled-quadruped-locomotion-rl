@@ -33,20 +33,28 @@ reward:
   fall_penalty: 250.0       # reward units per fall (70 deg tilt or trunk contact), from fall_penalty_from on
   fall_penalty_from: S1
   # Horizontal CG bound (the novelty): COM ground projection vs the 4-wheel axle rectangle.
-  cg: {r_circle: 0.07, out_scale: 0.05, w_circle: -1.0, w_rate: -1.0, w_outside: -10.0}
-  # Vertical CG bound from S0: COM height above ground 0 in [lo, hi], linear over the 5 cm band, quadratic beyond;
-  # rate = |dh/dt|. Weights PROVISIONAL (plan 9.1: the S4Z screen was not finished in run 1; the rate stays below
-  # the bound's weight).
-  cg_height: {lo: 0.25, lo_quad: 0.20, hi: 0.48, hi_quad: 0.53, w_bound: -10.0, w_rate: -1.0}
+  # contact: support polygon = wheel CONTACT points (axle - r * ground normal), COM and contacts projected along gravity
+  # (plan 4.2; flat ground + vertical gravity = the axle-rectangle result), from S0 on all terrain.
+  cg: {r_circle: 0.07, out_scale: 0.05, w_circle: -1.0, w_rate: -1.0, w_outside: -10.0, contact: true}
+  # Vertical CG bound from S0: COM height above ground 0 in [lo, hi], linear over the 5 cm band, quadratic beyond.
+  # Height bound ONLY (plan 4.2, revision 2026-12-01): the rate term made the policy vertically stiff in the S4Z
+  # screen (32/72 vs 7/72 falls), so w_rate = 0. w_bound PROVISIONAL (screen 5 / 10 / 20 at S0's end).
+  cg_height: {lo: 0.25, lo_quad: 0.20, hi: 0.48, hi_quad: 0.53, w_bound: -10.0, w_rate: 0.0}
   wide_x_kernel: {std: 2.0, weight: 3.0, from: S1}       # forward kernel std 2 above the wheel limit
   thigh_drive: {weight: 3.0, cap: 0.6, from: S1}         # branch I's thigh-led stroke, learned early
-  slope:                                                  # active on slope tiles only (plan 4.7)
-    hold_drift: -2.0        # |v_body_xy| at standstill on a slope (screen 1 / 2 / 4)
-    hold_from: S0
+  slope:                    # plan 4.3 / 4.4 / 4.8 / 6.6, from S0; gated by the terrain-scan plane fit
+    gate: {lo_deg: 4.0, hi_deg: 8.0, rms_max: 0.02}   # slope angle ramp 4 -> 8 deg, smooth plane only
+    relax_r: 0.5            # posture terms x (1 - r * gate) on slopes
+    relax_terms: [joint_pos_penalty, joint_mirror, stand_still, joint_deviation_hip]
+    normal_vz: true         # lin_vel_z_l2 along the ground normal on slopes
+    hold: {weight: 2.0, cmd_thr: 0.1, cap: 1.0, from: S0}   # slope_hold: zero command -> min(|v_world|, 1) (screen 2 / 4)
+    friction_margin: 0.1    # wheel friction >= tan(tile slope) + margin on ramp tiles
     slip_lateral: -1.0      # downhill speed while vy is commanded (screen 0.5 / 1 / 2)
     slip_from: S1
+  clearance:                # plan 4.7: same-side front-rear pairs (FL-RL, FR-RR): free above 5 cm, x10 below 4 cm
+    same_side: {floor: 0.04, soft: 0.05, steep: 10.0, from: S1}
   drift:                                                  # gated until yaw is learned (plan 4.8)
-    heading: -1.0           # |psi - psi_ref| while |wz_cmd| < 0.05 (screen 0.5 / 1 / 2)
+    heading: 0.0            # REMOVED (plan 4.9, revision 2026-12-01): heading drift is checked at the gates
     lateral: -0.5           # sideways creep off the latched line, m/s (screen 0.25 / 0.5 / 1)
     unlock: {threshold: 0.8, hold_iters: 500}
     force_at: S2            # not unlocked by the end of S1 -> forced on at S2's start, logged as [decision]
@@ -63,12 +71,19 @@ command:
   fixed_axes: [lin_vel_x, lin_vel_y, ang_vel_z]   # from speed_from on: all three held at their full ranges
   acs: {delta: 1.0, floor: wheel_limit}            # new forward command <= current speed + 1.0, ceiling >= 4.44
   atcap_lane: {share: 0.2, band_frac: 0.1}         # 20 % of draws at [0.9, 1] x the forward cap
-  slope_mix: {from: S1, top_speed: 0.30, lateral: 0.25, standstill: 0.25, yaw: 0.20}
+  slope_mix: {from: S1, top_speed: 0.30, lateral: 0.25, standstill: 0.25, yaw: 0.20}   # ramp robots (plan 6.4)
   band: {promote_err: 0.20, demote_err: 0.30, min_windows: 3, fine_step: 0.25, min_steps: 500}   # S0 only
 
-terrain:
-  # Slope columns (pyramid + inverted), robots assigned by index (a fixed share in every PPO batch).
-  slopes: {S0: {share: 0.15, max_deg: 15.0}, S1: {share: 0.20, max_deg: 25.0}}
+terrain:                    # plan section 6 (revision 2026-12-01): long straight ramps, robots ON the incline
+  tile: [20.0, 10.0]        # every tile 20 m along x (= the ramp fall line) x 10 m; box obstacles keep their density
+  up_dist: 5.0              # non-ramp columns promote after 5 m (half the old 10 m tile: obstacle curriculum unchanged)
+  ramps: {S0: {share: 0.25, max_deg: 15.0}, S1: {share: 0.25, max_deg: 33.0}}   # 25 % of robots by index, 0 -> max
+  ramp: {columns: 3, platform: 1.0, apron: 1.0, horizontal_scale: 0.2, margin_y: 1.0, fall_line_share: 0.6,
+         heading_jitter_deg: 15.0}
+  # promotion = held or gained height: commanded >= min_up m uphill and drove >= promote_frac of it (capped at a face),
+  # or stood >= hold_time s within hold_drift m; demotion: < demote_frac uphill, or a stop drifting > demote_drift m
+  ramp_curriculum: {min_up: 2.0, promote_frac: 0.5, demote_frac: 0.25, hold_time: 3.0, hold_drift: 0.5,
+                    demote_drift: 1.0}
 
 friction:
   s0: [0.3, 1.6]            # per wheel, re-sampled every 2.5-4 s
@@ -145,6 +160,9 @@ final:
   # significantly worse than the S5 winner's (Wilson, 288 runs). Otherwise the run stops with a report (no silent
   # fallback). Forward clamp = the trained cap.
   compare: [S5, S7]
+  # plan 5: shipped clamp = the fastest of these that does not fall in the speed probe at that command (0 / 10 kg) and
+  # whose fresh-seed broad falls are not significantly worse than the full-cap export's
+  clamps: [5.5, 6.0, 6.5, 7.0]
 
 gates:
   every: 500                # export + audit + probes + Terrain.py screen, on CPU while training runs
@@ -170,5 +188,7 @@ gates:
   broad: {payload_kg: 10.0, corner_xy: 0.07, payload_dz: 0.14, mu_lo: 0.25, mu_hi: 1.25}
   selfcol: {num_envs: 1024, steps: 1000, seed: 7}
   latency: {screen_seeds: 24, select_ms: 40, select_stages: [S5, S7]}
-  # Slope screen (plan 8): 15 / 25 deg ramps x {vx 5.5, standstill, vy +1, yaw +1.5}
-  slope: {angles: [15, 25], seeds: 4, vx: 5.5}
+  # plan 8 (every gate): slope battery (deploy_audit --slopes, 15-33 deg, 0 / 10 kg) + a real ramp with a run-up;
+  # their falls count in gate_score / selection; flat speed probe at speed_cmds + top_cmd (0 / 10 kg)
+  runup: {angles: [15, 25, 30], cmds: [2, 4, cap], payloads: [0]}
+  speed_cmds: [5.5, 6.0, 6.5]

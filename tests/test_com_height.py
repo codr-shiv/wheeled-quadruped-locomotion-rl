@@ -96,10 +96,10 @@ class TestStage(unittest.TestCase):
             E.CONFIG_PATH = old
         P = rp.load_cfg()
         g = P["reward"]["cg_height"]
-        self.assertLess(abs(g["w_rate"]), abs(g["w_bound"]))     # user: rate weight below the bound's
+        self.assertEqual(g["w_rate"], 0.0)                      # lstm_scratch_withoutcg: no COM-height rate term
         for s, c in cfgs.items():
             self.assertEqual(c.rewards["com_height_bound"].weight, -abs(g["w_bound"]), s)
-            self.assertEqual(c.rewards["com_height_rate"].weight, -abs(g["w_rate"]), s)
+            self.assertNotIn("com_height_rate", c.rewards, s)
             self.assertEqual(list(c.observations["critic"].terms)[-1], "com_height", s)   # appended LAST
             self.assertNotIn("com_height", c.observations["actor"].terms)               # privileged only
 

@@ -10,9 +10,11 @@ per step, 16-d output (12 leg position targets, 4 wheel velocity targets). Built
 policy comes from one scripted pipeline (`train/run_pipeline.py`, started by `train/launch.sh`), from iteration 0 to
 `final.pt`.
 
-**State (2026-11-30, branch `lstm_scratch`):**
-- Curriculum v2 (`docs/handover/e2e_live/CURRICULUM_V2_PLAN.md`) is implemented and smoke-tested on the build PC.
-- The full run has not started; it will run on another GPU. There is no `final.pt` yet.
+**State (2026-12-01, branch `lstm_scratch`):**
+- Curriculum v2, REVISED plan of 1 Dec (`docs/handover/e2e_live/CURRICULUM_V2_PLAN.md`; section 14 = how it was
+  built): the other PC's slope / CG work (`scratch_run` 7f617b4) ported from S0 / S1 (long ramps, contact-point CG,
+  height bound only, heading hold removed, same-side clearance floor).
+- The full run runs on THIS workstation (user 2026-12-01). There is no `final.pt` yet.
 - All run-1 artifacts (MLP logs, checkpoints, `baselines/best_s2`, submission) were removed: this branch starts from
   scratch.
 
@@ -110,14 +112,19 @@ $PY scripts/deploy_audit.py --policy <dir>/final.pt --actuator-model xterra2026 
 organisers' Phase1.
 - Actor history_length = 1.
 - Vertical + horizontal CG bound from S0, with COM height appended LAST to the critic.
-- Slope columns `slope_up` / `slope_down` (15 % ≤ 15° in S0, 20 % ≤ 25° from S1). Robots are on a fixed column by
-  index, so every batch has slope data. Slope command mix from S1.
+- Tiles 20 × 10 m (x = ramp fall line). Ramp columns `slope_ramp_a..c` (`mdp/ramp_terrain.py`): 25 % of robots by
+  index, ≤ 15° in S0, ≤ 33° from S1, spawned ON a face (`ramp_spawn`), ramp curriculum (`ramp_tracker` +
+  `terrain_levels_ramp`; other columns promote after 5 m). Slope gate from S0 (plane fit): posture relaxation,
+  slope-normal `lin_vel_z`, `slope_hold`, friction ≥ tan + 0.1. Slope command mix on ramps from S1.
+- CG: horizontal guard on wheel contact points projected along gravity; vertical height bound only (rate weight 0).
+  `heading_drift` weight 0 (heading checked at gates); same-side clearance floor 4 cm from S1.
 - From S1: forward −1.5 … 7.0 m/s fixed with ACS (`acs_delta` 1, floor = wheel limit) and a 20 % at-cap lane;
   `thigh_drive`; wide-x kernel; fall penalty. All kept through S7 (no cap freeze).
 - S2 payload lane, S3 ADR (DR), S4 forces ADR, S5 latency steps (`XT_E2E_LAT_CEIL`), S7 = S5's env with latency
   frozen.
-- New terms in `mdp/slope_drift_terms.py`: `slope_hold_drift`, `slope_slip_lateral`, `heading_drift` /
-  `lateral_drift` with a latched heading, and the `drift_unlock` curriculum, which sets `env._xt_speed_drift_unlock`.
+- Terms in `mdp/slope_drift_terms.py`: `slope_slip_lateral`, `lateral_drift` (latched heading; `heading_drift` exists
+  at weight 0), the `drift_unlock` curriculum (sets `env._xt_speed_drift_unlock`). Slope-gated terms, contact CG and
+  slope friction: `mdp/deploy_terms.py`.
   The slope command mix is in `mdp/commands.py` (`_slope_mix`).
 - Other terms: `mdp/deploy_terms.py`; ADR: `mdp/adr.py`; forces: `mdp/forces.py`; motor law: `xterra_loco/actuator_curves.py`.
 
@@ -125,13 +132,15 @@ organisers' Phase1.
 - For each stage, it builds the stage env (scrubs legacy `XT_*`, sets `XT_CARRY_CURRICULUM`, anchor, carried ADR
   ranges, the S7 anneal vars, and `XT_FORCE_DRIFT_UNLOCK` at S2 if needed). It launches `scripts/mjlab/train.py`
   warm-started from the previous stage's selected checkpoint and polls checkpoints every 60 s.
-- Every 500 iterations it runs a gate in a CPU thread: export → audit → speed probe to 7 m/s at 0/10 kg → slope probe
-  → torque probe → COM-height probe (GPU, 256 envs) → broad Terrain.py screen (+ 40 ms latency in S5/S7).
+- Every 500 iterations it runs a gate in a CPU thread: export → audit → speed probe 4/5.5/6/6.5/7 m/s at 0/10 kg →
+  slope battery (`deploy_audit --slopes`) → ramp run-up (`ramp_runup_probe.py`) → torque probe → COM-height probe and
+  slope replay (GPU) → broad Terrain.py screen (+ 40 ms latency in S5/S7). Battery + run-up falls count in selection.
 - Stage exits: S0 ranges at max, S1 top-band error held, gates flat, ADR complete, S5 steps, S7 anneal done.
 - `select` (top 3 → 288 runs, `pick_candidate`): no self-contact; falls not significantly worse than the best
   candidate; then ≥ 5.5 m/s at 0 and 10 kg; fewer slope falls; top speed.
-- `final`: S7 versus the S5 winner on fresh seeds 300–495 (broad, slope, 40 ms, speed, std). S7 ships only if std
-  < 0.3 and it is not significantly worse; otherwise the pipeline stops for the user.
+- `final`: S7 versus the S5 winner on fresh seeds 300–495 (broad, slope battery + run-up, 40 ms, speed, std). S7 ships
+  only if std < 0.3 and it is not significantly worse; otherwise the pipeline stops for the user. The shipped clamp is
+  the fastest of `final.clamps` (5.5–7.0) that passes the speed probe and the broad falls bar. S6 is skipped.
 - State: `logs/pipeline/state.json` (fsync + `.bak`); provenance per (re)start in `logs/pipeline/<stage>/provenance/`.
 
 ## Gotchas

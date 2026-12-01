@@ -57,7 +57,7 @@ STATE_PATH = PIPE / "state.json"
 STOP = PIPE / "STOP"
 EVAL = REPO / "train" / "eval"
 TB_ROOT = REPO / "logs" / "him_rsl_rl"
-# Stages whose policies trained total loop latency (gates add the 40 ms checks). By name, not by position: S4Z
+# Stages whose policies trained total loop latency (gates add the 40 ms checks). By name, not by position: any
 # (vertical CG bound, 2026-11-30) sits at index 5 of the stage list and never trained latency.
 LATENCY_STAGES = ("S5", "S7")
 LEGACY_ENV = ("XT_WARM_STD_SCALE", "XT_ENTROPY_COEF", "XT_GOV", "XT_TERM_PEN", "XT_HW_ALPHA_PIN", "XT_SOFT_LAW",
@@ -88,8 +88,9 @@ def gate_screen(g: dict) -> str:
 
 
 def gate_score(g: dict) -> tuple:
-    """Lower is better: (falls, -cruise speed). Falls first (organisers: stability gate before speed)."""
-    return (g.get("falls", 1e9), -g.get("cruise_v", 0.0))
+    """Lower is better: (falls, -cruise speed). Falls first (organisers: stability gate before speed). In slope stages
+    (gates.slope_stages) the slope battery's falls count too (absent elsewhere: 0)."""
+    return (g.get("falls", 1e9) + g.get("slope_falls", 0), -g.get("cruise_v", 0.0))
 
 
 def gate_valid(g: dict) -> bool:
@@ -102,9 +103,10 @@ def improved(new: dict, best: dict | None, speed_tol: float = 0.02) -> bool:
         return False
     if best is None:
         return True
-    if new["falls"] < best["falls"]:
+    fn, fb = new["falls"] + new.get("slope_falls", 0), best["falls"] + best.get("slope_falls", 0)
+    if fn < fb:
         return True
-    return new["falls"] == best["falls"] and new.get("cruise_v", 0.0) > best.get("cruise_v", 0.0) * (1 + speed_tol)
+    return fn == fb and new.get("cruise_v", 0.0) > best.get("cruise_v", 0.0) * (1 + speed_tol)
 
 
 def adr_complete(adr_state: dict | None) -> bool:
@@ -172,7 +174,7 @@ def top_speeds(rows: list[dict], top_cmd: float) -> dict[float, float]:
     for kg in sorted({float(r.get("kg", 0.0)) for r in rows}):
         rr = [r for r in rows if float(r.get("kg", -1)) == kg and float(r["v_cmd"]) <= top_cmd + 1e-6]
         if rr:
-            out[kg] = float(max(rr, key=lambda r: float(r["v_cmd"]))["vx_mean"])
+            out[kg] = float(max(rr, key=lambda r: float(r["v_cmd"])).get("vx_mean", 0.0))   # a fall ("error") = 0
     return out
 
 
@@ -357,7 +359,7 @@ def stage_env(P: dict, st: dict, name: str, extra_cap: float | None = None, chec
             assert warm is not None and warm.exists(), f"{name}: warm-start stage {spec['warm']} has no selected checkpoint"
         env["XT_CARRY_CURRICULUM"] = "1"
     if spec.get("anchor"):
-        env["XT_ANCHOR_BETA"] = str(P["anchor_beta"])
+        env["XT_ANCHOR_BETA"] = str(spec.get("anchor_beta", P["anchor_beta"]))
         env["XT_ANCHOR_CKPT"] = str(warm)
     k = [s["name"] for s in P["stages"]].index(name)
     # v2: no forward-cap freeze (the -1.5 .. speed_cap range is kept from S1 on, configs command.speed_cap)
@@ -520,6 +522,14 @@ def export(ckpt: Path, out: Path, vx_max: float | None = None) -> Path:
     return out / "final.pt"
 
 
+def same_side_gap(audit: dict) -> float:
+    """Minimum same-side front-rear clearance (FL-RL / FR-RR collision geoms, mj_geomDistance; capped at 5 cm) over
+    the audit's scenarios (SLOPE_PLAN.md 10.3: >= 4 cm required in S4V)."""
+    vals = [float(r["min_same_side_clear_m"]) for r in audit.get("results", {}).values()
+            if r.get("min_same_side_clear_m") is not None]
+    return min(vals) if vals else float("nan")
+
+
 def gate(P: dict, stage: str, ckpt: Path, n: int, seeds: int) -> dict:
     G = PIPE / stage / "gates" / str(n)
     screen = screen_of(P, stage)
@@ -553,6 +563,7 @@ def gate(P: dict, stage: str, ckpt: Path, n: int, seeds: int) -> dict:
         g["audit_failed"] = sorted(f"{c['scenario']}|{c['rule']}" for c in a["checks"] if not c["pass"])
         g["audit_self_contact"] = sum(1 for r in a["results"].values() if r.get("self_contact_ticks"))
         g["audit_falls"] = sum(1 for r in a["results"].values() if r.get("fell"))
+        g["same_side_gap_min"] = same_side_gap(a)
         turn = [c["value"] for c in a["checks"] if c["rule"] == "tracks wz" and c["scenario"].startswith("turn")]
         g["turn_yaw_err"] = float(turn[0]) if turn else None
     except Exception as e:  # noqa: BLE001
@@ -577,15 +588,18 @@ def gate_probes(P: dict, stage: str, ckpt: Path, pol: Path, G: Path) -> None:
     w = str(P["gates"]["workers"])
     env1 = {**os.environ, "OMP_NUM_THREADS": "1"}
     top = float(P["gates"].get("top_cmd", P["command"]["speed_cap"]))
-    cmds = sorted({4.0, 5.0, 5.5, 6.0, top})
+    cmds = sorted({4.0, *map(float, P["gates"].get("speed_cmds", [5.5, 6.0, 6.5])), top})
     _run([PY, "scripts/deploy_audit.py", "--policy", str(pol), "--workers", "3", "--actuator-model", "xterra2026",
           "--out", str(G / "audit")], G / "audit.log", env1)
     _run([PY, str(EVAL / "speed_probe.py"), str(pol), "--cmds", *map(str, cmds), "--payloads", "0", "10",
           "--workers", "3", "--actuator-model", "xterra2026", "--out", str(G / "speedprobe.json")], G / "probe.log", env1)
-    sl = P["gates"].get("slope") or {}
-    _run([PY, str(EVAL / "slope_probe.py"), str(pol), "--angles", *map(str, sl.get("angles", [15, 25])),
-          "--seeds", str(sl.get("seeds", 4)), "--vx", str(sl.get("vx", 5.5)), "--workers", w,
-          "--out", str(G / "slope.json")], G / "slope.log", env1)
+    # plan 8: slope battery (tilted gravity, from rest: 15-33 deg, 0 / 10 kg, hold / up / down / traverse / sideways)
+    _run([PY, "scripts/deploy_audit.py", "--policy", str(pol), "--slopes", "--workers", w,
+          "--actuator-model", "xterra2026", "--out", str(G / "slope")], G / "slope.log", env1)
+    ru = P["gates"].get("runup") or {}   # plan 8: a real ramp with a run-up
+    _run([PY, str(EVAL / "ramp_runup_probe.py"), str(pol), "--angles", *map(str, ru.get("angles", [15, 25, 30])),
+          "--cmds", *map(str, ru.get("cmds", [2, 4, "cap"])), "--payloads", *map(str, ru.get("payloads", [0])),
+          "--workers", w, "--out", str(G / "runup.json")], G / "runup.log", env1)
     _run([PY, str(EVAL / "torque_rms_probe.py"), f"gate={pol}", "--cmds", "5.5", "--payloads", "0", "10",
           "--workers", "3", "--out", str(G / "torque.json")], G / "torque.log", env1)
     if os.environ.get("XT_GATE_GPU_PROBES", "1") == "1":
@@ -596,6 +610,9 @@ def gate_probes(P: dict, stage: str, ckpt: Path, pol: Path, G: Path) -> None:
             env_g["XT_E2E_CARRIED"] = str(PIPE / spec["warm"] / "carried_ranges.json")
         _run([PY, str(EVAL / "com_height_probe.py"), "--task", spec["task"], "--ckpt", str(ckpt), "--num-envs", "256",
               "--steps", "600", "--out", str(G / "com_height.json")], G / "com_height.log", env_g)
+        # plan 8: in-training slope replay (exposure and uphill achievement by angle, the checkpoint's own terrain)
+        _run([PY, str(EVAL / "slope_train_probe.py"), "--task", spec["task"], "--ckpt", str(ckpt), "--num-envs", "512",
+              "--steps", "500", "--out", str(G / "slope_train.json")], G / "slope_train.log", env_g)
 
 
 def probe_summary(P: dict, G: Path) -> dict:
@@ -607,10 +624,17 @@ def probe_summary(P: dict, G: Path) -> dict:
         out["meets_target"] = meets_target(P, sp)
     except Exception as e:  # noqa: BLE001
         out["speedprobe_error"] = str(e)
-    try:
-        sj = json.load(open(G / "slope.json"))
-        out["slope_falls"], out["slope_runs"] = int(sj["falls"]), int(sj["runs"])
-        out["slope_selfcol"] = int(sum(int(r.get("selfcol", 0) or 0) > 0 for r in sj.get("rows", [])))
+    try:   # slope battery + ramp run-up: their falls count in gate_score / improved / selection
+        sys.path.insert(0, str(EVAL))
+        import slope_summary
+        rows, tot = slope_summary.summarize(str(G / "slope" / "audit.json"))
+        ru = json.load(open(G / "runup.json"))
+        out["slope_falls"] = int(tot["falls"]) + int(ru["falls"])
+        out["slope_runs"] = int(tot["scenarios"]) + int(ru["runs"])
+        out["slope_selfcol"] = int(tot["selfc"])
+        out["slope_targets_met"], out["slope_targets"] = int(tot["targets_met"]), int(tot["targets"])
+        out["runup_reached"], out["runup_runs"] = int(ru["reached"]), int(ru["runs"])
+        out.update({f"slope_hold_{d:g}": rows.get((d, "0kg"), {}).get("hold") for d in (25.0, 30.0)})
     except Exception as e:  # noqa: BLE001
         out["slope_error"] = str(e)
     return out
@@ -637,7 +661,7 @@ def top_speed_0kg(g: dict) -> float | None:
     z = [r for r in rows if float(r.get("kg", -1)) == 0.0]
     if not z:
         return None
-    return float(max(z, key=lambda r: float(r["v_cmd"]))["vx_mean"])
+    return float(max(z, key=lambda r: float(r["v_cmd"])).get("vx_mean", 0.0))   # a fall ("error" row) = 0
 
 
 def gave_up_speed(P: dict, stage: str, g: dict) -> bool:
@@ -1134,6 +1158,34 @@ def final_accepts(P: dict, ref: dict, new: dict) -> tuple[bool, str]:
     return True, "ok"
 
 
+def choose_clamp(P: dict, out: Path, pick: str, ckpt: Path, ref: dict, cap: float) -> tuple[float, str]:
+    """Plan 5: the shipped forward clamp is the fastest of final.clamps (<= the trained cap) whose export does not fall
+    in the flat speed probe at that command (0 / 10 kg) and whose fresh-seed broad falls are not significantly worse
+    (Wilson) than the full-cap export's (`ref`). Falls back to the smallest clamp. The chosen export is left in
+    out / exp_<pick>_c<clamp> (the full cap: out / exp_<pick>)."""
+    clamps = sorted({float(c) for c in (P.get("final") or {}).get("clamps", [cap]) if float(c) <= cap + 1e-9},
+                    reverse=True) or [cap]
+    env1 = {**os.environ, "OMP_NUM_THREADS": "1"}
+    seed0 = int(P["gates"]["fresh_seed0"][-1])
+    notes = []
+    for i, c in enumerate(clamps):
+        d = out / (f"exp_{pick}" if c == cap else f"exp_{pick}_c{c:g}")
+        pol = d / "final.pt" if c == cap else export(ckpt, d, c)
+        _run([PY, str(EVAL / "speed_probe.py"), str(pol), "--cmds", f"{c:g}", "--payloads", "0", "10", "--workers", "3",
+              "--actuator-model", "xterra2026", "--out", str(d / "clamp_speed.json")], d / "clamp_speed.log", env1)
+        try:
+            fell = any("error" in r for r in json.load(open(d / "clamp_speed.json")))
+        except Exception:  # noqa: BLE001
+            fell = True
+        br = ({"falls": ref["falls"], "runs": ref["runs"]} if c == cap else
+              summarize_terrain(terrain([pol], d / "fresh.json", int(P["gates"].get("final_seeds", 96)), seed0, P)))
+        worse = wilson(br["falls"], br["runs"])[0] > wilson(ref["falls"], ref["runs"])[1]
+        notes.append(f"{c:g}: speed-probe fall {fell}, broad {br['falls']}/{br['runs']}")
+        if (not fell and not worse) or i == len(clamps) - 1:
+            return c, "; ".join(notes) + ("" if not (fell or worse) else " -> none passed, smallest clamp")
+    return clamps[-1], "; ".join(notes)
+
+
 def final(P: dict, st: dict) -> None:
     """Fresh-seed decision (seeds 300-395 and 400-495, never used before) between the S5 winner and the S7 winner, each
     exported at the trained forward range: broad Terrain.py screen, slope screen, 40 ms latency, mean action std. The
@@ -1164,14 +1216,17 @@ def final(P: dict, st: dict) -> None:
         r["cruise_v"] = sum(r["cruise"]) / max(1, len(r["cruise"]))
         lm = summarize_terrain(lat, str(pth.resolve()))
         r["lat40_falls"], r["lat40_runs"] = lm["falls"], lm["runs"]
-        _run([PY, str(EVAL / "slope_probe.py"), str(pth), "--angles", *map(str, sl.get("angles", [15, 25])),
-              "--seeds", str(2 * int(sl.get("seeds", 4))), "--vx", str(sl.get("vx", 5.5)),
-              "--workers", str(P["gates"]["workers"]), "--out", str(out / f"slope_{k}.json")], out / f"slope_{k}.log", env1)
-        try:
-            sj = json.load(open(out / f"slope_{k}.json"))
-            r["slope_falls"], r["slope_runs"] = int(sj["falls"]), int(sj["runs"])
-        except Exception:  # noqa: BLE001
-            r["slope_falls"], r["slope_runs"] = 0, 0
+        Gk = out / f"slope_{k}"   # plan 8: slope battery + ramp run-up (deterministic scenarios)
+        Gk.mkdir(parents=True, exist_ok=True)
+        w = str(P["gates"]["workers"])
+        _run([PY, "scripts/deploy_audit.py", "--policy", str(pth), "--slopes", "--workers", w,
+              "--actuator-model", "xterra2026", "--out", str(Gk / "slope")], Gk / "slope.log", env1)
+        ru = P["gates"].get("runup") or {}
+        _run([PY, str(EVAL / "ramp_runup_probe.py"), str(pth), "--angles", *map(str, ru.get("angles", [15, 25, 30])),
+              "--cmds", *map(str, ru.get("cmds", [2, 4, "cap"])), "--payloads", "0", "10", "--cap", f"{cap:g}",
+              "--workers", w, "--out", str(Gk / "runup.json")], Gk / "runup.log", env1)
+        sm = probe_summary(P, Gk)
+        r["slope_falls"], r["slope_runs"] = int(sm.get("slope_falls", 0)), int(sm.get("slope_runs", 0))
         _run([PY, str(EVAL / "speed_probe.py"), str(pth), "--cmds", "5.5", f"{cap:g}", "--payloads", "0", "10",
               "--workers", "3", "--actuator-model", "xterra2026", "--out", str(out / f"speed_{k}.json")],
              out / f"speed_{k}.log", env1)
@@ -1194,7 +1249,10 @@ def final(P: dict, st: dict) -> None:
     if not res[pick].get("meets_target"):
         log(st, f"[final] WARNING: {pick} misses the speed target {P['gates'].get('target_speed')} m/s at "
                 f"{P['gates'].get('target_payloads')} kg: {res[pick].get('top_speeds')}")
-    src = out / f"exp_{pick}"
+    clamp, clamp_log = choose_clamp(P, out, pick, cands[pick], res[pick], cap)
+    log(st, f"[final] shipped forward clamp {clamp} m/s ({clamp_log})")
+    cap = clamp
+    src = out / (f"exp_{pick}" if clamp == float(P["command"]["speed_cap"]) else f"exp_{pick}_c{clamp:g}")
     sub = EXPORT_ROOT / "submission"
     sub.mkdir(parents=True, exist_ok=True)
     for f in ("final.pt", "deploy.yaml"):
@@ -1340,6 +1398,10 @@ def main() -> int:
         print(f"[run] pipeline already finished ({st['final'].get('pick')}); nothing to do", flush=True)
         return 0
     for s in P["stages"]:
+        if s.get("hold"):   # a stage whose values are not chosen yet: stop cleanly before it
+            log(st, f"[run] stopping before {s['name']}: hold is set in configs/pipeline.yaml")
+            save_state(st)
+            return 0
         if s["name"] == "S5":
             run_s5(P, st)
         else:

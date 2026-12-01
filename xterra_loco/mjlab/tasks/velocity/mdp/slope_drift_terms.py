@@ -1,6 +1,7 @@
 """Curriculum-v2 terms: slopes in every stage and the heading-drift correction (CURRICULUM_V2_PLAN.md 4.7, 4.8, 6).
 
-Slope tiles are the two pyramid columns ``slope_up`` / ``slope_down`` of the E2E terrain generator. In curriculum
+Slope tiles are the ramp columns ``slope_ramp_*`` of the E2E terrain generator (any column whose name starts with
+``slope_``; ramp_terrain.py). In curriculum
 mode mjlab assigns every robot a fixed column by its index (``terrain_types``, proportional to the sub-terrain
 ``proportion``), so a fixed share of the fleet is on a slope column in every PPO batch.
 
@@ -30,7 +31,7 @@ import torch
 if TYPE_CHECKING:
     from mjlab.envs import ManagerBasedRlEnv
 
-SLOPE_COLUMNS = ("slope_up", "slope_down")
+SLOPE_PREFIX = "slope_"   # ramp columns: slope_ramp_a, slope_ramp_b, ... (ramp_terrain.RAMP_PREFIX)
 UNLOCK_ATTR = "_xt_speed_drift_unlock"
 STATE_ATTR = "_xt_speed_drift_state"
 MIN_GRADE = math.tan(math.radians(2.0))   # below this the ground counts as flat (no fall line)
@@ -40,7 +41,7 @@ MIN_GRADE = math.tan(math.radians(2.0))   # below this the ground counts as flat
 def slope_column_ids(env: "ManagerBasedRlEnv") -> list[int]:
     gen = getattr(getattr(env.cfg.scene, "terrain", None), "terrain_generator", None)
     names = list(gen.sub_terrains.keys()) if gen is not None else []
-    return [names.index(n) for n in SLOPE_COLUMNS if n in names]
+    return [i for i, n in enumerate(names) if n.startswith(SLOPE_PREFIX)]
 
 
 def slope_env_mask(env: "ManagerBasedRlEnv") -> torch.Tensor:
@@ -227,7 +228,7 @@ def drift_unlock(env: "ManagerBasedRlEnv", env_ids: torch.Tensor, command_name: 
 
 
 __all__ = [
-    "SLOPE_COLUMNS", "slope_env_mask", "plane_gradient", "downhill_speed_value", "slope_hold_drift",
+    "SLOPE_PREFIX", "slope_env_mask", "plane_gradient", "downhill_speed_value", "slope_hold_drift",
     "slope_slip_lateral", "wrap_pi", "latch_update", "heading_drift", "lateral_drift", "lateral_drift_value",
     "unlock_step", "drift_unlock",
 ]

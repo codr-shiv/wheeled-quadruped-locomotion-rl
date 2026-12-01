@@ -1,436 +1,420 @@
-# Curriculum v2: full plan for a from-scratch run on another PC (2026-11-30, nothing launched)
+# Curriculum v2: full plan for a from-scratch stateful-LSTM run (revised 2026-12-01, nothing launched)
 
-This document is self-contained for a second machine. It covers:
-- everything run 1 taught us (29–30 Nov);
-- the corrected curriculum;
-- the complete reward set (all 39 terms, weights and parameters);
-- the new **stateful LSTM** policy;
-- slopes in every stage;
-- the Discord review's asks;
-- where branches G and I go.
+Self-contained for a second machine. **Revision of 1 Dec** (the original is kept as
+`CURRICULUM_V2_PLAN.orig_20261201.md`). What changed:
+- the target forward cap is now **7.0 m/s**;
+- CG: **vertical height bound only** (no rate term), the **COM height as a critic input**, and the horizontal CG guard
+  on contact points projected along gravity;
+- the slope design is rebuilt from the measured root causes of the failed S4S stage;
+- the 4 cm same-side wheel clearance floor;
+- the convergence evidence;
+- a stateful LSTM, specified exactly.
 
 Nothing here runs without the user's go.
 
 ---
 
 ## 0. Setup on the other PC
-
-1. **Code.** Clone `team-8914/xterra_high_speed_challenge`, branch `scratch_run`, at the commit that contains this file.
-   Everything else needed is in the repo:
-   - `configs/pipeline.yaml`;
-   - `xterra_loco/`;
-   - `train/run_pipeline.py`;
-   - the vendored evaluator `third_party/xterra_ultimate_test/` (pinned commit 6f3d298).
-   
-   Never use any other copy of `xterra_ultimate_test`.
-2. **Environment.** Python 3.12 in a conda env with `requirements.txt` (mjlab 1.5.3, rsl_rl, torch with CUDA). Then
-   `pip install -e .` and `OMP_NUM_THREADS=1 python -m pytest -q tests/`; all must pass before any training.
-3. **Machine limits (scale to the PC).**
-   - At most 2 GPU trainings at once (~9 GB each at 4096 envs).
-   - CPU sim workers ≤ (cores − 4) and never more than 10 on a 32-core box (our PC crashed at 18).
-   - `OMP_NUM_THREADS=1` for sim workers.
-   - Use 4096 envs. If the GPU can't fit 4096, every run including controls uses the same smaller fleet.
-4. **Persistence.** Run the pipeline as a systemd user unit (`train/launch.sh`, unit `xt-e2e`) with
-   `loginctl enable-linger $USER`, so it survives logouts and reboots. A clean stop is `touch logs/pipeline/STOP`.
-5. **What to copy from this PC (git-tracked).** `logs/pipeline/S0..S4/` (for the fallback), `baselines/best_s2/` (the
-   final bar). Nothing from `logs/him_rsl_rl/` is needed for a fresh run.
-6. **Benchmark first.** Run 50 iterations of the S0 task with the LSTM (section 3). Record seconds per iteration; the
-   time budget in section 9 scales with it (our 4090 does ~2.2 s/it with the MLP).
+1. **Code.**
+   - Clone `team-8914/xterra_high_speed_challenge`, branch `scratch_run`, at the commit that contains this file.
+   - Everything needed is in the repo: `configs/pipeline.yaml`, `xterra_loco/`, `train/run_pipeline.py`, the vendored
+     evaluator `third_party/xterra_ultimate_test/` (pinned 6f3d298).
+   - Never use any other copy of `xterra_ultimate_test`.
+2. **Environment.** Python 3.12 conda env, `requirements.txt` (mjlab 1.5.3, rsl_rl, CUDA torch), then `pip install -e .`
+   and `OMP_NUM_THREADS=1 python -m pytest -q tests/`. All tests must pass before any training.
+3. **Machine limits.**
+   - ≤ 2 GPU trainings at once (~9 GB each at 4096 envs). Two runs share the GPU by time-slicing: each slows ~2.3×,
+     so there is no total speed-up.
+   - CPU sim workers ≤ min(cores − 4, 10). `OMP_NUM_THREADS=1` for sim workers.
+   - 4096 envs. If the GPU can't fit them, every run including the controls uses the same smaller fleet.
+4. **Persistence.** systemd user units (`train/launch.sh` → `xt-e2e`; `loginctl enable-linger $USER`). Clean stop:
+   `touch logs/pipeline/STOP`.
+5. **Copy (git-tracked).** `logs/pipeline/S0..S4/` (fallback and reference), `baselines/best_s2/`.
+6. **Benchmark first.** 50 iterations of the S0 task with the LSTM. Record s/it; the time budget (section 9) scales
+   with it. Our 4090: MLP 2.15 s/it alone.
 
 ---
 
-## 1. What we did and what we learned
-
+## 1. What run 1 and the 30 Nov – 1 Dec experiments taught us (measured)
 | item | result | lesson for v2 |
 |---|---|---|
-| S0–S4 (foundation, speed, 10 kg corner payload, motor/sensor ADR, forces anywhere) on the official leg curve with flipped braking | S4 model_1500: 9/288 broad falls, cruise 3.93 m/s, flat top 4.24/4.31 (0/10 kg) | the robustness stack works; keep S2–S4 as they are |
-| **S1 speed cap (the mistake)** | the band ladder (promote only if the top-band error < 0.20) stalled at 4.44; **4.19 was then frozen for S2–S4** | the robustness stages never saw > 4.19 m/s; final.pt stops stroking above its cap (3.56 m/s at cmd 6) |
-| S5 latency steps (25/30/35/40 ms) | the 25 ms step was rejected; nothing kept; final.pt falls 53 % at 40 ms | latency still open |
-| S6 +0.25 m/s cap steps | 4.44 rejected (42/288 falls, more front/rear wheel contacts) | small cap steps on a frozen gait don't make speed |
-| speed research | best_s2 (old lineage) does 5.87 m/s flat under OUR flipped-braking law | speed comes from the **stroke**: long and slow (3.2 Hz, thigh 0.35 rad), not short and fast (3.7 Hz, 0.22 rad) |
-| **G** (cap 5.5 + ACS + anchor 0.3, 600 it from S4) | 10/288 falls, flat 4.73–4.89, cruise 3.66, wheel contacts 41 | ACS lets a high cap train without collapse, but the stroke stays short; plateau ≈ 5.0 |
-| **I** (G 600 + `thigh_drive`, 700 it) | flat 5.46–5.51; **28/288 falls**; 30 % of time > half the peak thigh torque | the thigh stroke breaks 5.0 m/s, but bolted on AFTER robustness it costs stability: learn it early |
-| B/B2 knee penalty, D/D+C self-contact penalty, F anchor to best_s2, H cap 5.5 alone | all failed and were removed | knee speed near its limit IS the thrust; don't anchor to non-reproducible policies |
-| std convergence v1 (std 1.58→0.25, entropy 0, anchor scaled by the reference std) | 82/288 falls | anchor too weak at low std; exploration noise was part of the robustness. v2 (anchor at the current std + action perturbation) smoke-tested OK |
-| Discord review (I m500 at 5.5) | 1 fall + 1 self-contact on a **25° slope at vx 5.5**; 15° vx 5.5 → only 2.45 m/s; 25° standstill creeps back 0.25 m/s; 25° vy +1 slides back 0.66 m/s; clearance, 10 kg payload and flat tracking good | **we never trained slopes**; also raise the speed range |
-| vertical CG bound (S4Z, built 18:05) | COM 0.354 m at stance; S4 leaves 25–48 cm on 0.02 % of steps; weight screen started | cheap when the robot behaves, guards falls and crouches: use it from S0 |
+| S0–S4 (foundation, speed, 10 kg corner payload, motor/sensor ADR, forces anywhere), official curve + flipped braking | **S4 model_1500: 9/288 broad falls, cruise 3.93, flat 4.24/4.31** (0/10 kg). S4's other checkpoints (500 / 1000): 35–36/288 | the robustness stack works; checkpoint quality varies a lot → always select on 288 runs |
+| S1 speed cap | band ladder stalled at 4.44; 4.19 frozen for S2–S4 | never freeze the cap below the target; use ACS (below) from S1 |
+| S5 latency steps / S6 +0.25 cap steps | both rejected (40 ms: 53 % falls; 4.44: 42/288) | latency still open; small cap steps on a frozen gait don't give speed |
+| speed (best_s2 under our law) | 5.87 m/s flat with a long slow stroke (3.2 Hz, thigh 0.35 rad) | speed = stroke length, not frequency |
+| G (cap 5.5 + ACS + anchor 0.3) | 10/288, flat 4.73–4.89, plateau ≈ 5.0, wheel contacts 41 | ACS trains a high cap without collapse; it alone doesn't lengthen the stroke |
+| I (G + `thigh_drive` w 3) | 5.46–5.51 m/s flat; **28/288 falls**; thigh RMS 18.3 N·m (30 % of time > half peak) | the thigh stroke breaks 5.0, but bolted on after robustness it costs stability → learn it from S1 so S2–S5 harden it |
+| vertical CG bound + rate (S4Z screen, 300 it) | S4 leaves 25–48 cm on only **0.02 %** of steps. **The rate term made the policy vertically stiff**: 32/72 falls vs 7/72 (trips not recovered; body dips −40 %) | **height bound only, no rate term** (it fires only at crouch / collapse) |
+| S4S slopes (2000 it from S4, curriculum 0→33°, posture relaxed on slopes, `slope_hold`, friction ≥ tanθ + 0.1) | **no slope gain** (57/120 slope falls vs 57); 15/288 broad (worse); uphill curriculum stuck at ~22° | see the slope root cause, section 6 |
+| slope root cause (in-training replay of S4S's exact state) | steep data: ≥ 25° = **1.7 %** of steps, uphill ≥ 25° **0.7 %**; slope-tile robots 52 % on flat. Uphill achieved/commanded: 65 % (10–15°) → 17 % (25–30°) → rolls back (> 30°). **0 falls on training slopes.** The exp tracking kernel (std 0.5) gives ~0 gradient at a 1.5 m/s shortfall | the **terrain geometry locks out steep-uphill data**: on an inverted pyramid a robot is only on the steep part if it can already climb it |
+| fixes F1 (random steep rows) / F2 (wider kernel on slopes) / F3 (more standing on slope tiles), 400 it | **all failed**: robots on steep up-tiles stayed on the flat bottom (62 % of their time; 0 % > 30°) | exposure must come from **starting ON the incline**, not from choosing steeper tiles |
+| physics envelope (DC wheel law 14 N·m (1 − ω/45), damping 0.5) | wheels alone climb **30° at ≤ 3.2 m/s** (2.9 with 10 kg); hold at a zero target creeps 0.35 m/s (25°) / 0.42 (30°), measured 0.40 / 0.51 | above 3.2 m/s uphill needs the stroke; holding needs a +4–5 rad/s uphill wheel-target lead (learned) |
+| static tipping (FK at stance: COM 0.354 m, half track 0.198, front/rear 0.260 / 0.277) | sideways **29.1°**, nose-down 36.2°, backward 38.0°; with 10 kg high ~25° sideways | 30° traverse needs a posture change (level body over uneven legs, a little hip spread) |
+| KL anchor 0.1 | with / without: identical uphill curriculum | the anchor is not what blocks slope learning |
+| slope probe (tilted gravity, from rest) vs a real ramp with a run-up (`slope_view.py`) | S4 stalls at 25° / 2 m/s from rest but **climbs the 25° ramp with a run-up** | gate on both: incline from rest AND ramp with run-up |
+| std convergence v2 (std 1.58 → 0.25, entropy 0, anchor at current std, action perturbation 1.0) | **11/288** (S4: 9/288), cruise 3.91 | v2 is the convergence recipe (v1: 82/288) |
+| Discord review (I m500 at 5.5) | 1 fall + self-contact on 25° at vx 5.5; 15° vx 5.5 → 2.45 m/s; 25° hold creeps 0.25; 25° vy +1 slides 0.66; clearance 7.7 cm, payload and flat good | slopes + higher speed; clearance has room |
 
 ---
 
 ## 2. Rules that do not change
-
 - **Motor:** official XTerra leg curve τ(ω) = min(38.71, 53.34 − 0.9759ω − 0.04997ω²), knee 2τ(2ω), flipped braking in
   all quadrants. Wheels on the DC law (14 N·m, 45 rad/s). No governor in exports.
-- **Constants:** `dhav1w_constants.py` is the single source of truth (import it, no literals).
-- **No changes** to URDF/MJCF, PD gains, I/O, stance or posture.
-- **Fall penalty:** −250 per fall from S1 (none in S0).
-- **Action std:** mean action std must end < 0.3, via the convergence stage, which is LAST.
-- **Judging:** 288 broad runs with Wilson CIs, never 72; fresh seeds 300–495 only in `final`.
+- **Constants:** `dhav1w_constants.py` only, no literals.
+- **No changes** to URDF/MJCF, PD gains, I/O, stance or posture (never lower the stance).
+- **Fall penalty:** −250 from S1.
+- **Action std:** mean action std must end < 0.3, via the last stage (S7).
+- **Judging:** 288 broad runs with Wilson CIs, never 72. Fresh seeds only in `final`.
 
 ---
 
-## 3. Policy: stateful LSTM (new)
-
+## 3. Policy: stateful LSTM
 | item | value |
 |---|---|
-| actor input | per step the 360-d stack of the last **6 frames** × 60 (as now: command 3, base ang vel 3, projected gravity 3, joint pos 16 (wheel entries zeroed), joint vel 16, last action 16, pose command 3 = 60, in `deploy.yaml` order) |
-| actor | LSTM (1 layer, hidden 256) on the 360-d input → MLP 512-256-128 (ELU) → 16 actions. rsl_rl `rnn_type: lstm`, `rnn_hidden_dim: 256`, `rnn_num_layers: 1` |
-| critic | same LSTM shape on the critic group (414 + `com_height` = 415-d, privileged; see section 4) |
-| **memory** | **stateful, never cleared**: the hidden state is NOT reset at episode end, in training or in deployment. In rsl_rl the memory is reset on `dones` by default, so that reset has to be switched off (a flag in the runner, e.g. `XT_RNN_KEEP_STATE=1`, used in training AND export) |
-| training horizon | **`num_steps_per_env` 24 → 64** (1.28 s). rsl_rl's truncated BPTT only backpropagates within one rollout, so 24 steps (0.48 s) would cap what the LSTM *learns* to remember; 64 covers payload / friction / slope identification. Keep the PPO batch the same: 4096 envs × 64 steps, `num_mini_batches` 8 → 16 (so each mini-batch stays ~same size), 5 epochs, lr 1e-3 adaptive, entropy 0.01 (0 only in S7). Hidden states are stored at rollout start and detached, as rsl_rl does |
-| **zero-state starts** | memory is stateful and not cleared on reset, EXCEPT a random **7 % of resets start from h = c = 0** (`XT_RNN_ZERO_FRAC=0.07`). Reason: the robot starts from zeros at power-on (standing start of the 100 m dash); without these the zero state would be out of distribution. Additionally, the deploy runner holds a 1 s stand-still command after power-on before the dash command |
-| deployment | `final.pt` = TorchScript actor with `(obs, h, c) → (action, h, c)` (command clamp + lateral-acceleration envelope kept in front); `runners/policy.py` / `run_policy.py` keep h, c across the whole run, zeros at power-on, never reset |
-| warm starts | stage to stage as now (actor + critic weights; LSTM weights included) |
+| actor input | per step the 360-d stack (6 frames × 60), unchanged from today (deploy contract) |
+| actor | LSTM (1 layer, hidden 256) on the 360-d input → MLP 512-256-128 (ELU) → 16 actions (rsl_rl `rnn_type: lstm`, `rnn_hidden_dim: 256`, `rnn_num_layers: 1`) |
+| critic | same LSTM shape on the critic group: today's 414 + **`com_height` (1) = 415** inputs (section 4.2) |
+| **memory: stateful** | h, c are **never reset on `dones`**, in training or in deployment. rsl_rl resets memory on dones by default; the runner overrides it (`XT_RNN_KEEP_STATE=1`, set by `stage_env`, recorded in `stage_env.json`, and used by the export check). Hidden states are stored at rollout start and detached (truncated BPTT, as rsl_rl does) |
+| zero-state starts | **7 % of resets** start from h = c = 0 (`XT_RNN_ZERO_FRAC=0.07`): power-on starts from zeros. The deploy runner holds a 1 s stand-still command after power-on before the dash command |
+| rollout | `num_steps_per_env` 24 → **64** (1.28 s of BPTT, to identify payload / friction / slope); `num_mini_batches` 8 → 16; 5 epochs; lr 1e-3 adaptive; entropy 0.01 (0 in S7) |
+| deployment | `final.pt` = TorchScript `(obs, h, c) → (action, h, c)` with the command clamp + lateral-acceleration envelope in front; `runners/policy.py` / `run_policy.py` keep h, c across the whole run, zeros at power-on, never reset |
+| symmetry augmentation | mirror whole sequences (with h, c from the mirrored sequence) or turn it off; decided after the LSTM smoke test (open decision 1) |
+| KL anchor | the reference actor is evaluated with its own h, c over the same sequences |
 
-Consequences to handle before launch:
-- the MLP-only loader in `runners/policy.py` and `scripts/export_deploy.py` must learn the LSTM path;
-- the symmetry augmentation (`symmetry_dhav1w`) must mirror sequences, not single steps (or be turned off for the
-  LSTM; decide after the smoke test);
-- the KL anchor (`AnchoredPPO`) must evaluate the reference with the same hidden state.
-
-Add tests: export round-trip; hidden state carried across a reset; the zero-state fraction (~7 % of resets); identical
-action sequences from TorchScript and the training actor over 200 steps with the same h, c.
-
-Expected effects (set the gates' expectations): the first ~0.5 s after a training respawn looks worse in the curves
-(stale memory, by design: it trains re-adaptation); iteration time grows with the LSTM and the 64-step rollout:
-measure in section 0 step 6.
+**Tests:**
+- export round-trip;
+- h, c carried across a reset;
+- zero-state share ~7 %;
+- TorchScript vs training actor giving identical actions over 200 steps (same h, c);
+- the critic accepting 415 inputs.
 
 ---
 
-## 4. Reward terms (complete)
-
-These are the weights as built for stage S4Z today (`load_env_cfg('...E2E-S4Z')`), plus the v2 additions. Per-step
-reward = weight × term × step_dt (0.02 s). "From" = first stage the term is active.
+## 4. Reward terms (complete) and critic input
+Per-step reward = weight × term × 0.02 s. "From" = the first stage the term is active. All weights live in
+`configs/pipeline.yaml`.
 
 ### 4.1 Tracking (anchor group)
 | term | weight | function / parameters | from |
 |---|---|---|---|
 | `track_lin_vel_x_exp` | +2.0 | `track_lin_vel_x_speed_scaled`, std 0.5, scale max(1, 1 + 0.5(\|vx_cmd\| − 3.44)) | S0 |
-| `track_lin_vel_x_progress` | +2.0 | capped forward progress, v_gate 1.0 | S0 |
+| `track_lin_vel_x_progress` | +2.0 | capped linear progress, v_gate 1.0 (the only term with a gradient at large shortfalls, measured) | S0 |
 | `track_lin_vel_y_exp` | +2.0 | std 0.5 | S0 |
 | `track_ang_vel_z_exp` | +3.0 | std 0.5 | S0 |
-| `track_lin_vel_x_wide` | +3.0 | wide kernel std 2.0, only for cmd > 3.44 (old S6 term) | **S1** (v2: moved up) |
+| `track_lin_vel_x_wide` | +3.0 | std 2.0, cmd > 3.44 | **S1** |
 
-### 4.2 Body stability (G1)
+### 4.2 Centre of gravity (the novelty)
+| term | weight | definition | from |
+|---|---|---|---|
+| `cg_circle` | −1.0 | COM projection outside a 0.07 m circle around the support-polygon centre, quadratic | S0 |
+| `cg_rate` | −1.0 | rate of that horizontal offset (m/s); horizontal only, kept | S0 |
+| `cg_outside` | −10 | COM projection outside the support polygon, per 0.05 m | S0 |
+| **`com_height_bound`** | **−10** (provisional; 300-it screen 5 / 10 / 20 at S0's end, judged on falls + trip recovery) | COM height above ground h (terrain-scan mean): 0 in [0.25, 0.48]; (0.25 − h)/0.05 down to 0.20, then 1 + ((0.20 − h)/0.05)²; mirrored 0.48 → 0.53. COM at stance 0.354 m; fires only at crouch / collapse (0.02 % of steps in S4) | **S0** |
+| ~~`com_height_rate`~~ | **none** | removed: it penalised the dips of trip recovery (32/72 vs 7/72 falls) | – |
+
+- **Horizontal projection (from S0, all terrain):** the support polygon is the wheels' **contact points** (axle −
+  r·ground normal, r = `DHAV1W_WHEEL_RADIUS`, normal from the terrain-scan plane fit). The COM and the contact points
+  are projected **along gravity onto the gravity-normal plane** (`cg_guard(contact=True)`). Flat ground with vertical
+  gravity gives the old values. On a 30° slope it removes a 4.3 cm downhill overestimate of the margin.
+- **Critic input `com_height`** (1 value, the same h, appended LAST to the critic group, privileged): 414 → **415** from
+  S0. The actor is unchanged.
+- From scratch the critic is built at 415. A warm start from a 414-critic checkpoint (e.g. a fallback from S4) uses the
+  zero-column pad (`pad_critic_input`: new columns zero-initialised, value function unchanged). It must be re-added to
+  `runner.py`; it was removed with S4Z.
+
+### 4.3 Body stability (G1)
 | term | weight | parameters | from |
 |---|---|---|---|
-| `lin_vel_z_l2` | −2.0 | | S0 |
+| `lin_vel_z_l2` | −2.0 | **along the ground normal on detected slopes** (`lin_vel_z_slope_l2`): with a level body, body-z speed while climbing is v·sinθ, which would punish climbing itself | S0 |
 | `ang_vel_xy_l2` | −0.05 | | S0 |
-| `flat_orientation_l2` | −2.0 | projected gravity xy² | S0 |
+| `flat_orientation_l2` | −2.0 | projected gravity xy² (keeps the body level = anti-tipping) | S0 |
 | `upward` | +1.0 | | S0 |
 | `nose_down_rate` | −0.4 | | S0 |
 | `ride_attitude_rate` | −2.462 | deadband 0.8, hold 0.6 s, wheel-edge contact ≥ 30 N, tilt 45° | S0 |
-| `cg_circle` | −1.0 | COM ground projection outside a 0.07 m circle around the wheel-rectangle centre, quadratic | S0 |
-| `cg_rate` | −1.0 | rate of that offset (m/s) | S0 |
-| **`com_height_bound`** (new) | **−10** (provisional; S4Z screen picks) | COM height above ground h: 0 in [0.25, 0.48]; (0.25−h)/0.05 down to 0.20, then 1 + ((0.20−h)/0.05)²; mirrored 0.48→0.53 | **S0** |
-| **`com_height_rate`** (new) | **−1** (provisional; must stay below the bound's weight) | \|dh/dt\| m/s, 0 on an episode's first step | **S0** |
 
-### 4.3 Posture (G2)
+### 4.4 Posture (G2): relaxed on detected slopes (× (1 − r·gate), r 0.5)
+| term | weight | from |
+|---|---|---|
+| `joint_pos_penalty` (speed-scaled) | −1.0 | S0 |
+| `joint_deviation_hip` (L1) | −0.1 | S0 |
+| `joint_mirror` (diagonal pairs) | −0.05 | S0 |
+| `stand_still` (L1, cmd threshold 0.1) | −2.0 | S0 |
+
+The slope gate comes from the terrain-scan plane fit: angle ramp 4 → 8°, plane-fit RMS ≤ 0.02 m (box edges and rough
+ground stay off). A level body on a slope needs uneven legs, and a 30° traverse needs a little hip spread (sideways
+tip at 29.1°).
+
+### 4.5 Gait / stroke (G3)
 | term | weight | parameters | from |
 |---|---|---|---|
-| `joint_pos_penalty` | −1.0 | speed-scaled: stand-still ×5, vel threshold 0.5, cmd threshold 0.1, eased 3.0→3.44 to s_min 0.2 | S0 |
-| `joint_deviation_hip` | −0.1 | L1 on hip deviation | S0 |
-| `joint_mirror` | −0.05 | diagonal pairs FR↔RL, FL↔RR | S0 |
-| `stand_still` | −2.0 | L1, cmd threshold 0.1 | S0 |
-
-### 4.4 Gait / obstacles (G3)
-| term | weight | parameters | from |
-|---|---|---|---|
-| `feet_air_time_step` | +1.0 | threshold 1/3 s, only when vx ≤ 1.0 or \|vy\| ≥ 0.2 or \|wz\| ≥ 0.3 | S0 |
+| `feet_air_time_step` | +1.0 | threshold 1/3 s; vx ≤ 1.0 or \|vy\| ≥ 0.2 or \|wz\| ≥ 0.3 | S0 |
 | `feet_air_time_variance` | −1.0 | | S0 |
-| `diagonal_pair_gait` | +1.2 | above v0 3.44 | S0 |
+| `diagonal_pair_gait` | +1.2 | above 3.44 | S0 |
 | `stroke_headroom` | +0.7 | wheel target 3.0 m/s, σ 0.5, above 3.44 | S0 |
-| `stumble_reflex` | +2.0 | contact ≥ 30 N, ratio 2, 3 frames, 0.3 s window, lift target 0.12 m | S0 |
-| **`thigh_drive`** (branch I) | **+3.0** | mean over thighs of min(\|dq\|/24.3, 0.6), only when cmd > 3.44 | **S1** (v2: moved from the end) |
+| `stumble_reflex` | +2.0 | 30 N, ratio 2, 3 frames, 0.3 s, lift 0.12 m | S0 |
+| **`thigh_drive`** | **+3.0** (screen 1 / 2 / 3 in S1) | mean over thighs of min(\|dq\|/24.3, 0.6), cmd > 3.44 | **S1** |
 
-### 4.5 Effort / smoothness (G4)
-| term | weight | parameters | from |
-|---|---|---|---|
-| `joint_torques_l2` | −2.5e-5 | legs | S0 |
-| `joint_acc_l2` | −2.5e-7 | legs | S0 |
-| `joint_acc_wheel_l2` | −2.5e-9 | wheels | S0 |
-| `joint_power` | −2e-5 | \|τ·ω\| | S0 |
-| `action_rate_l2` | −0.01 | | S0 |
-| `smoothness_legs` | −0.01 | 2nd-order action smoothness, leg position terms | S0 |
-| `contact_forces` | −1.5e-4 | wheel contact force above 150 N | S0 |
+### 4.6 Effort / smoothness (G4)
+`joint_torques_l2` −2.5e-5, `joint_acc_l2` −2.5e-7, `joint_acc_wheel_l2` −2.5e-9, `joint_power` −2e-5,
+`action_rate_l2` −0.01, `smoothness_legs` −0.01, `contact_forces` −1.5e-4 (> 150 N). All from S0.
 
-### 4.6 Constraints (fixed weights, never scaled)
-| term | weight | parameters | from |
-|---|---|---|---|
-| `base_height` | −100 | deadband ±0.05 around stance 0.44049 m, above terrain scan | S0 |
-| `cg_outside` | −10 | COM projection outside the wheel rectangle, per 0.05 m | S0 |
-| `joint_pos_limits` | −5 | | S0 |
-| `soft_torque_limit` | −5 | above 75 % of the plant's available torque | S0 |
-| `undesired_contacts` | −1 | leg-ground touch > 1 N | S0 |
-| `self_clearance` | −1 | self-clearance margin 0.02 m | S0 |
-| `fall_penalty` | −250 per fall (weight −12500 × step_dt) | 70° tilt or trunk contact | S1 |
+### 4.7 Constraints (fixed weights)
+| term | weight | from |
+|---|---|---|
+| `base_height` | −100, ±0.05 around 0.44049 m above the terrain scan | S0 |
+| `joint_pos_limits` | −5 | S0 |
+| `soft_torque_limit` | −5, above 75 % of the available torque | S0 |
+| `undesired_contacts` | −1 | S0 |
+| `self_clearance` | −1. Margin 0.02 m on all pairs; **from S1, the same-side front–rear group (FL↔RL, FR↔RR: wheel–wheel, wheel–calf, calf–calf) gets a 4 cm floor**: free above 5 cm, quadratic 5 → 4 cm, ×10 below 4 cm. Hips unchanged (existing hip penalty + left–right margin). Room for the longer stroke (the review: clearance 7.7 cm has room) | S0 / S1 |
+| `fall_penalty` | −250 per fall | S1 |
 
-### 4.7 Slope terms (new, active on slope tiles only)
+### 4.8 Slope terms (active only where the slope gate is on)
 | term | weight | definition | from |
 |---|---|---|---|
-| `slope_hold_drift` | −2.0 (screen 1/2/4) | \|v_body_xy\| while \|cmd\| < 0.1 on a slope tile (25° standstill creeps back) | S0 |
-| `slope_slip_lateral` | −1.0 (screen 0.5/1/2) | backward/downhill drift (velocity component down the fall line) while commanded vy ≠ 0 (25° vy+1 slides back) | S1 |
+| `slope_hold` | −2.0 (screen 2 / 4) | zero command on a slope: min(\|world base velocity\|, 1 m/s) | S0 |
+| `slope_slip_lateral` | −1.0 (screen 0.5 / 1 / 2) | downhill drift (velocity down the fall line) while vy ≠ 0 (review: 25° vy +1 slides back 0.66) | S1 |
 
-Tip-over control on the steep ramp comes from `flat_orientation`, the CG terms and `fall_penalty`, now that slopes
-exist in training. There is no posture/stance term (rule).
-
-### 4.8 Heading-drift correction (new, unlocks once yaw is learned)
-| term | weight | definition | from |
-|---|---|---|---|
-| `heading_drift` | −1.0 (screen 0.5/1/2) | while \|wz_cmd\| < 0.05: \|ψ − ψ_ref\| (rad, wrapped), where ψ_ref is the heading latched when the yaw command last went to ~0 (re-latched at every command resample and reset). Penalises slow heading drift that velocity tracking misses (tiny wz errors integrate into a curved path over 100 m) | **unlock** (below) |
-| `lateral_drift` | −0.5 (screen 0.25/0.5/1) | while \|vy_cmd\| < 0.05 and \|wz_cmd\| < 0.05: \|y displacement in the latched heading frame\| per second (m/s), i.e. the robot's sideways creep off its straight line | **unlock** |
-
-**Unlock rule (per training run, checked every curriculum update):** both terms switch on when yaw is learned:
-- the yaw command range has reached ±1.5 (`max_yaw`);
-- the mean `track_ang_vel_z_exp` reward ≥ 0.8 × its weight;
-- both hold for 500 consecutive iterations.
-
-The unlock iteration is stored in the curriculum state (`_xt_speed_drift_unlock`, so it survives resume and warm
-start). Once unlocked, the terms stay on in every later stage. In run 1, S0's yaw stalled at ±1.0 and was then held at
-±1.5 from S1 (`fixed_axes`). So in practice the unlock happens early in S1. If it hasn't happened by S1's end, it is
-forced on at S2's start and logged as a `[decision]`.
-
-The 100 m dash is a straight run where heading drift costs distance and lane. Both terms use only the robot's own
-pose (privileged in training, nothing new in the actor input).
+### 4.9 Lateral drift (heading term removed)
+`lateral_drift` −0.5 (screen 0.25 / 0.5 / 1): while \|vy_cmd\| < 0.05 and \|wz_cmd\| < 0.05, the sideways creep in the
+latched-heading frame (m/s). It unlocks when yaw is learned (yaw range ±1.5, mean `track_ang_vel_z_exp` ≥ 0.8 × weight
+for 500 consecutive iterations), stored in the curriculum state, and is forced on at S2's start if not unlocked yet.
+`heading_drift` is not used; heading drift is checked at the gates.
 
 **Terminations (unchanged):** `time_out`, `base_contact`, `bad_root_state`, `fell_over` (70°), `self_collision`,
 `nonfinite_obs`, `off_grid`.
 
+### 4.10 Critic warm-up whenever a term is added (every stage start, every unlock)
+- Actor frozen for 50 iterations, critic-only updates (cap 150, done when value loss ≤ 1.5× its pre-change level).
+- Then the new term's weight ramps 0 → full over 200 iterations.
+- Logged: `Train/critic_warmup`, `Train/new_term_scale`.
+- Config `training.critic_warmup: {iters: 50, max_iters: 150, value_loss_ratio: 1.5, ramp_iters: 200}`.
+- Implemented in `AnchoredPPO.update()` + runner schedule (survives resume). Skipped at S0 iteration 0.
+
 ---
 
-## 4.9 Critic warm-up whenever a reward term is added (every stage, every unlock)
-A new term changes the return. The warm-started critic then predicts the old return, the first advantages are biased,
-and the actor gets pushed by critic error. This was the ~50-iteration transient seen at run-1 stage starts. So, at
-**every stage start that adds or re-weights a term, and at every unlock (`heading_drift`, slope terms, …)**:
-1. **Critic-only phase:** for `critic_warmup_iters` = **50 iterations** the actor is frozen. Collect rollouts with the
-   current policy; update only the value function (no policy gradient, no std change, entropy 0, KL anchor
-   irrelevant). The iteration counter, curriculum and ADR keep running.
-2. **Weight ramp:** the new term's weight then ramps linearly 0 → full over **200 iterations**, while the actor trains
-   normally.
-3. **Logged:** `Train/critic_warmup` (1 during phase 1), `Train/new_term_scale` per ramped term, and the value loss.
-   The phase is done when the value loss is back within 1.5× its pre-change level (cap 150 iterations, then go on and
-   log it).
-
-Implementation: a `CriticWarmup` hook in `AnchoredPPO.update()` (skip the surrogate loss while active), driven by the
-runner from a per-term schedule in the curriculum state, so it survives resume. Config:
-`training.critic_warmup: {iters: 50, max_iters: 150, value_loss_ratio: 1.5, ramp_iters: 200}`. Applies at S0 too for
-the terms that start disabled. A fresh S0 critic has nothing to warm, so it is skipped at iteration 0.
-
-## 5. Commands and speed caps (corrected)
-
+## 5. Commands and speed caps (target 7.0 m/s)
 | stage | forward range | vy / yaw | mechanism |
 |---|---|---|---|
-| S0 | start ±1.0 → widen to −1.5 … 3.44 (wheel limit) | start ±0.5 / ±1.0 → ±1.0 / ±1.5 | legged_gym rule (tracking > 0.8 × weight) as now |
-| **S1** | **−1.5 … 5.5 from the start** | fixed ±1.0 / ±1.5 | **ACS (branch G):** a new forward command ≤ the robot's current speed + 1.0 m/s, never below 4.44; **20 % at-cap lane** |
-| **S2–S5** | **−1.5 … 5.5 kept** (no freezing at the S1 band value) | ±1.0 / ±1.5 | ACS + at-cap lane kept |
-| S6 (optional) | 5.5 → 6.0 if headroom | | fixed cap + ACS |
+| S0 | ±1.0 → −1.5 … 3.44 (wheel limit) | ±0.5 / ±1.0 → ±1.0 / ±1.5 | legged_gym rule (tracking > 0.8 × weight) |
+| **S1** | **−1.5 … 7.0 from the start** | fixed ±1.0 / ±1.5 | **ACS:** a new forward command ≤ the robot's current speed + 1.0 m/s, never below 4.44. **At-cap lane 20 %** (still under ACS). The command follows ability up to 7.0 |
+| S2–S5 | −1.5 … 7.0 kept (never frozen) | ±1.0 / ±1.5 | ACS + at-cap lane |
+| S7 | as S5 | | |
+
+**Honest expectation for 7.0 m/s (measured limits):**
+- Nothing on this law has gone past **5.87 m/s** (best_s2).
+- Above 3.44 m/s all speed comes from the leg stroke. I's stroke at 5.5 m/s already used 30 % of the time above half
+  the peak thigh torque; the organisers note actuators cannot hold peak torque for long.
+- With ACS a 7.0 cap is safe: commands never get more than 1 m/s ahead of the robot.
+- The **shipped clamp** is chosen in `final` on fresh seeds among 5.5 / 6.0 / 6.5 / 7.0 (fastest that passes the
+  falls bar).
+- Gates report the reached top speed per command (5.5 / 6.0 / 6.5 / 7.0) and the sustained thigh torque
+  (`torque_rms_probe.py`), so the limit is measured, not assumed.
 
 ---
 
-## 6. Terrain: ramps in every stage
+## 6. Terrain and slopes: built on the S4S root cause
+**Why the S4S design failed (measured):**
+- Steep slopes were 1.7 % of steps.
+- On inverted pyramids the robot only reaches the steep part if it can already climb it (random steep rows: 62 % of
+  their time on the flat bottom).
+- Short 4 m inclines on 10 m tiles, plus "> 5 m from spawn = success", meant the robots spent the rest of each
+  episode on flat tiles.
 
-- Add `HfPyramidSlopedTerrainCfg` and its inverse (already used in `phase1_highspeed_env_cfg.py`) to the E2E terrain
-  generator:
-  - S0: **15 % of tiles**, slope 0 → 15° by terrain level;
-  - S1 onward: **20 %**, 0 → 25°.
-  
-  The rest stays as now (flat, rough ≤ 10 cm, boxes).
-- **In every iteration a fixed share of robots practise the ramp:** the slope tiles are assigned by robot index
-  (≥ 15–20 % of envs always on a slope column), not only by random spawn. That way every PPO batch contains ramp data.
-- Slope command mix on those robots:
-  - 30 % top-speed up/down the fall line (vx = cap; the review's fall case);
-  - 25 % lateral traverse (vy ±1);
-  - 25 % standstill (hold);
-  - 20 % yaw ±1.5.
-- The terrain curriculum (`terrain_levels`) raises the slope with level as for the other tiles.
+**v2 design:**
+1. **Long straight ramps instead of short pyramids:**
+   - a ramp sub-terrain (up and down along the tile, fall line along x);
+   - **20 m tiles** for the ramp columns;
+   - slope rising with the terrain level: S0 0 → 15°, S1+ 0 → **33°** (30° goal + margin).
+   
+   No obstacles on ramps.
+   - **Implementation note:** mjlab has only pyramid slopes (`HfPyramidSlopedTerrainCfg`). Per-env gravity tilt is
+     not available: `expand_model_fields` handles top-level model fields only, `opt.gravity` is not one. So a ramp
+     sub-terrain is a new `SubTerrainCfg` in our package.
+2. **Spawn ON the incline:**
+   - on ramp tiles robots spawn at a random point along the ramp (not the bottom), at the surface height of the
+     ramp's analytic profile, with a random heading;
+   - this gives steep exposure regardless of current ability (the measured lock);
+   - safe: no falls on training slopes, the robots roll back.
+3. **Fixed share of robots on ramps:** 25 % of envs (by index) always on ramp columns, so every PPO batch has slope
+   data.
+   - **Target exposure,** measured with `slope_train_probe.py`: ≥ 25° ≥ 8 % of steps, uphill ≥ 25° ≥ 3 % (S4S: 1.7 % /
+     0.7 %).
+4. **Slope command mix on ramp robots:**
+   - 30 % up / down the fall line at speed (incl. the cap: the review's fall case);
+   - 25 % traverse (vy ±1, or heading across the fall line);
+   - 25 % standstill (hold);
+   - 20 % yaw ±1.5.
+5. **Ramp curriculum:** promotion on ramps = "held or gained height" (climbed ≥ half the ramp length uphill when
+   commanded up, or held position within 0.5 m when standing), not "> tile/2 from spawn". Demotion is the mirror.
+6. **Friction tied to slope:** wheel friction ≥ tan(tile slope) + 0.1 on ramp tiles (no impossible tasks); elsewhere
+   0.3–1.6 (S0), 0.15–1.6 (S1+).
+7. The rest stays as now: flat, rough ≤ 10 cm, boxes (S0–S4 shares rescaled to the remaining 75 %).
 
 ---
 
 ## 7. Stages
-
 | stage | adds | warm | KL anchor | exit / iterations |
 |---|---|---|---|---|
-| S0 | foundation, LSTM, all G1–G4 terms + CG vertical bound + COM critic input, slopes 15 % ≤ 15°, slope_hold_drift, friction 0.3–1.6 | – | – | ranges at target 1000 it; 6000–9000 |
-| S1 | cap 5.5 + ACS + at-cap lane, `thigh_drive`, wide-x kernel, fall −250, slopes 20 % ≤ 25° + slope command mix, slope_slip_lateral, friction 0.15–1.6 | S0 | – | top band held 1500 it; 5000–6000 |
-| S2 | 10 kg corner payload lane (30 % of draws at ±7/±7 cm) | S1 | 0.1 | 2 flat gates; 1500–3000 |
-| S3 | motor/body/sensor ADR (kp, kd, effort, motor noise, mass, damping, wheel μ, obs noise) | S2 | 0.1 | ADR complete 500; 1500–3500 |
-| S4 | forces anywhere (push/kick/pull ADR) | S3 | 0.1 | ADR complete 500; 1500–3000 |
-| S5 | loop latency 20→40 ms in steps | S4 | 0.1 | first rejected step ends it |
-| S6 (optional) | speed polish at cap 5.5–6.0 (no new stroke terms) | S5 | 0.1 | |
-| **S7** | **std convergence v2**: std → 0.25 over 1000 it, entropy 0, anchor scaled by the current std, action perturbation k = 1.0 | last | 0.3 to its start | std < 0.3 + 288 runs not worse |
-| final | fresh seeds 300–495 vs best_s2, slope screen, 40 ms, std check | | | |
+| S0 | foundation, **stateful LSTM**, all G1–G4 terms, **CG: horizontal (contact points along gravity) + vertical bound + `com_height` critic input**, ramps 25 % ≤ 15° (on-incline spawn), `slope_hold`, slope-normal `lin_vel_z`, posture relaxation on slopes, friction 0.3–1.6 | – | – | ranges at target 1000 it; 6000–9000 |
+| S1 | **cap 7.0 + ACS + at-cap lane**, `thigh_drive`, wide-x kernel, **same-side clearance floor 4 cm**, fall −250, ramps ≤ 33° + slope command mix, `slope_slip_lateral`, friction 0.15–1.6 | S0 | – | top speed flat for 1500 it (no 0.1 m/s gain over 3 gates); 5000–7000 |
+| S2 | 10 kg corner payload lane (30 % at ±7/±7 cm) | S1 | 0.1 | 2 flat gates; 1500–3000 |
+| S3 | motor / body / sensor ADR | S2 | 0.1 | ADR complete 500; 1500–3500 |
+| S4 | forces anywhere (push / kick / pull ADR) | S3 | 0.1 | ADR complete 500; 1500–3000 |
+| S5 | loop latency 20 → 40 ms in steps | S4 | 0.1 | first rejected step ends it |
+| S6 | **fine-tuning (method from the user; placeholder)** | S5 | 0.1 | per method; accepted only if not worse on 288 + slope gates |
+| **S7** | **std convergence v2**: std → 0.25 over ~700 it, entropy 0, anchor scaled by the current std, action perturbation k = 1.0, 1000 it | last | 0.3 to its start | std < 0.3 + 288 runs not significantly worse (v2 evidence: 11/288 vs 9/288) |
+| final | fresh seeds 300–495 vs best_s2; clamp variants 5.5–7.0; slope gate; 40 ms; std check | | | |
 
-**G and I:** G's ACS + cap 5.5 and I's `thigh_drive` enter at **S1** and stay through S2–S5, so every robustness stage
-hardens the fast stroke. The run-1 G and I checkpoints are evidence only.
+G's ACS and I's `thigh_drive` enter at **S1** and stay through S2–S6, so every robustness stage hardens the fast
+stroke. Run-1 G / I checkpoints are evidence only.
 
 ---
 
 ## 8. Gates and selection
-
 Every 500 iterations:
 - export;
-- deploy audit (official law);
+- deploy audit (official law, incl. the exact same-side clearance `min_same_side_clear_m`);
 - 72-run broad screen (288 at selection);
-- **slope screen** (new `train/eval/slope_probe.py`): 15° / 25° ramps × {vx 5.5, standstill, vy +1, yaw +1.5}, counting falls, self-contact, delivered speed and slip-back;
-- COM-height probe (`train/eval/com_height_probe.py`);
-- flat speed probe at 5.5 (0/10 kg);
-- front/rear wheel self-contact probe;
-- sustained thigh torque (`train/eval/torque_rms_probe.py`).
+- **slope battery** (`scripts/deploy_audit.py --slopes`: 15–33°, 0 / 10 kg, hold, up / down 1–4.19 m/s, traverse,
+  sideways);
+- **ramp with a run-up** (a headless `slope_view.py` scenario: flat → ramp at 15 / 25 / 30°, commands 2 / 4 / cap);
+- **in-training slope replay** (`train/eval/slope_train_probe.py`: exposure and uphill achievement by angle);
+- COM-height probe (`com_height_probe.py`: re-create; it was removed with S4Z);
+- flat speed probe at 5.5 / 6.0 / 6.5 / 7.0 (0 / 10 kg);
+- sustained thigh torque (`torque_rms_probe.py`).
 
 From S5, also 40 ms latency.
 
+**Slope targets (pass):**
+- 30° (0 kg) up / down at 1–3 m/s and traverse: 0 falls, 0 self-contacts;
+- 25° with 10 kg: the same;
+- hold roll-back < 0.05 m/s at 25 / 30°.
+
 **Selection (organiser gate first):**
-1. No self-contact.
-2. Broad and slope falls not significantly worse than the previous stage (Wilson, 288 runs).
+1. No self-contact (incl. the same-side gap ≥ 4 cm).
+2. Broad + slope falls not significantly worse than the previous stage (Wilson, 288).
 3. Then speed.
 4. Then CoT.
 
 ---
 
 ## 9. Order of work and time
-
-1. **Finish the vertical-CG weight screen** (S4Z: CTRL / A 5/0.5 / B 20/1 / C 50/3, 300 it each) and fix the weights.
-2. **Build and test:**
-   - LSTM stateful actor/critic and export;
-   - slope tiles + per-robot ramp share + slope command mix;
-   - the two slope terms;
-   - CG terms in `_base` (from S0);
-   - S1 config (ACS, `thigh_drive`, wide-x, cap 5.5 kept through S5);
-   - S7 stage in `run_pipeline.py`;
-   - `slope_probe.py`.
-3. **Smoke** (50 it per stage task), then **offline checks** (300 it, from scratch S0 for the LSTM; ramp share and
-   slope weights screen).
-4. **User review**, then the full run. Budget with the MLP on a 4090: ~26k iterations × 2.2 s ≈ 16 h + gates. The LSTM
-   is slower; take the measured s/it from step 6 of section 0. Repo freeze 1 Dec evening is unconfirmed: if it
-   doesn't fit, the fallback is warm from S4 model_1500 (MLP) and skip the LSTM.
+1. **Build + test:**
+   - stateful LSTM and export;
+   - the `com_height` critic input + height bound (no rate) + contact-point / gravity CG projection from S0;
+   - ramp sub-terrain (20 m tiles, on-incline spawn, ramp curriculum, ramp share, slope command mix);
+   - slope terms;
+   - S1 speed config (cap 7.0, ACS, `thigh_drive`, wide-x, clearance floor) kept through S6;
+   - S6 / S7 stages, final re-enabled;
+   - critic warm-up;
+   - gates.
+2. **Smoke** 50 it per stage task.
+3. **Offline checks (from-scratch S0, 300–500 it):**
+   - LSTM vs MLP iteration time;
+   - slope exposure meets section 6's targets;
+   - `com_height_bound` weight screen (5 / 10 / 20).
+4. **User review**, then the full run.
+   - Budget (MLP): ~28k iterations × 2.2 s ≈ 17 h + gates; LSTM slower (measure).
+   - If the freeze date doesn't allow it, fallback: warm from S4 model_1500 (MLP, 414 → 415 critic pad) through
+     S1-style speed + ramps.
 
 ---
 
-## 10. Implementation map (for the agent that builds this)
+## 10. Implementation map
 | change | file(s) | test |
 |---|---|---|
-| LSTM actor/critic, stateful, zero-state fraction, 64-step rollout | `xterra_loco/mjlab/tasks/velocity/config/dhav1w/rl_cfg.py` (rnn_type lstm, hidden 256, num_steps_per_env 64, mini-batches 16), `xterra_loco/mjlab/rl/runner.py` (skip memory reset on dones; zero 7 %), `anchored_ppo.py` (anchor reference with the same h, c) | new `tests/test_lstm_policy.py` |
-| symmetry with sequences (or off) | `xterra_loco/mjlab/tasks/velocity/mdp/symmetry_dhav1w.py` | mirror test on a sequence |
-| export / deploy | `scripts/export_deploy.py`, `scripts/export_final.py`, `runners/policy.py`, `runners/run_policy.py` | round-trip + `export_final.py --check` |
-| CG vertical terms from S0 + COM critic input | move `_add_cg_height` from S4Z into `_base()` in `e2e_env_cfg.py` (terms already in `mdp/deploy_terms.py`) | `tests/test_com_height.py` adapted |
-| `thigh_drive`, wide-x, ACS, cap 5.5 + at-cap lane from S1, kept S2–S5 | `e2e_env_cfg.py` (S1 block; `_set_cap` uses 5.5 instead of the frozen S1 cap), `configs/pipeline.yaml` (`command`, `reward`) | stage env tests |
-| slope tiles, per-robot ramp share, slope command mix, slope terms | `deploy_env_cfg.py` terrain generator (`HfPyramidSlopedTerrainCfg` ×2 as in `phase1_highspeed_env_cfg.py`), new command term in `mdp/commands.py`, terms in `mdp/deploy_terms.py`, weights in `configs/pipeline.yaml` | terrain share + term value tests |
-| slope screen | new `train/eval/slope_probe.py`; called from `run_pipeline.gate()` | probe smoke |
-| S7 convergence stage | `configs/pipeline.yaml` stage list + `run_pipeline.py` (env `XT_STD_ANNEAL`, `XT_ENTROPY_COEF=0`, `XT_ANCHOR_SCALE=current`, `XT_STD_TIMING=after`, `XT_ACT_PERTURB=1.0`) | stage env test |
-| heading / lateral drift terms + unlock rule (stored in curriculum state) | `mdp/deploy_terms.py` (terms, latched heading), `mdp/curriculums.py` (unlock check), `configs/pipeline.yaml` (`reward.drift`) | latch / wrap / unlock tests |
-| critic warm-up + weight ramp on every new term / unlock / stage start | `xterra_loco/mjlab/rl/anchored_ppo.py` (actor frozen while active), `runner.py` (schedule, survives resume), `configs/pipeline.yaml` (`training.critic_warmup`) | warm-up freezes actor params; ramp values; resume keeps schedule |
-| re-enable `final` (`final.enabled: true`) with the slope screen and std check | `run_pipeline.final()` | final unit tests |
-
-Constants come only from `dhav1w_constants.py`; all weights live in `configs/pipeline.yaml`; every change has a test;
-`OMP_NUM_THREADS=1 python -m pytest -q tests/` must pass before any launch, and nothing launches without the user's go.
-
-## 11. Open decisions for the user
-1. LSTM hidden size (256 proposed), and symmetry augmentation with sequences: keep or drop.
-2. Ramp share (15/20 %) and max angle (25°).
-3. Slope term weights after the screen; `thigh_drive` weight in S1 (3 as in I).
-4. Keep S5 latency and S6 in this run.
+| stateful LSTM actor / critic, no reset on dones, 7 % zero starts, 64-step rollout | `config/dhav1w/rl_cfg.py`, `xterra_loco/mjlab/rl/runner.py`, `anchored_ppo.py` | `tests/test_lstm_policy.py` |
+| symmetry on sequences (or off) | `mdp/symmetry_dhav1w.py` | sequence mirror test |
+| export / deploy with (obs, h, c) | `scripts/export_deploy.py`, `scripts/export_final.py`, `runners/policy.py`, `runners/run_policy.py` | round-trip + `--check` |
+| `com_height` critic input + `com_height_bound` (no rate) from S0 | `deploy_terms.py` (`com_height_above_ground`, `com_height_obs`, `com_height_bound_value`), `e2e_env_cfg._base()` | value / shape tests (restore the deleted ones) |
+| CG contact-point projection along gravity from S0 | `deploy_terms.cg_guard(contact=True)` (exists), enabled in `_base()` | flat-identity + 30° shift tests (exist) |
+| `pad_critic_input` (only for the MLP fallback warm start) | `runner.py` | pad test |
+| ramp sub-terrain, 20 m tiles, on-incline spawn, ramp curriculum, ramp share, slope command mix | new ramp `SubTerrainCfg`, reset event, curriculum term, `mdp/commands.py` | geometry / spawn height / share / mix tests + exposure check with `slope_train_probe.py` |
+| slope gate, posture relaxation, slope-normal `lin_vel_z`, `slope_hold`, `slope_slip_lateral`, friction floor | `deploy_terms.py` (most exist from S4S), `e2e_env_cfg.py` | existing `tests/test_slope_stage.py` + new |
+| speed from S1 (cap 7.0, ACS, `thigh_drive`, wide-x, at-cap lane, clearance floor) | `e2e_env_cfg.py`, `self_clearance.py` (`floor_penalty`, `same_side_mask`, exist), `configs/pipeline.yaml` | stage env tests |
+| lateral drift + unlock | `deploy_terms.py`, `mdp/curriculums.py` | latch / unlock tests |
+| critic warm-up + ramp | `anchored_ppo.py`, `runner.py` | freeze / ramp / resume tests |
+| S6 (fine-tune placeholder), S7 convergence, final | `configs/pipeline.yaml`, `run_pipeline.py` (`hold` flag exists) | stage tests |
+| gates: slope battery, ramp run-up, slope replay, COM probe, speed to 7.0, torque | `run_pipeline.gate()`, `train/eval/*` | gate smoke |
 
 ---
 
-## 12. Rules for the agent that builds and runs this (repo structure, logging, context)
+## 11. Open decisions for the user
+1. LSTM hidden 256; symmetry on sequences or off.
+2. Ramp share (25 %), tile length (20 m), max angle (33°).
+3. Weights after the screens: `com_height_bound` (5 / 10 / 20), `thigh_drive` (1–3), `slope_hold`,
+   `slope_slip_lateral`.
+4. Keep S5 latency; the fine-tuning method for S6.
+5. Whether to accept a shipped clamp below 7.0 if the measured limit is lower (expected: the stroke limit is likely
+   5.5–6.5).
 
-### 12.1 Working rules (from the user, binding)
-- **Ask first** before launching, restarting or stopping any training; before changing a config or reward; before
-  committing or pushing. Building something is not permission to run it. Push: "not now" until told otherwise.
-- **Diagnose before changing:** measured cause → research → offline validation (288 broad runs with Wilson CIs, never
-  a 72-run screen) → user review. Never ship something that degrades the policy.
-- **Watch** running jobs every 20–25 min. Report results leading with regressions. No changes without a diagnosis.
-- **Never stop** someone else's GPU job, or a unit you did not start (`systemctl --user list-units 'xt-*'` shows them).
-- **Compute:** ≤ 2 GPU trainings, ≤ ~10 sim workers (scale to the PC), `OMP_NUM_THREADS=1` for sim workers.
-- **Submission:** follow `xTerra Endterm Submission Guidelines.pdf` word for word (including its directory layout),
-  `XTerra Robotics Review Meet-1.pdf`, and the organisers' gate (stability, smoothness, no self-collision, tracking;
-  then speed and CoT). The organisers evaluate the latest commit. Logs must include TensorBoard event files.
+---
 
-### 12.2 Repository structure (what lives where)
-| path | what | git |
+## 12. Rules for the agent that builds and runs this
+Unchanged from the original plan (section 12 there: ask first, diagnose before changing, watch cadence, compute
+limits, repository structure, logging to `AGENT_CONTEXT.md`, `[decision]` lines, archiving by moving out of
+`logs/him_rsl_rl/`, code changes only at stage boundaries, tests before launch, motor law, gotchas).
+
+Additions from 30 Nov – 1 Dec:
+- `run_pipeline.py` stages can carry `hold: true`: `run` stops cleanly before a stage whose values are not chosen
+  yet.
+- Screens run through `train/branches/launch_screen.py` (the orchestrator's own `stage_env` + `train_cmd`, per-run
+  config copy). Their outputs only choose config values; the pipeline then trains the stage itself.
+- Measure what training actually sees before changing rewards: `slope_train_probe.py` replays a checkpoint's own
+  terrain state and reports exposure, achievement and per-term reward rates. The S4S failure was diagnosed this way.
+- `pkill -f <pattern>` can kill your own shell. A plane-fit slope gate is needed for anything slope-specific; never
+  gate rewards on body tilt (the policy controls it).
+- Tools available: `scripts/deploy_audit.py --slopes`, `train/eval/slope_summary.py`, `train/eval/slope_view.py` (GUI
+  ramp with keyboard teleop, `--slope-deg`).
+
+---
+
+## 13. Mapping: run 1 + the S4S / S4V work → v2 stages
+The current repo pipeline continues from the frozen S4 checkpoint: S0–S4 → S4S (slopes) → S4V (G-style speed) →
+fine-tune → std (`docs/handover/e2e_live/SLOPE_PLAN.md`). v2 is a from-scratch LSTM run that folds those later stages
+into the early ones. Where each piece goes and why:
+
+| piece (where it was tried) | result | in v2 | why |
+|---|---|---|---|
+| run-1 S0 foundation | OK | **S0**, + LSTM, CG height bound + COM critic input, contact-point CG projection, ramps ≤ 15° | learn every constraint from the first iteration |
+| run-1 S1 band ladder (stalled 4.44, 4.19 frozen) | the mistake | **S1 replaced** by cap 7.0 + ACS | a frozen low cap meant S2–S4 never saw speed |
+| run-1 S2 / S3 / S4 (payload, motor/sensor ADR, forces) | 9/288 at S4 | **S2 / S3 / S4 unchanged** (cap kept at 7.0, not frozen) | the robustness stack works |
+| G (cap 5.5 + ACS + anchor 0.3, after S4) | 10/288, plateau ~5.0 | **ACS + at-cap lane in S1**, kept S2–S6 | ACS trains a high cap without collapse |
+| I (`thigh_drive` w 3, after G) | 5.5 m/s, 28/288 | **`thigh_drive` in S1** (weight screen 1–3), kept S2–S6 | the stroke breaks 5.0; learned early it gets hardened by S2–S5 |
+| S4V same-side clearance floor 4 cm (planned) | not trained yet | **S1 onward** in `self_clearance` | room for the longer stroke without contacts |
+| S4S slope stage (pyramids 0→33°, posture relaxation, `slope_hold`, slope friction, slope-normal `lin_vel_z`) | no slope gain; uphill locked at ~22° | **kept:** posture relaxation, `slope_hold`, slope-normal `lin_vel_z`, friction floor, plane-fit gate. **Replaced:** pyramids → long ramps (20 m tiles), on-incline spawn, fixed 25 % ramp share, ramp curriculum, slope command mix; ramps from **S0** (≤ 15°) and **S1** (≤ 33°) | the measured lock: steep uphill data only existed for robots that could already climb |
+| S4S fixes F1 / F2 / F3 (random steep rows, wider kernel, more standing) | failed (exposure unchanged) | **not used** (F3's standing share is covered by the slope command mix) | measured: wrong lever |
+| S4Z vertical CG (bound + rate) | rate made the policy stiff (32/72 vs 7/72) | **bound only + COM critic input, from S0** | the bound almost never fires; the rate penalised trip recovery |
+| contact-point CG projection along gravity (built for S4S+) | built, tested | **S0 onward**, all terrain | correct tipping margin on slopes (4.3 cm at 30°) |
+| run-1 S5 latency steps | rejected (25 ms) | **S5** (same design) | still open |
+| fine-tuning (S4F in SLOPE_PLAN) | method pending | **S6** placeholder | before std, after all hardening |
+| std convergence v2 | 11/288 at std 0.25 | **S7**, last | proven recipe |
+| run-1 S6 +0.25 cap steps | rejected | **dropped** | speed comes from S1 + ACS |
+
+**If v2 can't run in time,** `SLOPE_PLAN.md` stays the fallback path from S4 model_1500 (MLP). Its S4S must then use
+the v2 slope design (long ramps, on-incline spawn) instead of the pyramids that failed.
+
+---
+
+## 14. As implemented on branch `lstm_scratch` (2026-12-01)
+The other PC's slope / CG work (`scratch_run` 7f617b4) was ported onto the v2 LSTM pipeline. The S4S / S4T / S4V
+stages themselves are not used; their machinery is wired from S0 / S1 as this plan says. Decisions taken while
+building, with the user:
+
+| item | plan | implemented |
 |---|---|---|
-| `configs/pipeline.yaml` | the ONLY training config: stages, rewards, commands, ADR, gates | tracked |
-| `xterra_loco/mjlab/assets/dhav1w/dhav1w_constants.py` | single source of truth for physical constants (import, never write literals such as 3.44 or 38.71; `tests/test_constants_consistency.py` enforces it) | tracked |
-| `xterra_loco/` | organisers' package: env code stays here (moving it breaks their paths). Stage builder `.../config/dhav1w/e2e_env_cfg.py`, terms `.../mdp/deploy_terms.py`, ADR `mdp/adr.py`, forces `mdp/forces.py`, PPO / anchor / warm start `xterra_loco/mjlab/rl/` | tracked |
-| `train/run_pipeline.py` | orchestrator: `plan`, `run`, `status`, `gate`, `final`, `adopt` | tracked |
-| `train/eval/` | eval tools (terrain_broad, speed_probe, com_height_probe, selfcol/ww probes, torque_rms_probe, fall_diagnosis, tb_sync) | tracked |
-| `train/branches/` | offline-run launchers / evaluators (runs named `branch_*`) | tracked |
-| `third_party/xterra_ultimate_test/` | vendored Terrain.py stress test, pinned 6f3d298, **never modify**; never use any other copy | tracked |
-| `logs/pipeline/` | the pipeline's curated record: `state.json`, `pipeline.log`, per stage `gates/`, `selection/`, `selected/` (frozen winner + params + `carried_ranges.json`), `runs/` (params + tfevents), `provenance/<ts>/` (config, git head, code snapshot) | **tracked** (commit it) |
-| `logs/him_rsl_rl/` | raw training run dirs (checkpoints) | git-ignored, never commit |
-| `logs/branches/` | offline runs' logs and evals | git-ignored |
-| `logs/tensorboard/pipeline` | merged curves of all stages (`tb_sync.py`, x = cumulative iteration) | per the guidelines |
-| `final.pt`, `deploy.yaml`, `submission/`, `logs/eval/EVALUATION.md`, `MODEL_CARD.md` | written ONLY by `run_pipeline.py final` | tracked |
-| `docs/handover/e2e_live/` | living docs; **`AGENT_CONTEXT.md` is the state file** | tracked |
-| root PDFs, `hf.npy`, `watch.sh` | don't commit PDFs unless asked; `hf.npy` / `watch.sh` are strays (ask before removing) | |
+| actor input | 360-d stack (section 3) | **one 60-d frame** (user, kept from the first v2 build; the LSTM is the memory) |
+| S6 | fine-tune placeholder | **skipped** until its method is chosen: S5 → S7 (user) |
+| `final` reference | best_s2 | **the S5 winner** (best_s2 / S4 fallback were removed from this branch) |
+| ramp tiles | 20 m tiles for the ramp columns | mjlab uses one tile size per grid: **every tile is 20 × 10 m** (x = fall line). Box obstacles keep their density (60 → 120 boxes per tile); non-ramp columns promote after a fixed 5 m (= half the old 10 m tile), so the obstacle curriculum is unchanged; heightfield sub-terrains are re-laid with rows along y (`ramp_terrain.iso_hf`: mjlab's layout would stretch rough terrain 2× along x on non-square tiles) |
+| ramp shape | up and down along the tile | ridge: 1 m flat apron (z = 0) at both x edges, 8.5 m face, 1 m crest; neighbouring rows meet in a 2 m flat valley (no sharp V). 3 consecutive ramp columns (one 30 m wide band, same profile per row); band-edge spawns keep to the inner side |
+| ramp share / angles | 25 %; S0 ≤ 15°, S1+ ≤ 33° | as planned; on the S0 → S1 warm start the ramp levels are remapped to the same ANGLE (`runner.remap_levels_by_tan`) |
+| on-incline spawn | random point, random heading | random point on a face, body tilted to the face normal, heading along the fall line (up or down, ± 15°) with p 0.6, else random |
+| ramp curriculum | held or gained height | per episode (`ramp_tracker`, step event): promote if commanded ≥ 2 m uphill and drove ≥ 50 % of it (capped at a face), or stood ≥ 3 s within 0.5 m; demote if < 25 % uphill, or a stop drifted > 1 m |
+| slope command mix | 30 / 25 / 25 / 20 | as planned, on ramp robots from S1 (fall line at the ACS-clipped top speed / vy ± max / standstill / yaw ± max) |
+| gates | slope battery, run-up, slope replay, COM, speed to 7, torque | all: `deploy_audit --slopes`, `train/eval/ramp_runup_probe.py` (new, headless `slope_view` geometry: 15 / 25 / 30° × 2 / 4 / cap m/s), `slope_train_probe.py` (GPU, 512 robots), COM probe, speed probe 4 / 5.5 / 6 / 6.5 / 7 at 0 / 10 kg, torque. Battery + run-up falls count in gate score and selection |
+| shipped clamp | fastest of 5.5–7.0 passing the falls bar | `final.clamps` [5.5, 6.0, 6.5, 7.0]: fastest whose export does not fall in the speed probe at that command (0 / 10 kg) and whose fresh-seed broad falls are not significantly worse than the full-cap export's |
+| not ported | | the zero-command wheel lock (`--wheel-lock`, MLP 6-frame layout) and the tilted-gravity stage S4T |
 
-### 12.3 Logging and state (do not skip)
-- **`docs/handover/e2e_live/AGENT_CONTEXT.md`:** after EVERY event (launch, result, decision, incident), append to its
-  event log and bump its "Last updated" line. The user may switch agents at any time; this file must hold the whole
-  state (what runs, unit names, logs, next steps, open decisions).
-- **Pipeline decisions:** with the orchestrator STOPPED, run
-  `python - <<'EOF' … rp.log(st, "[decision] <who, when, what, why>"); rp.save_state(st) EOF`. Use `[recovery]` for
-  fixes after a crash.
-- **`logs/pipeline/state.json`** is written with fsync + `.bak`. Back it up (`state.json.pre_<what>_<date>`) before any
-  hand edit, and only edit it with the orchestrator stopped.
-- **Archiving a stage or run:**
-  - MOVE it out of `logs/him_rsl_rl/` and `logs/pipeline/<stage>/` into `logs/pipeline/_superseded_<date>_<what>/`.
-  - Never rename in place: `run_dirs()` globs `*_e2e_<TAG>*` and once resumed from an archive.
-  - Remove the stage's key from `state.json` and log a `[decision]`.
-- **Offline runs:** run names start with `branch_` (never matched by the pipeline). Write per-run configs to
-  `logs/branches/<group>/<run>/` instead of env-var overrides (env vars leak into other runs).
-- **Long jobs:** run them as systemd user units (`systemd-run --user --unit xt-<name> …` or `train/launch.sh`), with
-  logs in a file, so they survive the app or terminal closing. Background `until` loops are better than short polling.
-- **TensorBoard:** units `xt-e2e-tbsync` (merges stage curves; restart it after changing `tb_sync.py`) and `xt-e2e-tb`
-  (:6006).
-- **Memory / reports:** results go to AGENT_CONTEXT plus a dated findings file. Nothing important may exist only in
-  chat.
-
-### 12.4 Code-change rules
-- Python loads code at process start. A code change needs an orchestrator restart **right after a checkpoint**
-  (save_interval 100), **never during a stage-end selection**. Log it. Then check the new run dir's `params/env.yaml`
-  matches the previous segment.
-- Change training only at a stage boundary, through `configs/pipeline.yaml`.
-- **Never edit a bash script while a unit runs it** (bash reads scripts incrementally). Write a new script and swap
-  units. A queued script redirecting into a log truncates a live log of the same name.
-- Every change gets a test, and `OMP_NUM_THREADS=1 python -m pytest -q tests/` must pass before any launch. Tests that
-  exercise the old S5/S6 orchestration use `tests/legacy_stages.py`.
-- **Motor law:**
-  - training law = `xterra2026` (official curve, flipped braking) everywhere, in training, gates and audits;
-  - `xterra2026_dcbrake` and `auto` are for comparisons only;
-  - no governor in any export.
-- No URDF/MJCF, PD gain, I/O, stance or posture changes (never lower the stance for stability).
-- The `fine_tuning` branch is not a code source (old law, governor, forbidden paths).
-
-### 12.5 Known gotchas
-- Terrain.py workers run with cwd = the vendored evaluator, which has its own `xterra_loco`. Anything our tools need
-  from our package must be loaded by path, not imported.
-- `terrain_headless.run_one` rewrites `sys.argv`: never write outputs to `sys.argv[...]` afterwards.
-- A gate with 0 Terrain runs is invalid (`gate_valid()`). Never read 0 falls / 0 runs as an improvement.
-- `--max_iterations N` saves `model_<N-1>.pt`.
-- Env-var reads at import:
-  - `XT_ANCHOR_BETA` is read at import of `rl_cfg.py` and needs `XT_ANCHOR_CKPT`;
-  - `XT_E2E_CONFIG` is read once at import of the env builder (tests patch `E.CONFIG_PATH`).
-- Warm start resets iteration and optimizer. Only `XT_CARRY_CURRICULUM=1` carries curriculum, ADR and terrain levels.
-  Warm start is strict, except `pad_critic_input` (critic input appended LAST may be wider).
-- Event and curriculum ADR `dims` must be the same dict.
-- `deploy_audit.py` has a scene-file race: never run two audits on one scene at once.
-- Training-side curves are not comparable across stages. Compare policies with `track_probe.py` / `com_height_probe.py`
-  in one fixed env, and judge falls on 288 runs (fresh seeds only in `final`).
-- The latency sweep's "0 ms" row is out of distribution (Terrain.py's default is 1 ms).
-- Never push a `final.pt` the repo cannot reproduce from `run_pipeline.py run`.
-
-### 12.6 Context the new agent needs
-- **Team and task:** Team 8914, xTerra high-speed challenge (Inter IIT Tech Meet 15).
-  - One blind PPO policy for the DHAV-Hy / Dhav1w wheel-legged quadruped: 50 Hz, 360-d input (6 × 60), 16-d output
-    (12 leg position targets with scales hip 0.125 / thigh 0.25 / calf 0.25 rad, plus 4 wheel velocity targets with
-    scale 5 and clip 45 rad/s).
-  - Scoring: 25 % hidden sim, 60 % real 100 m dash (standing start, grass, 2 attempts, a fall = no re-run), 5 %
-    novelty (our CG bound), 10 % report.
-- **Deadline:** repo freeze 1 Dec evening (unconfirmed), submission 3 Dec.
-- **Current shipped policy:** `final.pt` = S4 model_1500 with a 4.19 m/s clamp; 9/288 broad falls; mean action std
-  1.58 (must end < 0.3).
-- **Reference numbers to beat:** S4 model_1500 9/288 falls, cruise 3.93, flat top 4.24/4.31; best_s2 (old lineage)
-  5.87 m/s flat but 31/288 falls under our law; branch I 5.5 m/s flat but 28/288 falls.
-- **Read first:** this file, then `AGENT_CONTEXT.md`, `SPEED_RESEARCH.md`, `STD_CONVERGENCE.md`,
-  `FINE_TUNING_COMPAT.md` (why the fine_tuning code is not used), and `CLAUDE.md` at the repo root.
+Zero-action check on the new ramps (256 robots, no policy): no falls at 8°, robots roll and tip at ≥ 16° within ~1 s;
+expected (holding needs an uphill wheel lead, plan section 1) and the reason the ramp curriculum starts at 0°.

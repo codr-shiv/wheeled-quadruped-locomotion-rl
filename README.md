@@ -6,7 +6,7 @@ iteration 0 by a single scripted pipeline (curriculum v2, branch `lstm_scratch`)
 targets, 4 wheel velocity targets). The organisers' starter README (submission contract, robot notes, leaderboard) is
 kept at [docs/ORGANISERS_README.md](docs/ORGANISERS_README.md).
 
-> **Status (2026-11-30): built and smoke-tested, full run not started.** The run starts from scratch; there is no
+> **Status (2026-12-01): curriculum v2 (revised plan of 1 Dec) built; training on the team workstation.** The run starts from scratch; there is no
 > `final.pt` until `train/run_pipeline.py final` writes it. How to run: [docs/RUN_GUIDE.md](docs/RUN_GUIDE.md).
 
 ## Repository layout (endterm guidelines, section 2)
@@ -43,15 +43,16 @@ selected checkpoint; a critic warm-up + weight ramp runs whenever a reward term 
 
 | stage | adds | iterations (cap / min) |
 |---|---|---|
-| S0 foundation | from scratch: official leg curve, obstacle grid + 15 % slope tiles (<= 15 deg), CG bound (horizontal and vertical), heading / lateral drift (unlocked once yaw is learned), payload, pushes, friction 0.3-1.6, commands widened to the 3.44 m/s wheel limit; no fall penalty | 9000 / 6000 |
-| S1 speed | forward -1.5 .. 7.0 m/s from the start with adaptive command scheduling and a 20 % at-cap lane, thigh-led stroke reward, wide forward kernel, fall penalty -250, slopes 20 % <= 25 deg with a slope command mix, friction 0.15-1.6 | 6000 / 5000 |
+| S0 foundation | from scratch: official leg curve, obstacle grid on 20 x 10 m tiles + long straight ramps (25 % of robots, <= 15 deg, spawned on the incline, ramp curriculum), slope-gated posture relaxation / slope-normal vertical velocity / slope hold / friction floor, CG bound (horizontal on contact points projected along gravity; vertical height bound), lateral drift (unlocked once yaw is learned), payload, pushes, friction 0.3-1.6, commands widened to the 3.44 m/s wheel limit; no fall penalty | 9000 / 6000 |
+| S1 speed | forward -1.5 .. 7.0 m/s from the start with adaptive command scheduling and a 20 % at-cap lane, thigh-led stroke reward, wide forward kernel, same-side clearance floor 4 cm, fall penalty -250, ramps <= 33 deg with a slope command mix, friction 0.15-1.6 | 6000 / 5000 |
 | S2 payload | 10 kg corner-payload lane (30 %), KL anchor to S1 | 3000 / 1500 |
 | S3 motor / sensor DR | ADR: PD gains, effort, motor noise, link mass, damping, wheel spin / roll friction, sensor noise | 3500 / 1500 |
 | S4 forces anywhere | ADR: pushes at any point of the trunk in any direction, leg / wheel kicks, sustained pulls | 3000 / 1500 |
 | S5 latency | total loop latency in fixed steps 25 / 30 / 35 / 40 ms; the first rejected step ends it | 2000 / 500 |
 | S7 std convergence | mean action std annealed to 0.25 (organisers: < 0.3), entropy 0, anchor to S5; always LAST | 1500 / 1000 |
 
-Gates every 500 iterations (export, deployability audit, flat speed probe to 7 m/s at 0 / 10 kg, slope screen,
+Gates every 500 iterations (export, deployability audit, flat speed probe to 7 m/s at 0 / 10 kg, slope battery 15-33
+deg, real ramp with a run-up, in-training slope replay,
 sustained torque, COM height, broad Terrain.py screen) run on CPU while the GPU trains. Selection: no self-contact,
 falls not significantly worse (Wilson, 288 runs), then the speed target (>= 5.5 m/s delivered at 0 and 10 kg), slope
 falls, top speed. `final` compares S7 with S5 on fresh seeds 300-495 and ships S7 only if its std < 0.3 and it is not
@@ -91,7 +92,7 @@ controller does. Strokes need leg freedom, which lets the body's mass swing off 
 the whole-robot COM ground projection against the four-wheel axle rectangle: quadratic outside a 7 cm circle around
 its centre, linear in the offset rate, and a large penalty outside the rectangle. In the earlier lineage this cut the
 COM offset at a 5 m/s command from 29.6 to 4.5 cm. Curriculum v2 adds the vertical bound (COM height above ground
-kept in 25-48 cm, plus its rate) from S0. Formulation and evidence:
+kept in 25-48 cm; the rate term was dropped after it made the policy vertically stiff) from S0. Formulation and evidence:
 `xterra_loco/mjlab/tasks/velocity/mdp/deploy_terms.py` (`cg_guard`, `com_height_guard`) and the technical report.
 
 ## Sources and licences

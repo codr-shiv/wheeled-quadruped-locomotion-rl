@@ -346,8 +346,11 @@ class TestRunnersAndLayout(unittest.TestCase):
 
     def test_no_run1_artifacts(self):
         """Branch lstm_scratch starts from scratch: no run-1 MLP training files or baselines."""
-        for p in ("baselines", "logs/pipeline/S4", "tests/legacy_stages.py", "train/branches", "train/adopt_check.py"):
+        for p in ("baselines", "logs/pipeline/S4", "tests/legacy_stages.py", "train/adopt_check.py"):
             self.assertFalse((REPO / p).exists(), p)
+        # train/branches holds only the generic screen launcher (plan 12), no run-1 branch scripts
+        self.assertEqual(sorted(x.name for x in (REPO / "train/branches").iterdir() if x.suffix in (".py", ".sh")),
+                         ["launch_screen.py"])
 
 
 class TestSelectionV2(unittest.TestCase):
@@ -397,3 +400,15 @@ class TestSelectionV2(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+def test_speed_probe_fall_rows_count_as_zero(tmp_path, monkeypatch):
+    """speed_probe.py writes {"error": ...} (no vx_mean) for a run that fell; the readers must not crash."""
+    import json as _json
+    rows = [{"v_cmd": 5.5, "kg": 0.0, "vx_mean": 5.2}, {"v_cmd": 7.0, "kg": 0.0, "error": "fell or too short"}]
+    assert rp.top_speeds(rows, 7.0) == {0.0: 0.0}
+    d = tmp_path / "S5" / "gates" / "100"
+    d.mkdir(parents=True)
+    _json.dump(rows, open(d / "speedprobe.json", "w"))
+    monkeypatch.setattr(rp, "PIPE", tmp_path)
+    assert rp.top_speed_0kg({"stage": "S5", "iter": 100}) == 0.0

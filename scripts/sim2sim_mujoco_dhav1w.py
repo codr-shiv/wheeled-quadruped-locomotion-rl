@@ -1150,6 +1150,8 @@ def build_context(args):
     _last_contact_w = np.zeros((len(FOOT_GEOM_NAMES), 3))
     _NAN_SLIP = np.full(len(FOOT_GEOM_NAMES), np.nan)
     analytics = None
+    contact_probe = None
+    self_probe = None
     if args.analyze:
         # Unlimited joints (the wheels spin continuously) carry a meaningless
         # jnt_range of [0, 0]; report them unbounded so the margin-to-hard-stop
@@ -1441,7 +1443,10 @@ def _rollout(*, _NAN_SLIP, _WHEEL_BODY_IDS, _act_hist, _is_position_joint,
             jpos = np.array([data.qpos[qpos_idx[i]] for i in range(NUM_JOINTS)], dtype=np.float32)
             jvel = np.array([data.qvel[dof_idx[i]] for i in range(NUM_JOINTS)], dtype=np.float32)
             rot = _rot_from_quat(data.xquat[base_id])
-            proj_grav = (rot.T @ np.array([0.0, 0.0, -1.0])).astype(np.float32)
+            # the IMU's gravity direction is the MODEL's gravity (2026-12-01: the slope probe tilts gravity; a fixed
+            # (0, 0, -1) hid the slope from the policy). Vertical gravity: exactly (0, 0, -1), as before.
+            _g = np.asarray(model.opt.gravity, dtype=np.float64)
+            proj_grav = (rot.T @ (_g / max(float(np.linalg.norm(_g)), 1e-9))).astype(np.float32)
             ang_vel = (rot.T @ data.cvel[base_id][:3]).astype(np.float32)
 
             # joint_pos_rel: zero the freely-spinning wheel positions

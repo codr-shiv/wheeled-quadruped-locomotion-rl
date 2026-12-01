@@ -7,11 +7,14 @@ Run: OMP_NUM_THREADS=1 python -m pytest -q tests/test_e2e_v2_cfg.py
 from __future__ import annotations
 
 import math
+from types import SimpleNamespace
 
 import pytest
 
 from xterra_loco.mjlab.assets.dhav1w import dhav1w_constants as C
 from xterra_loco.mjlab.tasks.velocity.config.dhav1w import e2e_env_cfg as E
+from xterra_loco.mjlab.tasks.velocity.mdp import deploy_terms as dt
+from xterra_loco.mjlab.tasks.velocity.mdp import ramp_terrain as rt
 from xterra_loco.mjlab.tasks.velocity.mdp import slope_drift_terms as sd
 
 P = E.load_pipeline_cfg()
@@ -76,8 +79,8 @@ def test_s1_plus_commands(cfgs):
 
 # --------------------------------------------------------------------------- rewards
 S1_ONLY = ("thigh_drive", "track_lin_vel_x_wide", "fall_penalty", "slope_slip_lateral")
-FROM_S0 = ("com_height_bound", "com_height_rate", "heading_drift", "lateral_drift", "slope_hold_drift",
-           "cg_circle", "cg_rate", "cg_outside")
+FROM_S0 = ("com_height_bound", "lateral_drift", "slope_hold", "cg_circle", "cg_rate", "cg_outside")
+REMOVED = ("heading_drift", "com_height_rate", "slope_hold_drift")   # plan revision 2026-12-01: weight 0 / replaced
 
 
 def test_s0_reward_set(cfgs):
@@ -94,11 +97,16 @@ def test_rewards_from_s0_present_everywhere(cfgs):
             assert k in cfg.rewards, (s, k)
         r = cfg.rewards
         assert r["com_height_bound"].weight == pytest.approx(-abs(P["reward"]["cg_height"]["w_bound"]))
-        assert r["com_height_rate"].weight == pytest.approx(-abs(P["reward"]["cg_height"]["w_rate"]))
-        assert r["heading_drift"].weight == pytest.approx(-1.0)
+        for k in REMOVED:
+            assert k not in r, (s, k)
         assert r["lateral_drift"].weight == pytest.approx(-0.5)
-        assert r["slope_hold_drift"].weight == pytest.approx(-2.0)
-        assert r["heading_drift"].func is sd.heading_drift and r["lateral_drift"].func is sd.lateral_drift
+        assert r["slope_hold"].weight == pytest.approx(-2.0) and r["slope_hold"].func is dt.slope_hold
+        assert r["lin_vel_z_l2"].func is dt.lin_vel_z_slope_l2
+        assert r["joint_pos_penalty"].func is dt.slope_scaled and r["joint_pos_penalty"].params["r"] == 0.5
+        for n in ("cg_circle", "cg_rate", "cg_outside"):   # contact-point CG projection from S0
+            assert r[n].params.get("contact") is True, n
+        assert cfg.events["wheel_friction"].func is dt.slope_friction
+        assert r["lateral_drift"].func is sd.lateral_drift
 
 
 def test_s1_plus_rewards(cfgs):
@@ -123,27 +131,42 @@ def test_critic_com_height_last(cfgs):
 
 
 # --------------------------------------------------------------------------- terrain
-@pytest.mark.parametrize("stage,share,deg", [("S0", 0.15, 15.0)] + [(s, 0.20, 25.0) for s in _later()])
-def test_slope_columns(cfgs, stage, share, deg):
-    subs = cfgs[stage].scene.terrain.terrain_generator.sub_terrains
-    assert set(sd.SLOPE_COLUMNS) <= set(subs)
+@pytest.mark.parametrize("stage,deg", [("S0", 15.0)] + [(s, 33.0) for s in _later()])
+def test_ramp_columns(cfgs, stage, deg):
+    g = cfgs[stage].scene.terrain.terrain_generator
+    subs = g.sub_terrains
+    assert tuple(g.size) == (20.0, 10.0)
+    ramps = [k for k in subs if k.startswith(rt.RAMP_PREFIX)]
+    assert len(ramps) == 3 and list(subs)[-3:] == ramps          # consecutive: one wide band
     total = sum(float(v.proportion) for v in subs.values())
-    slope = sum(float(subs[k].proportion) for k in sd.SLOPE_COLUMNS)
-    assert slope / total == pytest.approx(share), stage
-    assert subs["slope_up"].inverted is False and subs["slope_down"].inverted is True
+    assert sum(float(subs[k].proportion) for k in ramps) / total == pytest.approx(0.25), stage
     tan = math.tan(math.radians(deg))
-    for k in sd.SLOPE_COLUMNS:
+    for k in ramps:
+        assert isinstance(subs[k], rt.HfRampTerrainCfg)
         assert tuple(subs[k].slope_range) == pytest.approx((0.0, tan)), (stage, k)
+    assert all(int(v.num_boxes) == 120 for k, v in subs.items() if hasattr(v, "num_boxes"))   # density kept
+    assert sd.slope_column_ids(SimpleNamespace(cfg=cfgs[stage])) == [list(subs).index(k) for k in ramps]
+    c = cfgs[stage]
+    assert c.events["ramp_spawn"].func is rt.ramp_spawn and c.events["ramp_tracker"].mode == "step"
+    assert list(c.events)[-2:] == ["ramp_spawn", "ramp_tracker"] or list(c.events).index("ramp_spawn") > \
+        list(c.events).index("reset_base")
+    assert c.curriculum["terrain_levels"].func is rt.terrain_levels_ramp
 
 
 def test_terrain_other_columns_keep_relative_proportions(cfgs):
     a = cfgs["S0"].scene.terrain.terrain_generator.sub_terrains
     b = cfgs["S1"].scene.terrain.terrain_generator.sub_terrains
-    rest = [k for k in a if k not in sd.SLOPE_COLUMNS]
+    rest = [k for k in a if not k.startswith(rt.RAMP_PREFIX)]
     ta = sum(a[k].proportion for k in rest)
     tb = sum(b[k].proportion for k in rest)
     for k in rest:
         assert a[k].proportion / ta == pytest.approx(b[k].proportion / tb), k
+
+
+def test_clearance_floor_from_s1(cfgs):
+    assert "same_side" not in cfgs["S0"].rewards["self_clearance"].params
+    for s in _later():
+        assert cfgs[s].rewards["self_clearance"].params["same_side"] == {"floor": 0.04, "soft": 0.05, "steep": 10.0}
 
 
 def test_friction_ranges(cfgs):
@@ -159,7 +182,7 @@ def test_drift_unlock_curriculum(cfgs):
     for s, cfg in cfgs.items():
         du = cfg.curriculum["drift_unlock"]
         assert du.func is sd.drift_unlock
-        assert du.params["terms"] == ("heading_drift", "lateral_drift"), s
+        assert du.params["terms"] == ("lateral_drift",), s
         assert du.params["max_yaw"] == P["command"]["max_yaw"]
         assert du.params["hold_iters"] == 500 and du.params["threshold"] == pytest.approx(0.8)
         assert du.params["steps_per_iter"] == P["policy"]["num_steps_per_env"]

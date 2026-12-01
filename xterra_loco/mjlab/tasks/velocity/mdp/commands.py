@@ -484,11 +484,20 @@ class DeployRampVelocityCommand(XTerraVelocityCommand):
         self._ramp_rate = torch.zeros(n, 2, device=self.device)
         self._ramp_on = torch.zeros(n, dtype=torch.bool, device=self.device)
 
+    def _slope_standing(self, env_ids: torch.Tensor) -> None:
+        p = float(getattr(self.cfg, "slope_standing", 0.0))
+        t = getattr(self._env.scene, "terrain", None)
+        if p <= 0.0 or not self.cfg.slope_cols or t is None or getattr(t, "terrain_types", None) is None:
+            return
+        extra = _slope_standing_ids(t.terrain_types[env_ids], self.cfg.slope_cols, p)
+        self.is_standing_env[env_ids] |= extra
+
     def _resample_command(self, env_ids: torch.Tensor) -> None:
         prev = self.vel_command_b[env_ids, :2].clone()
         fresh = self._env.episode_length_buf[env_ids] <= 1
         prev[fresh] = 0.0
         super()._resample_command(env_ids)
+        self._slope_standing(env_ids)
         self._turn_lane(env_ids)
         self._slope_mix(env_ids)
         self._acs_clip(env_ids)
@@ -590,6 +599,14 @@ class DeployRampVelocityCommand(XTerraVelocityCommand):
         self._apply_lat_acc()  # after heading control and the ramp: every env obeys the envelope
 
 
+def _slope_standing_ids(types: torch.Tensor, cols, p: float, gen=None) -> torch.Tensor:
+    """Mask of robots on `cols` drawn with probability p (pure helper of DeployRampVelocityCommand)."""
+    on = torch.zeros_like(types, dtype=torch.bool)
+    for c in cols:
+        on |= types == int(c)
+    return on & (torch.rand(types.shape, device=types.device, generator=gen) < p)
+
+
 @dataclass(kw_only=True)
 class DeployRampVelocityCommandCfg(XTerraVelocityCommandCfg):
     ramp_time_s: float = 1.0
@@ -608,6 +625,11 @@ class DeployRampVelocityCommandCfg(XTerraVelocityCommandCfg):
     """ACS ceiling never below acs_floor + acs_delta (m/s; e.g. the wheel limit)."""
     slope_mix: tuple[float, ...] | None = None
     """Slope-column command mix (fall-line top speed, lateral traverse, standstill, yaw); None = off."""
+    slope_standing: float = 0.0
+    """F3 (SLOPE_ROOT_CAUSE.md): extra standing (zero-command) probability per resample for robots on the terrain
+    columns in ``slope_cols`` (0 = off). Holding on a slope is data-starved (0.19 % of steps at 25-30 deg)."""
+    slope_cols: tuple = ()
+    """Terrain-generator column indices of the slope sub-terrains (set by the S4S builder)."""
 
     def build(self, env: ManagerBasedRlEnv) -> DeployRampVelocityCommand:
         return DeployRampVelocityCommand(self, env)

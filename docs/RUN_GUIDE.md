@@ -1,4 +1,4 @@
-# Run guide: curriculum v2 (stateful LSTM), branch `lstm_scratch`
+# Run guide: curriculum v2 (stateful LSTM, revised plan of 2026-12-01), branch `lstm_scratch`
 
 This guide gives the exact commands to set up a machine, check it, and start the full training run. The whole run is
 **one script**: `train/launch.sh`. It runs a preflight, then installs and starts the systemd service that runs
@@ -49,7 +49,7 @@ loginctl enable-linger $USER
 OMP_NUM_THREADS=1 $PY -m pytest -q tests/
 ```
 
-All tests must pass. On the build PC: 247 passed, 1 skipped (~6 s).
+All tests must pass. On the build PC: 278 passed, 1 skipped (~6 s).
 
 ```bash
 train/launch.sh --check-only
@@ -142,6 +142,7 @@ TensorBoard: `http://<host>:6006`. Tags worth watching:
 | `Train/new_term_scale/*` | ramp of a new reward term |
 | `Train/drift_unlocked` | heading / lateral drift terms switched on |
 | `Train/rnn_zero_state_frac` | share of resets that start from zero memory (~0.07) |
+| `Curriculum/terrain_levels/ramp_deg` | mean ramp angle the ramp robots train on (S0 up to 15°, S1+ up to 33°) |
 | `Policy/mean_std` | must end below 0.3 after S7 |
 | `Loss/value` | value loss |
 
@@ -152,8 +153,10 @@ Each gate (every 500 iterations) writes `logs/pipeline/<stage>/gates/<N>/`:
 | `gate.json` | summary |
 | `export/final.pt` | exported policy |
 | `audit/` | deployability audit |
-| `speedprobe.json` | flat speed 4 → 7 m/s at 0 / 10 kg |
-| `slope.json` | 15° / 25° ramps |
+| `speedprobe.json` | flat speed 4 / 5.5 / 6 / 6.5 / 7 m/s at 0 / 10 kg |
+| `slope/` | slope battery (`deploy_audit --slopes`: 15–33°, 0 / 10 kg, hold / up / down / traverse / sideways) |
+| `runup.json` | real ramp with a run-up: 15 / 25 / 30° at 2 / 4 / 7 m/s |
+| `slope_train.json` | in-training slope replay: exposure and uphill achievement by angle |
 | `torque.json` | sustained thigh torque |
 | `com_height.json` | COM-height probe |
 | `terrain.json` | 72-run broad Terrain.py screen |
@@ -195,7 +198,9 @@ Code or config changes:
 `final` compares the S5 winner with the S7 winner on fresh seeds 300–495: broad Terrain.py, the slope screen, 40 ms
 latency, the speed probe and the mean action std.
 
-- **S7 ships** if its std is below 0.3 and it is not significantly worse than S5 (Wilson intervals).
+- **S7 ships** if its std is below 0.3 and it is not significantly worse than S5 (Wilson intervals). Its forward
+  clamp is the fastest of 5.5 / 6.0 / 6.5 / 7.0 that does not fall in the speed probe at that command and keeps the
+  fresh-seed broad falls not significantly worse.
 - **Otherwise the run stops** with `logs/pipeline/final/decision.json` and waits for a user decision. Nothing is
   exported in that case.
 
@@ -224,8 +229,14 @@ OMP_NUM_THREADS=1 XT_ACT_LAW=xterra2026 $PY train/eval/terrain_broad.py --models
 ```
 
 ```bash
-OMP_NUM_THREADS=1 $PY train/eval/slope_probe.py final.pt --angles 15 25 --seeds 8 --workers 8 --out logs/eval/slope.json
+OMP_NUM_THREADS=1 $PY scripts/deploy_audit.py --policy final.pt --slopes --workers 8 --actuator-model xterra2026 --out logs/eval/slope
 ```
+
+```bash
+OMP_NUM_THREADS=1 $PY train/eval/ramp_runup_probe.py final.pt --angles 15 25 30 --cmds 2 4 cap --payloads 0 10 --workers 8 --out logs/eval/runup.json
+```
+
+Watch a policy on a ramp yourself (GUI, keyboard): `$PY train/eval/slope_view.py --policy final.pt --slope-deg 30`.
 
 ## 7. Rules (binding; full list in `CLAUDE.md`)
 

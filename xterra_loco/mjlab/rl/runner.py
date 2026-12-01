@@ -74,6 +74,43 @@ def pad_critic_input(donor: dict, target: dict, first: str = "mlp.0.weight") -> 
     return {**donor, first: w}, int(t.shape[1] - d.shape[1])
 
 
+def carry_levels_appended(old_levels: torch.Tensor, old_types: torch.Tensor, new_types: torch.Tensor,
+                          old_cols: int, seed: int = 0) -> torch.Tensor:
+    """Terrain levels for a grid that keeps the donor's columns (same sub-terrains, same order) and appends new ones
+    (stage S4S appends the slope columns, SLOPE_PLAN.md 6.2). A robot on a kept column gets a level drawn from the
+    donor's robots on that column (the reached distribution is kept, whatever the new robot-to-column assignment);
+    a robot on a new column starts at row 0."""
+    g = torch.Generator().manual_seed(seed)
+    out = torch.zeros_like(new_types)
+    for c in range(old_cols):
+        src = old_levels[old_types == c]
+        dst = (new_types == c).nonzero(as_tuple=True)[0]
+        if len(dst) and len(src):
+            out[dst] = src[torch.randint(len(src), (len(dst),), generator=g)]
+    return out
+
+
+def column_max_tan(t) -> list[float]:
+    """Per terrain column: the tangent at the top row of a sloped sub-terrain (0 for the others)."""
+    out = []
+    for sub in t.cfg.terrain_generator.sub_terrains.values():
+        sr = getattr(sub, "slope_range", None)
+        out.append(abs(float(sr[1])) if sr is not None else 0.0)
+    return out
+
+
+def remap_levels_by_tan(levels: torch.Tensor, types: torch.Tensor, old_tan: list[float], new_tan: list[float],
+                        rows: int) -> torch.Tensor:
+    """Levels on columns whose top-row tangent changed (both > 0), mapped to the row with the same slope angle in the
+    new grid (rounded down, clipped to the grid). Rows are linear in tan (0 at row 0)."""
+    out = levels.clone()
+    for c, (a, b) in enumerate(zip(old_tan, new_tan)):
+        if a > 0 and b > 0 and abs(a - b) > 1e-9:
+            m = types == c
+            out[m] = torch.clamp(torch.floor(levels[m].float() * a / b), 0, rows - 1).to(levels.dtype)
+    return out
+
+
 class XTerraOnPolicyRunner(MjlabOnPolicyRunner):
     """Stock actor-critic runner + deploy descriptor + curriculum persistence."""
 
@@ -383,7 +420,7 @@ class XTerraOnPolicyRunner(MjlabOnPolicyRunner):
         if t is None or lv is None or getattr(t, "terrain_origins", None) is None:
             return None
         return {"levels": lv.detach().cpu().clone(), "types": t.terrain_types.detach().cpu().clone(),
-                "grid": tuple(t.terrain_origins.shape[:2])}
+                "grid": tuple(t.terrain_origins.shape[:2]), "col_tan": column_max_tan(t)}
 
     def _restore_terrain(self, st: dict | None) -> None:
         """Terrain levels of a donor checkpoint, only if the terrain grid and fleet size match."""
@@ -392,6 +429,16 @@ class XTerraOnPolicyRunner(MjlabOnPolicyRunner):
             return
         uenv = getattr(self.env, "unwrapped", self.env)
         t = uenv.scene.terrain
+        grid = None if t.terrain_origins is None else tuple(t.terrain_origins.shape[:2])
+        if grid is not None and grid[0] == st["grid"][0] and grid[1] != st["grid"][1] \
+                and st["levels"].shape[0] == uenv.num_envs:   # columns appended (S4S) or dropped (S4T): common prefix
+            new = carry_levels_appended(st["levels"].cpu(), st["types"].cpu(), t.terrain_types.cpu(),
+                                        min(int(st["grid"][1]), int(grid[1])))
+            t.terrain_levels[:] = new.to(t.terrain_levels.device, t.terrain_levels.dtype)
+            t.env_origins[:] = t.terrain_origins[t.terrain_levels, t.terrain_types]
+            print(f"[INFO] terrain levels carried onto a changed grid {st['grid']} -> {grid}: common columns from "
+                  f"the donor, new columns at row 0 (mean {t.terrain_levels.float().mean():.2f})")
+            return
         if t.terrain_origins is None or tuple(t.terrain_origins.shape[:2]) != tuple(st["grid"]) \
                 or st["levels"].shape[0] != uenv.num_envs:
             print(f"[WARN] warm start: terrain state not carried (grid {st['grid']} vs "
@@ -404,6 +451,10 @@ class XTerraOnPolicyRunner(MjlabOnPolicyRunner):
         lv = st["levels"].to(t.terrain_levels.device, t.terrain_levels.dtype)
         same = st["types"].to(t.terrain_types.device, t.terrain_types.dtype) == t.terrain_types
         t.terrain_levels[:] = torch.where(same, lv, torch.zeros_like(lv))
+        old_tan = st.get("col_tan")
+        if old_tan:   # ramp columns whose max angle changed (S0 15 deg -> S1 33 deg): keep the reached ANGLE
+            rows = int(t.terrain_origins.shape[0])
+            t.terrain_levels[:] = remap_levels_by_tan(t.terrain_levels, t.terrain_types, old_tan, column_max_tan(t), rows)
         t.env_origins[:] = t.terrain_origins[t.terrain_levels, t.terrain_types]
         print(f"[INFO] terrain levels restored (mean {t.terrain_levels.float().mean():.2f}; "
               f"{int((~same).sum())} robots on a changed column start at level 0)")

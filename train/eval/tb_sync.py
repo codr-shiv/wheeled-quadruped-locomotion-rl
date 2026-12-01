@@ -39,9 +39,9 @@ HINT = {
     "Curriculum/command_levels/lin_vel_y_max": "UP to 1.0", "Curriculum/command_levels/ang_vel_z_max": "UP to 1.5",
     "Curriculum/command_levels/band_x_rel_err": "DOWN, < 0.20 to promote the cap",
     "Curriculum/command_levels/band_x_level_err": "DOWN, < 0.20", "Curriculum/command_levels/x_demotions": "FLAT",
-    "Curriculum/terrain_levels/mean": "UP then plateau", "Curriculum/terrain_levels/max": "UP",
+    "Curriculum/terrain_levels/mean": "UP then plateau", "Curriculum/terrain_levels/ramp_deg": "UP (ramp angle reached)", "Curriculum/terrain_levels/max": "UP",
     "Metrics/twist/error_vel_xy": "DOWN", "Metrics/twist/error_vel_yaw": "DOWN",
-    "Pipeline/stage": "stage index 0..6", "Perf/total_fps": "flat",
+    "Pipeline/stage": "stage index (S0..S5 = 0..5, S7 = 6)", "Perf/total_fps": "flat",
     "Gate/terrain_falls_total": "DOWN (best_s2 raw flipped-braking bar: 31/288 = 10.8 %)",
     "Gate/terrain_fall_rate": "DOWN", "Gate/audit_pass": "UP (best_s2: 283/307)",
     "Gate/turn_3mps_yaw_err": "DOWN (best_s2 0.243)",
@@ -134,7 +134,7 @@ def _gate_scalars(gdir: Path) -> dict[str, float]:
             s[f"Gate/latency/{k}"] = g[k]
     try:
         for r in json.load(open(gdir / "speedprobe.json")):
-            s[f"Gate/flat_speed_mps/cmd{r['v_cmd']:g}_{int(r['kg'])}kg"] = r["vx_mean"]
+            s[f"Gate/flat_speed_mps/cmd{r['v_cmd']:g}_{int(r['kg'])}kg"] = r.get("vx_mean", 0.0)   # fell = 0
     except Exception:  # noqa: BLE001
         pass
     try:

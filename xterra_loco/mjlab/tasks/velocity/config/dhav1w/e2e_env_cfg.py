@@ -4,12 +4,14 @@ Plan: docs/handover/e2e_live/CURRICULUM_V2_PLAN.md (branch ``lstm_scratch``). Th
 60-d single-frame observation (``policy.history`` = 1; the memory replaces the 6-frame stack). Every stage is the
 same task family (best_s2's env on the official XTerra leg curve with flipped braking) and only opens difficulty:
 
-  S0 foundation   commands from +-1 m/s widened to the wheel limit 3.44 (legged_gym rule), obstacle grid + slope
-                  columns (15 %, 0 -> 15 deg), vertical CG bound + COM-height critic input, slope_hold_drift,
-                  heading / lateral drift (gated until yaw is learned), friction 0.3-1.6
+  S0 foundation   commands from +-1 m/s widened to the wheel limit 3.44 (legged_gym rule), obstacle grid on 20 x 10 m
+                  tiles + long ramps (25 % of robots, 0 -> 15 deg, spawned ON the incline, ramp curriculum),
+                  vertical CG bound (no rate) + COM-height critic input, horizontal CG on contact points projected
+                  along gravity, slope gate (posture relaxation, slope-normal lin_vel_z, slope_hold, friction floor),
+                  lateral drift (gated until yaw is learned), friction 0.3-1.6
   S1 speed        forward -1.5 .. 7.0 from the start with ACS (command <= speed + 1, ceiling >= 4.44) and a 20 %
-                  at-cap lane, thigh_drive, wide x kernel, fall penalty, slopes 20 % 0 -> 25 deg + slope command
-                  mix, slope_slip_lateral, friction 0.15-1.6
+                  at-cap lane, thigh_drive, wide x kernel, same-side clearance floor 4 cm, fall penalty, ramps
+                  0 -> 33 deg + slope command mix, slope_slip_lateral, friction 0.15-1.6
   S2 payload      10 kg corner-payload lane (30 % of draws)
   S3 motor DR     ADR over kp / kd / effort / motor noise / link mass / damping / wheel spin+roll / obs noise
   S4 forces       forces anywhere (push / kick / pull ADR), S3's DR frozen
@@ -36,12 +38,12 @@ from mjlab.managers import CurriculumTermCfg
 from mjlab.managers.event_manager import EventTermCfg
 from mjlab.managers.observation_manager import ObservationTermCfg
 from mjlab.managers.reward_manager import RewardTermCfg
-from mjlab.terrains import HfPyramidSlopedTerrainCfg
 
 from xterra_loco.mjlab.assets.dhav1w import dhav1w_constants as C
 from xterra_loco.mjlab.tasks.velocity.mdp import adr, forces
 from xterra_loco.mjlab.tasks.velocity.mdp import deploy_terms as dt
 from xterra_loco.mjlab.tasks.velocity.mdp import domain_randomization as xdr
+from xterra_loco.mjlab.tasks.velocity.mdp import ramp_terrain as rt
 from xterra_loco.mjlab.tasks.velocity.mdp import slope_drift_terms as sd
 
 from .deploy_env_cfg import dhav1w_deploy_ride_env_cfg
@@ -154,24 +156,82 @@ def _commands(cfg: ManagerBasedRlEnvCfg, P: dict, stage: str, play: bool) -> Non
 
 # --------------------------------------------------------------------------- terrain
 def _terrain(cfg: ManagerBasedRlEnvCfg, P: dict, stage: str, play: bool) -> None:
-    """Add the slope columns (pyramid up + inverted, mjlab HfPyramidSlopedTerrainCfg as in the organisers' Phase1
-    task) to the obstacle grid at terrain.slopes[stage].share of the fleet, slope 0 -> max_deg over the terrain
-    levels; the other columns keep their relative proportions."""
-    s = from_stage((P.get("terrain") or {}).get("slopes"), stage)
-    if not s or float(s.get("share", 0.0)) <= 0.0:
-        return
+    """Plan section 6: tiles of terrain.tile (20 m along x = the ramp fall line); box obstacles keep their density
+    (num_boxes x area ratio); heightfield sub-terrains laid out isotropically (ramp_terrain.iso_hf); the ramp share
+    terrain.ramps[stage] goes to terrain.ramp.columns consecutive ramp columns (one wide band, same profile per row),
+    the other columns keep their relative proportions."""
+    T = P.get("terrain") or {}
     gen = copy.deepcopy(cfg.scene.terrain.terrain_generator)
-    share = float(s["share"])
-    tan = math.tan(math.radians(float(s["max_deg"])))
+    old = (float(gen.size[0]), float(gen.size[1]))
+    tile = tuple(float(x) for x in T.get("tile", old))
+    area = (tile[0] * tile[1]) / (old[0] * old[1])
+    s = from_stage(T.get("ramps"), stage) or {}
+    share = float(s.get("share", 0.0))
     subs = {}
     for k, v in gen.sub_terrains.items():
-        subs[k] = dataclasses.replace(v, proportion=float(v.proportion) * (1.0 - share))
-    for name, inv in zip(sd.SLOPE_COLUMNS, (False, True)):
-        subs[name] = HfPyramidSlopedTerrainCfg(proportion=share / 2.0, slope_range=(0.0, tan),
-                                               platform_width=float(s.get("platform", 2.0)), inverted=inv,
-                                               horizontal_scale=0.2)
+        v = dataclasses.replace(v, proportion=float(v.proportion) * (1.0 - share))
+        if hasattr(v, "num_boxes"):
+            v = dataclasses.replace(v, num_boxes=int(round(int(v.num_boxes) * area)))
+        if hasattr(v, "horizontal_scale") and type(v).__name__.startswith("Hf"):
+            v = rt.iso_hf(v)
+        subs[k] = v
+    if share > 0.0:
+        R = T["ramp"]
+        n = int(R.get("columns", 3))
+        tan = math.tan(math.radians(float(s["max_deg"])))
+        for i in range(n):
+            subs[f"{rt.RAMP_PREFIX}_{chr(97 + i)}"] = rt.HfRampTerrainCfg(
+                proportion=share / n, slope_range=(0.0, tan), platform_width=float(R.get("platform", 1.0)),
+                apron=float(R.get("apron", 1.0)),
+                horizontal_scale=float(R.get("horizontal_scale", 0.2)))
+    gen.size = tile
     gen.sub_terrains = subs
     cfg.scene.terrain.terrain_generator = gen
+    if share <= 0.0 or play:
+        if "terrain_levels" in cfg.curriculum and not play:
+            cfg.curriculum["terrain_levels"] = CurriculumTermCfg(
+                func=rt.terrain_levels_ramp, params={"command_name": "twist", "up_dist": float(T.get("up_dist", 5.0))})
+        return
+    R = T["ramp"]
+    cfg.events["ramp_spawn"] = EventTermCfg(
+        func=rt.ramp_spawn, mode="reset",
+        params={"margin_x": 0.6, "margin_y": float(R.get("margin_y", 1.0)),
+                "fall_line_share": float(R.get("fall_line_share", 0.6)),
+                "heading_jitter_deg": float(R.get("heading_jitter_deg", 15.0))})
+    cfg.events["ramp_tracker"] = EventTermCfg(func=rt.ramp_tracker, mode="step", params={"command_name": "twist"})
+    C_ = T.get("ramp_curriculum") or {}
+    cfg.curriculum["terrain_levels"] = CurriculumTermCfg(
+        func=rt.terrain_levels_ramp,
+        params={"command_name": "twist", "up_dist": float(T.get("up_dist", 5.0)),
+                **{k: float(v) for k, v in C_.items()}})
+
+
+def _add_slope_terms(cfg: ManagerBasedRlEnvCfg, P: dict, stage: str, play: bool) -> None:
+    """Slope rules from S0 (S4S's, kept by plan 4.4 / 4.3 / 4.8 / 6.6), active only where the terrain-scan plane fit
+    sees a smooth slope (gate): posture terms x (1 - r * gate), lin_vel_z along the ground normal, slope_hold, wheel
+    friction >= tan(tile slope) + margin on ramp tiles."""
+    S = P["reward"]["slope"]
+    G = S["gate"]
+    gate = {"lo_deg": float(G["lo_deg"]), "hi_deg": float(G["hi_deg"]), "rms_max": float(G["rms_max"])}
+    r = float(S.get("relax_r", 0.0))
+    if r > 0.0:
+        for name in S.get("relax_terms", []):
+            t = cfg.rewards[name]
+            cfg.rewards[name] = RewardTermCfg(func=dt.slope_scaled, weight=t.weight,
+                                              params={**t.params, "inner": t.func, "r": r, "gate": gate})
+    if S.get("normal_vz", True):
+        t = cfg.rewards["lin_vel_z_l2"]
+        cfg.rewards["lin_vel_z_l2"] = RewardTermCfg(func=dt.lin_vel_z_slope_l2, weight=t.weight,
+                                                    params={**t.params, "gate": gate})
+    h = S.get("hold") or {}
+    if float(h.get("weight", 0.0)) != 0.0 and active_from(h.get("from"), stage):
+        cfg.rewards["slope_hold"] = RewardTermCfg(func=dt.slope_hold, weight=-abs(float(h["weight"])),
+                                                  params={"command_name": "twist", "cmd_thr": float(h["cmd_thr"]),
+                                                          "cap": float(h["cap"]), "gate": gate})
+    if "wheel_friction" in cfg.events and float(S.get("friction_margin", 0.0)) > 0.0:
+        ev = cfg.events["wheel_friction"]
+        cfg.events["wheel_friction"] = dataclasses.replace(
+            ev, func=dt.slope_friction, params={**ev.params, "margin": float(S["friction_margin"])})
 
 
 # --------------------------------------------------------------------------- rewards
@@ -180,14 +240,21 @@ def _rw(func, weight: float, **params) -> RewardTermCfg:
 
 
 def _add_cg(cfg: ManagerBasedRlEnvCfg, P: dict) -> None:
-    """CG bound (the novelty): horizontal (cg_circle / cg_rate / cg_outside) and vertical (com_height_bound /
-    com_height_rate), from S0. The COM height above ground is appended LAST to the critic group (privileged)."""
+    """CG bound (the novelty), from S0: horizontal (cg_circle / cg_rate / cg_outside, on wheel contact points projected
+    along gravity) and the vertical height bound (com_height_bound; the rate term exists but its weight is 0: it made
+    the policy vertically stiff, plan 1). The COM height above ground is appended LAST to the critic group."""
     g = P["reward"]["cg"]
     cfg.rewards["cg_circle"] = dataclasses.replace(cfg.rewards["cg_circle"], weight=g["w_circle"],
                                                    params={"component": "quad", "r_circle": g["r_circle"]})
     cfg.rewards["cg_rate"] = dataclasses.replace(cfg.rewards["cg_rate"], weight=g["w_rate"])
     cfg.rewards["cg_outside"] = dataclasses.replace(cfg.rewards["cg_outside"], weight=g["w_outside"],
                                                     params={"component": "outside", "out_scale": g["out_scale"]})
+    if g.get("contact", False):   # plan 4.2: support polygon = wheel contact points, projected along gravity
+        G = P["reward"]["slope"]["gate"]
+        gate = {"lo_deg": float(G["lo_deg"]), "hi_deg": float(G["hi_deg"]), "rms_max": float(G["rms_max"])}
+        for name in ("cg_circle", "cg_rate", "cg_outside"):
+            t = cfg.rewards[name]
+            cfg.rewards[name] = dataclasses.replace(t, params={**t.params, "contact": True, "gate": gate})
     h = P["reward"]["cg_height"]
     prm = {"lo": float(h["lo"]), "lo_quad": float(h["lo_quad"]), "hi": float(h["hi"]), "hi_quad": float(h["hi_quad"]),
            "sensor_name": "terrain_scan"}
@@ -222,9 +289,12 @@ def _add_rewards(cfg: ManagerBasedRlEnvCfg, P: dict, stage: str, play: bool) -> 
         cfg.rewards["thigh_drive"] = _rw(dt.thigh_drive, abs(float(td["weight"])), cap=float(td["cap"]),
                                          gate_v=float(C.WHEEL_ROLL_LIMIT))
     sl = R["slope"]
-    if active_from(sl.get("hold_from"), stage) and float(sl["hold_drift"]) != 0.0:
-        cfg.rewards["slope_hold_drift"] = _rw(sd.slope_hold_drift, -abs(float(sl["hold_drift"])),
-                                              command_name="twist", cmd_threshold=0.1)
+    _add_slope_terms(cfg, P, stage, play)
+    ss = (R.get("clearance") or {}).get("same_side")
+    if ss and active_from(ss.get("from"), stage) and "self_clearance" in cfg.rewards:
+        t = cfg.rewards["self_clearance"]
+        cfg.rewards["self_clearance"] = dataclasses.replace(
+            t, params={**t.params, "same_side": {k: float(ss[k]) for k in ("floor", "soft", "steep")}})
     if active_from(sl.get("slip_from"), stage) and float(sl["slip_lateral"]) != 0.0:
         cfg.rewards["slope_slip_lateral"] = _rw(sd.slope_slip_lateral, -abs(float(sl["slip_lateral"])),
                                                 command_name="twist", vy_min=0.1, sensor_name="terrain_scan")
