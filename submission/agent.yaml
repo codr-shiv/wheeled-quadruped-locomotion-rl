@@ -8,7 +8,7 @@ obs_groups:
   - critic
 save_interval: 100
 experiment_name: mjlab/dhav1w/e2e
-run_name: branch_speed6_stage4
+run_name: branch_speed6_x2_anchor399
 logger: tensorboard
 wandb_project: mjlab
 wandb_tags: !!python/tuple []
