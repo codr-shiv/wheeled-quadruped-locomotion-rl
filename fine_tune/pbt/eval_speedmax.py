@@ -32,6 +32,9 @@ def main() -> int:
     ap.add_argument("--fresh", action="store_true")
     ap.add_argument("--seed0", type=int, default=None)
     ap.add_argument("--seeds", type=int, default=96)
+    ap.add_argument("--fresh-seed0", type=int, default=None,
+                    help="also run the round's fresh-seed screen right after the evaluation (user 2026-12-03)")
+    ap.add_argument("--fresh-out", type=Path, default=None, help="where that fresh screen's record goes (fresh.json)")
     ap.add_argument("--iter", type=int, default=None, help="checkpoint iteration when the file name has none (REF)")
     ap.add_argument("--workers", type=int, default=None,
                     help="Terrain.py / slope workers (default configs/pipeline.yaml gates.workers = 8); results are per "
@@ -103,6 +106,15 @@ def main() -> int:
                          f"{m['screen']['falls_gate144']}: the evaluator is not deterministic here, stop")
     K.write_json(a.metrics, m)
     print(json.dumps({"screen_falls": m["screen"]["falls"], "speed": m["speed"], "torque": m["torque"]}))
+    if a.fresh_seed0 is not None and a.fresh_out is not None and not a.fresh_out.exists():
+        # user 2026-12-03: the fresh screen right after the member's own evaluation (it overlaps the next training);
+        # the same screen, seeds and record as the round-end fresh check, which then finds it done
+        f = out / f"fresh_{a.fresh_seed0}.json"
+        rows = rp.terrain([pol], f, a.seeds, a.fresh_seed0, P, stage="S4V")
+        if not rows:
+            raise SystemExit(f"fresh screen seed0 {a.fresh_seed0}: 0 runs (see {f.with_suffix('.log')})")
+        K.write_json(a.fresh_out, {**S.stats(rows, a.fresh_seed0), "policy": str(pol), "seeds": a.seeds,
+                                   "terrain_sha256": K.sha256(f)})
     return 0
 
 
