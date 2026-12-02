@@ -53,6 +53,12 @@ def build():
     g = cfg.scene.terrain.terrain_generator
     cfg.scene.terrain.max_init_terrain_level = g.num_rows - 1          # levels spread 0..9 (training mean ~5.8)
     cfg.terminations.pop("self_collision")                             # keep driving after the first touch
+    import inspect
+    for t in cfg.curriculum.values():   # ADR curricula (S3+) count it as a failure term: drop it there too (2026-12-03)
+        sig = inspect.signature(t.func).parameters if callable(t.func) else {}
+        ft = (t.params or {}).get("fail_terms", sig["fail_terms"].default if "fail_terms" in sig else None)
+        if ft and "self_collision" in ft:
+            t.params = {**(t.params or {}), "fail_terms": tuple(x for x in ft if x != "self_collision")}
     return cfg, agent
 
 

@@ -32,6 +32,9 @@ def main() -> int:
     ap.add_argument("--fresh", action="store_true")
     ap.add_argument("--seed0", type=int, default=None)
     ap.add_argument("--seeds", type=int, default=96)
+    ap.add_argument("--workers", type=int, default=None,
+                    help="Terrain.py / slope workers (default configs/pipeline.yaml gates.workers = 8); results are per "
+                         "seed, identical for any worker count")
     a = ap.parse_args()
     out = a.out.resolve()
     out.mkdir(parents=True, exist_ok=True)
@@ -42,6 +45,8 @@ def main() -> int:
     import speedmax as S  # noqa: E402
 
     P = rp.load_cfg()
+    if a.workers:
+        P["gates"]["workers"] = int(a.workers)
     s0 = int(P["gates"]["select_seed0"])
     if a.fresh:
         pol = a.policy.resolve()
