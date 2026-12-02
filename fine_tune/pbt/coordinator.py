@@ -336,6 +336,10 @@ def cmd_run(C: dict, H: Path) -> int:
             else:
                 st["running_train"] = None
         # ---- evaluation: one at a time, on the CPU, overlapping the next training (user Q16) ----
+        if evaler is not None and evaler.poll() is not None and ev_m == "REF":   # speedmax: REF's fresh screen
+            if not A.ref_fresh(H, r).exists():
+                K.log(H, f"[run] REF fresh screen round {r} failed (rc {evaler.returncode}); retried at round end")
+            evaler = ev_m = None
         if evaler is not None and evaler.poll() is not None:
             M = K.mdir(H, r, ev_m)
             if not (M / "metrics.json").exists():
@@ -346,6 +350,18 @@ def cmd_run(C: dict, H: Path) -> int:
                     K.write_json(M / "metrics.json", {"eval_failed": "evaluation failed twice", "health":
                                                       K.read_json(M / "done.json", {}).get("health")})
             evaler = ev_m = None
+        if evaler is None and K.mode(C) == "speedmax" and not A.ref_fresh(H, r).exists() \
+                and not (H / "ref" / "eval" / f"fresh_r{r:02d}.attempted").exists():
+            pol = export_of(H / "ref" / "eval")   # the round's fresh seeds for REF at the round's start (CPU idle)
+            (H / "ref" / "eval" / f"fresh_r{r:02d}.attempted").touch()
+            A.ref_fresh(H, r).parent.mkdir(parents=True, exist_ok=True)
+            ev_m = "REF"
+            st["running_eval"] = f"r{r:02d}/REF fresh"
+            K.log(H, f"[gate] round {r}: fresh-seed screen REF (seeds {sm_fresh_seed0(C, r)}+{C['fresh']['seeds']})")
+            evaler = spawn(["fine_tune/pbt/eval_speedmax.py", "--fresh", "--policy", str(pol), "--out",
+                            str(H / "ref" / "eval"), "--seed0", str(sm_fresh_seed0(C, r)), "--seeds",
+                            str(C["fresh"]["seeds"]), "--metrics", str(A.ref_fresh(H, r)), *wk(C)],
+                           H / "ref" / "eval" / f"fresh_r{r:02d}.log")
         if evaler is None:
             for m in C["members"]:
                 M = K.mdir(H, r, m)
@@ -359,11 +375,12 @@ def cmd_run(C: dict, H: Path) -> int:
                     continue
                 ev_m = m
                 st["running_eval"] = f"r{r:02d}/{m}"
-                if K.mode(C) == "speedmax":
+                if K.mode(C) == "speedmax":   # evaluation, then at once its fresh screen (user 2026-12-03)
                     evaler = spawn(["fine_tune/pbt/eval_speedmax.py", "--ckpt", str(H / dn["path"]), "--out",
                                     str(M / "eval"), "--health", str(dn["health"]), "--gpu",
-                                    str(M / "eval" / "gpu.json"), "--metrics", str(M / "metrics.json"), *wk(C)],
-                                   M / "eval.log")
+                                    str(M / "eval" / "gpu.json"), "--metrics", str(M / "metrics.json"), *wk(C),
+                                    "--fresh-seed0", str(sm_fresh_seed0(C, r)), "--seeds", str(C["fresh"]["seeds"]),
+                                    "--fresh-out", str(M / "fresh.json")], M / "eval.log")
                     break
                 evaler = spawn(["fine_tune/pbt/eval_member.py", "--ckpt", str(H / dn["path"]), "--out", str(M / "eval"),
                                 "--cap", repr(cap), "--health", str(dn["health"]), "--ww", str(M / "eval" / "ww.json"),
@@ -459,11 +476,15 @@ def export_of(evaldir: Path) -> Path | None:
     return p[-1] if p else None
 
 
+def sm_fresh_seed0(C: dict, r: int) -> int:
+    return int(C["fresh"]["seed0_base"]) + 100 * (r - 1)
+
+
 def fresh_checks_sm(C: dict, H: Path, r: int) -> None:
     """speedmax: REF and every evaluated member of round r on the round's fresh seeds (seed0_base + 100 (r-1), 96
     seeds x 3 schedules = 288 runs), the same screen as the 288-run search screen. Blocking; finished checks skipped."""
     fr = C["fresh"]
-    s0 = int(fr["seed0_base"]) + 100 * (r - 1)
+    s0 = sm_fresh_seed0(C, r)
     jobs = [("REF", export_of(H / "ref" / "eval"), H / "ref" / "eval", A.ref_fresh(H, r))]
     for m in C["members"]:
         M = K.mdir(H, r, m)
