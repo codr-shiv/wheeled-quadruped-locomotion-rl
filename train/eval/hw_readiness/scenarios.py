@@ -58,6 +58,7 @@ EXPECTED_CATEGORY_COUNTS: dict[str, int] = {
     "Actuator torque stress": 20,
     "Combined stress gauntlet": 18,
     "Adversarial edge stress": 20,
+    "Per-wheel friction stress": 32,
 }
 
 
@@ -1452,6 +1453,88 @@ def build_all_scenarios(
             duration=10.0, window=(3.0, 10.0), cmd_kind="ramp", cmd_params={"vx": 2.5},
             slope=(20.0, 0.0), payload=P10_CORNER, forces=[{"t": 4.2, "dur": 0.12, "body": "base", "force": (0.0, 220.0, 0.0)}])
 
+    # =========================================================================
+    # PER-WHEEL FRICTION & TERRAIN-DEPENDENT TRACTION STRESS (WFR_01..32)
+    # =========================================================================
+    cat = "Per-wheel friction stress"
+    # Uniform friction (WFR_01..06)
+    for idx_u, mu_u in enumerate((0.15, 0.25, 0.40, 0.70, 1.00, 1.30), start=1):
+        add_sim(f"WFR_{idx_u:02d}", f"uniform wheel friction mu={mu_u:.2f}", cat, "C", "P0" if mu_u <= 0.25 else "P1",
+                duration=8.0, window=(2.0, 8.0), cmd_kind="ramp", cmd_params={"vx": 3.0}, mu=mu_u, seeds=(0, 1))
+    # Independent per-wheel friction (WFR_07..17)
+    add_sim("WFR_07", "FL wheel low friction (0.20), remaining normal (0.80)", cat, "C", "P0",
+            duration=8.0, window=(2.0, 8.0), cmd_kind="ramp", cmd_params={"vx": 3.0}, mu=(0.20, 0.80, 0.80, 0.80))
+    add_sim("WFR_08", "FR wheel low friction (0.20), remaining normal (0.80)", cat, "C", "P0",
+            duration=8.0, window=(2.0, 8.0), cmd_kind="ramp", cmd_params={"vx": 3.0}, mu=(0.80, 0.20, 0.80, 0.80))
+    add_sim("WFR_09", "RL wheel low friction (0.20), remaining normal (0.80)", cat, "C", "P0",
+            duration=8.0, window=(2.0, 8.0), cmd_kind="ramp", cmd_params={"vx": 3.0}, mu=(0.80, 0.80, 0.20, 0.80))
+    add_sim("WFR_10", "RR wheel low friction (0.20), remaining normal (0.80)", cat, "C", "P0",
+            duration=8.0, window=(2.0, 8.0), cmd_kind="ramp", cmd_params={"vx": 3.0}, mu=(0.80, 0.80, 0.80, 0.20))
+    add_sim("WFR_11", "both left wheels low friction (0.20)", cat, "C", "P0",
+            duration=8.0, window=(2.0, 8.0), cmd_kind="ramp", cmd_params={"vx": 3.0}, mu=(0.20, 0.80, 0.20, 0.80))
+    add_sim("WFR_12", "both right wheels low friction (0.20)", cat, "C", "P0",
+            duration=8.0, window=(2.0, 8.0), cmd_kind="ramp", cmd_params={"vx": 3.0}, mu=(0.80, 0.20, 0.80, 0.20))
+    add_sim("WFR_13", "both front wheels low friction (0.20)", cat, "C", "P0",
+            duration=8.0, window=(2.0, 8.0), cmd_kind="ramp", cmd_params={"vx": 3.0}, mu=(0.20, 0.20, 0.80, 0.80))
+    add_sim("WFR_14", "both rear wheels low friction (0.20)", cat, "C", "P0",
+            duration=8.0, window=(2.0, 8.0), cmd_kind="ramp", cmd_params={"vx": 3.0}, mu=(0.80, 0.80, 0.20, 0.20))
+    add_sim("WFR_15", "diagonally opposite wheels low friction (FL,RR=0.20)", cat, "C", "P0",
+            duration=8.0, window=(2.0, 8.0), cmd_kind="ramp", cmd_params={"vx": 3.0}, mu=(0.20, 0.80, 0.80, 0.20))
+    add_sim("WFR_16", "three wheels high (1.20) and one wheel low (RL=0.18)", cat, "C", "P1",
+            duration=8.0, window=(2.0, 8.0), cmd_kind="ramp", cmd_params={"vx": 3.0}, mu=(1.20, 1.20, 0.18, 1.20))
+    add_sim("WFR_17", "random independent friction across all four wheels", cat, "C", "P0",
+            duration=8.0, window=(2.0, 8.0), cmd_kind="ramp", cmd_params={"vx": 3.0},
+            wheel_mu_schedule={"kind": "random_independent", "mu_min": 0.20, "mu_max": 1.20}, seeds=(0, 1, 2))
+    # Changing-friction scenarios (WFR_18..23)
+    add_sim("WFR_18", "one wheel (FL) suddenly losing traction at t=2.5s", cat, "C", "P0",
+            duration=8.0, window=(2.0, 8.0), cmd_kind="ramp", cmd_params={"vx": 3.0},
+            wheel_mu_schedule={"kind": "step", "wheels": {"FL": (2.5, 0.18)}})
+    add_sim("WFR_19", "one wheel (FR) gradually losing traction (t=2.0..5.0s)", cat, "C", "P1",
+            duration=8.0, window=(2.0, 8.0), cmd_kind="ramp", cmd_params={"vx": 3.0},
+            wheel_mu_schedule={"kind": "ramp", "wheels": {"FR": (2.0, 5.0, 0.80, 0.18)}})
+    add_sim("WFR_20", "one wheel (RL) recovering traction (t=2.0..4.5s)", cat, "C", "P1",
+            duration=8.0, window=(2.0, 8.0), cmd_kind="ramp", cmd_params={"vx": 3.0},
+            wheel_mu_schedule={"kind": "recovery", "wheels": {"RL": (2.0, 4.5, 0.18, 0.80)}})
+    add_sim("WFR_21", "wheel transitioning between two terrain surfaces (x=2.5m)", cat, "C", "P0",
+            duration=8.0, window=(2.0, 8.0), cmd_kind="ramp", cmd_params={"vx": 2.5},
+            wheel_mu_schedule={"kind": "spatial_x", "threshold": 2.5, "before_mu": 0.85, "after_mu": 0.20})
+    add_sim("WFR_22", "front wheels on low-mu surface and rear on high-mu surface", cat, "C", "P1",
+            duration=8.0, window=(2.0, 8.0), cmd_kind="ramp", cmd_params={"vx": 2.0},
+            wheel_mu_schedule={"kind": "spatial_x", "threshold": 0.10, "before_mu": 0.85, "after_mu": 0.22})
+    add_sim("WFR_23", "left and right wheels on surfaces with different friction", cat, "C", "P1",
+            duration=8.0, window=(2.0, 8.0), cmd_kind="ramp", cmd_params={"vx": 2.5},
+            wheel_mu_schedule={"kind": "spatial_y", "threshold": 0.0, "before_mu": 0.22, "after_mu": 0.85})
+    # Combined friction + existing stress tests (WFR_24..32)
+    add_sim("WFR_24", "25deg uphill with asymmetric friction (left=0.25, right=0.85)", cat, "G", "P0",
+            duration=10.0, window=(2.0, 10.0), cmd_kind="ramp", cmd_params={"vx": 2.5},
+            slope=(25.0, 0.0), mu=(0.25, 0.85, 0.25, 0.85), payload=P10_CORNER)
+    add_sim("WFR_25", "25deg downhill with low rear-wheel friction (0.20)", cat, "G", "P0",
+            duration=10.0, window=(2.0, 10.0), cmd_kind="ramp", cmd_params={"vx": 2.5},
+            slope=(25.0, 180.0), mu=(0.85, 0.85, 0.20, 0.20), payload=P10_CORNER)
+    add_sim("WFR_26", "25deg downhill braking with low friction (0.25)", cat, "G", "P0",
+            duration=10.0, window=(2.0, 10.0), cmd_kind="steps",
+            cmd_params={"segs": [(0.0, (3.5, 0.0, 0.0)), (5.0, (0.0, 0.0, 0.0))]},
+            slope=(25.0, 180.0), mu=0.25, payload=P10_CORNER)
+    add_sim("WFR_27", "20deg cross-slope traversal with left-right friction asymmetry", cat, "G", "P0",
+            duration=10.0, window=(2.0, 10.0), cmd_kind="ramp", cmd_params={"vx": 2.0, "vy": 0.5},
+            slope=(20.0, 90.0), mu=(0.22, 0.85, 0.22, 0.85))
+    add_sim("WFR_28", "repeated 10cm obstacles with one low-friction wheel (FL=0.20)", cat, "G", "P0",
+            duration=10.0, window=(2.0, 10.0), cmd_kind="ramp", cmd_params={"vx": 2.0},
+            terrain="obs_seq:0.10:4:0.40:0.10", mu=(0.20, 0.80, 0.80, 0.80))
+    add_sim("WFR_29", "forward + lateral + yaw with diagonal friction asymmetry", cat, "G", "P0",
+            duration=8.0, window=(2.0, 8.0), cmd_kind="ramp", cmd_params={"vx": 2.0, "vy": 0.5, "wz": 0.7},
+            mu=(0.20, 0.80, 0.80, 0.20))
+    add_sim("WFR_30", "20ms observation delay + sudden FL traction loss", cat, "G", "P0",
+            duration=8.0, window=(2.0, 8.0), cmd_kind="ramp", cmd_params={"vx": 3.0},
+            obs_delay_ms=20.0, wheel_mu_schedule={"kind": "step", "wheels": {"FL": (2.5, 0.18)}})
+    add_sim("WFR_31", "80% torque derating + asymmetric wheel friction", cat, "G", "P0",
+            duration=8.0, window=(2.0, 8.0), cmd_kind="ramp", cmd_params={"vx": 3.0},
+            torque_profile={"kind": "constant", "scale": 0.80}, mu=(0.22, 0.85, 0.85, 0.22))
+    add_sim("WFR_32", "sudden command reversal (4.0->-1.5) while FR has low traction", cat, "G", "P0",
+            duration=8.0, window=(2.0, 8.0), cmd_kind="steps",
+            cmd_params={"segs": [(0.0, (4.0, 0.0, 0.0)), (3.5, (-1.5, 0.0, 0.0))]},
+            mu=(0.80, 0.18, 0.80, 0.80))
+
     # Strict self-check: exact scenario & per-category counts
     counts: dict[str, int] = {}
     ids = set()
@@ -1460,6 +1543,6 @@ def build_all_scenarios(
         ids.add(e.scenario_id)
         counts[e.category] = counts.get(e.category, 0) + 1
     assert counts == EXPECTED_CATEGORY_COUNTS, f"Category count mismatch: {counts} != {EXPECTED_CATEGORY_COUNTS}"
-    assert len(entries) == 430, f"Expected 430 scenarios, got {len(entries)}"
+    assert len(entries) == 462, f"Expected 462 scenarios, got {len(entries)}"
     return entries
 

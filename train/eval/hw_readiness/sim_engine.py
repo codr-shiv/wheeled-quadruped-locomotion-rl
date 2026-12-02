@@ -98,6 +98,7 @@ class SimScenarioSpec:
     # Friction: scalar or 4-tuple (FL, FR, RL, RR)
     mu: float | tuple[float, float, float, float] | None = None
     mu_switch: tuple[float, float] | None = None  # (t_switch, new_mu)
+    wheel_mu_schedule: dict[str, Any] | None = None  # per-wheel/spatial/time-varying friction
     mu_spin: float | None = None
     mu_roll: float | None = None
     # Disturbances: list of dicts {t, dur, body, force:(fx,fy,fz), point:(px,py,pz)|None, torque:(tx,ty,tz)|None}
@@ -903,6 +904,76 @@ def _joint_mask_indices(mask_name: str | None) -> tuple[int, ...]:
     return groups[m]
 
 
+WHEEL_NAMES = ("FL", "FR", "RL", "RR")
+
+
+class WheelFrictionScheduler:
+    """Per-wheel time-varying, spatial, and seeded-random friction scheduler."""
+
+    def __init__(self, schedule: dict[str, Any] | None, base_mus: np.ndarray, seed: int = 0) -> None:
+        self.schedule = schedule
+        self.base_mus = np.asarray(base_mus, dtype=np.float64).copy()
+        self.current_mus = self.base_mus.copy()
+        self.loss_times: list[float | None] = [None, None, None, None]
+        self.recovery_times: list[float | None] = [None, None, None, None]
+        self._was_low = [False, False, False, False]
+
+        if schedule is not None and schedule.get("kind") == "random_independent":
+            rng = np.random.default_rng(int(seed) + int(schedule.get("seed_offset", 701)))
+            lo = float(schedule.get("mu_min", 0.20))
+            hi = float(schedule.get("mu_max", 1.20))
+            self.base_mus = rng.uniform(lo, hi, size=4)
+            self.current_mus = self.base_mus.copy()
+
+    def step(self, sim_t: float, wheel_pos: np.ndarray) -> np.ndarray:
+        """Compute per-wheel friction [FL, FR, RL, RR] at time sim_t and wheel world positions."""
+        mus = self.base_mus.copy()
+        if self.schedule is None:
+            return mus
+
+        kind = str(self.schedule.get("kind", "none"))
+        wheels_cfg = self.schedule.get("wheels", {})
+        if kind == "step":
+            for wi, wname in enumerate(WHEEL_NAMES):
+                if wname in wheels_cfg:
+                    t_sw, new_mu = wheels_cfg[wname]
+                    if sim_t >= float(t_sw):
+                        mus[wi] = float(new_mu)
+        elif kind == "ramp":
+            for wi, wname in enumerate(WHEEL_NAMES):
+                if wname in wheels_cfg:
+                    t0, t1, mu0, mu1 = wheels_cfg[wname]
+                    if sim_t >= float(t0):
+                        alpha = min(1.0, (sim_t - float(t0)) / max(1e-6, float(t1) - float(t0)))
+                        mus[wi] = float(mu0) + alpha * (float(mu1) - float(mu0))
+        elif kind == "recovery":
+            for wi, wname in enumerate(WHEEL_NAMES):
+                if wname in wheels_cfg:
+                    t_drop, t_rec, low_mu, norm_mu = wheels_cfg[wname]
+                    if float(t_drop) <= sim_t < float(t_rec):
+                        mus[wi] = float(low_mu)
+                    elif sim_t >= float(t_rec):
+                        mus[wi] = float(norm_mu)
+        elif kind in ("spatial_x", "spatial_y"):
+            axis = 0 if kind == "spatial_x" else 1
+            thresh = float(self.schedule.get("threshold", 2.0))
+            mu_before = float(self.schedule.get("before_mu", 0.8))
+            mu_after = float(self.schedule.get("after_mu", 0.2))
+            for wi in range(4):
+                mus[wi] = mu_after if float(wheel_pos[wi, axis]) >= thresh else mu_before
+
+        for wi in range(4):
+            is_low = mus[wi] < 0.45
+            if is_low and not self._was_low[wi] and self.loss_times[wi] is None:
+                self.loss_times[wi] = round(float(sim_t), 4)
+            elif not is_low and self._was_low[wi] and self.recovery_times[wi] is None:
+                self.recovery_times[wi] = round(float(sim_t), 4)
+            self._was_low[wi] = is_low
+
+        self.current_mus = mus
+        return mus
+
+
 class TorqueEnvelopeModulator:
     """Reproducible capability multiplier applied directly to actuator torque-speed limits."""
 
@@ -1138,6 +1209,22 @@ def run_single_rollout(
     mass = float(mujoco.mj_getTotalmass(model))
     wheel_gids = [mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_GEOM, n) for n in drv.FOOT_GEOM_NAMES]
     wheel_r = np.array([float(model.geom_size[g][0]) for g in wheel_gids])
+    friction_sched = WheelFrictionScheduler(
+        spec.wheel_mu_schedule,
+        np.array([float(model.geom_friction[g, 0]) for g in wheel_gids], dtype=np.float64),
+        seed=seed,
+    )
+    for wi, g in enumerate(wheel_gids):
+        model.geom_friction[g, 0] = float(friction_sched.base_mus[wi])
+    wheel_fn_max = np.zeros(4, dtype=np.float64)
+    wheel_ft_max = np.zeros(4, dtype=np.float64)
+    wheel_slip_max = np.zeros(4, dtype=np.float64)
+    wheel_ang_vel_max = np.zeros(4, dtype=np.float64)
+    wheel_mu_min = np.full(4, np.inf, dtype=np.float64)
+    wheel_mu_max = np.full(4, -np.inf, dtype=np.float64)
+    wheel_sat_steps = np.zeros(4, dtype=np.int64)
+    wheel_contact_steps = np.zeros(4, dtype=np.int64)
+    wheel_total_steps = 0
     probe = ContactProbe(model, drv.FOOT_GEOM_NAMES, None)
     pairs = da.collision_pairs(model)
     rbound = model.geom_rbound[pairs]
@@ -1311,6 +1398,10 @@ def run_single_rollout(
             for g in wheel_gids:
                 model.geom_friction[g, 0] = float(spec.mu_switch[1])
             mu_switched = True
+        if spec.wheel_mu_schedule is not None:
+            mus_now = friction_sched.step(sim_t, data.geom_xpos[wheel_gids])
+            for wi, g in enumerate(wheel_gids):
+                model.geom_friction[g, 0] = float(mus_now[wi])
 
         if spec.effort_dip is not None:
             d0, d1, dscale = spec.effort_dip
@@ -1642,8 +1733,20 @@ def run_single_rollout(
         mujoco.mj_step(model, data)
 
         # Physics-rate wheel normal force + ContactMonitor episode tracking
-        normal, _, _ = probe.read(model, data)
+        normal, tangent, slip = probe.read(model, data)
         acc_fz = np.maximum(acc_fz, normal)
+        wheel_total_steps += 1
+        w_ang = np.abs(data.qvel[dof_idx_arr[list(WHEEL_COLS)]])
+        mu_applied = np.array([float(model.geom_friction[g, 0]) for g in wheel_gids], dtype=np.float64)
+        f_lim = mu_applied * normal
+        wheel_fn_max = np.maximum(wheel_fn_max, normal)
+        wheel_ft_max = np.maximum(wheel_ft_max, tangent)
+        wheel_slip_max = np.maximum(wheel_slip_max, np.linalg.norm(slip, axis=-1))
+        wheel_ang_vel_max = np.maximum(wheel_ang_vel_max, w_ang)
+        wheel_mu_min = np.minimum(wheel_mu_min, mu_applied)
+        wheel_mu_max = np.maximum(wheel_mu_max, mu_applied)
+        wheel_contact_steps += (normal > 1.0).astype(np.int64)
+        wheel_sat_steps += ((normal > 1.0) & (tangent >= 0.95 * np.maximum(f_lim, 1e-6))).astype(np.int64)
         rot_s = drv._rot_from_quat(data.xquat[base])
         r_s, p_s, y_s = _quat_to_rpy(data.xquat[base])
         tilt_step_deg = max(abs(math.degrees(r_s)), abs(math.degrees(p_s)))
@@ -2029,6 +2132,22 @@ def run_single_rollout(
             "fz_impact_peak_N": round(float(np.max(fz_arr)), 1) if len(fz_arr) else None,
             "fz_peak_x_weight": round(float(np.max(fz_arr) / (mass * G)), 3) if len(fz_arr) else None,
             "friction_util_max": round(float(contact_mon.max_friction_util), 3),
+            "per_wheel": {
+                wname: {
+                    "normal_max_N": round(float(wheel_fn_max[wi]), 2),
+                    "tangent_max_N": round(float(wheel_ft_max[wi]), 2),
+                    "slip_max_mps": round(float(wheel_slip_max[wi]), 3),
+                    "ang_vel_max_rad_s": round(float(wheel_ang_vel_max[wi]), 2),
+                    "mu_min": round(float(wheel_mu_min[wi]), 3) if np.isfinite(wheel_mu_min[wi]) else None,
+                    "mu_max": round(float(wheel_mu_max[wi]), 3) if np.isfinite(wheel_mu_max[wi]) else None,
+                    "friction_limit_max_N": round(float(wheel_mu_max[wi] * wheel_fn_max[wi]), 2) if np.isfinite(wheel_mu_max[wi]) else None,
+                    "friction_sat_frac": round(float(wheel_sat_steps[wi] / max(1, wheel_total_steps)), 4),
+                    "contact_frac": round(float(wheel_contact_steps[wi] / max(1, wheel_total_steps)), 4),
+                    "traction_loss_t": friction_sched.loss_times[wi],
+                    "traction_recovery_t": friction_sched.recovery_times[wi],
+                }
+                for wi, wname in enumerate(WHEEL_NAMES)
+            },
         },
         "actuator": {
             "law": spec.actuator_model,

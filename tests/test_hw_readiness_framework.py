@@ -215,11 +215,11 @@ def test_contact_severity_discriminates_harmless_vs_impact():
 def test_scenario_registry_expanded_no_masking():
     deploy_cfg = load_yaml_permissive(DEPLOY_YAML) if DEPLOY_YAML.is_file() else {"commands": {"ranges": {"lin_vel_x": [-1.5, 5.5]}}}
     entries = build_all_scenarios(deploy_cfg, actuator_model="xterra2026")
-    assert len(entries) == 430
-    assert sum(EXPECTED_CATEGORY_COUNTS.values()) == 430
-    assert len(EXPECTED_CATEGORY_COUNTS) == 33
+    assert len(entries) == 462
+    assert sum(EXPECTED_CATEGORY_COUNTS.values()) == 462
+    assert len(EXPECTED_CATEGORY_COUNTS) == 34
     by_id = {e.scenario_id: e for e in entries}
-    assert len(by_id) == 430
+    assert len(by_id) == 462
     for critical_id in ("SLP_05", "SLP_06", "TIP_08", "CMP_09", "RPO_17", "RMP_16", "LAT_13", "TRQ_04", "CMB_01", "ADV_01"):
         assert by_id[critical_id].sim_spec is not None
         assert by_id[critical_id].sim_spec.advisory_only is False
@@ -881,6 +881,56 @@ def test_live_delay_derating_and_new_terrains_mujoco():
     rq80 = run_single_rollout(sp_80, 0, POLICY_PT, DEPLOY_YAML, thresholds=cfg)
     ratio = rq80["actuator"]["avail_torque_mean_hi_nm"] / rq100["actuator"]["avail_torque_mean_hi_nm"]
     assert 0.77 <= ratio <= 0.83
+
+
+def test_wheel_friction_scheduler_and_mujoco_application():
+    """Verify per-wheel friction, spatial/time-varying schedules, reproducibility, and MuJoCo dynamics."""
+    from train.eval.hw_readiness.sim_engine import WheelFrictionScheduler, load_scenario_model, run_single_rollout
+    from train.eval.hw_readiness.scenarios import SimScenarioSpec
+    from train.eval.hw_readiness.thresholds import ThresholdConfig
+    import mujoco
+    import numpy as np
+    import sim2sim_mujoco_dhav1w as drv
+
+    # 1. Per-wheel geom_friction in MuJoCo model
+    sp_asym = SimScenarioSpec("T_WFR_ASYM", "asym", "Test", "C", "P0", mu=(0.20, 0.80, 0.45, 1.10))
+    model = load_scenario_model(sp_asym, seed=0)
+    gids = [mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_GEOM, n) for n in drv.FOOT_GEOM_NAMES]
+    applied = [round(float(model.geom_friction[g, 0]), 4) for g in gids]
+    assert applied == [0.20, 0.80, 0.45, 1.10]
+
+    # 2. Random independent friction reproducibility
+    s1a = WheelFrictionScheduler({"kind": "random_independent", "mu_min": 0.2, "mu_max": 1.2}, np.full(4, 0.8), seed=42)
+    s1b = WheelFrictionScheduler({"kind": "random_independent", "mu_min": 0.2, "mu_max": 1.2}, np.full(4, 0.8), seed=42)
+    s2 = WheelFrictionScheduler({"kind": "random_independent", "mu_min": 0.2, "mu_max": 1.2}, np.full(4, 0.8), seed=99)
+    assert np.allclose(s1a.base_mus, s1b.base_mus)
+    assert not np.allclose(s1a.base_mus, s2.base_mus)
+
+    # 3. Step, ramp, recovery, and spatial schedules
+    s_rec = WheelFrictionScheduler({"kind": "recovery", "wheels": {"RL": (1.0, 3.0, 0.18, 0.80)}}, np.full(4, 0.8))
+    pos_zero = np.zeros((4, 3))
+    assert np.allclose(s_rec.step(0.5, pos_zero), [0.8, 0.8, 0.8, 0.8])
+    assert np.allclose(s_rec.step(1.5, pos_zero), [0.8, 0.8, 0.18, 0.8])
+    assert np.allclose(s_rec.step(3.5, pos_zero), [0.8, 0.8, 0.8, 0.8])
+    assert s_rec.loss_times[2] == 1.5
+    assert s_rec.recovery_times[2] == 3.5
+
+    # 4. Live MuJoCo rollout applies per-wheel friction and records per-wheel traction telemetry
+    if not POLICY_PT.is_file():
+        pytest.skip("submission/final.pt not present")
+    cfg = ThresholdConfig()
+    sp_live = SimScenarioSpec(
+        "T_WFR_LIVE", "live_asym", "Test", "C", "P0",
+        duration=2.5, window=(0.5, 2.5), cmd_kind="ramp", cmd_params={"vx": 2.5},
+        wheel_mu_schedule={"kind": "recovery", "wheels": {"FL": (0.8, 1.8, 0.18, 0.85)}},
+    )
+    res = run_single_rollout(sp_live, 0, POLICY_PT, DEPLOY_YAML, thresholds=cfg)
+    pw = res["traction"]["per_wheel"]
+    assert pw["FL"]["mu_min"] == pytest.approx(0.18, abs=1e-3)
+    assert pw["FL"]["mu_max"] == pytest.approx(0.85, abs=1e-3)
+    assert pw["FR"]["mu_min"] == pytest.approx(0.8, abs=1e-2)
+    assert pw["FL"]["traction_loss_t"] is not None
+    assert pw["FL"]["traction_recovery_t"] is not None
 
 
 
