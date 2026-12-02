@@ -106,7 +106,8 @@ def cmd_ref_sm(C: dict, H: Path) -> int:
     if not (R / "metrics.json").exists():
         rc = subprocess.call([K.PY, "fine_tune/pbt/eval_speedmax.py", "--ckpt", str(R / "model_REF.pt"), "--out",
                               str(R / "eval"), "--metrics", str(R / "metrics.json"), "--health", "ok", "--gpu",
-                              str(R / "gpu_runs" / "run1.json"), *wk(C)], cwd=K.REPO,
+                              str(R / "gpu_runs" / "run1.json"), "--iter",
+                              str(K.read_json(R / "ref_meta.json")["selected_iter"]), *wk(C)], cwd=K.REPO,
                              stdout=open(R / "eval.log", "a"), stderr=subprocess.STDOUT)
         m = K.read_json(R / "metrics.json")
         if m is None:

@@ -32,6 +32,7 @@ def main() -> int:
     ap.add_argument("--fresh", action="store_true")
     ap.add_argument("--seed0", type=int, default=None)
     ap.add_argument("--seeds", type=int, default=96)
+    ap.add_argument("--iter", type=int, default=None, help="checkpoint iteration when the file name has none (REF)")
     ap.add_argument("--workers", type=int, default=None,
                     help="Terrain.py / slope workers (default configs/pipeline.yaml gates.workers = 8); results are per "
                          "seed, identical for any worker count")
@@ -58,7 +59,10 @@ def main() -> int:
                                  "terrain_sha256": K.sha256(f)})
         return 0
     ck = a.ckpt.resolve()
-    n = int(ck.stem.split("_")[1])
+    tail = ck.stem.split("_")[-1]
+    n = int(tail) if tail.isdigit() else a.iter
+    if n is None:
+        raise SystemExit(f"{ck.name}: no iteration in the name, pass --iter")
     g = rp.gate(P, "S4V", ck, n, int(P["gates"]["stage_seeds"]))
     G = out / "S4V" / "gates" / str(n)
     pol = G / "export" / "final.pt"
