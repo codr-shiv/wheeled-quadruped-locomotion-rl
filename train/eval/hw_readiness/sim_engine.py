@@ -120,8 +120,17 @@ class SimScenarioSpec:
     enc_bias_all: float = 0.0
     enc_bias_single: tuple[int, float] | None = None  # (joint_idx, bias_rad)
     obs_delay_ticks: int = 0
+    obs_delay_ms: float | None = None
     imu_tau: float = 0.0
     jitter_ticks: int = 0        # random 0..jitter_ticks extra obs delay
+    obs_jitter_ms: float = 0.0   # bounded millisecond jitter on sensor delay
+    obs_drop_prob: float = 0.0   # independent probability of repeating previous observation frame
+    obs_drop_at: tuple[float, int] | None = None  # (t_start, n_repeated_frames) isolated dropout
+    obs_channel_delay_ms: dict[str, float] | None = None  # e.g. {"ang_vel": 30.0}
+    torque_profile: dict[str, Any] | None = None  # time-varying/seeded capability modulation
+    torque_joint_mask: str = "legs"  # legs | FL | FR | RL | RR | front | rear | left | right | all_with_wheels
+    provisional_braking_scale: float | None = None  # explicit provisional assumption sensitivity (< 1.0)
+    torque_joint_delay_steps: dict[str, int] | None = None  # asymmetric physics-step actuator lag per joint group
     ctrl_jitter_steps: int = 0   # physics-step jitter on control decimation
     miss_cycles: tuple[float, int] | None = None  # (t_start, n_missed_ticks)
     sensor_spike: tuple[float, int, float] | None = None  # (t_start, n_ticks, gyro_spike_rad_s)
@@ -257,10 +266,14 @@ def _inject_geoms(xml: str, geoms: list[str]) -> str:
     return xml.replace("  </worldbody>", "\n".join(geoms) + "\n  </worldbody>", 1)
 
 
-def _box_geom(name: str, sx: float, sy: float, sz: float, x: float, y: float, z: float, rgba: str = "0.6 0.4 0.3 1") -> str:
+def _box_geom(name: str, sx: float, sy: float, sz: float, x: float, y: float, z: float, rgba: str = "0.6 0.4 0.3 1", yaw_deg: float = 0.0) -> str:
+    q_attr = ""
+    if abs(yaw_deg) > 1e-6:
+        half = 0.5 * math.radians(yaw_deg)
+        q_attr = f'quat="{math.cos(half):.6f} 0.0 0.0 {math.sin(half):.6f}" '
     return (
         f'    <geom name="{name}" type="box" size="{sx:.4f} {sy:.4f} {sz:.4f}" '
-        f'pos="{x:.4f} {y:.4f} {z:.4f}" rgba="{rgba}" contype="1" conaffinity="1"/>'
+        f'pos="{x:.4f} {y:.4f} {z:.4f}" {q_attr}rgba="{rgba}" contype="1" conaffinity="1"/>'
     )
 
 
@@ -446,16 +459,103 @@ def _build_custom_scene_xml(terrain: str, seed: int) -> str:
         return _inject_geoms(xml, geoms)
 
     if terrain.startswith("ramp_then_obs:"):
-        # Downhill/ramp followed by obstacles right after exit
+        # Ramp followed by obstacles right after exit: ramp_then_obs:<deg>:<h>[:<gap>:<n>]
         parts = terrain.split(":")
         angle = float(parts[1])
         obs_h = float(parts[2]) if len(parts) > 2 else 0.08
+        obs_gap = float(parts[3]) if len(parts) > 3 else 1.64
+        obs_n = int(parts[4]) if len(parts) > 4 else 4
         rlen, plat, start_x = 5.0, 3.0, 4.0
         xml = scenebuild.build_flat_scene("dhav1w")
         geoms, ramp_info = ramp_course([angle], rlen, plat, start_x, width=12.0, mat="stair")
         end_x = float(ramp_info["x_end"])
-        for k in range(4):
-            geoms.append(_box_geom(f"obs_postramp_{k}", 0.18, 2.5, obs_h / 2.0, end_x + 1.2 + k * 2.0, 0.0, obs_h / 2.0, "0.70 0.35 0.25 1"))
+        hx = 0.18
+        for k in range(obs_n):
+            xk = end_x + (1.02 + hx) + k * (2.0 * hx + obs_gap)
+            geoms.append(_box_geom(f"obs_postramp_{k}", hx, 2.5, obs_h / 2.0, xk, 0.0, obs_h / 2.0, "0.70 0.35 0.25 1"))
+        return _inject_geoms(xml, geoms)
+
+    if terrain.startswith("obs_seq:"):
+        # Repeated obstacle sequence: obs_seq:<gap>:<n>[:<h>:<hx>:<hy>:<x0>:<yaw_deg>]
+        parts = terrain.split(":")
+        gap = float(parts[1])
+        n_obs = int(parts[2])
+        h = float(parts[3]) if len(parts) > 3 else 0.10
+        hx = float(parts[4]) if len(parts) > 4 else 0.18
+        hy = float(parts[5]) if len(parts) > 5 else 2.5
+        x0 = float(parts[6]) if len(parts) > 6 else 2.5
+        yaw_deg = float(parts[7]) if len(parts) > 7 else 0.0
+        xml = scenebuild.build_flat_scene("dhav1w")
+        geoms = []
+        pitch_x = 2.0 * hx + max(0.02, gap)
+        for k in range(n_obs):
+            xk = x0 + k * pitch_x
+            geoms.append(_box_geom(f"obs_seq_{k}", hx, hy, h / 2.0, xk, 0.0, h / 2.0, "0.72 0.35 0.22 1", yaw_deg=yaw_deg))
+        return _inject_geoms(xml, geoms)
+
+    if terrain.startswith("obs_seq_y:"):
+        # Repeated obstacle sequence along +Y for sideways traversal: obs_seq_y:<gap>:<n>[:<h>:<hy>:<hx>:<y0>]
+        parts = terrain.split(":")
+        gap = float(parts[1])
+        n_obs = int(parts[2])
+        h = float(parts[3]) if len(parts) > 3 else 0.10
+        hy = float(parts[4]) if len(parts) > 4 else 0.16
+        hx = float(parts[5]) if len(parts) > 5 else 3.5
+        y0 = float(parts[6]) if len(parts) > 6 else 1.5
+        xml = scenebuild.build_flat_scene("dhav1w")
+        geoms = []
+        pitch_y = 2.0 * hy + max(0.02, gap)
+        for k in range(n_obs):
+            yk = y0 + k * pitch_y
+            geoms.append(_box_geom(f"obs_seqy_{k}", hx, hy, h / 2.0, 0.0, yk, h / 2.0, "0.72 0.35 0.22 1"))
+        return _inject_geoms(xml, geoms)
+
+    if terrain.startswith("obs_alt:"):
+        # Irregular / alternating interval obstacle sequence: obs_alt:<g1,g2,...>[:<h>:<hx>:<hy>:<x0>]
+        parts = terrain.split(":")
+        gaps = [float(v) for v in parts[1].split(",") if v]
+        h = float(parts[2]) if len(parts) > 2 else 0.10
+        hx = float(parts[3]) if len(parts) > 3 else 0.18
+        hy = float(parts[4]) if len(parts) > 4 else 2.5
+        x0 = float(parts[5]) if len(parts) > 5 else 2.5
+        xml = scenebuild.build_flat_scene("dhav1w")
+        geoms = [_box_geom("obs_alt_0", hx, hy, h / 2.0, x0, 0.0, h / 2.0, "0.72 0.35 0.22 1")]
+        cur_x = x0
+        for k, g in enumerate(gaps, 1):
+            cur_x += 2.0 * hx + max(0.02, g)
+            geoms.append(_box_geom(f"obs_alt_{k}", hx, hy, h / 2.0, cur_x, 0.0, h / 2.0, "0.72 0.35 0.22 1"))
+        return _inject_geoms(xml, geoms)
+
+    if terrain.startswith("obs_then_ramp:"):
+        # Consecutive obstacles immediately before ramp climb: obs_then_ramp:<deg>:<n>:<gap>[:<h>:<rlen>:<plat>]
+        parts = terrain.split(":")
+        angle = float(parts[1])
+        n_obs = int(parts[2])
+        gap = float(parts[3])
+        obs_h = float(parts[4]) if len(parts) > 4 else 0.10
+        rlen = float(parts[5]) if len(parts) > 5 else 6.0
+        plat = float(parts[6]) if len(parts) > 6 else 4.0
+        hx = 0.18
+        xml = scenebuild.build_flat_scene("dhav1w")
+        geoms = []
+        last_edge = 2.2
+        for k in range(n_obs):
+            xk = 2.4 + k * (2.0 * hx + max(0.02, gap))
+            geoms.append(_box_geom(f"obs_preramp_{k}", hx, 2.5, obs_h / 2.0, xk, 0.0, obs_h / 2.0, "0.72 0.35 0.22 1"))
+            last_edge = xk + hx
+        ramp_geoms, _ = ramp_course([angle], rlen, plat, last_edge + 0.4, width=12.0, mat="stair")
+        geoms.extend(ramp_geoms)
+        return _inject_geoms(xml, geoms)
+
+    if terrain.startswith("ramp_two:"):
+        # Multi-inclination ramp transition: ramp_two:<deg1>:<deg2>[:<rlen>:<plat>:<start_x>]
+        parts = terrain.split(":")
+        deg1, deg2 = float(parts[1]), float(parts[2])
+        rlen = float(parts[3]) if len(parts) > 3 else 5.0
+        plat = float(parts[4]) if len(parts) > 4 else 3.0
+        start_x = float(parts[5]) if len(parts) > 5 else 4.0
+        xml = scenebuild.build_flat_scene("dhav1w")
+        geoms, _ = ramp_course([deg1, deg2], rlen, plat, start_x, width=12.0, mat="stair")
         return _inject_geoms(xml, geoms)
 
     if terrain.startswith("slope_bumps:"):
@@ -700,6 +800,296 @@ def _evaluate_linear_drift(
     return {"applicable": False}, False, ""
 
 
+def _evaluate_braking_performance(
+    spec: SimScenarioSpec,
+    t_arr: np.ndarray,
+    cmd_arr: np.ndarray,
+    v_arr: np.ndarray,
+    fell: bool,
+    cfg: ThresholdConfig,
+) -> dict[str, Any]:
+    """Evaluate terminal brake-to-zero deceleration & residual velocity independently of fall detection."""
+    if fell or len(t_arr) < 10 or len(cmd_arr) != len(t_arr) or len(v_arr) != len(t_arr):
+        return {"applicable": False, "status": "N/A", "aborted_by_fall": bool(fell)}
+
+    cmd_speed = np.hypot(cmd_arr[:, 0], cmd_arr[:, 1])
+    is_zero_cmd = (np.abs(cmd_arr[:, 0]) < 1e-3) & (np.abs(cmd_arr[:, 1]) < 1e-3) & (np.abs(cmd_arr[:, 2]) < 1e-3)
+    if not bool(is_zero_cmd[-1]):
+        return {"applicable": False, "status": "N/A"}
+
+    non_zero_idxs = np.nonzero(~is_zero_cmd)[0]
+    if len(non_zero_idxs) == 0:
+        return {"applicable": False, "status": "N/A"}
+    idx_brake = int(non_zero_idxs[-1]) + 1
+    if idx_brake >= len(t_arr) - 5:
+        return {"applicable": False, "status": "N/A"}
+
+    prior_peak_cmd = float(np.max(cmd_speed[:idx_brake]))
+    if prior_peak_cmd < float(cfg.val("brake_min_cmd_mps")):
+        return {"applicable": False, "status": "N/A"}
+
+    t_brake = t_arr[idx_brake:]
+    v_brake = v_arr[idx_brake:, 0]
+    brake_dur = float(t_brake[-1] - t_brake[0])
+    if brake_dur < float(cfg.val("brake_min_hold_s")):
+        return {"applicable": False, "status": "N/A"}
+
+    dt_med = max(1e-3, float(np.median(np.diff(t_arr))) if len(t_arr) > 1 else 0.02)
+    tail_n = max(1, int(round(0.5 / dt_med)))
+    res_final_mean = float(np.mean(np.abs(v_brake[-tail_n:])))
+    res_end = float(abs(v_brake[-1]))
+    res_speed_end = float(math.hypot(float(v_arr[-1, 0]), float(v_arr[-1, 1])))
+    v_at_brake = float(v_arr[idx_brake, 0])
+    mean_decel = float((abs(v_at_brake) - res_end) / max(1e-3, brake_dur))
+
+    band = float(cfg.val("brake_settle_band_mps"))
+    out_band = np.nonzero(np.abs(v_brake) > band)[0]
+    if len(out_band) == 0:
+        settling_s: float | None = 0.0
+    elif int(out_band[-1]) >= len(v_brake) - 2:
+        settling_s = None
+    else:
+        settling_s = round(float(t_brake[out_band[-1]] - t_brake[0]), 3)
+
+    warn_mps = float(cfg.val("brake_residual_warn_mps"))
+    fail_mps = float(cfg.val("brake_residual_fail_mps"))
+
+    if (brake_dur >= 3.0 and res_final_mean >= fail_mps) or (abs(v_at_brake) > 0.5 and mean_decel <= 0.05):
+        b_status = "FAIL"
+        b_reason = (
+            f"BRAKING_RESIDUAL_VELOCITY(vx_end={res_end:.2f}m/s, "
+            f"mean_last_0.5s={res_final_mean:.2f}m/s after {brake_dur:.1f}s zero-cmd)"
+        )
+    elif res_final_mean > warn_mps or settling_s is None:
+        b_status = "WARN"
+        b_reason = f"braking_slow_settling(vx_end={res_end:.2f}m/s, mean_last_0.5s={res_final_mean:.2f}m/s)"
+    else:
+        b_status = "PASS"
+        b_reason = ""
+
+    return {
+        "applicable": True,
+        "status": b_status,
+        "reason": b_reason,
+        "support_slope_deg": round(float(abs(spec.slope[0])), 1) if spec.slope is not None else 0.0,
+        "t_brake_cmd_s": round(float(t_brake[0]), 3),
+        "brake_duration_s": round(brake_dur, 3),
+        "v_at_brake_mps": round(v_at_brake, 3),
+        "residual_vx_end_mps": round(res_end, 3),
+        "residual_vx_final_0p5s_mps": round(res_final_mean, 3),
+        "residual_speed_end_mps": round(res_speed_end, 3),
+        "mean_decel_mps2": round(mean_decel, 3),
+        "settling_s": settling_s,
+    }
+
+
+def _joint_mask_indices(mask_name: str | None) -> tuple[int, ...]:
+    """Resolve joint index group in 16-DOF policy order (FL, FR, RL, RR x [hip, thigh, calf, wheel])."""
+    m = (mask_name or "legs").strip()
+    groups = {
+        "legs": LEG_COLS,
+        "all_with_wheels": tuple(range(16)),
+        "FL": (0, 1, 2),
+        "FR": (4, 5, 6),
+        "RL": (8, 9, 10),
+        "RR": (12, 13, 14),
+        "front": (0, 1, 2, 4, 5, 6),
+        "rear": (8, 9, 10, 12, 13, 14),
+        "left": (0, 1, 2, 8, 9, 10),
+        "right": (4, 5, 6, 12, 13, 14),
+    }
+    if m not in groups:
+        raise ValueError(f"Unknown torque_joint_mask {m!r}; valid: {sorted(groups)}")
+    return groups[m]
+
+
+class TorqueEnvelopeModulator:
+    """Reproducible capability multiplier applied directly to actuator torque-speed limits."""
+
+    def __init__(
+        self,
+        profile: dict[str, Any] | None = None,
+        mask_name: str = "legs",
+        seed: int = 0,
+        provisional_braking_scale: float | None = None,
+    ) -> None:
+        self.profile = dict(profile or {})
+        self.mask_cols = _joint_mask_indices(mask_name)
+        self.mask_name = mask_name
+        self.provisional_braking_scale = (
+            min(1.0, max(0.0, float(provisional_braking_scale)))
+            if provisional_braking_scale is not None
+            else None
+        )
+        self.kind = str(self.profile.get("kind", "constant"))
+        self._rand_table: list[float] = []
+        self._rand_dt = max(0.02, float(self.profile.get("period", 0.25)))
+        if self.kind == "random_bounded":
+            rng = np.random.default_rng(seed + 909)
+            lo = min(1.0, max(0.0, float(self.profile.get("scale_min", 0.70))))
+            hi = min(1.0, max(lo, float(self.profile.get("scale_max", 1.00))))
+            self._rand_table = [float(rng.uniform(lo, hi)) for _ in range(600)]
+
+    def scalar_at(self, sim_t: float) -> float:
+        if not self.profile:
+            return 1.0
+        k = self.kind
+        if k == "constant":
+            val = float(self.profile.get("scale", 1.0))
+        elif k == "step":
+            t0 = float(self.profile.get("t_start", 3.0))
+            t1 = self.profile.get("t_end")
+            s_min = float(self.profile.get("scale_min", 0.80))
+            active = sim_t >= t0 and (t1 is None or sim_t < float(t1))
+            val = s_min if active else 1.0
+        elif k == "ramp":
+            t0 = float(self.profile.get("t_start", 2.0))
+            t1 = max(t0 + 1e-3, float(self.profile.get("t_end", 8.0)))
+            s_min = float(self.profile.get("scale_min", 0.75))
+            frac = min(1.0, max(0.0, (sim_t - t0) / (t1 - t0)))
+            val = 1.0 - frac * (1.0 - s_min)
+        elif k == "pulse":
+            t0 = float(self.profile.get("t_start", 4.0))
+            t1 = float(self.profile.get("t_end", 5.5))
+            s_min = float(self.profile.get("scale_min", 0.75))
+            val = s_min if (t0 <= sim_t < t1) else 1.0
+        elif k == "periodic":
+            t0 = float(self.profile.get("t_start", 1.0))
+            s_min = float(self.profile.get("scale_min", 0.75))
+            freq = max(0.05, float(self.profile.get("freq_hz", 1.0)))
+            if sim_t < t0:
+                val = 1.0
+            else:
+                phase = 0.5 * (1.0 - math.cos(2.0 * math.pi * freq * (sim_t - t0)))
+                val = 1.0 - phase * (1.0 - s_min)
+        elif k == "random_bounded":
+            t0 = float(self.profile.get("t_start", 1.0))
+            if sim_t < t0 or not self._rand_table:
+                val = 1.0
+            else:
+                idx = min(len(self._rand_table) - 1, int((sim_t - t0) / self._rand_dt))
+                val = self._rand_table[idx]
+        else:
+            raise ValueError(f"Unknown torque_profile kind: {k}")
+        return min(1.0, max(0.0, float(val)))
+
+    def multipliers(self, sim_t: float) -> np.ndarray:
+        mult = np.ones(16, dtype=np.float64)
+        s = self.scalar_at(sim_t)
+        if s < 1.0:
+            mult[list(self.mask_cols)] = s
+        return mult
+
+    def apply_limits(
+        self,
+        tau_lo: np.ndarray,
+        tau_hi: np.ndarray,
+        dq: np.ndarray,
+        sim_t: float,
+    ) -> tuple[np.ndarray, np.ndarray]:
+        mult = self.multipliers(sim_t)
+        lo = np.asarray(tau_lo, dtype=np.float64) * mult
+        hi = np.asarray(tau_hi, dtype=np.float64) * mult
+        if self.provisional_braking_scale is not None and self.provisional_braking_scale < 1.0:
+            s_b = self.provisional_braking_scale
+            for j in LEG_COLS:
+                if dq[j] > 1e-6:
+                    lo[j] *= s_b
+                elif dq[j] < -1e-6:
+                    hi[j] *= s_b
+        return lo, hi
+
+    def clip(
+        self,
+        actuator: ActuatorModel,
+        tau_desired: np.ndarray,
+        dq: np.ndarray,
+        sim_t: float,
+    ) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+        lo_raw, hi_raw = actuator.limits(dq)
+        lo, hi = self.apply_limits(lo_raw, hi_raw, dq, sim_t)
+        return np.clip(np.asarray(tau_desired, dtype=np.float64), lo, hi), lo, hi
+
+
+class SensorDelayBuffer:
+    """Physics-rate ring buffer supporting millisecond-granularity delay, jitter, dropouts & channel lag."""
+
+    def __init__(self, max_slots: int = 200) -> None:
+        self._buf: collections.deque = collections.deque(maxlen=max(4, int(max_slots)))
+        self._last_delivered: tuple[float, np.ndarray, np.ndarray, np.ndarray, np.ndarray] | None = None
+
+    def push(
+        self,
+        sim_t: float,
+        av: np.ndarray,
+        pg: np.ndarray,
+        jp: np.ndarray,
+        jv: np.ndarray,
+    ) -> None:
+        self._buf.append((float(sim_t), av.copy(), pg.copy(), jp.copy(), jv.copy()))
+
+    def _lookup(self, target_t: float) -> tuple[float, np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
+        chosen = self._buf[0]
+        for item in self._buf:
+            if item[0] <= target_t + 1e-9:
+                chosen = item
+            else:
+                break
+        return chosen
+
+    def sample(
+        self,
+        sim_t: float,
+        delay_s: float,
+        channel_delays_s: dict[str, float] | None = None,
+        repeat_prev: bool = False,
+    ) -> tuple[tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray], float]:
+        if repeat_prev and self._last_delivered is not None:
+            t_old, av, pg, jp, jv = self._last_delivered
+            age_ms = max(0.0, (float(sim_t) - float(t_old)) * 1000.0)
+            return (av.copy(), pg.copy(), jp.copy(), jv.copy()), age_ms
+
+        base_item = self._lookup(float(sim_t) - max(0.0, float(delay_s)))
+        t_sel, av, pg, jp, jv = base_item[0], base_item[1].copy(), base_item[2].copy(), base_item[3].copy(), base_item[4].copy()
+        max_age_ms = max(0.0, (float(sim_t) - float(t_sel)) * 1000.0)
+
+        if channel_delays_s:
+            ch_map = {"ang_vel": 1, "proj_grav": 2, "joint_pos": 3, "joint_vel": 4}
+            arrays = [None, av, pg, jp, jv]
+            for ch_name, ch_d in channel_delays_s.items():
+                if ch_name not in ch_map:
+                    continue
+                ch_item = self._lookup(float(sim_t) - max(0.0, float(ch_d)))
+                idx = ch_map[ch_name]
+                arrays[idx] = ch_item[idx].copy()
+                max_age_ms = max(max_age_ms, (float(sim_t) - float(ch_item[0])) * 1000.0)
+            av, pg, jp, jv = arrays[1], arrays[2], arrays[3], arrays[4]
+
+        self._last_delivered = (t_sel, av.copy(), pg.copy(), jp.copy(), jv.copy())
+        return (av, pg, jp, jv), max_age_ms
+
+
+def _clip_command_deploy(raw_cmd: np.ndarray, deploy_cfg: dict[str, Any]) -> tuple[np.ndarray, bool, bool]:
+    """Compute exact deploy.yaml command_clamp output for diagnostic raw-vs-clipped reporting."""
+    cc = (deploy_cfg or {}).get("command_clamp") or (deploy_cfg or {}).get("twist_command") or {}
+    vx_lim = cc.get("lin_vel_x", [-1.5, 7.0])
+    vy_lim = cc.get("lin_vel_y", [-1.0, 1.0])
+    wz_lim = cc.get("ang_vel_z", [-1.5, 1.5])
+    lat_acc_max = cc.get("lat_acc_max")
+
+    c0 = float(np.clip(float(raw_cmd[0]), float(vx_lim[0]), float(vx_lim[1])))
+    c1 = float(np.clip(float(raw_cmd[1]), float(vy_lim[0]), float(vy_lim[1])))
+    c2 = float(np.clip(float(raw_cmd[2]), float(wz_lim[0]), float(wz_lim[1])))
+    box_clipped = (abs(c0 - float(raw_cmd[0])) > 1e-6) or (abs(c1 - float(raw_cmd[1])) > 1e-6) or (abs(c2 - float(raw_cmd[2])) > 1e-6)
+    lat_clipped = False
+    if lat_acc_max is not None and abs(c0) > 1e-4:
+        wz_lat = float(lat_acc_max) / max(1e-4, abs(c0))
+        if abs(c2) > wz_lat + 1e-6:
+            c2 = float(np.clip(c2, -wz_lat, wz_lat))
+            lat_clipped = True
+    return np.array([c0, c1, c2], dtype=np.float32), bool(box_clipped or lat_clipped), lat_clipped
+
+
 def run_single_rollout(
     spec: SimScenarioSpec,
     seed: int,
@@ -712,6 +1102,8 @@ def run_single_rollout(
     fast: bool = False,
     thresholds: ThresholdConfig | None = None,
     inference_device: str = "cpu",
+    viewer: bool = False,
+    viewer_speed: float = 1.0,
 ) -> dict[str, Any]:
     """Execute one seeded MuJoCo rollout with physical contact & fall monitoring."""
     cfg = thresholds or ThresholdConfig()
@@ -823,8 +1215,52 @@ def run_single_rollout(
     tau_prev = np.zeros(16, dtype=np.float64)
 
     max_delay = int(spec.obs_delay_ticks) + int(spec.jitter_ticks)
-    sens_buf: collections.deque = collections.deque(maxlen=max_delay + 1)
+    base_delay_ms = (
+        float(spec.obs_delay_ms)
+        if spec.obs_delay_ms is not None
+        else float(spec.obs_delay_ticks) * rt.policy_dt * 1000.0
+    )
+    jitter_ms_max = (
+        float(spec.obs_jitter_ms)
+        if spec.obs_jitter_ms > 0.0
+        else float(spec.jitter_ticks) * rt.policy_dt * 1000.0
+    )
+    ch_delays_s = (
+        {k: float(v) / 1000.0 for k, v in spec.obs_channel_delay_ms.items()}
+        if spec.obs_channel_delay_ms
+        else None
+    )
+    has_delay_feature = (
+        base_delay_ms > 0.0
+        or jitter_ms_max > 0.0
+        or float(spec.obs_drop_prob) > 0.0
+        or spec.obs_drop_at is not None
+        or bool(ch_delays_s)
+    )
+    max_lookback_ms = base_delay_ms + jitter_ms_max + max(
+        (float(v) for v in (spec.obs_channel_delay_ms or {}).values()), default=0.0
+    )
+    phys_slots = max(16, int(math.ceil(max_lookback_ms / (1000.0 * max(1e-4, sim_dt)))) + 24)
+    phys_sens_buf = SensorDelayBuffer(max_slots=phys_slots)
     imu_filt: dict[str, np.ndarray] = {}
+
+    torque_mod = TorqueEnvelopeModulator(
+        profile=spec.torque_profile,
+        mask_name=spec.torque_joint_mask,
+        seed=seed,
+        provisional_braking_scale=spec.provisional_braking_scale,
+    )
+    asym_delay_cols: list[tuple[int, int]] = []
+    if spec.torque_joint_delay_steps:
+        for grp_name, d_steps in spec.torque_joint_delay_steps.items():
+            if int(d_steps) > 0:
+                for col_i in _joint_mask_indices(grp_name):
+                    asym_delay_cols.append((col_i, int(d_steps)))
+    target_hist_phys = collections.deque(maxlen=max([d for _, d in asym_delay_cols], default=0) + 2)
+
+    leg_jnt_ids = [mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_JOINT, drv.POLICY_JOINT_NAMES[i]) for i in LEG_COLS]
+    leg_jnt_lo = np.array([float(model.jnt_range[jid, 0]) if (jid >= 0 and model.jnt_limited[jid]) else -np.inf for jid in leg_jnt_ids], dtype=np.float64)
+    leg_jnt_hi = np.array([float(model.jnt_range[jid, 1]) if (jid >= 0 and model.jnt_limited[jid]) else np.inf for jid in leg_jnt_ids], dtype=np.float64)
 
     tc = spec.tip_control
     tc_active = False
@@ -835,14 +1271,18 @@ def run_single_rollout(
     mu_switched = False
     dip_active = False
 
-    T_t, T_cmd, T_v, T_w, T_rpy, T_pz, T_pxy = [], [], [], [], [], [], []
+    T_t, T_cmd, T_cmd_clip, T_v, T_w, T_rpy, T_pz, T_pxy = [], [], [], [], [], [], [], []
     T_q, T_dq, T_act, T_tgt = [], [], [], []
     T_tau_req, T_tau_app, T_tau_lo, T_tau_hi = [], [], [], []
     T_fz, T_slip, T_cg_margin, T_clear, T_lr_wheel_sep = [], [], [], [], []
-    T_inf_ms = []
+    T_inf_ms, T_obs_age_ms, T_jlim_margin = [], [], []
     T_raw_clipped, T_wheel_clipped = [], []
+    T_box_lat_clipped = []
 
     nan_inf_faults = 0
+    dropped_obs_frames = 0
+    drop_remaining = 0
+    drop_triggered = False
     trip_events = 0
     in_trip = False
     acc_fz = np.zeros(4)
@@ -858,7 +1298,13 @@ def run_single_rollout(
     stoch_arr = np.asarray(stochastic_std, dtype=np.float32) if stochastic_std is not None else None
     chassis_crit_fn = float(cfg.val("chassis_critical_fn_n"))
 
-    for step in range(max_steps):
+    mj_v = None
+    if viewer:
+        import mujoco.viewer as mj_viewer
+        mj_v = mj_viewer.launch_passive(model, data)
+
+    try:
+      for step in range(max_steps):
         sim_t = float(data.time)
 
         if spec.mu_switch is not None and not mu_switched and sim_t >= spec.mu_switch[0]:
@@ -874,11 +1320,22 @@ def run_single_rollout(
                 eff_now = base_effort * (dscale if dip_active else 1.0)
                 rt.actuator = ActuatorModel(drv.POLICY_JOINT_NAMES, eff_now, dep_cfg, act_args)
 
+        if has_delay_feature:
+            jp_p = data.qpos[qpos_idx_arr].astype(np.float32)
+            jv_p = data.qvel[dof_idx_arr].astype(np.float32)
+            rot_p = drv._rot_from_quat(data.xquat[base])
+            _gp = np.asarray(model.opt.gravity, dtype=np.float64)
+            pg_p = (rot_p.T @ (_gp / max(float(np.linalg.norm(_gp)), 1e-9))).astype(np.float32)
+            av_p = (rot_p.T @ data.cvel[base][:3]).astype(np.float32)
+            phys_sens_buf.push(sim_t, av_p, pg_p, jp_p + enc_bias, jv_p)
+
         if step >= next_ctrl_step:
             jitter_s = int(rng.integers(-spec.ctrl_jitter_steps, spec.ctrl_jitter_steps + 1)) if spec.ctrl_jitter_steps > 0 else 0
             next_ctrl_step = step + max(1, base_decim + jitter_s)
 
             raw_cmd = np.asarray(cmd_fn(sim_t), dtype=np.float32)
+            cmd_dep_clip, _, is_lat_clip = _clip_command_deploy(raw_cmd, dep_cfg)
+            T_box_lat_clipped.append(bool(is_lat_clip))
             jpos_true = data.qpos[qpos_idx_arr].astype(np.float32)
             jvel_true = data.qvel[dof_idx_arr].astype(np.float32)
             rot = drv._rot_from_quat(data.xquat[base])
@@ -888,10 +1345,32 @@ def run_single_rollout(
             lin_vel_true = drv.root_link_lin_vel_b(data, base, rot)
             roll, pitch, yaw = _quat_to_rpy(data.xquat[base])
 
-            av_obs = ang_vel_true.copy()
-            pg_obs = proj_grav_true.copy()
-            jp_obs = jpos_true + enc_bias
-            jv_obs = jvel_true.copy()
+            if has_delay_feature:
+                if spec.obs_drop_at is not None and not drop_triggered and sim_t >= float(spec.obs_drop_at[0]):
+                    drop_triggered = True
+                    drop_remaining = int(spec.obs_drop_at[1])
+                repeat_frame = False
+                if drop_remaining > 0:
+                    repeat_frame = True
+                    drop_remaining -= 1
+                elif float(spec.obs_drop_prob) > 0.0 and rng.random() < float(spec.obs_drop_prob):
+                    repeat_frame = True
+                if repeat_frame:
+                    dropped_obs_frames += 1
+
+                j_ms = float(rng.uniform(0.0, jitter_ms_max)) if jitter_ms_max > 0.0 else 0.0
+                eff_delay_s = (base_delay_ms + j_ms) / 1000.0
+                (av_obs, pg_obs, jp_obs, jv_obs), obs_age_ms = phys_sens_buf.sample(
+                    sim_t, eff_delay_s, channel_delays_s=ch_delays_s, repeat_prev=repeat_frame
+                )
+            else:
+                av_obs = ang_vel_true.copy()
+                pg_obs = proj_grav_true.copy()
+                jp_obs = jpos_true + enc_bias
+                jv_obs = jvel_true.copy()
+                obs_age_ms = 0.0
+            T_obs_age_ms.append(float(obs_age_ms))
+
             if spec.gyro_noise > 0:
                 av_obs += rng.uniform(-spec.gyro_noise, spec.gyro_noise, size=3).astype(np.float32)
             if spec.grav_noise > 0:
@@ -915,12 +1394,7 @@ def run_single_rollout(
                 imu_filt["pg"] += alpha * (pg_obs - imu_filt["pg"])
                 av_obs, pg_obs = imu_filt["av"].copy(), imu_filt["pg"].copy()
 
-            sens_buf.append((av_obs, pg_obs, jp_obs, jv_obs))
-            eff_delay = int(spec.obs_delay_ticks) + (int(rng.integers(0, spec.jitter_ticks + 1)) if spec.jitter_ticks > 0 else 0)
-            if len(sens_buf) > eff_delay:
-                av_use, pg_use, jp_use, jv_use = sens_buf[-1 - eff_delay]
-            else:
-                av_use, pg_use, jp_use, jv_use = sens_buf[0]
+            av_use, pg_use, jp_use, jv_use = av_obs, pg_obs, jp_obs, jv_obs
 
             cmd_eff = raw_cmd.copy()
             if used_diagnostic_tip_wrapper or tc.enabled:
@@ -1021,7 +1495,11 @@ def run_single_rollout(
                     targets = np.clip(tgt_raw, rt.target_lo, rt.target_hi).astype(np.float32)
 
             tau_req = np.where(pos_mask, rt.kp * (targets - jpos_true) - rt.kd * jvel_true, rt.kd * (targets - jvel_true))
-            tau_app, tau_lo, tau_hi = rt.actuator.clip(tau_req, jvel_true)
+            tau_app, tau_lo, tau_hi = torque_mod.clip(rt.actuator, tau_req, jvel_true, sim_t)
+
+            leg_q = np.asarray(jpos_true[list(LEG_COLS)], dtype=np.float64)
+            jlim_margin = float(np.min(np.minimum(leg_q - leg_jnt_lo, leg_jnt_hi - leg_q)))
+            T_jlim_margin.append(jlim_margin)
 
             cp = np.stack([data.geom_xpos[g] - np.array([0.0, 0.0, r]) for g, r in zip(wheel_gids, wheel_r)])[[0, 1, 3, 2]]
             wxy = np.stack([cp @ e1, cp @ e2], axis=-1)
@@ -1045,6 +1523,7 @@ def run_single_rollout(
 
             T_t.append(sim_t)
             T_cmd.append(raw_cmd.copy())
+            T_cmd_clip.append(cmd_dep_clip.copy())
             T_v.append(lin_vel_true.copy())
             T_w.append(ang_vel_true.copy())
             T_rpy.append((roll, pitch, yaw))
@@ -1074,21 +1553,29 @@ def run_single_rollout(
 
             # Multi-signal fall & recovery detector update (at policy tick dt)
             tilt_grav_deg = math.degrees(math.acos(max(-1.0, min(1.0, -float(proj_grav_true[2])))))
-            # When gravity itself is rotated (spec.slope), roll/pitch are ground-relative angles up to
-            # slope_deg even while balanced upright against gravity; evaluate tilt_grav_deg directly.
-            roll_fall_deg = 0.0 if spec.slope is not None else math.degrees(roll)
-            pitch_fall_deg = 0.0 if spec.slope is not None else math.degrees(pitch)
+            terrain_tilt_deg = math.degrees(math.acos(max(-1.0, min(1.0, float(rot[2, 2])))))
+            support_slope_deg = float(abs(spec.slope[0])) if spec.slope is not None else 0.0
+            roll_fall_deg = math.degrees(roll)
+            pitch_fall_deg = math.degrees(pitch)
             ang_rate_xy = float(math.hypot(float(ang_vel_true[0]), float(ang_vel_true[1])))
             n_grounded = int(np.sum(acc_fz >= 1.0))
-            # Critical chassis/ground contact: sustained >= 0.03s (6 physics steps) or active high force
-            trunk_crit_now = acc_chassis_steps >= 6 or any(
-                ep["cls"].is_chassis and ep["peak_fn"] >= chassis_crit_fn
-                for ep in contact_mon._active.values()
+            # Critical chassis/ground contact: sustained >= 0.03s with significant attitude tilt (prevents upright box bumps triggering false falls)
+            trunk_crit_now = (
+                acc_chassis_steps >= 6 and max(tilt_grav_deg, abs(roll_fall_deg), abs(pitch_fall_deg)) >= 35.0
+            ) or (
+                any(
+                    ep["cls"].is_chassis and not ep["cls"].is_obstacle and ep["peak_fn"] >= chassis_crit_fn
+                    for ep in contact_mon._active.values()
+                )
+                and max(tilt_grav_deg, abs(roll_fall_deg), abs(pitch_fall_deg)) >= 35.0
             )
             state_snap = {
                 "t": round(sim_t, 3),
                 "pos": [round(float(x), 3) for x in data.xpos[base]],
-                "rpy_deg": [round(math.degrees(roll), 2), round(math.degrees(pitch), 2), round(math.degrees(yaw), 2)],
+                "rpy_deg": [round(roll_fall_deg, 2), round(pitch_fall_deg, 2), round(math.degrees(yaw), 2)],
+                "terrain_tilt_deg": round(terrain_tilt_deg, 2),
+                "gravity_tilt_deg": round(tilt_grav_deg, 2),
+                "support_slope_deg": round(support_slope_deg, 2),
                 "lin_vel": [round(float(x), 3) for x in lin_vel_true],
                 "ang_vel": [round(float(x), 3) for x in ang_vel_true],
                 "cmd": [round(float(x), 3) for x in raw_cmd],
@@ -1105,6 +1592,8 @@ def run_single_rollout(
                 cg_margin_m=cg_m,
                 trunk_critical_contact=trunk_crit_now,
                 robot_state=state_snap,
+                terrain_tilt_deg=terrain_tilt_deg,
+                support_slope_deg=support_slope_deg,
             )
             acc_fz = np.zeros(4)
             acc_chassis_steps = 0
@@ -1114,8 +1603,16 @@ def run_single_rollout(
         # Physics-rate control & disturbances
         jpos_p = data.qpos[qpos_idx_arr]
         jvel_p = data.qvel[dof_idx_arr]
-        tau_d = np.where(pos_mask, rt.kp * (targets - jpos_p) - rt.kd * jvel_p, rt.kd * (targets - jvel_p))
-        tau_c, _, _ = rt.actuator.clip(tau_d, jvel_p)
+        tgt_phys = targets.copy()
+        if asym_delay_cols:
+            target_hist_phys.append(targets.copy())
+            for col_i, d_st in asym_delay_cols:
+                if len(target_hist_phys) > d_st:
+                    tgt_phys[col_i] = target_hist_phys[-1 - d_st][col_i]
+                else:
+                    tgt_phys[col_i] = target_hist_phys[0][col_i]
+        tau_d = np.where(pos_mask, rt.kp * (tgt_phys - jpos_p) - rt.kd * jvel_p, rt.kd * (tgt_phys - jvel_p))
+        tau_c, _, _ = torque_mod.clip(rt.actuator, tau_d, jvel_p, sim_t)
         if spec.torque_lag_tau > 0.0:
             a_t = sim_dt / (spec.torque_lag_tau + sim_dt)
             tau_prev = tau_prev + a_t * (tau_c - tau_prev)
@@ -1161,9 +1658,20 @@ def run_single_rollout(
         c_step = contact_mon.step(data, float(data.time), snap_s, tilt_step_deg)
         acc_chassis_steps += c_step["chassis_steps"]
 
+        if mj_v is not None:
+            if not mj_v.is_running():
+                break
+            if step % decim == 0:
+                mj_v.sync()
+                time.sleep(max(0.0, (sim_dt * decim) / max(0.05, float(viewer_speed))))
+    finally:
+        if mj_v is not None:
+            mj_v.close()
+
     # Convert logs
     t_arr = np.asarray(T_t, dtype=float)
     cmd_arr = np.asarray(T_cmd, dtype=float)
+    cmd_clip_arr = np.asarray(T_cmd_clip, dtype=float) if T_cmd_clip else cmd_arr
     v_arr = np.asarray(T_v, dtype=float)
     w_arr = np.asarray(T_w, dtype=float)
     rpy_arr = np.asarray(T_rpy, dtype=float)
@@ -1190,8 +1698,27 @@ def run_single_rollout(
     tr_vx = _compute_tracking_stats(t_arr, v_arr[:, 0], cmd_arr[:, 0], mask) if len(t_arr) else {}
     tr_vy = _compute_tracking_stats(t_arr, v_arr[:, 1], cmd_arr[:, 1], mask) if len(t_arr) else {}
     tr_wz = _compute_tracking_stats(t_arr, w_arr[:, 2], cmd_arr[:, 2], mask) if len(t_arr) else {}
+    tr_vx_clipped = _compute_tracking_stats(t_arr, v_arr[:, 0], cmd_clip_arr[:, 0], mask) if len(t_arr) else {}
+    tr_wz_clipped = _compute_tracking_stats(t_arr, w_arr[:, 2], cmd_clip_arr[:, 2], mask) if len(t_arr) else {}
 
     sat_mask = (np.abs(tau_req_arr - tau_app_arr) > 1e-3) if len(t_arr) else np.zeros((1, 16), dtype=bool)
+    leg_sat_any = sat_mask[:, list(LEG_COLS)].any(axis=1)
+    wheel_sat_any = sat_mask[:, list(WHEEL_COLS)].any(axis=1)
+    legs_sat_count = np.zeros(len(sat_mask), dtype=int)
+    for l_idx in range(4):
+        l_cols = [l_idx * 4, l_idx * 4 + 1, l_idx * 4 + 2]
+        legs_sat_count += sat_mask[:, l_cols].any(axis=1).astype(int)
+    max_streak, cur_streak = 0, 0
+    for s_flag in leg_sat_any:
+        if s_flag:
+            cur_streak += 1
+            if cur_streak > max_streak:
+                max_streak = cur_streak
+        else:
+            cur_streak = 0
+    leg_sat_dur_s = float(leg_sat_any.sum()) * dt
+    max_cont_sat_s = float(max_streak) * dt
+    multi_leg_sat_frac = float((legs_sat_count >= 2).mean()) if len(sat_mask) else 0.0
     mech_power = np.sum(np.abs(tau_app_arr * dq_arr), axis=1) if len(t_arr) else np.zeros(1)
     act_by_kind = {}
     for kname in KINDS:
@@ -1228,15 +1755,34 @@ def run_single_rollout(
     t_fall = fall_summary["t_fall"]
     fall_reason = fall_summary["fall_reason"]
 
-    contact_episodes = contact_mon.finalize(fell=fell, t_fall=t_fall)
-    n_minor = sum(1 for e in contact_episodes if e.severity == "MINOR")
-    n_major = sum(1 for e in contact_episodes if e.severity == "MAJOR")
-    n_crit = sum(1 for e in contact_episodes if e.severity == "CRITICAL")
-    n_self_ep = sum(1 for e in contact_episodes if e.category == "PROHIBITED_SELF")
+    all_episodes = contact_mon.finalize(fell=fell, t_fall=t_fall)
+    self_only_mode = str(cfg.val("collision_eval_mode")) == "self_only"
+    self_episodes = [e for e in all_episodes if e.category == "PROHIBITED_SELF"]
+    ext_episodes = [e for e in all_episodes if e.category != "PROHIBITED_SELF"]
+
+    n_self_min = sum(1 for e in self_episodes if e.severity == "MINOR")
+    n_self_maj = sum(1 for e in self_episodes if e.severity == "MAJOR")
+    n_self_crit = sum(1 for e in self_episodes if e.severity == "CRITICAL")
+    self_induced_fall = any(e.caused_fall for e in self_episodes)
+
+    n_ext_min = sum(1 for e in ext_episodes if e.severity == "MINOR")
+    n_ext_maj = sum(1 for e in ext_episodes if e.severity == "MAJOR")
+    n_ext_crit = sum(1 for e in ext_episodes if e.severity == "CRITICAL")
+
+    judged_episodes = self_episodes if self_only_mode else all_episodes
+    n_minor = sum(1 for e in judged_episodes if e.severity == "MINOR")
+    n_major = sum(1 for e in judged_episodes if e.severity == "MAJOR")
+    n_crit = sum(1 for e in judged_episodes if e.severity == "CRITICAL")
+    n_self_ep = len(self_episodes)
+
     max_col_sev = "INTENDED"
-    for e in contact_episodes:
+    for e in judged_episodes:
         if SEVERITY_RANK[e.severity] > SEVERITY_RANK[max_col_sev]:
             max_col_sev = e.severity
+    max_self_sev = "NONE"
+    for e in self_episodes:
+        if SEVERITY_RANK[e.severity] > SEVERITY_RANK[max_self_sev]:
+            max_self_sev = e.severity
 
     recovery_s = None
     if spec.forces and not fell and len(t_arr):
@@ -1250,6 +1796,7 @@ def run_single_rollout(
     lin_drift_info, lin_drift_warn, lin_drift_msg = _evaluate_linear_drift(
         spec, t_arr, cmd_arr, v_arr, w_arr, pxy_arr, rpy_arr[:, 2] if len(rpy_arr) else np.zeros(0), mask, cfg
     )
+    braking_info = _evaluate_braking_performance(spec, t_arr, cmd_arr, v_arr, fell, cfg)
 
     self_clear_min = float(np.min(clr_arr)) if len(clr_arr) else 0.0
     lr_wsep_min = float(np.min(lr_wsep_arr)) if len(lr_wsep_arr) else 0.0
@@ -1265,7 +1812,7 @@ def run_single_rollout(
     # Judge Class 1 Hard Safety & Class 2 Warnings
     reasons: list[str] = []
     warnings_list: list[str] = []
-    major_is_fail = bool(cfg.val("major_collision_is_hard_fail"))
+    major_is_fail = bool(cfg.val("self_collision_major_is_hard_fail")) if self_only_mode else bool(cfg.val("major_collision_is_hard_fail"))
 
     if spec.expect_fall:
         passed = fell
@@ -1280,14 +1827,17 @@ def run_single_rollout(
             reasons.append(f"FALL_CONFIRMED({fall_reason}@{t_fall:.2f}s)")
         elif fall_summary["unrecoverable"]:
             reasons.append("UNRECOVERABLE_INSTABILITY")
+        if self_induced_fall and not fell:
+            reasons.append("SELF_COLLISION_INDUCED_FALL")
         if nan_inf_faults > 0:
             reasons.append(f"nan_inf({nan_inf_faults})")
+        col_prefix = "SELF_COLLISION" if self_only_mode else "COLLISION"
         if n_crit > 0:
-            crit_eps = [e for e in contact_episodes if e.severity == "CRITICAL"]
-            reasons.append(f"CRITICAL_COLLISION(x{n_crit}: {crit_eps[0].geom_a}<->{crit_eps[0].geom_b} fn={crit_eps[0].peak_normal_force_N:.0f}N)")
+            crit_eps = [e for e in judged_episodes if e.severity == "CRITICAL"]
+            reasons.append(f"CRITICAL_{col_prefix}(x{n_crit}: {crit_eps[0].geom_a}<->{crit_eps[0].geom_b} fn={crit_eps[0].peak_normal_force_N:.0f}N)")
         if n_major > 0:
-            maj_eps = [e for e in contact_episodes if e.severity == "MAJOR"]
-            msg_m = f"MAJOR_COLLISION(x{n_major}: {maj_eps[0].geom_a}<->{maj_eps[0].geom_b} fn={maj_eps[0].peak_normal_force_N:.0f}N)"
+            maj_eps = [e for e in judged_episodes if e.severity == "MAJOR"]
+            msg_m = f"MAJOR_{col_prefix}(x{n_major}: {maj_eps[0].geom_a}<->{maj_eps[0].geom_b} fn={maj_eps[0].peak_normal_force_N:.0f}N)"
             if major_is_fail:
                 reasons.append(msg_m)
             else:
@@ -1295,7 +1845,7 @@ def run_single_rollout(
 
         # Class 2 warnings (never cause SAFETY_FAIL by themselves)
         if n_minor > 0:
-            warnings_list.append(f"minor_contact(x{n_minor})")
+            warnings_list.append(f"minor_{col_prefix.lower()}(x{n_minor})")
         if fall_summary["had_near_fall"] and not fell and not fall_summary["unrecoverable"]:
             warnings_list.append(f"NEAR_FALL_RECOVERED(tilt={fall_summary['peak_tilt_deg']:.1f}deg)")
         elif fall_summary["had_transient_instability"] and not fell and not fall_summary["unrecoverable"]:
@@ -1306,6 +1856,13 @@ def run_single_rollout(
             warnings_list.append(f"low_lr_wheel_sep({lr_wsep_min:.3f}m)")
         if lin_drift_warn and lin_drift_msg:
             warnings_list.append(lin_drift_msg)
+        if braking_info.get("applicable"):
+            b_st = braking_info.get("status")
+            b_msg = braking_info.get("reason", "")
+            if b_st == "FAIL" and b_msg:
+                reasons.append(b_msg)
+            elif b_st == "WARN" and b_msg:
+                warnings_list.append(b_msg)
 
         if spec.advisory_only:
             passed = True
@@ -1324,24 +1881,108 @@ def run_single_rollout(
             status = "PASS"
             fail_msg = ""
 
+    # Independent per-domain verdicts (Self-Collision != Fall/Stability != Braking)
+    if spec.expect_fall:
+        fall_verdict = "PASS" if fell else "FAIL"
+    else:
+        if fell or fall_summary["unrecoverable"] or self_induced_fall:
+            fall_verdict = "FAIL"
+        elif fall_summary["had_near_fall"] or fall_summary["had_transient_instability"]:
+            fall_verdict = "WARN"
+        else:
+            fall_verdict = "PASS"
+
+    if n_self_crit > 0 or self_induced_fall or (bool(cfg.val("self_collision_major_is_hard_fail")) and n_self_maj > 0):
+        self_col_verdict = "FAIL"
+    elif n_self_min > 0 or n_self_maj > 0:
+        self_col_verdict = "WARN"
+    else:
+        self_col_verdict = "PASS"
+
+    braking_verdict = str(braking_info.get("status", "N/A")) if braking_info.get("applicable") else "N/A"
+    obs_age_arr = np.asarray(T_obs_age_ms, dtype=float) if T_obs_age_ms else np.zeros(1)
+    jlim_arr = np.asarray(T_jlim_margin, dtype=float) if T_jlim_margin else np.zeros(1)
+    jlim_violations = int(np.sum(jlim_arr < -1e-4)) if len(T_jlim_margin) else 0
+
+    if fell:
+        failure_cls = "HARD_SAFETY_FAIL"
+    elif self_induced_fall or n_self_crit > 0 or (bool(cfg.val("self_collision_major_is_hard_fail")) and n_self_maj > 0):
+        failure_cls = "PROHIBITED_SELF_COLLISION"
+    elif fall_summary["unrecoverable"]:
+        failure_cls = "UNRECOVERABLE_INSTABILITY"
+    elif braking_verdict == "FAIL":
+        failure_cls = "BRAKING_FAILURE"
+    elif fall_summary["had_near_fall"] or fall_summary["had_transient_instability"]:
+        failure_cls = "RECOVERABLE_DISTURBANCE"
+    elif float(sat_mask[:, list(LEG_COLS)].mean()) >= 0.25:
+        failure_cls = "ACTUATOR_SATURATION_RISK"
+    elif warnings_list:
+        failure_cls = "DIAGNOSTIC_WARNING"
+    else:
+        failure_cls = "NOMINAL"
+
+    failure_timeline: list[dict[str, Any]] = []
+    for fev in fall_summary.get("events", []):
+        failure_timeline.append({"t_s": fev.get("t_onset"), "kind": "fall_detector", "label": fev.get("classification"), "detail": fev.get("trigger_signals")})
+    for cev in self_episodes:
+        failure_timeline.append({"t_s": cev.t_start, "kind": "self_collision", "label": cev.severity, "detail": f"{cev.geom_a}<->{cev.geom_b} {cev.peak_normal_force_N}N"})
+    if braking_verdict in ("FAIL", "WARN"):
+        failure_timeline.append({"t_s": braking_info.get("t_brake_cmd_s"), "kind": "braking", "label": braking_verdict, "detail": braking_info.get("reason")})
+    failure_timeline.sort(key=lambda item: float(item.get("t_s") or 0.0))
+
     return {
         "seed": seed,
         "passed": passed,
         "status": status,
+        "failure_classification": failure_cls,
+        "failure_timeline": failure_timeline,
         "failure_reason": fail_msg,
+        "collision_eval_mode": "self_only" if self_only_mode else "all",
+        "verdicts": {
+            "self_collision": self_col_verdict,
+            "fall_stability": fall_verdict,
+            "braking_performance": braking_verdict,
+            "overall_rollout": status,
+        },
         "linear_drift": lin_drift_info,
+        "braking_performance": braking_info,
+        "sensor_delay": {
+            "target_delay_ms": round(base_delay_ms, 2),
+            "target_jitter_ms": round(jitter_ms_max, 2),
+            "obs_drop_prob": float(spec.obs_drop_prob),
+            "obs_drop_at": list(spec.obs_drop_at) if spec.obs_drop_at else None,
+            "channel_delays_ms": dict(spec.obs_channel_delay_ms) if spec.obs_channel_delay_ms else None,
+            "actual_mean_ms": round(float(obs_age_arr.mean()), 2),
+            "actual_p95_ms": round(float(np.percentile(obs_age_arr, 95)), 2),
+            "actual_max_ms": round(float(obs_age_arr.max()), 2),
+            "dropped_frames": dropped_obs_frames,
+        },
         "fall_analysis": fall_summary,
         "collisions": {
-            "total_episodes": len(contact_episodes),
+            "total_episodes": len(judged_episodes),
             "max_severity": max_col_sev,
             "critical_count": n_crit,
             "major_count": n_major,
             "minor_count": n_minor,
             "prohibited_self_count": n_self_ep,
+            "self_critical_count": n_self_crit,
+            "self_major_count": n_self_maj,
+            "self_minor_count": n_self_min,
+            "self_max_severity": max_self_sev,
+            "self_collision_induced_fall": self_induced_fall,
             "intended_wheel_steps": contact_mon.intended_wheel_ticks,
-            "events": [e.to_dict() for e in contact_episodes],
+            "events": [e.to_dict() for e in judged_episodes],
+        },
+        "external_collisions_diagnostic": {
+            "excluded_from_safety_verdict": self_only_mode,
+            "total_episodes": len(ext_episodes),
+            "critical_count": n_ext_crit,
+            "major_count": n_ext_maj,
+            "minor_count": n_ext_min,
+            "events": [e.to_dict() for e in ext_episodes],
         },
         "outcome": {
+            "expect_fall": bool(spec.expect_fall),
             "fell": fell,
             "fall_classification": fall_summary["final_classification"],
             "t_fall": t_fall,
@@ -1356,13 +1997,21 @@ def run_single_rollout(
             "trips_per_min": round(trips_pm, 3),
             "recovery_s": recovery_s,
         },
-        "tracking": {"vx": tr_vx, "vy": tr_vy, "yaw": tr_wz},
+        "tracking": {
+            "vx": tr_vx,
+            "vy": tr_vy,
+            "yaw": tr_wz,
+            "vx_clipped": tr_vx_clipped,
+            "yaw_clipped": tr_wz_clipped,
+            "lat_acc_clipped_frac": round(float(np.mean(T_box_lat_clipped)), 4) if T_box_lat_clipped else 0.0,
+        },
         "stability": {
             "roll_peak_deg": round(roll_peak_deg, 2) if len(rpy_arr) else None,
             "roll_rms_deg": round(roll_rms_deg, 2) if len(rpy_arr) else None,
             "pitch_peak_deg": round(pitch_peak_deg, 2) if len(rpy_arr) else None,
             "pitch_rms_deg": round(pitch_rms_deg, 2) if len(rpy_arr) else None,
             "ang_rate_peak_rad_s": round(float(np.max(np.abs(w_arr[:, :2]))), 3) if len(w_arr) else None,
+            "ang_rate_rms_rad_s": round(float(np.sqrt(np.mean(w_arr[mask, :2] ** 2))), 3) if (len(w_arr) and mask.any()) else None,
             "height_mean_m": round(pz_mean, 4) if len(pz_arr) else None,
             "height_min_m": round(float(np.min(pz_arr)), 4) if len(pz_arr) else None,
             "height_std_m": round(pz_std, 4) if len(pz_arr) else None,
@@ -1370,6 +2019,9 @@ def run_single_rollout(
             "self_clearance_min_m": round(self_clear_min, 4) if len(clr_arr) else None,
             "lr_wheel_sep_min_m": round(lr_wsep_min, 4) if len(lr_wsep_arr) else None,
             "wheel_unloading_frac": round(float(np.mean(fz_arr < 1.0)), 4) if len(fz_arr) else None,
+            "joint_limit_min_margin_rad": round(float(jlim_arr.min()), 4) if len(T_jlim_margin) else None,
+            "joint_limit_violations": jlim_violations,
+            "joint_vel_peak_rad_s": round(float(np.max(np.abs(dq_arr))), 3) if len(dq_arr) else None,
         },
         "traction": {
             "wheel_slip_mean_mps": round(float(np.mean(slip_arr)), 3) if len(slip_arr) else None,
@@ -1381,18 +2033,33 @@ def run_single_rollout(
         "actuator": {
             "law": spec.actuator_model,
             "effort_scale": spec.effort_scale,
+            "torque_profile": spec.torque_profile,
+            "torque_joint_mask": spec.torque_joint_mask,
+            "provisional_braking_scale": spec.provisional_braking_scale,
+            "torque_joint_delay_steps": spec.torque_joint_delay_steps,
             "thermal_validation": continuous_torque_nm is not None,
             "continuous_rating_note": (
                 f"official continuous limit {continuous_torque_nm} Nm supplied"
                 if continuous_torque_nm is not None
-                else "TORQUE-DUTY PROXY ONLY (no continuous thermal rating supplied; not thermal validation)"
+                else (
+                    "PROVISIONAL_BRAKING_ASSUMPTION (no measured braking curve; sensitivity only)"
+                    if (spec.provisional_braking_scale is not None or spec.actuator_model == "xterra2026_dcbrake")
+                    else "TORQUE-DUTY PROXY ONLY (no continuous thermal rating supplied; not thermal validation)"
+                )
             ),
             "power_mean_W": round(float(np.mean(mech_power)), 1),
             "power_peak_W": round(float(np.max(mech_power)), 1),
             "req_torque_peak_nm": round(float(np.max(np.abs(tau_req_arr))), 2) if len(tau_req_arr) else None,
             "app_torque_peak_nm": round(float(np.max(np.abs(tau_app_arr))), 2) if len(tau_app_arr) else None,
+            "avail_torque_mean_hi_nm": round(float(np.mean(tau_hi_arr[:, list(LEG_COLS)])), 2) if len(tau_hi_arr) else None,
             "avail_torque_min_hi_nm": round(float(np.min(tau_hi_arr)), 2) if len(tau_hi_arr) else None,
             "saturation_frac_all": round(float(sat_mask.mean()), 4),
+            "saturation_frac_legs": round(float(sat_mask[:, list(LEG_COLS)].mean()), 4),
+            "saturation_frac_wheels": round(float(sat_mask[:, list(WHEEL_COLS)].mean()), 4),
+            "leg_saturation_total_s": round(leg_sat_dur_s, 3),
+            "leg_saturation_max_streak_s": round(max_cont_sat_s, 3),
+            "multi_leg_simul_sat_frac": round(multi_leg_sat_frac, 4),
+            "wheel_saturation_any_frac": round(float(wheel_sat_any.mean()), 4) if len(wheel_sat_any) else 0.0,
             "by_kind": act_by_kind,
         },
         "policy": {

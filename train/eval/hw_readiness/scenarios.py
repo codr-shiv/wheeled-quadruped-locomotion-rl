@@ -52,6 +52,12 @@ EXPECTED_CATEGORY_COUNTS: dict[str, int] = {
     "Body collision": 9,
     "Push-induced falls": 10,
     "High-speed safety": 10,
+    "Repeated obstacle stress": 19,
+    "Ramp all-directional stress": 22,
+    "Sensor latency stress": 16,
+    "Actuator torque stress": 20,
+    "Combined stress gauntlet": 18,
+    "Adversarial edge stress": 20,
 }
 
 
@@ -1032,7 +1038,421 @@ def build_all_scenarios(
             duration=10.0, window=(2.0, 10.0), cmd_kind="ramp", cmd_params={"vx": 4.5},
             terrain="wall_corridor:0.75:14.0:3.5", payload=P10_CTR)
 
-    # Strict self-check: exact 315 scenarios & exact per-category counts
+    # =========================================================================
+    # 28. Repeated obstacle stress (19) — Phase C/G, P0/P1
+    # =========================================================================
+    cat = "Repeated obstacle stress"
+    add_sim("RPO_01", "single 10cm oblique approach obstacle (20 deg)", cat, "C", "P1",
+            duration=8.0, window=(2.0, 8.0), cmd_kind="ramp", cmd_params={"vx": 2.5},
+            terrain="obs_seq:1.0:1:0.10:0.18:2.5:3.5:20", payload=P10_CORNER)
+    add_sim("RPO_02", "two consecutive 10cm obstacles (0.10m interval)", cat, "C", "P0",
+            duration=9.0, window=(2.0, 9.0), cmd_kind="ramp", cmd_params={"vx": 2.5},
+            terrain="obs_seq:0.10:2:0.10", payload=P10_CTR)
+    add_sim("RPO_03", "three consecutive 10cm obstacles (0.20m interval)", cat, "C", "P0",
+            duration=9.0, window=(2.0, 9.0), cmd_kind="ramp", cmd_params={"vx": 2.5},
+            terrain="obs_seq:0.20:3:0.10", payload=P10_CORNER)
+    add_sim("RPO_04", "five consecutive 10cm obstacles (0.30m interval)", cat, "C", "P0",
+            duration=10.0, window=(2.0, 10.0), cmd_kind="ramp", cmd_params={"vx": 3.0},
+            terrain="obs_seq:0.30:5:0.10", payload=P10_CORNER)
+    add_sim("RPO_05", "eight consecutive 10cm obstacles (0.50m interval)", cat, "G", "P1",
+            duration=11.0, window=(2.0, 11.0), cmd_kind="ramp", cmd_params={"vx": 3.5},
+            terrain="obs_seq:0.50:8:0.10", payload=P10_CTR)
+    add_sim("RPO_06", "six consecutive 10cm obstacles (0.75m interval, fast)", cat, "G", "P1",
+            duration=11.0, window=(2.0, 11.0), cmd_kind="ramp", cmd_params={"vx": 4.0},
+            terrain="obs_seq:0.75:6:0.10", payload=P10_CTR)
+    add_sim("RPO_07", "long 10-obstacle 10cm sequence (1.00m interval)", cat, "G", "P1",
+            duration=12.0, window=(2.0, 12.0), cmd_kind="ramp", cmd_params={"vx": 3.0},
+            terrain="obs_seq:1.00:10:0.10", payload=P12_CTR)
+    add_sim("RPO_08", "irregular alternating intervals (0.10..1.00m)", cat, "G", "P0",
+            duration=11.0, window=(2.0, 11.0), cmd_kind="ramp", cmd_params={"vx": 3.0},
+            terrain="obs_alt:0.10,0.50,0.20,0.75,0.30,1.00:0.10", payload=P12_CORNER, seeds=[0, 1])
+    add_sim("RPO_09", "repeated 10cm obstacles immediately before 20deg ramp", cat, "G", "P1",
+            duration=12.0, window=(2.0, 12.0), cmd_kind="ramp", cmd_params={"vx": 2.8},
+            terrain="obs_then_ramp:20:4:0.40:0.10", payload=P10_CORNER)
+    add_sim("RPO_10", "10cm repeated obstacles immediately after 25deg ramp", cat, "G", "P0",
+            duration=12.0, window=(2.0, 12.0), cmd_kind="ramp", cmd_params={"vx": 2.8},
+            terrain="ramp_then_obs:25:0.10:0.30:4", payload=P10_CORNER)
+    add_sim("RPO_11", "forward + yaw across 10cm sequence", cat, "G", "P1",
+            duration=10.0, window=(2.0, 10.0), cmd_kind="ramp", cmd_params={"vx": 2.5, "wz": 0.6},
+            terrain="obs_seq:0.50:5:0.10", payload=P10_CORNER)
+    add_sim("RPO_12", "pure yaw over closely spaced 10cm obstacles", cat, "G", "P1",
+            duration=9.0, window=(2.0, 9.0), cmd_kind="ramp", cmd_params={"wz": 1.2},
+            terrain="obs_seq:0.30:3:0.10:0.16:2.5:0.5", payload=P10_CTR)
+    add_sim("RPO_13", "sideways motion across parallel 10cm obstacles", cat, "G", "P0",
+            duration=11.0, window=(2.0, 11.0), cmd_kind="ramp", cmd_params={"vy": 0.8},
+            terrain="obs_seq_y:0.30:4:0.10:0.16:3.5:1.5", payload=P10_CORNER)
+    add_sim("RPO_14", "sideways + yaw across 10cm obstacles", cat, "G", "P1",
+            duration=11.0, window=(2.0, 11.0), cmd_kind="ramp", cmd_params={"vy": 0.7, "wz": 0.6},
+            terrain="obs_seq_y:0.50:4:0.10:0.16:3.5:1.5", payload=P10_CORNER)
+    add_sim("RPO_15", "backward motion across repeated 10cm obstacles", cat, "G", "P0",
+            duration=11.0, window=(2.0, 11.0), cmd_kind="ramp", cmd_params={"vx": -1.2},
+            terrain="obs_seq:0.40:5:0.10:0.18:2.5:-5.8", payload=P10_CTR)
+    add_sim("RPO_16", "backward + yaw across repeated 10cm obstacles", cat, "G", "P1",
+            duration=11.0, window=(2.0, 11.0), cmd_kind="ramp", cmd_params={"vx": -1.0, "wz": 0.7},
+            terrain="obs_seq:0.50:4:0.10:0.18:2.5:-5.2", payload=P10_CORNER)
+    add_sim("RPO_17", "simultaneous fwd + lateral + yaw over 0.30m 10cm obstacles", cat, "G", "P0",
+            duration=11.0, window=(2.0, 11.0), cmd_kind="ramp", cmd_params={"vx": 2.5, "vy": 0.6, "wz": 0.6},
+            terrain="obs_seq:0.30:6:0.10:0.18:3.5:2.2", payload=P12_CORNER, seeds=[0, 1, 2])
+    add_sim("RPO_18", "sudden yaw reversal during 10cm obstacle traversal", cat, "G", "P1",
+            duration=11.0, window=(2.0, 11.0), cmd_kind="steps",
+            cmd_params={"segs": [(0.5, (2.5, 0.0, 0.9)), (3.2, (2.5, 0.0, -0.9))]},
+            terrain="obs_seq:0.50:6:0.10:0.18:3.0:2.5", payload=P10_CORNER)
+    add_sim("RPO_19", "sudden lateral reversal between 10cm obstacles", cat, "G", "P1",
+            duration=11.0, window=(2.0, 11.0), cmd_kind="steps",
+            cmd_params={"segs": [(0.5, (2.0, 0.7, 0.0)), (3.2, (2.0, -0.7, 0.0))]},
+            terrain="obs_seq:0.50:6:0.10:0.18:3.0:2.5", payload=P10_CORNER)
+
+    # =========================================================================
+    # 29. Ramp all-directional stress (22) — Phase D/G, P0/P1
+    # =========================================================================
+    cat = "Ramp all-directional stress"
+    add_sim("RMP_01", "0-deg flat multi-axis baseline sequence", cat, "D", "P1",
+            duration=12.0, window=(1.5, 12.0), cmd_kind="steps",
+            cmd_params={"segs": [(0.5, (2.5, 0, 0)), (3.5, (-1.2, 0, 0)), (6.0, (0, 0.7, 0.7)), (9.0, (2.0, 0.5, -0.5))]},
+            slope=(0.0, 0.0), payload=P12_CORNER)
+    add_paired("RMP_02", "5-deg uphill vs downhill forward/backward", cat, "D", "P1",
+               {"duration": 9.0, "window": (2.5, 9.0), "cmd_kind": "steps", "cmd_params": {"segs": [(0.5, (2.5, 0, 0)), (5.0, (-1.2, 0, 0))]}, "slope": (5.0, 0.0), "payload": P10_CTR},
+               {"duration": 9.0, "window": (2.5, 9.0), "cmd_kind": "steps", "cmd_params": {"segs": [(0.5, (2.5, 0, 0)), (5.0, (-1.2, 0, 0))]}, "slope": (5.0, 180.0), "payload": P10_CTR})
+    add_paired("RMP_03", "10-deg uphill vs downhill reverse (-1.5 m/s)", cat, "D", "P1",
+               {"duration": 9.0, "window": (3.0, 9.0), "cmd_kind": "ramp", "cmd_params": {"vx": -1.5}, "slope": (10.0, 0.0), "payload": P10_CORNER},
+               {"duration": 9.0, "window": (3.0, 9.0), "cmd_kind": "ramp", "cmd_params": {"vx": -1.5}, "slope": (10.0, 180.0), "payload": P10_CORNER})
+    add_paired("RMP_04", "15-deg uphill vs downhill stationary hold (12kg corner CG)", cat, "D", "P1",
+               {"duration": 8.0, "window": (2.0, 8.0), "cmd_kind": "const", "cmd_params": {"vx": 0.0}, "slope": (15.0, 0.0), "payload": P12_CORNER},
+               {"duration": 8.0, "window": (2.0, 8.0), "cmd_kind": "const", "cmd_params": {"vx": 0.0}, "slope": (15.0, 180.0), "payload": P12_CORNER})
+    add_sim("RMP_05", "20-deg uphill slow-max-reverse sweep", cat, "D", "P1",
+            duration=12.0, window=(2.0, 12.0), cmd_kind="steps",
+            cmd_params={"segs": [(0.5, (1.0, 0, 0)), (3.5, (vx_max, 0, 0)), (7.5, (-1.5, 0, 0))]},
+            slope=(20.0, 0.0), payload=P10_CORNER)
+    add_sim("RMP_06", "20-deg downhill reverse (-1.5 m/s)", cat, "D", "P0",
+            duration=9.0, window=(3.0, 9.0), cmd_kind="ramp", cmd_params={"vx": -1.5},
+            slope=(20.0, 180.0), payload=P10_CORNER)
+    add_sim("RMP_07", "25-deg uphill maximum permitted forward command", cat, "G", "P0",
+            duration=10.0, window=(3.0, 10.0), cmd_kind="ramp", cmd_params={"vx": vx_max, "t_ramp": 2.0},
+            slope=(25.0, 0.0), payload=P12_CORNER, seeds=[0, 1])
+    add_sim("RMP_08", "25-deg uphill backward (-1.5 m/s)", cat, "G", "P0",
+            duration=9.0, window=(3.0, 9.0), cmd_kind="ramp", cmd_params={"vx": -1.5},
+            slope=(25.0, 0.0), payload=P10_CORNER)
+    add_sim("RMP_09", "25-deg downhill backward (-1.5 m/s)", cat, "G", "P0",
+            duration=9.0, window=(3.0, 9.0), cmd_kind="ramp", cmd_params={"vx": -1.5},
+            slope=(25.0, 180.0), payload=P10_CORNER, seeds=[0, 1])
+    add_paired("RMP_10", "20-deg cross-slope pure lateral both directions", cat, "D", "P1",
+               {"duration": 9.0, "window": (3.0, 9.0), "cmd_kind": "ramp", "cmd_params": {"vy": 0.8}, "slope": (20.0, 90.0), "payload": P10_CORNER},
+               {"duration": 9.0, "window": (3.0, 9.0), "cmd_kind": "ramp", "cmd_params": {"vy": -0.8}, "slope": (20.0, 90.0), "payload": P10_CORNER})
+    add_sim("RMP_11", "25-deg cross-slope lateral traverse (vy=0.8 m/s)", cat, "G", "P0",
+            duration=9.0, window=(3.0, 9.0), cmd_kind="ramp", cmd_params={"vy": 0.8},
+            slope=(25.0, 90.0), payload=P12_CORNER, seeds=[0, 1])
+    add_paired("RMP_12", "25-deg slope positive vs negative yaw (wz=+-1.2)", cat, "G", "P1",
+               {"duration": 9.0, "window": (3.0, 9.0), "cmd_kind": "ramp", "cmd_params": {"wz": 1.2}, "slope": (25.0, 0.0), "payload": P10_CTR},
+               {"duration": 9.0, "window": (3.0, 9.0), "cmd_kind": "ramp", "cmd_params": {"wz": -1.2}, "slope": (25.0, 180.0), "payload": P10_CTR})
+    add_paired("RMP_13", "20-deg uphill vs downhill forward + lateral", cat, "D", "P1",
+               {"duration": 9.0, "window": (3.0, 9.0), "cmd_kind": "ramp", "cmd_params": {"vx": 2.5, "vy": 0.7}, "slope": (20.0, 0.0), "payload": P10_CORNER},
+               {"duration": 9.0, "window": (3.0, 9.0), "cmd_kind": "ramp", "cmd_params": {"vx": 2.5, "vy": 0.7}, "slope": (20.0, 180.0), "payload": P10_CORNER})
+    add_sim("RMP_14", "25-deg uphill forward + yaw (deploy lat_acc clip boundary)", cat, "G", "P1",
+            duration=9.0, window=(3.0, 9.0), cmd_kind="ramp", cmd_params={"vx": 3.0, "wz": 1.0},
+            slope=(25.0, 0.0), payload=P10_CORNER)
+    add_sim("RMP_15", "20-deg ramp lateral + yaw", cat, "G", "P1",
+            duration=9.0, window=(3.0, 9.0), cmd_kind="ramp", cmd_params={"vy": 0.7, "wz": 0.8},
+            slope=(20.0, 90.0), payload=P10_CORNER)
+    add_sim("RMP_16", "25-deg slope simultaneous forward + lateral + yaw", cat, "G", "P0",
+            duration=10.0, window=(3.0, 10.0), cmd_kind="ramp", cmd_params={"vx": 2.5, "vy": 0.6, "wz": 0.7},
+            slope=(25.0, 0.0), payload=P12_CORNER, seeds=[0, 1])
+    add_sim("RMP_17", "25-deg uphill sudden stop & reversal", cat, "G", "P1",
+            duration=11.0, window=(2.5, 11.0), cmd_kind="steps",
+            cmd_params={"segs": [(0.5, (4.5, 0, 0)), (4.5, (0.0, 0, 0)), (7.5, (-1.5, 0, 0))]},
+            slope=(25.0, 0.0), payload=P10_CORNER)
+    add_sim("RMP_18", "3D ramp flat->25deg up->plateau->25deg down->flat", cat, "D", "P0",
+            duration=14.0, window=(2.0, 14.0), cmd_kind="ramp", cmd_params={"vx": 3.0},
+            terrain="ramp:25:6:4:4", payload=P12_CORNER)
+    add_sim("RMP_19", "3D 25deg ramp followed by immediate 10cm obstacles", cat, "G", "P0",
+            duration=13.0, window=(2.0, 13.0), cmd_kind="ramp", cmd_params={"vx": 2.8},
+            terrain="ramp_then_obs:25:0.10:0.50:4", payload=P12_CTR)
+    add_sim("RMP_20", "10cm obstacles followed immediately by 25deg ramp", cat, "G", "P1",
+            duration=13.0, window=(2.0, 13.0), cmd_kind="ramp", cmd_params={"vx": 2.8},
+            terrain="obs_then_ramp:25:4:0.40:0.10", payload=P10_CORNER)
+    add_sim("RMP_21", "multi-inclination ramp transition (10deg -> 25deg)", cat, "D", "P1",
+            duration=14.0, window=(2.0, 14.0), cmd_kind="ramp", cmd_params={"vx": 2.5},
+            terrain="ramp_two:10:25:5:3:4", payload=P10_CTR)
+    add_sim("RMP_22", "lateral movement during 3D 20deg ramp entry & plateau", cat, "G", "P1",
+            duration=12.0, window=(2.0, 12.0), cmd_kind="steps",
+            cmd_params={"segs": [(0.5, (2.2, 0.4, 0)), (4.5, (2.0, -0.5, 0)), (8.5, (2.0, 0.5, 0))]},
+            terrain="ramp:20:6:5:3", payload=P10_CORNER)
+
+    # =========================================================================
+    # 30. Sensor latency stress (16) — Phase F/G, P0/P1
+    # =========================================================================
+    cat = "Sensor latency stress"
+    add_sim("LAT_01", "0 ms delay baseline", cat, "F", "P1",
+            duration=9.0, window=(2.5, 9.0), cmd_kind="ramp", cmd_params={"vx": 3.5},
+            obs_delay_ms=0.0, payload=P10_CTR)
+    add_sim("LAT_02", "10 ms sub-tick observation delay", cat, "F", "P1",
+            duration=9.0, window=(2.5, 9.0), cmd_kind="ramp", cmd_params={"vx": 3.5},
+            obs_delay_ms=10.0, payload=P10_CTR)
+    add_sim("LAT_03", "20 ms (1-tick) observation delay", cat, "F", "P0",
+            duration=9.0, window=(2.5, 9.0), cmd_kind="ramp", cmd_params={"vx": 3.5},
+            obs_delay_ms=20.0, payload=P10_CORNER)
+    add_sim("LAT_04", "30 ms observation delay", cat, "F", "P1",
+            duration=9.0, window=(2.5, 9.0), cmd_kind="ramp", cmd_params={"vx": 3.5},
+            obs_delay_ms=30.0, payload=P10_CORNER)
+    add_sim("LAT_05", "40 ms stress observation delay (2 ticks)", cat, "G", "P1",
+            duration=9.0, window=(2.5, 9.0), cmd_kind="ramp", cmd_params={"vx": 3.5},
+            obs_delay_ms=40.0, payload=P10_CORNER, seeds=[0, 1])
+    add_sim("LAT_06", "variable bounded observation jitter (10..30 ms)", cat, "F", "P0",
+            duration=9.0, window=(2.5, 9.0), cmd_kind="ramp", cmd_params={"vx": 3.5},
+            obs_delay_ms=10.0, obs_jitter_ms=20.0, payload=P10_CORNER, seeds=[0, 1])
+    add_sim("LAT_07", "20 ms delay + isolated dropped & repeated frames", cat, "F", "P0",
+            duration=9.0, window=(2.5, 9.0), cmd_kind="ramp", cmd_params={"vx": 3.5},
+            obs_delay_ms=20.0, obs_drop_at=(4.0, 2), obs_drop_prob=0.05, payload=P10_CORNER, seeds=[0, 1])
+    add_sim("LAT_08", "20 ms delay + high-speed flat", cat, "G", "P0",
+            duration=10.0, window=(3.0, 10.0), cmd_kind="ramp", cmd_params={"vx": vx_max, "t_ramp": 2.0},
+            obs_delay_ms=20.0, payload=P10_CORNER)
+    add_sim("LAT_09", "20 ms delay + backward motion (-1.5 m/s)", cat, "G", "P1",
+            duration=9.0, window=(2.5, 9.0), cmd_kind="ramp", cmd_params={"vx": -1.5},
+            obs_delay_ms=20.0, payload=P10_CTR)
+    add_sim("LAT_10", "20 ms delay + pure lateral motion", cat, "G", "P1",
+            duration=9.0, window=(2.5, 9.0), cmd_kind="ramp", cmd_params={"vy": 0.9},
+            obs_delay_ms=20.0, payload=P10_CTR)
+    add_sim("LAT_11", "20 ms delay + aggressive yaw", cat, "G", "P1",
+            duration=9.0, window=(2.5, 9.0), cmd_kind="ramp", cmd_params={"vx": 2.5, "wz": 1.4},
+            obs_delay_ms=20.0, payload=P10_CORNER)
+    add_sim("LAT_12", "20 ms delay + 25deg uphill ramp climb", cat, "G", "P0",
+            duration=10.0, window=(3.0, 10.0), cmd_kind="ramp", cmd_params={"vx": 2.5},
+            obs_delay_ms=20.0, slope=(25.0, 0.0), payload=P12_CORNER)
+    add_sim("LAT_13", "20 ms delay + 25deg downhill ramp + emergency braking", cat, "G", "P0",
+            duration=10.0, window=(4.5, 10.0), cmd_kind="steps",
+            cmd_params={"segs": [(0.5, (4.0, 0, 0)), (5.0, (0.0, 0, 0))]},
+            obs_delay_ms=20.0, slope=(25.0, 180.0), payload=P12_CORNER, seeds=[0, 1, 2])
+    add_sim("LAT_14", "20 ms delay + repeated 10cm obstacles", cat, "G", "P0",
+            duration=10.0, window=(2.0, 10.0), cmd_kind="ramp", cmd_params={"vx": 2.8},
+            obs_delay_ms=20.0, terrain="obs_seq:0.40:6:0.10", payload=P10_CORNER)
+    add_sim("LAT_15", "20 ms delay + sudden fwd-to-bwd direction reversal", cat, "G", "P1",
+            duration=10.0, window=(2.0, 10.0), cmd_kind="steps",
+            cmd_params={"segs": [(0.5, (3.5, 0, 0)), (5.0, (-1.5, 0, 0))]},
+            obs_delay_ms=20.0, payload=P10_CORNER)
+    add_sim("LAT_16", "20 ms delay + lateral 250N push disturbance recovery", cat, "G", "P0",
+            duration=10.0, window=(2.0, 10.0), cmd_kind="ramp", cmd_params={"vx": 3.0},
+            obs_delay_ms=20.0, payload=P10_CORNER,
+            forces=[{"t": 4.0, "dur": 0.12, "body": "base", "force": (0.0, 250.0, 0.0)}])
+
+    # =========================================================================
+    # 31. Actuator torque stress (20) — Phase E/F/G, P0/P1
+    # =========================================================================
+    cat = "Actuator torque stress"
+    add_sim("TRQ_01", "100% official leg curve baseline (20deg climb, 12kg)", cat, "E", "P1",
+            duration=10.0, window=(3.0, 10.0), cmd_kind="ramp", cmd_params={"vx": 3.5},
+            slope=(20.0, 0.0), payload=P12_CTR, torque_profile={"kind": "constant", "scale": 1.00})
+    add_sim("TRQ_02", "95% torque capability sensitivity", cat, "E", "P1",
+            duration=10.0, window=(3.0, 10.0), cmd_kind="ramp", cmd_params={"vx": 3.5},
+            slope=(20.0, 0.0), payload=P12_CTR, torque_profile={"kind": "constant", "scale": 0.95})
+    add_sim("TRQ_03", "90% torque capability sensitivity", cat, "E", "P0",
+            duration=10.0, window=(3.0, 10.0), cmd_kind="ramp", cmd_params={"vx": 3.5},
+            slope=(25.0, 0.0), payload=P12_CTR, torque_profile={"kind": "constant", "scale": 0.90})
+    add_sim("TRQ_04", "85% torque capability sensitivity", cat, "E", "P0",
+            duration=10.0, window=(3.0, 10.0), cmd_kind="ramp", cmd_params={"vx": 3.5},
+            slope=(25.0, 0.0), payload=P12_CORNER, torque_profile={"kind": "constant", "scale": 0.85})
+    add_sim("TRQ_05", "80% torque capability sensitivity", cat, "G", "P0",
+            duration=10.0, window=(3.0, 10.0), cmd_kind="ramp", cmd_params={"vx": 3.5},
+            slope=(25.0, 0.0), payload=P12_CORNER, torque_profile={"kind": "constant", "scale": 0.80})
+    add_sim("TRQ_06", "70% severe derating sensitivity (20deg climb)", cat, "G", "P1",
+            duration=10.0, window=(3.0, 10.0), cmd_kind="ramp", cmd_params={"vx": 3.0},
+            slope=(20.0, 0.0), payload=P12_CORNER, torque_profile={"kind": "constant", "scale": 0.70})
+    add_sim("TRQ_07", "sudden step drop to 75% torque on 20deg climb", cat, "E", "P0",
+            duration=10.0, window=(3.0, 10.0), cmd_kind="ramp", cmd_params={"vx": 3.0},
+            slope=(20.0, 0.0), payload=P10_CORNER, torque_profile={"kind": "step", "t_start": 4.0, "scale_min": 0.75})
+    add_sim("TRQ_08", "gradual torque ramp down to 70% over 7s", cat, "E", "P1",
+            duration=10.0, window=(2.5, 10.0), cmd_kind="ramp", cmd_params={"vx": 3.0},
+            slope=(20.0, 0.0), payload=P10_CORNER, torque_profile={"kind": "ramp", "t_start": 2.0, "t_end": 9.0, "scale_min": 0.70})
+    add_sim("TRQ_09", "periodic torque ripple (75%-100%, 1.5Hz) over 10cm obstacles", cat, "G", "P1",
+            duration=10.0, window=(2.0, 10.0), cmd_kind="ramp", cmd_params={"vx": 2.8},
+            terrain="obs_seq:0.50:5:0.10", payload=P10_CORNER, torque_profile={"kind": "periodic", "t_start": 1.5, "freq_hz": 1.5, "scale_min": 0.75})
+    add_sim("TRQ_10", "seeded random bounded torque fluctuation (72%-100%)", cat, "F", "P1",
+            duration=10.0, window=(2.0, 10.0), cmd_kind="ramp", cmd_params={"vx": 3.5},
+            slope=(15.0, 0.0), payload=P10_CORNER, torque_profile={"kind": "random_bounded", "t_start": 1.5, "period": 0.25, "scale_min": 0.72, "scale_max": 1.0}, seeds=[0, 1, 2])
+    add_sim("TRQ_11", "temporary torque pulse dip (70%) + recovery on 10cm obstacles", cat, "G", "P1",
+            duration=11.0, window=(2.0, 11.0), cmd_kind="ramp", cmd_params={"vx": 2.8},
+            terrain="obs_seq:0.40:5:0.10", payload=P10_CORNER, torque_profile={"kind": "pulse", "t_start": 2.8, "t_end": 4.8, "scale_min": 0.70})
+    add_sim("TRQ_12", "sudden torque drop (75%) during 25deg downhill braking", cat, "G", "P0",
+            duration=10.0, window=(4.5, 10.0), cmd_kind="steps",
+            cmd_params={"segs": [(0.5, (4.0, 0, 0)), (5.0, (0.0, 0, 0))]},
+            slope=(25.0, 180.0), payload=P10_CORNER, torque_profile={"kind": "step", "t_start": 4.8, "scale_min": 0.75})
+    add_sim("TRQ_13", "temporary torque dip (75%) during 250N push recovery", cat, "G", "P0",
+            duration=10.0, window=(2.0, 10.0), cmd_kind="ramp", cmd_params={"vx": 3.0},
+            payload=P10_CORNER, torque_profile={"kind": "pulse", "t_start": 3.9, "t_end": 5.5, "scale_min": 0.75},
+            forces=[{"t": 4.0, "dur": 0.12, "body": "base", "force": (0.0, 250.0, 0.0)}])
+    add_sim("TRQ_14", "low-speed max plateau torque demand (25deg climb + step)", cat, "E", "P0",
+            duration=12.0, window=(2.5, 12.0), cmd_kind="ramp", cmd_params={"vx": 1.2},
+            terrain="step_edge:0.11:3.5", slope=(25.0, 0.0), payload=P12_HIGH)
+    add_sim("TRQ_15", "high-speed near zero-torque knee stress", cat, "E", "P0",
+            duration=10.0, window=(3.0, 10.0), cmd_kind="ramp", cmd_params={"vx": vx_max, "wz": 0.4, "t_ramp": 1.5},
+            terrain="uneven:0.08", payload=P12_CORNER)
+    add_sim("TRQ_16", "single-leg FL severe derating (65% capability)", cat, "G", "P1",
+            duration=10.0, window=(2.5, 10.0), cmd_kind="ramp", cmd_params={"vx": 3.0},
+            payload=P12_CORNER, torque_joint_mask="FL", torque_profile={"kind": "constant", "scale": 0.65})
+    add_paired("TRQ_17", "left-side vs right-side torque derating (70%)", cat, "G", "P1",
+               {"duration": 10.0, "window": (2.5, 10.0), "cmd_kind": "ramp", "cmd_params": {"vx": 3.0}, "payload": P10_CTR,
+                "torque_joint_mask": "left", "torque_profile": {"kind": "constant", "scale": 0.70}},
+               {"duration": 10.0, "window": (2.5, 10.0), "cmd_kind": "ramp", "cmd_params": {"vx": 3.0}, "payload": P10_CTR,
+                "torque_joint_mask": "right", "torque_profile": {"kind": "constant", "scale": 0.70}})
+    add_paired("TRQ_18", "front vs rear leg torque asymmetry (75% on 20deg climb)", cat, "G", "P1",
+               {"duration": 10.0, "window": (3.0, 10.0), "cmd_kind": "ramp", "cmd_params": {"vx": 2.5}, "slope": (20.0, 0.0), "payload": P10_CORNER,
+                "torque_joint_mask": "front", "torque_profile": {"kind": "constant", "scale": 0.75}},
+               {"duration": 10.0, "window": (3.0, 10.0), "cmd_kind": "ramp", "cmd_params": {"vx": 2.5}, "slope": (20.0, 0.0), "payload": P10_CORNER,
+                "torque_joint_mask": "rear", "torque_profile": {"kind": "constant", "scale": 0.75}})
+    add_paired("TRQ_19", "PROVISIONAL braking sensitivity: 100% vs 70% braking quadrant on 25deg downhill", cat, "E", "P1",
+               {"duration": 10.0, "window": (4.5, 10.0), "cmd_kind": "steps", "cmd_params": {"segs": [(0.5, (4.0, 0, 0)), (5.0, (0.0, 0, 0))]},
+                "slope": (25.0, 180.0), "payload": P10_CORNER, "provisional_braking_scale": 1.0},
+               {"duration": 10.0, "window": (4.5, 10.0), "cmd_kind": "steps", "cmd_params": {"segs": [(0.5, (4.0, 0, 0)), (5.0, (0.0, 0, 0))]},
+                "slope": (25.0, 180.0), "payload": P10_CORNER, "provisional_braking_scale": 0.70})
+    add_paired("TRQ_20", "PROVISIONAL braking comparison: xterra2026 flipped vs dcbrake on 25deg downhill", cat, "E", "P1",
+               {"duration": 10.0, "window": (4.5, 10.0), "cmd_kind": "steps", "cmd_params": {"segs": [(0.5, (4.0, 0, 0)), (5.0, (0.0, 0, 0))]},
+                "slope": (25.0, 180.0), "payload": P10_CORNER, "actuator_model": "xterra2026"},
+               {"duration": 10.0, "window": (4.5, 10.0), "cmd_kind": "steps", "cmd_params": {"segs": [(0.5, (4.0, 0, 0)), (5.0, (0.0, 0, 0))]},
+                "slope": (25.0, 180.0), "payload": P10_CORNER, "actuator_model": "xterra2026_dcbrake"})
+
+    # =========================================================================
+    # 32. Combined stress gauntlet (18) — Phase G, P0/P1, multi-seed
+    # =========================================================================
+    cat = "Combined stress gauntlet"
+    add_sim("CMB_01", "25deg downhill + 20ms delay + 90% torque", cat, "G", "P0",
+            duration=10.0, window=(3.0, 10.0), cmd_kind="ramp", cmd_params={"vx": 3.0},
+            slope=(25.0, 180.0), obs_delay_ms=20.0, torque_profile={"kind": "constant", "scale": 0.90},
+            payload=P12_CORNER, seeds=[0, 1, 2])
+    add_sim("CMB_02", "25deg downhill + backward (-1.2) + lateral (0.6)", cat, "G", "P0",
+            duration=10.0, window=(3.0, 10.0), cmd_kind="ramp", cmd_params={"vx": -1.2, "vy": 0.6},
+            slope=(25.0, 180.0), payload=P12_CORNER, seeds=[0, 1, 2])
+    add_sim("CMB_03", "25deg uphill + max forward + yaw", cat, "G", "P0",
+            duration=10.0, window=(3.0, 10.0), cmd_kind="ramp", cmd_params={"vx": vx_max, "wz": 0.5, "t_ramp": 2.0},
+            slope=(25.0, 0.0), payload=P12_CORNER, seeds=[0, 1, 2])
+    add_sim("CMB_04", "repeated 10cm obstacles + forward + lateral + yaw", cat, "G", "P0",
+            duration=11.0, window=(2.0, 11.0), cmd_kind="ramp", cmd_params={"vx": 2.5, "vy": 0.6, "wz": 0.6},
+            terrain="obs_seq:0.35:6:0.10:0.18:3.5:2.2", payload=P12_CORNER, seeds=[0, 1, 2])
+    add_sim("CMB_05", "repeated 10cm obstacles + 20ms delay", cat, "G", "P0",
+            duration=11.0, window=(2.0, 11.0), cmd_kind="ramp", cmd_params={"vx": 2.8},
+            terrain="obs_seq:0.35:6:0.10", obs_delay_ms=20.0, payload=P12_CORNER, seeds=[0, 1, 2])
+    add_sim("CMB_06", "repeated 10cm obstacles + 85% torque", cat, "G", "P0",
+            duration=11.0, window=(2.0, 11.0), cmd_kind="ramp", cmd_params={"vx": 2.8},
+            terrain="obs_seq:0.35:6:0.10", torque_profile={"kind": "constant", "scale": 0.85},
+            payload=P12_CORNER, seeds=[0, 1, 2])
+    add_sim("CMB_07", "25deg ramp transition + sudden braking + 20ms delay", cat, "G", "P0",
+            duration=13.0, window=(2.5, 13.0), cmd_kind="steps",
+            cmd_params={"segs": [(0.5, (3.0, 0, 0)), (6.5, (0.0, 0, 0))]},
+            terrain="ramp:25:6:4:4", obs_delay_ms=20.0, payload=P12_CORNER, seeds=[0, 1, 2])
+    add_sim("CMB_08", "20deg ramp transition + lateral + yaw", cat, "G", "P0",
+            duration=12.0, window=(2.5, 12.0), cmd_kind="ramp", cmd_params={"vx": 2.2, "vy": 0.5, "wz": 0.5},
+            terrain="ramp:20:6:5:3", payload=P12_CORNER, seeds=[0, 1, 2])
+    add_sim("CMB_09", "one-leg (FL 75%) torque derating + 250N lateral push", cat, "G", "P0",
+            duration=10.0, window=(2.0, 10.0), cmd_kind="ramp", cmd_params={"vx": 3.0},
+            torque_joint_mask="FL", torque_profile={"kind": "constant", "scale": 0.75},
+            payload=P10_CORNER, forces=[{"t": 4.0, "dur": 0.12, "body": "base", "force": (0.0, 250.0, 0.0)}], seeds=[0, 1, 2])
+    add_sim("CMB_10", "front-leg (80%) torque derating + repeated 10cm obstacles", cat, "G", "P0",
+            duration=11.0, window=(2.0, 11.0), cmd_kind="ramp", cmd_params={"vx": 2.6},
+            terrain="obs_seq:0.40:5:0.10", torque_joint_mask="front", torque_profile={"kind": "constant", "scale": 0.80},
+            payload=P12_CORNER, seeds=[0, 1, 2])
+    add_sim("CMB_11", "rear-leg (80%) torque derating + 25deg downhill braking", cat, "G", "P0",
+            duration=10.0, window=(4.5, 10.0), cmd_kind="steps",
+            cmd_params={"segs": [(0.5, (4.0, 0, 0)), (5.0, (0.0, 0, 0))]},
+            slope=(25.0, 180.0), torque_joint_mask="rear", torque_profile={"kind": "constant", "scale": 0.80},
+            payload=P10_CORNER, seeds=[0, 1, 2])
+    add_sim("CMB_12", "torque dip (75%) during 250N push recovery", cat, "G", "P0",
+            duration=10.0, window=(2.0, 10.0), cmd_kind="ramp", cmd_params={"vx": 3.2},
+            torque_profile={"kind": "pulse", "t_start": 3.9, "t_end": 5.5, "scale_min": 0.75},
+            payload=P12_CORNER, forces=[{"t": 4.0, "dur": 0.12, "body": "base", "force": (0.0, 250.0, 0.0)}], seeds=[0, 1, 2])
+    add_sim("CMB_13", "20ms delay + 85% torque + 25deg uphill traversal", cat, "G", "P0",
+            duration=10.0, window=(3.0, 10.0), cmd_kind="ramp", cmd_params={"vx": 2.5},
+            slope=(25.0, 0.0), obs_delay_ms=20.0, torque_profile={"kind": "constant", "scale": 0.85},
+            payload=P12_CORNER, seeds=[0, 1, 2])
+    add_sim("CMB_14", "20ms delay + repeated 10cm obstacles + fwd+lat+yaw", cat, "G", "P0",
+            duration=11.0, window=(2.0, 11.0), cmd_kind="ramp", cmd_params={"vx": 2.4, "vy": 0.5, "wz": 0.6},
+            terrain="obs_seq:0.35:6:0.10:0.18:3.5:2.2", obs_delay_ms=20.0, payload=P12_CORNER, seeds=[0, 1, 2])
+    add_sim("CMB_15", "sudden fwd->bwd reversal on 20deg slope", cat, "G", "P0",
+            duration=10.0, window=(2.0, 10.0), cmd_kind="steps",
+            cmd_params={"segs": [(0.5, (3.0, 0, 0)), (4.5, (-1.5, 0, 0))]},
+            slope=(20.0, 0.0), payload=P12_CORNER, seeds=[0, 1, 2])
+    add_sim("CMB_16", "sudden yaw reversal while moving laterally on 15deg slope", cat, "G", "P0",
+            duration=10.0, window=(2.0, 10.0), cmd_kind="steps",
+            cmd_params={"segs": [(0.5, (1.5, 0.6, 1.0)), (4.5, (1.5, 0.6, -1.0))]},
+            slope=(15.0, 90.0), payload=P12_CORNER, seeds=[0, 1, 2])
+    add_sim("CMB_17", "obstacles->25deg ramp + 20ms delay + 85% torque + 12kg corner CG", cat, "G", "P0",
+            duration=13.0, window=(2.5, 13.0), cmd_kind="ramp", cmd_params={"vx": 2.5},
+            terrain="obs_then_ramp:25:3:0.35:0.10", obs_delay_ms=20.0,
+            torque_profile={"kind": "constant", "scale": 0.85}, payload=P12_CORNER, seeds=[0, 1, 2])
+    add_sim("CMB_18", "10-35ms jitter + frame drops + 25deg downhill braking", cat, "G", "P0",
+            duration=10.0, window=(4.5, 10.0), cmd_kind="steps",
+            cmd_params={"segs": [(0.5, (4.0, 0, 0)), (5.0, (0.0, 0, 0))]},
+            slope=(25.0, 180.0), obs_delay_ms=10.0, obs_jitter_ms=25.0, obs_drop_at=(5.1, 2),
+            payload=P12_CORNER, seeds=[0, 1, 2])
+
+    # =========================================================================
+    # 33. Adversarial edge stress (20) — Phase G, P1
+    # =========================================================================
+    cat = "Adversarial edge stress"
+    add_sim("ADV_01", "lateral 250N push while climbing 25deg slope", cat, "G", "P1",
+            duration=10.0, window=(3.0, 10.0), cmd_kind="ramp", cmd_params={"vx": 2.5},
+            slope=(25.0, 0.0), payload=P10_CORNER, forces=[{"t": 4.5, "dur": 0.12, "body": "base", "force": (0.0, 250.0, 0.0)}])
+    add_sim("ADV_02", "fwd & bwd 220N pushes while descending 25deg slope", cat, "G", "P1",
+            duration=10.0, window=(3.0, 10.0), cmd_kind="ramp", cmd_params={"vx": 2.5},
+            slope=(25.0, 180.0), payload=P10_CORNER,
+            forces=[{"t": 4.0, "dur": 0.12, "body": "base", "force": (220.0, 0.0, 0.0)},
+                    {"t": 6.5, "dur": 0.12, "body": "base", "force": (-220.0, 0.0, 0.0)}])
+    add_sim("ADV_03", "220N lateral push during 10cm obstacle traversal", cat, "G", "P1",
+            duration=10.0, window=(2.0, 10.0), cmd_kind="ramp", cmd_params={"vx": 2.5},
+            terrain="obs_seq:0.50:5:0.10", payload=P10_CORNER, forces=[{"t": 3.5, "dur": 0.12, "body": "base", "force": (0.0, 220.0, 0.0)}])
+    add_sim("ADV_04", "220N push during aggressive yaw (wz=1.1)", cat, "G", "P1",
+            duration=9.0, window=(2.0, 9.0), cmd_kind="ramp", cmd_params={"vx": 2.0, "wz": 1.1},
+            payload=P10_CORNER, forces=[{"t": 4.0, "dur": 0.12, "body": "base", "force": (0.0, 220.0, 0.0)}])
+    add_sim("ADV_05", "alternating pushes during 3-axis transitions", cat, "G", "P1",
+            duration=12.0, window=(2.0, 12.0), cmd_kind="steps",
+            cmd_params={"segs": [(0.5, (2.5, 0.4, 0.5)), (4.5, (3.0, -0.5, -0.6)), (8.0, (1.5, 0.4, 0.5))]},
+            payload=P10_CORNER,
+            forces=[{"t": 4.6, "dur": 0.10, "body": "base", "force": (0.0, 220.0, 0.0)},
+                    {"t": 8.1, "dur": 0.10, "body": "base", "force": (0.0, -220.0, 0.0)}])
+    add_sim("ADV_06", "220N push immediately after fwd->bwd command reversal", cat, "G", "P1",
+            duration=10.0, window=(2.0, 10.0), cmd_kind="steps",
+            cmd_params={"segs": [(0.5, (3.5, 0, 0)), (4.0, (-1.5, 0, 0))]},
+            payload=P10_CORNER, forces=[{"t": 4.2, "dur": 0.12, "body": "base", "force": (0.0, 220.0, 0.0)}])
+    add_sim("ADV_07", "discontinuity 0 -> max -> 0 with 12kg corner CG", cat, "G", "P1",
+            duration=10.0, window=(2.0, 10.0), cmd_kind="steps",
+            cmd_params={"segs": [(0.5, (0.0, 0, 0)), (2.0, (vx_max, 0, 0)), (6.0, (0.0, 0, 0))]}, payload=P12_CORNER)
+    add_sim("ADV_08", "instantaneous fwd (5.0) -> rev (-1.5) step reversal", cat, "G", "P1",
+            duration=10.0, window=(2.0, 10.0), cmd_kind="steps",
+            cmd_params={"segs": [(0.5, (5.0, 0, 0)), (4.5, (-1.5, 0, 0))]}, payload=P12_CORNER)
+    add_sim("ADV_09", "instantaneous left (+1.0) -> right (-1.0) lateral reversal", cat, "G", "P1",
+            duration=9.0, window=(2.0, 9.0), cmd_kind="steps",
+            cmd_params={"segs": [(0.5, (0.0, 1.0, 0)), (4.5, (0.0, -1.0, 0))]}, payload=P10_CORNER)
+    add_sim("ADV_10", "instantaneous yaw (+1.5 -> -1.5) step reversal", cat, "G", "P1",
+            duration=9.0, window=(2.0, 9.0), cmd_kind="steps",
+            cmd_params={"segs": [(0.5, (2.0, 0, 1.5)), (4.5, (2.0, 0, -1.5))]}, payload=P10_CORNER)
+    add_sim("ADV_11", "simultaneous 3-axis step flip (vx, vy, wz)", cat, "G", "P1",
+            duration=10.0, window=(2.0, 10.0), cmd_kind="steps",
+            cmd_params={"segs": [(0.5, (4.0, 0.8, 1.0)), (4.5, (-1.2, -0.8, -1.0))]}, payload=P12_CORNER)
+    add_sim("ADV_12", "rear-left RL leg 65% torque derating during yaw turn", cat, "G", "P1",
+            duration=9.0, window=(2.5, 9.0), cmd_kind="ramp", cmd_params={"vx": 3.0, "wz": 0.7},
+            torque_joint_mask="RL", torque_profile={"kind": "constant", "scale": 0.65}, payload=P10_CORNER)
+    add_sim("ADV_13", "front-right FR leg 65% torque derating over 10cm obstacles", cat, "G", "P1",
+            duration=10.0, window=(2.0, 10.0), cmd_kind="ramp", cmd_params={"vx": 2.5},
+            terrain="obs_seq:0.50:5:0.10", torque_joint_mask="FR", torque_profile={"kind": "constant", "scale": 0.65}, payload=P10_CORNER)
+    add_sim("ADV_14", "asymmetric left-side actuator delay (2 physics substeps)", cat, "G", "P1",
+            duration=9.0, window=(2.5, 9.0), cmd_kind="ramp", cmd_params={"vx": 3.5},
+            torque_joint_delay_steps={"left": 2}, payload=P10_CTR)
+    add_sim("ADV_15", "single-channel IMU gyro delay (30 ms)", cat, "F", "P1",
+            duration=9.0, window=(2.5, 9.0), cmd_kind="ramp", cmd_params={"vx": 3.5},
+            obs_channel_delay_ms={"ang_vel": 30.0}, payload=P10_CORNER)
+    add_sim("ADV_16", "single-channel projected gravity delay (30 ms)", cat, "F", "P1",
+            duration=9.0, window=(2.5, 9.0), cmd_kind="ramp", cmd_params={"vx": 3.5},
+            obs_channel_delay_ms={"proj_grav": 30.0}, payload=P10_CORNER)
+    add_sim("ADV_17", "post-obstacle body oscillation recovery", cat, "G", "P1",
+            duration=10.0, window=(2.0, 10.0), cmd_kind="ramp", cmd_params={"vx": 3.2},
+            terrain="obs_seq:0.25:4:0.10", payload=P12_CORNER)
+    add_sim("ADV_18", "post-derating pulse recovery during turn", cat, "G", "P1",
+            duration=10.0, window=(2.0, 10.0), cmd_kind="ramp", cmd_params={"vx": 3.0, "wz": 0.8},
+            torque_profile={"kind": "pulse", "t_start": 3.5, "t_end": 5.5, "scale_min": 0.70}, payload=P10_CORNER)
+    add_sim("ADV_19", "recovery after transient 3-frame observation freeze + 20ms lag", cat, "G", "P1",
+            duration=10.0, window=(2.0, 10.0), cmd_kind="ramp", cmd_params={"vx": 3.5},
+            obs_delay_ms=20.0, obs_drop_at=(4.0, 3), payload=P10_CORNER)
+    add_sim("ADV_20", "recovery on 20deg slope after 220N lateral push", cat, "G", "P1",
+            duration=10.0, window=(3.0, 10.0), cmd_kind="ramp", cmd_params={"vx": 2.5},
+            slope=(20.0, 0.0), payload=P10_CORNER, forces=[{"t": 4.2, "dur": 0.12, "body": "base", "force": (0.0, 220.0, 0.0)}])
+
+    # Strict self-check: exact scenario & per-category counts
     counts: dict[str, int] = {}
     ids = set()
     for e in entries:
@@ -1040,6 +1460,6 @@ def build_all_scenarios(
         ids.add(e.scenario_id)
         counts[e.category] = counts.get(e.category, 0) + 1
     assert counts == EXPECTED_CATEGORY_COUNTS, f"Category count mismatch: {counts} != {EXPECTED_CATEGORY_COUNTS}"
-    assert len(entries) == 315, f"Expected 315 scenarios, got {len(entries)}"
+    assert len(entries) == 430, f"Expected 430 scenarios, got {len(entries)}"
     return entries
 

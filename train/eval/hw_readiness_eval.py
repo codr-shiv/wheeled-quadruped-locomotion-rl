@@ -94,6 +94,8 @@ def _worker_sim(payload: tuple) -> tuple[str, str, int, dict[str, Any]]:
         continuous_torque_nm=cfg.get("continuous_torque_nm"),
         fast=bool(cfg.get("fast", False)),
         thresholds=t_cfg,
+        viewer=bool(cfg.get("viewer", False)),
+        viewer_speed=float(cfg.get("viewer_speed", 1.0)),
     )
     return (sid, role, seed, res)
 
@@ -118,6 +120,7 @@ def main() -> int:
     ap.add_argument("--tip-control-policy", type=Path, default=None, help="Optional modified TorchScript policy for paired G7 tip-control tests")
     ap.add_argument("--baseline-report", type=Path, default=None, help="Optional previous report.json for STA_09 & regression_comparison.json")
     ap.add_argument("--thresholds-config", type=Path, default=None, help="Optional JSON/YAML threshold overrides file")
+    ap.add_argument("--collision-mode", choices=("self_only", "all"), default=None, help="Collision verdict mode: self_only (default: PROHIBITED_SELF only) or all (includes external obstacle/ground/trunk impacts)")
     ap.add_argument("--actuator-model", choices=("xterra2026", "xterra2026_dcbrake", "auto", "ideal"), default="xterra2026")
     ap.add_argument("--continuous-torque-nm", type=float, default=None, help="Official continuous motor torque limit [Nm] if available; omit for explicit torque-duty proxy")
     ap.add_argument("--phases", nargs="+", choices=list("ABCDEFGH"), default=None, help="Filter execution phases (default: all A..H)")
@@ -126,7 +129,9 @@ def main() -> int:
     ap.add_argument("--scenarios", nargs="+", default=None, help="Filter explicit scenario IDs (e.g. INT_01 SLP_05 SLP_06)")
     ap.add_argument("--seeds-nominal", type=int, default=10, help="Seed count for STA_01 nominal repeat (default: 10)")
     ap.add_argument("--seeds-highrisk", type=int, default=20, help="Seed count for STA_02 high-risk repeat (default: 20)")
-    ap.add_argument("--workers", type=int, default=8, help="Parallel CPU MuJoCo workers (default: 8)")
+    ap.add_argument("--workers", type=int, default=min(8, max(1, os.cpu_count() or 4)), help="Parallel CPU MuJoCo workers (default: min(8, cpu_count))")
+    ap.add_argument("--viewer", "--visualize", dest="viewer", action="store_true", help="Launch interactive MuJoCo viewer for selected scenarios (forces --workers 1)")
+    ap.add_argument("--viewer-speed", type=float, default=1.0, help="Playback speed multiplier in --viewer mode (default: 1.0)")
     ap.add_argument("--fast", action="store_true", help="Shorten long durations/soaks/seeds for quick smoke runs (clearly flagged; prevents SAFETY_PASS)")
     ap.add_argument("--boundary-search", action="store_true", help="Run 6-axis systematic difficulty/failure-boundary search (outputs boundary_report.json)")
     ap.add_argument("--allow-major-nonchassis-warn", action="store_true", help="Downgrade MAJOR non-chassis obstacle grazes to WARN instead of FAIL (CRITICAL/prohibited self still FAIL)")
@@ -149,9 +154,12 @@ def main() -> int:
         raise SystemExit(f"[ERROR] deploy.yaml not found (pass --deploy explicitly). Checked near {pdir}")
 
     t_cfg = ThresholdConfig.from_file(args.thresholds_config)
+    overrides = dict(t_cfg.user_overrides)
+    if args.collision_mode is not None:
+        overrides["collision_eval_mode"] = args.collision_mode
     if args.allow_major_nonchassis_warn:
-        overrides = dict(t_cfg.user_overrides)
         overrides["major_collision_is_hard_fail"] = False
+    if overrides:
         t_cfg = ThresholdConfig.from_overrides(overrides)
 
     deploy_cfg = load_yaml_permissive(deploy_path)
@@ -243,6 +251,8 @@ def main() -> int:
             results_by_id[e.scenario_id] = r
             print(f"  [{r['status']:8s}] {e.scenario_id} ({e.phase}/{e.priority}): {r['summary']}")
 
+    if args.viewer:
+        args.workers = 1
     worker_cfg = {
         "policy_path": str(policy_path),
         "deploy_path": str(deploy_path),
@@ -252,6 +262,8 @@ def main() -> int:
         "continuous_torque_nm": args.continuous_torque_nm,
         "fast": args.fast,
         "threshold_overrides": t_cfg.user_overrides,
+        "viewer": bool(args.viewer),
+        "viewer_speed": float(args.viewer_speed),
     }
     jobs: list[tuple] = []
     sim_entries = [e for e in selected if e.kind in ("sim", "paired")]
@@ -332,6 +344,7 @@ def main() -> int:
         "train_log_dir": str(train_log_dir) if train_log_dir else None,
         "thresholds_config": str(args.thresholds_config) if args.thresholds_config else None,
         "threshold_config_version": t_cfg.version,
+        "collision_eval_mode": str(t_cfg.val("collision_eval_mode")),
         "actuator_model": args.actuator_model,
         "continuous_torque_nm": args.continuous_torque_nm,
         "phases": args.phases,
