@@ -43,6 +43,7 @@ import mujoco
 import numpy as np
 
 import make_dash_lane as src  # load(), height(), resampling helpers and constants
+import ramps  # ramp course 15/20/25 deg up and down (tile 'H ramps')
 
 RM = src.RM
 OUT = RM / 'scene_dash_endless.xml'
@@ -63,7 +64,15 @@ TILES = {  # name: base, layout spec   (x along the 25 m tile)
     'F soil mud marble': dict(base=('patches',), layout=[('corridor', 0, 12, {'boulder': .6, 'box': .4}, 0.8),
                                                          ('gate1', 19, 25, {'box': 1.0}, 0.0)]),
     'G concrete ramp': dict(base=('ramp',), layout=[('corridor', 6, 25, {'boulder': .6, 'plate': .4}, 0.9)]),
+    # ramp course (examples/ramps.py): up 15 / 20 / 25 deg then down 15 / 20 / 25 deg, 4 m flats, no obstacles.
+    # Longer than the other tiles (~46.5 m); every tile carries its own length.
+    'H ramps': dict(base=('ramps',), layout=[], length=round(ramps.length(), 3)),
 }
+
+
+def tile_len(name):
+    return float(TILES[name].get('length', TILE))
+
 KIND_MAT = {'box': 'lane_box', 'boulder': 'lane_rock', 'log': 'lane_log', 'plate': 'lane_stone'}
 GROUND_RGBA = {  # heightfield / ramp tiles: muted natural colours (looks only). Terrain.py's lights show colours
     # ~1.5x brighter, so these are darker than the surface's real colour
@@ -72,6 +81,7 @@ GROUND_RGBA = {  # heightfield / ramp tiles: muted natural colours (looks only).
     'C uneven grass': '0.16 0.24 0.11 1',   # meadow grass (darker than the flat grass)
     'E road': '0.13 0.13 0.14 1',          # asphalt
     'G concrete ramp': '0.4 0.4 0.38 1',  # concrete
+    'H ramps': '0.42 0.4 0.36 1',          # concrete
 }
 # Signs beside the lane, one where each surface starts: tile -> (x in tile, side +1 left / -1 right, text).
 LABELS = {
@@ -79,6 +89,7 @@ LABELS = {
     'D grass': [(0, 1, 'GRASS')], 'E road': [(0, 1, 'ROAD')],
     'F soil mud marble': [(0, 1, 'SOIL'), (6, 1, 'MUD'), (12, 1, 'MARBLE'), (19, -1, 'GRASS')],
     'G concrete ramp': [(0, 1, 'CONCRETE')],
+    'H ramps': [(ramps.LEAD, 1, 'RAMPS UP 15/20/25'), (ramps.segments()[7][1], 1, 'RAMPS DOWN 15/20/25')],
 }
 
 
@@ -108,9 +119,9 @@ def radius(s):
 # ------------------------------------------------------------------------------------------------------------
 # Build: scene XML + sidecar (tile heightmaps, obstacle slots)
 # ------------------------------------------------------------------------------------------------------------
-def tile_height(base):
+def tile_height(base, length=TILE):
     """Height map (rows = y from -HW, cols = x from 0) of a tile's base, local coordinates."""
-    xs = np.arange(0.0, TILE + 1e-9, DX)
+    xs = np.arange(0.0, length + 1e-9, DX)
     ys = np.arange(-HW, HW + 1e-9, DX)
     kind = base[0]
     if kind == 'hf':
@@ -124,6 +135,8 @@ def tile_height(base):
         wx = np.clip(np.minimum(xs, TILE - xs) / TAPER, 0.0, 1.0)
         wy = np.clip(np.minimum(ys + HW, HW - ys) / TAPER, 0.0, 1.0)
         return np.clip(H * wx[None, :] * wy[:, None], 0.0, None)
+    if kind == 'ramps':
+        return np.tile(ramps.height(xs), (len(ys), 1)).astype(np.float32)
     if kind == 'ramp':
         prof = np.where(xs < 3.0, CAP * xs / 3.0, np.where(xs < 6.0, CAP, 0.0))
         return np.tile(prof, (len(ys), 1))
@@ -146,7 +159,8 @@ def build(seed, gap, density):
                 f'size="{f3(((x1 - x0) / 2, (y1 - y0) / 2, 0.1))}" material="{mat}" {extra}/>')
 
     for ti, (tname, spec) in enumerate(TILES.items()):
-        H = tile_height(spec['base'])
+        L = tile_len(tname)
+        H = tile_height(spec['base'], L)
         heights[tname] = H
         g = []
         base = spec['base'][0]
@@ -157,6 +171,8 @@ def build(seed, gap, density):
                           f'elevation="{" ".join(f"{v / zr:.5f}" for v in H[::-1].reshape(-1))}"/>')  # first row = +y
             mat = f'lane_ground_{ti}' if tname in GROUND_RGBA else 'lane_rough'
             g.append(f'<geom type="hfield" hfield="{hn}" pos="{f3((TILE / 2, 0, 0))}" material="{mat}"/>')
+        elif base == 'ramps':
+            g += ramps.geoms(HW, f'lane_ground_{ti}', f3)
         elif base == 'flat':
             g.append(lbox(0, TILE, -HW, HW, 0.0, 'lane_deck'))
         else:  # patches
@@ -164,11 +180,12 @@ def build(seed, gap, density):
                   lbox(12, 19, -HW, HW, 0.0, 'lane_ice', patch['ice']), lbox(19, 25, 0.0, HW, 0.0, 'lane_ice', patch['ice']),
                   lbox(19, 25, -HW, 0.0, 0.0, 'lane_deck')]
         for s in (-1, 1):  # ground beside the lane + lane edge lines
-            g.append(lbox(0, TILE, min(s * HW, s * 12), max(s * HW, s * 12), 0.0, 'lane_side'))
-            g.append(f'<geom type="box" pos="{f3((TILE / 2, s * HW, 0.0015))}" size="{f3((TILE / 2, 0.03, 0.001))}" '
+            g.append(lbox(0, L, min(s * HW, s * 12), max(s * HW, s * 12), 0.0, 'lane_side'))
+            g.append(f'<geom type="box" pos="{f3((L / 2, s * HW, 0.0015))}" size="{f3((L / 2, 0.03, 0.001))}" '
                      f'rgba="1 1 1 1" {vis}/>')
             g.append(f'<geom type="cylinder" pos="{f3((0, s * (HW + 0.4), 0.25))}" size="0.03 0.25" rgba="1 0.85 0.1 1" {vis}/>')
-        bodies.append(f'<body name="lane_tile_{ti}" mocap="true" pos="{f3((START_END + ti * TILE, 0, 0))}">\n      '
+        x_init = START_END + sum(tile_len(n) for n in list(TILES)[:ti])
+        bodies.append(f'<body name="lane_tile_{ti}" mocap="true" pos="{f3((x_init, 0, 0))}">\n      '
                       + '\n      '.join(g) + '\n    </body>')
         # obstacle slots for this tile: enough for its densest layout
         for (layout, x0, x1, mix, dens) in spec['layout']:
@@ -241,8 +258,9 @@ def build(seed, gap, density):
 ''')
     np.savez_compressed(OUT.with_suffix('.npz'), **{f'H_{i}': heights[t] for i, t in enumerate(TILES)})
     OUT.with_suffix('.json').write_text(json.dumps({'seed': seed, 'gap': gap, 'density': density, 'tiles': list(TILES),
+                                                    'lengths': {n: tile_len(n) for n in TILES},
                                                     'slots': slots_meta}, indent=0))
-    print(f'wrote {OUT.relative_to(RM.parents[1])} (+ .npz, .json): {len(TILES)} tiles x {TILE:g} m, '
+    print(f'wrote {OUT.relative_to(RM.parents[1])} (+ .npz, .json): {len(TILES)} tiles ({", ".join(f"{tile_len(n):g}" for n in TILES)} m), '
           f'{len(slots_meta)} obstacle slots')
 
 
@@ -261,7 +279,8 @@ class EndlessLane:
         self.tiles = []
         for i, name in enumerate(meta['tiles']):
             bid = mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_BODY, f'lane_tile_{i}')
-            self.tiles.append(dict(name=name, mocap=int(model.body_mocapid[bid]), H=Hs[f'H_{i}'], x0=0.0, path=[]))
+            self.tiles.append(dict(name=name, mocap=int(model.body_mocapid[bid]), H=Hs[f'H_{i}'], x0=0.0, path=[],
+                                   len=float(meta.get('lengths', {}).get(name, TILE))))
         self.slots = []
         for i, s in enumerate(meta['slots']):
             bid = mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_BODY, f'lane_o_{s["kind"]}_{i}_b')
@@ -363,7 +382,7 @@ class EndlessLane:
                             if self._put(t, s, x, y, rng.uniform(0, np.pi / 2), placed):
                                 free.remove(s)
                                 break
-        path.append([X + TILE, 0.0])
+        path.append([X + t['len'], 0.0])
         t['path'], t['obstacles'] = sorted(path), placed
         return placed
 
@@ -372,7 +391,7 @@ class EndlessLane:
         self.d.mocap_pos[t['mocap']] = [x0, 0.0, 0.0]
         for _ in range(8):
             placed = self._layout(t)
-            if src.path_exists(placed, x0, x0 + TILE, ROBOT_HALF_W):
+            if src.path_exists(placed, x0, x0 + t['len'], ROBOT_HALF_W):
                 return
         for s in t['slots']:  # no luck: leave this tile clear rather than blocked
             self.d.mocap_pos[s['mocap']] = [x0 + 6.0, 0.0, PARK_Z]
@@ -381,8 +400,10 @@ class EndlessLane:
     def reset(self):
         order = list(self.tiles)
         self.rng.shuffle(order)
-        for i, t in enumerate(order):
-            self._place_tile(t, START_END + i * TILE)
+        x0 = START_END
+        for t in order:
+            self._place_tile(t, x0)
+            x0 += t['len']
         self.last_x, self.t0, self.touch = 0.0, float(self.d.time), set()
         self.next_mark = 100.0
         self.current = None
@@ -402,8 +423,8 @@ class EndlessLane:
             self._with(lock, self.reset)
             x = float(self.d.xpos[self.base][0])
         self.last_x = x
-        front = max(t['x0'] for t in self.tiles) + TILE
-        behind = [t for t in self.tiles if t['x0'] + TILE < x - BEHIND]
+        front = max(t['x0'] + t['len'] for t in self.tiles)
+        behind = [t for t in self.tiles if t['x0'] + t['len'] < x - BEHIND]
         if behind:
             t = behind[int(self.rng.integers(len(behind)))]
             self._with(lock, lambda: self._place_tile(t, front))
@@ -411,7 +432,7 @@ class EndlessLane:
             for a, b in ((c.geom1, c.geom2), (c.geom2, c.geom1)):
                 if a in self.tall_geoms and self.m.geom_bodyid[b] != 0 and int(self.m.body_mocapid[self.m.geom_bodyid[b]]) < 0:
                     self.touch.add((a, round(float(self.d.mocap_pos[self.m.body_mocapid[self.m.geom_bodyid[a]]][0]), 1)))
-        cur = next((t['name'] for t in self.tiles if t['x0'] <= x < t['x0'] + TILE), 'start / flat')
+        cur = next((t['name'] for t in self.tiles if t['x0'] <= x < t['x0'] + t['len']), 'start / flat')
         if self.verbose and cur != self.current:
             self.current = cur
             print(f'[LANE] x={x:6.1f} m  entering: {cur}')

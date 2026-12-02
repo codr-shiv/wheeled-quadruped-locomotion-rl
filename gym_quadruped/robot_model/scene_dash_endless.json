@@ -9,8 +9,19 @@
 "D grass",
 "E road",
 "F soil mud marble",
-"G concrete ramp"
+"G concrete ramp",
+"H ramps"
 ],
+"lengths": {
+"A sand": 25.0,
+"B rough grass": 25.0,
+"C uneven grass": 25.0,
+"D grass": 25.0,
+"E road": 25.0,
+"F soil mud marble": 25.0,
+"G concrete ramp": 25.0,
+"H ramps": 46.495
+},
 "slots": [
 {
 "kind": "box",

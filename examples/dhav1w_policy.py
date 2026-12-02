@@ -76,7 +76,7 @@ ALL_SCENES = ['flat', 'perlin', 'random_boxes', 'random_pyramids', 'stairs', 'ra
               'mjp_rough', 'mjpc_hill', 'myo_obstacles', 'myo_boulders', 'myo_rough', 'myo_stones', 'myo_slopes',
               'myo_waves', 'myo_mixed', 'myo_dense', 'qrs_stairs', 'qrs_steps_h03', 'qrs_steps_h04', 'qrs_steps_h05',
               'qrs_steps_h10', 'qrs_steps_h15', 'qrs_steps_h20', 'qrs_office', 'qrs_rough', 'qrs_rough_surface',
-              'dash100', 'dash_endless']
+              'dash100', 'dash_endless', 'ramps']
 
 
 # One-step observation terms in the trained order, with their widths.

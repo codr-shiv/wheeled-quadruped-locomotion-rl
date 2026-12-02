@@ -4,8 +4,10 @@ This branch is a self-contained copy of [gym-quadruped](https://github.com/iit-D
 Apache-2.0, upstream commit `097a8d6`, v1.1.8). It adds:
 
 - the DHAV-Hy / `dhav1w` robot;
-- the 31 test scenes Team 8914 built or imported (obstacle courses, soft ground, stairs, the 100 m dash lane, the
-  endless steering lane);
+- the 32 test scenes Team 8914 built or imported (obstacle courses, soft ground, stairs, the 100 m dash lane, the
+  endless steering lane, the 15/20/25 deg ramp course);
+- **transmitter practice** (`practice.sh`): a step-by-step transmitter check, then you drive any policy on any scene
+  (keyboard fallback);
 - a runner that drives **any DHAV policy `.pt`** on these scenes and prints a result table.
 
 It shares no code with the training repository. Copy a `.pt` here (or point at it), pick scenes, run.
@@ -178,7 +180,7 @@ gamma 0 is the nominal robot. The line `[scene] gamma ...` printed per scene sho
 
 ---
 
-## 6. The scenes (31)
+## 6. The scenes (32)
 
 All courses run along **+x from a flat start at x ≈ 0**, unless stated otherwise. Heights are above z = 0. The PS
 envelope is obstacles up to about 10 cm, so scenes with taller features (stairs, steps h10-h20, the hill, the ramp)
@@ -283,7 +285,7 @@ Obstacle types:
 **A straight-line command will hit obstacles on this lane.** It is a steering course: drive it with teleop or a
 scheduled command, and use `--stop-x 100`.
 
-**`dash_endless`** (`examples/endless_lane.py`) is an endless 4 m lane made of seven 25 m tiles. When a tile is 8 m
+**`dash_endless`** (`examples/endless_lane.py`) is an endless 4 m lane made of seven 25 m tiles plus the 46.5 m ramp tile `H ramps` (6.7). When a tile is 8 m
 behind the robot, it jumps to the front with a **new random layout** (corridor or gates, a robot-wide path
 guaranteed).
 
@@ -301,7 +303,43 @@ The runner calls `EndlessLane.update()` every policy step, so the lane is live i
 layout sequence and `--density` thins the obstacles (0 = none). Built files: `scene_dash_endless.xml`, plus `.npz`
 (heightfields) and `.json` (slot table, 1113 obstacle slots).
 
-### 6.7 Rebuilding or re-seeding scenes
+### 6.7 Ramp course: `ramps` and the endless lane's tile `H ramps` (`examples/ramps.py`)
+
+Up 15, 20 and 25 deg, then down 15, 20 and 25 deg. Each ramp is 4 m measured along the slope, with a 4 m flat landing
+after each one. No obstacles, 4 m wide, **no side walls** (driving off the raised part is a fall).
+
+| Local x (m) | Segment | Height (m) |
+|---|---|---|
+| 0-2.00 | Flat lead-in | 0 |
+| 2.00-5.86 | **Up 15°** | 0 → 1.04 |
+| 5.86-9.86 | Flat | 1.04 |
+| 9.86-13.62 | **Up 20°** | 1.04 → 2.40 |
+| 13.62-17.62 | Flat | 2.40 |
+| 17.62-21.25 | **Up 25°** | 2.40 → 4.09 |
+| 21.25-25.25 | Flat top | 4.09 |
+| 25.25-29.11 | **Down 15°** | 4.09 → 3.06 |
+| 29.11-33.11 | Flat | 3.06 |
+| 33.11-36.87 | **Down 20°** | 3.06 → 1.69 |
+| 36.87-40.87 | Flat | 1.69 |
+| 40.87-44.50 | **Down 25°** | 1.69 → 0 |
+| 44.50-46.50 | Flat | 0 |
+
+The surface is solid boxes: blocks under the flats and a 0.4 m plank for each ramp, whose top face runs exactly from
+one landing edge to the next. The only discontinuities are the changes in slope. Wheel friction 0.8 is above
+tan 25° = 0.47.
+
+- **`ramps`** (`examples/make_ramp_scene.py`): the course on its own. The robot spawns at x = 0, the first ramp starts
+  at x = 2, and there is flat ground after x = 46.5. Run it with
+  `--scenes ramps --vx 2 --duration 40 --stop-x 47`.
+- **`dash_endless` tile `H ramps`:** the 8th tile of the endless lane, 46.5 m long (the others are 25 m). It is
+  shuffled in between the other tiles like any tile, with signs "RAMPS UP 15/20/25" and "RAMPS DOWN 15/20/25". The lane
+  now supports tiles of different lengths. The obstacle slots and layouts of tiles A-G are unchanged: the lane was
+  rebuilt with its original `--seed 0 --gap 0.8 --density 1.3`.
+
+Change the angles or lengths in `examples/ramps.py` (`ANGLES`, `RAMP_SLOPE_LEN`, `FLAT`), then rerun
+`python examples/make_ramp_scene.py` and `python examples/endless_lane.py --seed 0 --gap 0.8 --density 1.3`.
+
+### 6.8 Rebuilding or re-seeding scenes
 
 The built scene files are committed, so nothing below is needed just to run.
 
@@ -309,6 +347,7 @@ The built scene files are committed, so nothing below is needed just to run.
 python examples/make_dash_lane.py --seed 3 --gap 1.3 --density 0.7   # new dash100 layout
 python examples/endless_lane.py --seed 1 --gap 1.0 --density 1.0      # rebuild dash_endless
 python examples/make_contact_scenes.py                               # mj_soft
+python examples/make_ramp_scene.py                                   # ramps
 python examples/import_deepmind_scenes.py                            # needs the mujoco_playground + mujoco_mpc clones
 python examples/import_myoassist_scenes.py --seed 7 --src <myoassist.terrains clone>
 python examples/make_dense_scene.py                                  # needs the myoassist.terrains clone
@@ -323,7 +362,59 @@ To add your own scene, drop a `scene_<name>.xml` (world only: geoms, lights, mat
 
 ---
 
-## 7. Videos
+## 7. Practice driving with the transmitter (or keyboard)
+
+```bash
+cd <this repo>
+./practice.sh <policy.pt>                    # endless lane (with the ramp tile)
+./practice.sh <policy.pt> ramps              # ramp course
+./practice.sh <policy.pt> myo_dense --gamma 0.5
+./practice.sh <policy.pt> flat --keyboard    # no transmitter
+```
+
+`practice.sh` finds a Python that has mujoco, torch, pyyaml and pyserial (or uses `PY=...`). It runs the transmitter
+check, then opens the viewer. If the check fails, it asks whether to drive with the keyboard instead.
+
+### 7.1 The transmitter check: `python rc/rc_check.py`
+
+The check walks the chain from the laptop outwards and **stops at the first broken link** with numbered fixes. Exit
+code 0 means ready.
+
+| Step | Checks | Typical failure → what it tells you |
+|---|---|---|
+| 1 | pyserial installed | `pip install pyserial` |
+| 2 | USB-serial device present (CP210x / CH34x / FTDI / native) | Charge-only cable, no data; try another port, no hub |
+| 3 | Permission | Not in `dialout`: `sudo usermod -aG dialout $USER`, then log out and in |
+| 4 | Port free | Names the program holding it (teleop, Terrain.py, serial monitor) |
+| 5 | Bytes arrive | Kernel USB errors (`status: -71`), "readiness but no data": bad cable or port, or the receiver browning out the board |
+| 6 | rc_reader frames at ~100 Hz, checksums, no restarts | **Only zero bytes = the ESP32 is not running** (power, short, reset); garbage = wrong sketch or baud; restarts = power dips |
+| 7 | Pulses on CH1, CH2, CH4 | All channels silent: transmitter off or receiver not bound (LED blinking); some silent: a loose signal wire |
+| 8 | Calibration file, sticks at rest | Missing: `python rc/rc_calibrate.py`; off centre: trims or recalibrate |
+| 9 (`--sticks`) | Guided test: each stick direction must produce its command and return to 0 | Dual-rate switch, calibration |
+
+Other modes: `--live` shows the live command until Ctrl+C. `python rc/rc_calibrate.py` runs the full calibration, and
+`--raw` shows raw pulse widths. The firmware is `rc/firmware/rc_reader.ino` (ESP32, 115200 baud, receiver CH1-CH6 on
+GPIO 32, 33, 25, 26, 27, 14; receiver powered from 5 V / VIN, never 3V3, with grounds shared). The calibration lives
+in `~/.config/xterra/rc_calibration.json` (or `XT_RC_CAL`), so it carries over between checkouts.
+
+**A hot ESP32 is a wiring fault** (5 V on 3V3, a short, or a pin driven from 5 V). Unplug it at once. Test it with
+USB only: it should stay cool and step 6 should pass.
+
+### 7.2 Driving: `examples/teleop.py`
+
+It uses the same physics and policy adapter as the runner, so any `.pt` works, and it accepts `--gamma`, `--seed`,
+`--density` and `--actuator`. The camera follows the robot. The HUD shows the command source, the command, the
+measured vx / vy / wz, the distance, falls and the simulation speed relative to real time.
+
+| Input | Control |
+|---|---|
+| Transmitter, Mode 2 | Right stick up/down = vx; right stick left/right = vy; left stick left/right = wz. Let go of all sticks to start. The command is clipped to the policy's declared ranges |
+| Keyboard (whenever the transmitter is not driving) | Up / Down: vx ±0.5. Page Up / Page Down: vy ±0.25. Left / Right: wz ±0.25. End: stop. Home: reset |
+
+A fall (tilt > 70°) is counted and the robot resets after 2 s. While no turn is commanded, the heading hold keeps the
+robot straight. On `dash_endless`, `[LANE]` lines report tiles, 100 m splits and obstacles touched.
+
+## 8. Videos
 
 ```bash
 python examples/record_video.py --policy /path/final.pt --scene myo_dense --schedule mixed --out clips/dense.mp4
@@ -350,7 +441,7 @@ Needs `ffmpeg` on PATH.
 
 ---
 
-## 8. Reference results (example policy, smoke run)
+## 9. Reference results (example policy, smoke run)
 
 `./run_policy.sh policies/example/final.pt all -- --vx 3 --duration 4`, gamma 0, measured curve, 2026-12-02. This is
 a 4 s smoke test to show what each scene does. It is not a benchmark.
@@ -375,7 +466,7 @@ Other policy types were checked on `flat`, all loading and running:
 
 ---
 
-## 9. How this relates to the team's other test tools
+## 10. How this relates to the team's other test tools
 
 | | This bench | `Terrain.py` / `terrain_broad.py` (training repo) | mjlab training env |
 |---|---|---|---|
@@ -398,7 +489,7 @@ Known differences, so that results are not over-read:
 
 ---
 
-## 10. File map
+## 11. File map
 
 ```
 XTERRA_GYM.md                       this file
@@ -406,6 +497,13 @@ run_policy.sh                       any .pt -> scenes -> table + results/*.json
 policies/example/                   reference final.pt + deploy.yaml + MODEL_CARD.md (curriculum_till_speed submission)
 examples/dhav1w_policy.py           the runner: loader, observation and action adapter, actuator laws, gamma, heading hold
 examples/record_video.py            MP4 recorder with command schedules and overlay
+examples/teleop.py                  drive any .pt yourself: transmitter or keyboard, any scene
+practice.sh                         transmitter check + teleop in one command
+rc/rc_check.py                      step-by-step transmitter / ESP32 / receiver check with fixes
+rc/_rc_input.py, rc/rc_calibrate.py RC reader, safety rules, calibration (copied from ultimate_test)
+rc/firmware/rc_reader.ino           ESP32 firmware
+examples/ramps.py                   ramp course geometry (15/20/25 deg up and down)
+examples/make_ramp_scene.py         ramps
 examples/endless_lane.py            dash_endless builder + EndlessLane runtime
 examples/make_dash_lane.py          dash100 builder (also the shared heightfield helpers)
 examples/make_contact_scenes.py     mj_soft
