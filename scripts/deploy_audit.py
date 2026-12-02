@@ -50,7 +50,7 @@ NOMINAL_H = _C.STANCE_HEIGHT  # base height at the calibrated stance
 HIP, THIGH, CALF, WHEEL = [0, 4, 8, 12], [1, 5, 9, 13], [2, 6, 10, 14], [3, 7, 11, 15]
 LEGS = sorted(HIP + THIGH + CALF)
 LEG_NAMES = ("FL", "FR", "RL", "RR")
-# No-load speed per leg joint (dhav1w_constants: hip/thigh 19.0315, calf 9.51575 rad/s).
+# No-load speed per leg joint (dhav1w_constants: the posted curve's zero-torque speeds, hip/thigh 24.3, calf 12.15 rad/s).
 V_NL_LEG = np.array([_C.HIP_NO_LOAD_SPEED, _C.HIP_NO_LOAD_SPEED, _C.KNEE_NO_LOAD_SPEED] * 4)
 WHEEL_ROLL_LIMIT = _C.WHEEL_ROLL_LIMIT  # WHEEL_MAX_SPEED x DHAV1W_WHEEL_RADIUS
 
