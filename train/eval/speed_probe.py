@@ -81,7 +81,7 @@ def main():
     ap.add_argument("--payloads", nargs="+", type=float, default=[0.0, 10.0])
     ap.add_argument("--workers", type=int, default=6)
     ap.add_argument("--out", required=True)
-    ap.add_argument("--actuator-model", default="auto", help="auto (DC law) or xterra2026 (official measured curve)")
+    ap.add_argument("--actuator-model", default="xterra2026", help="xterra2026 (official measured curve, the training law; default) or auto (organisers' DC law, comparison only)")
     a = ap.parse_args()
     jobs = [(a.policy, v, kg, a.actuator_model) for kg in a.payloads for v in a.cmds]
     with mp.get_context("spawn").Pool(a.workers) as pool:
