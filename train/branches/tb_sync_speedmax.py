@@ -117,6 +117,30 @@ def _stage_runs_for(lin: list[dict]):
     return out
 
 
+# flat speed at cmd 6.0 / 6.5 / 7.0 (user 2026-12-03 "cmd 6 and 7 graphs too"): the gate's own probe stops at 5.5;
+# the speed-6 / speedmax evaluations also ran speed_probe at 5.5-7.0 x 0 / 10 kg on the unclamped export
+# (<eval>/speedprobe_hi.json, two levels above <eval>/S4V/gates/<N>). Same curve family Gate/flat_speed_mps/...
+HI_CMDS = (6.0, 6.5, 7.0)
+HI_TAGS = tuple(f"Gate/flat_speed_mps/cmd{c:g}_{kg}kg" for c in HI_CMDS for kg in (0, 10))
+T.IMPORTANT = tuple(T.IMPORTANT) + tuple(t for t in HI_TAGS if t not in T.IMPORTANT)
+_gate_scalars = T._gate_scalars
+
+
+def gate_scalars(gdir: Path) -> dict[str, float]:
+    s = _gate_scalars(gdir)
+    if not s:
+        return s
+    hi = Path(gdir).resolve().parents[2] / "speedprobe_hi.json"
+    try:
+        for r in json.load(open(hi)):
+            if any(abs(float(r["v_cmd"]) - c) < 1e-6 for c in HI_CMDS):
+                s[f"Gate/flat_speed_mps/cmd{float(r['v_cmd']):g}_{int(r['kg'])}kg"] = float(r["vx_mean"])
+    except Exception:  # noqa: BLE001
+        pass
+    return s
+
+
+T._gate_scalars = gate_scalars
 _sync = T.sync
 
 
