@@ -24,10 +24,25 @@ def get_spec() -> mujoco.MjSpec:
 GEAR_RATIO = 10.0
 KNEE_REDUCTION = 2.0
 
+# Leg motor = the organisers' posted o40 curve (joint side, hip / thigh MOTORING side; P50 torque-sensor fit):
+#     tau(w) = min(XT_PLATEAU, XT_C0 - XT_C1 w - XT_C2 w^2),  0 <= w <= XT_ZERO_SPEED   (full comment below)
+# Its stall torque and zero-torque speed are the leg effort / no-load speed everywhere (actuator cfgs, deploy.yaml
+# actuator block, audit thresholds). The earlier linear law is retired (user 2026-12-02; RETIRED_* below).
+XT_PLATEAU = 38.71
+XT_C0 = 53.34
+XT_C1 = 0.9759
+XT_C2 = 0.04997
+XT_ZERO_SPEED = 24.3
+
 STIFFNESS_HIP = 40.0
 DAMPING_HIP = 1.0
-EFFORT_HIP = 40.0
-HIP_NO_LOAD_SPEED = 19.0315
+EFFORT_HIP = XT_PLATEAU
+HIP_NO_LOAD_SPEED = XT_ZERO_SPEED
+# The RETIRED linear law's numbers, kept ONLY so old records can be recognised and upgraded
+# (scripts/motor_curve_upgrade.py) and so scripts/_actuator.py can refuse an un-upgraded deploy.yaml. Never use them
+# as motor limits.
+RETIRED_LEG_EFFORT = 40.0
+RETIRED_LEG_NO_LOAD_SPEED = 19.0315
 
 STIFFNESS_KNEE = 40.0
 DAMPING_KNEE = 1.0
@@ -197,11 +212,7 @@ def get_dhav1w_robot_cfg(delayed: bool = False) -> EntityCfg:
 # now"), so |tau| <= tau(|w|) in all four quadrants. Wheels keep the DC law above (wheel curve not yet published).
 # The training actuator (xt_curve_actuator.py) and the test tools (scripts/_actuator.py) both read these through
 # xterra_loco/actuator_curves.py.
-XT_PLATEAU = 38.71
-XT_C0 = 53.34
-XT_C1 = 0.9759
-XT_C2 = 0.04997
-XT_ZERO_SPEED = 24.3
+# (XT_PLATEAU, XT_C0..C2, XT_ZERO_SPEED are defined at the top: EFFORT_HIP / HIP_NO_LOAD_SPEED derive from them)
 XT_BRAKING = "flipped"
 
 from .xt_curve_actuator import XtCurveActuatorCfg  # noqa: E402
