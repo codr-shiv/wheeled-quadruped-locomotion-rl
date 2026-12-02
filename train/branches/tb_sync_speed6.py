@@ -7,7 +7,7 @@ custom-scalars layout). Only its inputs are extended:
     (logs/him_rsl_rl/...), then each speed-6 stage's run dir (logs/him_rsl_rl/.../*_branch_speed6_<stage>);
   * gates: S0..S4V from logs/pipeline/<stage>/gates (copied), speed-6 gates from logs/speed6/eval/<stage>_m<N>/S4V/
     gates/<N> (the same run_pipeline gate), exposed through logs/speed6/tbpipe/ (symlinks only);
-  * Pipeline/stage: S4V = 7, then V6A2 8, V6P 9, V6S1 10, V6S2 11, V6S4 12 (stage 3 = the doc's ablation, not run);
+  * Pipeline/stage: S4V = 7, then V6A2 8, V6P 9, V6S1 10, V6S2 11, V6S4 12, V6S5 13 (stage 5 = stage 4 + more tall obstacles; stage 3 = the doc's ablation, not run);
   * S4V is cut at its selected checkpoint (logs/pipeline/S4V/selected/model_3000.pt; user 2026-12-02 "Yes, cut at
     3000"): training curves and gates after iteration 3000 are left out, so the speed-6 chain, which warm-starts from
     model_3000, begins where its parent was saved. S0-S4T are shown as in the pipeline's own view.
@@ -29,13 +29,13 @@ TB = REPO / "logs" / "him_rsl_rl" / "mjlab" / "e2e" / "dhav1w"
 VPIPE = REPO / "logs" / "speed6" / "tbpipe"
 EVAL = REPO / "logs" / "speed6" / "eval"
 BASE_STAGES = ("S0", "S1", "S2", "S3", "S4", "S4S", "S4T", "S4V")
-SPEED6 = (("V6A2", "A2"), ("V6P", "P"), ("V6S1", "stage1"), ("V6S2", "stage2"), ("V6S4", "stage4"))   # stage 3 = doc ablation, not run
+SPEED6 = (("V6A2", "A2"), ("V6P", "P"), ("V6S1", "stage1"), ("V6S2", "stage2"), ("V6S4", "stage4"), ("V6S5", "stage5"))   # stage 3 = doc ablation, not run
 
 T.STAGES = BASE_STAGES + tuple(t for t, _ in SPEED6)
 T.PIPE = VPIPE
 T.OUT = REPO / "logs" / "tensorboard" / "pipeline"
 T.CURSOR = T.OUT / "_cursor.json"
-T.HINT["Pipeline/stage"] = "stage index (S0..S4 = 0..4, S4S 5, S4T 6, S4V 7; speed-6: A2 8, P 9, stage1 10, stage2 11, stage4 12)"
+T.HINT["Pipeline/stage"] = "stage index (S0..S4 = 0..4, S4S 5, S4T 6, S4V 7; speed-6: A2 8, P 9, stage1 10, stage2 11, stage4 12, stage5 13)"
 
 
 def _local(p: str) -> Path:

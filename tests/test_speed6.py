@@ -15,7 +15,7 @@ REPO = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO))
 from xterra_loco.mjlab.tasks.velocity.mdp import speed6_terms as s6  # noqa: E402
 
-STAGES = ("speed6_dash_lane", "speed6_P", "speed6_stage1", "speed6_stage2", "speed6_stage3", "speed6_stage4")
+STAGES = ("speed6_dash_lane", "speed6_P", "speed6_stage1", "speed6_stage2", "speed6_stage3", "speed6_stage4", "speed6_stage5")
 
 
 def build(cfg_path: Path, stage: str = "S4V", play: bool = False):
@@ -42,7 +42,7 @@ class TestConfigs(unittest.TestCase):
             self.assertEqual(keep(head), keep(base), name)
             y = yaml.safe_load(txt)
             self.assertTrue(y["speed6"]["enabled"], name)
-            self.assertEqual(y["speed"]["same_side"]["enabled"], name in ("speed6_stage1", "speed6_stage2", "speed6_stage3", "speed6_stage4"))
+            self.assertEqual(y["speed"]["same_side"]["enabled"], name in ("speed6_stage1", "speed6_stage2", "speed6_stage3", "speed6_stage4", "speed6_stage5"))
 
 
 class TestEnv(unittest.TestCase):
@@ -113,6 +113,19 @@ class TestEnv(unittest.TestCase):
             self.assertEqual(e3.rewards[k].weight, e4.rewards[k].weight, k)
         self.assertEqual(e4.rewards["self_clearance"].params["same_side"]["floor"], 0.045)
         self.assertEqual(e4.commands["twist"].dash_lo, 5.5)
+
+    def test_stage5(self):
+        e4, e5 = self.st["speed6_stage4"], self.st["speed6_stage5"]
+        g = e5.scene.terrain.terrain_generator
+        for c in ("boxes_a", "boxes_b", "boxes_c", "boxes_d"):
+            self.assertEqual(tuple(g.sub_terrains[c].box_height_range), (0.07, 0.12), c)
+        self.assertEqual(e5.curriculum["terrain_levels"].params["frac"], 0.75)
+        self.assertEqual(set(e4.rewards), set(e5.rewards))
+        for k in e4.rewards:
+            self.assertEqual(e4.rewards[k].weight, e5.rewards[k].weight, k)
+        tw4, tw5 = e4.commands["twist"], e5.commands["twist"]
+        self.assertEqual((tw4.lane_share, tw4.lane_lo, tw4.dash_lo), (tw5.lane_share, tw5.lane_lo, tw5.dash_lo))
+        self.assertEqual(e5.events["base_inertia"].params["corner_frac"], 0.6)
 
     def test_play_keeps_critic_payload(self):
         e = build(REPO / "configs/branches/speed6_P.yaml", play=True)
