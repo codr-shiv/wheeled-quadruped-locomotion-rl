@@ -1,0 +1,57 @@
+<mujoco model="dhav1w_ps_steps">
+  <include file="dhav1w.xml"/>
+  <statistic center="0 0 0.2" extent="1.2"/>
+  <visual>
+    <headlight diffuse="0.6 0.6 0.6" ambient="0.3 0.3 0.3" specular="0 0 0"/>
+    <rgba haze="0.15 0.25 0.35 1"/>
+    <global azimuth="120" elevation="-20"/>
+  </visual>
+  <asset>
+    <texture type="skybox" builtin="gradient" rgb1="0.3 0.5 0.7" rgb2="0 0 0" width="512" height="3072"/>
+    <texture type="2d" name="groundplane" builtin="checker" mark="edge" rgb1="0.2 0.3 0.4" rgb2="0.1 0.2 0.3"
+             markrgb="0.8 0.8 0.8" width="300" height="300"/>
+    <material name="groundplane" texture="groundplane" texuniform="true" texrepeat="5 5" reflectance="0.2"/>
+    <material name="stair" rgba="0.45 0.45 0.5 1"/>
+    <!-- Authentic mowed lawn grass turf texture -->
+    <texture type="2d" name="grass" file="../textures/grass.png"/>
+    <material name="grass" texture="grass" texuniform="true" texrepeat="30 30" reflectance="0.04" roughness="0.9"/>
+    <!-- Natural obstacle materials (stones, rocks, speed bumps, timber, turf) -->
+    <material name="stone_dark" rgba="0.32 0.34 0.36 1" specular="0.15" roughness="0.85"/>
+    <material name="stone_light" rgba="0.60 0.58 0.54 1" specular="0.2" roughness="0.75"/>
+    <material name="stone_sand" rgba="0.64 0.52 0.38 1" specular="0.1" roughness="0.9"/>
+    <material name="speedbump_yellow" rgba="0.94 0.78 0.12 1" specular="0.35" shininess="0.5"/>
+    <material name="speedbump_white" rgba="0.88 0.88 0.88 1" specular="0.25" shininess="0.4"/>
+    <material name="bump_turf" rgba="0.20 0.44 0.16 1" specular="0.08" roughness="0.95"/>
+    <material name="wood_log" rgba="0.42 0.26 0.15 1" specular="0.12" roughness="0.85"/>
+
+    <!-- High-visibility & legacy materials -->
+    <material name="obs_low"  rgba="0.20 0.78 0.85 1" specular="0.2" shininess="0.3"/>
+    <material name="obs_mid"  rgba="0.95 0.78 0.15 1" specular="0.2" shininess="0.3"/>
+    <material name="obs_high" rgba="0.92 0.32 0.18 1" specular="0.2" shininess="0.3"/>
+    <material name="step_mat" rgba="0.30 0.65 0.95 1" specular="0.2" shininess="0.3"/>
+    <material name="bump_mat" rgba="0.72 0.68 0.55 1"/>
+    <material name="ramp_mat" rgba="0.38 0.72 0.45 1"/>
+  </asset>
+  <worldbody>
+    <light pos="0 0 3.5" dir="0 0 -1" directional="true"/>
+    <geom name="floor" type="plane" size="0 0 0.05" material="grass" contype="1" conaffinity="1"/>
+    <geom name="tr_step_0" type="box" material="obs_high" contype="1" conaffinity="1" size="1.219 6.00 0.0400" pos="3.719 0.0 0.0400"/>
+    <geom name="tr_step_1" type="box" material="obs_mid" contype="1" conaffinity="1" size="1.158 6.00 0.0300" pos="8.327 0.0 0.0300"/>
+    <geom name="tr_step_2" type="box" material="obs_high" contype="1" conaffinity="1" size="1.380 6.00 0.0400" pos="12.178 0.0 0.0400"/>
+    <geom name="tr_step_3" type="box" material="obs_high" contype="1" conaffinity="1" size="0.702 6.00 0.0500" pos="16.404 0.0 0.0500"/>
+    <geom name="tr_step_4" type="box" material="obs_low" contype="1" conaffinity="1" size="0.897 6.00 0.0200" pos="19.744 0.0 0.0200"/>
+    <geom name="tr_step_5" type="box" material="obs_high" contype="1" conaffinity="1" size="1.258 6.00 0.0500" pos="23.871 0.0 0.0500"/>
+    <geom name="tr_step_6" type="box" material="obs_low" contype="1" conaffinity="1" size="0.782 6.00 0.0200" pos="27.643 0.0 0.0200"/>
+    <geom name="tr_step_7" type="box" material="obs_high" contype="1" conaffinity="1" size="1.262 6.00 0.0400" pos="30.964 0.0 0.0400"/>
+    <geom name="tr_step_8" type="box" material="obs_high" contype="1" conaffinity="1" size="1.206 6.00 0.0400" pos="35.390 0.0 0.0400"/>
+    <geom name="tr_step_9" type="box" material="obs_mid" contype="1" conaffinity="1" size="1.314 6.00 0.0300" pos="40.276 0.0 0.0300"/>
+    <geom name="tr_step_10" type="box" material="obs_mid" contype="1" conaffinity="1" size="0.756 6.00 0.0300" pos="44.481 0.0 0.0300"/>
+    <geom name="tr_step_11" type="box" material="obs_mid" contype="1" conaffinity="1" size="0.723 6.00 0.0300" pos="47.212 0.0 0.0300"/>
+    <geom name="tr_step_12" type="box" material="obs_mid" contype="1" conaffinity="1" size="1.196 6.00 0.0300" pos="51.151 0.0 0.0300"/>
+    <geom name="tr_step_13" type="box" material="obs_high" contype="1" conaffinity="1" size="0.896 6.00 0.0500" pos="54.834 0.0 0.0500"/>
+    <geom name="tr_step_14" type="box" material="obs_mid" contype="1" conaffinity="1" size="0.752 6.00 0.0300" pos="58.246 0.0 0.0300"/>
+    <geom name="tr_step_15" type="box" material="obs_low" contype="1" conaffinity="1" size="0.782 6.00 0.0200" pos="61.550 0.0 0.0200"/>
+    <geom name="tr_step_16" type="box" material="obs_low" contype="1" conaffinity="1" size="0.950 6.00 0.0200" pos="65.285 0.0 0.0200"/>
+    <geom name="tr_step_17" type="box" material="obs_high" contype="1" conaffinity="1" size="0.850 6.00 0.0500" pos="69.125 0.0 0.0500"/>
+  </worldbody>
+</mujoco>

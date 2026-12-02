@@ -158,6 +158,12 @@ class QuadrupedEnv(gym.Env):
         # Define the robot model to load to the scene ________________________________________________________
         try:  # to load the robot's model on custom terrain scene.
             root = scene_env.getroot()
+            # Scene asset files (heightmaps, textures) are stored relative to robot_model/; the combined file is
+            # written to utils/mujoco/assets/, so make them absolute here (keeps the repo relocatable).
+            for el in root.iter():
+                f = el.get('file')
+                if f and not os.path.isabs(f) and (base_path / f).exists():
+                    el.set('file', str((base_path / f).resolve()))
             # Add include of the robot model
             robot_xml_path = base_path / self.robot_cfg.mjcf_filename
             assert robot_xml_path.exists(), f'Robot model file not found: {robot_xml_path.absolute()}'

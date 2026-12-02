@@ -292,6 +292,14 @@ class EndlessLane:
                            if (mujoco.mj_id2name(model, mujoco.mjtObj.mjOBJ_GEOM, g) or '').startswith('lane_o_')
                            and not (mujoco.mj_id2name(model, mujoco.mjtObj.mjOBJ_GEOM, g) or '').startswith('lane_o_plate')}
         self.base = mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_BODY, 'base')
+        # collision culling (cull()): obstacle geoms / bodies and their original collision bits
+        self._og = np.array([g for g in range(model.ngeom)
+                             if (mujoco.mj_id2name(model, mujoco.mjtObj.mjOBJ_GEOM, g) or '').startswith('lane_o_')], int)
+        self._ob = model.geom_bodyid[self._og]
+        self._om = model.body_mocapid[self._ob]
+        self._bits = (model.geom_contype[self._og].copy(), model.geom_conaffinity[self._og].copy(),
+                      model.body_contype[self._ob].copy(), model.body_conaffinity[self._ob].copy())
+        self._grp = model.geom_group[self._og].copy()
         self.reset()
 
     # -- layout --------------------------------------------------------------------------------------------
@@ -442,6 +450,22 @@ class EndlessLane:
                 print(f'[LANE] {self.next_mark:.0f} m in {el:.1f} s ({self.next_mark / max(el, 1e-6):.2f} m/s), '
                       f'obstacles touched so far: {len(self.touch)}')
             self.next_mark += 100.0
+
+    def cull(self, radius=8.0):
+        """Collide only with obstacles within ``radius`` m (along x) of the robot. ~1100 obstacle slots exist (most
+        parked under the ground); colliding against all of them every physics step costs more than the robot itself.
+        Obstacles farther than a few metres cannot be touched within one policy tick, so results are unchanged."""
+        x = float(self.d.xpos[self.base][0])
+        pos = self.d.mocap_pos[self._om]
+        near = (np.abs(pos[:, 0] - x) < radius) & (pos[:, 2] > PARK_Z + 1.0)
+        gc, ga, bc, ba = self._bits
+        self.m.geom_contype[self._og] = np.where(near, gc, 0)
+        self.m.geom_conaffinity[self._og] = np.where(near, ga, 0)
+        self.m.body_contype[self._ob] = np.where(near, bc, 0)
+        self.m.body_conaffinity[self._ob] = np.where(near, ba, 0)
+        # draw only what is in view: parked / far obstacles go to geom group 5 (hidden in the viewer by default)
+        vis = (np.abs(pos[:, 0] - x) < max(radius, 40.0)) & (pos[:, 2] > PARK_Z + 1.0)
+        self.m.geom_group[self._og] = np.where(vis, self._grp, 5)
 
     def labels(self):
         """(x, y, text): one sign beside the lane where each surface starts."""

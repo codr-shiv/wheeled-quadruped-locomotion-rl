@@ -100,7 +100,7 @@ def to_scene(spec, cfg, name, shift_x):
             src = Path(h.get('file'))
             dst = EXT / f'{name}__{src.name}'
             shutil.copyfile(src, dst)
-            h.set('file', str(dst))
+            h.set('file', str(dst.relative_to(ROBOT_MODEL)))  # relative: the repo can move
     asset.insert(0, ET.fromstring('<texture type="skybox" builtin="gradient" rgb1="0.99 0.99 0.99" '
                                   'rgb2="0.99 0.99 0.99" width="512" height="3072"/>'))
     asset.append(ET.fromstring('<texture type="2d" name="outside" builtin="checker" mark="edge" rgb1="0.93 0.93 0.93" '

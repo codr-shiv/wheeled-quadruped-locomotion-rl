@@ -69,6 +69,9 @@ def main():
     ap.add_argument('--actuator', choices=('measured', 'trained'), default='measured')
     ap.add_argument('--port', default=None, help='transmitter serial port (default: auto)')
     ap.add_argument('--keyboard', action='store_true', help='keyboard only, do not look for the transmitter')
+    ap.add_argument('--rk4', action='store_true',
+                    help="keep the MJCF's RK4 integrator (3-4x slower: slow motion on most laptops). Default: "
+                         'semi-implicit Euler, as Terrain.py does for its viewer')
     args = ap.parse_args()
 
     env = QuadrupedEnv(robot='dhav1w', scene=args.scene, sim_dt=0.0005, base_vel_command_type='forward',
@@ -77,6 +80,8 @@ def main():
     dr.add_payload(env, Path(gym_quadruped.__file__).parent / 'utils' / 'mujoco' / 'assets' / f'dhav1w-{args.scene}.xml')
     m, d = env.mjModel, env.mjData
     drv = Dhav1wPolicyDriver(env, args.policy, args.deploy, args.actuator, dr)
+    if not args.rk4:  # Terrain.py: "Semi-implicit Euler gives 3.3x speedup over RK4 ... maintaining contact stability"
+        m.opt.integrator = mujoco.mjtIntegrator.mjINT_EULER
     tc = drv.cfg.get('twist_command') or {}
     lo = np.array([tc.get(k, [-1, 1])[0] for k in ('lin_vel_x', 'lin_vel_y', 'ang_vel_z')], np.float32)
     hi = np.array([tc.get(k, [-1, 1])[1] for k in ('lin_vel_x', 'lin_vel_y', 'ang_vel_z')], np.float32)
@@ -117,10 +122,12 @@ def main():
     print('[teleop] ' + dr.describe())
     pdt = float(drv.cfg['policy_dt'])
     falls, fell_at, x_start, t_start = 0, None, float(d.qpos[0]), float(d.time)
+    last_src = None
     with mujoco.viewer.launch_passive(m, d, key_callback=kb, show_left_ui=False, show_right_ui=False) as v:
         v.cam.type = mujoco.mjtCamera.mjCAMERA_TRACKING
         v.cam.trackbodyid = drv.base
-        v.cam.distance, v.cam.elevation, v.cam.azimuth = 3.5, -18.0, 180.0
+        v.cam.distance, v.cam.elevation = 3.5, -18.0
+        v.cam.azimuth = float(np.degrees(base_yaw(d, drv.base)))  # behind the robot, looking where it drives
         wall0, sim0 = time.perf_counter(), float(d.time)
         while v.is_running():
             if kb.reset_req or (fell_at is not None and d.time - fell_at > 2.0):
@@ -135,15 +142,23 @@ def main():
                     src, cmd = 'TRANSMITTER', np.array([c.vx, c.vy, c.wz], np.float32)
                 else:
                     src = f'KEYBOARD (transmitter: {c.reason})'
+            if src != last_src:  # log every change of input source / transmitter state (diagnosis)
+                print(f'[teleop] t={d.time:6.1f} s  input: {src}', flush=True)
+                last_src = src
             cmd = np.clip(cmd, lo, hi)
             with v.lock():
                 if lane is not None:
                     lane.update()
+                    lane.cull()
                 drv.policy_step(hold.apply(cmd, base_yaw(d, drv.base)))
-                for _ in range(drv.decimation):
+                for _ in range(drv.decimation):  # env.step() = this mj_step + Python bookkeeping we do not need here
                     ctrl, *_ = drv.torques()
                     dr.step_events(m, d, drv.base)
-                    env.step(ctrl)
+                    d.ctrl[:] = ctrl
+                    mujoco.mj_step(m, d)
+                # chase camera: follow the robot's heading smoothly (the camera turns with the robot)
+                yaw = float(np.degrees(base_yaw(d, drv.base)))
+                v.cam.azimuth += ((yaw - v.cam.azimuth + 180.0) % 360.0 - 180.0) * 0.08
                 rot = d.xmat[drv.base].reshape(3, 3)
                 tilt = float(np.degrees(np.arccos(np.clip(rot[2, 2], -1, 1))))
                 vb = rot.T @ d.qvel[0:3]

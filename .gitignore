@@ -191,3 +191,7 @@ cython_debug/
 results/
 clips/
 *.mp4
+
+# Terrain.py tool: generated scenes
+terrain_tool/.cache/
+terrain_tool/xterra_loco/mjlab/assets/dhav1w/xmls/scene_gym_*.xml

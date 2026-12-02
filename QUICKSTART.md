@@ -17,7 +17,8 @@ To pick a scene, add its name after the policy:
 ./practice.sh <final.pt> myo_dense           # dense obstacle course
 ./practice.sh <final.pt> dash100             # fixed 100 m steering lane
 ./practice.sh <final.pt> flat --keyboard     # no transmitter
-./practice.sh <final.pt> dash_endless --gamma 0.5   # heavier, harder robot
+./practice.sh <final.pt> ramps --gamma 0     # nominal robot (default gamma is 1.0)
+./practice.sh <final.pt> --vx-max 7          # full throttle = vx 7 m/s (default 6); --vx-rev 2 = full reverse -2 m/s
 ```
 
 `practice.sh` first checks the transmitter chain, then opens the viewer. If the check fails, it prints what to fix and
@@ -42,13 +43,19 @@ The keyboard drives whenever the transmitter isn't driving:
 
 | Key | Action |
 |---|---|
-| Up / Down | vx ±0.5 m/s |
-| Page Up / Page Down | vy ±0.25 m/s |
-| Left / Right | wz ±0.25 rad/s |
-| End | Stop |
-| Home | Reset to the start |
+| W / S (or Up / Down) | vx |
+| A / D (or Left / Right) | vy |
+| J / L | wz |
+| C | Lock heading |
+| G | Change gamma |
+| H | HUD on / off |
+| R | Reset |
 
-After a fall the robot resets automatically after 2 s.
+The viewer is the team's Terrain.py, copied unchanged into `terrain_tool/` from the `ultimate_test` branch, running
+on this branch's scenes. **Its default is gamma 1.0** (10 kg payload, low wheel friction, 250 N pushes every 6 s). Add
+`--gamma 0` for the nominal robot. Any other Terrain.py flag can also go after the scene name.
+
+`ENGINE=gym ./practice.sh ...` uses the older gym-quadruped viewer (`examples/teleop.py`) instead.
 
 ## If the transmitter doesn't respond
 

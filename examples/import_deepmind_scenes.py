@@ -60,9 +60,9 @@ def mjp_rough(playground: Path):
   <asset>
     {SKY}
     <!-- https://polyhaven.com/a/rock_face -->
-    <texture type="2d" name="groundplane" file="{d / 'rocky_texture.png'}"/>
+    <texture type="2d" name="groundplane" file="{(d / 'rocky_texture.png').relative_to(ROBOT_MODEL)}"/>
     <material name="groundplane" texture="groundplane" texuniform="true" texrepeat="5 5" reflectance=".8"/>
-    <hfield name="hfield" file="{d / 'hfield.png'}" size="10 10 .05 1.0"/>
+    <hfield name="hfield" file="{(d / 'hfield.png').relative_to(ROBOT_MODEL)}" size="10 10 .05 1.0"/>
     {CHECKER}
   </asset>
   <worldbody>
@@ -86,8 +86,8 @@ def mjpc_hill(mpc: Path):
 {VISUAL}
   <asset>
     {SKY}
-    <hfield name="fractal_noise" file="{d / 'fractal_noise.png'}" size="5 5 1 2"/>
-    <texture type="2d" name="martian" file="{d / 'martian.png'}"/>
+    <hfield name="fractal_noise" file="{(d / 'fractal_noise.png').relative_to(ROBOT_MODEL)}" size="5 5 1 2"/>
+    <texture type="2d" name="martian" file="{(d / 'martian.png').relative_to(ROBOT_MODEL)}"/>
     <material name="martian" texture="martian"/>
     {CHECKER}
   </asset>

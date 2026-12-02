@@ -7,8 +7,8 @@
   </visual>
   <asset>
     <texture type="skybox" builtin="gradient" rgb1="0.99 0.99 0.99" rgb2="0.99 0.99 0.99" width="512" height="3072"/>
-    <hfield name="fractal_noise" file="/home/shiv/Desktop/code/xterra/gym-quadruped/gym_quadruped/robot_model/external/mujoco_mpc/fractal_noise.png" size="5 5 1 2"/>
-    <texture type="2d" name="martian" file="/home/shiv/Desktop/code/xterra/gym-quadruped/gym_quadruped/robot_model/external/mujoco_mpc/martian.png"/>
+    <hfield name="fractal_noise" file="external/mujoco_mpc/fractal_noise.png" size="5 5 1 2"/>
+    <texture type="2d" name="martian" file="external/mujoco_mpc/martian.png"/>
     <material name="martian" texture="martian"/>
     <texture type="2d" name="outside" builtin="checker" mark="edge" rgb1="0.93 0.93 0.93" rgb2="0.93 0.93 0.93" markrgb="0 0 0" width="250" height="250"/>
     <material name="outside" texture="outside" texuniform="true" texrepeat="5 5" reflectance="0.05"/>

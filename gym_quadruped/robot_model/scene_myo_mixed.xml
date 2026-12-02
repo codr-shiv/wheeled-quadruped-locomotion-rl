@@ -13,7 +13,7 @@
     <material name="myoassist_mat_slope" />
     <material name="myoassist_mat_stepping_stones" />
     <material name="myoassist_mat_connector" />
-    <hfield name="rough_r0c3_hfield" size="4 4 0.1 1.94921" file="/home/shiv/Desktop/code/xterra/gym-quadruped/gym_quadruped/robot_model/external/myoassist/myo_mixed__myo_mixed_rough_r0c3_6807f102.png" />
+    <hfield name="rough_r0c3_hfield" size="4 4 0.1 1.94921" file="external/myoassist/myo_mixed__myo_mixed_rough_r0c3_6807f102.png" />
     <texture type="2d" name="outside" builtin="checker" mark="edge" rgb1="0.93 0.93 0.93" rgb2="0.93 0.93 0.93" markrgb="0 0 0" width="250" height="250" />
     <material name="outside" texture="outside" texuniform="true" texrepeat="5 5" reflectance="0.05" />
   </asset>
