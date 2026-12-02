@@ -193,7 +193,7 @@ class TestConfig(unittest.TestCase):
     def test_config(self):
         C = K.load_cfg(REPO / "fine_tune" / "speedmax.yaml")
         self.assertEqual(K.mode(C), "speedmax")
-        self.assertEqual(C["limits"], {"fall_cap": 6, "torque_max": 26.12, "yaw_tol": 0.03})
+        self.assertEqual(C["limits"], {"fall_cap": 6, "torque_max": 26.5, "yaw_tol": 0.03})
         self.assertEqual(C["initial_scales"]["m1"], {"G5": 1.5})
         self.assertEqual(yaml.safe_load(open(REPO / C["v2"]["rules"]))["rules"], [])
         ins = {"round": 1, "member": "m1", "parent": {"path": "x", "sha256": "y"}, "seed": 1, "iters_arg": 501,
