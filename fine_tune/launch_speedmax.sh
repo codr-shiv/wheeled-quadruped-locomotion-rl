@@ -12,7 +12,11 @@ mkdir -p "$REPO/logs/speedmax"
 systemd-run --user --unit xt-speedmax --working-directory="$REPO" -p MemoryMax=24G --setenv=PY="$PY" \
   /bin/bash "$REPO/fine_tune/run_speedmax.sh"   # REF evaluation (skips what is done) then the round loop
 # TensorBoard (transient unit, gone after a reboot): restart it too
+# line = ONE continuous run S0 -> X2 -> the current best's speedmax segments; members = every segment as its own run
 systemctl --user is-active -q xt-speedmax-tb || systemd-run --user --unit xt-speedmax-tb --working-directory="$REPO" \
-  -p MemoryMax=4G "$(dirname "$PY")/tensorboard" --logdir logs/him_rsl_rl/mjlab/speedmax --port 6008 --bind_all \
+  -p MemoryMax=4G "$(dirname "$PY")/tensorboard" \
+  --logdir_spec "line:logs/tensorboard/speedmax,members:logs/him_rsl_rl/mjlab/speedmax" --port 6008 --bind_all \
   --reload_interval 60 || true
+systemctl --user is-active -q xt-speedmax-tbsync || systemd-run --user --unit xt-speedmax-tbsync \
+  --working-directory="$REPO" -p MemoryMax=8G "$PY" train/branches/tb_sync_speedmax.py --loop 120 || true
 echo "started xt-speedmax (log logs/speedmax/run.log, decisions logs/speedmax/hub/PBT_LOG.md)"
