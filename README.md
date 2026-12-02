@@ -1,4 +1,4 @@
-> **xTerra / Team 8914 branch `gym`:** run any DHAV-Hy policy on our test terrains, see [XTERRA_GYM.md](XTERRA_GYM.md).
+> **xTerra / Team 8914 branch `gym`:** practise driving any DHAV-Hy policy with the transmitter: [QUICKSTART.md](QUICKSTART.md). Full details: [XTERRA_GYM.md](XTERRA_GYM.md).
 
 # Mujoco Gym Environment for quadupedal legged locomotion
 
