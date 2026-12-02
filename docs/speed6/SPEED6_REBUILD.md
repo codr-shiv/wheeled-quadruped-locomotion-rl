@@ -96,3 +96,29 @@ stage 3 config with thigh_drive 0.75 and sustained_torque -3.0 / frac 0.48, matc
 5.5, payload_critic, corner_lane 0.6, tall boxes c/d, row mix on all box columns as in their e2e_env_cfg). Unit
 `xt-speed6-s4` (`train/branches/run_speed6_stage4.sh`, stop file STOP4): 400 it, cap 7.0, then evals stage4 m200 /
 m399. TensorBoard: stage 4 = Pipeline/stage 12 (V6S4).
+
+## 10. Stage 5: robustness on tall obstacles (user 2026-12-02 ~17:25)
+
+"After the training ends, train for 1k more iterations on high obstacles so that exposure to it increases and
+stability also increases, just as we did in stage 1 ... focusing more on robustness while maintaining the speed."
+`configs/branches/speed6_stage5.yaml` = stage 4 unchanged (rewards, dash 0.8 / 5.5-7.0, lane 0.35 / 4.0, payload lane
+0.6, same_side, impact_relax, thigh_drive, sustained_torque: the speed recipe stays) + stronger stage-1 obstacle
+exposure: tall boxes [0.07, 0.12] on ALL four box columns (stage 1/4: boxes_c, boxes_d) and row_mix 0.75 (was 0.5) of
+box-column resets on rows 7-9. Warm stage4 model_399, 1000 iterations, cap 7.0, anchor as every stage. Unit
+`xt-speed6-s5` (`run_speed6_stage5.sh`, stop file STOP5): train, then (after stage 4's evals) evaluate m500 / m800 /
+m999. TensorBoard: Pipeline/stage 13 (V6S5). Interpretation: "high length obstacles" read as tall boxes.
+
+## 11. Stability-without-speed-loss experiments (user 2026-12-02 ~20:00, "Yes, start all three")
+
+`train/branches/run_speed6_exp3x.sh` (unit `xt-speed6-x`); evaluations with `eval_speed6_lite.py` (= eval_speed6.py
+without the ww and torque probes). Results (288 runs, seeds 200-295; flat speed 0 / 10 kg):
+
+| run | what | falls /288 | 6.5 m/s | 7.0 m/s |
+|---|---|---|---|---|
+| X1 stage5 m600 / m700 | evaluation only | 36 / 22 | - | - |
+| X2 `branch_speed6_x2_anchor399` m399 | stage5 config, warm stage4 m399, 400 it, KL anchor 0.3 to stage4 m399 at every command (`XT_ANCHOR_CMD_MAX` empty) | **5** | 6.42 / 5.82 | 6.66 / 5.34 |
+| X2 m200 | same run, iteration 200 | 29 | - | - |
+| X3 `branch_speed6_x3_recover` m299 | stage4 config, warm stage5 m800, 300 it, anchor S4V <= 5.5 | 23 | 6.34 / 3.66 | 3.78 / 3.37 |
+
+X2 m399 = submitted on main (2026-12-02). Reproduce: `bash train/branches/launch_speedlane.sh branch_speed6_x2_anchor399
+configs/branches/speed6_stage5.yaml <stage4 model_399> 0.3 "" 400 7.0 <stage4 model_399>`.
