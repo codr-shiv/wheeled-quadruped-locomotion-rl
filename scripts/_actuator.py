@@ -104,6 +104,17 @@ class ActuatorModel:
                     self.source[i] = "fallback"
                     break
 
+        # The retired linear law's numbers in a deploy.yaml would scale the curve by 40 / 38.71 (xt_scale below):
+        # refuse, never silently over-power an old export (user 2026-12-02: the posted curve everywhere).
+        if getattr(args, "actuator_model", "") in XT2026_LAWS:
+            for i, jn in enumerate(self.names):
+                k = _C.KNEE_REDUCTION if "_calf_joint" in jn else 1.0
+                if any(t in jn for t in ("_hip_joint", "_thigh_joint", "_calf_joint")) and i < len(d_vnl) \
+                        and d_vnl[i] is not None and abs(float(d_vnl[i]) - _C.RETIRED_LEG_NO_LOAD_SPEED / k) < 1e-6:
+                    raise SystemExit(f"[_actuator] {jn}: deploy.yaml carries the RETIRED linear law "
+                                     f"(velocity_limit {d_vnl[i]}): upgrade it first with "
+                                     f"python scripts/motor_curve_upgrade.py <export dir>")
+
         self.active = np.isfinite(self.sat) & np.isfinite(self.v_nl)
         # Official measured leg curve (test-only): per-joint gear ratio and the scale of this joint's effort
         # cap against the nominal 40 / 80 N.m (Terrain.py's DR scales the effort; the curve scales with it).

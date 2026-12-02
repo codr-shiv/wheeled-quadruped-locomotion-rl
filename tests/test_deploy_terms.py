@@ -35,13 +35,13 @@ class TestTorque(unittest.TestCase):
         self.assertTrue(torch.allclose(b, self.sat))
 
     def test_soft_limit_zero_below_75pct(self):
-        tau = torch.tensor([[29.0, 59.0]])
+        tau = (self.sat * 0.74).unsqueeze(0)
         self.assertEqual(float(dt.soft_torque_limit_value(tau, torch.zeros(1, 2), self.sat, self.vnl, 0.75)), 0.0)
 
     def test_soft_limit_normalised_excess(self):
-        tau = torch.tensor([[40.0, 0.0]])  # 10 Nm over 0.75 * 40
+        tau = torch.tensor([[float(self.sat[0]), 0.0]])  # 0.25 * stall over 0.75 * stall
         v = dt.soft_torque_limit_value(tau, torch.zeros(1, 2), self.sat, self.vnl, 0.75)
-        self.assertAlmostEqual(float(v), 10.0 / 40.0, places=6)
+        self.assertAlmostEqual(float(v), 0.25, places=5)
 
 
 class TestContactAndUpright(unittest.TestCase):
@@ -653,7 +653,8 @@ class TestXterra2026ActuatorCurve(unittest.TestCase):
         import _actuator as A
         names = ["FL_hip_joint", "FL_thigh_joint", "FL_calf_joint", "FL_wheel_joint"]
         ns = lambda m: argparse.Namespace(actuator_model=m, actuator_report=False)
-        return A, A.ActuatorModel(names, [40, 40, 80, 14], None, ns("auto")), A.ActuatorModel(names, [40, 40, 80, 14], None, ns("xterra2026"))
+        E = [A._C.EFFORT_HIP, A._C.EFFORT_HIP, A._C.EFFORT_KNEE, A._C.EFFORT_WHEEL]
+        return A, A.ActuatorModel(names, E, None, ns("auto")), A.ActuatorModel(names, E, None, ns("xterra2026"))
 
     def test_curve_points(self):
         import numpy as np
@@ -677,7 +678,7 @@ class TestXterra2026ActuatorCurve(unittest.TestCase):
         lo, hi = xt.limits(-dq)                                               # backward motoring mirrored
         self.assertAlmostEqual(lo[1], -hi_xt[1], places=6)
         names = ["FL_hip_joint", "FL_thigh_joint", "FL_calf_joint", "FL_wheel_joint"]
-        db = A.ActuatorModel(names, [40, 40, 80, 14], None,
+        db = A.ActuatorModel(names, [A._C.EFFORT_HIP, A._C.EFFORT_HIP, A._C.EFFORT_KNEE, A._C.EFFORT_WHEEL], None,
                              argparse.Namespace(actuator_model="xterra2026_dcbrake", actuator_report=False))
         lo_db, _ = db.limits(dq)
         self.assertTrue(np.allclose(lo_dc[:3], lo_db[:3]))                    # dcbrake: braking = DC law
