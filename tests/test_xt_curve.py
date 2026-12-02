@@ -124,12 +124,10 @@ class TestTrainingLaw(unittest.TestCase):
             np.testing.assert_allclose(hi[i].numpy(), rhi, atol=2e-4)
             np.testing.assert_allclose(lo[i].numpy(), rlo, atol=2e-4)
 
-    def test_dcbrake_test_law_keeps_dc_braking(self):
+    def test_dcbrake_law_refused(self):   # user 2026-12-03: the posted curve everywhere, never DC braking
         args = argparse.Namespace(actuator_model="xterra2026_dcbrake", actuator_report=False)
-        model = test_act.ActuatorModel(JOINTS, SAT.numpy(), None, args)
-        lo, hi = model.limits(np.full(len(JOINTS), 15.0))
-        self.assertAlmostEqual(hi[0], float(xtc.motoring_np(15.0, 1.0)), places=5)   # SAT is float32
-        self.assertAlmostEqual(lo[0], -C.EFFORT_HIP, places=5)   # SAT is float32
+        with self.assertRaises(SystemExit):
+            test_act.ActuatorModel(JOINTS, SAT.numpy(), None, args)
 
     def test_effort_scale_scales_the_curve(self):
         vel = torch.full((1, len(JOINTS)), 6.0)

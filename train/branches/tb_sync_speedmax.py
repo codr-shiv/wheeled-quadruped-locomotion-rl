@@ -3,15 +3,15 @@ continuous tensorboard run").
 
 The pipeline's own train/eval/tb_sync.py does all the work (same curves, warm-up rule, Gate/... curves, custom-scalars
 layout); only its inputs are set here (as train/branches/tb_sync_speed6.py does for the speed-6 view):
-  * S0 .. S4V: the pipeline's run dirs (logs/pipeline/state.json), read from the xterra_speed6 checkout's copies
-    (read only), S4V cut at its selected model_3000;
+  * S0 .. S4V: the pipeline's run dirs (logs/pipeline/state.json), read from this repository's tracked copies
+    logs/pipeline/<stage>/runs, S4V cut at its selected model_3000 (its iterations after 3000 were not used);
   * the speed-6 chain X2 was trained from, each cut at the checkpoint the next stage warm-started from:
     A2 (m399) -> P (m399) -> stage1 (m200) -> stage2 (m399) -> stage4 (m399) -> X2 = branch_speed6_x2_anchor399
-    (m399, the speedmax REF);
+    (m399, the speedmax REF); read from logs/speed6/<NN_stage>/runs (copies of the original runs, 2026-12-03);
   * the speedmax segments of the CURRENT BEST's lineage (latest decided round's best, followed back through each
     instruction's parent to REF), each 0..500. When the best changes, the whole line is rebuilt (TensorBoard points
     cannot be replaced); the other members stay visible as their own runs (logdir `members`).
-  * gates: S0-S4V from the pipeline, speed-6 stages and X2 from xterra_speed6 logs/speed6/eval/<tag>/S4V/gates/<N>,
+  * gates: S0-S4V from the pipeline, speed-6 stages and X2 from logs/speed6/eval/<tag>/S4V/gates/<N>,
     speedmax segments from hub rounds/rRR/mM/eval/S4V/gates/500 (all the same run_pipeline gate record).
 Pipeline/stage: S4V 7, A2 8, P 9, stage1 10, stage2 11, stage4 12, X2 13, speedmax round r segment 13 + r.
 Output: logs/tensorboard/speedmax/line (unit xt-speedmax-tbsync, every 120 s; TensorBoard xt-speedmax-tb :6008).
@@ -29,10 +29,9 @@ REPO = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO / "train" / "eval"))
 import tb_sync as T  # noqa: E402
 
-S6 = Path("/home/team8914/interiit/xterra_speed6")          # source of S0-S4V / speed-6 / X2 runs (read only)
-PIPE_SRC = S6 / "logs" / "pipeline"
-TB6 = S6 / "logs" / "him_rsl_rl" / "mjlab" / "e2e" / "dhav1w"
-EVAL6 = S6 / "logs" / "speed6" / "eval"
+PIPE_SRC = REPO / "logs" / "pipeline"                       # S0-S4V: tracked runs/<run> (events + params) per stage
+SP6 = REPO / "logs" / "speed6"                              # speed-6 path: <NN_stage>/runs/<run>, eval/<tag>
+EVAL6 = SP6 / "eval"
 HUB = REPO / "logs" / "speedmax" / "hub"
 ROOT = REPO / "logs" / "tensorboard" / "speedmax"
 VPIPE = REPO / "logs" / "speedmax" / "tb_pipe"             # symlinks only; outside the TensorBoard logdir
@@ -52,9 +51,9 @@ T.HINT["Pipeline/stage"] = ("stage index (S0..S4 = 0..4, S4S 5, S4T 6, S4V 7; sp
                             "stage4 12, X2 13; speedmax round r of the current best's lineage: 13 + r)")
 
 
-def _local(p: str) -> Path:
-    parts = Path(p).parts
-    return S6.joinpath(*parts[parts.index("logs"):])
+def _local(stage: str, p: str) -> Path:
+    """state.json run dir -> this repository's tracked copy logs/pipeline/<stage>/runs/<run>."""
+    return PIPE_SRC / stage / "runs" / Path(p).name
 
 
 def lineage() -> list[dict]:
@@ -104,11 +103,11 @@ def _stage_runs_for(lin: list[dict]):
     st = json.load(open(PIPE_SRC / "state.json"))["stages"]
     out = []
     for tag in BASE:
-        dirs = [d for d in (_local(x) for x in st.get(tag, {}).get("run_dirs", [])) if d.exists()]
+        dirs = [d for d in (_local(tag, x) for x in st.get(tag, {}).get("run_dirs", [])) if d.exists()]
         if dirs:
             out.append((tag, dirs, CUT_S4V if tag == "S4V" else None))
     for tag, suffix, cut, _ in CHAIN:
-        dirs = sorted(TB6.glob(f"*_{suffix}"))
+        dirs = sorted(SP6.glob(f"[0-9][0-9]_*/runs/*_{suffix}"))
         if dirs:
             out.append((tag, dirs[-1:], cut))
     for k, seg in enumerate(lin):

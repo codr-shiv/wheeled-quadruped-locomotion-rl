@@ -12,6 +12,14 @@ logs/*
 !logs/gates/
 !logs/eval/
 !logs/README.md
+# speedmax branch submission (user 2026-12-03): the curriculum path's runs after S4V (speed-6 stages + X2), the std
+# convergence, the ONE continuous TensorBoard run S0 -> final, and the single-runner log
+!logs/speed6/
+!logs/convergence/
+!logs/tensorboard/
+!logs/run_all.log
+logs/speed6/**/export/
+logs/speed6/**/*.partial.jsonl
 # bulky duplicates inside the tracked logs/pipeline (kept on disk, not in git): raw console logs (each stage keeps a
 # gzipped copy in runs/<run>/console.log.gz), per-gate / per-selection exports (re-creatable from the checkpoint),
 # the orchestrator's state backups and per-stage training-run copies of checkpoints other than the selected one.
