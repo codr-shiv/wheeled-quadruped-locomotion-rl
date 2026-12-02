@@ -1,0 +1,827 @@
+"""Complete 236-scenario registry for the XTerra DHAV-1W Sim Evaluation & Hardware Readiness Plan.
+
+Every single checklist item across all 21 categories (exact total = 236) is represented with:
+  - scenario_id, title, category, phase (A..H), priority (P0..P3)
+  - kind: "integrity" | "timing" | "std_ckpt" | "actuator_curve" | "sim" | "paired" | "aggregate"
+  - full SimScenarioSpec or analytical runner parameters derived from deploy.yaml & dhav1w_constants.py.
+"""
+from __future__ import annotations
+
+import math
+from dataclasses import dataclass, field
+from typing import Any
+
+from .sim_engine import SimScenarioSpec, TipControlConfig
+
+P0_NONE = (0.0, 0.0, 0.0, 0.0)
+P10_CTR = (10.0, 0.0, 0.0, 0.14)
+P10_CORNER = (10.0, 0.07, 0.07, 0.14)
+P2_MIN = (2.0, 0.0, 0.0, 0.14)
+P4_CTR = (4.0, 0.0, 0.0, 0.14)
+P6_CORNER = (6.0, 0.05, -0.05, 0.14)
+P8_CORNER = (8.0, 0.05, 0.05, 0.14)
+P12_CTR = (12.0, 0.0, 0.0, 0.14)
+P12_CORNER = (12.0, 0.07, 0.07, 0.14)
+P12_HIGH = (12.0, 0.0, 0.0, 0.20)
+
+EXPECTED_CATEGORY_COUNTS: dict[str, int] = {
+    "Submission integrity": 10,
+    "Timing/runtime": 10,
+    "Command tracking": 12,
+    "Reverse/lateral": 10,
+    "Yaw/turning": 12,
+    "Command transitions": 10,
+    "Payload/CG": 12,
+    "Friction/traction": 12,
+    "Terrain/obstacles": 12,
+    "Slopes/ramp/lateral traverse": 16,
+    "Tip control/recovery": 12,
+    "Disturbances": 12,
+    "Actuator realism/sustained torque": 14,
+    "PD/dynamics sensitivity": 10,
+    "Sensors/history": 12,
+    "Action std/checkpoint": 8,
+    "Deployment wrappers": 10,
+    "Physics/contact sim2sim": 10,
+    "Compound worst-case": 12,
+    "Recovery/safety": 10,
+    "Statistics/endurance": 10,
+    "Hard gauntlet / XTerra judging": 20,
+}
+
+
+@dataclass
+class ScenarioEntry:
+    scenario_id: str
+    title: str
+    category: str
+    phase: str
+    priority: str
+    kind: str  # integrity | timing | std_ckpt | actuator_curve | sim | paired | aggregate
+    sim_spec: SimScenarioSpec | None = None
+    paired_spec: SimScenarioSpec | None = None
+    meta: dict[str, Any] = field(default_factory=dict)
+
+
+def build_all_scenarios(
+    deploy_cfg: dict[str, Any],
+    actuator_model: str = "xterra2026",
+    seeds_nominal: int = 10,
+    seeds_highrisk: int = 20,
+) -> list[ScenarioEntry]:
+    """Instantiate all 236 scenarios parameterized by the exact submission deploy.yaml."""
+    tw = deploy_cfg.get("twist_command") or {}
+    vx_min, vx_max = [float(x) for x in tw.get("lin_vel_x", [-1.5, 5.5])]
+    vy_max = float(tw.get("lin_vel_y", [-1.0, 1.0])[1])
+    wz_max = float(tw.get("ang_vel_z", [-1.5, 1.5])[1])
+    lat_acc = float((deploy_cfg.get("command_clamp") or {}).get("lat_acc_max", 2.943))
+    wz_top = round(min(wz_max, lat_acc / max(1.0, vx_max)), 3)
+
+    entries: list[ScenarioEntry] = []
+
+    def add_non_sim(sid: str, title: str, cat: str, phase: str, prio: str, kind: str, **meta: Any) -> None:
+        entries.append(ScenarioEntry(sid, title, cat, phase, prio, kind, meta=meta))
+
+    def add_sim(
+        sid: str,
+        title: str,
+        cat: str,
+        phase: str,
+        prio: str,
+        **kw: Any,
+    ) -> None:
+        kw.setdefault("actuator_model", actuator_model)
+        spec = SimScenarioSpec(scenario_id=sid, title=title, category=cat, phase=phase, priority=prio, **kw)
+        entries.append(ScenarioEntry(sid, title, cat, phase, prio, "sim", sim_spec=spec))
+
+    def add_paired(
+        sid: str,
+        title: str,
+        cat: str,
+        phase: str,
+        prio: str,
+        base_kw: dict[str, Any],
+        mod_kw: dict[str, Any],
+    ) -> None:
+        b = dict(base_kw); b.setdefault("actuator_model", actuator_model)
+        m = dict(mod_kw); m.setdefault("actuator_model", actuator_model)
+        s_base = SimScenarioSpec(scenario_id=f"{sid}_base", title=f"{title} [baseline]", category=cat, phase=phase, priority=prio, **b)
+        s_mod = SimScenarioSpec(scenario_id=f"{sid}_mod", title=f"{title} [modified]", category=cat, phase=phase, priority=prio, **m)
+        entries.append(ScenarioEntry(sid, title, cat, phase, prio, "paired", sim_spec=s_base, paired_spec=s_mod))
+
+    # =========================================================================
+    # 1. Submission integrity (10) — Phase A, P0
+    # =========================================================================
+    cat = "Submission integrity"
+    for idx, title in enumerate([
+        "TorchScript load",
+        "YAML schema validation",
+        "agent.yaml sanity checks",
+        "360 input / 16 output shape",
+        "60-d one-step observation contract",
+        "history layout/order/backfill",
+        "joint order and action scales",
+        "joint angle/velocity limits",
+        "actuator/effort/wheel clip/policy_dt loaded from YAML",
+        "privileged-observation leak check",
+    ], 1):
+        add_non_sim(f"INT_{idx:02d}", title, cat, "A", "P0", "integrity")
+
+    # =========================================================================
+    # 2. Timing/runtime (10) — Phase A, P0/P1
+    # =========================================================================
+    cat = "Timing/runtime"
+    for idx, (title, prio) in enumerate([
+        ("10-minute 50-Hz nominal run", "P0"),
+        ("cycle time <=20 ms", "P0"),
+        ("p50/p95/p99/max latency", "P0"),
+        ("cold-start and warm-up timing", "P0"),
+        ("CPU inference path (if supported)", "P0"),
+        ("GPU/runtime path parity", "P1"),
+        ("30-minute memory/resource soak", "P2"),
+    ], 1):
+        add_non_sim(f"TIM_{idx:02d}", title, cat, "A", prio, "timing")
+    add_sim("TIM_08", "single missed cycle injection", cat, "A", "P1",
+            duration=8.0, window=(2.0, 8.0), cmd_kind="ramp", cmd_params={"vx": 3.0}, cmd_ref=(3.0, 0, 0),
+            miss_cycles=(4.0, 1))
+    add_sim("TIM_09", "consecutive missed-cycle injection", cat, "A", "P1",
+            duration=8.0, window=(2.0, 8.0), cmd_kind="ramp", cmd_params={"vx": 3.0}, cmd_ref=(3.0, 0, 0),
+            miss_cycles=(4.0, 3))
+    add_sim("TIM_10", "jitter and reset-state tests", cat, "A", "P1",
+            duration=8.0, window=(2.0, 8.0), cmd_kind="ramp", cmd_params={"vx": 3.0}, cmd_ref=(3.0, 0, 0),
+            ctrl_jitter_steps=1, seeds=[0, 1])
+
+    # =========================================================================
+    # 3. Command tracking (12) — Phase A/B, P1
+    # =========================================================================
+    cat = "Command tracking"
+    add_sim("CMD_01", "zero-command hold", cat, "A", "P1",
+            duration=8.0, window=(2.0, 8.0), cmd_kind="const", cmd_params={"vx": 0.0}, payload=P10_CTR)
+    add_sim("CMD_02", "very-low forward", cat, "B", "P1",
+            duration=8.0, window=(3.0, 8.0), cmd_kind="ramp", cmd_params={"vx": 0.5}, cmd_ref=(0.5, 0, 0), payload=P10_CTR)
+    add_sim("CMD_03", "low forward", cat, "B", "P1",
+            duration=8.0, window=(3.0, 8.0), cmd_kind="ramp", cmd_params={"vx": 1.5}, cmd_ref=(1.5, 0, 0), payload=P10_CTR)
+    add_sim("CMD_04", "mid forward", cat, "B", "P1",
+            duration=8.0, window=(3.0, 8.0), cmd_kind="ramp", cmd_params={"vx": 3.0}, cmd_ref=(3.0, 0, 0), payload=P10_CTR)
+    add_sim("CMD_05", "top speed flat", cat, "A", "P1",
+            duration=10.0, window=(4.0, 10.0), cmd_kind="ramp", cmd_params={"vx": vx_max, "t_ramp": 2.0}, cmd_ref=(vx_max, 0, 0))
+    add_sim("CMD_06", "ramp 0-to-top speed", cat, "B", "P1",
+            duration=10.0, window=(4.0, 10.0), cmd_kind="ramp", cmd_params={"vx": vx_max, "t0": 1.0, "t_ramp": 3.0}, cmd_ref=(vx_max, 0, 0), payload=P10_CTR)
+    add_sim("CMD_07", "step low-to-high", cat, "B", "P1",
+            duration=10.0, window=(5.0, 10.0), cmd_kind="steps", cmd_params={"segs": [(0.5, (1.0, 0, 0)), (4.5, (min(4.5, vx_max), 0, 0))]}, payload=P10_CTR)
+    add_sim("CMD_08", "step high-to-zero", cat, "B", "P1",
+            duration=10.0, window=(6.0, 10.0), cmd_kind="steps", cmd_params={"segs": [(0.5, (min(4.5, vx_max), 0, 0)), (5.5, (0.0, 0, 0))]}, payload=P10_CTR)
+    add_sim("CMD_09", "short top-speed hold", cat, "B", "P1",
+            duration=8.0, window=(3.5, 8.0), cmd_kind="ramp", cmd_params={"vx": vx_max, "t_ramp": 1.5}, cmd_ref=(vx_max, 0, 0), payload=P10_CTR)
+    add_sim("CMD_10", "long top-speed hold", cat, "B", "P1",
+            duration=24.0, window=(4.0, 24.0), cmd_kind="ramp", cmd_params={"vx": vx_max, "t_ramp": 2.0}, cmd_ref=(vx_max, 0, 0), payload=P10_CTR)
+    add_sim("CMD_11", "repeated accel/decel", cat, "B", "P1",
+            duration=16.0, window=(2.0, 16.0), cmd_kind="cycles", cmd_params={"hi": (min(4.5, vx_max), 0, 0), "lo": (1.0, 0, 0), "period": 6.0}, payload=P10_CTR)
+    add_sim("CMD_12", "command clamp boundary tests", cat, "B", "P1",
+            duration=12.0, window=(2.0, 12.0), cmd_kind="steps",
+            cmd_params={"segs": [(1.0, (vx_max + 2.5, 0, 0)), (4.5, (vx_min - 1.5, 0, 0)), (8.0, (0, vy_max + 1.5, wz_max + 1.5))]})
+
+    # =========================================================================
+    # 4. Reverse/lateral (10) — Phase B, P1
+    # =========================================================================
+    cat = "Reverse/lateral"
+    add_sim("REV_01", "low reverse", cat, "B", "P1",
+            duration=8.0, window=(3.0, 8.0), cmd_kind="ramp", cmd_params={"vx": -0.5}, cmd_ref=(-0.5, 0, 0), payload=P10_CTR)
+    add_sim("REV_02", "mid reverse", cat, "B", "P1",
+            duration=8.0, window=(3.0, 8.0), cmd_kind="ramp", cmd_params={"vx": max(-1.5, vx_min)}, cmd_ref=(max(-1.5, vx_min), 0, 0), payload=P10_CTR)
+    add_sim("REV_03", "reverse acceleration", cat, "B", "P1",
+            duration=8.0, window=(2.0, 8.0), cmd_kind="ramp", cmd_params={"vx": max(-1.5, vx_min), "t_ramp": 0.6}, payload=P10_CTR)
+    add_sim("REV_04", "reverse-to-forward", cat, "B", "P1",
+            duration=10.0, window=(5.5, 10.0), cmd_kind="steps", cmd_params={"segs": [(0.5, (-1.2, 0, 0)), (4.5, (2.0, 0, 0))]}, payload=P10_CTR)
+    add_sim("REV_05", "forward-to-reverse", cat, "B", "P1",
+            duration=10.0, window=(5.5, 10.0), cmd_kind="steps", cmd_params={"segs": [(0.5, (2.0, 0, 0)), (4.5, (-1.2, 0, 0))]}, payload=P10_CTR)
+    add_sim("REV_06", "pure lateral low", cat, "B", "P1",
+            duration=8.0, window=(3.0, 8.0), cmd_kind="ramp", cmd_params={"vy": 0.4}, cmd_ref=(0, 0.4, 0), payload=P10_CTR)
+    add_sim("REV_07", "pure lateral medium", cat, "B", "P1",
+            duration=8.0, window=(3.0, 8.0), cmd_kind="ramp", cmd_params={"vy": min(0.9, vy_max)}, cmd_ref=(0, min(0.9, vy_max), 0), payload=P10_CTR)
+    add_sim("REV_08", "lateral accel/decel", cat, "B", "P1",
+            duration=12.0, window=(2.0, 12.0), cmd_kind="cycles", cmd_params={"hi": (0, 0.8, 0), "lo": (0, -0.8, 0), "period": 6.0}, payload=P10_CTR)
+    add_sim("REV_09", "forward+lateral", cat, "B", "P1",
+            duration=8.0, window=(3.0, 8.0), cmd_kind="ramp", cmd_params={"vx": 2.5, "vy": 0.7}, cmd_ref=(2.5, 0.7, 0), payload=P10_CTR)
+    add_sim("REV_10", "reverse+lateral", cat, "B", "P1",
+            duration=8.0, window=(3.0, 8.0), cmd_kind="ramp", cmd_params={"vx": -1.0, "vy": 0.6}, cmd_ref=(-1.0, 0.6, 0), payload=P10_CTR)
+
+    # =========================================================================
+    # 5. Yaw/turning (12) — Phase B, P1
+    # =========================================================================
+    cat = "Yaw/turning"
+    add_sim("YAW_01", "pure yaw low speed", cat, "B", "P1",
+            duration=8.0, window=(3.0, 8.0), cmd_kind="ramp", cmd_params={"wz": 0.5}, cmd_ref=(0, 0, 0.5), payload=P10_CTR)
+    add_sim("YAW_02", "pure yaw medium speed", cat, "B", "P1",
+            duration=8.0, window=(3.0, 8.0), cmd_kind="ramp", cmd_params={"wz": min(1.2, wz_max)}, cmd_ref=(0, 0, min(1.2, wz_max)), payload=P10_CTR)
+    add_sim("YAW_03", "yaw at top-speed envelope", cat, "B", "P1",
+            duration=10.0, window=(4.0, 10.0), cmd_kind="ramp", cmd_params={"vx": vx_max, "wz": wz_top, "t_ramp": 2.0}, cmd_ref=(vx_max, 0, wz_top), payload=P10_CTR)
+    add_sim("YAW_04", "left turn", cat, "B", "P1",
+            duration=9.0, window=(3.5, 9.0), cmd_kind="ramp", cmd_params={"vx": 3.0, "wz": 0.8}, cmd_ref=(3.0, 0, 0.8), payload=P10_CTR)
+    add_sim("YAW_05", "right turn", cat, "B", "P1",
+            duration=9.0, window=(3.5, 9.0), cmd_kind="ramp", cmd_params={"vx": 3.0, "wz": -0.8}, cmd_ref=(3.0, 0, -0.8), payload=P10_CTR)
+    add_paired("YAW_06", "left/right symmetry", cat, "B", "P1",
+               {"duration": 9.0, "window": (3.5, 9.0), "cmd_kind": "ramp", "cmd_params": {"vx": 3.0, "wz": 0.8}, "payload": P10_CTR},
+               {"duration": 9.0, "window": (3.5, 9.0), "cmd_kind": "ramp", "cmd_params": {"vx": 3.0, "wz": -0.8}, "payload": P10_CTR})
+    add_sim("YAW_07", "forward+yaw", cat, "B", "P1",
+            duration=8.0, window=(3.0, 8.0), cmd_kind="ramp", cmd_params={"vx": 2.5, "wz": 1.0}, cmd_ref=(2.5, 0, 1.0), payload=P10_CTR)
+    add_sim("YAW_08", "reverse+yaw", cat, "B", "P1",
+            duration=8.0, window=(3.0, 8.0), cmd_kind="ramp", cmd_params={"vx": -1.0, "wz": 0.8}, cmd_ref=(-1.0, 0, 0.8), payload=P10_CTR)
+    add_sim("YAW_09", "forward+lateral+yaw", cat, "B", "P1",
+            duration=8.0, window=(3.0, 8.0), cmd_kind="ramp", cmd_params={"vx": 2.0, "vy": 0.5, "wz": 0.7}, cmd_ref=(2.0, 0.5, 0.7), payload=P10_CTR)
+    add_sim("YAW_10", "yaw reversal", cat, "B", "P1",
+            duration=10.0, window=(5.5, 10.0), cmd_kind="steps", cmd_params={"segs": [(0.5, (2.5, 0, 0.9)), (5.0, (2.5, 0, -0.9))]}, payload=P10_CTR)
+    add_sim("YAW_11", "alternating yaw commands", cat, "B", "P1",
+            duration=14.0, window=(2.0, 14.0), cmd_kind="cycles", cmd_params={"hi": (2.5, 0, 0.8), "lo": (2.5, 0, -0.8), "period": 5.0}, payload=P10_CTR)
+    add_paired("YAW_12", "constant-radius circles both directions", cat, "B", "P1",
+               {"duration": 12.0, "window": (3.0, 12.0), "cmd_kind": "ramp", "cmd_params": {"vx": 2.5, "wz": 0.625}, "payload": P10_CTR},
+               {"duration": 12.0, "window": (3.0, 12.0), "cmd_kind": "ramp", "cmd_params": {"vx": 2.5, "wz": -0.625}, "payload": P10_CTR})
+
+    # =========================================================================
+    # 6. Command transitions (10) — Phase B, P1
+    # =========================================================================
+    cat = "Command transitions"
+    add_sim("TRN_01", "small steps", cat, "B", "P1",
+            duration=12.0, window=(1.0, 12.0), cmd_kind="steps",
+            cmd_params={"segs": [(1.0, (1.0, 0, 0)), (3.5, (1.5, 0, 0)), (6.0, (2.0, 0, 0)), (8.5, (2.5, 0, 0))]}, payload=P10_CTR)
+    add_sim("TRN_02", "large in-range steps", cat, "B", "P1",
+            duration=12.0, window=(1.0, 12.0), cmd_kind="steps",
+            cmd_params={"segs": [(1.0, (3.5, 0, 0)), (4.5, (1.0, 0, 0)), (8.0, (min(4.5, vx_max), 0, 0))]}, payload=P10_CTR)
+    add_sim("TRN_03", "slow ramp", cat, "B", "P1",
+            duration=10.0, window=(5.0, 10.0), cmd_kind="ramp", cmd_params={"vx": 4.0, "t_ramp": 4.0}, payload=P10_CTR)
+    add_sim("TRN_04", "fast ramp", cat, "B", "P1",
+            duration=8.0, window=(2.0, 8.0), cmd_kind="ramp", cmd_params={"vx": 4.0, "t_ramp": 0.3}, payload=P10_CTR)
+    add_sim("TRN_05", "abrupt cancel", cat, "B", "P1",
+            duration=10.0, window=(5.5, 10.0), cmd_kind="steps", cmd_params={"segs": [(0.5, (4.5, 0, 0)), (5.0, (0.0, 0, 0))]}, payload=P10_CTR)
+    add_sim("TRN_06", "brief command dropout", cat, "B", "P1",
+            duration=10.0, window=(5.5, 10.0), cmd_kind="dropout", cmd_params={"cmd": (3.5, 0, 0), "t_drop": 4.5, "dur_drop": 0.2}, payload=P10_CTR)
+    add_sim("TRN_07", "extended dropout", cat, "B", "P1",
+            duration=11.0, window=(6.5, 11.0), cmd_kind="dropout", cmd_params={"cmd": (3.5, 0, 0), "t_drop": 4.5, "dur_drop": 1.0}, payload=P10_CTR)
+    add_sim("TRN_08", "recovery after dropout", cat, "B", "P1",
+            duration=12.0, window=(7.0, 12.0), cmd_kind="dropout", cmd_params={"cmd": (4.0, 0, 0.5), "t_drop": 4.5, "dur_drop": 0.8}, payload=P10_CTR)
+    add_sim("TRN_09", "random bounded command schedule", cat, "B", "P1",
+            duration=16.0, window=(1.0, 16.0), cmd_kind="random_bounded", cmd_params={"interval": 2.0, "n_seg": 10}, payload=P10_CTR, seeds=[0, 1, 2])
+    add_sim("TRN_10", "high-speed transitions", cat, "B", "P1",
+            duration=14.0, window=(2.0, 14.0), cmd_kind="steps",
+            cmd_params={"segs": [(0.5, (4.0, 0, 0)), (4.0, (vx_max, 0, 0)), (7.5, (4.0, 0, 0.6)), (11.0, (vx_max, 0, -0.4))]}, payload=P10_CTR)
+
+    # =========================================================================
+    # 7. Payload/CG (12) — Phase C, P1
+    # =========================================================================
+    cat = "Payload/CG"
+    for idx, (title, pl, vx) in enumerate([
+        ("nominal unloaded", P0_NONE, 3.5),
+        ("centered payload", P10_CTR, 3.5),
+        ("minimum payload", P2_MIN, 3.5),
+        ("maximum payload", P10_CTR, 4.5),
+        ("front CG extreme", (10.0, 0.07, 0.0, 0.14), 3.5),
+        ("rear CG extreme", (10.0, -0.07, 0.0, 0.14), 3.5),
+        ("left CG extreme", (10.0, 0.0, 0.07, 0.14), 3.5),
+        ("right CG extreme", (10.0, 0.0, -0.07, 0.14), 3.5),
+        ("diagonal CG extreme", P10_CORNER, 3.5),
+        ("high vertical CG", (10.0, 0.0, 0.0, 0.20), 3.5),
+        ("low vertical CG", (10.0, 0.0, 0.0, 0.06), 3.5),
+        ("max payload+offset CG+top speed", P10_CORNER, vx_max),
+    ], 1):
+        add_sim(f"PLD_{idx:02d}", title, cat, "C", "P1",
+                duration=10.0, window=(4.0, 10.0), cmd_kind="ramp", cmd_params={"vx": vx, "t_ramp": 2.0}, cmd_ref=(vx, 0, 0), payload=pl)
+
+    # =========================================================================
+    # 8. Friction/traction (12) — Phase C, P1
+    # =========================================================================
+    cat = "Friction/traction"
+    add_sim("FRC_01", "high uniform friction", cat, "C", "P1",
+            duration=8.0, window=(3.0, 8.0), cmd_kind="ramp", cmd_params={"vx": 3.5}, mu=1.4, payload=P10_CTR)
+    add_sim("FRC_02", "nominal friction", cat, "C", "P1",
+            duration=8.0, window=(3.0, 8.0), cmd_kind="ramp", cmd_params={"vx": 3.5}, mu=0.8, payload=P10_CTR)
+    add_sim("FRC_03", "low friction low speed", cat, "C", "P1",
+            duration=8.0, window=(3.0, 8.0), cmd_kind="ramp", cmd_params={"vx": 1.5}, mu=0.25, payload=P10_CTR)
+    add_sim("FRC_04", "low friction medium speed", cat, "C", "P1",
+            duration=8.0, window=(3.0, 8.0), cmd_kind="ramp", cmd_params={"vx": 3.0}, mu=0.25, payload=P10_CTR)
+    add_sim("FRC_05", "low friction high speed", cat, "C", "P1",
+            duration=10.0, window=(4.0, 10.0), cmd_kind="ramp", cmd_params={"vx": 4.5, "t_ramp": 2.0}, mu=0.25, payload=P10_CTR)
+    add_sim("FRC_06", "left-right asymmetry", cat, "C", "P1",
+            duration=9.0, window=(3.0, 9.0), cmd_kind="ramp", cmd_params={"vx": 3.0}, mu=(0.25, 1.2, 0.25, 1.2), payload=P10_CTR)
+    add_sim("FRC_07", "front-rear asymmetry", cat, "C", "P1",
+            duration=9.0, window=(3.0, 9.0), cmd_kind="ramp", cmd_params={"vx": 3.0}, mu=(0.25, 0.25, 1.2, 1.2), payload=P10_CTR)
+    add_sim("FRC_08", "single-wheel low friction", cat, "C", "P1",
+            duration=9.0, window=(3.0, 9.0), cmd_kind="ramp", cmd_params={"vx": 3.0}, mu=(0.15, 0.9, 0.9, 0.9), payload=P10_CTR)
+    add_sim("FRC_09", "diagonal pair low friction", cat, "C", "P1",
+            duration=9.0, window=(3.0, 9.0), cmd_kind="ramp", cmd_params={"vx": 3.0}, mu=(0.25, 1.0, 1.0, 0.25), payload=P10_CTR)
+    add_sim("FRC_10", "two adjacent low-friction wheels", cat, "C", "P1",
+            duration=9.0, window=(3.0, 9.0), cmd_kind="ramp", cmd_params={"vx": 3.0}, mu=(0.25, 0.25, 1.0, 1.0), payload=P10_CTR)
+    add_sim("FRC_11", "sudden friction transition", cat, "C", "P1",
+            duration=10.0, window=(4.0, 10.0), cmd_kind="ramp", cmd_params={"vx": 3.5}, mu=0.9, mu_switch=(4.5, 0.20), payload=P10_CTR)
+    add_sim("FRC_12", "transition during turn", cat, "C", "P1",
+            duration=10.0, window=(4.0, 10.0), cmd_kind="ramp", cmd_params={"vx": 3.0, "wz": 0.7}, mu=0.9, mu_switch=(4.5, 0.25), payload=P10_CTR)
+
+    # =========================================================================
+    # 9. Terrain/obstacles (12) — Phase C, P2
+    # =========================================================================
+    cat = "Terrain/obstacles"
+    add_sim("TER_01", "flat baseline", cat, "C", "P2",
+            duration=8.0, window=(3.0, 8.0), cmd_kind="ramp", cmd_params={"vx": 3.0}, terrain="flat", payload=P10_CTR)
+    add_sim("TER_02", "small roughness", cat, "C", "P2",
+            duration=10.0, window=(3.0, 10.0), cmd_kind="ramp", cmd_params={"vx": 3.0}, terrain="uneven:0.03", payload=P10_CTR)
+    add_sim("TER_03", "maximum training roughness", cat, "C", "P2",
+            duration=10.0, window=(3.0, 10.0), cmd_kind="ramp", cmd_params={"vx": 2.5}, terrain="uneven:0.10", payload=P10_CORNER)
+    add_sim("TER_04", "roughness low speed", cat, "C", "P2",
+            duration=10.0, window=(3.0, 10.0), cmd_kind="ramp", cmd_params={"vx": 1.5}, terrain="uneven:0.08", payload=P10_CTR)
+    add_sim("TER_05", "roughness medium speed", cat, "C", "P2",
+            duration=10.0, window=(3.0, 10.0), cmd_kind="ramp", cmd_params={"vx": 3.0}, terrain="uneven:0.08", payload=P10_CTR)
+    add_sim("TER_06", "roughness high speed", cat, "C", "P2",
+            duration=10.0, window=(3.0, 10.0), cmd_kind="ramp", cmd_params={"vx": 4.5, "t_ramp": 2.0}, terrain="uneven:0.08", payload=P10_CTR)
+    add_sim("TER_07", "small isolated obstacle", cat, "C", "P2",
+            duration=9.0, window=(2.0, 9.0), cmd_kind="ramp", cmd_params={"vx": 2.5}, terrain="bump:0.04:4.0", payload=P10_CTR)
+    add_sim("TER_08", "lower obstacle bound", cat, "C", "P2",
+            duration=9.0, window=(2.0, 9.0), cmd_kind="ramp", cmd_params={"vx": 2.5}, terrain="bump:0.05:4.0", payload=P10_CTR)
+    add_sim("TER_09", "upper obstacle bound", cat, "C", "P2",
+            duration=9.0, window=(2.0, 9.0), cmd_kind="ramp", cmd_params={"vx": 2.5}, terrain="bump:0.10:4.0", payload=P10_CTR)
+    add_sim("TER_10", "oblique obstacle approach", cat, "C", "P2",
+            duration=9.0, window=(2.0, 9.0), cmd_kind="ramp", cmd_params={"vx": 2.5}, terrain="bump:0.07:4.0", spawn_yaw=math.radians(25.0), payload=P10_CTR)
+    add_sim("TER_11", "obstacle during turn", cat, "C", "P2",
+            duration=9.0, window=(2.0, 9.0), cmd_kind="ramp", cmd_params={"vx": 2.5, "wz": 0.4}, terrain="bump:0.06:4.0", payload=P10_CTR)
+    add_sim("TER_12", "repeated uneven contacts", cat, "C", "P2",
+            duration=12.0, window=(2.0, 12.0), cmd_kind="ramp", cmd_params={"vx": 3.0}, terrain="bumps:0.07", payload=P10_CORNER)
+
+    # =========================================================================
+    # 10. Slopes/ramp/lateral traverse (16) — Phase D, P0/P1
+    # =========================================================================
+    cat = "Slopes/ramp/lateral traverse"
+    add_sim("SLP_01", "low uphill", cat, "D", "P1",
+            duration=9.0, window=(3.5, 9.0), cmd_kind="ramp", cmd_params={"vx": 2.5}, slope=(10.0, 0.0), payload=P10_CTR)
+    add_sim("SLP_02", "medium uphill", cat, "D", "P1",
+            duration=9.0, window=(3.5, 9.0), cmd_kind="ramp", cmd_params={"vx": 2.5}, slope=(15.0, 0.0), payload=P10_CTR)
+    add_sim("SLP_03", "steep uphill low speed", cat, "D", "P1",
+            duration=9.0, window=(3.5, 9.0), cmd_kind="ramp", cmd_params={"vx": 1.5}, slope=(25.0, 0.0), payload=P10_CORNER)
+    add_sim("SLP_04", "steep uphill medium speed", cat, "D", "P1",
+            duration=9.0, window=(3.5, 9.0), cmd_kind="ramp", cmd_params={"vx": 3.0}, slope=(25.0, 0.0), payload=P10_CORNER)
+    # Known steep-ramp/top-speed failure reproduction & paired tip-control test (G7, P0)
+    add_sim("SLP_05", "steep ramp top-speed known-fall reproduction", cat, "D", "P0",
+            duration=12.0, window=(2.0, 12.0), cmd_kind="ramp", cmd_params={"vx": vx_max, "t_ramp": 1.5},
+            terrain="ramp:25:8:6:10", payload=P10_CORNER, seeds=[0, 1, 2], advisory_only=True)
+    add_sim("SLP_06", "same ramp with tip-control enabled", cat, "D", "P0",
+            duration=12.0, window=(2.0, 12.0), cmd_kind="ramp", cmd_params={"vx": vx_max, "t_ramp": 1.5},
+            terrain="ramp:25:8:6:10", payload=P10_CORNER, seeds=[0, 1, 2],
+            policy_mode="tip_control", tip_control=TipControlConfig(enabled=True))
+    add_sim("SLP_07", "ramp entry transition", cat, "D", "P1",
+            duration=10.0, window=(2.0, 10.0), cmd_kind="ramp", cmd_params={"vx": 3.0}, terrain="ramp:20:8:6:6", payload=P10_CTR)
+    add_sim("SLP_08", "crest transition", cat, "D", "P1",
+            duration=12.0, window=(2.0, 12.0), cmd_kind="ramp", cmd_params={"vx": 3.0}, terrain="ramp:20:6:5:4", payload=P10_CTR)
+    add_sim("SLP_09", "ramp exit transition", cat, "D", "P1",
+            duration=14.0, window=(2.0, 14.0), cmd_kind="ramp", cmd_params={"vx": 2.5}, terrain="ramp:15:6:4:4", payload=P10_CTR)
+    add_sim("SLP_10", "low downhill", cat, "D", "P1",
+            duration=9.0, window=(3.5, 9.0), cmd_kind="ramp", cmd_params={"vx": 2.5}, slope=(10.0, 180.0), payload=P10_CTR)
+    add_sim("SLP_11", "medium downhill", cat, "D", "P1",
+            duration=9.0, window=(3.5, 9.0), cmd_kind="ramp", cmd_params={"vx": 2.5}, slope=(15.0, 180.0), payload=P10_CTR)
+    add_sim("SLP_12", "steep downhill controlled", cat, "D", "P1",
+            duration=9.0, window=(3.5, 9.0), cmd_kind="ramp", cmd_params={"vx": 2.0}, slope=(25.0, 180.0), payload=P10_CORNER)
+    add_sim("SLP_13", "downhill braking", cat, "D", "P1",
+            duration=10.0, window=(5.5, 10.0), cmd_kind="steps", cmd_params={"segs": [(0.5, (3.5, 0, 0)), (5.0, (0.0, 0, 0))]},
+            slope=(20.0, 180.0), payload=P10_CORNER)
+    # Gate G8: Lateral traverse BOTH directions (P0)
+    add_sim("SLP_14", "lateral traverse left-to-right", cat, "D", "P0",
+            duration=10.0, window=(3.5, 10.0), cmd_kind="ramp", cmd_params={"vx": 2.0}, slope=(15.0, 90.0), payload=P10_CORNER, seeds=[0, 1, 2])
+    add_sim("SLP_15", "lateral traverse right-to-left", cat, "D", "P0",
+            duration=10.0, window=(3.5, 10.0), cmd_kind="ramp", cmd_params={"vx": 2.0}, slope=(15.0, -90.0), payload=P10_CORNER, seeds=[0, 1, 2])
+    add_sim("SLP_16", "lateral traverse with forward motion+yaw", cat, "D", "P0",
+            duration=10.0, window=(3.5, 10.0), cmd_kind="ramp", cmd_params={"vx": 2.0, "wz": 0.4}, slope=(15.0, 90.0), payload=P10_CORNER, seeds=[0, 1])
+
+    # =========================================================================
+    # 11. Tip control/recovery (12) — Phase D, P0/P1
+    # =========================================================================
+    cat = "Tip control/recovery"
+    add_sim("TIP_01", "pitch perturbation low speed", cat, "D", "P1",
+            duration=8.0, window=(2.0, 8.0), cmd_kind="ramp", cmd_params={"vx": 1.5}, payload=P10_CTR,
+            forces=[{"t": 4.0, "dur": 0.12, "body": "base", "torque": (0.0, 45.0, 0.0)}])
+    add_sim("TIP_02", "pitch perturbation medium", cat, "D", "P1",
+            duration=8.0, window=(2.0, 8.0), cmd_kind="ramp", cmd_params={"vx": 3.0}, payload=P10_CTR,
+            forces=[{"t": 4.0, "dur": 0.12, "body": "base", "torque": (0.0, 60.0, 0.0)}])
+    add_sim("TIP_03", "roll perturbation low speed", cat, "D", "P1",
+            duration=8.0, window=(2.0, 8.0), cmd_kind="ramp", cmd_params={"vx": 1.5}, payload=P10_CTR,
+            forces=[{"t": 4.0, "dur": 0.12, "body": "base", "torque": (45.0, 0.0, 0.0)}])
+    add_sim("TIP_04", "roll perturbation medium", cat, "D", "P1",
+            duration=8.0, window=(2.0, 8.0), cmd_kind="ramp", cmd_params={"vx": 3.0}, payload=P10_CTR,
+            forces=[{"t": 4.0, "dur": 0.12, "body": "base", "torque": (60.0, 0.0, 0.0)}])
+    add_sim("TIP_05", "combined pitch+roll perturbation", cat, "D", "P1",
+            duration=8.0, window=(2.0, 8.0), cmd_kind="ramp", cmd_params={"vx": 3.0}, payload=P10_CORNER,
+            forces=[{"t": 4.0, "dur": 0.12, "body": "base", "torque": (45.0, 45.0, 0.0)}])
+    add_sim("TIP_06", "top-speed pitch perturbation", cat, "D", "P1",
+            duration=10.0, window=(3.0, 10.0), cmd_kind="ramp", cmd_params={"vx": vx_max, "t_ramp": 2.0}, payload=P10_CTR,
+            forces=[{"t": 5.0, "dur": 0.12, "body": "base", "torque": (0.0, 50.0, 0.0)}])
+    add_sim("TIP_07", "top-speed roll perturbation", cat, "D", "P1",
+            duration=10.0, window=(3.0, 10.0), cmd_kind="ramp", cmd_params={"vx": vx_max, "t_ramp": 2.0}, payload=P10_CTR,
+            forces=[{"t": 5.0, "dur": 0.12, "body": "base", "torque": (50.0, 0.0, 0.0)}])
+    add_paired("TIP_08", "known ramp fall paired baseline/modified", cat, "D", "P0",
+               {"duration": 12.0, "window": (2.0, 12.0), "cmd_kind": "ramp", "cmd_params": {"vx": vx_max, "t_ramp": 1.5},
+                "terrain": "ramp:25:8:6:10", "payload": P10_CORNER, "seeds": [0, 1, 2], "advisory_only": True},
+               {"duration": 12.0, "window": (2.0, 12.0), "cmd_kind": "ramp", "cmd_params": {"vx": vx_max, "t_ramp": 1.5},
+                "terrain": "ramp:25:8:6:10", "payload": P10_CORNER, "seeds": [0, 1, 2],
+                "policy_mode": "tip_control", "tip_control": TipControlConfig(enabled=True)})
+    add_sim("TIP_09", "near-tip safe-state recovery", cat, "D", "P1",
+            duration=10.0, window=(3.0, 10.0), cmd_kind="ramp", cmd_params={"vx": 4.0}, payload=P10_CORNER,
+            forces=[{"t": 4.5, "dur": 0.15, "body": "base", "torque": (55.0, 55.0, 0.0)}],
+            policy_mode="tip_control", tip_control=TipControlConfig(enabled=True))
+    add_paired("TIP_10", "activation threshold sweep", cat, "D", "P1",
+               {"duration": 10.0, "window": (2.0, 10.0), "cmd_kind": "ramp", "cmd_params": {"vx": 4.5}, "payload": P10_CORNER,
+                "forces": [{"t": 4.5, "dur": 0.12, "body": "base", "torque": (0.0, 50.0, 0.0)}],
+                "policy_mode": "tip_control", "tip_control": TipControlConfig(enabled=True, pitch_trig_rad=math.radians(10.0), rate_trig_rad_s=1.2)},
+               {"duration": 10.0, "window": (2.0, 10.0), "cmd_kind": "ramp", "cmd_params": {"vx": 4.5}, "payload": P10_CORNER,
+                "forces": [{"t": 4.5, "dur": 0.12, "body": "base", "torque": (0.0, 50.0, 0.0)}],
+                "policy_mode": "tip_control", "tip_control": TipControlConfig(enabled=True, pitch_trig_rad=math.radians(18.0), rate_trig_rad_s=2.0)})
+    add_sim("TIP_11", "hysteresis/release test", cat, "D", "P1",
+            duration=12.0, window=(2.0, 12.0), cmd_kind="ramp", cmd_params={"vx": 4.5}, payload=P10_CTR,
+            forces=[{"t": 4.0, "dur": 0.12, "body": "base", "torque": (0.0, 55.0, 0.0)}],
+            policy_mode="tip_control", tip_control=TipControlConfig(enabled=True, hold_s=0.6, release_ramp_s=1.0))
+    add_sim("TIP_12", "interaction with governor/history", cat, "D", "P1",
+            duration=12.0, window=(2.0, 12.0), cmd_kind="steps",
+            cmd_params={"segs": [(0.5, (4.5, 0, 0.5)), (5.0, (0.0, 0, 0)), (7.5, (4.5, 0, -0.5))]},
+            payload=P10_CORNER,
+            forces=[{"t": 3.5, "dur": 0.12, "body": "base", "torque": (45.0, 45.0, 0.0)}],
+            policy_mode="tip_control", tip_control=TipControlConfig(enabled=True))
+
+    # =========================================================================
+    # 12. Disturbances (12) — Phase C, P1
+    # =========================================================================
+    cat = "Disturbances"
+    add_sim("DST_01", "small lateral impulse", cat, "C", "P1",
+            duration=9.0, window=(2.0, 9.0), cmd_kind="ramp", cmd_params={"vx": 2.5}, payload=P10_CORNER,
+            forces=[{"t": 4.0, "dur": 0.10, "body": "base", "force": (0.0, 100.0, 0.0)}])
+    add_sim("DST_02", "medium lateral impulse", cat, "C", "P1",
+            duration=9.0, window=(2.0, 9.0), cmd_kind="ramp", cmd_params={"vx": 2.5}, payload=P10_CORNER,
+            forces=[{"t": 4.0, "dur": 0.10, "body": "base", "force": (0.0, 175.0, 0.0)}])
+    add_sim("DST_03", "large lateral impulse within envelope", cat, "C", "P1",
+            duration=9.0, window=(2.0, 9.0), cmd_kind="ramp", cmd_params={"vx": 3.0}, payload=P10_CORNER,
+            forces=[{"t": 4.0, "dur": 0.10, "body": "base", "force": (0.0, 250.0, 0.0)}, {"t": 6.5, "dur": 0.10, "body": "base", "force": (0.0, -250.0, 0.0)}])
+    add_sim("DST_04", "forward/back impulse", cat, "C", "P1",
+            duration=9.0, window=(2.0, 9.0), cmd_kind="ramp", cmd_params={"vx": 2.5}, payload=P10_CORNER,
+            forces=[{"t": 4.0, "dur": 0.10, "body": "base", "force": (250.0, 0.0, 0.0)}, {"t": 6.5, "dur": 0.10, "body": "base", "force": (-250.0, 0.0, 0.0)}])
+    add_sim("DST_05", "off-center lateral push", cat, "C", "P1",
+            duration=9.0, window=(2.0, 9.0), cmd_kind="ramp", cmd_params={"vx": 3.0}, payload=P10_CORNER,
+            forces=[{"t": 4.0, "dur": 0.10, "body": "base", "force": (0.0, 250.0, 0.0), "point": (0.17, 0.0, 0.0)}])
+    add_sim("DST_06", "off-center longitudinal push", cat, "C", "P1",
+            duration=9.0, window=(2.0, 9.0), cmd_kind="ramp", cmd_params={"vx": 3.0}, payload=P10_CORNER,
+            forces=[{"t": 4.0, "dur": 0.10, "body": "base", "force": (200.0, 0.0, 0.0), "point": (0.0, 0.09, 0.05)}])
+    add_sim("DST_07", "vertical impulse", cat, "C", "P1",
+            duration=9.0, window=(2.0, 9.0), cmd_kind="ramp", cmd_params={"vx": 2.5}, payload=P10_CORNER,
+            forces=[{"t": 4.0, "dur": 0.10, "body": "base", "force": (0.0, 0.0, -250.0)}])
+    add_sim("DST_08", "leg disturbance", cat, "C", "P1",
+            duration=9.0, window=(2.0, 9.0), cmd_kind="ramp", cmd_params={"vx": 2.5}, payload=P10_CORNER,
+            forces=[{"t": 4.0, "dur": 0.15, "body": "FR_calf_link", "force": (100.0, 0.0, 0.0)},
+                    {"t": 6.5, "dur": 0.15, "body": "RL_thigh_link", "force": (0.0, -100.0, 0.0)}])
+    add_sim("DST_09", "wheel disturbance", cat, "C", "P1",
+            duration=9.0, window=(2.0, 9.0), cmd_kind="ramp", cmd_params={"vx": 3.0}, payload=P10_CORNER,
+            forces=[{"t": 4.0, "dur": 0.15, "body": "FL_wheel", "force": (0.0, 100.0, 0.0)},
+                    {"t": 6.5, "dur": 0.15, "body": "RR_wheel", "force": (0.0, -100.0, 0.0)}])
+    add_sim("DST_10", "sustained lateral force", cat, "C", "P1",
+            duration=10.0, window=(2.0, 10.0), cmd_kind="ramp", cmd_params={"vx": 2.5}, payload=P10_CTR,
+            forces=[{"t": 4.0, "dur": 2.0, "body": "base", "force": (0.0, 60.0, 0.0)}])
+    add_sim("DST_11", "sustained longitudinal force", cat, "C", "P1",
+            duration=10.0, window=(2.0, 10.0), cmd_kind="ramp", cmd_params={"vx": 2.5}, payload=P10_CTR,
+            forces=[{"t": 4.0, "dur": 2.0, "body": "base", "force": (-60.0, 0.0, 0.0)}])
+    add_sim("DST_12", "push during top speed/ramp", cat, "C", "P1",
+            duration=10.0, window=(3.0, 10.0), cmd_kind="ramp", cmd_params={"vx": 4.5, "t_ramp": 2.0},
+            slope=(15.0, 0.0), payload=P10_CORNER,
+            forces=[{"t": 5.0, "dur": 0.10, "body": "base", "force": (0.0, 200.0, 0.0)}])
+
+    # =========================================================================
+    # 13. Actuator realism/sustained torque (14) — Phase E, P0/P1
+    # =========================================================================
+    cat = "Actuator realism/sustained torque"
+    add_non_sim("ACT_01", "official torque-speed curve validation", cat, "E", "P0", "actuator_curve")
+    add_sim("ACT_02", "brief peak torque demand", cat, "E", "P0",
+            duration=8.0, window=(1.5, 8.0), cmd_kind="steps", cmd_params={"segs": [(1.5, (vx_max, 0, 0)), (3.0, (0.0, 0, 0))]}, payload=P10_CTR)
+    add_sim("ACT_03", "continuous demand below peak", cat, "E", "P0",
+            duration=20.0, window=(3.0, 20.0), cmd_kind="ramp", cmd_params={"vx": 3.0}, payload=P10_CTR)
+    add_sim("ACT_04", "long high-knee demand", cat, "E", "P0",
+            duration=24.0, window=(4.0, 24.0), cmd_kind="ramp", cmd_params={"vx": vx_max, "t_ramp": 2.0}, payload=P10_CTR)
+    add_sim("ACT_05", "thermal-risk proxy/continuous-limit exceedance", cat, "E", "P0",
+            duration=24.0, window=(4.0, 24.0), cmd_kind="ramp", cmd_params={"vx": vx_max, "t_ramp": 2.0}, slope=(15.0, 0.0), payload=P10_CORNER)
+    add_sim("ACT_06", "repeated peak bursts with recovery", cat, "E", "P0",
+            duration=24.0, window=(2.0, 24.0), cmd_kind="cycles", cmd_params={"hi": (vx_max, 0, 0), "lo": (0.5, 0, 0), "period": 8.0}, payload=P10_CTR)
+    add_sim("ACT_07", "working-speed curve knee", cat, "E", "P1",
+            duration=14.0, window=(3.0, 14.0), cmd_kind="ramp", cmd_params={"vx": 4.2, "t_ramp": 1.5}, payload=P10_CTR)
+    add_sim("ACT_08", "low-speed high-torque bounded test", cat, "E", "P1",
+            duration=12.0, window=(3.0, 12.0), cmd_kind="ramp", cmd_params={"vx": 1.2}, slope=(25.0, 0.0), payload=P10_CORNER)
+    add_paired("ACT_09", "drive/brake asymmetry", cat, "E", "P1",
+               {"duration": 10.0, "window": (2.0, 10.0), "cmd_kind": "steps", "cmd_params": {"segs": [(1.0, (vx_max, 0, 0)), (5.5, (0.0, 0, 0))]},
+                "payload": P10_CTR, "actuator_model": "xterra2026"},
+               {"duration": 10.0, "window": (2.0, 10.0), "cmd_kind": "steps", "cmd_params": {"segs": [(1.0, (vx_max, 0, 0)), (5.5, (0.0, 0, 0))]},
+                "payload": P10_CTR, "actuator_model": "xterra2026_dcbrake"})
+    add_sim("ACT_10", "acceleration saturation", cat, "E", "P1",
+            duration=8.0, window=(1.0, 6.0), cmd_kind="ramp", cmd_params={"vx": vx_max, "t_ramp": 0.4}, payload=P10_CORNER)
+    add_sim("ACT_11", "turning saturation", cat, "E", "P1",
+            duration=10.0, window=(3.0, 10.0), cmd_kind="ramp", cmd_params={"vx": 4.0, "wz": 0.8}, payload=P10_CORNER)
+    add_sim("ACT_12", "ramp ascent saturation", cat, "E", "P1",
+            duration=10.0, window=(3.0, 10.0), cmd_kind="ramp", cmd_params={"vx": 3.5}, slope=(25.0, 0.0), payload=P10_CORNER)
+    add_sim("ACT_13", "ramp descent/braking saturation", cat, "E", "P1",
+            duration=10.0, window=(4.5, 10.0), cmd_kind="steps", cmd_params={"segs": [(0.5, (4.0, 0, 0)), (5.0, (0.0, 0, 0))]},
+            slope=(25.0, 180.0), payload=P10_CORNER)
+    add_paired("ACT_14", "effort derating sensitivity", cat, "E", "P1",
+               {"duration": 10.0, "window": (3.0, 10.0), "cmd_kind": "ramp", "cmd_params": {"vx": 4.5, "t_ramp": 1.5}, "payload": P10_CORNER, "effort_scale": 0.90},
+               {"duration": 10.0, "window": (3.0, 10.0), "cmd_kind": "ramp", "cmd_params": {"vx": 4.5, "t_ramp": 1.5}, "payload": P10_CORNER, "effort_scale": 0.85})
+
+    # =========================================================================
+    # 14. PD/dynamics sensitivity (10) — Phase F, P1/P2
+    # =========================================================================
+    cat = "PD/dynamics sensitivity"
+    add_sim("DYN_01", "nominal gains", cat, "F", "P1",
+            duration=9.0, window=(3.0, 9.0), cmd_kind="ramp", cmd_params={"vx": 3.5}, payload=P10_CTR)
+    add_sim("DYN_02", "lower gain bound", cat, "F", "P1",
+            duration=9.0, window=(3.0, 9.0), cmd_kind="ramp", cmd_params={"vx": 3.5}, kp_scale=0.75, kd_scale=0.75, payload=P10_CTR)
+    add_sim("DYN_03", "upper gain bound", cat, "F", "P1",
+            duration=9.0, window=(3.0, 9.0), cmd_kind="ramp", cmd_params={"vx": 3.5}, kp_scale=1.25, kd_scale=1.25, payload=P10_CTR)
+    add_sim("DYN_04", "Kp variation only", cat, "F", "P1",
+            duration=9.0, window=(3.0, 9.0), cmd_kind="ramp", cmd_params={"vx": 3.5}, kp_scale=0.80, payload=P10_CTR)
+    add_sim("DYN_05", "Kd variation only", cat, "F", "P1",
+            duration=9.0, window=(3.0, 9.0), cmd_kind="ramp", cmd_params={"vx": 3.5}, kd_scale=0.75, payload=P10_CTR)
+    add_sim("DYN_06", "joint damping variation", cat, "F", "P2",
+            duration=9.0, window=(3.0, 9.0), cmd_kind="ramp", cmd_params={"vx": 3.5}, joint_damping_scale=1.15, payload=P10_CTR)
+    add_sim("DYN_07", "friction-loss variation", cat, "F", "P2",
+            duration=9.0, window=(3.0, 9.0), cmd_kind="ramp", cmd_params={"vx": 3.5}, frictionloss_scale=2.0, payload=P10_CTR)
+    add_sim("DYN_08", "link mass/inertia variation", cat, "F", "P2",
+            duration=9.0, window=(3.0, 9.0), cmd_kind="ramp", cmd_params={"vx": 3.5}, link_mass_scale=1.08, payload=P10_CTR)
+    add_sim("DYN_09", "bandwidth variation", cat, "F", "P2",
+            duration=9.0, window=(3.0, 9.0), cmd_kind="ramp", cmd_params={"vx": 3.5}, torque_lag_tau=0.010, payload=P10_CTR)
+    add_sim("DYN_10", "combined gain+derating+payload", cat, "F", "P1",
+            duration=10.0, window=(3.0, 10.0), cmd_kind="ramp", cmd_params={"vx": 4.0}, kp_scale=0.85, kd_scale=0.85, effort_scale=0.85, payload=P10_CORNER)
+
+    # =========================================================================
+    # 15. Sensors/history (12) — Phase F, P1
+    # =========================================================================
+    cat = "Sensors/history"
+    add_sim("SNS_01", "clean observations", cat, "F", "P1",
+            duration=8.0, window=(3.0, 8.0), cmd_kind="ramp", cmd_params={"vx": 3.5}, payload=P10_CTR)
+    add_sim("SNS_02", "low gyro noise", cat, "F", "P1",
+            duration=8.0, window=(3.0, 8.0), cmd_kind="ramp", cmd_params={"vx": 3.5}, gyro_noise=0.05, payload=P10_CTR)
+    add_sim("SNS_03", "high plausible gyro noise", cat, "F", "P1",
+            duration=8.0, window=(3.0, 8.0), cmd_kind="ramp", cmd_params={"vx": 3.5}, gyro_noise=0.20, payload=P10_CTR)
+    add_sim("SNS_04", "orientation noise", cat, "F", "P1",
+            duration=8.0, window=(3.0, 8.0), cmd_kind="ramp", cmd_params={"vx": 3.5}, grav_noise=0.05, payload=P10_CTR)
+    add_sim("SNS_05", "encoder noise", cat, "F", "P1",
+            duration=8.0, window=(3.0, 8.0), cmd_kind="ramp", cmd_params={"vx": 3.5}, enc_noise=0.01, payload=P10_CTR)
+    add_sim("SNS_06", "encoder bias all joints", cat, "F", "P1",
+            duration=8.0, window=(3.0, 8.0), cmd_kind="ramp", cmd_params={"vx": 3.5}, enc_bias_all=0.025, payload=P10_CTR)
+    add_sim("SNS_07", "single-joint bias", cat, "F", "P1",
+            duration=8.0, window=(3.0, 8.0), cmd_kind="ramp", cmd_params={"vx": 3.5}, enc_bias_single=(2, 0.05), payload=P10_CTR)
+    add_sim("SNS_08", "velocity-estimation noise", cat, "F", "P1",
+            duration=8.0, window=(3.0, 8.0), cmd_kind="ramp", cmd_params={"vx": 3.5}, jvel_noise=0.5, payload=P10_CTR)
+    add_sim("SNS_09", "low observation delay", cat, "F", "P1",
+            duration=9.0, window=(3.0, 9.0), cmd_kind="ramp", cmd_params={"vx": 3.5}, obs_delay_ticks=1, payload=P10_CTR)
+    add_sim("SNS_10", "upper plausible delay", cat, "F", "P1",
+            duration=9.0, window=(3.0, 9.0), cmd_kind="ramp", cmd_params={"vx": 3.5}, obs_delay_ticks=2, payload=P10_CTR)
+    add_sim("SNS_11", "filter lag", cat, "F", "P1",
+            duration=9.0, window=(3.0, 9.0), cmd_kind="ramp", cmd_params={"vx": 3.5}, imu_tau=0.02, payload=P10_CTR)
+    add_sim("SNS_12", "timestamp jitter", cat, "F", "P1",
+            duration=9.0, window=(3.0, 9.0), cmd_kind="ramp", cmd_params={"vx": 3.5}, jitter_ticks=1, ctrl_jitter_steps=1, payload=P10_CTR)
+
+    # =========================================================================
+    # 16. Action std/checkpoint (8) — Phase A, P0/P1
+    # =========================================================================
+    cat = "Action std/checkpoint"
+    add_non_sim("STD_01", "training mean_action_std <0.3 gate", cat, "A", "P0", "std_ckpt")
+    add_non_sim("STD_02", "trend and duration below threshold", cat, "A", "P0", "std_ckpt")
+    add_non_sim("STD_03", "per-action-dimension std", cat, "A", "P0", "std_ckpt")
+    add_sim("STD_04", "deterministic deployment mode", cat, "A", "P0",
+            duration=8.0, window=(3.0, 8.0), cmd_kind="ramp", cmd_params={"vx": 3.5}, payload=P10_CTR, policy_mode="submission")
+    add_sim("STD_05", "stochastic diagnostic comparison", cat, "A", "P1",
+            duration=8.0, window=(3.0, 8.0), cmd_kind="ramp", cmd_params={"vx": 3.5}, payload=P10_CTR, policy_mode="stochastic", advisory_only=True)
+    add_sim("STD_06", "action clipping frequency", cat, "A", "P1",
+            duration=10.0, window=(3.0, 10.0), cmd_kind="ramp", cmd_params={"vx": vx_max, "t_ramp": 1.5}, payload=P10_CORNER)
+    add_sim("STD_07", "action-rate/discontinuity metrics", cat, "A", "P1",
+            duration=10.0, window=(2.0, 10.0), cmd_kind="steps", cmd_params={"segs": [(1.0, (3.5, 0, 0.6)), (5.0, (0.0, 0, 0))]}, payload=P10_CTR)
+    add_non_sim("STD_08", "checkpoint selection beyond reward", cat, "A", "P1", "std_ckpt")
+
+    # =========================================================================
+    # 17. Deployment wrappers (10) — Phase B, P1
+    # =========================================================================
+    cat = "Deployment wrappers"
+    add_sim("WRP_01", "exact wrappers enabled", cat, "B", "P1",
+            duration=9.0, window=(3.0, 9.0), cmd_kind="ramp", cmd_params={"vx": vx_max}, payload=P10_CTR, policy_mode="submission")
+    add_sim("WRP_02", "raw actor diagnostic only", cat, "B", "P1",
+            duration=9.0, window=(3.0, 9.0), cmd_kind="ramp", cmd_params={"vx": vx_max}, payload=P10_CTR, policy_mode="raw", advisory_only=True)
+    add_sim("WRP_03", "lower command clamp", cat, "B", "P1",
+            duration=8.0, window=(3.0, 8.0), cmd_kind="ramp", cmd_params={"vx": vx_min - 2.0}, payload=P10_CTR)
+    add_sim("WRP_04", "upper command clamp", cat, "B", "P1",
+            duration=10.0, window=(4.0, 10.0), cmd_kind="ramp", cmd_params={"vx": vx_max + 3.0, "t_ramp": 2.0}, payload=P10_CTR)
+    add_sim("WRP_05", "yaw/lat-acc envelope edge", cat, "B", "P1",
+            duration=9.0, window=(3.5, 9.0), cmd_kind="ramp", cmd_params={"vx": vx_max, "wz": wz_max}, payload=P10_CTR)
+    add_sim("WRP_06", "roll-rate governor trigger", cat, "B", "P1",
+            duration=9.0, window=(2.0, 9.0), cmd_kind="ramp", cmd_params={"vx": 4.0}, payload=P10_CTR,
+            forces=[{"t": 4.0, "dur": 0.12, "body": "base", "torque": (55.0, 0.0, 0.0)}],
+            policy_mode="tip_control", tip_control=TipControlConfig(enabled=True))
+    add_sim("WRP_07", "pitch-rate governor trigger", cat, "B", "P1",
+            duration=9.0, window=(2.0, 9.0), cmd_kind="ramp", cmd_params={"vx": 4.0}, payload=P10_CTR,
+            forces=[{"t": 4.0, "dur": 0.12, "body": "base", "torque": (0.0, 55.0, 0.0)}],
+            policy_mode="tip_control", tip_control=TipControlConfig(enabled=True))
+    add_sim("WRP_08", "top-speed cap behavior", cat, "B", "P1",
+            duration=10.0, window=(4.0, 10.0), cmd_kind="ramp", cmd_params={"vx": 9.0, "t_ramp": 2.0}, payload=P0_NONE)
+    add_sim("WRP_09", "hold/release ramp behavior", cat, "B", "P1",
+            duration=12.0, window=(2.0, 12.0), cmd_kind="steps",
+            cmd_params={"segs": [(0.0, (0.0, 0, 0)), (3.0, (3.0, 0, 0)), (7.0, (0.0, 0, 0)), (10.0, (2.0, 0, 0))]}, payload=P10_CTR)
+    add_sim("WRP_10", "reset/retrigger logic", cat, "B", "P1",
+            duration=12.0, window=(2.0, 12.0), cmd_kind="ramp", cmd_params={"vx": 4.0}, payload=P10_CTR,
+            forces=[{"t": 3.5, "dur": 0.12, "body": "base", "torque": (50.0, 0.0, 0.0)},
+                    {"t": 7.5, "dur": 0.12, "body": "base", "torque": (0.0, 50.0, 0.0)}],
+            policy_mode="tip_control", tip_control=TipControlConfig(enabled=True))
+
+    # =========================================================================
+    # 18. Physics/contact sim2sim (10) — Phase F, P2
+    # =========================================================================
+    cat = "Physics/contact sim2sim"
+    add_paired("SIM_01", "training/eval timestep sweep", cat, "F", "P2",
+               {"duration": 9.0, "window": (3.0, 9.0), "cmd_kind": "ramp", "cmd_params": {"vx": 3.5}, "sim_dt_override": 0.005, "payload": P10_CTR},
+               {"duration": 9.0, "window": (3.0, 9.0), "cmd_kind": "ramp", "cmd_params": {"vx": 3.5}, "sim_dt_override": 0.002, "payload": P10_CTR})
+    add_paired("SIM_02", "integrator comparison", cat, "F", "P2",
+               {"duration": 9.0, "window": (3.0, 9.0), "cmd_kind": "ramp", "cmd_params": {"vx": 3.5}, "integrator": "implicitfast", "payload": P10_CTR},
+               {"duration": 9.0, "window": (3.0, 9.0), "cmd_kind": "ramp", "cmd_params": {"vx": 3.5}, "integrator": "euler", "payload": P10_CTR})
+    add_paired("SIM_03", "contact dimensionality comparison", cat, "F", "P2",
+               {"duration": 9.0, "window": (3.0, 9.0), "cmd_kind": "ramp", "cmd_params": {"vx": 3.0, "wz": 0.8}, "condim_override": 6, "payload": P10_CTR},
+               {"duration": 9.0, "window": (3.0, 9.0), "cmd_kind": "ramp", "cmd_params": {"vx": 3.0, "wz": 0.8}, "condim_override": 3, "payload": P10_CTR})
+    add_sim("SIM_04", "torsional friction sensitivity", cat, "F", "P2",
+            duration=9.0, window=(3.0, 9.0), cmd_kind="ramp", cmd_params={"vx": 3.0, "wz": 0.8}, mu_spin=0.05, payload=P10_CTR)
+    add_sim("SIM_05", "rolling friction sensitivity", cat, "F", "P2",
+            duration=9.0, window=(3.0, 9.0), cmd_kind="ramp", cmd_params={"vx": 3.5}, mu_roll=0.025, payload=P10_CTR)
+    add_sim("SIM_06", "contact stiffness sensitivity", cat, "F", "P2",
+            duration=9.0, window=(3.0, 9.0), cmd_kind="ramp", cmd_params={"vx": 3.5}, solref_override=(0.01, 1.0), payload=P10_CTR)
+    add_sim("SIM_07", "contact damping sensitivity", cat, "F", "P2",
+            duration=9.0, window=(3.0, 9.0), cmd_kind="ramp", cmd_params={"vx": 3.5}, solref_override=(0.005, 0.5), payload=P10_CTR)
+    add_sim("SIM_08", "compliant ground model", cat, "F", "P2",
+            duration=9.0, window=(3.0, 9.0), cmd_kind="ramp", cmd_params={"vx": 3.5}, solref_override=(0.02, 1.0), solimp_override=(0.8, 0.9, 0.01), payload=P10_CTR)
+    add_sim("SIM_09", "collision geometry/contact point sensitivity", cat, "F", "P2",
+            duration=9.0, window=(3.0, 9.0), cmd_kind="ramp", cmd_params={"vx": 3.5}, wheel_radius_delta=0.002, payload=P10_CTR)
+    add_non_sim("SIM_10", "one-factor-at-a-time model mismatch", cat, "F", "P2", "aggregate", source_prefix="SIM_")
+
+    # =========================================================================
+    # 19. Compound worst-case (12) — Phase G, P1/P3
+    # =========================================================================
+    cat = "Compound worst-case"
+    add_sim("CMP_01", "top speed+max payload", cat, "G", "P1",
+            duration=10.0, window=(4.0, 10.0), cmd_kind="ramp", cmd_params={"vx": vx_max, "t_ramp": 2.0}, payload=P10_CTR, seeds=[0, 1, 2])
+    add_sim("CMP_02", "top speed+longitudinal CG offset", cat, "G", "P1",
+            duration=10.0, window=(4.0, 10.0), cmd_kind="ramp", cmd_params={"vx": vx_max, "t_ramp": 2.0}, payload=(10.0, 0.07, 0.0, 0.14), seeds=[0, 1, 2])
+    add_sim("CMP_03", "top speed+lateral CG offset", cat, "G", "P1",
+            duration=10.0, window=(4.0, 10.0), cmd_kind="ramp", cmd_params={"vx": vx_max, "t_ramp": 2.0}, payload=(10.0, 0.0, 0.07, 0.14), seeds=[0, 1, 2])
+    add_sim("CMP_04", "top speed+low friction", cat, "G", "P1",
+            duration=10.0, window=(4.0, 10.0), cmd_kind="ramp", cmd_params={"vx": vx_max, "t_ramp": 2.0}, mu=0.25, payload=P10_CTR, seeds=[0, 1, 2])
+    add_sim("CMP_05", "top speed+actuator derating", cat, "G", "P1",
+            duration=10.0, window=(4.0, 10.0), cmd_kind="ramp", cmd_params={"vx": vx_max, "t_ramp": 2.0}, effort_scale=0.85, payload=P10_CTR, seeds=[0, 1, 2])
+    add_sim("CMP_06", "top speed+observation delay", cat, "G", "P1",
+            duration=10.0, window=(4.0, 10.0), cmd_kind="ramp", cmd_params={"vx": vx_max, "t_ramp": 2.0}, obs_delay_ticks=1, payload=P10_CTR, seeds=[0, 1, 2])
+    add_sim("CMP_07", "top speed+gain variation", cat, "G", "P1",
+            duration=10.0, window=(4.0, 10.0), cmd_kind="ramp", cmd_params={"vx": vx_max, "t_ramp": 2.0}, kp_scale=0.85, kd_scale=0.85, payload=P10_CTR, seeds=[0, 1, 2])
+    add_sim("CMP_08", "top speed+slope+CG offset", cat, "G", "P1",
+            duration=10.0, window=(4.0, 10.0), cmd_kind="ramp", cmd_params={"vx": vx_max, "t_ramp": 2.0}, slope=(15.0, 0.0), payload=P10_CORNER, seeds=[0, 1, 2])
+    add_sim("CMP_09", "steep ramp+low friction+derating", cat, "G", "P3",
+            duration=11.0, window=(3.0, 11.0), cmd_kind="ramp", cmd_params={"vx": 3.0}, slope=(25.0, 0.0), mu=0.45, effort_scale=0.85, payload=P10_CORNER, seeds=[0, 1, 2], advisory_only=True)
+    add_paired("CMP_10", "lateral slope+offset payload+friction asymmetry", cat, "G", "P0",
+               {"duration": 10.0, "window": (3.5, 10.0), "cmd_kind": "ramp", "cmd_params": {"vx": 2.0},
+                "slope": (15.0, 90.0), "payload": P10_CORNER, "mu": (0.35, 1.0, 0.35, 1.0), "seeds": [0, 1, 2]},
+               {"duration": 10.0, "window": (3.5, 10.0), "cmd_kind": "ramp", "cmd_params": {"vx": 2.0},
+                "slope": (15.0, -90.0), "payload": (10.0, 0.07, -0.07, 0.14), "mu": (1.0, 0.35, 1.0, 0.35), "seeds": [0, 1, 2]})
+    add_sim("CMP_11", "turn+payload offset+actuator uncertainty", cat, "G", "P1",
+            duration=10.0, window=(3.5, 10.0), cmd_kind="ramp", cmd_params={"vx": 3.5, "wz": 0.8},
+            payload=P10_CORNER, effort_scale=0.85, kp_scale=0.85, seeds=[0, 1, 2])
+    add_sim("CMP_12", "rough terrain+command transition+push", cat, "G", "P1",
+            duration=12.0, window=(2.0, 12.0), cmd_kind="steps", cmd_params={"segs": [(0.5, (3.5, 0, 0)), (6.0, (1.5, 0, 0.5))]},
+            terrain="uneven:0.08", payload=P10_CORNER,
+            forces=[{"t": 4.5, "dur": 0.10, "body": "base", "force": (0.0, 200.0, 0.0)}], seeds=[0, 1, 2])
+
+    # =========================================================================
+    # 20. Recovery/safety (10) — Phase G, P1
+    # =========================================================================
+    cat = "Recovery/safety"
+    add_sim("REC_01", "near-fall recovery", cat, "G", "P1",
+            duration=10.0, window=(2.0, 10.0), cmd_kind="ramp", cmd_params={"vx": 3.0}, payload=P10_CORNER,
+            forces=[{"t": 4.0, "dur": 0.10, "body": "base", "force": (0.0, 250.0, 0.0)}])
+    add_sim("REC_02", "wheel-slip recovery", cat, "G", "P1",
+            duration=10.0, window=(4.0, 10.0), cmd_kind="ramp", cmd_params={"vx": 3.5}, mu=0.18, mu_switch=(4.5, 0.9), payload=P10_CTR)
+    add_sim("REC_03", "obstacle-trip recovery", cat, "G", "P1",
+            duration=10.0, window=(2.0, 10.0), cmd_kind="ramp", cmd_params={"vx": 3.5}, terrain="bump:0.08:4.5", payload=P10_CORNER)
+    add_sim("REC_04", "abrupt-stop recovery", cat, "G", "P1",
+            duration=10.0, window=(5.5, 10.0), cmd_kind="steps", cmd_params={"segs": [(0.5, (vx_max, 0, 0)), (5.0, (0.0, 0, 0))]}, payload=P10_CORNER)
+    add_sim("REC_05", "governor recovery", cat, "G", "P1",
+            duration=10.0, window=(2.0, 10.0), cmd_kind="ramp", cmd_params={"vx": 4.5}, payload=P10_CORNER,
+            forces=[{"t": 4.0, "dur": 0.12, "body": "base", "torque": (55.0, 0.0, 0.0)}],
+            policy_mode="tip_control", tip_control=TipControlConfig(enabled=True))
+    add_sim("REC_06", "sensor-transient recovery", cat, "G", "P1",
+            duration=9.0, window=(2.0, 9.0), cmd_kind="ramp", cmd_params={"vx": 3.5}, payload=P10_CTR,
+            sensor_spike=(4.0, 3, 6.0))
+    add_sim("REC_07", "saturation recovery", cat, "G", "P1",
+            duration=10.0, window=(2.0, 10.0), cmd_kind="ramp", cmd_params={"vx": 4.0}, payload=P10_CORNER,
+            effort_dip=(4.0, 4.6, 0.55))
+    add_sim("REC_08", "fall/termination detection", cat, "G", "P1",
+            duration=8.0, window=(1.0, 8.0), cmd_kind="const", cmd_params={"vx": 0.0}, payload=P10_CTR,
+            forces=[{"t": 2.0, "dur": 0.40, "body": "base", "force": (0.0, 700.0, 0.0)}], expect_fall=True)
+    add_sim("REC_09", "NaN/Inf fail-safe", cat, "G", "P1",
+            duration=8.0, window=(1.0, 8.0), cmd_kind="ramp", cmd_params={"vx": 2.0}, payload=P10_CTR,
+            inject_nan_at=3.5, expect_nan_fault=True)
+    add_sim("REC_10", "safe reset/invalid-input behavior", cat, "G", "P1",
+            duration=6.0, window=(1.0, 6.0), cmd_kind="steps", cmd_params={"segs": [(0.5, (100.0, -50.0, 50.0)), (3.0, (0.0, 0.0, 0.0))]}, payload=P10_CTR)
+
+    # =========================================================================
+    # 21. Statistics/endurance (10) — Phase G/H, P2/P0
+    # =========================================================================
+    cat = "Statistics/endurance"
+    add_sim("STA_01", "10-seed nominal repeat", cat, "G", "P2",
+            duration=10.0, window=(3.0, 10.0), cmd_kind="ramp", cmd_params={"vx": 3.5},
+            terrain="uneven:0.05", payload=P10_CTR, gyro_noise=0.05, enc_bias_all=0.015,
+            seeds=list(range(100, 100 + seeds_nominal)))
+    add_sim("STA_02", "20-seed high-risk repeat where feasible", cat, "G", "P1",
+            duration=10.0, window=(3.0, 10.0), cmd_kind="ramp", cmd_params={"vx": 4.5, "t_ramp": 2.0},
+            terrain="uneven:0.08", payload=P10_CORNER, effort_scale=0.88, gyro_noise=0.10, enc_bias_all=0.02,
+            forces=[{"t": 5.0, "dur": 0.10, "body": "base", "force": (0.0, 200.0, 0.0)}],
+            seeds=list(range(200, 200 + seeds_highrisk)))
+    add_non_sim("STA_03", "mean/median/std/p5/p95/worst case", cat, "H", "P2", "aggregate", metric="summary_stats")
+    add_non_sim("STA_04", "fall-rate uncertainty interval", cat, "H", "P2", "aggregate", metric="wilson_ci")
+    add_non_sim("STA_05", "trip/min and recovery distribution", cat, "H", "P2", "aggregate", metric="trips_recovery")
+    add_non_sim("STA_06", "actuator saturation distribution", cat, "H", "P2", "aggregate", metric="actuator_sat")
+    add_non_sim("STA_07", "scenario-specific tracking/stability results", cat, "H", "P2", "aggregate", metric="tracking_stability")
+    add_sim("STA_08", "long-duration realistic duty cycle", cat, "G", "P2",
+            duration=60.0, window=(2.0, 60.0), cmd_kind="duty_cycle", terrain="uneven:0.04", payload=P10_CORNER,
+            forces=[{"t": 18.0, "dur": 0.10, "body": "base", "force": (0.0, 180.0, 0.0)},
+                    {"t": 38.0, "dur": 0.10, "body": "base", "force": (0.0, -180.0, 0.0)}])
+    add_non_sim("STA_09", "post-change regression suite", cat, "H", "P0", "aggregate", metric="regression")
+    add_non_sim("STA_10", "immutable report/hashes/seeds/config", cat, "H", "P0", "aggregate", metric="immutable_bundle")
+
+    # =========================================================================
+    # 22. Hard gauntlet / XTerra judging (20) — Phase G, P0/P1
+    #     Dense 10 cm obstacles + variable 0..12 kg payload + ramps up to 25 deg
+    #     + strict linear-motion drift & left-right leg clearance judging
+    # =========================================================================
+    cat = "Hard gauntlet / XTerra judging"
+    add_sim("HRD_01", "dense 10cm obstacles (0 kg payload)", cat, "G", "P0",
+            duration=12.0, window=(2.5, 12.0), cmd_kind="ramp", cmd_params={"vx": 2.5},
+            terrain="dense_10cm:24", payload=P0_NONE, seeds=[0, 1])
+    add_sim("HRD_02", "dense 10cm obstacles (4 kg payload)", cat, "G", "P1",
+            duration=12.0, window=(2.5, 12.0), cmd_kind="ramp", cmd_params={"vx": 2.5},
+            terrain="dense_10cm:24", payload=P4_CTR)
+    add_sim("HRD_03", "dense 10cm obstacles (8 kg corner CG)", cat, "G", "P1",
+            duration=12.0, window=(2.5, 12.0), cmd_kind="ramp", cmd_params={"vx": 2.5},
+            terrain="dense_10cm:24", payload=P8_CORNER)
+    add_sim("HRD_04", "dense 10cm obstacles (12 kg max payload)", cat, "G", "P0",
+            duration=12.0, window=(2.5, 12.0), cmd_kind="ramp", cmd_params={"vx": 2.5},
+            terrain="dense_10cm:24", payload=P12_CTR, seeds=[0, 1, 2])
+    add_sim("HRD_05", "25-deg ramp climb+crest (0 kg)", cat, "G", "P1",
+            duration=12.0, window=(2.5, 12.0), cmd_kind="ramp", cmd_params={"vx": 3.0},
+            terrain="ramp:25:8:6:6", payload=P0_NONE)
+    add_sim("HRD_06", "25-deg ramp climb+crest (6 kg offset CG)", cat, "G", "P1",
+            duration=12.0, window=(2.5, 12.0), cmd_kind="ramp", cmd_params={"vx": 2.5},
+            terrain="ramp:25:8:6:6", payload=P6_CORNER)
+    add_sim("HRD_07", "25-deg ramp climb+crest (12 kg max payload)", cat, "G", "P0",
+            duration=12.0, window=(2.5, 12.0), cmd_kind="ramp", cmd_params={"vx": 2.5},
+            terrain="ramp:25:8:6:6", payload=P12_CTR, seeds=[0, 1, 2])
+    add_sim("HRD_08", "25-deg ramp uphill+braking stop (12 kg corner CG)", cat, "G", "P1",
+            duration=12.0, window=(5.0, 12.0), cmd_kind="steps",
+            cmd_params={"segs": [(0.5, (2.5, 0, 0)), (6.5, (0.0, 0, 0))]},
+            terrain="ramp:25:8:6:6", payload=P12_CORNER)
+    add_sim("HRD_09", "combined 10cm obstacles + 25-deg ramp (0 kg)", cat, "G", "P1",
+            duration=14.0, window=(2.5, 14.0), cmd_kind="ramp", cmd_params={"vx": 2.5},
+            terrain="hard_gauntlet:25", payload=P0_NONE)
+    add_sim("HRD_10", "combined 10cm obstacles + 25-deg ramp (6 kg)", cat, "G", "P1",
+            duration=14.0, window=(2.5, 14.0), cmd_kind="ramp", cmd_params={"vx": 2.5},
+            terrain="hard_gauntlet:25", payload=P6_CORNER)
+    add_sim("HRD_11", "combined 10cm obstacles + 25-deg ramp (12 kg centered)", cat, "G", "P0",
+            duration=14.0, window=(2.5, 14.0), cmd_kind="ramp", cmd_params={"vx": 2.5},
+            terrain="hard_gauntlet:25", payload=P12_CTR, seeds=[0, 1, 2])
+    add_sim("HRD_12", "combined 10cm obstacles + 25-deg ramp (12 kg corner CG)", cat, "G", "P0",
+            duration=14.0, window=(2.5, 14.0), cmd_kind="ramp", cmd_params={"vx": 2.5},
+            terrain="hard_gauntlet:25", payload=P12_CORNER, seeds=[0, 1, 2])
+    add_sim("HRD_13", "25-deg slope + 10cm obstacles (12 kg max payload)", cat, "G", "P0",
+            duration=12.0, window=(3.0, 12.0), cmd_kind="ramp", cmd_params={"vx": 2.0},
+            terrain="slope_bumps:25:0.10", slope=(25.0, 0.0), payload=P12_CTR, seeds=[0, 1])
+    add_sim("HRD_14", "25-deg lateral traverse + mu=0.5 (12 kg)", cat, "G", "P1",
+            duration=10.0, window=(3.5, 10.0), cmd_kind="ramp", cmd_params={"vx": 2.0},
+            slope=(25.0, 90.0), mu=0.5, payload=P12_CORNER)
+    add_sim("HRD_15", "dense 10cm obstacles + yaw turns (12 kg)", cat, "G", "P1",
+            duration=12.0, window=(2.5, 12.0), cmd_kind="cycles",
+            cmd_params={"hi": (2.0, 0.0, 0.5), "lo": (2.0, 0.0, -0.5), "period": 5.0},
+            terrain="dense_10cm:24", payload=P12_CTR)
+    add_sim("HRD_16", "10cm obstacles + 25-deg ramp + 200N push (12 kg)", cat, "G", "P0",
+            duration=14.0, window=(2.5, 14.0), cmd_kind="ramp", cmd_params={"vx": 2.5},
+            terrain="hard_gauntlet:25", payload=P12_HIGH,
+            forces=[{"t": 5.5, "dur": 0.12, "body": "base", "force": (0.0, 200.0, 0.0)}])
+    add_sim("HRD_17", "linear drift check vx=1.5 m/s (12 kg)", cat, "G", "P0",
+            duration=9.0, window=(3.0, 9.0), cmd_kind="ramp", cmd_params={"vx": 1.5},
+            cmd_ref=(1.5, 0.0, 0.0), payload=P12_CTR)
+    add_sim("HRD_18", "linear drift check vx=3.0 m/s (12 kg corner CG)", cat, "G", "P0",
+            duration=9.0, window=(3.0, 9.0), cmd_kind="ramp", cmd_params={"vx": 3.0},
+            cmd_ref=(3.0, 0.0, 0.0), payload=P12_CORNER)
+    add_sim("HRD_19", "linear drift check vx=4.5 m/s (12 kg)", cat, "G", "P0",
+            duration=10.0, window=(3.5, 10.0), cmd_kind="ramp", cmd_params={"vx": 4.5, "t_ramp": 2.0},
+            cmd_ref=(4.5, 0.0, 0.0), payload=P12_CTR)
+    add_sim("HRD_20", "linear drift check reverse vx=-1.2 m/s (12 kg)", cat, "G", "P1",
+            duration=9.0, window=(3.0, 9.0), cmd_kind="ramp", cmd_params={"vx": -1.2},
+            cmd_ref=(-1.2, 0.0, 0.0), payload=P12_CTR)
+
+    # Strict self-check: exact 256 scenarios & exact per-category counts
+    counts: dict[str, int] = {}
+    ids = set()
+    for e in entries:
+        assert e.scenario_id not in ids, f"Duplicate scenario_id: {e.scenario_id}"
+        ids.add(e.scenario_id)
+        counts[e.category] = counts.get(e.category, 0) + 1
+    assert counts == EXPECTED_CATEGORY_COUNTS, f"Category count mismatch: {counts} != {EXPECTED_CATEGORY_COUNTS}"
+    assert len(entries) == 256, f"Expected 256 scenarios, got {len(entries)}"
+    return entries
+
