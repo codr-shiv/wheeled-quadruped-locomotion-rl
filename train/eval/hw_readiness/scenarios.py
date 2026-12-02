@@ -43,10 +43,15 @@ EXPECTED_CATEGORY_COUNTS: dict[str, int] = {
     "Action std/checkpoint": 8,
     "Deployment wrappers": 10,
     "Physics/contact sim2sim": 10,
-    "Compound worst-case": 12,
+    "Compound worst-case": 18,
     "Recovery/safety": 10,
     "Statistics/endurance": 10,
     "Hard gauntlet / XTerra judging": 20,
+    "Obstacle collision avoidance": 14,
+    "Foot collision and tripping": 10,
+    "Body collision": 9,
+    "Push-induced falls": 10,
+    "High-speed safety": 10,
 }
 
 
@@ -359,7 +364,7 @@ def build_all_scenarios(
     # Known steep-ramp/top-speed failure reproduction & paired tip-control test (G7, P0)
     add_sim("SLP_05", "steep ramp top-speed known-fall reproduction", cat, "D", "P0",
             duration=12.0, window=(2.0, 12.0), cmd_kind="ramp", cmd_params={"vx": vx_max, "t_ramp": 1.5},
-            terrain="ramp:25:8:6:10", payload=P10_CORNER, seeds=[0, 1, 2], advisory_only=True)
+            terrain="ramp:25:8:6:10", payload=P10_CORNER, seeds=[0, 1, 2])
     add_sim("SLP_06", "same ramp with tip-control enabled", cat, "D", "P0",
             duration=12.0, window=(2.0, 12.0), cmd_kind="ramp", cmd_params={"vx": vx_max, "t_ramp": 1.5},
             terrain="ramp:25:8:6:10", payload=P10_CORNER, seeds=[0, 1, 2],
@@ -414,7 +419,7 @@ def build_all_scenarios(
             forces=[{"t": 5.0, "dur": 0.12, "body": "base", "torque": (50.0, 0.0, 0.0)}])
     add_paired("TIP_08", "known ramp fall paired baseline/modified", cat, "D", "P0",
                {"duration": 12.0, "window": (2.0, 12.0), "cmd_kind": "ramp", "cmd_params": {"vx": vx_max, "t_ramp": 1.5},
-                "terrain": "ramp:25:8:6:10", "payload": P10_CORNER, "seeds": [0, 1, 2], "advisory_only": True},
+                "terrain": "ramp:25:8:6:10", "payload": P10_CORNER, "seeds": [0, 1, 2]},
                {"duration": 12.0, "window": (2.0, 12.0), "cmd_kind": "ramp", "cmd_params": {"vx": vx_max, "t_ramp": 1.5},
                 "terrain": "ramp:25:8:6:10", "payload": P10_CORNER, "seeds": [0, 1, 2],
                 "policy_mode": "tip_control", "tip_control": TipControlConfig(enabled=True)})
@@ -673,7 +678,7 @@ def build_all_scenarios(
     add_sim("CMP_08", "top speed+slope+CG offset", cat, "G", "P1",
             duration=10.0, window=(4.0, 10.0), cmd_kind="ramp", cmd_params={"vx": vx_max, "t_ramp": 2.0}, slope=(15.0, 0.0), payload=P10_CORNER, seeds=[0, 1, 2])
     add_sim("CMP_09", "steep ramp+low friction+derating", cat, "G", "P3",
-            duration=11.0, window=(3.0, 11.0), cmd_kind="ramp", cmd_params={"vx": 3.0}, slope=(25.0, 0.0), mu=0.45, effort_scale=0.85, payload=P10_CORNER, seeds=[0, 1, 2], advisory_only=True)
+            duration=11.0, window=(3.0, 11.0), cmd_kind="ramp", cmd_params={"vx": 3.0}, slope=(25.0, 0.0), mu=0.45, effort_scale=0.85, payload=P10_CORNER, seeds=[0, 1, 2])
     add_paired("CMP_10", "lateral slope+offset payload+friction asymmetry", cat, "G", "P0",
                {"duration": 10.0, "window": (3.5, 10.0), "cmd_kind": "ramp", "cmd_params": {"vx": 2.0},
                 "slope": (15.0, 90.0), "payload": P10_CORNER, "mu": (0.35, 1.0, 0.35, 1.0), "seeds": [0, 1, 2]},
@@ -686,6 +691,27 @@ def build_all_scenarios(
             duration=12.0, window=(2.0, 12.0), cmd_kind="steps", cmd_params={"segs": [(0.5, (3.5, 0, 0)), (6.0, (1.5, 0, 0.5))]},
             terrain="uneven:0.08", payload=P10_CORNER,
             forces=[{"t": 4.5, "dur": 0.10, "body": "base", "force": (0.0, 200.0, 0.0)}], seeds=[0, 1, 2])
+    add_sim("CMP_13", "compound high-speed + 12kg corner CG + low mu + 25deg gauntlet", cat, "G", "P0",
+            duration=14.0, window=(2.5, 14.0), cmd_kind="ramp", cmd_params={"vx": 3.5},
+            terrain="hard_gauntlet:25", mu=0.35, payload=P12_CORNER, seeds=[0, 1, 2])
+    add_sim("CMP_14", "compound 12kg + uneven + 250N push + obs delay", cat, "G", "P0",
+            duration=11.0, window=(2.5, 11.0), cmd_kind="ramp", cmd_params={"vx": 3.0},
+            terrain="uneven:0.08", payload=P12_CORNER, obs_delay_ticks=2,
+            forces=[{"t": 5.0, "dur": 0.10, "body": "base", "force": (0.0, 250.0, 0.0)}], seeds=[0, 1, 2])
+    add_sim("CMP_15", "compound 12kg + dense 10cm obstacles + emergency brake", cat, "G", "P0",
+            duration=11.0, window=(2.0, 11.0), cmd_kind="steps", cmd_params={"segs": [(0.5, (4.0, 0, 0)), (5.0, (0.0, 0, 0))]},
+            terrain="dense_10cm:18", payload=P12_CTR, seeds=[0, 1])
+    add_sim("CMP_16", "held-out randomized compound obstacles + 12kg + low mu", cat, "G", "P1",
+            duration=12.0, window=(2.5, 12.0), cmd_kind="ramp", cmd_params={"vx": 3.0},
+            terrain="random_obs:16:0.09", mu=0.45, payload=P12_CORNER, seeds=[701, 702, 703])
+    add_sim("CMP_17", "compound turn + 8cm obstacle + lateral push", cat, "G", "P1",
+            duration=10.0, window=(2.5, 10.0), cmd_kind="ramp", cmd_params={"vx": 3.5, "wz": 0.6},
+            terrain="obs_single:0.08:1.5:0.0:5.5", payload=P12_CORNER,
+            forces=[{"t": 4.2, "dur": 0.10, "body": "base", "force": (0.0, 200.0, 0.0)}])
+    add_sim("CMP_18", "compound 25deg slope + 12kg high CG + derating + push", cat, "G", "P1",
+            duration=11.0, window=(3.0, 11.0), cmd_kind="ramp", cmd_params={"vx": 2.5},
+            slope=(25.0, 0.0), payload=P12_HIGH, effort_scale=0.85,
+            forces=[{"t": 5.0, "dur": 0.10, "body": "base", "force": (0.0, 200.0, 0.0)}])
 
     # =========================================================================
     # 20. Recovery/safety (10) — Phase G, P1
@@ -814,7 +840,199 @@ def build_all_scenarios(
             duration=9.0, window=(3.0, 9.0), cmd_kind="ramp", cmd_params={"vx": -1.2},
             cmd_ref=(-1.2, 0.0, 0.0), payload=P12_CTR)
 
-    # Strict self-check: exact 256 scenarios & exact per-category counts
+    # =========================================================================
+    # 23. Obstacle collision avoidance (14) — Phase C/G, P0/P1
+    # =========================================================================
+    cat = "Obstacle collision avoidance"
+    add_sim("OBS_01", "single low obstacle (5cm)", cat, "C", "P1",
+            duration=8.0, window=(2.0, 8.0), cmd_kind="ramp", cmd_params={"vx": 2.5},
+            terrain="obs_single:0.05:1.5:0.0:5.0", payload=P10_CTR)
+    add_sim("OBS_02", "single tall obstacle (12cm)", cat, "C", "P0",
+            duration=8.0, window=(2.0, 8.0), cmd_kind="ramp", cmd_params={"vx": 2.5},
+            terrain="obs_single:0.12:1.5:0.0:5.0", payload=P10_CTR)
+    add_sim("OBS_03", "wide obstacle (9cm x 6m)", cat, "C", "P1",
+            duration=8.0, window=(2.0, 8.0), cmd_kind="ramp", cmd_params={"vx": 3.0},
+            terrain="obs_single:0.09:3.0:0.0:5.0", payload=P10_CTR)
+    add_sim("OBS_04", "narrow passage gap (0.75m)", cat, "C", "P1",
+            duration=9.0, window=(2.0, 9.0), cmd_kind="ramp", cmd_params={"vx": 2.0},
+            terrain="narrow_gap:0.75:0.35:6.0", payload=P10_CTR)
+    add_sim("OBS_05", "two obstacles with tight narrow gap (0.55m)", cat, "C", "P0",
+            duration=9.0, window=(2.0, 9.0), cmd_kind="ramp", cmd_params={"vx": 2.0},
+            terrain="narrow_gap:0.55:0.35:6.0", payload=P10_CTR)
+    add_sim("OBS_06", "staggered obstacles slalom", cat, "C", "P1",
+            duration=11.0, window=(2.0, 11.0), cmd_kind="ramp", cmd_params={"vx": 2.5},
+            terrain="slalom_obs:0.09:2.0:10", payload=P10_CTR)
+    add_sim("OBS_07", "random obstacle placements", cat, "C", "P1",
+            duration=12.0, window=(2.0, 12.0), cmd_kind="ramp", cmd_params={"vx": 2.5},
+            terrain="random_obs:18:0.10", payload=P10_CTR, seeds=[0, 1, 2])
+    add_sim("OBS_08", "left-side obstacle (10cm)", cat, "C", "P1",
+            duration=8.0, window=(2.0, 8.0), cmd_kind="ramp", cmd_params={"vx": 2.5},
+            terrain="obs_single:0.10:0.45:0.25:5.0", payload=P10_CTR)
+    add_sim("OBS_09", "right-side obstacle (10cm)", cat, "C", "P1",
+            duration=8.0, window=(2.0, 8.0), cmd_kind="ramp", cmd_params={"vx": 2.5},
+            terrain="obs_single:0.10:0.45:-0.25:5.0", payload=P10_CTR)
+    add_sim("OBS_10", "obstacle during turning", cat, "C", "P1",
+            duration=9.0, window=(2.0, 9.0), cmd_kind="ramp", cmd_params={"vx": 2.5, "wz": 0.5},
+            terrain="obs_single:0.08:1.5:0.0:4.5", payload=P10_CTR)
+    add_sim("OBS_11", "sudden close obstacle appearance", cat, "G", "P1",
+            duration=8.0, window=(1.5, 8.0), cmd_kind="ramp", cmd_params={"vx": 3.5, "t_ramp": 0.4},
+            terrain="obs_single:0.09:2.5:0.0:2.2", payload=P10_CTR)
+    add_sim("OBS_12", "obstacle during acceleration", cat, "G", "P1",
+            duration=8.0, window=(1.0, 8.0), cmd_kind="ramp", cmd_params={"vx": 4.0, "t_ramp": 0.6},
+            terrain="obs_single:0.09:2.5:0.0:3.2", payload=P10_CTR)
+    add_sim("OBS_13", "obstacle during braking", cat, "G", "P1",
+            duration=9.0, window=(2.0, 9.0), cmd_kind="steps",
+            cmd_params={"segs": [(0.5, (4.0, 0, 0)), (2.2, (0.0, 0, 0))]},
+            terrain="obs_single:0.09:2.5:0.0:4.8", payload=P10_CTR)
+    add_sim("OBS_14", "dense obstacle corridor", cat, "G", "P0",
+            duration=10.0, window=(2.0, 10.0), cmd_kind="ramp", cmd_params={"vx": 3.0},
+            terrain="wall_corridor:0.80:14.0:3.5", payload=P10_CTR)
+
+    # =========================================================================
+    # 24. Foot collision and tripping (10) — Phase C/G, P1
+    # =========================================================================
+    cat = "Foot collision and tripping"
+    add_sim("FTR_01", "front-left foot/wheel obstacle impact", cat, "C", "P1",
+            duration=8.0, window=(2.0, 8.0), cmd_kind="ramp", cmd_params={"vx": 2.5},
+            terrain="obs_single:0.09:0.18:0.20:5.0:0.12", payload=P10_CTR)
+    add_sim("FTR_02", "front-right foot/wheel obstacle impact", cat, "C", "P1",
+            duration=8.0, window=(2.0, 8.0), cmd_kind="ramp", cmd_params={"vx": 2.5},
+            terrain="obs_single:0.09:0.18:-0.20:5.0:0.12", payload=P10_CTR)
+    add_sim("FTR_03", "rear-left foot/phase-shifted impact", cat, "C", "P1",
+            duration=8.0, window=(2.0, 8.0), cmd_kind="ramp", cmd_params={"vx": 2.5},
+            terrain="obs_single:0.09:0.18:0.20:5.35:0.12", spawn_yaw=0.04, payload=P10_CTR)
+    add_sim("FTR_04", "rear-right foot/phase-shifted impact", cat, "C", "P1",
+            duration=8.0, window=(2.0, 8.0), cmd_kind="ramp", cmd_params={"vx": 2.5},
+            terrain="obs_single:0.09:0.18:-0.20:5.35:0.12", spawn_yaw=-0.04, payload=P10_CTR)
+    add_sim("FTR_05", "foot landing on obstacle edge", cat, "C", "P1",
+            duration=9.0, window=(2.0, 9.0), cmd_kind="ramp", cmd_params={"vx": 2.5},
+            terrain="step_edge:0.09:5.0", payload=P10_CTR)
+    add_sim("FTR_06", "foot landing beside raised block", cat, "C", "P1",
+            duration=9.0, window=(2.0, 9.0), cmd_kind="ramp", cmd_params={"vx": 2.5},
+            terrain="obs_single:0.12:0.16:0.26:5.0:0.80", payload=P10_CTR)
+    add_sim("FTR_07", "foot entering shallow depression", cat, "C", "P1",
+            duration=9.0, window=(2.0, 9.0), cmd_kind="ramp", cmd_params={"vx": 2.5},
+            terrain="ditch:0.07:0.45:5.0", payload=P10_CTR)
+    add_sim("FTR_08", "foot catching vertical obstacle face", cat, "C", "P1",
+            duration=9.0, window=(2.0, 9.0), cmd_kind="ramp", cmd_params={"vx": 2.0},
+            terrain="step_edge:0.11:5.0", payload=P10_CTR)
+    add_sim("FTR_09", "foot entrapment narrow trench", cat, "G", "P1",
+            duration=9.0, window=(2.0, 9.0), cmd_kind="ramp", cmd_params={"vx": 2.0},
+            terrain="ditch:0.09:0.30:5.0", payload=P10_CTR)
+    add_sim("FTR_10", "repeated foot impacts across gait timing", cat, "G", "P1",
+            duration=11.0, window=(2.0, 11.0), cmd_kind="ramp", cmd_params={"vx": 2.5},
+            terrain="slalom_obs:0.09:1.25:14", payload=P10_CTR, seeds=[0, 1])
+
+    # =========================================================================
+    # 25. Body collision (9) — Phase C/G, P1
+    # =========================================================================
+    cat = "Body collision"
+    add_sim("BDC_01", "front body overhead bounce clearance", cat, "C", "P1",
+            duration=8.0, window=(2.0, 8.0), cmd_kind="ramp", cmd_params={"vx": 3.0},
+            terrain="body_bar:0.53:0.08:0.0:5.0:2.5", payload=P10_CTR)
+    add_sim("BDC_02", "rear body clearance during reverse", cat, "C", "P1",
+            duration=8.0, window=(2.0, 8.0), cmd_kind="ramp", cmd_params={"vx": -1.0},
+            terrain="body_bar:0.53:0.08:0.0:-3.5:2.5", payload=P10_CTR)
+    add_sim("BDC_03", "left/right side body clearance in narrow corridor", cat, "C", "P1",
+            duration=10.0, window=(2.0, 10.0), cmd_kind="ramp", cmd_params={"vx": 2.5},
+            terrain="wall_corridor:0.65:12.0:3.5", payload=P10_CTR)
+    add_sim("BDC_04", "right-side body offset barrier", cat, "C", "P1",
+            duration=8.0, window=(2.0, 8.0), cmd_kind="ramp", cmd_params={"vx": 2.5},
+            terrain="obs_single:0.35:0.50:-0.78:5.0", payload=P10_CTR)
+    add_sim("BDC_05", "underside collision over narrow center ridge", cat, "C", "P1",
+            duration=8.0, window=(2.0, 8.0), cmd_kind="ramp", cmd_params={"vx": 2.5},
+            terrain="obs_single:0.14:0.10:0.0:5.0:0.14", payload=P10_CTR)
+    add_sim("BDC_06", "body collision margin during climbing", cat, "G", "P1",
+            duration=11.0, window=(2.5, 11.0), cmd_kind="ramp", cmd_params={"vx": 2.5},
+            terrain="ramp:25:7:5:5", payload=P12_CORNER)
+    add_sim("BDC_07", "body collision margin during descending", cat, "G", "P1",
+            duration=10.0, window=(2.5, 10.0), cmd_kind="ramp", cmd_params={"vx": 2.0},
+            slope=(25.0, 180.0), terrain="bumps:0.09", payload=P10_CTR)
+    add_sim("BDC_08", "body collision during turning", cat, "G", "P1",
+            duration=9.0, window=(2.0, 9.0), cmd_kind="ramp", cmd_params={"vx": 2.0, "wz": 0.35},
+            terrain="wall_corridor:0.75:8.0:3.5", payload=P10_CTR)
+    add_sim("BDC_09", "sustained narrow wall scraping test", cat, "G", "P0",
+            duration=10.0, window=(2.0, 10.0), cmd_kind="ramp", cmd_params={"vx": 2.5},
+            terrain="wall_corridor:0.54:12.0:3.5", payload=P10_CTR)
+
+    # =========================================================================
+    # 26. Push-induced falls (10) — Phase C/G, P0/P1
+    # =========================================================================
+    cat = "Push-induced falls"
+    add_sim("PSH_01", "forward push", cat, "C", "P1",
+            duration=9.0, window=(2.0, 9.0), cmd_kind="ramp", cmd_params={"vx": 3.0}, payload=P10_CORNER,
+            forces=[{"t": 4.0, "dur": 0.15, "body": "base", "force": (250.0, 0.0, 0.0)}])
+    add_sim("PSH_02", "backward push", cat, "C", "P1",
+            duration=9.0, window=(2.0, 9.0), cmd_kind="ramp", cmd_params={"vx": 3.0}, payload=P10_CORNER,
+            forces=[{"t": 4.0, "dur": 0.15, "body": "base", "force": (-250.0, 0.0, 0.0)}])
+    add_sim("PSH_03", "left push (300N + 12kg)", cat, "C", "P0",
+            duration=9.0, window=(2.0, 9.0), cmd_kind="ramp", cmd_params={"vx": 3.0}, payload=P12_CORNER,
+            forces=[{"t": 4.0, "dur": 0.12, "body": "base", "force": (0.0, 300.0, 0.0)}])
+    add_sim("PSH_04", "right push (300N + 12kg)", cat, "C", "P0",
+            duration=9.0, window=(2.0, 9.0), cmd_kind="ramp", cmd_params={"vx": 3.0}, payload=P12_CORNER,
+            forces=[{"t": 4.0, "dur": 0.12, "body": "base", "force": (0.0, -300.0, 0.0)}])
+    add_sim("PSH_05", "push at high speed (5.5 m/s)", cat, "G", "P0",
+            duration=10.0, window=(3.0, 10.0), cmd_kind="ramp", cmd_params={"vx": 5.5, "t_ramp": 2.0}, payload=P10_CORNER,
+            forces=[{"t": 5.0, "dur": 0.10, "body": "base", "force": (0.0, 250.0, 0.0)}])
+    add_sim("PSH_06", "push during turning", cat, "G", "P1",
+            duration=9.0, window=(2.0, 9.0), cmd_kind="ramp", cmd_params={"vx": 3.5, "wz": 0.8}, payload=P10_CORNER,
+            forces=[{"t": 4.5, "dur": 0.10, "body": "base", "force": (0.0, 220.0, 0.0)}])
+    add_sim("PSH_07", "push during acceleration", cat, "G", "P1",
+            duration=9.0, window=(1.0, 9.0), cmd_kind="ramp", cmd_params={"vx": 4.5, "t_ramp": 1.5}, payload=P10_CORNER,
+            forces=[{"t": 1.2, "dur": 0.10, "body": "base", "force": (0.0, 220.0, 0.0)}])
+    add_sim("PSH_08", "push during braking", cat, "G", "P1",
+            duration=9.0, window=(3.5, 9.0), cmd_kind="steps",
+            cmd_params={"segs": [(0.5, (4.5, 0, 0)), (4.0, (0.0, 0, 0))]}, payload=P10_CORNER,
+            forces=[{"t": 4.1, "dur": 0.10, "body": "base", "force": (0.0, 220.0, 0.0)}])
+    add_sim("PSH_09", "repeated alternating pushes", cat, "G", "P0",
+            duration=12.0, window=(2.0, 12.0), cmd_kind="ramp", cmd_params={"vx": 3.0}, payload=P10_CORNER,
+            forces=[
+                {"t": 3.5, "dur": 0.10, "body": "base", "force": (0.0, 250.0, 0.0)},
+                {"t": 5.5, "dur": 0.10, "body": "base", "force": (0.0, -250.0, 0.0)},
+                {"t": 7.5, "dur": 0.10, "body": "base", "force": (0.0, 280.0, 0.0)},
+                {"t": 9.5, "dur": 0.10, "body": "base", "force": (0.0, -280.0, 0.0)},
+            ])
+    add_sim("PSH_10", "push magnitude/phase sweep", cat, "G", "P1",
+            duration=10.0, window=(2.0, 10.0), cmd_kind="ramp", cmd_params={"vx": 3.5}, payload=P10_CORNER,
+            forces=[{"t": 4.05, "dur": 0.10, "body": "base", "force": (0.0, 275.0, 0.0)}], seeds=[0, 1, 2])
+
+    # =========================================================================
+    # 27. High-speed safety (10) — Phase G, P0/P1
+    # =========================================================================
+    cat = "High-speed safety"
+    add_sim("HSS_01", "obstacle at low speed (1.5 m/s)", cat, "G", "P1",
+            duration=9.0, window=(2.0, 9.0), cmd_kind="ramp", cmd_params={"vx": 1.5},
+            terrain="obs_single:0.09:2.5:0.0:4.5", payload=P10_CTR)
+    add_sim("HSS_02", "obstacle at medium speed (3.5 m/s)", cat, "G", "P1",
+            duration=9.0, window=(2.0, 9.0), cmd_kind="ramp", cmd_params={"vx": 3.5},
+            terrain="obs_single:0.09:2.5:0.0:6.0", payload=P10_CTR)
+    add_sim("HSS_03", "obstacle at max speed", cat, "G", "P0",
+            duration=10.0, window=(2.0, 10.0), cmd_kind="ramp", cmd_params={"vx": vx_max, "t_ramp": 2.0},
+            terrain="obs_single:0.09:2.5:0.0:10.0", payload=P10_CTR)
+    add_sim("HSS_04", "emergency stop before tall obstacle", cat, "G", "P0",
+            duration=8.0, window=(2.0, 8.0), cmd_kind="steps",
+            cmd_params={"segs": [(0.5, (5.0, 0, 0)), (2.4, (0.0, 0, 0))]},
+            terrain="obs_single:0.25:2.5:0.0:12.0", payload=P10_CTR)
+    add_sim("HSS_05", "emergency stop while turning", cat, "G", "P1",
+            duration=9.0, window=(2.0, 9.0), cmd_kind="steps",
+            cmd_params={"segs": [(0.5, (4.0, 0, 0.9)), (4.0, (0.0, 0, 0))]}, payload=P10_CORNER)
+    add_sim("HSS_06", "sudden high-speed direction reversal", cat, "G", "P1",
+            duration=10.0, window=(4.0, 10.0), cmd_kind="steps",
+            cmd_params={"segs": [(0.5, (4.5, 0, 0)), (4.5, (-1.5, 0, 0))]}, payload=P10_CORNER)
+    add_sim("HSS_07", "obstacle immediately after acceleration", cat, "G", "P1",
+            duration=9.0, window=(1.5, 9.0), cmd_kind="ramp", cmd_params={"vx": 4.5, "t_ramp": 0.6},
+            terrain="obs_single:0.09:2.5:0.0:4.0", payload=P10_CTR)
+    add_sim("HSS_08", "obstacle after downhill/ramp descent", cat, "G", "P1",
+            duration=12.0, window=(2.0, 12.0), cmd_kind="ramp", cmd_params={"vx": 3.0},
+            terrain="ramp_then_obs:20:0.08", payload=P10_CTR)
+    add_sim("HSS_09", "rapid left-right obstacle sequence at speed", cat, "G", "P1",
+            duration=10.0, window=(2.0, 10.0), cmd_kind="ramp", cmd_params={"vx": 4.0},
+            terrain="slalom_obs:0.08:1.6:10", payload=P10_CTR)
+    add_sim("HSS_10", "dense obstacle corridor at speed", cat, "G", "P0",
+            duration=10.0, window=(2.0, 10.0), cmd_kind="ramp", cmd_params={"vx": 4.5},
+            terrain="wall_corridor:0.75:14.0:3.5", payload=P10_CTR)
+
+    # Strict self-check: exact 315 scenarios & exact per-category counts
     counts: dict[str, int] = {}
     ids = set()
     for e in entries:
@@ -822,6 +1040,6 @@ def build_all_scenarios(
         ids.add(e.scenario_id)
         counts[e.category] = counts.get(e.category, 0) + 1
     assert counts == EXPECTED_CATEGORY_COUNTS, f"Category count mismatch: {counts} != {EXPECTED_CATEGORY_COUNTS}"
-    assert len(entries) == 256, f"Expected 256 scenarios, got {len(entries)}"
+    assert len(entries) == 315, f"Expected 315 scenarios, got {len(entries)}"
     return entries
 
