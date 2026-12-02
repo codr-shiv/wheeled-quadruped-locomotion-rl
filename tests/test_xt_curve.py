@@ -128,8 +128,8 @@ class TestTrainingLaw(unittest.TestCase):
         args = argparse.Namespace(actuator_model="xterra2026_dcbrake", actuator_report=False)
         model = test_act.ActuatorModel(JOINTS, SAT.numpy(), None, args)
         lo, hi = model.limits(np.full(len(JOINTS), 15.0))
-        self.assertAlmostEqual(hi[0], float(xtc.motoring_np(15.0, 1.0)), places=6)
-        self.assertAlmostEqual(lo[0], -C.EFFORT_HIP, places=6)
+        self.assertAlmostEqual(hi[0], float(xtc.motoring_np(15.0, 1.0)), places=5)   # SAT is float32
+        self.assertAlmostEqual(lo[0], -C.EFFORT_HIP, places=5)   # SAT is float32
 
     def test_effort_scale_scales_the_curve(self):
         vel = torch.full((1, len(JOINTS)), 6.0)
