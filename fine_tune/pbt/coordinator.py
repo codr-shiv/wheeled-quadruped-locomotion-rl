@@ -83,6 +83,10 @@ def cmd_ref_sm(C: dict, H: Path) -> int:
         if (R / "params").exists():
             shutil.rmtree(R / "params")
         shutil.copytree(src.parent / "params", R / "params")
+        # user 2026-12-03: deploy.yaml always carries the NEW (posted o40) leg curve; a REF trained before the o40
+        # commit still has the retired linear numbers -> the repo's own upgrade (descriptor only, torque unchanged)
+        shutil.copytree(R / "params", R / "params_as_trained")
+        subprocess.run([K.PY, "scripts/motor_curve_upgrade.py", str(R / "params")], cwd=K.REPO, check=True)
         car = Path(C["ref"]["carried"])
         shutil.copy2(car if car.is_absolute() else K.REPO / car, R / "carried_ranges.json")
         git = subprocess.run(["git", "rev-parse", "HEAD"], cwd=K.REPO, capture_output=True, text=True).stdout.strip()
