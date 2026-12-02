@@ -35,7 +35,8 @@ CODE_FILES = ("fine_tune/pbt/common.py", "fine_tune/pbt/pbt_core.py", "fine_tune
               "fine_tune/pbt/speedmax.py", "fine_tune/pbt/eval_speedmax.py", "fine_tune/pbt/pbt_sm.py",
               "xterra_loco/mjlab/tasks/velocity/config/dhav1w/speed6_cfg.py",
               "xterra_loco/mjlab/tasks/velocity/mdp/speed6_terms.py", "xterra_loco/mjlab/rl/anchored_ppo.py",
-              "xterra_loco/mjlab/rl/runner.py")
+              "xterra_loco/mjlab/rl/runner.py", "train/eval/selfcol_probe.py", "train/eval/ww_probe.py",
+              "train/eval/torque_rms_probe.py", "train/eval/speed_probe.py")
 
 # Env switches never allowed to leak into a segment from the caller's shell (= run_pipeline.LEGACY_ENV + these).
 EXTRA_SCRUB = ("XT_REWARD_SCALES", "XT_PBT_SCALES", "XT_E2E_PHASE", "XT_E2E_LAT_CEIL", "XT_STD_ANNEAL",

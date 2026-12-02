@@ -106,7 +106,7 @@ def cmd_ref_sm(C: dict, H: Path) -> int:
     if not (R / "metrics.json").exists():
         rc = subprocess.call([K.PY, "fine_tune/pbt/eval_speedmax.py", "--ckpt", str(R / "model_REF.pt"), "--out",
                               str(R / "eval"), "--metrics", str(R / "metrics.json"), "--health", "ok", "--gpu",
-                              str(R / "gpu_runs" / "run1.json")], cwd=K.REPO,
+                              str(R / "gpu_runs" / "run1.json"), *wk(C)], cwd=K.REPO,
                              stdout=open(R / "eval.log", "a"), stderr=subprocess.STDOUT)
         m = K.read_json(R / "metrics.json")
         if m is None:
@@ -357,7 +357,8 @@ def cmd_run(C: dict, H: Path) -> int:
                 if K.mode(C) == "speedmax":
                     evaler = spawn(["fine_tune/pbt/eval_speedmax.py", "--ckpt", str(H / dn["path"]), "--out",
                                     str(M / "eval"), "--health", str(dn["health"]), "--gpu",
-                                    str(M / "eval" / "gpu.json"), "--metrics", str(M / "metrics.json")], M / "eval.log")
+                                    str(M / "eval" / "gpu.json"), "--metrics", str(M / "metrics.json"), *wk(C)],
+                                   M / "eval.log")
                     break
                 evaler = spawn(["fine_tune/pbt/eval_member.py", "--ckpt", str(H / dn["path"]), "--out", str(M / "eval"),
                                 "--cap", repr(cap), "--health", str(dn["health"]), "--ww", str(M / "eval" / "ww.json"),
@@ -442,6 +443,11 @@ def fresh_checks(C: dict, H: Path, r: int, cap: float) -> None:
                         cwd=K.REPO, stdout=open(out / f"fresh_r{rr:02d}.log", "a"), stderr=subprocess.STDOUT)
 
 
+def wk(C: dict) -> list[str]:
+    """speedmax evaluation workers (config eval_workers; user 2026-12-03 "shift to 14 workers")."""
+    return ["--workers", str(int(C["eval_workers"]))] if C.get("eval_workers") else []
+
+
 def export_of(evaldir: Path) -> Path | None:
     """The wheel-lock export the speedmax evaluation judged (eval/S4V/gates/<n>/export/final.pt)."""
     p = sorted(evaldir.glob("S4V/gates/*/export/final.pt"))
@@ -466,7 +472,7 @@ def fresh_checks_sm(C: dict, H: Path, r: int) -> None:
         dest.parent.mkdir(parents=True, exist_ok=True)
         K.log(H, f"[gate] round {r}: fresh-seed screen {m} (seeds {s0}+{fr['seeds']})")
         subprocess.call([K.PY, "fine_tune/pbt/eval_speedmax.py", "--fresh", "--policy", str(pol), "--out", str(out),
-                         "--seed0", str(s0), "--seeds", str(fr["seeds"]), "--metrics", str(dest)],
+                         "--seed0", str(s0), "--seeds", str(fr["seeds"]), "--metrics", str(dest), *wk(C)],
                         cwd=K.REPO, stdout=open(out / f"fresh_r{r:02d}.log", "a"), stderr=subprocess.STDOUT)
 
 
@@ -643,7 +649,7 @@ def cmd_final_sm(C: dict, H: Path) -> int:
                 (Fd / name).mkdir(parents=True, exist_ok=True)
                 subprocess.call([K.PY, "fine_tune/pbt/eval_speedmax.py", "--fresh", "--policy", str(pol), "--out",
                                  str(Fd / name), "--seed0", str(s0), "--seeds", str(F["seeds"]), "--metrics",
-                                 str(dest)], cwd=K.REPO, stdout=open(Fd / name / "final.log", "a"),
+                                 str(dest), *wk(C)], cwd=K.REPO, stdout=open(Fd / name / "final.log", "a"),
                                 stderr=subprocess.STDOUT)
             rows += K.read_json(Fd / name / f"fresh_{s0}.json")
         res[name] = S.stats(rows, int(F["seed0"][0]))
