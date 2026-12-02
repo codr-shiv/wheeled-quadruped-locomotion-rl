@@ -1,0 +1,21 @@
+<mujoco model="mjpc_hill">
+  <!-- MuJoCo MPC quadruped hill task (mjpc/tasks/quadruped/task_hill.xml + assets/fractal.xml),
+       Apache-2.0, see external/mujoco_mpc/LICENSE. Robot, goal marker and planner settings removed. -->
+  <visual>
+    <headlight diffuse="0.4 0.4 0.4" ambient="0.25 0.25 0.25" specular="0.25 0.25 0.25"/>
+    <global azimuth="-130" elevation="-20"/>
+  </visual>
+  <asset>
+    <texture type="skybox" builtin="gradient" rgb1="0.99 0.99 0.99" rgb2="0.99 0.99 0.99" width="512" height="3072"/>
+    <hfield name="fractal_noise" file="/home/shiv/Desktop/code/xterra/gym-quadruped/gym_quadruped/robot_model/external/mujoco_mpc/fractal_noise.png" size="5 5 1 2"/>
+    <texture type="2d" name="martian" file="/home/shiv/Desktop/code/xterra/gym-quadruped/gym_quadruped/robot_model/external/mujoco_mpc/martian.png"/>
+    <material name="martian" texture="martian"/>
+    <texture type="2d" name="outside" builtin="checker" mark="edge" rgb1="0.93 0.93 0.93" rgb2="0.93 0.93 0.93" markrgb="0 0 0" width="250" height="250"/>
+    <material name="outside" texture="outside" texuniform="true" texrepeat="5 5" reflectance="0.05"/>
+  </asset>
+  <worldbody>
+    <light pos="0 0 1.5" dir="0 0 -1" diffuse="0.7 0.7 0.7" specular="0.3 0.3 0.3" directional="true" castshadow="true"/>
+    <geom name="floor" size="50 50 0.05" pos="0 0 -0.01" type="plane" material="outside"/>
+    <geom name="terrain" type="hfield" hfield="fractal_noise" rgba=".25 .25 .33 1"/>
+  </worldbody>
+</mujoco>

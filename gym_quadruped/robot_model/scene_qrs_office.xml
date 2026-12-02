@@ -1,0 +1,168 @@
+<mujoco model="qrs_go2_office_scene">
+  <!-- terrain imported from quadruped-robotics-stack training/envs/go2_office_scene.xml (Go2 body, actuators, sensors, option and defaults removed) -->
+  <visual>
+    <headlight diffuse="0.4 0.4 0.4" ambient="0.25 0.25 0.25" specular="0.25 0.25 0.25" />
+    <global azimuth="-130" elevation="-20" />
+  </visual>
+  <worldbody>
+    <geom name="floor" type="plane" size="20 20 0.1" material="floor_wood" condim="3" friction="1.0 0.005 0.0001" />
+    <light pos="1.5 0 2.7" dir="0 0 -1" diffuse="0.9 0.9 0.85" specular="0.1 0.1 0.1" castshadow="false" />
+    <light pos="4.5 0 2.7" dir="0 0 -1" diffuse="0.9 0.9 0.85" specular="0.1 0.1 0.1" castshadow="false" />
+    <light pos="7.5 0 2.7" dir="0 0 -1" diffuse="0.9 0.9 0.85" specular="0.1 0.1 0.1" castshadow="false" />
+    <light pos="3.5 0 6" dir="0 0 -1" directional="true" diffuse="0.35 0.35 0.35" castshadow="true" />
+    <geom name="wall_s" type="box" pos="3.5 -3.5 1.4" size="5.5 0.05 1.4" material="wall" condim="3" friction="1 0.005 0.0001" />
+    <geom name="wall_n" type="box" pos="3.5 3.5 1.4" size="5.5 0.05 1.4" material="wall" condim="3" friction="1 0.005 0.0001" />
+    <geom name="wall_w" type="box" pos="-2.0 0.0 1.4" size="0.05 3.5 1.4" material="wall" condim="3" friction="1 0.005 0.0001" />
+    <geom name="wall_e" type="box" pos="9.0 0.0 1.4" size="0.05 3.5 1.4" material="glass" condim="3" friction="1 0.005 0.0001" />
+    <geom type="box" pos="3.5 0 0.002" size="5.2 0.6 0.002" material="carpet" contype="0" conaffinity="0" condim="3" friction="1 0.005 0.0001" />
+    <geom type="box" pos="1.0 2.9 0.72" size="0.8 0.38 0.025" material="deskTop" condim="3" friction="1 0.005 0.0001" />
+    <geom type="box" pos="0.26 2.58 0.35" size="0.025 0.025 0.35" material="metalgrey" condim="3" friction="1 0.005 0.0001" />
+    <geom type="box" pos="0.26 3.2199999999999998 0.35" size="0.025 0.025 0.35" material="metalgrey" condim="3" friction="1 0.005 0.0001" />
+    <geom type="box" pos="1.74 2.58 0.35" size="0.025 0.025 0.35" material="metalgrey" condim="3" friction="1 0.005 0.0001" />
+    <geom type="box" pos="1.74 3.2199999999999998 0.35" size="0.025 0.025 0.35" material="metalgrey" condim="3" friction="1 0.005 0.0001" />
+    <geom type="box" pos="1.0 3.08 0.98" size="0.26 0.02 0.17" material="screen" condim="3" friction="1 0.005 0.0001" />
+    <geom type="box" pos="1.0 3.08 0.78" size="0.04 0.04 0.03" material="metalgrey" condim="3" friction="1 0.005 0.0001" />
+    <geom type="box" pos="1.0 2.8 0.748" size="0.18 0.06 0.004" material="chair" condim="3" friction="1 0.005 0.0001" />
+    <geom type="box" pos="1.5 2.9 0.76" size="0.1 0.14 0.012" material="paper" condim="3" friction="1 0.005 0.0001" />
+    <geom type="box" pos="1.0 2.15 0.45" size="0.22 0.22 0.03" material="chair" condim="3" friction="1 0.005 0.0001" />
+    <geom type="box" pos="1.0 1.95 0.72" size="0.22 0.03 0.25" material="chair" condim="3" friction="1 0.005 0.0001" />
+    <geom type="cylinder" pos="1.0 2.15 0.22" size="0.03 0.22" material="metalgrey" condim="3" friction="1 0.005 0.0001" />
+    <geom type="cylinder" pos="1.0 2.15 0.015" size="0.25 0.015" material="metalgrey" contype="0" conaffinity="0" condim="3" friction="1 0.005 0.0001" />
+    <geom type="box" pos="1.0 -2.9 0.72" size="0.8 0.38 0.025" material="deskTop" condim="3" friction="1 0.005 0.0001" />
+    <geom type="box" pos="0.26 -3.2199999999999998 0.35" size="0.025 0.025 0.35" material="metalgrey" condim="3" friction="1 0.005 0.0001" />
+    <geom type="box" pos="0.26 -2.58 0.35" size="0.025 0.025 0.35" material="metalgrey" condim="3" friction="1 0.005 0.0001" />
+    <geom type="box" pos="1.74 -3.2199999999999998 0.35" size="0.025 0.025 0.35" material="metalgrey" condim="3" friction="1 0.005 0.0001" />
+    <geom type="box" pos="1.74 -2.58 0.35" size="0.025 0.025 0.35" material="metalgrey" condim="3" friction="1 0.005 0.0001" />
+    <geom type="box" pos="1.0 -3.08 0.98" size="0.26 0.02 0.17" material="screen" condim="3" friction="1 0.005 0.0001" />
+    <geom type="box" pos="1.0 -3.08 0.78" size="0.04 0.04 0.03" material="metalgrey" condim="3" friction="1 0.005 0.0001" />
+    <geom type="box" pos="1.0 -2.8 0.748" size="0.18 0.06 0.004" material="chair" condim="3" friction="1 0.005 0.0001" />
+    <geom type="box" pos="1.5 -2.9 0.76" size="0.1 0.14 0.012" material="paper" condim="3" friction="1 0.005 0.0001" />
+    <geom type="box" pos="1.0 -2.15 0.45" size="0.22 0.22 0.03" material="chair" condim="3" friction="1 0.005 0.0001" />
+    <geom type="box" pos="1.0 -1.95 0.72" size="0.22 0.03 0.25" material="chair" condim="3" friction="1 0.005 0.0001" />
+    <geom type="cylinder" pos="1.0 -2.15 0.22" size="0.03 0.22" material="metalgrey" condim="3" friction="1 0.005 0.0001" />
+    <geom type="cylinder" pos="1.0 -2.15 0.015" size="0.25 0.015" material="metalgrey" contype="0" conaffinity="0" condim="3" friction="1 0.005 0.0001" />
+    <geom type="box" pos="3.2 2.9 0.72" size="0.8 0.38 0.025" material="deskTop" condim="3" friction="1 0.005 0.0001" />
+    <geom type="box" pos="2.46 2.58 0.35" size="0.025 0.025 0.35" material="metalgrey" condim="3" friction="1 0.005 0.0001" />
+    <geom type="box" pos="2.46 3.2199999999999998 0.35" size="0.025 0.025 0.35" material="metalgrey" condim="3" friction="1 0.005 0.0001" />
+    <geom type="box" pos="3.9400000000000004 2.58 0.35" size="0.025 0.025 0.35" material="metalgrey" condim="3" friction="1 0.005 0.0001" />
+    <geom type="box" pos="3.9400000000000004 3.2199999999999998 0.35" size="0.025 0.025 0.35" material="metalgrey" condim="3" friction="1 0.005 0.0001" />
+    <geom type="box" pos="3.2 3.08 0.98" size="0.26 0.02 0.17" material="screen" condim="3" friction="1 0.005 0.0001" />
+    <geom type="box" pos="3.2 3.08 0.78" size="0.04 0.04 0.03" material="metalgrey" condim="3" friction="1 0.005 0.0001" />
+    <geom type="box" pos="3.2 2.8 0.748" size="0.18 0.06 0.004" material="chair" condim="3" friction="1 0.005 0.0001" />
+    <geom type="box" pos="3.7 2.9 0.76" size="0.1 0.14 0.012" material="paper" condim="3" friction="1 0.005 0.0001" />
+    <geom type="box" pos="3.2 2.15 0.45" size="0.22 0.22 0.03" material="chair" condim="3" friction="1 0.005 0.0001" />
+    <geom type="box" pos="3.2 1.95 0.72" size="0.22 0.03 0.25" material="chair" condim="3" friction="1 0.005 0.0001" />
+    <geom type="cylinder" pos="3.2 2.15 0.22" size="0.03 0.22" material="metalgrey" condim="3" friction="1 0.005 0.0001" />
+    <geom type="cylinder" pos="3.2 2.15 0.015" size="0.25 0.015" material="metalgrey" contype="0" conaffinity="0" condim="3" friction="1 0.005 0.0001" />
+    <geom type="box" pos="3.2 -2.9 0.72" size="0.8 0.38 0.025" material="deskTop" condim="3" friction="1 0.005 0.0001" />
+    <geom type="box" pos="2.46 -3.2199999999999998 0.35" size="0.025 0.025 0.35" material="metalgrey" condim="3" friction="1 0.005 0.0001" />
+    <geom type="box" pos="2.46 -2.58 0.35" size="0.025 0.025 0.35" material="metalgrey" condim="3" friction="1 0.005 0.0001" />
+    <geom type="box" pos="3.9400000000000004 -3.2199999999999998 0.35" size="0.025 0.025 0.35" material="metalgrey" condim="3" friction="1 0.005 0.0001" />
+    <geom type="box" pos="3.9400000000000004 -2.58 0.35" size="0.025 0.025 0.35" material="metalgrey" condim="3" friction="1 0.005 0.0001" />
+    <geom type="box" pos="3.2 -3.08 0.98" size="0.26 0.02 0.17" material="screen" condim="3" friction="1 0.005 0.0001" />
+    <geom type="box" pos="3.2 -3.08 0.78" size="0.04 0.04 0.03" material="metalgrey" condim="3" friction="1 0.005 0.0001" />
+    <geom type="box" pos="3.2 -2.8 0.748" size="0.18 0.06 0.004" material="chair" condim="3" friction="1 0.005 0.0001" />
+    <geom type="box" pos="3.7 -2.9 0.76" size="0.1 0.14 0.012" material="paper" condim="3" friction="1 0.005 0.0001" />
+    <geom type="box" pos="3.2 -2.15 0.45" size="0.22 0.22 0.03" material="chair" condim="3" friction="1 0.005 0.0001" />
+    <geom type="box" pos="3.2 -1.95 0.72" size="0.22 0.03 0.25" material="chair" condim="3" friction="1 0.005 0.0001" />
+    <geom type="cylinder" pos="3.2 -2.15 0.22" size="0.03 0.22" material="metalgrey" condim="3" friction="1 0.005 0.0001" />
+    <geom type="cylinder" pos="3.2 -2.15 0.015" size="0.25 0.015" material="metalgrey" contype="0" conaffinity="0" condim="3" friction="1 0.005 0.0001" />
+    <geom type="box" pos="5.4 2.9 0.72" size="0.8 0.38 0.025" material="deskTop" condim="3" friction="1 0.005 0.0001" />
+    <geom type="box" pos="4.66 2.58 0.35" size="0.025 0.025 0.35" material="metalgrey" condim="3" friction="1 0.005 0.0001" />
+    <geom type="box" pos="4.66 3.2199999999999998 0.35" size="0.025 0.025 0.35" material="metalgrey" condim="3" friction="1 0.005 0.0001" />
+    <geom type="box" pos="6.140000000000001 2.58 0.35" size="0.025 0.025 0.35" material="metalgrey" condim="3" friction="1 0.005 0.0001" />
+    <geom type="box" pos="6.140000000000001 3.2199999999999998 0.35" size="0.025 0.025 0.35" material="metalgrey" condim="3" friction="1 0.005 0.0001" />
+    <geom type="box" pos="5.4 3.08 0.98" size="0.26 0.02 0.17" material="screen" condim="3" friction="1 0.005 0.0001" />
+    <geom type="box" pos="5.4 3.08 0.78" size="0.04 0.04 0.03" material="metalgrey" condim="3" friction="1 0.005 0.0001" />
+    <geom type="box" pos="5.4 2.8 0.748" size="0.18 0.06 0.004" material="chair" condim="3" friction="1 0.005 0.0001" />
+    <geom type="box" pos="5.9 2.9 0.76" size="0.1 0.14 0.012" material="paper" condim="3" friction="1 0.005 0.0001" />
+    <geom type="box" pos="5.4 2.15 0.45" size="0.22 0.22 0.03" material="chair" condim="3" friction="1 0.005 0.0001" />
+    <geom type="box" pos="5.4 1.95 0.72" size="0.22 0.03 0.25" material="chair" condim="3" friction="1 0.005 0.0001" />
+    <geom type="cylinder" pos="5.4 2.15 0.22" size="0.03 0.22" material="metalgrey" condim="3" friction="1 0.005 0.0001" />
+    <geom type="cylinder" pos="5.4 2.15 0.015" size="0.25 0.015" material="metalgrey" contype="0" conaffinity="0" condim="3" friction="1 0.005 0.0001" />
+    <geom type="box" pos="5.4 -2.9 0.72" size="0.8 0.38 0.025" material="deskTop" condim="3" friction="1 0.005 0.0001" />
+    <geom type="box" pos="4.66 -3.2199999999999998 0.35" size="0.025 0.025 0.35" material="metalgrey" condim="3" friction="1 0.005 0.0001" />
+    <geom type="box" pos="4.66 -2.58 0.35" size="0.025 0.025 0.35" material="metalgrey" condim="3" friction="1 0.005 0.0001" />
+    <geom type="box" pos="6.140000000000001 -3.2199999999999998 0.35" size="0.025 0.025 0.35" material="metalgrey" condim="3" friction="1 0.005 0.0001" />
+    <geom type="box" pos="6.140000000000001 -2.58 0.35" size="0.025 0.025 0.35" material="metalgrey" condim="3" friction="1 0.005 0.0001" />
+    <geom type="box" pos="5.4 -3.08 0.98" size="0.26 0.02 0.17" material="screen" condim="3" friction="1 0.005 0.0001" />
+    <geom type="box" pos="5.4 -3.08 0.78" size="0.04 0.04 0.03" material="metalgrey" condim="3" friction="1 0.005 0.0001" />
+    <geom type="box" pos="5.4 -2.8 0.748" size="0.18 0.06 0.004" material="chair" condim="3" friction="1 0.005 0.0001" />
+    <geom type="box" pos="5.9 -2.9 0.76" size="0.1 0.14 0.012" material="paper" condim="3" friction="1 0.005 0.0001" />
+    <geom type="box" pos="5.4 -2.15 0.45" size="0.22 0.22 0.03" material="chair" condim="3" friction="1 0.005 0.0001" />
+    <geom type="box" pos="5.4 -1.95 0.72" size="0.22 0.03 0.25" material="chair" condim="3" friction="1 0.005 0.0001" />
+    <geom type="cylinder" pos="5.4 -2.15 0.22" size="0.03 0.22" material="metalgrey" condim="3" friction="1 0.005 0.0001" />
+    <geom type="cylinder" pos="5.4 -2.15 0.015" size="0.25 0.015" material="metalgrey" contype="0" conaffinity="0" condim="3" friction="1 0.005 0.0001" />
+    <geom type="box" pos="7.4 2.9 0.72" size="0.8 0.38 0.025" material="deskTop" condim="3" friction="1 0.005 0.0001" />
+    <geom type="box" pos="6.66 2.58 0.35" size="0.025 0.025 0.35" material="metalgrey" condim="3" friction="1 0.005 0.0001" />
+    <geom type="box" pos="6.66 3.2199999999999998 0.35" size="0.025 0.025 0.35" material="metalgrey" condim="3" friction="1 0.005 0.0001" />
+    <geom type="box" pos="8.14 2.58 0.35" size="0.025 0.025 0.35" material="metalgrey" condim="3" friction="1 0.005 0.0001" />
+    <geom type="box" pos="8.14 3.2199999999999998 0.35" size="0.025 0.025 0.35" material="metalgrey" condim="3" friction="1 0.005 0.0001" />
+    <geom type="box" pos="7.4 3.08 0.98" size="0.26 0.02 0.17" material="screen" condim="3" friction="1 0.005 0.0001" />
+    <geom type="box" pos="7.4 3.08 0.78" size="0.04 0.04 0.03" material="metalgrey" condim="3" friction="1 0.005 0.0001" />
+    <geom type="box" pos="7.4 2.8 0.748" size="0.18 0.06 0.004" material="chair" condim="3" friction="1 0.005 0.0001" />
+    <geom type="box" pos="7.9 2.9 0.76" size="0.1 0.14 0.012" material="paper" condim="3" friction="1 0.005 0.0001" />
+    <geom type="box" pos="7.4 2.15 0.45" size="0.22 0.22 0.03" material="chair" condim="3" friction="1 0.005 0.0001" />
+    <geom type="box" pos="7.4 1.95 0.72" size="0.22 0.03 0.25" material="chair" condim="3" friction="1 0.005 0.0001" />
+    <geom type="cylinder" pos="7.4 2.15 0.22" size="0.03 0.22" material="metalgrey" condim="3" friction="1 0.005 0.0001" />
+    <geom type="cylinder" pos="7.4 2.15 0.015" size="0.25 0.015" material="metalgrey" contype="0" conaffinity="0" condim="3" friction="1 0.005 0.0001" />
+    <geom type="box" pos="7.4 -2.9 0.72" size="0.8 0.38 0.025" material="deskTop" condim="3" friction="1 0.005 0.0001" />
+    <geom type="box" pos="6.66 -3.2199999999999998 0.35" size="0.025 0.025 0.35" material="metalgrey" condim="3" friction="1 0.005 0.0001" />
+    <geom type="box" pos="6.66 -2.58 0.35" size="0.025 0.025 0.35" material="metalgrey" condim="3" friction="1 0.005 0.0001" />
+    <geom type="box" pos="8.14 -3.2199999999999998 0.35" size="0.025 0.025 0.35" material="metalgrey" condim="3" friction="1 0.005 0.0001" />
+    <geom type="box" pos="8.14 -2.58 0.35" size="0.025 0.025 0.35" material="metalgrey" condim="3" friction="1 0.005 0.0001" />
+    <geom type="box" pos="7.4 -3.08 0.98" size="0.26 0.02 0.17" material="screen" condim="3" friction="1 0.005 0.0001" />
+    <geom type="box" pos="7.4 -3.08 0.78" size="0.04 0.04 0.03" material="metalgrey" condim="3" friction="1 0.005 0.0001" />
+    <geom type="box" pos="7.4 -2.8 0.748" size="0.18 0.06 0.004" material="chair" condim="3" friction="1 0.005 0.0001" />
+    <geom type="box" pos="7.9 -2.9 0.76" size="0.1 0.14 0.012" material="paper" condim="3" friction="1 0.005 0.0001" />
+    <geom type="box" pos="7.4 -2.15 0.45" size="0.22 0.22 0.03" material="chair" condim="3" friction="1 0.005 0.0001" />
+    <geom type="box" pos="7.4 -1.95 0.72" size="0.22 0.03 0.25" material="chair" condim="3" friction="1 0.005 0.0001" />
+    <geom type="cylinder" pos="7.4 -2.15 0.22" size="0.03 0.22" material="metalgrey" condim="3" friction="1 0.005 0.0001" />
+    <geom type="cylinder" pos="7.4 -2.15 0.015" size="0.25 0.015" material="metalgrey" contype="0" conaffinity="0" condim="3" friction="1 0.005 0.0001" />
+    <geom type="box" pos="-1.75 -2.0 1.0" size="0.22 0.5 1.0" material="wood" condim="3" friction="1 0.005 0.0001" />
+    <geom type="box" pos="-1.6 -2.0 0.5" size="0.05 0.46 0.12" material="paper" contype="0" conaffinity="0" condim="3" friction="1 0.005 0.0001" />
+    <geom type="box" pos="-1.6 -2.0 1.0" size="0.05 0.46 0.12" material="red" contype="0" conaffinity="0" condim="3" friction="1 0.005 0.0001" />
+    <geom type="box" pos="-1.6 -2.0 1.5" size="0.05 0.46 0.12" material="paper" contype="0" conaffinity="0" condim="3" friction="1 0.005 0.0001" />
+    <geom type="box" pos="-1.75 2.0 1.0" size="0.22 0.5 1.0" material="wood" condim="3" friction="1 0.005 0.0001" />
+    <geom type="box" pos="-1.6 2.0 0.5" size="0.05 0.46 0.12" material="paper" contype="0" conaffinity="0" condim="3" friction="1 0.005 0.0001" />
+    <geom type="box" pos="-1.6 2.0 1.0" size="0.05 0.46 0.12" material="red" contype="0" conaffinity="0" condim="3" friction="1 0.005 0.0001" />
+    <geom type="box" pos="-1.6 2.0 1.5" size="0.05 0.46 0.12" material="paper" contype="0" conaffinity="0" condim="3" friction="1 0.005 0.0001" />
+    <geom type="cylinder" pos="6.3 1.45 0.74" size="0.55 0.025" material="deskTop" condim="3" friction="1 0.005 0.0001" />
+    <geom type="cylinder" pos="6.3 1.45 0.37" size="0.05 0.37" material="metalgrey" condim="3" friction="1 0.005 0.0001" />
+    <geom type="box" pos="7.128954894602597 1.8004765080777854 0.45" size="0.2 0.2 0.03" material="chair" condim="3" friction="1 0.005 0.0001" />
+    <geom type="cylinder" pos="7.128954894602597 1.8004765080777854 0.22" size="0.03 0.22" material="metalgrey" condim="3" friction="1 0.005 0.0001" />
+    <geom type="box" pos="5.949523491922214 2.2789548946025966 0.45" size="0.2 0.2 0.03" material="chair" condim="3" friction="1 0.005 0.0001" />
+    <geom type="cylinder" pos="5.949523491922214 2.2789548946025966 0.22" size="0.03 0.22" material="metalgrey" condim="3" friction="1 0.005 0.0001" />
+    <geom type="box" pos="5.471045105397403 1.0995234919222145 0.45" size="0.2 0.2 0.03" material="chair" condim="3" friction="1 0.005 0.0001" />
+    <geom type="cylinder" pos="5.471045105397403 1.0995234919222145 0.22" size="0.03 0.22" material="metalgrey" condim="3" friction="1 0.005 0.0001" />
+    <geom type="box" pos="6.6504765080777855 0.6210451053974034 0.45" size="0.2 0.2 0.03" material="chair" condim="3" friction="1 0.005 0.0001" />
+    <geom type="cylinder" pos="6.6504765080777855 0.6210451053974034 0.22" size="0.03 0.22" material="metalgrey" condim="3" friction="1 0.005 0.0001" />
+    <geom type="cylinder" pos="8.4 3.0 0.2" size="0.18 0.2" material="pot" condim="3" friction="1 0.005 0.0001" />
+    <geom type="sphere" pos="8.4 3.0 0.62" size="0.3" material="plant" condim="3" friction="1 0.005 0.0001" />
+    <geom type="cylinder" pos="8.4 -3.0 0.2" size="0.18 0.2" material="pot" condim="3" friction="1 0.005 0.0001" />
+    <geom type="sphere" pos="8.4 -3.0 0.62" size="0.3" material="plant" condim="3" friction="1 0.005 0.0001" />
+    <geom type="cylinder" pos="-1.6 0.0 0.2" size="0.18 0.2" material="pot" condim="3" friction="1 0.005 0.0001" />
+    <geom type="sphere" pos="-1.6 0.0 0.62" size="0.3" material="plant" condim="3" friction="1 0.005 0.0001" />
+    <geom type="cylinder" pos="4.4 -1.7 0.2" size="0.18 0.2" material="pot" condim="3" friction="1 0.005 0.0001" />
+    <geom type="sphere" pos="4.4 -1.7 0.62" size="0.3" material="plant" condim="3" friction="1 0.005 0.0001" />
+    <geom type="box" pos="8.3 0.0 0.5" size="0.18 0.18 0.5" material="metalgrey" condim="3" friction="1 0.005 0.0001" />
+    <geom type="box" pos="3.0 0.0 0.012" size="0.03 1.0 0.012" material="red" condim="3" friction="1 0.005 0.0001" />
+  </worldbody>
+  <asset>
+    <texture type="skybox" builtin="gradient" rgb1="0.99 0.99 0.99" rgb2="0.99 0.99 0.99" width="512" height="3072" />
+    <material name="floor_wood" texture="floortex" texrepeat="14 10" texuniform="true" reflectance="0.12" />
+    <material name="wall" rgba="0.92 0.91 0.88 1" />
+    <material name="wood" rgba="0.45 0.30 0.18 1" />
+    <material name="deskTop" rgba="0.72 0.58 0.40 1" />
+    <material name="metalgrey" rgba="0.55 0.57 0.6 1" />
+    <material name="screen" rgba="0.05 0.08 0.12 1" />
+    <material name="chair" rgba="0.15 0.15 0.18 1" />
+    <material name="plant" rgba="0.15 0.45 0.2 1" />
+    <material name="pot" rgba="0.6 0.3 0.2 1" />
+    <material name="carpet" rgba="0.2 0.3 0.45 1" />
+    <material name="glass" rgba="0.6 0.8 0.9 0.35" />
+    <material name="red" rgba="0.75 0.15 0.12 1" />
+    <material name="paper" rgba="0.95 0.95 0.9 1" />
+    <texture name="floortex" type="2d" builtin="checker" rgb1="0.55 0.42 0.30" rgb2="0.50 0.38 0.27" width="256" height="256" mark="edge" markrgb="0.42 0.32 0.22" />
+  </asset>
+</mujoco>

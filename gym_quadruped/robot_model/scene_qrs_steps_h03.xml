@@ -1,0 +1,19 @@
+<mujoco model="qrs_go2_steps_h03">
+  <!-- terrain imported from quadruped-robotics-stack training/envs/go2_steps_h03.xml (Go2 body, actuators, sensors, option and defaults removed) -->
+  <visual>
+    <headlight diffuse="0.4 0.4 0.4" ambient="0.25 0.25 0.25" specular="0.25 0.25 0.25" />
+    <global azimuth="-130" elevation="-20" />
+  </visual>
+  <worldbody>
+    <light directional="true" pos="0 0 5" dir="0 0 -1" diffuse="0.8 0.8 0.8" specular="0.2 0.2 0.2" />
+    <geom name="floor" type="plane" size="100 100 0.1" rgba="0.8 0.9 0.8 1" condim="3" friction="1.0 0.005 0.0001" group="1" />
+    <geom name="step_1" type="box" pos="0.9500 0.0000 0.0150" size="0.1500 0.8000 0.0150" rgba="0.55 0.55 0.6 1" condim="3" friction="1.0 0.005 0.0001" group="1" />
+    <geom name="step_2" type="box" pos="1.2500 0.0000 0.0300" size="0.1500 0.8000 0.0300" rgba="0.55 0.55 0.6 1" condim="3" friction="1.0 0.005 0.0001" group="1" />
+    <geom name="step_3" type="box" pos="1.5500 0.0000 0.0450" size="0.1500 0.8000 0.0450" rgba="0.55 0.55 0.6 1" condim="3" friction="1.0 0.005 0.0001" group="1" />
+    <geom name="step_4" type="box" pos="1.8500 0.0000 0.0600" size="0.1500 0.8000 0.0600" rgba="0.55 0.55 0.6 1" condim="3" friction="1.0 0.005 0.0001" group="1" />
+    <geom name="top" type="box" pos="5.0000 0.0000 0.0600" size="3.0000 0.8000 0.0600" rgba="0.55 0.55 0.6 1" condim="3" friction="1.0 0.005 0.0001" group="1" />
+  </worldbody>
+  <asset>
+    <texture type="skybox" builtin="gradient" rgb1="0.99 0.99 0.99" rgb2="0.99 0.99 0.99" width="512" height="3072" />
+  </asset>
+</mujoco>

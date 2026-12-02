@@ -1,0 +1,23 @@
+<mujoco model="mjp_rough">
+  <!-- MuJoCo Playground rss2025 locomotion rough terrain (go1/xmls/scene_mjx_feetonly_rough_terrain.xml),
+       Apache-2.0, see external/mujoco_playground/LICENSE. Robot removed; floor priority dropped (see
+       examples/import_deepmind_scenes.py); flat ground added outside the 20 x 20 m patch. -->
+  <visual>
+    <headlight diffuse="0.4 0.4 0.4" ambient="0.25 0.25 0.25" specular="0.25 0.25 0.25"/>
+    <global azimuth="-130" elevation="-20"/>
+  </visual>
+  <asset>
+    <texture type="skybox" builtin="gradient" rgb1="0.99 0.99 0.99" rgb2="0.99 0.99 0.99" width="512" height="3072"/>
+    <!-- https://polyhaven.com/a/rock_face -->
+    <texture type="2d" name="groundplane" file="/home/shiv/Desktop/code/xterra/gym-quadruped/gym_quadruped/robot_model/external/mujoco_playground/rocky_texture.png"/>
+    <material name="groundplane" texture="groundplane" texuniform="true" texrepeat="5 5" reflectance=".8"/>
+    <hfield name="hfield" file="/home/shiv/Desktop/code/xterra/gym-quadruped/gym_quadruped/robot_model/external/mujoco_playground/hfield.png" size="10 10 .05 1.0"/>
+    <texture type="2d" name="outside" builtin="checker" mark="edge" rgb1="0.93 0.93 0.93" rgb2="0.93 0.93 0.93" markrgb="0 0 0" width="250" height="250"/>
+    <material name="outside" texture="outside" texuniform="true" texrepeat="5 5" reflectance="0.05"/>
+  </asset>
+  <worldbody>
+    <light pos="0 0 5.0" dir="0 0 -1" directional="true" castshadow="true"/>
+    <geom name="floor" type="hfield" hfield="hfield" material="groundplane" contype="1" conaffinity="0" friction="1.0"/>
+    <geom name="floor_outside" type="plane" size="0 0 0.05" pos="0 0 0" material="outside"/>
+  </worldbody>
+</mujoco>
