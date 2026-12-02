@@ -10,5 +10,9 @@ if systemctl --user is-active -q xt-speedmax; then echo "xt-speedmax is already 
 systemctl --user reset-failed xt-speedmax 2>/dev/null || true
 mkdir -p "$REPO/logs/speedmax"
 systemd-run --user --unit xt-speedmax --working-directory="$REPO" -p MemoryMax=24G --setenv=PY="$PY" \
-  /bin/bash -c "exec '$PY' fine_tune/pbt/coordinator.py --config '$CFG' run >> logs/speedmax/run.log 2>&1"
+  /bin/bash "$REPO/fine_tune/run_speedmax.sh"   # REF evaluation (skips what is done) then the round loop
+# TensorBoard (transient unit, gone after a reboot): restart it too
+systemctl --user is-active -q xt-speedmax-tb || systemd-run --user --unit xt-speedmax-tb --working-directory="$REPO" \
+  -p MemoryMax=4G "$(dirname "$PY")/tensorboard" --logdir logs/him_rsl_rl/mjlab/speedmax --port 6008 --bind_all \
+  --reload_interval 60 || true
 echo "started xt-speedmax (log logs/speedmax/run.log, decisions logs/speedmax/hub/PBT_LOG.md)"
