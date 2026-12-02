@@ -128,3 +128,18 @@ Logs: `logs/speedmax/hub/PBT_LOG.md` (every event), `rounds/rRR/decision_inputs.
 decision, recomputable), `reports/round_RR.md`, `provenance/<code hash>/` (code snapshot), per member `instruction.json`,
 `work/{pipeline.yaml,launch.json}`, `train.log`, `out/` (checkpoint, params, tfevents), `eval/`, `metrics.json`,
 `fresh.json`. Clean stop: `touch logs/speedmax/hub/NO_AUTORESUME logs/speedmax/hub/STOP`.
+
+### Branch base and calibration (2026-12-03 ~00:05)
+- `speedmaxfinetune` sits on `origin/speed6_rebuild` cbb9e1e (o40 leg motor numbers everywhere, as `main` and the
+  submission), not on the local `speed6_rebuild` 6c8ebbc (pre-o40; the local branch had already diverged from the
+  remote before this work). Training torque is identical under o40; the audit's speed thresholds changed, so REF's
+  audit is re-measured in the hub (`coordinator.py ref`) and every member is compared with that, never with X2's old
+  276/307. Expected: REF's 288-run screen reproduces 5/288 (Terrain.py uses the same curve).
+- Tests: 319 pass; 1 pre-existing failure (`test_root_and_submission_final_identical`: root final.pt != submission/
+  final.pt on the speed6 lineage since 6e59524 / 4c67fbe; not touched).
+- How strict the bounds are, measured on the 15 speed-6 checkpoints already evaluated (288-run screen part only, vs
+  X2): **none passes**. Closest: stage5 m800 (2/288 falls) fails only trips/min 1.756 > 1.706; friend's stage 4
+  (6/288) fails fast-trip falls 5 > 3, cruise falls 5 > 4, front-right 4 > 3. Within one run the falls swing widely
+  (X2 m200 29/288 -> m399 5/288), so X2's 5/288 may itself be partly luck: REF's fresh-seed screen each round shows
+  its own spread, and members are compared with REF on the same fresh seeds.
+- X2 fails the torque bound itself (27.24 > 26.12 N*m).
