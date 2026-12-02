@@ -7,9 +7,9 @@ run_prefix: sm
 num_envs: 4096
 iters_arg: 501                                 # -> model_500.pt
 ref:                                           # THE STARTING MODEL: set by the user before `coordinator.py ref`
-  label: null                                  # e.g. "X2 model_399"
-  ckpt: null                                   # checkpoint path (absolute or repo-relative); params/ must sit next to it
-  sha256: null                                 # checked before copying
+  label: X2 model_399                          # user 2026-12-03 "X2 model_399" (the submission on main, c48ebb5)
+  ckpt: ~/interiit/xterra_speed6/logs/him_rsl_rl/mjlab/e2e/dhav1w/2026-12-02_20-04-52_branch_speed6_x2_anchor399/model_399.pt
+  sha256: 47f9ff6c7cbf6a5545dbca1bb6217d5311360fd77a9926eab7f4d7b7676cdbd4   # = logs/speed6/keep/x2_anchor399_model_399.pt
   config: configs/branches/speed6_stage5.yaml  # the config REF was trained with (X2 / stage 5); segments copy it
   carried: logs/pipeline/S4V/carried_ranges.json   # DR ranges every speed-6 stage used (launch_speedlane.sh)
   cap: 7.0                                     # forward cap of the speed-6 stages; exports clamp here
