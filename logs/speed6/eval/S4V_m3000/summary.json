@@ -1,0 +1,169 @@
+{
+ "tag": "S4V_m3000",
+ "ckpt": "~/interiit/xterra_speed6/logs/pipeline/S4V/selected/model_3000.pt",
+ "gate144": {
+  "falls": 3,
+  "runs": 144,
+  "falls_ci": [
+   0.007109990612497532,
+   0.059458553017982654
+  ],
+  "cruise_v": 3.3388118921776364,
+  "per_scen": {
+   "cruise55": {
+    "n": 48,
+    "falls": 1,
+    "v_mean": 3.3388118921776364,
+    "trips_per_min": 1.4904172468564794,
+    "rec_med": 3.7929999999999993,
+    "unrecovered": 12,
+    "h_min": 0.2060590490802327
+   },
+   "steer4": {
+    "n": 48,
+    "falls": 2,
+    "v_mean": 3.962864222349643,
+    "trips_per_min": 1.0269737807306185,
+    "rec_med": 1.2699999999999996,
+    "unrecovered": 2,
+    "h_min": 0.23889801784350295
+   },
+   "stopgo": {
+    "n": 48,
+    "falls": 0,
+    "v_mean": 2.3091502352013413,
+    "trips_per_min": 0.3750937734433609,
+    "rec_med": 11.780000000000001,
+    "unrecovered": 2,
+    "h_min": 0.21604800110371183
+   }
+  },
+  "slope_falls": 0,
+  "slope_runs": 72,
+  "slope_selfc": 0,
+  "slope_targets_met": 6,
+  "slope_targets": 7,
+  "slope_hold_25": 0.27677852484196475,
+  "slope_hold_30": null,
+  "stage": "S4V",
+  "iter": 3000,
+  "ckpt": "~/interiit/xterra_speed6/logs/pipeline/S4V/selected/model_3000.pt",
+  "seeds": 48,
+  "screen": "broad",
+  "audit_pass": 276,
+  "audit_total": 307,
+  "audit_failed": [
+   "lat_+0.5mps|no drift on idle axis vx",
+   "lat_+0.5mps|smooth joints (acceleration): violation fraction",
+   "lat_+0.5mps|smooth targets (rate): violation fraction",
+   "lat_+0.5mps|tracks vy",
+   "lat_+1mps|no drift on idle axis vx",
+   "lat_+1mps|no large contact forces: violation fraction",
+   "lat_+1mps|smooth joints (acceleration): violation fraction",
+   "lat_+1mps|smooth targets (rate): violation fraction",
+   "lat_+1mps|torque <= 75% available (derating): violation fraction",
+   "lat_-0.5mps|no drift on idle axis vx",
+   "lat_-0.5mps|smooth joints (acceleration): violation fraction",
+   "lat_-0.5mps|smooth targets (rate): violation fraction",
+   "lat_-0.5mps|tracks vy",
+   "onset_step_2mps|no wheel lift at command step (brake)",
+   "top_speed_0kg|top speed >= 5 m/s",
+   "turn_3mps_0.8|legs quiet when wheels suffice (wheel lift)",
+   "turn_3mps_0.8|smooth joints (acceleration): violation fraction",
+   "turn_3mps_0.8|smooth targets (rate): violation fraction",
+   "yaw_+1_mu0.4|no drift on idle axis vx",
+   "yaw_+1_mu0.4|smooth targets (rate): violation fraction",
+   "yaw_+1_mu1.6|hips near 0",
+   "yaw_+1_mu1.6|no drift on idle axis vx",
+   "yaw_+1_mu1.6|smooth joints (acceleration): violation fraction",
+   "yaw_+1_mu1.6|smooth targets (rate): violation fraction",
+   "yaw_+1_mu1.6|torque <= 75% available (derating): violation fraction",
+   "yaw_+1_mu1|hips near 0",
+   "yaw_+1_mu1|no drift on idle axis vx",
+   "yaw_+1_mu1|smooth targets (rate): violation fraction",
+   "yaw_-1_mu1.6|hips near 0",
+   "yaw_-1_mu1.6|no drift on idle axis vx",
+   "yaw_-1_mu1.6|smooth targets (rate): violation fraction"
+  ],
+  "audit_self_contact": 0,
+  "audit_falls": 0,
+  "same_side_gap_min": 0.05,
+  "turn_yaw_err": 0.104
+ },
+ "screen288": {
+  "falls": 7,
+  "runs": 288,
+  "falls_ci": [
+   0.011822290962542135,
+   0.04931224229111328
+  ],
+  "cruise_v": 3.3461112874997685,
+  "per_scen": {
+   "cruise55": {
+    "n": 96,
+    "falls": 2,
+    "v_mean": 3.3461112874997685,
+    "trips_per_min": 1.2882234037725047,
+    "rec_med": 3.6799999999999997,
+    "unrecovered": 21,
+    "h_min": 0.2060590490802327
+   },
+   "steer4": {
+    "n": 96,
+    "falls": 4,
+    "v_mean": 3.965273944509498,
+    "trips_per_min": 1.0207052336573168,
+    "rec_med": 1.1600000000000037,
+    "unrecovered": 4,
+    "h_min": 0.2301608782663321
+   },
+   "stopgo": {
+    "n": 96,
+    "falls": 1,
+    "v_mean": 2.324109339869065,
+    "trips_per_min": 0.3136511432584172,
+    "rec_med": 12.299999999999997,
+    "unrecovered": 8,
+    "h_min": 0.21604800110371183
+   }
+  }
+ },
+ "screen72_first24": {
+  "falls": 0,
+  "runs": 72,
+  "falls_ci": [
+   0.0,
+   0.05065293981139638
+  ],
+  "cruise_v": 3.4180016816828522,
+  "per_scen": {
+   "cruise55": {
+    "n": 24,
+    "falls": 0,
+    "v_mean": 3.4180016816828522,
+    "trips_per_min": 1.4586980078352925,
+    "rec_med": 4.32,
+    "unrecovered": 6,
+    "h_min": 0.2060590490802327
+   },
+   "steer4": {
+    "n": 24,
+    "falls": 0,
+    "v_mean": 3.987225268222802,
+    "trips_per_min": 0.9168958906393266,
+    "rec_med": 1.3599999999999994,
+    "unrecovered": 0,
+    "h_min": 0.2495517902636975
+   },
+   "stopgo": {
+    "n": 24,
+    "falls": 0,
+    "v_mean": 2.332937254703146,
+    "trips_per_min": 0.3750937734433609,
+    "rec_med": 15.401000000000003,
+    "unrecovered": 1,
+    "h_min": 0.21604800110371183
+   }
+  }
+ }
+}
