@@ -654,7 +654,8 @@ class TestXterra2026ActuatorCurve(unittest.TestCase):
         names = ["FL_hip_joint", "FL_thigh_joint", "FL_calf_joint", "FL_wheel_joint"]
         ns = lambda m: argparse.Namespace(actuator_model=m, actuator_report=False)
         E = [A._C.EFFORT_HIP, A._C.EFFORT_HIP, A._C.EFFORT_KNEE, A._C.EFFORT_WHEEL]
-        return A, A.ActuatorModel(names, E, None, ns("auto")), A.ActuatorModel(names, E, None, ns("xterra2026"))
+        # user 2026-12-03: the posted leg curve everywhere; the DC law is no longer constructible (dc slot = None)
+        return A, None, A.ActuatorModel(names, E, None, ns("xterra2026"))
 
     def test_curve_points(self):
         import numpy as np
@@ -670,16 +671,18 @@ class TestXterra2026ActuatorCurve(unittest.TestCase):
     def test_braking_and_wheels_unchanged_default_untouched(self):
         import argparse
         import numpy as np
-        A, dc, xt = self._models()
+        A, _, xt = self._models()
         dq = np.array([8.0, 8.0, 8.0, 30.0])
-        lo_dc, hi_dc = dc.limits(dq); lo_xt, hi_xt = xt.limits(dq)
+        lo_xt, hi_xt = xt.limits(dq)
         np.testing.assert_allclose(lo_xt[:3], -hi_xt[:3])                   # braking = the flipped curve
-        self.assertEqual((lo_dc[3], hi_dc[3]), (lo_xt[3], hi_xt[3]))          # wheel untouched
+        w = A._C.EFFORT_WHEEL * (1.0 - 30.0 / A._C.WHEEL_NO_LOAD_SPEED)       # wheels: their own motor spec
+        self.assertAlmostEqual(hi_xt[3], w, places=5)
+        self.assertAlmostEqual(lo_xt[3], -A._C.EFFORT_WHEEL, places=5)
         lo, hi = xt.limits(-dq)                                               # backward motoring mirrored
         self.assertAlmostEqual(lo[1], -hi_xt[1], places=6)
         names = ["FL_hip_joint", "FL_thigh_joint", "FL_calf_joint", "FL_wheel_joint"]
-        db = A.ActuatorModel(names, [A._C.EFFORT_HIP, A._C.EFFORT_HIP, A._C.EFFORT_KNEE, A._C.EFFORT_WHEEL], None,
-                             argparse.Namespace(actuator_model="xterra2026_dcbrake", actuator_report=False))
-        lo_db, _ = db.limits(dq)
-        self.assertTrue(np.allclose(lo_dc[:3], lo_db[:3]))                    # dcbrake: braking = DC law
-        self.assertEqual(dc.law, "auto")
+        E = [A._C.EFFORT_HIP, A._C.EFFORT_HIP, A._C.EFFORT_KNEE, A._C.EFFORT_WHEEL]
+        for law in ("auto", "dcmotor", "ideal", "xterra2026_dcbrake"):        # user 2026-12-03: never the DC law
+            with self.assertRaises(SystemExit):
+                A.ActuatorModel(names, E, None, argparse.Namespace(actuator_model=law, actuator_report=False))
+        self.assertEqual(xt.law, "xterra2026")

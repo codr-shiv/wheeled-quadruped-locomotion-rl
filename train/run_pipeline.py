@@ -1601,12 +1601,12 @@ def final(P: dict, st: dict) -> None:
 def evaluate_final(P: dict, st: dict, pol: Path, fresh: dict) -> None:
     """Endterm guidelines section 2: logs/ holds the team's sim evaluation for speed, CoT, push recovery and payload.
     Deployability audit (22 scenarios incl. 250 N pushes while driving, kicks, 10 kg corner payload, top speed, CoT)
-    under the training law and under the organisers' DC default; speed probe at 0 / 10 kg; actuator-latency sweep;
+    under the training law (the posted o40 leg curve; no DC-law run, user 2026-12-03); speed probe at 0 / 10 kg; actuator-latency sweep;
     the organisers' starter evaluation; fresh-seed Terrain.py results. Writes EVALUATION.md and MODEL_CARD.md."""
     E = EVAL_OUT
     E.mkdir(parents=True, exist_ok=True)
     env1 = {**os.environ, "OMP_NUM_THREADS": "1"}
-    for law in ("xterra2026", "auto"):
+    for law in ("xterra2026",):   # user 2026-12-03: the posted leg curve only, no DC-law audit
         _run([PY, "scripts/deploy_audit.py", "--policy", str(pol), "--workers", str(P["gates"].get("eval_workers", 6)),
               "--actuator-model", law,
               "--out", str(E / f"audit_{law}")], E / f"audit_{law}.log", env1)

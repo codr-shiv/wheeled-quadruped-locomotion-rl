@@ -95,6 +95,10 @@ def main() -> None:
     spec.loader.exec_module(TR)
 
     law = os.environ.get("XT_ACT_LAW", "xterra2026")
+
+    if law != "xterra2026":   # user 2026-12-03: the posted leg curve only, never the DC law
+
+        raise SystemExit(f"XT_ACT_LAW={law!r} refused: only xterra2026 (the posted o40 curve)")
     if law != "auto":   # this repo's ActuatorModel (adds the official leg curve); the vendored copy stays untouched
         s2 = importlib.util.spec_from_file_location("_xt_actuator_repo", str(REPO / "scripts" / "_actuator.py"))
         mod = importlib.util.module_from_spec(s2); s2.loader.exec_module(mod)

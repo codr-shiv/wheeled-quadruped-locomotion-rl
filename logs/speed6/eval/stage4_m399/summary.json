@@ -1,0 +1,164 @@
+{
+ "tag": "stage4_m399",
+ "ckpt": "/home/team8914/interiit/xterra_speed6/logs/him_rsl_rl/mjlab/e2e/dhav1w/2026-12-02_17-09-11_branch_speed6_stage4/model_399.pt",
+ "gate144": {
+  "falls": 14,
+  "runs": 144,
+  "falls_ci": [
+   0.058798512181177626,
+   0.15657794478357384
+  ],
+  "cruise_v": 3.638118331918743,
+  "per_scen": {
+   "cruise55": {
+    "n": 48,
+    "falls": 9,
+    "v_mean": 3.638118331918743,
+    "trips_per_min": 3.6384132475559263,
+    "rec_med": 4.222000000000001,
+    "unrecovered": 28,
+    "h_min": 0.18522234373729776
+   },
+   "steer4": {
+    "n": 48,
+    "falls": 2,
+    "v_mean": 3.9391422482558256,
+    "trips_per_min": 1.0759573119210797,
+    "rec_med": 1.333000000000002,
+    "unrecovered": 3,
+    "h_min": 0.1977634214350177
+   },
+   "stopgo": {
+    "n": 48,
+    "falls": 3,
+    "v_mean": 2.4828392665238423,
+    "trips_per_min": 1.1494348431292534,
+    "rec_med": 12.522000000000002,
+    "unrecovered": 14,
+    "h_min": 0.20877172619320314
+   }
+  },
+  "slope_falls": 0,
+  "slope_runs": 72,
+  "slope_selfc": 0,
+  "slope_targets_met": 6,
+  "slope_targets": 7,
+  "slope_hold_25": 0.27700717755296816,
+  "slope_hold_30": null,
+  "stage": "S4V",
+  "iter": 399,
+  "ckpt": "/home/team8914/interiit/xterra_speed6/logs/him_rsl_rl/mjlab/e2e/dhav1w/2026-12-02_17-09-11_branch_speed6_stage4/model_399.pt",
+  "seeds": 48,
+  "screen": "broad",
+  "audit_pass": 281,
+  "audit_total": 307,
+  "audit_failed": [
+   "fwd_5mps|height near stance",
+   "lat_+0.5mps|smooth joints (acceleration): violation fraction",
+   "lat_+0.5mps|smooth targets (rate): violation fraction",
+   "lat_+1mps|no drift on idle axis vx",
+   "lat_+1mps|no large contact forces: violation fraction",
+   "lat_+1mps|smooth joints (acceleration): violation fraction",
+   "lat_+1mps|smooth targets (rate): violation fraction",
+   "lat_+1mps|torque <= 75% available (derating): violation fraction",
+   "lat_-0.5mps|smooth joints (acceleration): violation fraction",
+   "lat_-0.5mps|smooth targets (rate): violation fraction",
+   "onset_step_2mps|no wheel lift at command step (brake)",
+   "push_moving_5mps|height near stance",
+   "turn_3mps_0.8|legs quiet when wheels suffice (wheel lift)",
+   "turn_3mps_0.8|level body (tilt RMS)",
+   "turn_3mps_0.8|smooth joints (acceleration): violation fraction",
+   "turn_3mps_0.8|smooth targets (rate): violation fraction",
+   "yaw_+1_mu0.4|smooth targets (rate): violation fraction",
+   "yaw_+1_mu1.6|front wheels not behind hips",
+   "yaw_+1_mu1.6|hips near 0",
+   "yaw_+1_mu1.6|smooth joints (acceleration): violation fraction",
+   "yaw_+1_mu1.6|smooth targets (rate): violation fraction",
+   "yaw_+1_mu1|hips near 0",
+   "yaw_+1_mu1|smooth targets (rate): violation fraction",
+   "yaw_-1_mu1.6|hips near 0",
+   "yaw_-1_mu1.6|no drift on idle axis vy",
+   "yaw_-1_mu1.6|smooth targets (rate): violation fraction"
+  ],
+  "audit_self_contact": 0,
+  "audit_falls": 0,
+  "same_side_gap_min": 0.05,
+  "turn_yaw_err": 0.073
+ },
+ "screen288": {
+  "falls": 22,
+  "runs": 288,
+  "falls_ci": [
+   0.05098417762362489,
+   0.1129458446898493
+  ],
+  "cruise_v": 3.657464327267103,
+  "per_scen": {
+   "cruise55": {
+    "n": 96,
+    "falls": 14,
+    "v_mean": 3.657464327267103,
+    "trips_per_min": 3.5192440980522517,
+    "rec_med": 4.41,
+    "unrecovered": 61,
+    "h_min": 0.17405550620991875
+   },
+   "steer4": {
+    "n": 96,
+    "falls": 2,
+    "v_mean": 3.947761633669795,
+    "trips_per_min": 0.9644854443945312,
+    "rec_med": 1.2800000000000011,
+    "unrecovered": 3,
+    "h_min": 0.1977634214350177
+   },
+   "stopgo": {
+    "n": 96,
+    "falls": 6,
+    "v_mean": 2.4969865944717506,
+    "trips_per_min": 1.1484051884079693,
+    "rec_med": 12.411000000000001,
+    "unrecovered": 29,
+    "h_min": 0.1915138890577661
+   }
+  }
+ },
+ "screen72_first24": {
+  "falls": 10,
+  "runs": 72,
+  "falls_ci": [
+   0.07722647811471899,
+   0.23713397841573391
+  ],
+  "cruise_v": 3.6823218222116947,
+  "per_scen": {
+   "cruise55": {
+    "n": 24,
+    "falls": 7,
+    "v_mean": 3.6823218222116947,
+    "trips_per_min": 4.190184492825557,
+    "rec_med": 5.166,
+    "unrecovered": 15,
+    "h_min": 0.18522234373729776
+   },
+   "steer4": {
+    "n": 24,
+    "falls": 1,
+    "v_mean": 3.9638748243532684,
+    "trips_per_min": 1.1757789535567313,
+    "rec_med": 1.1280000000000001,
+    "unrecovered": 1,
+    "h_min": 0.23376882446136507
+   },
+   "stopgo": {
+    "n": 24,
+    "falls": 2,
+    "v_mean": 2.5286398591678947,
+    "trips_per_min": 1.229787202892928,
+    "rec_med": 13.419999999999995,
+    "unrecovered": 8,
+    "h_min": 0.20877172619320314
+   }
+  }
+ }
+}

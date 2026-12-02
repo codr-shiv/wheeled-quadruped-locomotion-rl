@@ -40,6 +40,7 @@ class TestACS(unittest.TestCase):
         self.assertEqual(o.vel_command_b[0, 0].item(), 5.5)
 
 
+@unittest.skipUnless((REPO / G_CFG).exists(), "S6 G/I archive removed from the speedmax branch: dropped, not on the curriculum path")
 class TestBranchConfigs(unittest.TestCase):
     def _s6(self, cfg_name):
         from xterra_loco.mjlab.tasks.velocity.config.dhav1w import e2e_env_cfg as E
@@ -80,6 +81,7 @@ if __name__ == "__main__":
     unittest.main()
 
 
+@unittest.skipUnless((REPO / G_CFG).exists(), "S6 G/I archive removed from the speedmax branch: dropped, not on the curriculum path")
 class TestBranchI(unittest.TestCase):
     def test_thigh_drive_value(self):
         from xterra_loco.mjlab.tasks.velocity.mdp import deploy_terms as dt
@@ -102,6 +104,7 @@ class TestBranchI(unittest.TestCase):
             E.CONFIG_PATH = old
 
 
+@unittest.skipUnless((REPO / G_CFG).exists(), "S6 G/I archive removed from the speedmax branch: dropped, not on the curriculum path")
 class TestS6FixedMode(unittest.TestCase):
     """The speed branches as pipeline curriculum (configs/pipeline.yaml s6_mode / s6_fixed): each phase must rebuild
     the same S6 environment and anchor as the offline branch it reproduces."""
