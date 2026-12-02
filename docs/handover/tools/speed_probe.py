@@ -14,7 +14,7 @@ REPO = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO / "scripts"))
 
 KINDS = ("hip", "thigh", "calf", "wheel")
-VNL = {"hip": 19.0315, "thigh": 19.0315, "calf": 9.51575, "wheel": 45.0}
+VNL = {"hip": 24.3, "thigh": 24.3, "calf": 12.15, "wheel": 45.0}   # posted curve zero-torque speeds (was the retired linear law)
 LEGS = ("FL", "FR", "RL", "RR")
 
 

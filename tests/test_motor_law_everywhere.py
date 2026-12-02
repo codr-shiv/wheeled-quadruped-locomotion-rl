@@ -49,12 +49,51 @@ class TestNoDcDefault(unittest.TestCase):
         self.assertEqual(ap.parse_args([]).actuator_model, "xterra2026")
 
 
+class TestNoRetiredNumbers(unittest.TestCase):
+    def test_constants_are_the_curve(self):
+        from xterra_loco.mjlab.assets.dhav1w import dhav1w_constants as C
+        self.assertEqual((C.EFFORT_HIP, C.HIP_NO_LOAD_SPEED), (C.XT_PLATEAU, C.XT_ZERO_SPEED))
+        self.assertAlmostEqual(C.EFFORT_KNEE, C.XT_PLATEAU * C.KNEE_REDUCTION)
+        self.assertAlmostEqual(C.KNEE_NO_LOAD_SPEED, C.XT_ZERO_SPEED / C.KNEE_REDUCTION)
+
+    def test_no_tracked_yaml_carries_the_retired_law(self):
+        import subprocess
+        sys.path.insert(0, str(REPO / "scripts"))
+        import motor_curve_upgrade as U
+        M = U.mapping()
+        files = subprocess.run(["git", "ls-files", "*.yaml"], cwd=REPO, capture_output=True, text=True).stdout.split()
+        bad = [f for f in files if not f.startswith("third_party/") and (REPO / f).exists()
+               and U.upgrade_text((REPO / f).read_text(), M)[1]]
+        self.assertEqual(bad, [], "run: python scripts/motor_curve_upgrade.py <file>")
+
+    def test_evaluator_refuses_a_retired_deploy_yaml(self):
+        sys.path.insert(0, str(REPO / "scripts"))
+        import _actuator as A
+        C = A._C
+        names = ["FL_hip_joint", "FL_thigh_joint", "FL_calf_joint", "FL_wheel_joint"]
+        old = {"actuator": {"kind": ["dc_motor"] * 4,
+                            "saturation_effort": [C.RETIRED_LEG_EFFORT] * 2 + [C.RETIRED_LEG_EFFORT * 2, C.EFFORT_WHEEL],
+                            "velocity_limit": [C.RETIRED_LEG_NO_LOAD_SPEED] * 2 + [C.RETIRED_LEG_NO_LOAD_SPEED / 2,
+                                                                                   C.WHEEL_NO_LOAD_SPEED]}}
+        ns = argparse.Namespace(actuator_model="xterra2026", actuator_report=False)
+        with self.assertRaises(SystemExit):
+            A.ActuatorModel(names, [C.RETIRED_LEG_EFFORT] * 4, old, ns)
+        new = {"actuator": {"kind": ["dc_motor"] * 4,
+                            "saturation_effort": [C.EFFORT_HIP, C.EFFORT_HIP, C.EFFORT_KNEE, C.EFFORT_WHEEL],
+                            "velocity_limit": [C.HIP_NO_LOAD_SPEED, C.HIP_NO_LOAD_SPEED, C.KNEE_NO_LOAD_SPEED,
+                                               C.WHEEL_NO_LOAD_SPEED]}}
+        m = A.ActuatorModel(names, [C.EFFORT_HIP, C.EFFORT_HIP, C.EFFORT_KNEE, C.EFFORT_WHEEL], new, ns)
+        lo, hi = m.limits(np.zeros(4))
+        self.assertAlmostEqual(float(hi[0]), posted(0.0), places=3)
+
+
 class TestCurveValues(unittest.TestCase):
     def test_eval_actuator_matches_posted(self):
         sys.path.insert(0, str(REPO / "scripts"))
         import _actuator as A
         ns = argparse.Namespace(actuator_model="xterra2026", actuator_report=False)
-        m = A.ActuatorModel(["FL_hip_joint", "FL_thigh_joint", "FL_calf_joint", "FL_wheel_joint"], [40, 40, 80, 14], None, ns)
+        E = [A._C.EFFORT_HIP, A._C.EFFORT_HIP, A._C.EFFORT_KNEE, A._C.EFFORT_WHEEL]   # the curve's stall torques
+        m = A.ActuatorModel(["FL_hip_joint", "FL_thigh_joint", "FL_calf_joint", "FL_wheel_joint"], E, None, ns)
         for w in (0.0, 5.0, 10.0, 15.0, 19.0, 24.0, 24.3):
             lo, hi = m.limits(np.array([w, -w, w / 2, 0.0]))
             self.assertAlmostEqual(float(hi[0]), posted(w), places=2)
