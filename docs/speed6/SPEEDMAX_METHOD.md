@@ -143,3 +143,4 @@ decision, recomputable), `reports/round_RR.md`, `provenance/<code hash>/` (code 
   (X2 m200 29/288 -> m399 5/288), so X2's 5/288 may itself be partly luck: REF's fresh-seed screen each round shows
   its own spread, and members are compared with REF on the same fresh seeds.
 - X2 fails the torque bound itself (27.24 > 26.12 N*m).
+- 2026-12-03: user confirmed the hard torque limit "use torque limit 26.12" (after being told X2 itself is 27.24 and fails it, and that a hard limit lowers the chance of any winner).
