@@ -30,7 +30,7 @@ initial_scales:                                # user 2026-12-02 (SPEEDMAX_METHO
 manual_gate: false                             # automatic selection every round; reported every round
 limits:
   fall_cap: 6                                  # user: "the fall can be maximum 6/288" (288-run screen, seeds 200-295)
-  torque_max: 26.12                            # user: worst 5 s motor-side RMS <= 26.12 N*m (X2: 27.24)
+  torque_max: 26.5                             # user 2026-12-03 "26.5 instead of 26.12": worst 5 s motor-side RMS (X2: 27.24)
   yaw_tol: 0.03                                # turn yaw error may exceed REF's by at most 0.03 rad/s
 fresh: {seed0_base: 800, seeds: 96}            # round r: seeds 800 + 100 (r-1) .. +95, x 3 schedules = 288 runs
 final: {seed0: [600, 700, 1700], seeds: 96}    # 864 never-used runs (fresh rounds use 800-1595)
