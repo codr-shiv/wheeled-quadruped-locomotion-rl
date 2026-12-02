@@ -37,6 +37,7 @@ final: {seed0: [600, 700, 1700], seeds: 96}    # 864 never-used runs (fresh roun
 v2:
   rules: fine_tune/speedmax_rules.yaml         # learned rules for this REF (starts empty; R1 off, user 2026-12-02)
   freeze_forces: true                          # force ranges frozen at ref.carried (no force ADR), as search v2
+eval_workers: 14                               # user 2026-12-03 "shift to 14 workers" (Terrain.py / slopes; audit 3, probes 4)
 gpu: {max_other_apps: 1}                       # <= 2 GPU trainings in total
 hub: {root: logs/speedmax/hub}
 unit: xt-speedmax                              # systemd user unit of the search loop
