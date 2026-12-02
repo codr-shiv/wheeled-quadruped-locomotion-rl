@@ -58,7 +58,7 @@ xt2026_motoring = _xtc.motoring_np
 
 def add_actuator_args(parser: argparse.ArgumentParser) -> None:
     parser.add_argument(
-        "--actuator-model", choices=("auto", "dcmotor", "ideal") + XT2026_LAWS, default="auto",
+        "--actuator-model", choices=("auto", "dcmotor", "ideal") + XT2026_LAWS, default="xterra2026",
         help="Torque limit law. 'auto' (default) uses the DC motor torque-speed "
              "curve whenever the checkpoint or the fallback table defines one, "
              "else the flat effort cap. 'ideal' forces the flat cap, which is "
