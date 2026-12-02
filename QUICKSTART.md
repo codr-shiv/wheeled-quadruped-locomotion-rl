@@ -88,8 +88,10 @@ Order of things to switch on:
    sudo usermod -aG dialout $USER
    ```
    Then log out and back in.
-4. **Calibration:** copy `~/.config/xterra/rc_calibration.json` from the laptop, or run `python rc/rc_calibrate.py`
-   once.
+4. **Calibration: nothing to do.** The team CT6B's calibration ships in `rc/rc_calibration.json` and is used
+   automatically when the machine has none of its own. If the sticks don't sit at zero (`rc_check` step 8) or the
+   range feels off, run `python rc/rc_calibrate.py` once. It saves to `~/.config/xterra/rc_calibration.json`, which
+   then takes precedence over the bundled one.
 
 ## Hardware reference
 

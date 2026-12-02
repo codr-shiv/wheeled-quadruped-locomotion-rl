@@ -28,6 +28,10 @@ from pathlib import Path
 
 DEFAULT_PORT = "/dev/ttyUSB0"
 DEFAULT_CAL = Path(os.environ.get("XT_RC_CAL", Path.home() / ".config" / "xterra" / "rc_calibration.json"))
+# Team CT6B calibration shipped with the gym branch (rc/rc_calibration.json): used when this machine has none yet.
+# rc_calibrate.py still saves to DEFAULT_CAL, so a fresh calibration on this machine takes precedence.
+BUNDLED_CAL = next((p for p in (Path(__file__).resolve().parent / "rc_calibration.json",
+                                Path(__file__).resolve().parents[2] / "rc" / "rc_calibration.json") if p.is_file()), None)
 
 # command -> (stick, expected channel on a Mode 2 CT6B). Calibration confirms the channel.
 AXES = {"vx": ("RIGHT stick, up/down", 2), "vy": ("RIGHT stick, left/right", 1), "wz": ("LEFT stick, left/right", 4)}
@@ -216,7 +220,11 @@ class Calibration:
 
     @classmethod
     def load(cls, path: Path | str = DEFAULT_CAL) -> "Calibration":
-        d = json.loads(Path(path).read_text())
+        path = Path(path)
+        if not path.is_file() and path == DEFAULT_CAL and BUNDLED_CAL is not None:
+            print(f"[RC] no calibration at {path}: using the team calibration {BUNDLED_CAL}", flush=True)
+            path = BUNDLED_CAL
+        d = json.loads(path.read_text())
         cal = cls(controls={k: ControlCal(**v) for k, v in d["controls"].items() if k in AXES},
                   meta=d.get("meta", {}))
         for c in cal.controls.values():

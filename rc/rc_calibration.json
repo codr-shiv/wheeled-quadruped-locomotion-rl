@@ -1,0 +1,33 @@
+{
+ "controls": {
+  "vx": {
+   "ch": 2,
+   "kind": "stick",
+   "lo": 1184,
+   "hi": 1825,
+   "center": 1510,
+   "deadband": 15
+  },
+  "vy": {
+   "ch": 1,
+   "kind": "stick",
+   "lo": 1085,
+   "hi": 1893,
+   "center": 1515,
+   "deadband": 15
+  },
+  "wz": {
+   "ch": 4,
+   "kind": "stick",
+   "lo": 1104,
+   "hi": 1887,
+   "center": 1515,
+   "deadband": 15
+  }
+ },
+ "meta": {
+  "date": "2026-11-27 21:27",
+  "source": "15 s full-stick sweep (dual-rate switch away), centres from released sticks",
+  "transmitter": "FlySky CT6B"
+ }
+}
