@@ -144,3 +144,4 @@ decision, recomputable), `reports/round_RR.md`, `provenance/<code hash>/` (code 
   its own spread, and members are compared with REF on the same fresh seeds.
 - X2 fails the torque bound itself (27.24 > 26.12 N*m).
 - 2026-12-03: user confirmed the hard torque limit "use torque limit 26.12" (after being told X2 itself is 27.24 and fails it, and that a hard limit lowers the chance of any winner).
+- 2026-12-03: user chose option D, "keep everything as is" (hard torque 26.12, strict checks, falls <= 6/288) after being told the likely outcome is no speed gain and X2 staying; options A (torque <= REF), B (noise allowance on trip counts), C (both) declined.
