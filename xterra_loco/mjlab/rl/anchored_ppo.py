@@ -44,6 +44,11 @@ exec(compile(_SRC, "<anchored_ppo.update>", "exec"), _ns)   # defines `update` w
 _anchored_update = _ns["update"]
 
 
+# Actor obs = 6 frames x 60, term-major oldest-first (deploy.yaml history_layout); velocity_commands (3) is the first
+# term, so the newest frame's forward command is index 5 * 3 = 15.
+ANCHOR_CMD_INDEX = 15
+
+
 class AnchoredPPO(PPO):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
@@ -76,7 +81,8 @@ class AnchoredPPO(PPO):
         self._perturb_sigma = None
         if self.anchor_beta > 0:   # before any forward pass: the actor holds no graph tensors yet, so it deep-copies
             self._build_ref()
-        print(f"[INFO] AnchoredPPO: beta={self.anchor_beta} reference={self._anchor_ckpt}")
+        print(f"[INFO] AnchoredPPO: beta={self.anchor_beta} reference={self._anchor_ckpt}"
+              f"{' cmd_max=' + os.environ['XT_ANCHOR_CMD_MAX'] if os.environ.get('XT_ANCHOR_CMD_MAX') else ''}")
 
     def _build_ref(self):
         ref = copy.deepcopy(getattr(self, "_raw_actor", self.actor))
@@ -103,7 +109,14 @@ class AnchoredPPO(PPO):
                 sd = self.actor.output_std[:n].detach().clamp_min(1e-3)
             else:
                 sd = torch.full_like(mu_ref, float(self.anchor_scale))
-        return torch.mean(torch.square((mu - mu_ref) / sd))
+        sq = torch.square((mu - mu_ref) / sd)
+        cmd_max = os.environ.get("XT_ANCHOR_CMD_MAX", "").strip()
+        if cmd_max:   # speed-6 (s4v_high_speed.md 2.A.3): anchor only where the newest forward command <= cmd_max
+            a = getattr(self, "_raw_actor", self.actor)
+            x = torch.cat([obs[g] for g in a.obs_groups], dim=-1)[:, ANCHOR_CMD_INDEX]
+            m = (x <= float(cmd_max)).to(sq.dtype)[:, None]
+            return (sq * m).sum() / (m.sum() * sq.shape[1]).clamp_min(1.0)
+        return torch.mean(sq)
 
     def _std_schedule_step(self) -> float | None:
         """Convergence stage (organisers' guideline 2026-11-30: mean action std must go under 0.3). With

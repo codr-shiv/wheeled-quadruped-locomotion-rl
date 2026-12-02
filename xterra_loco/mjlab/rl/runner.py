@@ -132,6 +132,7 @@ class XTerraOnPolicyRunner(MjlabOnPolicyRunner):
             raise SystemExit(f"[ERROR] --warm_start: no such checkpoint: {path}")
 
         print(f"[INFO] warm start from {path}")
+        path = self._pad_critic_input(path)
         try:
             self.load(path, load_cfg=dict(_WARM_START_LOAD_CFG), strict=True)
         except (RuntimeError, KeyError) as e:
@@ -197,6 +198,32 @@ class XTerraOnPolicyRunner(MjlabOnPolicyRunner):
                 raise SystemExit("[ERROR] XT_WARM_STD_SCALE set but no std parameter found on the actor")
 
     # ------------------------------------------------------------------ obs
+    def _pad_critic_input(self, path: str) -> str:
+        """Speed-6 payload_critic (s4v_high_speed.md 2.A.4): the critic gains input columns appended at the END of its
+        observation. A donor whose critic first layer is narrower gets zero weights for the new columns (identical
+        value function at the start); the padded copy is written next to this run's checkpoints and loaded instead.
+        Any other mismatch is left to the strict load below (which raises)."""
+        ck = torch.load(path, map_location="cpu", weights_only=False)
+        key = "mlp.0.weight"
+        w = ck.get("critic_state_dict", {}).get(key)
+        cur = getattr(self.alg, "critic", None)
+        if w is None or cur is None:
+            return path
+        want = dict(cur.state_dict()).get(key)
+        if want is None or tuple(w.shape) == tuple(want.shape) or w.shape[0] != want.shape[0] or w.shape[1] > want.shape[1]:
+            return path
+        extra = want.shape[1] - w.shape[1]
+        ck["critic_state_dict"][key] = torch.cat([w, torch.zeros(w.shape[0], extra, dtype=w.dtype)], dim=1)
+        d = getattr(getattr(self, "logger", None), "log_dir", None)
+        if not d:
+            import tempfile
+            d = tempfile.mkdtemp(prefix="xt_warm_pad_")
+        out = os.path.join(d, "warm_start_critic_padded.pt")
+        os.makedirs(os.path.dirname(out), exist_ok=True)
+        torch.save(ck, out)
+        print(f"[INFO] warm start: critic input {w.shape[1]} -> {want.shape[1]} (+{extra} zero columns): {out}")
+        return out
+
     def _num_one_step_obs(self) -> int:
         """Width of ONE frame of the actor group (360 / 6 = 60 for dhav1w).
 

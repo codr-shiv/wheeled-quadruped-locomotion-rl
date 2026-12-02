@@ -323,6 +323,9 @@ def _add_speed(cfg: ManagerBasedRlEnvCfg, P: dict, play: bool) -> None:
     cfg.rewards["track_lin_vel_x_wide"] = RewardTermCfg(
         func=dt.track_lin_vel_x_wide_gated, weight=float(w["weight"]),
         params={"command_name": "twist", "std": float(w["std"]), "v0": C.WHEEL_ROLL_LIMIT})
+    if (P.get("speed6") or {}).get("enabled"):   # speed-6 curriculum (configs/branches/speed6_*.yaml only)
+        from .speed6_cfg import apply_speed6
+        apply_speed6(cfg, P, play)
     if play:
         return
     acs = V["acs"]
