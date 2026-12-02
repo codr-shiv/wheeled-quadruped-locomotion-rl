@@ -52,6 +52,49 @@ Every path, flag, string and number below marked [MAP] was read from this repo t
 - **Fifth answers (~16:40):** Q16 = overlap allowed (member k's evaluation on the CPU while member k+1 trains);
   Q13 = no date bound (the `deadline` stop rule is off: stop only at round 8 or by the early-stop rule); ~30 h
   available in total. **All Part K questions are now answered.**
+- **Sixth answers (2026-12-01 ~22:20, after round 1; user "Apply both"), applied at round 2's gate (stop, code swap,
+  new code hash, restart; no training lost):**
+  1. **F gains a top-speed term:** F = 2·z_f + z_s + 0.5·z_t **+ 1·z_v**, z_v = (mean of the speed probe's best at
+     0 and 10 kg − REF's) / (2 % of REF's), not scaled with N (`pbt_core.W_*`, `fitness`). Reason: F's speed term is
+     the obstacle-course mean speed; nothing rewarded dash top speed (V3 only forbids losing it).
+  2. **Margin tolerance on the five team-chosen critical checks:** a lost check vetoes (V2) only when missed by more
+     than: self-clearance gap 5 mm, front wheels ahead of COM 1 cm, front wheels not behind hips 1 cm, hips near 0
+     0.05 rad, stance 0.05 rad (`pbt_core.MARGIN_TOL`, `beyond_tolerance`; a missing value = veto). The four actual
+     failures (self-contact, knee/base ground touch, fall, push recovery) stay strict. Values come from the audit's
+     `check_values` (written by `eval_member` from now on, backfilled from `eval/audit/audit.json` by
+     `common.read_metrics` for older evaluations).
+  Round 1's recorded best F (stall rule) is recomputed under the new F so round 4 compares like with like.
+### Implementation status (2026-12-01 ~17:30, user "Yes, implement"; nothing committed, nothing trained)
+| File | What |
+|---|---|
+| `xterra_loco/.../dhav1w/e2e_env_cfg.py` (additive) | `REWARD_GROUPS` (source G1-G4), `REWARD_ANCHOR` (5 tracking terms + `stand_hold`), `REWARD_FIXED`, `apply_reward_scales`, `pbt_scales` (reads `fine_tune.scales` from the config), `pbt_env_cfg` (= `e2e_env_cfg("S4V")` + scales, prints `[XT_PBT_SCALES]`) |
+| `xterra_loco/.../dhav1w/__init__.py` (additive) | task `xTerra-Mjlab-Velocity-Dhav1w-E2E-PBT` |
+| `fine_tune/pbt.yaml` | every PBT setting with the user's answers |
+| `fine_tune/pbt/pbt_core.py` | the kit's decision core; vetoes per the answers: V3 REF − 0.1 per payload on the probe's best, V5 removed, V6 strict, V7 slopes (no new slope fall / self-contact), V8 wheel contacts (Poisson); a twice-failed evaluation = V0 |
+| `fine_tune/pbt/common.py` | hub layout, atomic JSON, content hash of the code (instead of a git commit: code may be uncommitted), audit lock, GPU wait, instruction validation |
+| `fine_tune/pbt/worker.py` | one segment: D.1 checks, per-segment config copy, train, D.2 log checks, health = `run_pipeline.hard_failure`, `ww_probe` (GPU) right after, push `out/`, `done.json` last |
+| `fine_tune/pbt/eval_member.py` | export (wheel lock) → audit (1 worker, lock) → speed probe 5.0-6.5 → broad Terrain.py (gates' settings) → slope battery → `metrics.json` |
+| `fine_tune/pbt/coordinator.py` | `init`, `ref`, `run` (one training at a time, one CPU evaluation overlapping), `status`, `lineage`, `final` (Part J, writes `final/FINAL.md`, ships nothing) |
+| `fine_tune/pbt/replay.py` | re-trains a lineage segment by segment (evidence; the official path is the adopt stage) |
+| `tests/test_pbt_core.py`, `test_pbt_env.py`, `test_pbt_protocol.py` | 28 tests; full suite 259 passed |
+
+Implementation choices that are infrastructure only (no mechanism change): `segment.sh` became Python (`worker.py`,
+the config copy needs YAML); variant B pieces (rsync / git transport, sbatch, `bench.py`) are not built (user Q1);
+the code-version check is a content hash of the PBT code + env builder + configs. Not built yet: the pipeline's
+fine-tuning stage (adopt) — it needs the winner's lineage, so it comes after `coordinator.py final`.
+Dry hub: `logs/pbt/_dry/` (config `logs/pbt/_dry/pbt_dry.yaml`: 21 iterations, 4 seeds, 2 rounds).
+
+### Dry run (2026-12-01 17:27-18:08, logs/pbt/_dry/) and move (18:10)
+- 2 rounds x 5 members x 21 iterations: every segment health ok (2.23-2.24 s/it); evaluations overlapped training;
+  REF metrics = S4V gate 3000 exactly. Round 1: all 5 vetoed -> restart_from_ref; round 2: m4 eligible, m0-m3
+  exploit m4 with perturbed scales; STOPPED at the round limit; lineage + replay --dry correct.
+- **Measured risk:** the critical audit check "front wheels not behind hips" (limit 0.05 m) passes for REF in
+  `yaw_+1_mu1.6` at 0.047 m (3 mm margin); after only 21 iterations members scatter 0.036-0.065 m, so V2 vetoed all
+  5 members in round 1 (the control too) and 3 of 5 in round 2. Rule kept as the source's (user decision pending).
+- Added the source's I.3 rule that was missing: everyone vetoed in two rounds -> stop and report.
+- Code moved (user): `train/pbt/` -> `fine_tune/pbt/`, `configs/pbt.yaml` -> `fine_tune/pbt.yaml`; full suite 259
+  passed. Unaudited S4F-era files removed from `fine_tune/` (list in `fine_tune/README.md`).
+
 - Measured: `ww_probe` ~1.5 min on the GPU (S4V accept: 14:58:59 -> S4T probe 15:00:21).
 
 > **Nothing here may be launched without the user's explicit go.** `xt-final` (`run_pipeline.py final`) is running
@@ -162,7 +205,7 @@ Every path, flag, string and number below marked [MAP] was read from this repo t
 | B13 | ≤ 8 rounds (4008 it); early stop if best F has not improved by ≥ 1.0 for 3 rounds (from round 4); hard date stops | same rules; dates must be re-set | [SAME] + **Q13** |
 | B14 | Final decision on fresh seeds 600-695 and 700-795 (576 runs/policy), PBT top 2 vs the pipeline's pick vs REF, under 3 motor laws | seeds [SAME]; here REF = the pipeline's pick (same checkpoint, clamp aside); 3 laws conflict with the motor-law rule | [SAME] + **Q10, Q18** |
 | B15 | Hub = sarang (coordinator + storage), desktop workers push/pull over SSH/rsync; fallback orphan git branch `pbt-exchange` | depends on the hardware | **Q1** |
-| B16 | Reproducibility: every segment recorded (parent SHA-256, multipliers, seed, iterations, code commit); `train/pbt/replay.py` replays the winner's lineage on one GPU from the tracked REF | same records; REF = `logs/pipeline/S4V/selected/model_3000.pt` (tracked by the pipeline's freeze) | [SAME] + **Q14** |
+| B16 | Reproducibility: every segment recorded (parent SHA-256, multipliers, seed, iterations, code commit); `fine_tune/pbt/replay.py` replays the winner's lineage on one GPU from the tracked REF | same records; REF = `logs/pipeline/S4V/selected/model_3000.pt` (tracked by the pipeline's freeze) | [SAME] + **Q14** |
 | B17 | 4096 envs everywhere; a machine that cannot fit 4096 drops out | same (`num_envs: 4096` in `configs/pipeline.yaml`) | [SAME] |
 | B18 | Ship rule (J.3): falls not significantly worse AND fresh F ≥ +2 AND no veto under any law AND the user's visual check | same, except "any law" (Q10) and the 5.0 floor (Q9) | [SAME] + **Q9, Q10** |
 
@@ -438,7 +481,7 @@ $PY train/pbt/bench.py --ckpt logs/pipeline/S4V/selected/model_3000.pt --iters 3
 ### G.0 Order and safety [MAP of A.4]
 1. Wait until `xt-final` has ended (`systemctl --user is-active xt-final` → inactive), or work in a separate git
    worktree (Q19) so the running checkout is never edited.
-2. All new code is additive: new files under `train/pbt/`, `configs/pbt.yaml`, new tests; the only edits to existing
+2. All new code is additive: new files under `fine_tune/pbt/`, `fine_tune/pbt.yaml`, new tests; the only edits to existing
    files are additive (G.2: new functions in `e2e_env_cfg.py`, one registration in `__init__.py`). S0-S4V must still
    build identically (existing identity tests + H.1).
 3. No orchestrator restart is needed: PBT does not run through `run_pipeline.py run` (unless Q14 = pipeline stage).
@@ -449,16 +492,16 @@ $PY train/pbt/bench.py --ckpt logs/pipeline/S4V/selected/model_3000.pt --iters 3
 |---|---|---|
 | `xterra_loco/mjlab/tasks/velocity/config/dhav1w/e2e_env_cfg.py` | changed (additive) | `REWARD_GROUPS`, `REWARD_ANCHOR`, `REWARD_FIXED`, `apply_reward_scales()`, `pbt_env_cfg()` (G.2). If the S4F patch is applied first (Q15), reuse its `reward_partition` / `apply_reward_scales` instead of a second copy |
 | `xterra_loco/mjlab/tasks/velocity/config/dhav1w/__init__.py` | changed (additive) | register `xTerra-Mjlab-Velocity-Dhav1w-E2E-PBT` after the E2E registrations |
-| `configs/pbt.yaml` | new | every PBT setting (G.7) |
-| `train/pbt/pbt_core.py` | new = **byte copy** of `fine_tune/pbt_kit/train/pbt/pbt_core.py` (plus `GROUPS` per Q4) | decision logic |
-| `train/pbt/segment.sh` | new | trains one segment (G.3) |
-| `train/pbt/worker.py` | new | worker loop (G.6); variant A: one process driving the local slots |
-| `train/pbt/eval_member.py` | new | one member's evaluation → `metrics.json` (G.5) |
-| `train/pbt/coordinator.py` | new | hub state machine: `init`, `ref`, `run`, `status`, `final`, `lineage` (G.6) |
-| `train/pbt/transport.py` | new | `Local` (variant A), `Rsync`, `GitBranch` back-ends with `get / put / exists / ls` |
-| `train/pbt/bench.py` | new | F.4 |
-| `train/pbt/replay.py` | new | J.4 |
-| `train/pbt/sarang_round.sbatch`, `train/pbt/eval.sbatch` | new, variant B only | as the source G.3 / G.5 |
+| `fine_tune/pbt.yaml` | new | every PBT setting (G.7) |
+| `fine_tune/pbt/pbt_core.py` | new = **byte copy** of `fine_tune/pbt_kit/train/pbt/pbt_core.py` (plus `GROUPS` per Q4) | decision logic |
+| `fine_tune/pbt/segment.sh` | new | trains one segment (G.3) |
+| `fine_tune/pbt/worker.py` | new | worker loop (G.6); variant A: one process driving the local slots |
+| `fine_tune/pbt/eval_member.py` | new | one member's evaluation → `metrics.json` (G.5) |
+| `fine_tune/pbt/coordinator.py` | new | hub state machine: `init`, `ref`, `run`, `status`, `final`, `lineage` (G.6) |
+| `fine_tune/pbt/transport.py` | new | `Local` (variant A), `Rsync`, `GitBranch` back-ends with `get / put / exists / ls` |
+| `fine_tune/pbt/bench.py` | new | F.4 |
+| `fine_tune/pbt/replay.py` | new | J.4 |
+| `fine_tune/pbt/sarang_round.sbatch`, `fine_tune/pbt/eval.sbatch` | new, variant B only | as the source G.3 / G.5 |
 | `tests/test_pbt_core.py` | new = copy of `fine_tune/pbt_kit/tests/test_pbt_core.py` with the import path `train/pbt` | H.1 |
 | `tests/test_pbt_env.py` | new | H.1 |
 | `logs/pbt/` | new, tracked | `state.json`, `PBT_LOG.md`, `rounds/rRR/{decision.json, mM/{instruction,done,metrics}.json}`, `lineage_<member>.json`, `final/` (checkpoints themselves stay out of git, as `logs/him_rsl_rl` does) |
@@ -556,7 +599,7 @@ register_mjlab_task(
 
 ### G.3 Training one segment [SAME script, MAP values]
 
-`train/pbt/segment.sh` (bash, `set -euo pipefail`):
+`fine_tune/pbt/segment.sh` (bash, `set -euo pipefail`):
 
 ```bash
 #!/usr/bin/env bash
@@ -599,13 +642,13 @@ Round 1: `parent/model_500.pt` is a copy of REF with REF's `params/` [SAME]. See
 **Seed caution [MAP]:** the pipeline's training seed is 42; segment seeds are 1001…8004, never 42 (as in the source).
 
 ### G.4 The decision logic [SAME]
-`train/pbt/pbt_core.py` = the kit file. Functions `wilson`, `speed_index`, `units`, `fitness`, `vetoes`, `perturb`,
+`fine_tune/pbt/pbt_core.py` = the kit file. Functions `wilson`, `speed_index`, `units`, `fitness`, `vetoes`, `perturb`,
 `decide`. Inputs: `metrics.json` dicts per member and for REF, the scales, the round. Output:
 `{"round", "rows", "rank", "actions"}`, each action `{"action": continue|exploit|restart_from_ref, "parent": id|"REF",
 "scales": {...}}`. Only edits allowed without a question: none. Edits that depend on answers: `GROUPS` (Q4), the V3
 floor line (Q9), the V6 condition (Q20), slope vetoes (Q7).
 
-### G.5 Evaluation of one member: `train/pbt/eval_member.py` [SAME steps, MAP flags]
+### G.5 Evaluation of one member: `fine_tune/pbt/eval_member.py` [SAME steps, MAP flags]
 
 ```
 usage: eval_member.py --ckpt <model_500.pt> (or --policy <final.pt>) --out <dir> --cap <REF cap>
@@ -668,7 +711,7 @@ as systemd user unit `xt-pbt-coord`; variant B in `tmux` on sarang (or a 1-CPU j
 
 Clean stop [SAME]: `touch <hub>/STOP` → the coordinator finishes the current decision and stops.
 
-### G.7 `configs/pbt.yaml` [SAME keys; values per answers]
+### G.7 `fine_tune/pbt.yaml` [SAME keys; values per answers]
 
 ```yaml
 # PBT reward-group search (fine_tune/PBT_PORT_PLAN.md). Read by train/pbt/*.py only.
@@ -761,7 +804,7 @@ scales follow it; `STOPPED` appears after round 2; `coordinator.py lineage m<k>`
 
 ### I.1 Launch sequence (only after the user's go)
 1. `xt-final` finished; no other training on the GPU except what the ≤ 2 rule allows.
-2. `$PY train/pbt/coordinator.py init` (writes `state.json` from `configs/pbt.yaml`, P, slots, `code_commit`).
+2. `$PY train/pbt/coordinator.py init` (writes `state.json` from `fine_tune/pbt.yaml`, P, slots, `code_commit`).
 3. `$PY train/pbt/coordinator.py ref logs/pipeline/S4V/selected/model_3000.pt` → REF bundle (checkpoint, `params/`,
    `logs/pipeline/S4V/carried_ranges.json`, cap 6.5), REF evaluation (~12 min) → `ref/metrics.json`.
 4. `systemctl --user start xt-pbt-worker` and `systemctl --user start xt-pbt-coord` (variant A), each started with
@@ -820,10 +863,10 @@ Otherwise the pipeline's pick ships, PBT goes into the report as an experiment [
    `python runners/policy.py final.pt` and `$PY scripts/export_final.py --check final.pt`.
 2. `logs/pbt/lineage_<winner>.json` = ordered segments from REF to the winner (source schema: ref path + SHA,
    per segment round, member, scales, seed, iters_arg, parent_sha256, out_sha256; code_commit; eval).
-3. `train/pbt/replay.py logs/pbt/lineage_<winner>.json` replays those segments on one GPU through `segment.sh`, each
+3. `fine_tune/pbt/replay.py logs/pbt/lineage_<winner>.json` replays those segments on one GPU through `segment.sh`, each
    warm-starting from the previous segment's `model_500.pt` (~22.5 min per segment here). Not bit-identical (GPU
    nondeterminism), like the pipeline; say so in the report.
-4. Commit `logs/pbt/`, `configs/pbt.yaml`, `train/pbt/`, the tests and the README section **only on the user's word**;
+4. Commit `logs/pbt/`, `fine_tune/pbt.yaml`, `fine_tune/pbt/`, the tests and the README section **only on the user's word**;
    push "not now".
 5. Optional, recommended [SAME]: replay the winner and evaluate it on 96 fresh seeds to show the reproduction lands in
    the confidence interval.
@@ -834,6 +877,97 @@ Otherwise the pipeline's pick ships, PBT goes into the report as an experiment [
 Ship the pipeline's pick unchanged; still commit `logs/pbt/` and the code (on the user's word) as report evidence.
 
 ---
+
+## Part L. Search v2: memory, backjumping, grace, fresh-seed checks (user 2026-12-02, "fold it in, start from the end of round 1, ensure reproducibility is not lost")
+
+Why: round 2 (from r01 m2) raised falls in every member (fresh seeds: r01 m2 7/144 -> r02 m2 19/144 + self-contact),
+and the v1 search can neither go back to a better snapshot nor remember why a branch failed. v2 borrows from CDCL
+(conflict analysis, learned clauses, non-chronological backjumping, activity) and PB2 (a model picks the nudge
+direction), adapted to noisy, continuous, path-dependent results.
+
+### L.0 User answers (2026-12-02) and implementation status
+- Discarded runs count as evidence (archive entries that are never parents): `_discarded/r02_from_m2_v1` (round 2 v1,
+  all from r01 m2) and `_discarded/r02_from_m1_auto_rule` (one finished member, evaluation stopped at 90 runs ->
+  `metrics_partial.json`, falls only).
+- Hard failures (replace even in the grace round) = actual events: V0, V1, V6, V7, V8 (option A).
+- Restart from the end of round 1 keeping the user's pick m2 (`rounds/r01/choice.json` kept; the v1 decision of round
+  1 is kept as `decision_v1.json`).
+- Nudge direction: earned trust, start 0.6, in [0.5, 0.9], +-0.1 per round by comparing, with the model refitted on the
+  new results, how often last round's model-chosen and random-chosen directions were right.
+- "Ensure that the entire process is reproducible at any cost": decision_inputs.json + `redecide R --check` (byte for
+  byte), code snapshot per code hash in `<hub>/provenance/<hash>/` (+ legacy copies of the two earlier hashes), the
+  instruction recipe per segment (replay.py / lineage follow parent pointers across rounds), MOVED.json for archived
+  runs.
+- Implemented (uncommitted): `fine_tune/pbt/pbt_v2.py` (decision), `archive.py` (archive + inputs), coordinator
+  (`preview`, `redecide`, fresh checks, any-round `choose`, code snapshot, final from the archive), eval_member
+  `--fresh`, report, `fine_tune/pbt_rules.yaml`, `tests/test_pbt_v2.py`; 276 tests pass; plumbing tested on a hub copy.
+- **Grace turned off (user 2026-12-02 01:41, "Turn grace off"):** `pbt_v2.GRACE_ROUNDS = 1`, so soft vetoes, backjump and
+  bottom truncation apply after every round (L.3 is kept in the code but inactive); hard failures = option A as before.
+- **Launch set-up (user 2026-12-02 02:20, "Yes, set up and launch"):** force ranges frozen at REF's (option B:
+  `v2.freeze_forces`, written to every instruction's `env` and the segment config's `fine_tune.freeze_forces`, checked
+  in the train log `[XT_PBT_FORCES] frozen`, health `forces_mismatch` otherwise; round-1 segments had moving ranges);
+  rule R1 approved; exact-repeat block (no planned segment may equal an archived one or another plan of the same
+  round). Measured before the launch (diag `logs/pbt/hub/diag/ckpt_traj`): r01 m2's falls on seeds 500 were 13 / 19 /
+  19 at iterations 100 / 200 / 300 against 1 at 500, i.e. segment results are very noisy (checkpoint luck).
+- **Automatic selection (user 2026-12-02 ~04:25):** `manual_gate: false`; from the round-2 gate on, the coordinator picks
+  each round's best itself (top F among non-vetoed members), still running the fresh-seed checks and writing the report.
+- Precisions of L.2-L.5 as built: F (and so backjump / ranking / bottom) is always computed on the search seeds
+  (144 runs, comparable for every snapshot); the fresh-seed numbers are shown in the report for the user's pick, not
+  mixed into F. Backjump applies after the grace round like the other soft rules. If every nudge is blocked by rules
+  the member restarts from REF with all scales 1. Rule R1 (G2 <= 0.5 and G1 <= 1.0 for >= 1000 it) is proposed,
+  NOT approved.
+
+### L.1 Changes to the score (user 2026-12-02)
+- z_top removed: F = 2 z_f + z_s + 0.5 z_t again (round 1's stored F is already on this formula).
+- Margin tolerances kept (Sixth answers 2).
+
+### L.2 Archive and backjumping (fixes "+5 then -15")
+- Every evaluated snapshot (REF, every member of every round, including the fresh-seed confirmation) is an archive
+  entry `<hub>/archive.json`: {id "rRR/mM", path, sha256, F, vetoes, hard_fail, fresh-seed falls, parent id, scales,
+  cumulative iterations since REF}. Derived only from files in the hub (rebuilt from them on every run; no hidden state).
+- Revert rule: a member that ends a round worse than its own parent by >= exploit_margin (2.0 in F) does not
+  continue from its child: it restarts from the parent snapshot with model-chosen scales (L.5). Recorded as action
+  "backjump".
+- The user's pick at each gate may be any archive entry (`coordinator.py choose R rKK/mM`), not only this round's
+  members; replaced members copy it.
+
+### L.3 Grace round (fixes "-5 then +15")
+- A member whose scales or parent changed this round ("new") is replaced next round only on a HARD failure
+  (L.7 decision). Soft failures (margin checks, V2 audit count, V3 top-speed floor, V4 CoT) and a bottom rank do not
+  replace it until it has had 2 rounds (1002 iterations) on its scales. The bottom-member truncation applies to
+  members past their grace round only.
+
+### L.4 Fresh-seed confirmation each round
+- After the round's evaluations, the top 3 candidates (by F among members without a hard failure, plus the user's
+  previous pick's line) get 144 broad runs on seeds 800 + 100 (r-1) .. +47 (never used by the search, the final
+  (600-795) or the pipeline). Stored as `<member>/eval/fresh/`. The report shows both seed sets; ranking uses the
+  pooled 288 runs for those members.
+
+### L.5 Memory: learned rules and the direction model (CDCL-style, noise-aware)
+- Rules ("learned clauses") `fine_tune/pbt_rules.yaml`, each: id, condition on (group scales, cumulative iterations on
+  those scales, parent kind), effect (failure it predicts), evidence (hub files + sha256), confidence
+  (low/medium/high), proposed_at, approved_by_user, expires_after_round. Proposed by me after diagnosis at each gate;
+  active only when the user approves it. A nudge that falls inside an active rule is redrawn (tabu); after 20 draws
+  the closest allowed vector is used. Every decision records which rules were active and which draws they rejected.
+- Activity (VSIDS-like): per group, the number of active rules mentioning it; groups with activity >= 1 are nudged by
+  x0.9 / x1.1 instead of x0.8 / x1.25 (smaller steps near known failure regions).
+- Direction model (PB2-lite): ridge regression of z_falls and z_speed on log(scales) + parent F, fitted on every
+  archive entry with metrics (data and coefficients saved to `rounds/rRR/model.json`). With >= 8 points, each
+  group's nudge direction is the one that raises the predicted F (2 z_f + z_s) with probability 0.75 (0.25 random,
+  for exploration); with < 8 points, random as in v1. Deterministic: RNG seed 42*100003 + r as before.
+
+### L.6 Reproducibility (must not be lost)
+- Training of any snapshot is defined by its instruction.json (parent path + sha256, scales, seed, iterations) and
+  the code hash; lineage() already follows parent pointers across rounds, so backjumps replay with replay.py and the
+  pipeline's adopt stage unchanged.
+- Every search decision is reproducible from recorded inputs: metrics.json files, archive.json, the approved rules
+  file snapshot (`rounds/rRR/rules.yaml` + sha256), model.json, choice.json, RNG seed; `decision.json` lists them.
+  `coordinator.py redecide R --check` recomputes a decision from those files and must match byte for byte.
+- Restart from the end of round 1: round 2 (from m2, v1 logic) is moved to `_discarded/r02_from_m2_v1/` (its runs too,
+  out of logs/him_rsl_rl/mjlab/pbt/...: run_dirs never matches pbt runs, kept with the hub). Round 1 is untouched.
+  Discarded data are evidence for rules and the model only through files listed with sha256.
+- Code hash updated with a `[decision]` line; tests for every new rule; a dry run on the dry hub that exercises a
+  backjump, a grace hold, a tabu redraw, a model-directed nudge and redecide --check.
 
 ## Part K. Questions for the user (every [Q-n]) and risks
 
@@ -950,7 +1084,7 @@ any weight change; no special handling [MAP note].
 
 ## Appendix 3. Pre-launch checklist
 
-- [ ] Part K answered; the answers written into this file and `configs/pbt.yaml`
+- [ ] Part K answered; the answers written into this file and `fine_tune/pbt.yaml`
 - [ ] `xt-final` finished (or the work is in a separate worktree, Q19)
 - [ ] H.1: full test suite passes, incl. `test_pbt_core.py`, `test_pbt_env.py`, `test_pbt_protocol.py`
 - [ ] F.4 bench recorded; P and slots written

@@ -77,3 +77,54 @@ Noise band width (from calibration), speed objective weights (0 vs 10 kg, cmd 6.
 - G1-G4 unchanged (x0.25 .. x4).
 - Initial members: m0 {} (X2 recipe), m1 {G5: 1.5}, m2 {G1: 2.0}, m3 {G3: 2.0}, m4 {G4: 0.5}. (S4V search's m2
   {G2: 0.5} dropped: R1 territory and was the weakest direction there.)
+
+## Implementation (branch `speedmaxfinetune`, worktree `~/interiit/xterra_speedmax`, 2026-12-02 ~23:50)
+
+Built on the user's go ("Yes, start building while we tell you which model to start from ... keep logging every
+process ... make sure every thing is reproducible ... keep the torque max to be 26.12 instead of 27.2").
+
+| file | what |
+|---|---|
+| `fine_tune/speedmax.yaml` | the whole method as config (`mode: speedmax`): REF block (set by the user), limits, seeds, groups, hub `logs/speedmax/hub`, unit `xt-speedmax` |
+| `fine_tune/pbt/speedmax.py` | pure scorer: measures (= fall_diagnosis.py formulas; reproduce the X2 table), F = speed z (0.05 m/s units), every veto |
+| `fine_tune/pbt/eval_speedmax.py` | CPU evaluation = train/branches/eval_speed6.py's procedure (how X2's numbers were made) + `--fresh` screen |
+| `fine_tune/pbt/pbt_sm.py` | decision = search v2's mechanism (archive, backjump, rules, repeat block, ridge direction model, trust) on 5 groups, speed objective, vetoes |
+| `fine_tune/pbt/{worker,coordinator,archive,common,resume}.py` | search v2 code ported from the main checkout, + speedmax branches (REF from config, GPU probes, fresh 288 per round, final 864) |
+| `fine_tune/pbt/report_sm.py` | per-round report: every member vs REF on every bound |
+| `e2e_env_cfg.py` | `SPEEDMAX_GROUPS` (G5 = thigh_drive), `SPEEDMAX_FIXED` (+ sustained_torque), partition check, `fine_tune.mode` |
+| `tests/test_speedmax.py` + `tests/data/x2_m399_*` | 16 tests; X2 table reproduced exactly from X2's own evaluation files |
+
+Decisions taken while building (each logged here, each changeable in the config before `init`):
+1. **No new audit scenarios.** deploy_audit already has `top_speed_0kg` / `top_speed_10kg` (ramp to 8 m/s) with the
+   self-clearance check (the one X2 misses by 0.1 mm); adding fwd_6 / fwd_6.5 would change the 307-check audit and
+   break comparability with every earlier gate. High-speed self-contact is covered by `selfcol_probe` at cap 7.0.
+2. **Fall breakdowns may exceed REF's by (cap - REF falls) = 1** (per scenario, per corner, gate 144, 72-run subset,
+   fast-trip falls): the one extra fall the user allows has to land somewhere. Totals: screen <= 6/288; fresh <=
+   REF_fresh + 1.
+3. **Every other measure strictly <= REF** (no noise allowance), on the screen AND on the round's fresh seeds:
+   trips/min, unrecovered trips, audit checks REF passes, audit falls / self-contact, global min self-clearance gap,
+   turn yaw error (+0.03), slope falls / self-contact / targets, ww events / falls after / near-miss shares (< 0.20,
+   < 0.25 m per command band), selfcol counts per kind.
+4. **GPU probes (ww, selfcol) are not bit-deterministic**: REF runs them twice, its bound is the max of the two.
+5. **Torque <= 26.12 N*m** (worst 5 s motor-side RMS, 5.5 / 6.5 / 7.0 m/s x 0 / 10 kg). X2 itself is 27.24 (thigh,
+   6.5 m/s, 10 kg): REF does not pass this bound, so m0 (X2's recipe) likely fails it; levers that lower it: G4
+   (torque / power penalties) up, G5 (thigh_drive) down.
+6. **Gate 144 / 72-run subset are read from the 288 screen** (seeds 200-247 / 200-223): checked identical for X2
+   (144/144 runs identical); eval_speedmax refuses to continue if a gate ever disagrees.
+7. Force ranges frozen at S4V's carried ranges (`freeze_forces`, as search v2; X2 started from these).
+8. Seeds never reused: screen 200-295, fresh rounds 800-1595, final 600-695 / 700-795 / 1700-1795 (test).
+
+Procedure (all from `~/interiit/xterra_speedmax`, `PY=~/miniconda3/envs/dhav/bin/python`):
+```
+# 1. user picks REF: fill ref.label / ref.ckpt / ref.sha256 (and ref.config if REF was not trained with stage 5)
+$PY fine_tune/pbt/coordinator.py --config fine_tune/speedmax.yaml init
+$PY fine_tune/pbt/coordinator.py --config fine_tune/speedmax.yaml ref      # REF GPU probes x2 + evaluation (~40 min)
+bash fine_tune/launch_speedmax.sh                                          # unit xt-speedmax (ask first)
+$PY fine_tune/pbt/coordinator.py --config fine_tune/speedmax.yaml status
+$PY fine_tune/pbt/coordinator.py --config fine_tune/speedmax.yaml redecide R --check   # reproducibility check
+$PY fine_tune/pbt/coordinator.py --config fine_tune/speedmax.yaml final    # 864-run acceptance, ships nothing
+```
+Logs: `logs/speedmax/hub/PBT_LOG.md` (every event), `rounds/rRR/decision_inputs.json` + `decision.json` (every
+decision, recomputable), `reports/round_RR.md`, `provenance/<code hash>/` (code snapshot), per member `instruction.json`,
+`work/{pipeline.yaml,launch.json}`, `train.log`, `out/` (checkpoint, params, tfevents), `eval/`, `metrics.json`,
+`fresh.json`. Clean stop: `touch logs/speedmax/hub/NO_AUTORESUME logs/speedmax/hub/STOP`.
