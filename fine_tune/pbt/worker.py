@@ -155,6 +155,7 @@ def gpu_probes(C: dict, H: Path, ckpt: Path, out: Path) -> dict:
     for name, cmd, env in jobs:
         if (out / f"{name}.json").exists():
             continue
+        env = {**env, "PYTHONPATH": str(K.REPO)}   # the probes import xterra_loco: THIS checkout's, not the editable install's
         K.wait_gpu(C, H, f"{name}_probe {out}")
         with open(out / f"{name}.log", "w") as f:
             rc = subprocess.call(cmd, cwd=K.REPO, stdout=f, stderr=subprocess.STDOUT, env={**base, **env})
