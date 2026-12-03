@@ -122,6 +122,8 @@ def collect(run: str, dest: Path, used: int, log_file: Path) -> Path:
     shutil.copytree(src / "params", r / "params")
     (dest / "selected").mkdir(parents=True, exist_ok=True)
     shutil.copy2(src / f"model_{used}.pt", dest / "selected" / f"model_{used}.pt")
+    if not (dest / "selected" / "params").exists():   # the exporter reads params/ next to the checkpoint
+        shutil.copytree(src / "params", dest / "selected" / "params")
     if log_file.exists():
         shutil.copy2(log_file, dest / "train.log")
     return dest / "selected" / f"model_{used}.pt"
