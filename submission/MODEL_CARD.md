@@ -1,17 +1,14 @@
 # Model card
 
-- Policy: speed-6 stage 4, `model_399` (branch `speed6_rebuild`, `docs/speed6/SPEED6_REBUILD.md`): S4V `model_3000` of the
-  end-to-end pipeline -> A2 -> P -> stage1 (m200) -> stage2 (m399) -> stage4 (400 it), configs `configs/branches/speed6_*.yaml`,
-  `train/branches/launch_speedlane.sh` (KL anchor 0.3 to S4V m3000, gated at commands <= 5.5), seed 42.
-- Forward command clamp: -1.5 .. 7.0 m/s (the trained cap); lateral-acceleration envelope 2.943 m/s^2.
-- Architecture: MLP 360 -> 512 -> 256 -> 128 -> 16 (ELU), `runners/policy.py`; 50 Hz; 6 x 60 history, term-major, oldest first.
-  The critic (training only) had 4 extra payload inputs; the deployed actor's inputs and outputs are unchanged.
-- `final.pt`: TorchScript, command clamp + lateral-acceleration envelope + actor + zero-command wheel lock. Stateless, no governor.
-  sha256 f2dc78a0bd154b63c273c489ea86fa3588932f4d0869401704f530545aa9c44c.
-- Leg motor model: official XTerra curve, braking = the curve flipped; wheels DC law (dhav1w_constants.py).
-- Evaluation (`train/branches/eval_speed6.py` = the pipeline's S4V gate + 288 runs, results in `logs/speed6/eval/stage4_m399/`):
-  - Terrain.py broad, 288 runs (seeds 200-295, 10 kg corner payload): 22 falls (cruise 14, steer 2, stop-go 6); S4V m3000: 7.
-  - Flat speed 0 / 10 kg: 5.63 / 5.49 at 5.5, 6.01 / 5.75 at 6.0, 6.23 / 5.89 at 6.5, 6.48 / 5.79 at 7.0 m/s (S4V: 4.41 / 3.83 at 6.5).
-  - Deployability audit 281/307, 0 self-contacts, 0 falls; slopes 0/72 falls; wheel-wheel contacts (ww probe) 11 (S4V 20).
-- Mean action std about 1.7: the organisers' std < 0.3 convergence step has not been run yet.
+- Policy: wheel-limit adapted `m4_300` (`branch_speed6_wheel_m4`, `model_300.pt`, branch `speedmaxfinetune`): warm-started and KL-anchored (`beta = 0.2`, all commands) from `X2 model_399` (`c48ebb5:submission/final_weights.pt`, `sha256: 47f9ff6c...`) with config `configs/branches/speed6_wheel_m4.yaml` and `train/branches/launch_speedlane.sh` (`mode: mixed`, `40.0 -> [33.0, 35.0] rad/s` over `300` iterations, lockstep gate shift `3.44 -> 2.924 m/s`), seed 42.
+- Forward command clamp: `-1.5 .. 7.0 m/s` (the trained cap); lateral-acceleration envelope `2.943 m/s^2`.
+- Architecture: MLP `360 -> 512 -> 256 -> 128 -> 16` (ELU), `runners/policy.py`; `50 Hz`; `6 x 60` history, term-major, oldest first. The critic (training only) had 4 extra payload inputs (`418-d`); the deployed actor inputs and outputs are unchanged.
+- `final.pt`: TorchScript, command clamp + lateral-acceleration envelope + actor + zero-command wheel lock (`cmd_eps = 0.05`, `w_eps = 8.0 rad/s`). Stateless, no governor.
+  `sha256`: `4ce8d68b4a6795fe1e0fba49cc2de61ccf3495f753d5b01b9295ba094eb8bb28`.
+- Leg motor model: official XTerra `o40` curve (`xterra2026`, braking flipped); wheels DC law (`dhav1w_constants.py`), policy adapted for `33-35 rad/s` (`W_max ~ 34.0 rad/s`) wheel limits.
+- Evaluation (`34.0 rad/s` wheel physics, results in `logs/speed6/eval_wheel/wheel_m4_300/`):
+  - `Terrain.py` broad, `288` runs (`seeds 200-295`, `10 kg` corner/friction DR): `8/288` falls (`3/96` `cruise55` at `2.39 m/s`, `0/96` `stopgo` at `1.94 m/s`, `5/96` `steer4` at `2.99 m/s`; `-x-y 0/72`, `-x+y 0/72`, `+x-y 3/72`, `+x+y 5/72`).
+  - Flat `speed_probe` `0 / 10 kg` (`damping` `34 rad/s`): `5.50 / 5.29` at `5.5`, `5.83 / 5.28` at `6.0`, `5.77 / 4.63` at `6.5`, `5.33 / 4.23` at `7.0 m/s` (`vnl` mode matches within `0.02 m/s`); peak `wheel_rad_s_max <= 35.06` (`0 kg`) and `<= 35.62 rad/s` (`10 kg` up to `6.5`).
+  - Deployability audit `278/307` checks pass (`0` falls, `0` self-contacts); `--slopes` (`15-33 deg`, `120` scenarios): `0/120` falls (`290/300` checks `<= 25 deg`, `0` knee touches `<= 25 deg`); worst `10 kg @ 6.5` thigh RMS torque `23.88 N.m` (`< 26.5 N.m`).
+- Mean action `std` in `final_weights.pt` is `1.5799`: the `conv2` (`std < 0.3`) convergence step has not been run yet (`final.pt` exports the deterministic mean).
 - Not hardware-validated (simulation only).
