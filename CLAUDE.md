@@ -48,10 +48,42 @@ Evaluation commands (Terrain.py broad screen, deploy audit, MuJoCo viewer) are i
   (`tests/test_constants_consistency.py`, `tests/test_motor_law_everywhere.py`).
 - Never lower the stance for stability.
 
+## Wheel top speed 33–35 rad/s (organisers, 2026-12-03)
+
+The organisers announced that the actual (not no-load) max wheel speed is now 33–35 rad/s, to be incorporated in
+~500 iterations by lowering it a little every iteration. `dhav1w_constants.py` / the MJCF are deliberately still at
+`WHEEL_NO_LOAD_SPEED = 45`, `WHEEL_MAX_SPEED = 40` (3.44 m/s). `final.pt` = wheel34 model_400 (chain step
+`14_wheel34`, no std reduction yet; `train/run_all.py --skip-std`). The new wheels exist only as an opt-in layer:
+
+- Model: W is the free-spin balance `14(1 − w/v_nl) = 0.2 + b·w`. Lower W either by raising wheel damping,
+  `b(W) = (14(1 − W/45) − 0.2)/W` (0.0339 at 40, 0.0948 at 34), or by lowering v_nl to `W/(1 − (0.2 + b·W)/14)`.
+- Training: `configs/branches/speed6_wheel34.yaml` = X2's `speed6_stage5.yaml` + `speed6.wheel_limit`. The reset
+  event `speed6_terms.wheel_limit_reset` (registered last, after `xt_adr_sample`) gives each robot W ~ U(band) and,
+  at random, either the damping or the v_nl plant, both exact at W. The band goes 40 → [32.5, 35.5] over
+  `anneal_iters`, then holds. In lockstep it rewrites every reward param equal to 3.44 (also signature defaults and
+  params inside `slope_scaled` / `impact_speed_relax` wrapper `_kw`) and the command's `acs_floor` to W_c·0.086, and
+  `v_lo` / `v_wheel_target` 3.0 → 3.0·W_c/40. Launch: `train/branches/run_wheel34.sh` (X2 warm start, KL anchor 0.2
+  to X2 at every command, 500 it).
+- Evaluation: `XT_WHEEL_W=34 XT_WHEEL_MODE=damping|vnl` before any eval command. `scripts/_wheel_limit.py`, installed
+  on import of `scripts/_actuator.py`, wraps `MjModel.from_xml_path/from_xml_string` and `MjSpec.compile` (needed:
+  payload scenes are built with MjSpec), or sets the wheel v_nl in `ActuatorModel`. Unset = the 40 rad/s plant, as
+  before. `train/branches/eval_wheel34.py <ckpt> <tag>` runs export + speed probes (34 both modes, 33, 35) + Terrain.py
+  + audit + torque RMS → `logs/speed6/eval_wheel34/<tag>/`.
+- After the run is selected: action-std reduction (`launch_conv2.sh`, with the wheel34 config) before shipping; then
+  constants, MJCF, deploy.yaml, the 45/40 invariants in `tests/test_constants_consistency.py`, README and this file
+  change together.
+- Reference: a friend's report on the same task (`~/Downloads/WHEEL_LIMIT_ADAPTATION_REPORT.md`): anchoring only
+  cmd ≤ 2.8 led to an obstacle crawl; anchoring every command at 0.2 + mixed plant + 300-it anneal won (`m4_300`).
+
 ## Working rules for this repo
 
+- Never push, and leave `main` alone unless the user says otherwise (2026-12-03); commit on `final_submission`.
 - Ask before launching any training; cap simulation load (≤ ~14 sim workers total).
 - Commit only on the user's word; never push without it. `main` still holds an older `final.pt` — merging
   `final_submission` into `main` is the user's decision.
+- Sibling worktrees under `../` (`git worktree list`) each hold a branch's live work; `xterra_ultimate_test` is
+  never touched.
+- Live state of the wheel-limit work: `docs/handover/e2e_live/WHEEL34.md` (event log) and `WHEEL34_IMPROVEMENT_PLAN.md`
+  (gait analysis and plan). Update them after every result, launch or decision; the user switches agents.
 - Handover / history: `docs/handover/` (`e2e_live/` has the detailed state files), `docs/CURRICULUM_S0_S4V.md`,
   `docs/speed6/SPEED6_REBUILD.md`.

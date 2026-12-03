@@ -63,8 +63,14 @@ def apply_speed6(cfg, P: dict, play: bool) -> None:
             func=s6.dash_reset, mode="reset",
             params={"p": float(d["p"]), "back": float(d.get("back", 3.0)), "yaw": float(d.get("yaw", 0.1)),
                     "column": d.get("column", "flat")})
+    gp = S.get("gap") or {}
+    if float(gp.get("share", 0.0)) > 0:   # wheel34 plan A: instant command steps exempt from ACS
+        cfg.commands["twist"].gap_share = float(gp["share"])
     # ---- doc 2.B: rewards ----
     R = cfg.rewards
+    if S.get("progress_norm") is not None and "track_lin_vel_x_progress" in R:   # plan A: before impact_relax wraps it
+        t = R["track_lin_vel_x_progress"]
+        R["track_lin_vel_x_progress"] = dataclasses.replace(t, params={**t.params, "norm": float(S["progress_norm"])})
     st = S.get("stumble") or {}
     if st:
         t = R["stumble_reflex"]

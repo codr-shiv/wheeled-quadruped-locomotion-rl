@@ -341,6 +341,13 @@ def _add_speed(cfg: ManagerBasedRlEnvCfg, P: dict, play: bool) -> None:
         cfg.rewards["thigh_drive"] = RewardTermCfg(
             func=dt.thigh_drive, weight=abs(float(td["weight"])),
             params={"cap": float(td["cap"]), "gate_v": float(C.WHEEL_ROLL_LIMIT)})
+    wl = ((P.get("speed6") or {}).get("wheel_limit") or {})
+    if wl.get("enabled"):   # wheel top speed 40 -> 33-35 rad/s (hardware notice 2026-12-03); registered LAST
+        from xterra_loco.mjlab.tasks.velocity.mdp import speed6_terms as s6
+        prm = {k: float(wl[k]) for k in ("start", "lo", "hi", "p_vnl")}
+        prm.update(anneal_iters=int(wl["anneal_iters"]), steps_per_iter=int(wl.get("steps_per_iter", 24)))
+        cfg.events["wheel_limit"] = EventTermCfg(func=s6.wheel_limit_reset, mode="reset", params=prm)
+        cfg.curriculum["wheel_limit"] = CurriculumTermCfg(func=s6.wheel_limit_log, params={})
 
 
 def e2e_env_cfg(stage: str, play: bool = False) -> ManagerBasedRlEnvCfg:

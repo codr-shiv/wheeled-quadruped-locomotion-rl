@@ -1,0 +1,3391 @@
+[
+ {
+  "model": "~/interiit/xterra_final_submission/logs/speed6/eval_wheel34/wheel34_m400/export/final.pt",
+  "scen": "cruise55",
+  "seed": 200,
+  "fell": null,
+  "dur": 59.985,
+  "dist": 177.6756112334268,
+  "v_mean": 3.013202312287039,
+  "trips": 2,
+  "rec_med": 2.0489999999999995,
+  "rec_unrecovered": 1,
+  "trip_speeds": [
+   3.61,
+   3.56
+  ],
+  "h_dips6cm": 1,
+  "h_min": 0.24377867130327033,
+  "h_med": 0.41983643383343205,
+  "dr": {
+   "spec": {
+    "payload_kg": 10.0,
+    "corner_xy": 0.07,
+    "payload_dz": 0.14,
+    "mu_lo": 0.25,
+    "mu_hi": 1.25
+   },
+   "salt": 8914,
+   "corner": [
+    1,
+    1
+   ],
+   "payload": [
+    10.0,
+    0.07,
+    0.07,
+    0.14
+   ],
+   "mu0": {
+    "FL": 0.4069646504242972,
+    "FR": 1.1066147454286628,
+    "RL": 0.7705818140569574,
+    "RR": 1.1603989124668748
+   },
+   "shifts": 72,
+   "mu_shift_draws": 72
+  },
+  "tail": []
+ },
+ {
+  "model": "~/interiit/xterra_final_submission/logs/speed6/eval_wheel34/wheel34_m400/export/final.pt",
+  "scen": "cruise55",
+  "seed": 201,
+  "fell": null,
+  "dur": 59.985,
+  "dist": 179.18440700980574,
+  "v_mean": 3.037587470775546,
+  "trips": 1,
+  "rec_med": 1.2569999999999997,
+  "rec_unrecovered": 0,
+  "trip_speeds": [
+   3.86
+  ],
+  "h_dips6cm": 4,
+  "h_min": 0.3547117697906924,
+  "h_med": 0.4318149882819779,
+  "dr": {
+   "spec": {
+    "payload_kg": 10.0,
+    "corner_xy": 0.07,
+    "payload_dz": 0.14,
+    "mu_lo": 0.25,
+    "mu_hi": 1.25
+   },
+   "salt": 8914,
+   "corner": [
+    1,
+    -1
+   ],
+   "payload": [
+    10.0,
+    0.07,
+    -0.07,
+    0.14
+   ],
+   "mu0": {
+    "FL": 0.3677806848570103,
+    "FR": 1.0001894387001293,
+    "RL": 0.7707389049124106,
+    "RR": 0.5818203236652508
+   },
+   "shifts": 76,
+   "mu_shift_draws": 76
+  },
+  "tail": []
+ },
+ {
+  "model": "~/interiit/xterra_final_submission/logs/speed6/eval_wheel34/wheel34_m400/export/final.pt",
+  "scen": "cruise55",
+  "seed": 202,
+  "fell": null,
+  "dur": 59.985,
+  "dist": 130.15700769691713,
+  "v_mean": 2.2085060187477876,
+  "trips": 0,
+  "rec_med": NaN,
+  "rec_unrecovered": 0,
+  "trip_speeds": [],
+  "h_dips6cm": 3,
+  "h_min": 0.3411020061397364,
+  "h_med": 0.4248106575065794,
+  "dr": {
+   "spec": {
+    "payload_kg": 10.0,
+    "corner_xy": 0.07,
+    "payload_dz": 0.14,
+    "mu_lo": 0.25,
+    "mu_hi": 1.25
+   },
+   "salt": 8914,
+   "corner": [
+    -1,
+    1
+   ],
+   "payload": [
+    10.0,
+    -0.07,
+    0.07,
+    0.14
+   ],
+   "mu0": {
+    "FL": 0.9752340330480643,
+    "FR": 0.7541261150182533,
+    "RL": 0.4547895589676709,
+    "RR": 1.1936727855506444
+   },
+   "shifts": 72,
+   "mu_shift_draws": 72
+  },
+  "tail": []
+ },
+ {
+  "model": "~/interiit/xterra_final_submission/logs/speed6/eval_wheel34/wheel34_m400/export/final.pt",
+  "scen": "cruise55",
+  "seed": 203,
+  "fell": null,
+  "dur": 59.985,
+  "dist": 175.17392262673573,
+  "v_mean": 2.9701016630010013,
+  "trips": 4,
+  "rec_med": 13.801000000000002,
+  "rec_unrecovered": 1,
+  "trip_speeds": [
+   4.22,
+   4.0,
+   3.35,
+   3.43
+  ],
+  "h_dips6cm": 1,
+  "h_min": 0.3686271344164094,
+  "h_med": 0.43579491034344686,
+  "dr": {
+   "spec": {
+    "payload_kg": 10.0,
+    "corner_xy": 0.07,
+    "payload_dz": 0.14,
+    "mu_lo": 0.25,
+    "mu_hi": 1.25
+   },
+   "salt": 8914,
+   "corner": [
+    -1,
+    -1
+   ],
+   "payload": [
+    10.0,
+    -0.07,
+    -0.07,
+    0.14
+   ],
+   "mu0": {
+    "FL": 0.6025547460175859,
+    "FR": 0.4619146278310339,
+    "RL": 0.7965483896338589,
+    "RR": 0.28780444229672186
+   },
+   "shifts": 72,
+   "mu_shift_draws": 72
+  },
+  "tail": []
+ },
+ {
+  "model": "~/interiit/xterra_final_submission/logs/speed6/eval_wheel34/wheel34_m400/export/final.pt",
+  "scen": "cruise55",
+  "seed": 204,
+  "fell": null,
+  "dur": 59.985,
+  "dist": 164.41549677163715,
+  "v_mean": 2.7852789246763976,
+  "trips": 2,
+  "rec_med": 4.839999999999996,
+  "rec_unrecovered": 0,
+  "trip_speeds": [
+   3.38,
+   3.14
+  ],
+  "h_dips6cm": 2,
+  "h_min": 0.3428922849399318,
+  "h_med": 0.4171236044094592,
+  "dr": {
+   "spec": {
+    "payload_kg": 10.0,
+    "corner_xy": 0.07,
+    "payload_dz": 0.14,
+    "mu_lo": 0.25,
+    "mu_hi": 1.25
+   },
+   "salt": 8914,
+   "corner": [
+    1,
+    1
+   ],
+   "payload": [
+    10.0,
+    0.07,
+    0.07,
+    0.14
+   ],
+   "mu0": {
+    "FL": 0.7245218788912944,
+    "FR": 0.2559260822267714,
+    "RL": 0.2800105743259679,
+    "RR": 1.0709300240581716
+   },
+   "shifts": 68,
+   "mu_shift_draws": 68
+  },
+  "tail": []
+ },
+ {
+  "model": "~/interiit/xterra_final_submission/logs/speed6/eval_wheel34/wheel34_m400/export/final.pt",
+  "scen": "cruise55",
+  "seed": 205,
+  "fell": null,
+  "dur": 59.985,
+  "dist": 178.39981203706,
+  "v_mean": 3.02479939712883,
+  "trips": 1,
+  "rec_med": 3.8999999999999986,
+  "rec_unrecovered": 0,
+  "trip_speeds": [
+   3.81
+  ],
+  "h_dips6cm": 2,
+  "h_min": 0.32510584531579756,
+  "h_med": 0.42377406246176136,
+  "dr": {
+   "spec": {
+    "payload_kg": 10.0,
+    "corner_xy": 0.07,
+    "payload_dz": 0.14,
+    "mu_lo": 0.25,
+    "mu_hi": 1.25
+   },
+   "salt": 8914,
+   "corner": [
+    1,
+    -1
+   ],
+   "payload": [
+    10.0,
+    0.07,
+    -0.07,
+    0.14
+   ],
+   "mu0": {
+    "FL": 0.4193102524138028,
+    "FR": 0.48114238860914105,
+    "RL": 1.2067938458235823,
+    "RR": 0.7583188655706243
+   },
+   "shifts": 72,
+   "mu_shift_draws": 72
+  },
+  "tail": []
+ },
+ {
+  "model": "~/interiit/xterra_final_submission/logs/speed6/eval_wheel34/wheel34_m400/export/final.pt",
+  "scen": "cruise55",
+  "seed": 206,
+  "fell": null,
+  "dur": 59.985,
+  "dist": 164.44560913541935,
+  "v_mean": 2.790021602845851,
+  "trips": 2,
+  "rec_med": 9.174,
+  "rec_unrecovered": 0,
+  "trip_speeds": [
+   3.98,
+   3.44
+  ],
+  "h_dips6cm": 4,
+  "h_min": 0.3091601686387735,
+  "h_med": 0.42888342073910185,
+  "dr": {
+   "spec": {
+    "payload_kg": 10.0,
+    "corner_xy": 0.07,
+    "payload_dz": 0.14,
+    "mu_lo": 0.25,
+    "mu_hi": 1.25
+   },
+   "salt": 8914,
+   "corner": [
+    -1,
+    1
+   ],
+   "payload": [
+    10.0,
+    -0.07,
+    0.07,
+    0.14
+   ],
+   "mu0": {
+    "FL": 0.9136195430285129,
+    "FR": 0.6327539645650276,
+    "RL": 0.6507198193446674,
+    "RR": 0.6206327571301826
+   },
+   "shifts": 72,
+   "mu_shift_draws": 72
+  },
+  "tail": []
+ },
+ {
+  "model": "~/interiit/xterra_final_submission/logs/speed6/eval_wheel34/wheel34_m400/export/final.pt",
+  "scen": "cruise55",
+  "seed": 207,
+  "fell": null,
+  "dur": 59.985,
+  "dist": 119.03103589385543,
+  "v_mean": 2.0197347889086252,
+  "trips": 1,
+  "rec_med": 2.067,
+  "rec_unrecovered": 0,
+  "trip_speeds": [
+   2.44
+  ],
+  "h_dips6cm": 1,
+  "h_min": 0.3432781172124113,
+  "h_med": 0.41202864285675206,
+  "dr": {
+   "spec": {
+    "payload_kg": 10.0,
+    "corner_xy": 0.07,
+    "payload_dz": 0.14,
+    "mu_lo": 0.25,
+    "mu_hi": 1.25
+   },
+   "salt": 8914,
+   "corner": [
+    -1,
+    -1
+   ],
+   "payload": [
+    10.0,
+    -0.07,
+    -0.07,
+    0.14
+   ],
+   "mu0": {
+    "FL": 0.6020075237519803,
+    "FR": 0.5829469381799235,
+    "RL": 0.30509233378374867,
+    "RR": 0.41280298060884446
+   },
+   "shifts": 72,
+   "mu_shift_draws": 72
+  },
+  "tail": []
+ },
+ {
+  "model": "~/interiit/xterra_final_submission/logs/speed6/eval_wheel34/wheel34_m400/export/final.pt",
+  "scen": "cruise55",
+  "seed": 208,
+  "fell": null,
+  "dur": 59.985,
+  "dist": 180.49782137556986,
+  "v_mean": 3.0597270938856047,
+  "trips": 0,
+  "rec_med": NaN,
+  "rec_unrecovered": 0,
+  "trip_speeds": [],
+  "h_dips6cm": 5,
+  "h_min": 0.3026472639020103,
+  "h_med": 0.43035601335018614,
+  "dr": {
+   "spec": {
+    "payload_kg": 10.0,
+    "corner_xy": 0.07,
+    "payload_dz": 0.14,
+    "mu_lo": 0.25,
+    "mu_hi": 1.25
+   },
+   "salt": 8914,
+   "corner": [
+    1,
+    1
+   ],
+   "payload": [
+    10.0,
+    0.07,
+    0.07,
+    0.14
+   ],
+   "mu0": {
+    "FL": 0.37107073502283294,
+    "FR": 0.847101386020341,
+    "RL": 0.36725026879439504,
+    "RR": 0.6835943498526474
+   },
+   "shifts": 72,
+   "mu_shift_draws": 72
+  },
+  "tail": []
+ },
+ {
+  "model": "~/interiit/xterra_final_submission/logs/speed6/eval_wheel34/wheel34_m400/export/final.pt",
+  "scen": "cruise55",
+  "seed": 209,
+  "fell": null,
+  "dur": 59.985,
+  "dist": 149.69866617075516,
+  "v_mean": 2.5365290604507207,
+  "trips": 2,
+  "rec_med": 2.479999999999997,
+  "rec_unrecovered": 0,
+  "trip_speeds": [
+   3.36,
+   3.36
+  ],
+  "h_dips6cm": 2,
+  "h_min": 0.34538117497892895,
+  "h_med": 0.4209022609325,
+  "dr": {
+   "spec": {
+    "payload_kg": 10.0,
+    "corner_xy": 0.07,
+    "payload_dz": 0.14,
+    "mu_lo": 0.25,
+    "mu_hi": 1.25
+   },
+   "salt": 8914,
+   "corner": [
+    1,
+    -1
+   ],
+   "payload": [
+    10.0,
+    0.07,
+    -0.07,
+    0.14
+   ],
+   "mu0": {
+    "FL": 0.2742622496358519,
+    "FR": 1.1420009300780114,
+    "RL": 1.2484067070870328,
+    "RR": 0.8518569608982743
+   },
+   "shifts": 68,
+   "mu_shift_draws": 68
+  },
+  "tail": []
+ },
+ {
+  "model": "~/interiit/xterra_final_submission/logs/speed6/eval_wheel34/wheel34_m400/export/final.pt",
+  "scen": "cruise55",
+  "seed": 210,
+  "fell": null,
+  "dur": 59.985,
+  "dist": 167.73170268902265,
+  "v_mean": 2.844809203315296,
+  "trips": 2,
+  "rec_med": 0.7800000000000011,
+  "rec_unrecovered": 1,
+  "trip_speeds": [
+   3.38,
+   4.0
+  ],
+  "h_dips6cm": 5,
+  "h_min": 0.3288380766879559,
+  "h_med": 0.43130891861686366,
+  "dr": {
+   "spec": {
+    "payload_kg": 10.0,
+    "corner_xy": 0.07,
+    "payload_dz": 0.14,
+    "mu_lo": 0.25,
+    "mu_hi": 1.25
+   },
+   "salt": 8914,
+   "corner": [
+    -1,
+    1
+   ],
+   "payload": [
+    10.0,
+    -0.07,
+    0.07,
+    0.14
+   ],
+   "mu0": {
+    "FL": 0.48573607019953136,
+    "FR": 1.009203891953352,
+    "RL": 0.5777432143781354,
+    "RR": 0.8747967888630547
+   },
+   "shifts": 72,
+   "mu_shift_draws": 72
+  },
+  "tail": []
+ },
+ {
+  "model": "~/interiit/xterra_final_submission/logs/speed6/eval_wheel34/wheel34_m400/export/final.pt",
+  "scen": "cruise55",
+  "seed": 211,
+  "fell": null,
+  "dur": 59.985,
+  "dist": 138.3400588433546,
+  "v_mean": 2.34845065786543,
+  "trips": 1,
+  "rec_med": 6.780999999999999,
+  "rec_unrecovered": 0,
+  "trip_speeds": [
+   3.07
+  ],
+  "h_dips6cm": 1,
+  "h_min": 0.3476509284840967,
+  "h_med": 0.4228883295355037,
+  "dr": {
+   "spec": {
+    "payload_kg": 10.0,
+    "corner_xy": 0.07,
+    "payload_dz": 0.14,
+    "mu_lo": 0.25,
+    "mu_hi": 1.25
+   },
+   "salt": 8914,
+   "corner": [
+    -1,
+    -1
+   ],
+   "payload": [
+    10.0,
+    -0.07,
+    -0.07,
+    0.14
+   ],
+   "mu0": {
+    "FL": 1.1159238316980078,
+    "FR": 1.205153355198425,
+    "RL": 0.8649882465584479,
+    "RR": 1.1819687185407355
+   },
+   "shifts": 72,
+   "mu_shift_draws": 72
+  },
+  "tail": []
+ },
+ {
+  "model": "~/interiit/xterra_final_submission/logs/speed6/eval_wheel34/wheel34_m400/export/final.pt",
+  "scen": "cruise55",
+  "seed": 212,
+  "fell": null,
+  "dur": 59.985,
+  "dist": 155.83812239635023,
+  "v_mean": 2.6424558444789024,
+  "trips": 1,
+  "rec_med": 5.466000000000001,
+  "rec_unrecovered": 0,
+  "trip_speeds": [
+   3.46
+  ],
+  "h_dips6cm": 2,
+  "h_min": 0.3370489248566415,
+  "h_med": 0.41379626688041515,
+  "dr": {
+   "spec": {
+    "payload_kg": 10.0,
+    "corner_xy": 0.07,
+    "payload_dz": 0.14,
+    "mu_lo": 0.25,
+    "mu_hi": 1.25
+   },
+   "salt": 8914,
+   "corner": [
+    1,
+    1
+   ],
+   "payload": [
+    10.0,
+    0.07,
+    0.07,
+    0.14
+   ],
+   "mu0": {
+    "FL": 0.3959398254494986,
+    "FR": 1.1343592693529727,
+    "RL": 0.6604167175832926,
+    "RR": 0.9169735723349042
+   },
+   "shifts": 72,
+   "mu_shift_draws": 72
+  },
+  "tail": []
+ },
+ {
+  "model": "~/interiit/xterra_final_submission/logs/speed6/eval_wheel34/wheel34_m400/export/final.pt",
+  "scen": "cruise55",
+  "seed": 213,
+  "fell": null,
+  "dur": 59.985,
+  "dist": 164.1517001895542,
+  "v_mean": 2.782768949699683,
+  "trips": 0,
+  "rec_med": NaN,
+  "rec_unrecovered": 0,
+  "trip_speeds": [],
+  "h_dips6cm": 3,
+  "h_min": 0.33296673676904065,
+  "h_med": 0.4226883979497071,
+  "dr": {
+   "spec": {
+    "payload_kg": 10.0,
+    "corner_xy": 0.07,
+    "payload_dz": 0.14,
+    "mu_lo": 0.25,
+    "mu_hi": 1.25
+   },
+   "salt": 8914,
+   "corner": [
+    1,
+    -1
+   ],
+   "payload": [
+    10.0,
+    0.07,
+    -0.07,
+    0.14
+   ],
+   "mu0": {
+    "FL": 1.080130503964643,
+    "FR": 1.053455914912791,
+    "RL": 0.8359514490843285,
+    "RR": 1.1153002883489154
+   },
+   "shifts": 72,
+   "mu_shift_draws": 72
+  },
+  "tail": []
+ },
+ {
+  "model": "~/interiit/xterra_final_submission/logs/speed6/eval_wheel34/wheel34_m400/export/final.pt",
+  "scen": "cruise55",
+  "seed": 214,
+  "fell": null,
+  "dur": 59.985,
+  "dist": 99.92590997833433,
+  "v_mean": 1.6961141589992752,
+  "trips": 0,
+  "rec_med": NaN,
+  "rec_unrecovered": 0,
+  "trip_speeds": [],
+  "h_dips6cm": 0,
+  "h_min": 0.3507131454446527,
+  "h_med": 0.407341629566843,
+  "dr": {
+   "spec": {
+    "payload_kg": 10.0,
+    "corner_xy": 0.07,
+    "payload_dz": 0.14,
+    "mu_lo": 0.25,
+    "mu_hi": 1.25
+   },
+   "salt": 8914,
+   "corner": [
+    -1,
+    1
+   ],
+   "payload": [
+    10.0,
+    -0.07,
+    0.07,
+    0.14
+   ],
+   "mu0": {
+    "FL": 0.6282078709118808,
+    "FR": 1.0779791045217921,
+    "RL": 0.3603351900969777,
+    "RR": 1.152085624675944
+   },
+   "shifts": 76,
+   "mu_shift_draws": 76
+  },
+  "tail": []
+ },
+ {
+  "model": "~/interiit/xterra_final_submission/logs/speed6/eval_wheel34/wheel34_m400/export/final.pt",
+  "scen": "cruise55",
+  "seed": 215,
+  "fell": null,
+  "dur": 59.985,
+  "dist": 161.71938834887368,
+  "v_mean": 2.742469515267918,
+  "trips": 3,
+  "rec_med": 2.84,
+  "rec_unrecovered": 0,
+  "trip_speeds": [
+   3.8,
+   2.98,
+   3.78
+  ],
+  "h_dips6cm": 2,
+  "h_min": 0.341296494714189,
+  "h_med": 0.43423872336628566,
+  "dr": {
+   "spec": {
+    "payload_kg": 10.0,
+    "corner_xy": 0.07,
+    "payload_dz": 0.14,
+    "mu_lo": 0.25,
+    "mu_hi": 1.25
+   },
+   "salt": 8914,
+   "corner": [
+    -1,
+    -1
+   ],
+   "payload": [
+    10.0,
+    -0.07,
+    -0.07,
+    0.14
+   ],
+   "mu0": {
+    "FL": 0.4541230106744487,
+    "FR": 0.4802576282210038,
+    "RL": 0.8554635060171726,
+    "RR": 0.5073322241885556
+   },
+   "shifts": 72,
+   "mu_shift_draws": 72
+  },
+  "tail": []
+ },
+ {
+  "model": "~/interiit/xterra_final_submission/logs/speed6/eval_wheel34/wheel34_m400/export/final.pt",
+  "scen": "cruise55",
+  "seed": 216,
+  "fell": null,
+  "dur": 59.985,
+  "dist": 181.4120599097089,
+  "v_mean": 3.0754947412151488,
+  "trips": 2,
+  "rec_med": 2.7880000000000003,
+  "rec_unrecovered": 0,
+  "trip_speeds": [
+   4.14,
+   3.87
+  ],
+  "h_dips6cm": 4,
+  "h_min": 0.2550796338004231,
+  "h_med": 0.4288767091899088,
+  "dr": {
+   "spec": {
+    "payload_kg": 10.0,
+    "corner_xy": 0.07,
+    "payload_dz": 0.14,
+    "mu_lo": 0.25,
+    "mu_hi": 1.25
+   },
+   "salt": 8914,
+   "corner": [
+    1,
+    1
+   ],
+   "payload": [
+    10.0,
+    0.07,
+    0.07,
+    0.14
+   ],
+   "mu0": {
+    "FL": 0.4777188951024901,
+    "FR": 0.70371911188438,
+    "RL": 0.822473886061375,
+    "RR": 1.2287969758980943
+   },
+   "shifts": 72,
+   "mu_shift_draws": 72
+  },
+  "tail": []
+ },
+ {
+  "model": "~/interiit/xterra_final_submission/logs/speed6/eval_wheel34/wheel34_m400/export/final.pt",
+  "scen": "cruise55",
+  "seed": 217,
+  "fell": null,
+  "dur": 59.985,
+  "dist": 172.21248091714853,
+  "v_mean": 2.9190382614821884,
+  "trips": 3,
+  "rec_med": 1.8449999999999989,
+  "rec_unrecovered": 0,
+  "trip_speeds": [
+   3.41,
+   3.1,
+   3.91
+  ],
+  "h_dips6cm": 7,
+  "h_min": 0.2877844910188328,
+  "h_med": 0.42443428178191184,
+  "dr": {
+   "spec": {
+    "payload_kg": 10.0,
+    "corner_xy": 0.07,
+    "payload_dz": 0.14,
+    "mu_lo": 0.25,
+    "mu_hi": 1.25
+   },
+   "salt": 8914,
+   "corner": [
+    1,
+    -1
+   ],
+   "payload": [
+    10.0,
+    0.07,
+    -0.07,
+    0.14
+   ],
+   "mu0": {
+    "FL": 0.5450503231853,
+    "FR": 1.0045091362321596,
+    "RL": 0.5069976581288057,
+    "RR": 0.8642364816252253
+   },
+   "shifts": 72,
+   "mu_shift_draws": 72
+  },
+  "tail": []
+ },
+ {
+  "model": "~/interiit/xterra_final_submission/logs/speed6/eval_wheel34/wheel34_m400/export/final.pt",
+  "scen": "cruise55",
+  "seed": 218,
+  "fell": null,
+  "dur": 59.985,
+  "dist": 179.47842443198667,
+  "v_mean": 3.0458257665774227,
+  "trips": 2,
+  "rec_med": 2.299999999999997,
+  "rec_unrecovered": 0,
+  "trip_speeds": [
+   3.49,
+   4.06
+  ],
+  "h_dips6cm": 4,
+  "h_min": 0.34982418731871506,
+  "h_med": 0.43313212760859304,
+  "dr": {
+   "spec": {
+    "payload_kg": 10.0,
+    "corner_xy": 0.07,
+    "payload_dz": 0.14,
+    "mu_lo": 0.25,
+    "mu_hi": 1.25
+   },
+   "salt": 8914,
+   "corner": [
+    -1,
+    1
+   ],
+   "payload": [
+    10.0,
+    -0.07,
+    0.07,
+    0.14
+   ],
+   "mu0": {
+    "FL": 0.7752440117732085,
+    "FR": 0.7914801746442123,
+    "RL": 0.7992931102585128,
+    "RR": 0.839201664874231
+   },
+   "shifts": 76,
+   "mu_shift_draws": 76
+  },
+  "tail": []
+ },
+ {
+  "model": "~/interiit/xterra_final_submission/logs/speed6/eval_wheel34/wheel34_m400/export/final.pt",
+  "scen": "cruise55",
+  "seed": 219,
+  "fell": null,
+  "dur": 59.985,
+  "dist": 162.49147281404194,
+  "v_mean": 2.7553114223437425,
+  "trips": 1,
+  "rec_med": 1.580999999999996,
+  "rec_unrecovered": 0,
+  "trip_speeds": [
+   3.56
+  ],
+  "h_dips6cm": 2,
+  "h_min": 0.3506315855913369,
+  "h_med": 0.4200856346722273,
+  "dr": {
+   "spec": {
+    "payload_kg": 10.0,
+    "corner_xy": 0.07,
+    "payload_dz": 0.14,
+    "mu_lo": 0.25,
+    "mu_hi": 1.25
+   },
+   "salt": 8914,
+   "corner": [
+    -1,
+    -1
+   ],
+   "payload": [
+    10.0,
+    -0.07,
+    -0.07,
+    0.14
+   ],
+   "mu0": {
+    "FL": 0.6513303622392279,
+    "FR": 0.8808113193858484,
+    "RL": 0.26987870254555724,
+    "RR": 0.9904054189116825
+   },
+   "shifts": 68,
+   "mu_shift_draws": 68
+  },
+  "tail": []
+ },
+ {
+  "model": "~/interiit/xterra_final_submission/logs/speed6/eval_wheel34/wheel34_m400/export/final.pt",
+  "scen": "cruise55",
+  "seed": 220,
+  "fell": null,
+  "dur": 59.985,
+  "dist": 177.46830317587245,
+  "v_mean": 3.009266850502135,
+  "trips": 2,
+  "rec_med": 3.5,
+  "rec_unrecovered": 0,
+  "trip_speeds": [
+   3.66,
+   3.49
+  ],
+  "h_dips6cm": 11,
+  "h_min": 0.28953868604177685,
+  "h_med": 0.42653796070621786,
+  "dr": {
+   "spec": {
+    "payload_kg": 10.0,
+    "corner_xy": 0.07,
+    "payload_dz": 0.14,
+    "mu_lo": 0.25,
+    "mu_hi": 1.25
+   },
+   "salt": 8914,
+   "corner": [
+    1,
+    1
+   ],
+   "payload": [
+    10.0,
+    0.07,
+    0.07,
+    0.14
+   ],
+   "mu0": {
+    "FL": 0.5906041520232794,
+    "FR": 0.6687918488808247,
+    "RL": 0.5377758505596473,
+    "RR": 0.46749116918957145
+   },
+   "shifts": 76,
+   "mu_shift_draws": 76
+  },
+  "tail": []
+ },
+ {
+  "model": "~/interiit/xterra_final_submission/logs/speed6/eval_wheel34/wheel34_m400/export/final.pt",
+  "scen": "cruise55",
+  "seed": 221,
+  "fell": null,
+  "dur": 59.985,
+  "dist": 154.285374332188,
+  "v_mean": 2.615085253643621,
+  "trips": 3,
+  "rec_med": 0.9199999999999999,
+  "rec_unrecovered": 0,
+  "trip_speeds": [
+   2.89,
+   2.92,
+   3.31
+  ],
+  "h_dips6cm": 0,
+  "h_min": 0.3585158816138274,
+  "h_med": 0.4149076296374841,
+  "dr": {
+   "spec": {
+    "payload_kg": 10.0,
+    "corner_xy": 0.07,
+    "payload_dz": 0.14,
+    "mu_lo": 0.25,
+    "mu_hi": 1.25
+   },
+   "salt": 8914,
+   "corner": [
+    1,
+    -1
+   ],
+   "payload": [
+    10.0,
+    0.07,
+    -0.07,
+    0.14
+   ],
+   "mu0": {
+    "FL": 0.36000986692946124,
+    "FR": 0.3146487948786131,
+    "RL": 0.7697001086796895,
+    "RR": 0.6182972642466583
+   },
+   "shifts": 76,
+   "mu_shift_draws": 76
+  },
+  "tail": []
+ },
+ {
+  "model": "~/interiit/xterra_final_submission/logs/speed6/eval_wheel34/wheel34_m400/export/final.pt",
+  "scen": "cruise55",
+  "seed": 222,
+  "fell": null,
+  "dur": 59.985,
+  "dist": 120.54342643397688,
+  "v_mean": 2.0436432306170795,
+  "trips": 1,
+  "rec_med": 1.7800000000000011,
+  "rec_unrecovered": 0,
+  "trip_speeds": [
+   2.14
+  ],
+  "h_dips6cm": 0,
+  "h_min": 0.3567309002512226,
+  "h_med": 0.4163322275642764,
+  "dr": {
+   "spec": {
+    "payload_kg": 10.0,
+    "corner_xy": 0.07,
+    "payload_dz": 0.14,
+    "mu_lo": 0.25,
+    "mu_hi": 1.25
+   },
+   "salt": 8914,
+   "corner": [
+    -1,
+    1
+   ],
+   "payload": [
+    10.0,
+    -0.07,
+    0.07,
+    0.14
+   ],
+   "mu0": {
+    "FL": 0.6869197606162368,
+    "FR": 0.8251406472964249,
+    "RL": 0.9427992655484494,
+    "RR": 0.8788932736552709
+   },
+   "shifts": 76,
+   "mu_shift_draws": 76
+  },
+  "tail": []
+ },
+ {
+  "model": "~/interiit/xterra_final_submission/logs/speed6/eval_wheel34/wheel34_m400/export/final.pt",
+  "scen": "cruise55",
+  "seed": 223,
+  "fell": null,
+  "dur": 59.985,
+  "dist": 173.5622666186851,
+  "v_mean": 2.943177977114897,
+  "trips": 4,
+  "rec_med": 5.519999999999996,
+  "rec_unrecovered": 0,
+  "trip_speeds": [
+   3.91,
+   3.67,
+   3.38,
+   3.51
+  ],
+  "h_dips6cm": 4,
+  "h_min": 0.34083860797849974,
+  "h_med": 0.43304836274156133,
+  "dr": {
+   "spec": {
+    "payload_kg": 10.0,
+    "corner_xy": 0.07,
+    "payload_dz": 0.14,
+    "mu_lo": 0.25,
+    "mu_hi": 1.25
+   },
+   "salt": 8914,
+   "corner": [
+    -1,
+    -1
+   ],
+   "payload": [
+    10.0,
+    -0.07,
+    -0.07,
+    0.14
+   ],
+   "mu0": {
+    "FL": 0.9101206979170762,
+    "FR": 0.5807484948117358,
+    "RL": 0.9911418170435008,
+    "RR": 0.8578554507772266
+   },
+   "shifts": 72,
+   "mu_shift_draws": 72
+  },
+  "tail": []
+ },
+ {
+  "model": "~/interiit/xterra_final_submission/logs/speed6/eval_wheel34/wheel34_m400/export/final.pt",
+  "scen": "stopgo",
+  "seed": 200,
+  "fell": null,
+  "dur": 59.985,
+  "dist": 132.28399370202982,
+  "v_mean": 2.2408464418150076,
+  "trips": 0,
+  "rec_med": NaN,
+  "rec_unrecovered": 0,
+  "trip_speeds": [],
+  "h_dips6cm": 0,
+  "h_min": 0.37521039987269666,
+  "h_med": 0.43113249651415597,
+  "dr": {
+   "spec": {
+    "payload_kg": 10.0,
+    "corner_xy": 0.07,
+    "payload_dz": 0.14,
+    "mu_lo": 0.25,
+    "mu_hi": 1.25
+   },
+   "salt": 8914,
+   "corner": [
+    1,
+    1
+   ],
+   "payload": [
+    10.0,
+    0.07,
+    0.07,
+    0.14
+   ],
+   "mu0": {
+    "FL": 0.4069646504242972,
+    "FR": 1.1066147454286628,
+    "RL": 0.7705818140569574,
+    "RR": 1.1603989124668748
+   },
+   "shifts": 72,
+   "mu_shift_draws": 72
+  },
+  "tail": []
+ },
+ {
+  "model": "~/interiit/xterra_final_submission/logs/speed6/eval_wheel34/wheel34_m400/export/final.pt",
+  "scen": "stopgo",
+  "seed": 201,
+  "fell": null,
+  "dur": 59.985,
+  "dist": 138.34309502953417,
+  "v_mean": 2.345107537185217,
+  "trips": 0,
+  "rec_med": NaN,
+  "rec_unrecovered": 0,
+  "trip_speeds": [],
+  "h_dips6cm": 1,
+  "h_min": 0.37095692868435415,
+  "h_med": 0.4387594370159136,
+  "dr": {
+   "spec": {
+    "payload_kg": 10.0,
+    "corner_xy": 0.07,
+    "payload_dz": 0.14,
+    "mu_lo": 0.25,
+    "mu_hi": 1.25
+   },
+   "salt": 8914,
+   "corner": [
+    1,
+    -1
+   ],
+   "payload": [
+    10.0,
+    0.07,
+    -0.07,
+    0.14
+   ],
+   "mu0": {
+    "FL": 0.3677806848570103,
+    "FR": 1.0001894387001293,
+    "RL": 0.7707389049124106,
+    "RR": 0.5818203236652508
+   },
+   "shifts": 68,
+   "mu_shift_draws": 68
+  },
+  "tail": []
+ },
+ {
+  "model": "~/interiit/xterra_final_submission/logs/speed6/eval_wheel34/wheel34_m400/export/final.pt",
+  "scen": "stopgo",
+  "seed": 202,
+  "fell": null,
+  "dur": 59.985,
+  "dist": 104.5192206312405,
+  "v_mean": 1.7735490488692562,
+  "trips": 0,
+  "rec_med": NaN,
+  "rec_unrecovered": 0,
+  "trip_speeds": [],
+  "h_dips6cm": 1,
+  "h_min": 0.3636017611668755,
+  "h_med": 0.42391812208927565,
+  "dr": {
+   "spec": {
+    "payload_kg": 10.0,
+    "corner_xy": 0.07,
+    "payload_dz": 0.14,
+    "mu_lo": 0.25,
+    "mu_hi": 1.25
+   },
+   "salt": 8914,
+   "corner": [
+    -1,
+    1
+   ],
+   "payload": [
+    10.0,
+    -0.07,
+    0.07,
+    0.14
+   ],
+   "mu0": {
+    "FL": 0.9752340330480643,
+    "FR": 0.7541261150182533,
+    "RL": 0.4547895589676709,
+    "RR": 1.1936727855506444
+   },
+   "shifts": 72,
+   "mu_shift_draws": 72
+  },
+  "tail": []
+ },
+ {
+  "model": "~/interiit/xterra_final_submission/logs/speed6/eval_wheel34/wheel34_m400/export/final.pt",
+  "scen": "stopgo",
+  "seed": 203,
+  "fell": null,
+  "dur": 59.985,
+  "dist": 127.88245387637909,
+  "v_mean": 2.1682613107013395,
+  "trips": 2,
+  "rec_med": 0.7379999999999995,
+  "rec_unrecovered": 1,
+  "trip_speeds": [
+   3.38,
+   4.19
+  ],
+  "h_dips6cm": 3,
+  "h_min": 0.3459167575351252,
+  "h_med": 0.4455295661967799,
+  "dr": {
+   "spec": {
+    "payload_kg": 10.0,
+    "corner_xy": 0.07,
+    "payload_dz": 0.14,
+    "mu_lo": 0.25,
+    "mu_hi": 1.25
+   },
+   "salt": 8914,
+   "corner": [
+    -1,
+    -1
+   ],
+   "payload": [
+    10.0,
+    -0.07,
+    -0.07,
+    0.14
+   ],
+   "mu0": {
+    "FL": 0.6025547460175859,
+    "FR": 0.4619146278310339,
+    "RL": 0.7965483896338589,
+    "RR": 0.28780444229672186
+   },
+   "shifts": 72,
+   "mu_shift_draws": 72
+  },
+  "tail": []
+ },
+ {
+  "model": "~/interiit/xterra_final_submission/logs/speed6/eval_wheel34/wheel34_m400/export/final.pt",
+  "scen": "stopgo",
+  "seed": 204,
+  "fell": null,
+  "dur": 59.985,
+  "dist": 124.61271960705861,
+  "v_mean": 2.1109298862668027,
+  "trips": 0,
+  "rec_med": NaN,
+  "rec_unrecovered": 0,
+  "trip_speeds": [],
+  "h_dips6cm": 3,
+  "h_min": 0.3648359174329545,
+  "h_med": 0.43109920468095914,
+  "dr": {
+   "spec": {
+    "payload_kg": 10.0,
+    "corner_xy": 0.07,
+    "payload_dz": 0.14,
+    "mu_lo": 0.25,
+    "mu_hi": 1.25
+   },
+   "salt": 8914,
+   "corner": [
+    1,
+    1
+   ],
+   "payload": [
+    10.0,
+    0.07,
+    0.07,
+    0.14
+   ],
+   "mu0": {
+    "FL": 0.7245218788912944,
+    "FR": 0.2559260822267714,
+    "RL": 0.2800105743259679,
+    "RR": 1.0709300240581716
+   },
+   "shifts": 72,
+   "mu_shift_draws": 72
+  },
+  "tail": []
+ },
+ {
+  "model": "~/interiit/xterra_final_submission/logs/speed6/eval_wheel34/wheel34_m400/export/final.pt",
+  "scen": "stopgo",
+  "seed": 205,
+  "fell": null,
+  "dur": 59.985,
+  "dist": 132.6942253950229,
+  "v_mean": 2.2471584540782423,
+  "trips": 1,
+  "rec_med": NaN,
+  "rec_unrecovered": 1,
+  "trip_speeds": [
+   4.05
+  ],
+  "h_dips6cm": 1,
+  "h_min": 0.3619111954210609,
+  "h_med": 0.43340949337168955,
+  "dr": {
+   "spec": {
+    "payload_kg": 10.0,
+    "corner_xy": 0.07,
+    "payload_dz": 0.14,
+    "mu_lo": 0.25,
+    "mu_hi": 1.25
+   },
+   "salt": 8914,
+   "corner": [
+    1,
+    -1
+   ],
+   "payload": [
+    10.0,
+    0.07,
+    -0.07,
+    0.14
+   ],
+   "mu0": {
+    "FL": 0.4193102524138028,
+    "FR": 0.48114238860914105,
+    "RL": 1.2067938458235823,
+    "RR": 0.7583188655706243
+   },
+   "shifts": 72,
+   "mu_shift_draws": 72
+  },
+  "tail": []
+ },
+ {
+  "model": "~/interiit/xterra_final_submission/logs/speed6/eval_wheel34/wheel34_m400/export/final.pt",
+  "scen": "stopgo",
+  "seed": 206,
+  "fell": null,
+  "dur": 59.985,
+  "dist": 130.1268748700778,
+  "v_mean": 2.205120749436486,
+  "trips": 0,
+  "rec_med": NaN,
+  "rec_unrecovered": 0,
+  "trip_speeds": [],
+  "h_dips6cm": 3,
+  "h_min": 0.3431286356582029,
+  "h_med": 0.443026394681873,
+  "dr": {
+   "spec": {
+    "payload_kg": 10.0,
+    "corner_xy": 0.07,
+    "payload_dz": 0.14,
+    "mu_lo": 0.25,
+    "mu_hi": 1.25
+   },
+   "salt": 8914,
+   "corner": [
+    -1,
+    1
+   ],
+   "payload": [
+    10.0,
+    -0.07,
+    0.07,
+    0.14
+   ],
+   "mu0": {
+    "FL": 0.9136195430285129,
+    "FR": 0.6327539645650276,
+    "RL": 0.6507198193446674,
+    "RR": 0.6206327571301826
+   },
+   "shifts": 72,
+   "mu_shift_draws": 72
+  },
+  "tail": []
+ },
+ {
+  "model": "~/interiit/xterra_final_submission/logs/speed6/eval_wheel34/wheel34_m400/export/final.pt",
+  "scen": "stopgo",
+  "seed": 207,
+  "fell": null,
+  "dur": 59.985,
+  "dist": 100.89353571126814,
+  "v_mean": 1.7122801564666288,
+  "trips": 0,
+  "rec_med": NaN,
+  "rec_unrecovered": 0,
+  "trip_speeds": [],
+  "h_dips6cm": 1,
+  "h_min": 0.36312834298460844,
+  "h_med": 0.4234176686889086,
+  "dr": {
+   "spec": {
+    "payload_kg": 10.0,
+    "corner_xy": 0.07,
+    "payload_dz": 0.14,
+    "mu_lo": 0.25,
+    "mu_hi": 1.25
+   },
+   "salt": 8914,
+   "corner": [
+    -1,
+    -1
+   ],
+   "payload": [
+    10.0,
+    -0.07,
+    -0.07,
+    0.14
+   ],
+   "mu0": {
+    "FL": 0.6020075237519803,
+    "FR": 0.5829469381799235,
+    "RL": 0.30509233378374867,
+    "RR": 0.41280298060884446
+   },
+   "shifts": 76,
+   "mu_shift_draws": 76
+  },
+  "tail": []
+ },
+ {
+  "model": "~/interiit/xterra_final_submission/logs/speed6/eval_wheel34/wheel34_m400/export/final.pt",
+  "scen": "stopgo",
+  "seed": 208,
+  "fell": null,
+  "dur": 59.985,
+  "dist": 137.81436897746823,
+  "v_mean": 2.3347606206432907,
+  "trips": 0,
+  "rec_med": NaN,
+  "rec_unrecovered": 0,
+  "trip_speeds": [],
+  "h_dips6cm": 5,
+  "h_min": 0.36233080017204033,
+  "h_med": 0.4382292175042247,
+  "dr": {
+   "spec": {
+    "payload_kg": 10.0,
+    "corner_xy": 0.07,
+    "payload_dz": 0.14,
+    "mu_lo": 0.25,
+    "mu_hi": 1.25
+   },
+   "salt": 8914,
+   "corner": [
+    1,
+    1
+   ],
+   "payload": [
+    10.0,
+    0.07,
+    0.07,
+    0.14
+   ],
+   "mu0": {
+    "FL": 0.37107073502283294,
+    "FR": 0.847101386020341,
+    "RL": 0.36725026879439504,
+    "RR": 0.6835943498526474
+   },
+   "shifts": 72,
+   "mu_shift_draws": 72
+  },
+  "tail": []
+ },
+ {
+  "model": "~/interiit/xterra_final_submission/logs/speed6/eval_wheel34/wheel34_m400/export/final.pt",
+  "scen": "stopgo",
+  "seed": 209,
+  "fell": null,
+  "dur": 59.985,
+  "dist": 118.45431834935971,
+  "v_mean": 2.0078982995003587,
+  "trips": 1,
+  "rec_med": 12.407000000000004,
+  "rec_unrecovered": 0,
+  "trip_speeds": [
+   3.1
+  ],
+  "h_dips6cm": 4,
+  "h_min": 0.3551853325659911,
+  "h_med": 0.43010019898206364,
+  "dr": {
+   "spec": {
+    "payload_kg": 10.0,
+    "corner_xy": 0.07,
+    "payload_dz": 0.14,
+    "mu_lo": 0.25,
+    "mu_hi": 1.25
+   },
+   "salt": 8914,
+   "corner": [
+    1,
+    -1
+   ],
+   "payload": [
+    10.0,
+    0.07,
+    -0.07,
+    0.14
+   ],
+   "mu0": {
+    "FL": 0.2742622496358519,
+    "FR": 1.1420009300780114,
+    "RL": 1.2484067070870328,
+    "RR": 0.8518569608982743
+   },
+   "shifts": 72,
+   "mu_shift_draws": 72
+  },
+  "tail": []
+ },
+ {
+  "model": "~/interiit/xterra_final_submission/logs/speed6/eval_wheel34/wheel34_m400/export/final.pt",
+  "scen": "stopgo",
+  "seed": 210,
+  "fell": null,
+  "dur": 59.985,
+  "dist": 129.35160982464345,
+  "v_mean": 2.192159686433676,
+  "trips": 0,
+  "rec_med": NaN,
+  "rec_unrecovered": 0,
+  "trip_speeds": [],
+  "h_dips6cm": 5,
+  "h_min": 0.3585081178963258,
+  "h_med": 0.4412327415723078,
+  "dr": {
+   "spec": {
+    "payload_kg": 10.0,
+    "corner_xy": 0.07,
+    "payload_dz": 0.14,
+    "mu_lo": 0.25,
+    "mu_hi": 1.25
+   },
+   "salt": 8914,
+   "corner": [
+    -1,
+    1
+   ],
+   "payload": [
+    10.0,
+    -0.07,
+    0.07,
+    0.14
+   ],
+   "mu0": {
+    "FL": 0.48573607019953136,
+    "FR": 1.009203891953352,
+    "RL": 0.5777432143781354,
+    "RR": 0.8747967888630547
+   },
+   "shifts": 76,
+   "mu_shift_draws": 76
+  },
+  "tail": []
+ },
+ {
+  "model": "~/interiit/xterra_final_submission/logs/speed6/eval_wheel34/wheel34_m400/export/final.pt",
+  "scen": "stopgo",
+  "seed": 211,
+  "fell": null,
+  "dur": 59.985,
+  "dist": 116.49911340454474,
+  "v_mean": 1.9752274638422433,
+  "trips": 0,
+  "rec_med": NaN,
+  "rec_unrecovered": 0,
+  "trip_speeds": [],
+  "h_dips6cm": 1,
+  "h_min": 0.3680877220442537,
+  "h_med": 0.4285439239935737,
+  "dr": {
+   "spec": {
+    "payload_kg": 10.0,
+    "corner_xy": 0.07,
+    "payload_dz": 0.14,
+    "mu_lo": 0.25,
+    "mu_hi": 1.25
+   },
+   "salt": 8914,
+   "corner": [
+    -1,
+    -1
+   ],
+   "payload": [
+    10.0,
+    -0.07,
+    -0.07,
+    0.14
+   ],
+   "mu0": {
+    "FL": 1.1159238316980078,
+    "FR": 1.205153355198425,
+    "RL": 0.8649882465584479,
+    "RR": 1.1819687185407355
+   },
+   "shifts": 72,
+   "mu_shift_draws": 72
+  },
+  "tail": []
+ },
+ {
+  "model": "~/interiit/xterra_final_submission/logs/speed6/eval_wheel34/wheel34_m400/export/final.pt",
+  "scen": "stopgo",
+  "seed": 212,
+  "fell": null,
+  "dur": 59.985,
+  "dist": 121.32766060045934,
+  "v_mean": 2.056305343283875,
+  "trips": 0,
+  "rec_med": NaN,
+  "rec_unrecovered": 0,
+  "trip_speeds": [],
+  "h_dips6cm": 3,
+  "h_min": 0.253291437577921,
+  "h_med": 0.42329422855831456,
+  "dr": {
+   "spec": {
+    "payload_kg": 10.0,
+    "corner_xy": 0.07,
+    "payload_dz": 0.14,
+    "mu_lo": 0.25,
+    "mu_hi": 1.25
+   },
+   "salt": 8914,
+   "corner": [
+    1,
+    1
+   ],
+   "payload": [
+    10.0,
+    0.07,
+    0.07,
+    0.14
+   ],
+   "mu0": {
+    "FL": 0.3959398254494986,
+    "FR": 1.1343592693529727,
+    "RL": 0.6604167175832926,
+    "RR": 0.9169735723349042
+   },
+   "shifts": 72,
+   "mu_shift_draws": 72
+  },
+  "tail": []
+ },
+ {
+  "model": "~/interiit/xterra_final_submission/logs/speed6/eval_wheel34/wheel34_m400/export/final.pt",
+  "scen": "stopgo",
+  "seed": 213,
+  "fell": null,
+  "dur": 59.985,
+  "dist": 129.22423686145257,
+  "v_mean": 2.189760861519706,
+  "trips": 0,
+  "rec_med": NaN,
+  "rec_unrecovered": 0,
+  "trip_speeds": [],
+  "h_dips6cm": 5,
+  "h_min": 0.32442450709460874,
+  "h_med": 0.4352115753551924,
+  "dr": {
+   "spec": {
+    "payload_kg": 10.0,
+    "corner_xy": 0.07,
+    "payload_dz": 0.14,
+    "mu_lo": 0.25,
+    "mu_hi": 1.25
+   },
+   "salt": 8914,
+   "corner": [
+    1,
+    -1
+   ],
+   "payload": [
+    10.0,
+    0.07,
+    -0.07,
+    0.14
+   ],
+   "mu0": {
+    "FL": 1.080130503964643,
+    "FR": 1.053455914912791,
+    "RL": 0.8359514490843285,
+    "RR": 1.1153002883489154
+   },
+   "shifts": 68,
+   "mu_shift_draws": 68
+  },
+  "tail": []
+ },
+ {
+  "model": "~/interiit/xterra_final_submission/logs/speed6/eval_wheel34/wheel34_m400/export/final.pt",
+  "scen": "stopgo",
+  "seed": 214,
+  "fell": null,
+  "dur": 59.985,
+  "dist": 87.33625595160089,
+  "v_mean": 1.481508398594102,
+  "trips": 0,
+  "rec_med": NaN,
+  "rec_unrecovered": 0,
+  "trip_speeds": [],
+  "h_dips6cm": 1,
+  "h_min": 0.3507131454446527,
+  "h_med": 0.41083259271730377,
+  "dr": {
+   "spec": {
+    "payload_kg": 10.0,
+    "corner_xy": 0.07,
+    "payload_dz": 0.14,
+    "mu_lo": 0.25,
+    "mu_hi": 1.25
+   },
+   "salt": 8914,
+   "corner": [
+    -1,
+    1
+   ],
+   "payload": [
+    10.0,
+    -0.07,
+    0.07,
+    0.14
+   ],
+   "mu0": {
+    "FL": 0.6282078709118808,
+    "FR": 1.0779791045217921,
+    "RL": 0.3603351900969777,
+    "RR": 1.152085624675944
+   },
+   "shifts": 72,
+   "mu_shift_draws": 72
+  },
+  "tail": []
+ },
+ {
+  "model": "~/interiit/xterra_final_submission/logs/speed6/eval_wheel34/wheel34_m400/export/final.pt",
+  "scen": "stopgo",
+  "seed": 215,
+  "fell": null,
+  "dur": 59.985,
+  "dist": 125.58264091547088,
+  "v_mean": 2.1278438082830795,
+  "trips": 1,
+  "rec_med": NaN,
+  "rec_unrecovered": 1,
+  "trip_speeds": [
+   2.85
+  ],
+  "h_dips6cm": 4,
+  "h_min": 0.36936470690611617,
+  "h_med": 0.44408620632405266,
+  "dr": {
+   "spec": {
+    "payload_kg": 10.0,
+    "corner_xy": 0.07,
+    "payload_dz": 0.14,
+    "mu_lo": 0.25,
+    "mu_hi": 1.25
+   },
+   "salt": 8914,
+   "corner": [
+    -1,
+    -1
+   ],
+   "payload": [
+    10.0,
+    -0.07,
+    -0.07,
+    0.14
+   ],
+   "mu0": {
+    "FL": 0.4541230106744487,
+    "FR": 0.4802576282210038,
+    "RL": 0.8554635060171726,
+    "RR": 0.5073322241885556
+   },
+   "shifts": 68,
+   "mu_shift_draws": 68
+  },
+  "tail": []
+ },
+ {
+  "model": "~/interiit/xterra_final_submission/logs/speed6/eval_wheel34/wheel34_m400/export/final.pt",
+  "scen": "stopgo",
+  "seed": 216,
+  "fell": null,
+  "dur": 59.985,
+  "dist": 134.79510753444816,
+  "v_mean": 2.2847029054847643,
+  "trips": 1,
+  "rec_med": 14.100999999999999,
+  "rec_unrecovered": 0,
+  "trip_speeds": [
+   3.83
+  ],
+  "h_dips6cm": 5,
+  "h_min": 0.31520246197523716,
+  "h_med": 0.4403829703004511,
+  "dr": {
+   "spec": {
+    "payload_kg": 10.0,
+    "corner_xy": 0.07,
+    "payload_dz": 0.14,
+    "mu_lo": 0.25,
+    "mu_hi": 1.25
+   },
+   "salt": 8914,
+   "corner": [
+    1,
+    1
+   ],
+   "payload": [
+    10.0,
+    0.07,
+    0.07,
+    0.14
+   ],
+   "mu0": {
+    "FL": 0.4777188951024901,
+    "FR": 0.70371911188438,
+    "RL": 0.822473886061375,
+    "RR": 1.2287969758980943
+   },
+   "shifts": 76,
+   "mu_shift_draws": 76
+  },
+  "tail": []
+ },
+ {
+  "model": "~/interiit/xterra_final_submission/logs/speed6/eval_wheel34/wheel34_m400/export/final.pt",
+  "scen": "stopgo",
+  "seed": 217,
+  "fell": null,
+  "dur": 59.985,
+  "dist": 133.5324228438958,
+  "v_mean": 2.2639178982137156,
+  "trips": 0,
+  "rec_med": NaN,
+  "rec_unrecovered": 0,
+  "trip_speeds": [],
+  "h_dips6cm": 0,
+  "h_min": 0.37704852490222523,
+  "h_med": 0.4366459485414276,
+  "dr": {
+   "spec": {
+    "payload_kg": 10.0,
+    "corner_xy": 0.07,
+    "payload_dz": 0.14,
+    "mu_lo": 0.25,
+    "mu_hi": 1.25
+   },
+   "salt": 8914,
+   "corner": [
+    1,
+    -1
+   ],
+   "payload": [
+    10.0,
+    0.07,
+    -0.07,
+    0.14
+   ],
+   "mu0": {
+    "FL": 0.5450503231853,
+    "FR": 1.0045091362321596,
+    "RL": 0.5069976581288057,
+    "RR": 0.8642364816252253
+   },
+   "shifts": 68,
+   "mu_shift_draws": 68
+  },
+  "tail": []
+ },
+ {
+  "model": "~/interiit/xterra_final_submission/logs/speed6/eval_wheel34/wheel34_m400/export/final.pt",
+  "scen": "stopgo",
+  "seed": 218,
+  "fell": null,
+  "dur": 59.985,
+  "dist": 130.49937382508796,
+  "v_mean": 2.212086267406659,
+  "trips": 0,
+  "rec_med": NaN,
+  "rec_unrecovered": 0,
+  "trip_speeds": [],
+  "h_dips6cm": 0,
+  "h_min": 0.3799702079100515,
+  "h_med": 0.4391648592397911,
+  "dr": {
+   "spec": {
+    "payload_kg": 10.0,
+    "corner_xy": 0.07,
+    "payload_dz": 0.14,
+    "mu_lo": 0.25,
+    "mu_hi": 1.25
+   },
+   "salt": 8914,
+   "corner": [
+    -1,
+    1
+   ],
+   "payload": [
+    10.0,
+    -0.07,
+    0.07,
+    0.14
+   ],
+   "mu0": {
+    "FL": 0.7752440117732085,
+    "FR": 0.7914801746442123,
+    "RL": 0.7992931102585128,
+    "RR": 0.839201664874231
+   },
+   "shifts": 72,
+   "mu_shift_draws": 72
+  },
+  "tail": []
+ },
+ {
+  "model": "~/interiit/xterra_final_submission/logs/speed6/eval_wheel34/wheel34_m400/export/final.pt",
+  "scen": "stopgo",
+  "seed": 219,
+  "fell": null,
+  "dur": 59.985,
+  "dist": 122.474659971012,
+  "v_mean": 2.0757139214699665,
+  "trips": 1,
+  "rec_med": NaN,
+  "rec_unrecovered": 1,
+  "trip_speeds": [
+   3.04
+  ],
+  "h_dips6cm": 0,
+  "h_min": 0.37486751029926274,
+  "h_med": 0.4342336747088652,
+  "dr": {
+   "spec": {
+    "payload_kg": 10.0,
+    "corner_xy": 0.07,
+    "payload_dz": 0.14,
+    "mu_lo": 0.25,
+    "mu_hi": 1.25
+   },
+   "salt": 8914,
+   "corner": [
+    -1,
+    -1
+   ],
+   "payload": [
+    10.0,
+    -0.07,
+    -0.07,
+    0.14
+   ],
+   "mu0": {
+    "FL": 0.6513303622392279,
+    "FR": 0.8808113193858484,
+    "RL": 0.26987870254555724,
+    "RR": 0.9904054189116825
+   },
+   "shifts": 72,
+   "mu_shift_draws": 72
+  },
+  "tail": []
+ },
+ {
+  "model": "~/interiit/xterra_final_submission/logs/speed6/eval_wheel34/wheel34_m400/export/final.pt",
+  "scen": "stopgo",
+  "seed": 220,
+  "fell": null,
+  "dur": 59.985,
+  "dist": 139.70096460208865,
+  "v_mean": 2.367590535879974,
+  "trips": 1,
+  "rec_med": 2.4810000000000016,
+  "rec_unrecovered": 0,
+  "trip_speeds": [
+   3.99
+  ],
+  "h_dips6cm": 4,
+  "h_min": 0.3122224829928023,
+  "h_med": 0.4356710935340226,
+  "dr": {
+   "spec": {
+    "payload_kg": 10.0,
+    "corner_xy": 0.07,
+    "payload_dz": 0.14,
+    "mu_lo": 0.25,
+    "mu_hi": 1.25
+   },
+   "salt": 8914,
+   "corner": [
+    1,
+    1
+   ],
+   "payload": [
+    10.0,
+    0.07,
+    0.07,
+    0.14
+   ],
+   "mu0": {
+    "FL": 0.5906041520232794,
+    "FR": 0.6687918488808247,
+    "RL": 0.5377758505596473,
+    "RR": 0.46749116918957145
+   },
+   "shifts": 72,
+   "mu_shift_draws": 72
+  },
+  "tail": []
+ },
+ {
+  "model": "~/interiit/xterra_final_submission/logs/speed6/eval_wheel34/wheel34_m400/export/final.pt",
+  "scen": "stopgo",
+  "seed": 221,
+  "fell": null,
+  "dur": 59.985,
+  "dist": 119.41974780360256,
+  "v_mean": 2.02379960513075,
+  "trips": 0,
+  "rec_med": NaN,
+  "rec_unrecovered": 0,
+  "trip_speeds": [],
+  "h_dips6cm": 1,
+  "h_min": 0.3585158816138274,
+  "h_med": 0.41992866725123446,
+  "dr": {
+   "spec": {
+    "payload_kg": 10.0,
+    "corner_xy": 0.07,
+    "payload_dz": 0.14,
+    "mu_lo": 0.25,
+    "mu_hi": 1.25
+   },
+   "salt": 8914,
+   "corner": [
+    1,
+    -1
+   ],
+   "payload": [
+    10.0,
+    0.07,
+    -0.07,
+    0.14
+   ],
+   "mu0": {
+    "FL": 0.36000986692946124,
+    "FR": 0.3146487948786131,
+    "RL": 0.7697001086796895,
+    "RR": 0.6182972642466583
+   },
+   "shifts": 76,
+   "mu_shift_draws": 76
+  },
+  "tail": []
+ },
+ {
+  "model": "~/interiit/xterra_final_submission/logs/speed6/eval_wheel34/wheel34_m400/export/final.pt",
+  "scen": "stopgo",
+  "seed": 222,
+  "fell": null,
+  "dur": 59.985,
+  "dist": 103.93755314466036,
+  "v_mean": 1.762783136421533,
+  "trips": 0,
+  "rec_med": NaN,
+  "rec_unrecovered": 0,
+  "trip_speeds": [],
+  "h_dips6cm": 1,
+  "h_min": 0.36554420931232656,
+  "h_med": 0.42865709152524484,
+  "dr": {
+   "spec": {
+    "payload_kg": 10.0,
+    "corner_xy": 0.07,
+    "payload_dz": 0.14,
+    "mu_lo": 0.25,
+    "mu_hi": 1.25
+   },
+   "salt": 8914,
+   "corner": [
+    -1,
+    1
+   ],
+   "payload": [
+    10.0,
+    -0.07,
+    0.07,
+    0.14
+   ],
+   "mu0": {
+    "FL": 0.6869197606162368,
+    "FR": 0.8251406472964249,
+    "RL": 0.9427992655484494,
+    "RR": 0.8788932736552709
+   },
+   "shifts": 72,
+   "mu_shift_draws": 72
+  },
+  "tail": []
+ },
+ {
+  "model": "~/interiit/xterra_final_submission/logs/speed6/eval_wheel34/wheel34_m400/export/final.pt",
+  "scen": "stopgo",
+  "seed": 223,
+  "fell": null,
+  "dur": 59.985,
+  "dist": 126.17420376916289,
+  "v_mean": 2.1384006860583042,
+  "trips": 0,
+  "rec_med": NaN,
+  "rec_unrecovered": 0,
+  "trip_speeds": [],
+  "h_dips6cm": 2,
+  "h_min": 0.378639641517063,
+  "h_med": 0.4418114168287589,
+  "dr": {
+   "spec": {
+    "payload_kg": 10.0,
+    "corner_xy": 0.07,
+    "payload_dz": 0.14,
+    "mu_lo": 0.25,
+    "mu_hi": 1.25
+   },
+   "salt": 8914,
+   "corner": [
+    -1,
+    -1
+   ],
+   "payload": [
+    10.0,
+    -0.07,
+    -0.07,
+    0.14
+   ],
+   "mu0": {
+    "FL": 0.9101206979170762,
+    "FR": 0.5807484948117358,
+    "RL": 0.9911418170435008,
+    "RR": 0.8578554507772266
+   },
+   "shifts": 72,
+   "mu_shift_draws": 72
+  },
+  "tail": []
+ },
+ {
+  "model": "~/interiit/xterra_final_submission/logs/speed6/eval_wheel34/wheel34_m400/export/final.pt",
+  "scen": "steer4",
+  "seed": 200,
+  "fell": null,
+  "dur": 59.985,
+  "dist": 240.9448467597676,
+  "v_mean": 4.148984122846304,
+  "trips": 2,
+  "rec_med": 2.200000000000003,
+  "rec_unrecovered": 0,
+  "trip_speeds": [
+   4.14,
+   4.67
+  ],
+  "h_dips6cm": 2,
+  "h_min": 0.30946572341418754,
+  "h_med": 0.3999031638373046,
+  "dr": {
+   "spec": {
+    "payload_kg": 10.0,
+    "corner_xy": 0.07,
+    "payload_dz": 0.14,
+    "mu_lo": 0.25,
+    "mu_hi": 1.25
+   },
+   "salt": 8914,
+   "corner": [
+    1,
+    1
+   ],
+   "payload": [
+    10.0,
+    0.07,
+    0.07,
+    0.14
+   ],
+   "mu0": {
+    "FL": 0.4069646504242972,
+    "FR": 1.1066147454286628,
+    "RL": 0.7705818140569574,
+    "RR": 1.1603989124668748
+   },
+   "shifts": 72,
+   "mu_shift_draws": 72
+  },
+  "tail": []
+ },
+ {
+  "model": "~/interiit/xterra_final_submission/logs/speed6/eval_wheel34/wheel34_m400/export/final.pt",
+  "scen": "steer4",
+  "seed": 201,
+  "fell": null,
+  "dur": 59.985,
+  "dist": 236.9108808406593,
+  "v_mean": 4.075082323834441,
+  "trips": 4,
+  "rec_med": 1.6599999999999966,
+  "rec_unrecovered": 0,
+  "trip_speeds": [
+   4.54,
+   4.63,
+   4.62,
+   4.74
+  ],
+  "h_dips6cm": 4,
+  "h_min": 0.20325852672202985,
+  "h_med": 0.4063833879451658,
+  "dr": {
+   "spec": {
+    "payload_kg": 10.0,
+    "corner_xy": 0.07,
+    "payload_dz": 0.14,
+    "mu_lo": 0.25,
+    "mu_hi": 1.25
+   },
+   "salt": 8914,
+   "corner": [
+    1,
+    -1
+   ],
+   "payload": [
+    10.0,
+    0.07,
+    -0.07,
+    0.14
+   ],
+   "mu0": {
+    "FL": 0.3677806848570103,
+    "FR": 1.0001894387001293,
+    "RL": 0.7707389049124106,
+    "RR": 0.5818203236652508
+   },
+   "shifts": 76,
+   "mu_shift_draws": 76
+  },
+  "tail": []
+ },
+ {
+  "model": "~/interiit/xterra_final_submission/logs/speed6/eval_wheel34/wheel34_m400/export/final.pt",
+  "scen": "steer4",
+  "seed": 202,
+  "fell": null,
+  "dur": 59.985,
+  "dist": 201.19260202023796,
+  "v_mean": 3.4638072083186042,
+  "trips": 0,
+  "rec_med": NaN,
+  "rec_unrecovered": 0,
+  "trip_speeds": [],
+  "h_dips6cm": 1,
+  "h_min": 0.32989609754892696,
+  "h_med": 0.390224404885446,
+  "dr": {
+   "spec": {
+    "payload_kg": 10.0,
+    "corner_xy": 0.07,
+    "payload_dz": 0.14,
+    "mu_lo": 0.25,
+    "mu_hi": 1.25
+   },
+   "salt": 8914,
+   "corner": [
+    -1,
+    1
+   ],
+   "payload": [
+    10.0,
+    -0.07,
+    0.07,
+    0.14
+   ],
+   "mu0": {
+    "FL": 0.9752340330480643,
+    "FR": 0.7541261150182533,
+    "RL": 0.4547895589676709,
+    "RR": 1.1936727855506444
+   },
+   "shifts": 76,
+   "mu_shift_draws": 76
+  },
+  "tail": []
+ },
+ {
+  "model": "~/interiit/xterra_final_submission/logs/speed6/eval_wheel34/wheel34_m400/export/final.pt",
+  "scen": "steer4",
+  "seed": 203,
+  "fell": null,
+  "dur": 59.985,
+  "dist": 224.33456720457073,
+  "v_mean": 3.86303499947427,
+  "trips": 2,
+  "rec_med": 1.259999999999998,
+  "rec_unrecovered": 0,
+  "trip_speeds": [
+   4.18,
+   4.5
+  ],
+  "h_dips6cm": 5,
+  "h_min": 0.28037452433852234,
+  "h_med": 0.41494526477702104,
+  "dr": {
+   "spec": {
+    "payload_kg": 10.0,
+    "corner_xy": 0.07,
+    "payload_dz": 0.14,
+    "mu_lo": 0.25,
+    "mu_hi": 1.25
+   },
+   "salt": 8914,
+   "corner": [
+    -1,
+    -1
+   ],
+   "payload": [
+    10.0,
+    -0.07,
+    -0.07,
+    0.14
+   ],
+   "mu0": {
+    "FL": 0.6025547460175859,
+    "FR": 0.4619146278310339,
+    "RL": 0.7965483896338589,
+    "RR": 0.28780444229672186
+   },
+   "shifts": 76,
+   "mu_shift_draws": 76
+  },
+  "tail": []
+ },
+ {
+  "model": "~/interiit/xterra_final_submission/logs/speed6/eval_wheel34/wheel34_m400/export/final.pt",
+  "scen": "steer4",
+  "seed": 204,
+  "fell": null,
+  "dur": 59.985,
+  "dist": 227.512110246047,
+  "v_mean": 3.9178288889937356,
+  "trips": 0,
+  "rec_med": NaN,
+  "rec_unrecovered": 0,
+  "trip_speeds": [],
+  "h_dips6cm": 4,
+  "h_min": 0.27725752785642993,
+  "h_med": 0.3923159517339298,
+  "dr": {
+   "spec": {
+    "payload_kg": 10.0,
+    "corner_xy": 0.07,
+    "payload_dz": 0.14,
+    "mu_lo": 0.25,
+    "mu_hi": 1.25
+   },
+   "salt": 8914,
+   "corner": [
+    1,
+    1
+   ],
+   "payload": [
+    10.0,
+    0.07,
+    0.07,
+    0.14
+   ],
+   "mu0": {
+    "FL": 0.7245218788912944,
+    "FR": 0.2559260822267714,
+    "RL": 0.2800105743259679,
+    "RR": 1.0709300240581716
+   },
+   "shifts": 76,
+   "mu_shift_draws": 76
+  },
+  "tail": []
+ },
+ {
+  "model": "~/interiit/xterra_final_submission/logs/speed6/eval_wheel34/wheel34_m400/export/final.pt",
+  "scen": "steer4",
+  "seed": 205,
+  "fell": null,
+  "dur": 59.985,
+  "dist": 243.65222356837847,
+  "v_mean": 4.188656908853036,
+  "trips": 0,
+  "rec_med": NaN,
+  "rec_unrecovered": 0,
+  "trip_speeds": [],
+  "h_dips6cm": 2,
+  "h_min": 0.3323759561435003,
+  "h_med": 0.40836760770311337,
+  "dr": {
+   "spec": {
+    "payload_kg": 10.0,
+    "corner_xy": 0.07,
+    "payload_dz": 0.14,
+    "mu_lo": 0.25,
+    "mu_hi": 1.25
+   },
+   "salt": 8914,
+   "corner": [
+    1,
+    -1
+   ],
+   "payload": [
+    10.0,
+    0.07,
+    -0.07,
+    0.14
+   ],
+   "mu0": {
+    "FL": 0.4193102524138028,
+    "FR": 0.48114238860914105,
+    "RL": 1.2067938458235823,
+    "RR": 0.7583188655706243
+   },
+   "shifts": 72,
+   "mu_shift_draws": 72
+  },
+  "tail": []
+ },
+ {
+  "model": "~/interiit/xterra_final_submission/logs/speed6/eval_wheel34/wheel34_m400/export/final.pt",
+  "scen": "steer4",
+  "seed": 206,
+  "fell": null,
+  "dur": 59.985,
+  "dist": 223.8817727986531,
+  "v_mean": 3.85020107069634,
+  "trips": 2,
+  "rec_med": 3.1810000000000045,
+  "rec_unrecovered": 0,
+  "trip_speeds": [
+   4.75,
+   4.65
+  ],
+  "h_dips6cm": 2,
+  "h_min": 0.27169666197204617,
+  "h_med": 0.41086340576441827,
+  "dr": {
+   "spec": {
+    "payload_kg": 10.0,
+    "corner_xy": 0.07,
+    "payload_dz": 0.14,
+    "mu_lo": 0.25,
+    "mu_hi": 1.25
+   },
+   "salt": 8914,
+   "corner": [
+    -1,
+    1
+   ],
+   "payload": [
+    10.0,
+    -0.07,
+    0.07,
+    0.14
+   ],
+   "mu0": {
+    "FL": 0.9136195430285129,
+    "FR": 0.6327539645650276,
+    "RL": 0.6507198193446674,
+    "RR": 0.6206327571301826
+   },
+   "shifts": 72,
+   "mu_shift_draws": 72
+  },
+  "tail": []
+ },
+ {
+  "model": "~/interiit/xterra_final_submission/logs/speed6/eval_wheel34/wheel34_m400/export/final.pt",
+  "scen": "steer4",
+  "seed": 207,
+  "fell": null,
+  "dur": 59.985,
+  "dist": 160.10268986707888,
+  "v_mean": 2.749572663415655,
+  "trips": 1,
+  "rec_med": 7.8799999999999955,
+  "rec_unrecovered": 0,
+  "trip_speeds": [
+   2.11
+  ],
+  "h_dips6cm": 0,
+  "h_min": 0.3373397927551778,
+  "h_med": 0.3916752731864931,
+  "dr": {
+   "spec": {
+    "payload_kg": 10.0,
+    "corner_xy": 0.07,
+    "payload_dz": 0.14,
+    "mu_lo": 0.25,
+    "mu_hi": 1.25
+   },
+   "salt": 8914,
+   "corner": [
+    -1,
+    -1
+   ],
+   "payload": [
+    10.0,
+    -0.07,
+    -0.07,
+    0.14
+   ],
+   "mu0": {
+    "FL": 0.6020075237519803,
+    "FR": 0.5829469381799235,
+    "RL": 0.30509233378374867,
+    "RR": 0.41280298060884446
+   },
+   "shifts": 72,
+   "mu_shift_draws": 72
+  },
+  "tail": []
+ },
+ {
+  "model": "~/interiit/xterra_final_submission/logs/speed6/eval_wheel34/wheel34_m400/export/final.pt",
+  "scen": "steer4",
+  "seed": 208,
+  "fell": null,
+  "dur": 59.985,
+  "dist": 236.6812008187067,
+  "v_mean": 4.065271257807175,
+  "trips": 1,
+  "rec_med": 2.0710000000000015,
+  "rec_unrecovered": 0,
+  "trip_speeds": [
+   4.65
+  ],
+  "h_dips6cm": 3,
+  "h_min": 0.32306788966674277,
+  "h_med": 0.4072035817566621,
+  "dr": {
+   "spec": {
+    "payload_kg": 10.0,
+    "corner_xy": 0.07,
+    "payload_dz": 0.14,
+    "mu_lo": 0.25,
+    "mu_hi": 1.25
+   },
+   "salt": 8914,
+   "corner": [
+    1,
+    1
+   ],
+   "payload": [
+    10.0,
+    0.07,
+    0.07,
+    0.14
+   ],
+   "mu0": {
+    "FL": 0.37107073502283294,
+    "FR": 0.847101386020341,
+    "RL": 0.36725026879439504,
+    "RR": 0.6835943498526474
+   },
+   "shifts": 72,
+   "mu_shift_draws": 72
+  },
+  "tail": []
+ },
+ {
+  "model": "~/interiit/xterra_final_submission/logs/speed6/eval_wheel34/wheel34_m400/export/final.pt",
+  "scen": "steer4",
+  "seed": 209,
+  "fell": null,
+  "dur": 59.985,
+  "dist": 189.16939287669732,
+  "v_mean": 3.2465584159478644,
+  "trips": 3,
+  "rec_med": 5.140000000000001,
+  "rec_unrecovered": 1,
+  "trip_speeds": [
+   3.91,
+   3.6,
+   4.26
+  ],
+  "h_dips6cm": 5,
+  "h_min": 0.2557323120632758,
+  "h_med": 0.39177335847119493,
+  "dr": {
+   "spec": {
+    "payload_kg": 10.0,
+    "corner_xy": 0.07,
+    "payload_dz": 0.14,
+    "mu_lo": 0.25,
+    "mu_hi": 1.25
+   },
+   "salt": 8914,
+   "corner": [
+    1,
+    -1
+   ],
+   "payload": [
+    10.0,
+    0.07,
+    -0.07,
+    0.14
+   ],
+   "mu0": {
+    "FL": 0.2742622496358519,
+    "FR": 1.1420009300780114,
+    "RL": 1.2484067070870328,
+    "RR": 0.8518569608982743
+   },
+   "shifts": 76,
+   "mu_shift_draws": 76
+  },
+  "tail": []
+ },
+ {
+  "model": "~/interiit/xterra_final_submission/logs/speed6/eval_wheel34/wheel34_m400/export/final.pt",
+  "scen": "steer4",
+  "seed": 210,
+  "fell": null,
+  "dur": 59.985,
+  "dist": 218.27416022674717,
+  "v_mean": 3.7653025053628433,
+  "trips": 2,
+  "rec_med": 1.8599999999999994,
+  "rec_unrecovered": 0,
+  "trip_speeds": [
+   4.33,
+   3.64
+  ],
+  "h_dips6cm": 5,
+  "h_min": 0.3101872620169767,
+  "h_med": 0.409312404087473,
+  "dr": {
+   "spec": {
+    "payload_kg": 10.0,
+    "corner_xy": 0.07,
+    "payload_dz": 0.14,
+    "mu_lo": 0.25,
+    "mu_hi": 1.25
+   },
+   "salt": 8914,
+   "corner": [
+    -1,
+    1
+   ],
+   "payload": [
+    10.0,
+    -0.07,
+    0.07,
+    0.14
+   ],
+   "mu0": {
+    "FL": 0.48573607019953136,
+    "FR": 1.009203891953352,
+    "RL": 0.5777432143781354,
+    "RR": 0.8747967888630547
+   },
+   "shifts": 72,
+   "mu_shift_draws": 72
+  },
+  "tail": []
+ },
+ {
+  "model": "~/interiit/xterra_final_submission/logs/speed6/eval_wheel34/wheel34_m400/export/final.pt",
+  "scen": "steer4",
+  "seed": 211,
+  "fell": null,
+  "dur": 59.985,
+  "dist": 200.84722545461773,
+  "v_mean": 3.457250342097877,
+  "trips": 3,
+  "rec_med": 1.7199999999999989,
+  "rec_unrecovered": 0,
+  "trip_speeds": [
+   4.58,
+   3.64,
+   3.79
+  ],
+  "h_dips6cm": 3,
+  "h_min": 0.3303966202820154,
+  "h_med": 0.399611518996169,
+  "dr": {
+   "spec": {
+    "payload_kg": 10.0,
+    "corner_xy": 0.07,
+    "payload_dz": 0.14,
+    "mu_lo": 0.25,
+    "mu_hi": 1.25
+   },
+   "salt": 8914,
+   "corner": [
+    -1,
+    -1
+   ],
+   "payload": [
+    10.0,
+    -0.07,
+    -0.07,
+    0.14
+   ],
+   "mu0": {
+    "FL": 1.1159238316980078,
+    "FR": 1.205153355198425,
+    "RL": 0.8649882465584479,
+    "RR": 1.1819687185407355
+   },
+   "shifts": 76,
+   "mu_shift_draws": 76
+  },
+  "tail": []
+ },
+ {
+  "model": "~/interiit/xterra_final_submission/logs/speed6/eval_wheel34/wheel34_m400/export/final.pt",
+  "scen": "steer4",
+  "seed": 212,
+  "fell": null,
+  "dur": 59.985,
+  "dist": 215.2982999719718,
+  "v_mean": 3.7101704371085584,
+  "trips": 2,
+  "rec_med": 4.346,
+  "rec_unrecovered": 0,
+  "trip_speeds": [
+   4.46,
+   4.33
+  ],
+  "h_dips6cm": 1,
+  "h_min": 0.32806989523482594,
+  "h_med": 0.39183661910305306,
+  "dr": {
+   "spec": {
+    "payload_kg": 10.0,
+    "corner_xy": 0.07,
+    "payload_dz": 0.14,
+    "mu_lo": 0.25,
+    "mu_hi": 1.25
+   },
+   "salt": 8914,
+   "corner": [
+    1,
+    1
+   ],
+   "payload": [
+    10.0,
+    0.07,
+    0.07,
+    0.14
+   ],
+   "mu0": {
+    "FL": 0.3959398254494986,
+    "FR": 1.1343592693529727,
+    "RL": 0.6604167175832926,
+    "RR": 0.9169735723349042
+   },
+   "shifts": 68,
+   "mu_shift_draws": 68
+  },
+  "tail": []
+ },
+ {
+  "model": "~/interiit/xterra_final_submission/logs/speed6/eval_wheel34/wheel34_m400/export/final.pt",
+  "scen": "steer4",
+  "seed": 213,
+  "fell": null,
+  "dur": 59.985,
+  "dist": 214.72760437055206,
+  "v_mean": 3.7037899423311105,
+  "trips": 3,
+  "rec_med": 3.218,
+  "rec_unrecovered": 0,
+  "trip_speeds": [
+   4.17,
+   4.42,
+   4.08
+  ],
+  "h_dips6cm": 5,
+  "h_min": 0.2357317674472371,
+  "h_med": 0.40053711970583117,
+  "dr": {
+   "spec": {
+    "payload_kg": 10.0,
+    "corner_xy": 0.07,
+    "payload_dz": 0.14,
+    "mu_lo": 0.25,
+    "mu_hi": 1.25
+   },
+   "salt": 8914,
+   "corner": [
+    1,
+    -1
+   ],
+   "payload": [
+    10.0,
+    0.07,
+    -0.07,
+    0.14
+   ],
+   "mu0": {
+    "FL": 1.080130503964643,
+    "FR": 1.053455914912791,
+    "RL": 0.8359514490843285,
+    "RR": 1.1153002883489154
+   },
+   "shifts": 76,
+   "mu_shift_draws": 76
+  },
+  "tail": []
+ },
+ {
+  "model": "~/interiit/xterra_final_submission/logs/speed6/eval_wheel34/wheel34_m400/export/final.pt",
+  "scen": "steer4",
+  "seed": 214,
+  "fell": null,
+  "dur": 59.985,
+  "dist": 128.4395814278608,
+  "v_mean": 2.2074600984361425,
+  "trips": 1,
+  "rec_med": 4.841000000000001,
+  "rec_unrecovered": 0,
+  "trip_speeds": [
+   4.31
+  ],
+  "h_dips6cm": 2,
+  "h_min": 0.3054113936172389,
+  "h_med": 0.39103259074878244,
+  "dr": {
+   "spec": {
+    "payload_kg": 10.0,
+    "corner_xy": 0.07,
+    "payload_dz": 0.14,
+    "mu_lo": 0.25,
+    "mu_hi": 1.25
+   },
+   "salt": 8914,
+   "corner": [
+    -1,
+    1
+   ],
+   "payload": [
+    10.0,
+    -0.07,
+    0.07,
+    0.14
+   ],
+   "mu0": {
+    "FL": 0.6282078709118808,
+    "FR": 1.0779791045217921,
+    "RL": 0.3603351900969777,
+    "RR": 1.152085624675944
+   },
+   "shifts": 72,
+   "mu_shift_draws": 72
+  },
+  "tail": []
+ },
+ {
+  "model": "~/interiit/xterra_final_submission/logs/speed6/eval_wheel34/wheel34_m400/export/final.pt",
+  "scen": "steer4",
+  "seed": 215,
+  "fell": null,
+  "dur": 59.985,
+  "dist": 215.3809100140068,
+  "v_mean": 3.7060185172876485,
+  "trips": 3,
+  "rec_med": 4.5,
+  "rec_unrecovered": 0,
+  "trip_speeds": [
+   4.59,
+   4.43,
+   3.87
+  ],
+  "h_dips6cm": 3,
+  "h_min": 0.25423684883818914,
+  "h_med": 0.41326808001298504,
+  "dr": {
+   "spec": {
+    "payload_kg": 10.0,
+    "corner_xy": 0.07,
+    "payload_dz": 0.14,
+    "mu_lo": 0.25,
+    "mu_hi": 1.25
+   },
+   "salt": 8914,
+   "corner": [
+    -1,
+    -1
+   ],
+   "payload": [
+    10.0,
+    -0.07,
+    -0.07,
+    0.14
+   ],
+   "mu0": {
+    "FL": 0.4541230106744487,
+    "FR": 0.4802576282210038,
+    "RL": 0.8554635060171726,
+    "RR": 0.5073322241885556
+   },
+   "shifts": 68,
+   "mu_shift_draws": 68
+  },
+  "tail": []
+ },
+ {
+  "model": "~/interiit/xterra_final_submission/logs/speed6/eval_wheel34/wheel34_m400/export/final.pt",
+  "scen": "steer4",
+  "seed": 216,
+  "fell": null,
+  "dur": 59.985,
+  "dist": 228.69203016366464,
+  "v_mean": 3.9416127693243914,
+  "trips": 3,
+  "rec_med": 2.6600000000000037,
+  "rec_unrecovered": 0,
+  "trip_speeds": [
+   4.39,
+   4.14,
+   4.52
+  ],
+  "h_dips6cm": 5,
+  "h_min": 0.2814776216738781,
+  "h_med": 0.407559996462504,
+  "dr": {
+   "spec": {
+    "payload_kg": 10.0,
+    "corner_xy": 0.07,
+    "payload_dz": 0.14,
+    "mu_lo": 0.25,
+    "mu_hi": 1.25
+   },
+   "salt": 8914,
+   "corner": [
+    1,
+    1
+   ],
+   "payload": [
+    10.0,
+    0.07,
+    0.07,
+    0.14
+   ],
+   "mu0": {
+    "FL": 0.4777188951024901,
+    "FR": 0.70371911188438,
+    "RL": 0.822473886061375,
+    "RR": 1.2287969758980943
+   },
+   "shifts": 72,
+   "mu_shift_draws": 72
+  },
+  "tail": []
+ },
+ {
+  "model": "~/interiit/xterra_final_submission/logs/speed6/eval_wheel34/wheel34_m400/export/final.pt",
+  "scen": "steer4",
+  "seed": 217,
+  "fell": null,
+  "dur": 59.985,
+  "dist": 226.29691292861474,
+  "v_mean": 3.89138530600865,
+  "trips": 4,
+  "rec_med": 2.2010000000000005,
+  "rec_unrecovered": 0,
+  "trip_speeds": [
+   4.66,
+   3.99,
+   4.3,
+   4.22
+  ],
+  "h_dips6cm": 6,
+  "h_min": 0.14504289500191675,
+  "h_med": 0.40443292071989934,
+  "dr": {
+   "spec": {
+    "payload_kg": 10.0,
+    "corner_xy": 0.07,
+    "payload_dz": 0.14,
+    "mu_lo": 0.25,
+    "mu_hi": 1.25
+   },
+   "salt": 8914,
+   "corner": [
+    1,
+    -1
+   ],
+   "payload": [
+    10.0,
+    0.07,
+    -0.07,
+    0.14
+   ],
+   "mu0": {
+    "FL": 0.5450503231853,
+    "FR": 1.0045091362321596,
+    "RL": 0.5069976581288057,
+    "RR": 0.8642364816252253
+   },
+   "shifts": 72,
+   "mu_shift_draws": 72
+  },
+  "tail": []
+ },
+ {
+  "model": "~/interiit/xterra_final_submission/logs/speed6/eval_wheel34/wheel34_m400/export/final.pt",
+  "scen": "steer4",
+  "seed": 218,
+  "fell": null,
+  "dur": 59.985,
+  "dist": 235.9483128571522,
+  "v_mean": 4.059542527441685,
+  "trips": 3,
+  "rec_med": 1.6000000000000014,
+  "rec_unrecovered": 0,
+  "trip_speeds": [
+   4.2,
+   4.67,
+   4.71
+  ],
+  "h_dips6cm": 5,
+  "h_min": 0.27368716396222015,
+  "h_med": 0.4137008557380323,
+  "dr": {
+   "spec": {
+    "payload_kg": 10.0,
+    "corner_xy": 0.07,
+    "payload_dz": 0.14,
+    "mu_lo": 0.25,
+    "mu_hi": 1.25
+   },
+   "salt": 8914,
+   "corner": [
+    -1,
+    1
+   ],
+   "payload": [
+    10.0,
+    -0.07,
+    0.07,
+    0.14
+   ],
+   "mu0": {
+    "FL": 0.7752440117732085,
+    "FR": 0.7914801746442123,
+    "RL": 0.7992931102585128,
+    "RR": 0.839201664874231
+   },
+   "shifts": 72,
+   "mu_shift_draws": 72
+  },
+  "tail": []
+ },
+ {
+  "model": "~/interiit/xterra_final_submission/logs/speed6/eval_wheel34/wheel34_m400/export/final.pt",
+  "scen": "steer4",
+  "seed": 219,
+  "fell": null,
+  "dur": 59.985,
+  "dist": 221.71731983732403,
+  "v_mean": 3.817323503868529,
+  "trips": 3,
+  "rec_med": 3.3270000000000017,
+  "rec_unrecovered": 1,
+  "trip_speeds": [
+   4.45,
+   4.31,
+   4.48
+  ],
+  "h_dips6cm": 7,
+  "h_min": 0.29077493042568664,
+  "h_med": 0.40199894044437673,
+  "dr": {
+   "spec": {
+    "payload_kg": 10.0,
+    "corner_xy": 0.07,
+    "payload_dz": 0.14,
+    "mu_lo": 0.25,
+    "mu_hi": 1.25
+   },
+   "salt": 8914,
+   "corner": [
+    -1,
+    -1
+   ],
+   "payload": [
+    10.0,
+    -0.07,
+    -0.07,
+    0.14
+   ],
+   "mu0": {
+    "FL": 0.6513303622392279,
+    "FR": 0.8808113193858484,
+    "RL": 0.26987870254555724,
+    "RR": 0.9904054189116825
+   },
+   "shifts": 76,
+   "mu_shift_draws": 76
+  },
+  "tail": []
+ },
+ {
+  "model": "~/interiit/xterra_final_submission/logs/speed6/eval_wheel34/wheel34_m400/export/final.pt",
+  "scen": "steer4",
+  "seed": 220,
+  "fell": null,
+  "dur": 59.985,
+  "dist": 214.57558520677964,
+  "v_mean": 3.6877788309064248,
+  "trips": 5,
+  "rec_med": 1.8399999999999963,
+  "rec_unrecovered": 0,
+  "trip_speeds": [
+   3.83,
+   4.52,
+   4.57,
+   4.41,
+   4.29
+  ],
+  "h_dips6cm": 6,
+  "h_min": 0.2700177528871187,
+  "h_med": 0.4071148764438101,
+  "dr": {
+   "spec": {
+    "payload_kg": 10.0,
+    "corner_xy": 0.07,
+    "payload_dz": 0.14,
+    "mu_lo": 0.25,
+    "mu_hi": 1.25
+   },
+   "salt": 8914,
+   "corner": [
+    1,
+    1
+   ],
+   "payload": [
+    10.0,
+    0.07,
+    0.07,
+    0.14
+   ],
+   "mu0": {
+    "FL": 0.5906041520232794,
+    "FR": 0.6687918488808247,
+    "RL": 0.5377758505596473,
+    "RR": 0.46749116918957145
+   },
+   "shifts": 72,
+   "mu_shift_draws": 72
+  },
+  "tail": []
+ },
+ {
+  "model": "~/interiit/xterra_final_submission/logs/speed6/eval_wheel34/wheel34_m400/export/final.pt",
+  "scen": "steer4",
+  "seed": 221,
+  "fell": null,
+  "dur": 59.985,
+  "dist": 204.57517592968063,
+  "v_mean": 3.5220678799051712,
+  "trips": 2,
+  "rec_med": 3.8399999999999963,
+  "rec_unrecovered": 0,
+  "trip_speeds": [
+   3.42,
+   4.46
+  ],
+  "h_dips6cm": 4,
+  "h_min": 0.24384014672626264,
+  "h_med": 0.3907973518704027,
+  "dr": {
+   "spec": {
+    "payload_kg": 10.0,
+    "corner_xy": 0.07,
+    "payload_dz": 0.14,
+    "mu_lo": 0.25,
+    "mu_hi": 1.25
+   },
+   "salt": 8914,
+   "corner": [
+    1,
+    -1
+   ],
+   "payload": [
+    10.0,
+    0.07,
+    -0.07,
+    0.14
+   ],
+   "mu0": {
+    "FL": 0.36000986692946124,
+    "FR": 0.3146487948786131,
+    "RL": 0.7697001086796895,
+    "RR": 0.6182972642466583
+   },
+   "shifts": 72,
+   "mu_shift_draws": 72
+  },
+  "tail": []
+ },
+ {
+  "model": "~/interiit/xterra_final_submission/logs/speed6/eval_wheel34/wheel34_m400/export/final.pt",
+  "scen": "steer4",
+  "seed": 222,
+  "fell": null,
+  "dur": 59.985,
+  "dist": 154.41824807845495,
+  "v_mean": 2.65326388564683,
+  "trips": 2,
+  "rec_med": 19.211,
+  "rec_unrecovered": 1,
+  "trip_speeds": [
+   4.08,
+   4.56
+  ],
+  "h_dips6cm": 4,
+  "h_min": 0.2566871806596916,
+  "h_med": 0.3960349968419018,
+  "dr": {
+   "spec": {
+    "payload_kg": 10.0,
+    "corner_xy": 0.07,
+    "payload_dz": 0.14,
+    "mu_lo": 0.25,
+    "mu_hi": 1.25
+   },
+   "salt": 8914,
+   "corner": [
+    -1,
+    1
+   ],
+   "payload": [
+    10.0,
+    -0.07,
+    0.07,
+    0.14
+   ],
+   "mu0": {
+    "FL": 0.6869197606162368,
+    "FR": 0.8251406472964249,
+    "RL": 0.9427992655484494,
+    "RR": 0.8788932736552709
+   },
+   "shifts": 72,
+   "mu_shift_draws": 72
+  },
+  "tail": []
+ },
+ {
+  "model": "~/interiit/xterra_final_submission/logs/speed6/eval_wheel34/wheel34_m400/export/final.pt",
+  "scen": "steer4",
+  "seed": 223,
+  "fell": null,
+  "dur": 59.985,
+  "dist": 211.58251556149074,
+  "v_mean": 3.6364422338188587,
+  "trips": 2,
+  "rec_med": 5.080000000000005,
+  "rec_unrecovered": 0,
+  "trip_speeds": [
+   4.12,
+   4.23
+  ],
+  "h_dips6cm": 3,
+  "h_min": 0.28242993899484237,
+  "h_med": 0.41641753192908915,
+  "dr": {
+   "spec": {
+    "payload_kg": 10.0,
+    "corner_xy": 0.07,
+    "payload_dz": 0.14,
+    "mu_lo": 0.25,
+    "mu_hi": 1.25
+   },
+   "salt": 8914,
+   "corner": [
+    -1,
+    -1
+   ],
+   "payload": [
+    10.0,
+    -0.07,
+    -0.07,
+    0.14
+   ],
+   "mu0": {
+    "FL": 0.9101206979170762,
+    "FR": 0.5807484948117358,
+    "RL": 0.9911418170435008,
+    "RR": 0.8578554507772266
+   },
+   "shifts": 76,
+   "mu_shift_draws": 76
+  },
+  "tail": []
+ }
+]

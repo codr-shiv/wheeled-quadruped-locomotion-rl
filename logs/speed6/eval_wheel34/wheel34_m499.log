@@ -1,0 +1,9 @@
+[eval_wheel34] export.log: scripts/export_deploy.py ~/interiit/xterra_final_submission/logs/him_rsl_rl/mjlab/e2e/dhav1w/2026-12-03_21-49-02_branch_wheel34/model_499.pt --out ... W=None damping
+[eval_wheel34] speed_34_damping.log: train/eval/speed_probe.py ~/interiit/xterra_final_submission/logs/speed6/eval_wheel34/wheel34_m499/export/final_unclamped.pt --cmds ... W=34.0 damping
+[eval_wheel34] speed_34_vnl.log: train/eval/speed_probe.py ~/interiit/xterra_final_submission/logs/speed6/eval_wheel34/wheel34_m499/export/final_unclamped.pt --cmds ... W=34.0 vnl
+[eval_wheel34] speed_33_damping.log: train/eval/speed_probe.py ~/interiit/xterra_final_submission/logs/speed6/eval_wheel34/wheel34_m499/export/final_unclamped.pt --cmds ... W=33.0 damping
+[eval_wheel34] speed_35_damping.log: train/eval/speed_probe.py ~/interiit/xterra_final_submission/logs/speed6/eval_wheel34/wheel34_m499/export/final_unclamped.pt --cmds ... W=35.0 damping
+[eval_wheel34] terrain72.log: train/eval/terrain_broad.py --models ~/interiit/xterra_final_submission/logs/speed6/eval_wheel34/wheel34_m499/export/final.pt ... W=34.0 damping
+[eval_wheel34] audit.log: scripts/deploy_audit.py --policy ~/interiit/xterra_final_submission/logs/speed6/eval_wheel34/wheel34_m499/export/final.pt ... W=34.0 damping
+[eval_wheel34] torque_rms.log: train/eval/torque_rms_probe.py wheel34_m499=~/interiit/xterra_final_submission/logs/speed6/eval_wheel34/wheel34_m499/export/final_unclamped.pt --cmds ... W=34.0 damping
+[eval_wheel34] done -> ~/interiit/xterra_final_submission/logs/speed6/eval_wheel34/wheel34_m499
