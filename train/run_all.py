@@ -18,15 +18,17 @@ Steps (each one's output is the next one's input; nothing is picked by hand):
   3. speedmax fine-tuning (fine_tune/pbt, docs/speed6/SPEEDMAX_METHOD.md), REF = X2 model_399:
      coordinator init -> ref -> run (rounds until the stop rule) -> final (864-run acceptance)
      -> logs/speedmax/hub (every decision recomputable: coordinator.py redecide R --check)
-  4. std convergence (docs/handover/e2e_live/STD_CONVERGENCE.md 4B, "convergence v2", tested 2026-11-30:
-     branch_conv2_smoke, branch_conv2_1k): train/branches/launch_conv2.sh on the speedmax winner (X2 if no member was
-     accepted) in its own training env: anchor = the candidate (scale current std), entropy 0, std annealed to 0.25
-     over 700 it, 1000 it in total, exploration noise moved into the env (perturb 1.0), seed 42
-     -> logs/convergence/{runs,selected,train.log,eval}
-     Accepted only if the final mean action std < 0.3 (organisers' guideline) and the screen falls (288 + 288 fresh)
-     are not significantly worse than the candidate's (Wilson 95 %, STD_CONVERGENCE.md 4B.5). Otherwise: stop, report.
-  5. export: scripts/export_deploy.py (cap 7.0, lateral envelope 2.943, zero-command wheel lock) -> final.pt +
-     deploy.yaml at the root and in submission/ (nothing is committed or pushed by this script).
+  4. three candidates (user 2026-12-03), picked by rule from the speedmax records: x2 = X2 model_399 (REF),
+     fastest = the evaluated member with the highest speed objective, stable = the member with the fewest falls on
+     its 288 screen + 288 fresh runs; their speedmax segments are copied to logs/speedmax/segments/
+  5. per candidate: std convergence (docs/handover/e2e_live/STD_CONVERGENCE.md 4B, "convergence v2", tested
+     2026-11-30: train/branches/launch_conv2.sh in the candidate's own training env, anchor = the candidate (scale
+     current std), entropy 0, std annealed to 0.25 over 700 it, 1000 it, exploration noise moved into the env, seed 42)
+     -> the same evaluation for all three (GPU probes, 288 screen, speed / torque probes, 864 runs on seeds 600 / 700
+     / 1700) -> candidates/<name>/{final.pt, deploy.yaml, agent.yaml, MODEL_CARD.md}, logs/convergence/<name>/,
+     one continuous TensorBoard run per candidate (logs/tensorboard/speedmax/cand_<name>)
+  6. `run_all.py --choose x2|fastest|stable` ships the chosen candidate as final.pt (root + submission/); nothing is
+     committed or pushed by this script.
 Every step appends to logs/run_all.log. Reproducible = the same procedure from this one command, not bit-identical
 (GPU nondeterminism), as the pipeline has always defined it.
 """
@@ -214,26 +216,88 @@ def step_speedmax(dry: bool) -> dict | None:
     return d
 
 
-def candidate(C: dict, dec: dict | None) -> dict:
-    """The policy the convergence starts from: the speedmax winner, else REF (X2), with its own training env."""
+# --------------------------------------------------------------------------- #
+# Step 4-5: THREE candidates (user 2026-12-03 "prepare for all 3: x2, fastest, most stable ... in different folders
+# inside the repo ... finally I can choose one"). Each gets the std convergence, the same evaluation and its own
+# export folder candidates/<name>/; nothing is shipped until `run_all.py --choose <name>`.
+# Selection rules (deterministic, from the speedmax hub's records; no hand pick):
+#   x2      = REF (X2 model_399), the submission until now
+#   fastest = the evaluated speedmax member with the highest speed objective (mean flat speed cmd 6.5/7.0, 0/10 kg)
+#   stable  = the evaluated member with the fewest falls on its 288 screen + 288 fresh runs (ties: faster first)
+# --------------------------------------------------------------------------- #
+CAND_DIR = REPO / "candidates"
+
+
+def members(C: dict) -> list[dict]:
     hub = REPO / C["hub"]["root"]
-    w = (dec or {}).get("winner")
-    if w:   # SPEEDMAX_METHOD.md: a winner must also be FASTER than REF (coordinator final checks robustness only)
-        ref_speed = json.load(open(hub / "ref" / "metrics.json"))["speed"]
-        w_speed = (dec.get("verdict") or {}).get(w, {}).get("speed")
-        if w_speed is None or w_speed <= ref_speed:
-            log(f"[4 convergence] speedmax winner {w} (speed {w_speed}) is not faster than REF ({ref_speed:.3f}): "
-                f"the candidate stays REF")
-            w = None
-    if w:
-        r, m = w.split("_")
-        M = hub / "rounds" / r / m
+    out = []
+    for mf in sorted(hub.glob("rounds/r[0-9][0-9]/m*/metrics.json")):
+        m = json.load(open(mf))
+        f = mf.parent / "fresh.json"
+        dn = mf.parent / "done.json"
+        if m.get("eval_failed") or not f.exists() or not dn.exists():
+            continue
+        fr = json.load(open(f))
+        out.append({"id": f"{mf.parent.parent.name}/{mf.parent.name}", "dir": mf.parent, "speed": m["speed"],
+                    "falls": m["screen"]["falls"] + fr["falls"], "runs": m["screen"]["runs"] + fr["runs"]})
+    return out
+
+
+def pick_candidates(C: dict) -> dict:
+    hub = REPO / C["hub"]["root"]
+    ms = members(C)
+    if not ms:
+        raise SystemExit("[4 candidates] no evaluated speedmax member")
+    fast = max(ms, key=lambda x: (x["speed"], -x["falls"], x["id"]))
+    stab = min(ms, key=lambda x: (x["falls"], -x["speed"], x["id"]))
+    ref = json.load(open(hub / "ref" / "metrics.json"))
+
+    def spec(name: str, m: dict | None) -> dict:
+        if m is None:
+            return {"name": name, "source": "REF", "ckpt": str((hub / "ref" / "model_REF.pt").relative_to(REPO)),
+                    "config": C["ref"]["config"], "task": "xTerra-Mjlab-Velocity-Dhav1w-E2E-S4V",
+                    "metrics": str((hub / "ref" / "metrics.json").relative_to(REPO)), "speed": ref["speed"],
+                    "segments": []}
+        dn = json.load(open(m["dir"] / "done.json"))
+        segs, cur = [], m["dir"]
+        while True:   # lineage REF -> this member (parent links of the instructions)
+            ins = json.load(open(cur / "instruction.json"))
+            segs.append(f"{cur.parent.name}/{cur.name}")
+            if ins["parent"]["kind"] == "REF":
+                break
+            cur = hub / "rounds" / f"r{int(ins['parent']['round']):02d}" / ins["parent"]["member"]
+        return {"name": name, "source": m["id"], "ckpt": str((hub / dn["path"]).relative_to(REPO)),
+                "config": str((m["dir"] / "work" / "pipeline.yaml").relative_to(REPO)), "task": C["task"],
+                "metrics": str((m["dir"] / "metrics.json").relative_to(REPO)), "speed": m["speed"],
+                "falls_576": f"{m['falls']}/{m['runs']}", "segments": segs[::-1]}
+    return {"x2": spec("x2", None), "fastest": spec("fastest", fast), "stable": spec("stable", stab),
+            "rules": {"fastest": "max speed objective over every evaluated member",
+                      "stable": "min falls on 288 screen + 288 fresh, ties faster first"}}
+
+
+def collect_segments(C: dict, segs: list[str]) -> None:
+    """Copy a member's speedmax segments (events, params, checkpoint) into logs/speedmax/segments/<rRR_mM>/ so the
+    continuous logs of a candidate live in the repository."""
+    hub = REPO / C["hub"]["root"]
+    for sid in segs:
+        M = hub / "rounds" / sid
+        dst = REPO / "logs" / "speedmax" / "segments" / sid.replace("/", "_")
+        if (dst / "selected").exists():
+            continue
         dn = json.load(open(M / "done.json"))
-        return {"name": w, "ckpt": hub / dn["path"], "config": M / "work" / "pipeline.yaml", "task": C["task"],
-                "metrics": M / "metrics.json", "fresh": M / "fresh.json"}
-    return {"name": "REF", "ckpt": hub / "ref" / "model_REF.pt", "config": REPO / C["ref"]["config"],
-            "task": "xTerra-Mjlab-Velocity-Dhav1w-E2E-S4V", "metrics": hub / "ref" / "metrics.json",
-            "fresh": hub / "ref" / "fresh" / "r01.json"}
+        out = M / "out"
+        r = dst / "runs" / Path(dn["run_dir"]).name
+        r.mkdir(parents=True, exist_ok=True)
+        for ev in out.glob("events.out.tfevents.*"):
+            shutil.copy2(ev, r / ev.name)
+        if (out / "params").exists() and not (r / "params").exists():
+            shutil.copytree(out / "params", r / "params")
+        (dst / "selected").mkdir(parents=True, exist_ok=True)
+        shutil.copy2(hub / dn["path"], dst / "selected" / Path(dn["path"]).name)
+        for f in ("instruction.json", "done.json", "metrics.json", "fresh.json"):
+            if (M / f).exists():
+                shutil.copy2(M / f, dst / f)
+        log(f"[4 candidates] segment {sid} -> {dst.relative_to(REPO)}")
 
 
 def mean_std_last(run_dir: Path) -> float | None:
@@ -256,83 +320,152 @@ def wilson(k: int, n: int, z: float = 1.96) -> tuple[float, float]:
     return (max(0.0, c - h), min(1.0, c + h))
 
 
-def step_convergence(dec: dict | None, dry: bool) -> Path | None:
-    import yaml
+FINAL_SEEDS = (600, 700, 1700)   # 864 never-used runs, the same for every candidate (speedmax.yaml final.seed0)
 
-    C = yaml.safe_load(open(REPO / SM_CFG))
-    acc = CONV / "accepted.json"
-    if acc.exists():
-        a = json.load(open(acc))
-        log(f"[4 convergence] done: {a}")
-        return REPO / a["ckpt"] if a.get("accepted") else None
+
+def step_candidate(C: dict, c: dict, dry: bool) -> dict | None:
+    """std convergence v2 on candidate c in its own training env, then the same evaluation for every candidate
+    (GPU probes + eval_speedmax: gate, 288 screen, speed / torque probes + 864 runs on FINAL_SEEDS), then the export
+    to candidates/<name>/ with a model card. Returns the candidate's record."""
+    name = c["name"]
+    D = CONV / name
+    rec_f = D / "result.json"
+    if rec_f.exists():
+        r = json.load(open(rec_f))
+        log(f"[5 {name}] done: std {r['mean_std_last']}, falls {r['falls_288']} / {r['falls_864']}, speed {r['speed']:.3f}")
+        return r
     if dry:
-        log(f"[4 convergence] TODO: launch_conv2.sh on the speedmax winner ({CONV_ARGS})")
+        log(f"[5 {name}] TODO: convergence v2 on {c['source']} ({c['ckpt']}), evaluation, export to candidates/{name}/")
         return None
-    c = candidate(C, dec)
     hub = REPO / C["hub"]["root"]
-    run, last = CONV_ARGS["run"], CONV_ARGS["iters"] - 1
+    run, last = f"branch_conv2_{name}", CONV_ARGS["iters"] - 1
+    D.mkdir(parents=True, exist_ok=True)
     if not sorted(TB.glob(f"*_{run}/model_{last}.pt")):
-        log(f"[4 convergence] candidate {c['name']} {c['ckpt']} env {c['config']} task {c['task']}")
-        sh(["bash", "train/branches/launch_conv2.sh", run, str(Path(c["ckpt"]).relative_to(REPO)),
-            str(Path(c["config"]).relative_to(REPO)), c["task"], f"{CAP:g}",
+        while subprocess.run(["nvidia-smi", "--query-compute-apps=pid", "--format=csv,noheader"], capture_output=True,
+                             text=True).stdout.count("\n") >= 2:   # <= 2 GPU trainings in total
+            time.sleep(300)
+        log(f"[5 {name}] convergence v2 on {c['source']}: {c['ckpt']} env {c['config']} task {c['task']} {CONV_ARGS}")
+        sh(["bash", "train/branches/launch_conv2.sh", run, c["ckpt"], c["config"], c["task"], f"{CAP:g}",
             str((hub / "ref" / "carried_ranges.json").relative_to(REPO)), str(CONV_ARGS["anneal"]),
-            str(CONV_ARGS["iters"]), str(CONV_ARGS["beta"]), str(CONV_ARGS["perturb"])], CONV / "train.log.tmp")
+            str(CONV_ARGS["iters"]), str(CONV_ARGS["beta"]), str(CONV_ARGS["perturb"])], D / f"{run}.train.log")
     if not sorted(TB.glob(f"*_{run}/model_{last}.pt")):
-        raise SystemExit(f"[4 convergence] FAILED: no model_{last}.pt")
-    (CONV / "train.log.tmp").replace(CONV / f"{run}.train.log") if (CONV / "train.log.tmp").exists() else None
-    ck = collect(run, CONV, last, CONV / f"{run}.train.log")
+        raise SystemExit(f"[5 {name}] FAILED: no model_{last}.pt (see {D / f'{run}.train.log'})")
+    ck = collect(run, D, last, D / f"{run}.train.log")
     std = mean_std_last(sorted(TB.glob(f"*_{run}"))[-1])
-    # judge: GPU probes + the speedmax CPU evaluation (288 screen) + the candidate's fresh seeds, vs the candidate
     sys.path.insert(0, str(REPO / "fine_tune" / "pbt"))
     import common as K  # noqa: E402
+    import speedmax as S  # noqa: E402
     import worker  # noqa: E402
 
     Cc = K.load_cfg(REPO / SM_CFG)
-    ev = CONV / "eval"
+    ev = D / "eval"
+    wk = ["--workers", str(Cc.get("eval_workers", 8))]
     if not (ev / "gpu.json").exists():
         worker.gpu_probes(Cc, hub, ck, ev)
-    if not (CONV / "metrics.json").exists():
+    if not (D / "metrics.json").exists():
         sh([PY, "fine_tune/pbt/eval_speedmax.py", "--ckpt", str(ck), "--out", str(ev), "--metrics",
-            str(CONV / "metrics.json"), "--health", "ok", "--gpu", str(ev / "gpu.json"), "--workers",
-            str(Cc.get("eval_workers", 8))], CONV / "eval.log")
-    fr = json.load(open(c["fresh"])) if Path(c["fresh"]).exists() else None
-    if fr and not (CONV / "fresh.json").exists():
-        pol = sorted(ev.glob("S4V/gates/*/export/final.pt"))[-1]
-        sh([PY, "fine_tune/pbt/eval_speedmax.py", "--fresh", "--policy", str(pol), "--out", str(ev), "--seed0",
-            str(fr["seed0"]), "--seeds", str(fr.get("seeds", 96)), "--metrics", str(CONV / "fresh.json"),
-            "--workers", str(Cc.get("eval_workers", 8))], CONV / "eval.log")
-    m, mc = json.load(open(CONV / "metrics.json")), json.load(open(c["metrics"]))
-    k = m["screen"]["falls"] + (json.load(open(CONV / "fresh.json"))["falls"] if fr else 0)
-    n = m["screen"]["runs"] + (fr["runs"] if fr else 0)
-    kc = mc["screen"]["falls"] + (fr["falls"] if fr else 0)
-    lo, _ = wilson(k, n)
-    _, hi_c = wilson(kc, n)
-    ok = std is not None and std < 0.3 and lo <= hi_c
-    res = {"candidate": c["name"], "ckpt": str(ck.relative_to(REPO)), "mean_std_last": std, "falls": f"{k}/{n}",
-           "candidate_falls": f"{kc}/{n}", "wilson_lo": lo, "candidate_wilson_hi": hi_c, "speed": m["speed"],
-           "candidate_speed": mc["speed"], "accepted": ok}
-    json.dump(res, open(acc, "w"), indent=1)
-    log(f"[4 convergence] {'ACCEPTED' if ok else 'NOT accepted'}: {res}")
-    if not ok:
-        raise SystemExit("[4 convergence] not accepted: final.pt NOT replaced; report and decide")
-    return ck
+            str(D / "metrics.json"), "--health", "ok", "--gpu", str(ev / "gpu.json"), *wk], D / "eval.log")
+    pol = sorted(ev.glob("S4V/gates/*/export/final.pt"))[-1]
+    rows = []
+    for s0 in FINAL_SEEDS:
+        f = ev / f"fresh_{s0}.json"
+        if not f.exists():
+            sh([PY, "fine_tune/pbt/eval_speedmax.py", "--fresh", "--policy", str(pol), "--out", str(ev), "--seed0",
+                str(s0), "--seeds", "96", "--metrics", str(ev / f"final_{s0}.json"), *wk], D / "eval.log")
+        rows += json.load(open(f))
+    m = json.load(open(D / "metrics.json"))
+    st864 = S.stats(rows, FINAL_SEEDS[0])
+    pre = json.load(open(REPO / c["metrics"]))
+    res = {"name": name, "source": c["source"], "lineage": ["S0..S4V", "speed-6 A2/P/stage1/stage2/stage4", "X2"]
+           + c["segments"] + [f"convergence {run}"], "ckpt": str(ck.relative_to(REPO)), "mean_std_last": std,
+           "std_ok": std is not None and std < 0.3, "speed": m["speed"], "speed_before_std": pre["speed"],
+           "probe": m["probe"], "falls_288": f"{m['screen']['falls']}/{m['screen']['runs']}",
+           "falls_288_before_std": f"{pre['screen']['falls']}/{pre['screen']['runs']}",
+           "falls_864": f"{st864['falls']}/{st864['runs']}", "stats_864": st864, "torque": m["torque"],
+           "audit": f"{m['audit']['audit_pass']}/{m['audit']['audit_total']}", "gap_min": m["audit"]["gap_min"],
+           "ww": m["ww"]["ww_events"], "selfcol": sum(m["selfcol"].values()), "slope": m["slope"]}
+    json.dump(res, open(rec_f, "w"), indent=1)
+    export_candidate(name, ck, res)
+    log(f"[5 {name}] std {std}, falls {res['falls_288']} / {res['falls_864']}, speed {m['speed']:.3f}")
+    return res
 
 
-def step_export(ck: Path | None, dry: bool) -> None:
-    if dry or ck is None:
-        log("[5 export] TODO" if dry else "[5 export] skipped (no accepted converged checkpoint)")
-        return
-    out = REPO / "logs" / "convergence" / "export"
+def export_candidate(name: str, ck: Path, res: dict) -> None:
+    out = CAND_DIR / name
     flags = subprocess.run([PY, "train/run_pipeline.py", "export-flags"], cwd=REPO, capture_output=True,
                            text=True).stdout.split()
-    if sh([PY, "scripts/export_deploy.py", str(ck), "--out", str(out), *EXPORT_FLAGS, *flags]):
-        raise SystemExit("[5 export] FAILED")
+    if sh([PY, "scripts/export_deploy.py", str(ck), "--out", str(out), *EXPORT_FLAGS, *flags], CONV / name / "export.log"):
+        raise SystemExit(f"[5 {name}] export FAILED")
+    for junk in ("final_unclamped.pt", "params"):
+        p = out / junk
+        if p.is_dir():
+            shutil.rmtree(p)
+    P = res["probe"]
+    card = [f"# Candidate `{name}` ({res['source']} + std convergence)", "",
+            f"Lineage: {' -> '.join(res['lineage'])}.", "",
+            "| measure | value |", "|---|---|",
+            f"| mean action std at the end of training | {res['mean_std_last']:.3f} ({'< 0.3 OK' if res['std_ok'] else 'NOT < 0.3'}) |",
+            f"| speed objective (mean flat speed, cmd 6.5 / 7.0, 0 / 10 kg) | {res['speed']:.3f} m/s (before std step {res['speed_before_std']:.3f}) |",
+            f"| flat speed cmd 6.5 / 7.0, 0 kg | {P['6.5@0kg']:.2f} / {P['7@0kg']:.2f} m/s |",
+            f"| flat speed cmd 6.5 / 7.0, 10 kg | {P['6.5@10kg']:.2f} / {P['7@10kg']:.2f} m/s |",
+            f"| falls, 288-run screen (seeds 200-295) | {res['falls_288']} (before std step {res['falls_288_before_std']}) |",
+            f"| falls, 864 runs (seeds 600-695, 700-795, 1700-1795; same for every candidate) | {res['falls_864']} |",
+            f"| worst 5 s motor torque | {res['torque']['nm']:.2f} N*m |",
+            f"| audit | {res['audit']}, min self-clearance gap {res['gap_min'] * 1000:.1f} mm |",
+            f"| same-side wheel contacts / self-contacts (probes) | {res['ww']} / {res['selfcol']} |",
+            f"| slopes | {res['slope']['slope_falls']}/{res['slope']['slope_runs']} falls, {res['slope']['slope_targets_met']}/7 targets |",
+            "", f"Checkpoint: `{res['ckpt']}`. Ship it with `python train/run_all.py --choose {name}`."]
+    (out / "MODEL_CARD.md").write_text("\n".join(card) + "\n")
+    log(f"[5 {name}] exported to {out.relative_to(REPO)} (final.pt sha {sha(out / 'final.pt')[:12]})")
+
+
+def step_candidates(dry: bool) -> None:
+    import yaml
+
+    C = yaml.safe_load(open(REPO / SM_CFG))
+    cf = CONV / "candidates.json"
+    if cf.exists():
+        cands = json.load(open(cf))
+    elif dry:
+        log("[4 candidates] TODO: pick x2 / fastest / stable from the hub's records")
+        return
+    else:
+        cands = pick_candidates(C)
+        CONV.mkdir(parents=True, exist_ok=True)
+        json.dump(cands, open(cf, "w"), indent=1)
+        log(f"[4 candidates] x2 = REF, fastest = {cands['fastest']['source']} ({cands['fastest']['speed']:.3f}), "
+            f"stable = {cands['stable']['source']} ({cands['stable'].get('falls_576')})")
+    for name in ("x2", "fastest", "stable"):
+        if not dry:
+            collect_segments(C, cands[name]["segments"])
+        step_candidate(C, cands[name], dry)
+    if not dry:
+        rows = [json.load(open(CONV / n / "result.json")) for n in ("x2", "fastest", "stable")]
+        L = ["# Candidates (choose one: `python train/run_all.py --choose <name>`)", "",
+             "| name | source | std | speed obj | falls 288 | falls 864 | torque | audit |", "|---|---|---|---|---|---|---|---|"]
+        for r in rows:
+            L.append(f"| {r['name']} | {r['source']} | {r['mean_std_last']:.3f} | {r['speed']:.3f} | {r['falls_288']} | "
+                     f"{r['falls_864']} | {r['torque']['nm']:.2f} | {r['audit']} |")
+        (CAND_DIR / "README.md").write_text("\n".join(L) + "\n\nEach folder: final.pt, deploy.yaml, agent.yaml, "
+                                            "MODEL_CARD.md. Logs: logs/convergence/<name>/, one continuous "
+                                            "TensorBoard run per candidate in logs/tensorboard/<name>/line.\n")
+        log("[run_all] three candidates ready in candidates/: choose with --choose x2|fastest|stable")
+
+
+def choose(name: str) -> None:
+    src = CAND_DIR / name
+    if not (src / "final.pt").exists():
+        raise SystemExit(f"candidates/{name}/final.pt does not exist")
     for f in ("final.pt", "deploy.yaml"):
-        shutil.copy2(out / f, REPO / f)
-        shutil.copy2(out / f, REPO / "submission" / f)
+        shutil.copy2(src / f, REPO / f)
+    for f in ("final.pt", "deploy.yaml", "agent.yaml", "final_weights.pt", "MODEL_CARD.md"):
+        if (src / f).exists():
+            shutil.copy2(src / f, REPO / "submission" / f)
+    json.dump({"chosen": name, "at": time.strftime("%F %T"), "final_pt_sha256": sha(REPO / "final.pt")},
+              open(CONV / "chosen.json", "w"), indent=1)
     sh([PY, "runners/policy.py", "final.pt"])
     sh([PY, "scripts/export_final.py", "--check", "final.pt"])
-    log(f"[5 export] final.pt = {ck.relative_to(REPO)} (sha {sha(REPO / 'final.pt')[:12]}); commit by hand")
+    log(f"[choose] final.pt = candidates/{name} (sha {sha(REPO / 'final.pt')[:12]}); commit by hand")
 
 
 def from_zero() -> None:
@@ -350,17 +483,21 @@ def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--dry", action="store_true")
     ap.add_argument("--from-zero", action="store_true")
+    ap.add_argument("--choose", choices=("x2", "fastest", "stable"), default=None,
+                    help="ship candidates/<name> as final.pt (root + submission/)")
     a = ap.parse_args()
+    if a.choose:
+        choose(a.choose)
+        return 0
     if a.from_zero and not a.dry:
         from_zero()
     log(f"[run_all] start (dry {a.dry})")
     if not step_pipeline(a.dry) and a.dry:
-        step_chain(True), step_speedmax(True), step_convergence(None, True), step_export(None, True)
+        step_chain(True), step_speedmax(True), step_candidates(True)
         return 0
     step_chain(a.dry)
-    dec = step_speedmax(a.dry)
-    ck = step_convergence(dec, a.dry)
-    step_export(ck, a.dry)
+    step_speedmax(a.dry)
+    step_candidates(a.dry)
     log("[run_all] finished")
     return 0
 
