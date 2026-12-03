@@ -4,7 +4,7 @@ How this list was made (2026-12-03): every `.py` / `.sh` file of the branch (148
 for references (path, file name or module name) from every other code, config, test, README and launcher file, then
 transitively from the real entry points: `train/run_all.py` (the whole training), `train/run_pipeline.py` and
 `train/launch.sh` (the pipeline), `runners/` (deployment), `tests/` (the test suite), `configs/`, `README.md` and the
-organisers' README. Dynamic imports were checked by hand (`terrain_broad.py` BASES, `importlib` uses,
+organisers' starter tools. Dynamic imports were checked by hand (`terrain_broad.py` BASES, `importlib` uses,
 `spec_from_file_location`). A file is listed only if nothing reachable from those entry points uses it.
 
 ## 1. Launchers of experiments that are not on the submitted path, or superseded by `train/run_all.py`
@@ -45,6 +45,7 @@ same `launch_speedlane.sh` / `launch_conv2.sh` commands (`launch_speedlane.sh` a
 | `train/branches/summarize_planB.py` | used only by `eval_when_done.sh` |
 | `train/branches/eval_screen.sh` | used only by the screen / validation scripts above |
 | `train/branches/launch_screen.py` | used only by the screen / validation scripts above |
+| `train/branches/eval_speed6_lite.py` | lighter speed-6 evaluation; called only by the unused launchers above |
 
 ## 2. One-off diagnostic scripts (not called by training, evaluation, export or tests)
 
@@ -73,7 +74,7 @@ same `launch_speedlane.sh` / `launch_conv2.sh` commands (`launch_speedlane.sh` a
   `xterra_loco.mjlab.*`); nothing here imports them, but external tools of the organisers' starter may.
 - `scripts/train_hs_dhav1w.sh`, `scripts/eval_hs_dhav1w.sh`, `scripts/sim2sim_mujoco_dhav1w.py`,
   `scripts/eval_policy_dhav1w.py`, `scripts/mjlab/play.py`, `scripts/mjlab/eval_speed_sweep.py`: the organisers'
-  starter entry points / tools (docs/ORGANISERS_README.md).
+  starter entry points / tools.
 - `train/eval/terrain_view_xt2026.py`, `train/eval/slope_view.py`: MuJoCo viewers run by hand to watch a policy.
 - `train/eval/fall_diagnosis.py`, `train/eval/track_probe.py`: analysis tools run by hand (the falls / trips table of
   the report comes from `fall_diagnosis.py`).
