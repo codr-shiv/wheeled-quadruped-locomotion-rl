@@ -122,6 +122,9 @@ def main() -> None:
         return path
 
     TR.build_gamma_scene = build_with_ramps
+    sys.path.insert(0, str(REPO / "train" / "eval"))
+    from wheel_eval_hook import install_from_env as _install_wheel_eval  # noqa: E402
+    _install_wheel_eval()
     sys.argv = [str(VENDOR / "scripts" / "Terrain.py")] + rest
     TR.main()
 

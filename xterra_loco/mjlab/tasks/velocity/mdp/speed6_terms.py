@@ -69,6 +69,43 @@ def rear_of_front(trig: torch.Tensor) -> torch.Tensor:
     return out
 
 
+def wheel_damping_for_wmax(
+    w_max: float | torch.Tensor,
+    sat: float = _C.WHEEL_SATURATION_EFFORT,
+    v_nl: float = _C.WHEEL_NO_LOAD_SPEED,
+    frictionloss: float = _C.WHEEL_JOINT_FRICTIONLOSS,
+):
+    """Wheel joint viscous damping putting free-spin equilibrium at ``w_max`` (rad/s)."""
+    return (sat * (1.0 - w_max / v_nl) - frictionloss) / w_max
+
+
+def wheel_vnl_for_wmax(
+    w_max: float | torch.Tensor,
+    sat: float = _C.WHEEL_SATURATION_EFFORT,
+    b_nom: float = _C.WHEEL_JOINT_DAMPING,
+    frictionloss: float = _C.WHEEL_JOINT_FRICTIONLOSS,
+):
+    """DC motor ``velocity_limit`` putting free-spin equilibrium at ``w_max`` under nominal damping ``b_nom``."""
+    drag = frictionloss + b_nom * w_max
+    return w_max / (1.0 - drag / sat)
+
+
+def wheel_band_at_step(
+    step: int,
+    steps_per_iter: int = 24,
+    anneal_iters: int = 350,
+    w_start: float = _C.WHEEL_MAX_SPEED,
+    w_lo_end: float = 33.0,
+    w_hi_end: float = 35.0,
+) -> tuple[float, float, float]:
+    """Return ``(w_lo, w_hi, frac)`` linearly annealed over ``anneal_iters`` PPO iterations."""
+    total_steps = int(anneal_iters) * int(steps_per_iter)
+    frac = 1.0 if total_steps <= 0 else min(max(float(step) / float(total_steps), 0.0), 1.0)
+    w_lo = float(w_start) + frac * (float(w_lo_end) - float(w_start))
+    w_hi = float(w_start) + frac * (float(w_hi_end) - float(w_start))
+    return w_lo, w_hi, frac
+
+
 # --------------------------------------------------------------------------- #
 # Doc 2.A.1: flat dash episodes.
 # --------------------------------------------------------------------------- #
@@ -170,7 +207,11 @@ class Speed6VelocityCommand(DeployRampVelocityCommand):
         d = float(getattr(self.cfg, "acs_delta", 0.0))
         if d <= 0.0:
             return
-        floor = torch.full((env_ids.numel(),), float(self.cfg.acs_floor), device=self.device)
+        base_floor = float(self.cfg.acs_floor)
+        if getattr(self.cfg, "acs_floor_end", None) is not None:
+            frac = float(getattr(self._env, "_xt_wheel_frac", 0.0))
+            base_floor = base_floor + frac * (float(self.cfg.acs_floor_end) - base_floor)
+        floor = torch.full((env_ids.numel(),), base_floor, device=self.device)
         floor = torch.where(self.is_lane_env[env_ids], torch.full_like(floor, float(self.cfg.lane_lo)), floor)
         floor = torch.where(self.is_dash_env[env_ids], torch.full_like(floor, float(self.cfg.dash_lo)), floor)
         vx = self.robot.data.root_link_lin_vel_b[env_ids, 0]
@@ -183,17 +224,20 @@ class Speed6VelocityCommandCfg(DeployRampVelocityCommandCfg):
     lane_share: float = 0.0
     lane_lo: float = 5.0
     dash_lo: float = 5.0
+    acs_floor_end: float | None = None
 
     def build(self, env):
         return Speed6VelocityCommand(self, env)
 
 
-def upgrade_to_speed6_command_cfg(env_cfg, lane_share: float, lane_lo: float, dash_lo: float) -> None:
+def upgrade_to_speed6_command_cfg(env_cfg, lane_share: float, lane_lo: float, dash_lo: float,
+                                  acs_floor_end: float | None = None) -> None:
     old = env_cfg.commands["twist"]
     assert isinstance(old, DeployRampVelocityCommandCfg), type(old)
     fields = {f.name: getattr(old, f.name) for f in dataclasses.fields(old)}
     env_cfg.commands["twist"] = Speed6VelocityCommandCfg(**fields, lane_share=float(lane_share),
-                                                         lane_lo=float(lane_lo), dash_lo=float(dash_lo))
+                                                         lane_lo=float(lane_lo), dash_lo=float(dash_lo),
+                                                         acs_floor_end=acs_floor_end)
 
 
 # --------------------------------------------------------------------------- #
@@ -273,7 +317,25 @@ class stumble_reflex6(dt.stumble_reflex):
 
 
 RELAX_KEYS = ("relax_sensor", "relax_hold_s", "relax_scale", "relax_force_min", "relax_tilt_deg", "relax_v_gate",
-              "relax_command")
+              "relax_v_gate_end", "relax_command")
+
+
+class wheel_gate_shift:
+    """Wraps a reward term and shifts specified scalar parameters linearly with ``env._xt_wheel_frac``."""
+
+    def __init__(self, cfg, env: "ManagerBasedRlEnv"):
+        p = dict(cfg.params)
+        inner = p.pop("shift_inner")
+        self._shifts = dict(p.pop("wheel_shifts"))
+        self._kw = p
+        self._inner = inner(dataclasses.replace(cfg, func=inner, params=p), env) if isinstance(inner, type) else inner
+
+    def __call__(self, env, shift_inner=None, wheel_shifts=None, **kw):
+        frac = float(getattr(env, "_xt_wheel_frac", 0.0))
+        params = dict(self._kw)
+        for name, (start, end) in self._shifts.items():
+            params[name] = float(start) + frac * (float(end) - float(start))
+        return self._inner(env, **params)
 
 
 class impact_speed_relax:
@@ -292,8 +354,8 @@ class impact_speed_relax:
             env._xt_impact_step = -1
 
     def __call__(self, env, inner=None, relax_sensor="wheels_edge_contact", relax_hold_s=1.2, relax_scale=0.2,
-                 relax_force_min=30.0, relax_tilt_deg=45.0, relax_v_gate=_C.WHEEL_ROLL_LIMIT, relax_command="twist",
-                 **kw):
+                 relax_force_min=30.0, relax_tilt_deg=45.0, relax_v_gate=_C.WHEEL_ROLL_LIMIT,
+                 relax_v_gate_end: float | None = None, relax_command="twist", **kw):
         v = self._inner(env, **self._kw)
         step = int(env.common_step_counter)
         if env._xt_impact_step != step:
@@ -301,9 +363,74 @@ class impact_speed_relax:
             env._xt_impact_timer = impact_timer_step(env._xt_impact_timer, strike, env.episode_length_buf <= 1,
                                                      float(relax_hold_s), env.step_dt)
             env._xt_impact_step = step
+        gate = float(relax_v_gate)
+        if relax_v_gate_end is not None:
+            frac = float(getattr(env, "_xt_wheel_frac", 0.0))
+            gate = gate + frac * (float(relax_v_gate_end) - gate)
         cmd = env.command_manager.get_command(relax_command)[:, 0]
-        relax = (env._xt_impact_timer > 0) & (cmd > float(relax_v_gate))
+        relax = (env._xt_impact_timer > 0) & (cmd > gate)
         return v * torch.where(relax, torch.full_like(v, float(relax_scale)), torch.ones_like(v))
+
+
+class wheel_max_speed_reset:
+    """Reset event AFTER xt_adr_sample: anneals target max wheel speed band and applies per-env wheel
+    ``dof_damping`` (preserving ADR ``joint_damping_scale``) and optionally ``velocity_limit_motor``."""
+
+    from mjlab.managers.event_manager import RecomputeLevel as _RL
+
+    model_fields = ("dof_damping",)
+    recompute = _RL.set_const
+
+    def __init__(self, cfg, env: "ManagerBasedRlEnv"):
+        robot = env.scene["robot"]
+        local_j, _ = robot.find_joints((".*_wheel_joint",), preserve_order=True)
+        self._wheel_dofs = robot.indexing.joint_v_adr[local_j].to(env.device)
+        self._def_damp = env.sim.get_default_field("dof_damping")[self._wheel_dofs].clamp_min(1e-9)
+        self._wheel_act = next(
+            (a for a in robot._actuators if any("wheel" in e for e in a.cfg.target_names_expr)),
+            None,
+        )
+        self._gen = torch.Generator(device=env.device)
+        self._gen.manual_seed(42)
+        env._xt_wheel_frac = 0.0
+        env._xt_wheel_wmax = torch.full((env.num_envs,), float(_C.WHEEL_MAX_SPEED), device=env.device)
+
+    def __call__(self, env, env_ids: torch.Tensor | None, mode: str = "damping", steps_per_iter: int = 24,
+                 anneal_iters: int = 350, w_start: float = _C.WHEEL_MAX_SPEED, w_lo_end: float = 33.0,
+                 w_hi_end: float = 35.0):
+        if env_ids is None:
+            env_ids = torch.arange(env.num_envs, device=env.device)
+        else:
+            env_ids = env_ids.to(env.device).long()
+        if env_ids.numel() == 0:
+            return
+        w_lo, w_hi, frac = wheel_band_at_step(
+            int(env.common_step_counter), steps_per_iter, anneal_iters, w_start, w_lo_end, w_hi_end
+        )
+        env._xt_wheel_frac = frac
+        n = env_ids.numel()
+        w_max = w_lo + (w_hi - w_lo) * torch.rand(n, device=env.device, generator=self._gen)
+        env._xt_wheel_wmax[env_ids] = w_max
+
+        m = env.sim.model
+        ei = env_ids.reshape(-1, 1)
+        wd = self._wheel_dofs.reshape(1, -1)
+        # adr._apply_joint_damping writes default_damping * scale_i right before this reset event runs.
+        adr_scale = (m.dof_damping[ei, wd[:, :1]] / self._def_damp[:1]).clamp(0.5, 2.0)
+
+        if mode == "mixed" and self._wheel_act is not None and self._wheel_act.velocity_limit_motor is not None:
+            use_vnl = torch.rand(n, device=env.device, generator=self._gen) < 0.5
+            bw_target = torch.where(use_vnl, torch.full_like(w_max, float(_C.WHEEL_JOINT_DAMPING)),
+                                    wheel_damping_for_wmax(w_max))
+            vnl_target = torch.where(use_vnl, wheel_vnl_for_wmax(w_max),
+                                     torch.full_like(w_max, float(_C.WHEEL_NO_LOAD_SPEED)))
+            self._wheel_act.velocity_limit_motor[env_ids] = vnl_target[:, None]
+        else:
+            bw_target = wheel_damping_for_wmax(w_max)
+            if self._wheel_act is not None and self._wheel_act.velocity_limit_motor is not None:
+                self._wheel_act.velocity_limit_motor[env_ids] = float(_C.WHEEL_NO_LOAD_SPEED)
+
+        m.dof_damping[ei, wd] = bw_target[:, None] * adr_scale
 
 
 class sustained_torque_rms:

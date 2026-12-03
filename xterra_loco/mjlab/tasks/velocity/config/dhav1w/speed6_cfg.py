@@ -53,16 +53,31 @@ def apply_speed6(cfg, P: dict, play: bool) -> None:
         bi = cfg.events["base_inertia"]
         cfg.events["base_inertia"] = dataclasses.replace(bi, params={**bi.params, "corner_frac": float(S["corner_lane"])})
     # ---- doc 2.A.1-2: dash episodes + speed lane (ACS floors per lane) ----
+    wa = S.get("wheel_adapt") or {}
+    wa_shift = bool(wa.get("enabled") and wa.get("shift_gates"))
+    v0_end = float(wa.get("v0_end", C.WHEEL_ROLL_LIMIT))
+    v_lo_end = float(wa.get("v_lo_end", 3.0))
+    vw_end = float(wa.get("v_wheel_target_end", 3.0))
     d = S.get("dash") or {}
     lane = S.get("lane") or {}
     lane_lo = float(lane.get("lo", 5.0))
     dash_lo = float(S["dash_lane_lo"]) if S.get("dash_lane_lo") is not None else float(d.get("lo", lane_lo))
-    s6.upgrade_to_speed6_command_cfg(cfg, lane_share=float(lane.get("share", 0.0)), lane_lo=lane_lo, dash_lo=dash_lo)
+    s6.upgrade_to_speed6_command_cfg(cfg, lane_share=float(lane.get("share", 0.0)), lane_lo=lane_lo,
+                                     dash_lo=dash_lo, acs_floor_end=v0_end if wa_shift else None)
     if float(d.get("p", 0.0)) > 0:
         cfg.events["dash_reset"] = EventTermCfg(   # appended: runs after reset_base and tilt_gravity
             func=s6.dash_reset, mode="reset",
             params={"p": float(d["p"]), "back": float(d.get("back", 3.0)), "yaw": float(d.get("yaw", 0.1)),
                     "column": d.get("column", "flat")})
+    if wa.get("enabled"):
+        cfg.events["wheel_max_speed"] = EventTermCfg(   # appended after xt_adr_sample so ADR damping scales cleanly
+            func=s6.wheel_max_speed_reset, mode="reset",
+            params={"mode": str(wa.get("mode", "damping")),
+                    "steps_per_iter": int(wa.get("steps_per_iter", 24)),
+                    "anneal_iters": int(wa.get("anneal_iters", 350)),
+                    "w_start": float(wa.get("w_start", C.WHEEL_MAX_SPEED)),
+                    "w_lo_end": float(wa.get("w_lo_end", 33.0)),
+                    "w_hi_end": float(wa.get("w_hi_end", 35.0))})
     # ---- doc 2.B: rewards ----
     R = cfg.rewards
     st = S.get("stumble") or {}
@@ -80,15 +95,40 @@ def apply_speed6(cfg, P: dict, play: bool) -> None:
     if float(sq.get("weight", 0.0)) != 0:
         R["sustained_torque"] = RewardTermCfg(func=s6.sustained_torque_rms, weight=-abs(float(sq["weight"])),
                                               params={"frac": float(sq["frac"]), "window_s": float(sq.get("window_s", 5.0))})
+    if wa_shift:
+        shift_specs = {
+            "joint_pos_penalty": {"v_lo": (3.0, v_lo_end), "v_hi": (float(C.WHEEL_ROLL_LIMIT), v0_end)},
+            "track_lin_vel_x_exp": {"v0": (float(C.WHEEL_ROLL_LIMIT), v0_end)},
+            "track_lin_vel_x_wide": {"v0": (float(C.WHEEL_ROLL_LIMIT), v0_end)},
+            "diagonal_pair_gait": {"v0": (float(C.WHEEL_ROLL_LIMIT), v0_end)},
+            "thigh_drive": {"gate_v": (float(C.WHEEL_ROLL_LIMIT), v0_end)},
+            "stroke_headroom": {"v0": (float(C.WHEEL_ROLL_LIMIT), v0_end),
+                                "v_wheel_target": (3.0, vw_end)},
+        }
+        for name, shifts in shift_specs.items():
+            if name not in R:
+                continue
+            t = R[name]
+            if t.func is dt.slope_scaled:
+                R[name] = RewardTermCfg(
+                    func=dt.slope_scaled, weight=t.weight,
+                    params={**t.params, "shift_inner": t.params["inner"], "wheel_shifts": shifts,
+                            "inner": s6.wheel_gate_shift})
+            else:
+                R[name] = RewardTermCfg(
+                    func=s6.wheel_gate_shift, weight=t.weight,
+                    params={**t.params, "shift_inner": t.func, "wheel_shifts": shifts})
     ir = S.get("impact_relax") or {}
     if ir:
         for name in ir["terms"]:
             if name not in R:
                 continue   # e.g. thigh_drive when off
             t = R[name]
-            R[name] = RewardTermCfg(
-                func=s6.impact_speed_relax, weight=t.weight,
-                params={**t.params, "inner": t.func, "relax_sensor": "wheels_edge_contact",
-                        "relax_hold_s": float(ir["hold_s"]), "relax_scale": float(ir["scale"]),
-                        "relax_force_min": 30.0, "relax_tilt_deg": 45.0, "relax_v_gate": float(C.WHEEL_ROLL_LIMIT)})
+            relax_params = {**t.params, "inner": t.func, "relax_sensor": "wheels_edge_contact",
+                            "relax_hold_s": float(ir["hold_s"]), "relax_scale": float(ir["scale"]),
+                            "relax_force_min": 30.0, "relax_tilt_deg": 45.0,
+                            "relax_v_gate": float(C.WHEEL_ROLL_LIMIT)}
+            if wa_shift:
+                relax_params["relax_v_gate_end"] = v0_end
+            R[name] = RewardTermCfg(func=s6.impact_speed_relax, weight=t.weight, params=relax_params)
     assert list(R)[0] == "stumble_reflex"
