@@ -146,39 +146,35 @@ normalised by the command).
 - 00:15 `A75` evals complete (`m400`: 0/72, audit 277/307, 0 kg 5.88/5.72, 10 kg 4.49/3.97, gap 0.73 min 0.59; `m499`: 3/72, audit 276/307, 0 kg 5.76/5.89, 10 kg 4.83/4.31, gap 0.63 min 0.17).
 - 00:25 `B2` & `B1` training complete (`B1` finished at 00:25). `B2 m300` eval complete: 4/72 falls, audit 273/307 (0 bad), 0 kg 5.79/5.62, 10 kg 4.48/4.14, gap 0.67 (min 0.21), rear knee p95 0.95/0.95 (≤ 1.0). `B2 m400` evaluating, then `B2 m499` and `B1 m300/400/499`.
 
-## PENDING WORK (updated 23:32, 2026-12-03) — a new agent continues from here
+- 01:02 `B2` & `B1` evals complete (all 12 branch checkpoints evaluated).
+- 01:04 User requested max cap `6.5` m/s on `wheel34 m400`: re-exported `logs/speed6/14_wheel34/selected/model_400.pt` with `--vx-max 6.5` (heading hold 2.0, wheel lock, lat-acc 2.943) → root `final.pt` / `deploy.yaml` and `submission/`; updated `EXPORT_FLAGS` in `train/run_all.py`, `tests/test_heading_hold.py`, `README.md`, `CLAUDE.md`, and `submission/MODEL_CARD.md`.
 
-Running (detached `setsid` processes; they survive this session; check with `pgrep -af "wheel34|run_name"`):
-1. **GPU queue** `train/branches/queue_wheel34B.sh` (log `logs/speed6/queue_B.log`): A75 training (running, cap 7.5,
-   `logs/speed6/branch_wheel34A75.train.log`) → then **B2** (`run_wheel34B2.sh`, config `speed6_wheel34B2.yaml`) →
-   then **B1** (`run_wheel34B1.sh`). All from wheel34 m400, anchor 0.2 to m400 at every command, cap 7.5, 500 it,
-   ~20–30 min each (slower while CPU evals run).
-2. **CPU eval chain** for A (cap 7.0): `eval_wheel34_branch.sh branch_wheel34A wheel34A 7.0 300 400 499`
-   (log `logs/speed6/eval_wheel34/branches_A.log`), ~15 min per checkpoint.
-3. **CPU eval queue** `train/branches/queue_wheel34_evals.sh` (log `logs/speed6/eval_wheel34/branches_queue.log`):
-   after the A chain, A75 → B2 → B1 (m300 / m400 / m499 each, eval_wheel34.py --cap 7.5 + gap_probe.py).
-   Outputs `logs/speed6/eval_wheel34/wheel34{A,A75,B2,B1}_m<N>/` and `gap_wheel34{...}_m<N>.json`.
-   Lesson: never edit a shell script while a bash process is running it (bash reads scripts incrementally); the
-   first A→A75 `&&` chain was killed for that reason and replaced by queue_wheel34_evals.sh.
+## Branch screen results (2026-12-04 01:02, W = 34 rad/s damping)
 
-Plan B (built 23:3x, tests 263 pass, GPU smoke OK): `speed6_terms.thigh_drive_legs` (per-leg thigh drive, rear ×2,
-replaces `thigh_drive` under the same key so impact_relax still wraps it), `knee_wall` (−Σ relu(|dq_calf|/12.15 −
-0.9)), `sweep_match` (grounded wheels: hub ground speed along body x ≈ |ω|·r; command-independent, unlike
-`stroke_headroom` whose target cmd − 2.55 is unreachable at high commands and pays ~0); config keys
-`speed6.thigh_legs / knee_wall / sweep_match`; `configs/branches/speed6_wheel34B1.yaml` (A + thigh_legs 1.5 +
-knee_wall 1.0) and `B2.yaml` (+ sweep_match 1.0, σ 0.5); tests `TestPlanB`.
+| candidate | falls / 72 | audit (bad) | 10 kg cmd 6.0 / 6.5 (avg) | 0 kg cmd 6.0 / 6.5 (avg) | gap ret (min) | rear knee p95 | rear thigh p95 | stride / lift |
+|---|---|---|---|---|---|---|---|---|
+| **wheel34 m400 (shipped, cap 6.5)** | **0/72** | **279/307** (0) | 4.56 / 4.17 (4.36) | 5.80 / 5.84 (5.82) | **0.82** (0.75) | 1.18 / 1.11 | 0.32 / 0.31 | 3.74 / 0.30 |
+| A m300 | 1/72 | 277/307 (0) | 4.48 / 3.96 (4.22) | 5.65 / 5.69 (5.67) | 0.60 (0.17) | 0.97 / 0.97 | 0.34 / 0.35 | 3.88 / 0.30 |
+| A m400 | 1/72 | 275/307 (0) | 4.58 / 4.07 (4.32) | 5.90 / 6.06 (5.98) | 0.61 (0.19) | 1.34 / 1.19 | 0.32 / 0.33 | 3.88 / 0.31 |
+| A m499 | 1/72 | 278/307 (0) | 4.60 / 4.21 (4.41) | 5.83 / 5.49 (5.66) | 0.68 (0.20) | 0.95 / 0.95 | 0.32 / 0.31 | 3.74 / 0.24 |
+| A75 m300 | 8/72 | 275/307 (0) | 4.93 / 4.37 (4.65) | 5.86 / 5.73 (5.80) | 0.70 (0.21) | 1.00 / 1.00 | 0.34 / 0.34 | 3.59 / 0.31 |
+| A75 m400 | 0/72 | 277/307 (0) | 4.49 / 3.97 (4.23) | 5.88 / 5.72 (5.80) | 0.73 (0.59) | 1.08 / 1.06 | 0.32 / 0.31 | 3.88 / 0.26 |
+| A75 m499 | 3/72 | 276/307 (0) | 4.83 / 4.31 (4.57) | 5.76 / 5.89 (5.83) | 0.63 (0.17) | 1.05 / 1.02 | 0.34 / 0.34 | 4.02 / 0.38 |
+| B2 m300 | 4/72 | 273/307 (0) | 4.48 / 4.14 (4.31) | 5.79 / 5.62 (5.71) | 0.67 (0.21) | 0.95 / 0.95 | 0.33 / 0.33 | 3.88 / 0.25 |
+| B2 m400 | 7/72 | 280/307 (0) | 4.48 / 4.05 (4.26) | 5.72 / 5.30 (5.51) | 0.61 (0.19) | 0.94 / 0.94 | 0.32 / 0.33 | 3.74 / 0.18 |
+| B2 m499 | 0/72 | 280/307 (0) | 4.57 / 4.20 (4.39) | 5.45 / 5.37 (5.41) | 0.68 (0.19) | 0.96 / 0.96 | 0.32 / 0.32 | 3.74 / 0.25 |
+| B1 m300 | 0/72 | 274/307 (0) | **4.98 / 4.56 (4.77)** | 5.63 / 5.64 (5.63) | 0.64 (0.12) | 0.95 / 0.95 | 0.35 / 0.36 | 3.88 / 0.29 |
+| B1 m400 | 0/72 | 275/307 (0) | 4.74 / 4.29 (4.52) | 5.78 / 5.72 (5.75) | 0.73 (0.21) | 1.07 / 1.04 | 0.34 / 0.34 | 3.88 / 0.30 |
+| **B1 m499** | **0/72** | **281/307** (0) | 4.58 / 4.26 (4.42) | 5.68 / 5.23 (5.46) | 0.61 (0.15) | **0.95 / 0.95** | 0.32 / 0.32 | 3.74 / 0.21 |
 
-To do next, in order:
-4. When evals land: table A / A75 / B2 / B1 (each m300/400/499) vs wheel34 m400 (0/72, audit 279/307; 10 kg cmd
-   6.0/6.5 4.56/4.17; 0 kg 5.80/5.84; gap retained 0.82). Stability bar: Terrain.py ≤ 1/72 on the screen (X2 @ 40
-   5/288 ≈ 1.25/72), audit ≥ 276/307, 0 audit falls / self-contacts. Then fastest 10 kg cmd 6.0/6.5, then 0 kg.
-   Also read gait: rear knee / rear thigh p95 (B's goal: knee ≤ 1.0, thigh up), stride Hz, all-lifted share.
-   Winner → 288 runs + `--slopes` (`eval_wheel34.py <ckpt> <tag>_final --seeds 96 --slopes --cap 7.5`).
-5. Winner into `train/run_all.py` CHAIN as step 15 (config, cap, warm/anchor 14_wheel34, rule-based `used`), std
-   reduction → 16 (STD, tb_sync_final CHAIN, tests TestEndToEndPath). Export clamp 7.5 for cap-7.5 winners
-   (`EXPORT_FLAGS` --vx-max). Ask the user before replacing final.pt / committing.
-6. If B raises falls: plan D (all-airborne penalty on rough terrain only). C (phase coupling) only if speed is
-   left on the table. E (stability stage / CaT) last. Std reduction only on the user's word.
-7. Uncommitted right now: this file, plan B code/configs/tests, run/queue scripts, the eval_wheel34_branch.sh fix.
-   Commit only when the user asks; never push; leave `main` alone. Untracked `report/team8914_technical_report.tex`
-   is not ours.
+Summary:
+- Plan B (`knee_wall` + `thigh_legs`) successfully moved rear knee p95 below 1.0 (`0.95/0.95` in `B1 m300/m499` and `B2`), and `B1 m300` reached `4.98/4.56` m/s at 10 kg (`0/72` falls), though `audit` was `274/307` (2 below the `276` bar).
+- Among checkpoints strictly passing the stability bar (`≤ 1/72` falls, `audit ≥ 276/307`, `0` bad), `B1 m499` is highest on audit (`281/307`) and slightly faster than `m400` at 10 kg (`4.42` vs `4.36`), while `wheel34 m400` remains fastest at 0 kg (`5.82` vs `5.46`) and best on gap retention (`0.82`). None of `A/A75/B2/B1` reached the `≥ 6.2` (0 kg) / `≥ 5.5` (10 kg) targets.
+
+## PENDING WORK (updated 01:05, 2026-12-04)
+
+All queued trainings and 72-seed branch evaluations are finished. Remaining items (ask the user before launching training, replacing `final.pt`, or committing):
+1. Decide whether to keep `wheel34 m400` (current `final.pt`, cap `6.5`, `1/288` falls) or run 288-run + `--slopes` evaluation on `B1 m499` (`0/72`, `281/307`) / `B1 m300` (`0/72`, `10 kg 4.77`).
+2. Action-std reduction (`< 0.3`, currently `1.595` on `wheel34 m400`): `python train/run_all.py --stop-after std` (requires user go; if `B1` is selected, wire into `train/run_all.py` CHAIN as step 15 first).
+3. Final constants / MJCF / `deploy.yaml` / `tests/test_constants_consistency.py` update for 33–35 rad/s wheels + final 288-run evaluation + report/presentation PDF updates after std reduction.
+4. Commit on `final_submission` only when the user asks; never push; leave `main` alone.

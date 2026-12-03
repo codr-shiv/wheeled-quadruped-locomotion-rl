@@ -12,7 +12,7 @@ while lowering each simulated robot's wheel top speed a little every iteration, 
 **final.pt** = wheel34 model_400 (X2 model_399 adapted to 33-35 rad/s wheels; the action-std reduction for the new
 wheels is the next step and is **not applied yet**: mean action std 1.60), wrapped with a zero-command wheel lock, a
 **heading hold** (gain 2.0, yaw integrated from the gyro; active only while moving with a zero yaw command) and a
-command clamp to the trained range (vx -1.5..7.0 m/s, vy ±1.0 m/s, wz ±1.5 rad/s). On 34 rad/s wheels: flat speed at
+command clamp (vx -1.5..6.5 m/s, vy ±1.0 m/s, wz ±1.5 rad/s). On 34 rad/s wheels: flat speed at
 cmd 6.0 / 6.5 / 7.0 m/s 5.80 / 5.84 / 5.32 m/s (0 kg), 4.56 / 4.17 / 3.90 m/s (10 kg; 5.15 at cmd 5.5); Terrain.py broad
 screen (10 kg at the four corners, random per-wheel friction) **1/288 falls** (X2 model_399 on the old 40 rad/s wheels:
 5/288); slope battery 15-33° 0/120 falls; deploy audit 279/307 (X2: 276/307); 0 self-contacts. Full evaluation:
@@ -22,7 +22,7 @@ screen (10 kg at the four corners, random per-wheel friction) **1/288 falls** (X
 
 | path | contents |
 |---|---|
-| `final.pt` | the policy (TorchScript: zero-command wheel lock + heading hold (gain 2.0) + command clamp (vx -1.5..7.0, vy ±1.0, wz ±1.5 m/s, rad/s) + lateral-acceleration envelope + actor), loadable by `runners/` |
+| `final.pt` | the policy (TorchScript: zero-command wheel lock + heading hold (gain 2.0) + command clamp (vx -1.5..6.5, vy ±1.0, wz ±1.5 m/s, rad/s) + lateral-acceleration envelope + actor), loadable by `runners/` |
 | `runners/` | `policy.py` (architecture MLP 360-512-256-128-16, ELU, loader), `run_policy.py` (50 Hz inference loop, observation builder from `deploy.yaml`) |
 | `train/`, `configs/` | training: `train/run_all.py` (the whole curriculum), `train/run_pipeline.py` (stages S0-S4V), `train/branches/launch_speedlane.sh` / `launch_conv2.sh` (speed-6 stages, std reduction), `scripts/mjlab/train.py` (PPO); environment, reward, curriculum and domain-randomisation code in `xterra_loco/`; every value in `configs/pipeline.yaml` and `configs/branches/speed6_*.yaml`; seeds in the configs / `run_all.py` |
 | `logs/` | `pipeline/<S0..S4V>/` and `speed6/<08..14>/` (14 = wheel34; its checkpoint selection in `speed6/eval_wheel34/`): every training run of the path (TensorBoard events, resolved params, console log, the checkpoint the next stage started from), gates and evaluations; `tensorboard/curriculum/`: **one continuous TensorBoard run from S0 iteration 0 to wheel34 model_400**; `eval/`: speed, CoT, push recovery, payload of `final.pt` |
