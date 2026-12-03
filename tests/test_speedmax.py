@@ -268,3 +268,36 @@ class TestEnv(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TestCandidates(unittest.TestCase):
+    """run_all.py's three candidates (user 2026-12-03): x2 = REF, fastest = max speed, stable = fewest falls."""
+
+    def test_pick(self):
+        import tempfile
+
+        sys.path.insert(0, str(REPO / "train"))
+        import run_all as R
+        with tempfile.TemporaryDirectory() as d:
+            H = Path(d) / "hub"
+            (H / "ref").mkdir(parents=True)
+            json.dump({"speed": 6.0, "screen": {"falls": 5, "runs": 288}}, open(H / "ref" / "metrics.json", "w"))
+            for mid, sp, f1, f2 in (("m0", 5.9, 3, 3), ("m1", 6.2, 20, 8), ("m2", 6.1, 3, 4), ("m3", 5.0, 0, 0)):
+                M = H / "rounds" / "r01" / mid
+                (M / "out").mkdir(parents=True)
+                json.dump({"speed": sp, "screen": {"falls": f1, "runs": 288}}, open(M / "metrics.json", "w"))
+                json.dump({"falls": f2, "runs": 288}, open(M / "fresh.json", "w"))
+                json.dump({"path": f"rounds/r01/{mid}/out/model_500.pt"}, open(M / "done.json", "w"))
+                json.dump({"parent": {"kind": "REF"}}, open(M / "instruction.json", "w"))
+            (H / "rounds" / "r01" / "m4").mkdir()   # failed evaluation: never a candidate
+            json.dump({"eval_failed": "x"}, open(H / "rounds" / "r01" / "m4" / "metrics.json", "w"))
+            old = R.REPO
+            try:
+                R.REPO = Path(d)
+                c = R.pick_candidates({"hub": {"root": "hub"}, "ref": {"config": "c.yaml"}, "task": "T"})
+            finally:
+                R.REPO = old
+        self.assertEqual(c["x2"]["source"], "REF")
+        self.assertEqual(c["fastest"]["source"], "r01/m1")
+        self.assertEqual(c["stable"]["source"], "r01/m3")
+        self.assertEqual(c["fastest"]["segments"], ["r01/m1"])
