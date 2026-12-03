@@ -1,0 +1,26 @@
+{
+ "runs": 288,
+ "falls": 9,
+ "seed0": 700,
+ "falls_scen": {
+  "cruise55": 4,
+  "steer4": 2,
+  "stopgo": 3
+ },
+ "falls_corner": {
+  "front-left": 6,
+  "front-right": 2,
+  "rear-right": 1
+ },
+ "falls_gate144": 3,
+ "falls_sub72": 1,
+ "trips": 471,
+ "trips_per_min": 1.6653318279739329,
+ "fast_trips": 101,
+ "fast_trip_falls": 3,
+ "unrecovered": 61,
+ "fall_time_median": 15.154000000007029,
+ "policy": "/home/team8914/interiit/xterra_speedmax/logs/convergence/x2/eval/S4V/gates/999/export/final.pt",
+ "seeds": 96,
+ "terrain_sha256": "1a4c80c89e54868eb51c6c47450c883ab6716b0edb69863994528c12b94effaa"
+}
