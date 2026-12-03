@@ -218,6 +218,13 @@ def candidate(C: dict, dec: dict | None) -> dict:
     """The policy the convergence starts from: the speedmax winner, else REF (X2), with its own training env."""
     hub = REPO / C["hub"]["root"]
     w = (dec or {}).get("winner")
+    if w:   # SPEEDMAX_METHOD.md: a winner must also be FASTER than REF (coordinator final checks robustness only)
+        ref_speed = json.load(open(hub / "ref" / "metrics.json"))["speed"]
+        w_speed = (dec.get("verdict") or {}).get(w, {}).get("speed")
+        if w_speed is None or w_speed <= ref_speed:
+            log(f"[4 convergence] speedmax winner {w} (speed {w_speed}) is not faster than REF ({ref_speed:.3f}): "
+                f"the candidate stays REF")
+            w = None
     if w:
         r, m = w.split("_")
         M = hub / "rounds" / r / m
