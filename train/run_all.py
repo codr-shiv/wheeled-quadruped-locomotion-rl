@@ -22,7 +22,7 @@ Steps (each one's output is the next one's input; nothing is picked by hand):
      Terrain.py 144 runs, slope battery), 288-run screen, speed probe 5.5-7.0 m/s x 0/10 kg, wheel-contact probe,
      torque RMS probe) -> logs/speed6/eval/x2_std; summary for the guidelines (speed, CoT, push recovery, payload)
      -> logs/eval/EVALUATION.md
-  5. export: scripts/export_deploy.py (forward clamp 7.0, lateral envelope 2.943, zero-command wheel lock) -> final.pt +
+  5. export: scripts/export_deploy.py (clamp vx -1.5..7.0 / vy 1 / wz 1.5, lateral envelope 2.943, heading hold k 2.0, zero-command wheel lock) -> final.pt +
      deploy.yaml at the root and in submission/; runners/policy.py + scripts/export_final.py --check
   6. one continuous TensorBoard run S0 -> std reduction: train/branches/tb_sync_final.py -> logs/tensorboard/curriculum
 Every step appends to logs/run_all.log. Reproducible = the same procedure from this one command, not bit-identical
@@ -59,7 +59,7 @@ CHAIN = (
 )
 STD = {"dir": "14_x2_std", "run": "branch_conv2_x2", "from": "13_x2_anchor399", "config": "configs/branches/speed6_stage5.yaml",
        "task": "xTerra-Mjlab-Velocity-Dhav1w-E2E-S4V", "anneal": 700, "iters": 1000, "beta": 0.3, "perturb": 1.0}
-EXPORT_FLAGS = ["--lat-acc", "2.943", "--vx-max", f"{CAP:g}"]
+EXPORT_FLAGS = ["--lat-acc", "2.943", "--vx-max", "7.0", "--heading-hold", "2.0"]   # user 2026-12-03: heading hold k 2.0; clamp = trained range
 
 
 def log(msg: str) -> None:

@@ -3,11 +3,12 @@
 One blind (proprioception-only) RL policy for xTerra's DHAV-Hy wheeled-legged quadruped. It runs at 50 Hz: 360-d
 input (6 x 60 history of joint states and IMU, the provided layout), 16-d output (12 leg position targets, 4 wheel
 velocity targets). `final.pt` is trained end to end from iteration 0 by one command (`train/run_all.py`).
-The organisers' starter README is kept at [docs/ORGANISERS_README.md](docs/ORGANISERS_README.md).
 
 **final.pt** = X2 model_399 after the action-std reduction (mean action std **0.25**, organisers'
-guideline < 0.3). Flat speed at cmd 6.5 / 7.0 m/s: 6.37 / 6.62 m/s (0 kg), 5.79 / 5.29 m/s (10 kg); Terrain.py broad
-screen (10 kg at the four corners, random per-wheel friction) 6/288 falls, 22/864 on 864 fresh runs; deploy
+guideline < 0.3), wrapped with a zero-command wheel lock, a **heading hold** (gain 2.0, yaw integrated from the gyro;
+active only while moving with a zero yaw command: 20 s straight runs drift 0.06-0.25 m sideways instead of 0.68-1.02 m)
+and a command clamp to the trained range (vx -1.5..7.0 m/s, vy ±1.0 m/s, wz ±1.5 rad/s). Flat speed at cmd 6.5 / 7.0 m/s: 6.37 / 6.62 m/s (0 kg), 5.79 / 5.29 m/s (10 kg); Terrain.py broad
+screen (10 kg at the four corners, random per-wheel friction) 7/288 falls (6/288 before the heading hold), 22/864 on 864 fresh runs (measured before the heading hold); deploy
 audit 279/307. Full evaluation: [logs/eval/EVALUATION.md](logs/eval/EVALUATION.md); card:
 [submission/MODEL_CARD.md](submission/MODEL_CARD.md).
 
@@ -15,7 +16,7 @@ audit 279/307. Full evaluation: [logs/eval/EVALUATION.md](logs/eval/EVALUATION.m
 
 | path | contents |
 |---|---|
-| `final.pt` | the policy (TorchScript: command clamp 7.0 m/s + lateral-acceleration envelope + zero-command wheel lock + actor), loadable by `runners/` |
+| `final.pt` | the policy (TorchScript: zero-command wheel lock + heading hold (gain 2.0) + command clamp (vx -1.5..7.0, vy ±1.0, wz ±1.5 m/s, rad/s) + lateral-acceleration envelope + actor), loadable by `runners/` |
 | `runners/` | `policy.py` (architecture MLP 360-512-256-128-16, ELU, loader), `run_policy.py` (50 Hz inference loop, observation builder from `deploy.yaml`) |
 | `train/`, `configs/` | training: `train/run_all.py` (the whole curriculum), `train/run_pipeline.py` (stages S0-S4V), `train/branches/launch_speedlane.sh` / `launch_conv2.sh` (speed-6 stages, std reduction), `scripts/mjlab/train.py` (PPO); environment, reward, curriculum and domain-randomisation code in `xterra_loco/`; every value in `configs/pipeline.yaml` and `configs/branches/speed6_*.yaml`; seeds in the configs / `run_all.py` |
 | `logs/` | `pipeline/<S0..S4V>/` and `speed6/<08..14>/`: every training run of the path (TensorBoard events, resolved params, console log, the checkpoint the next stage started from), gates and evaluations; `tensorboard/curriculum/`: **one continuous TensorBoard run from S0 iteration 0 to the last iteration of the std reduction**; `eval/`: speed, CoT, push recovery, payload of `final.pt` |
