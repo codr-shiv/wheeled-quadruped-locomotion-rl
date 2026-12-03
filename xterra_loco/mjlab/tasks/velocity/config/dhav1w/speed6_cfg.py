@@ -82,6 +82,20 @@ def apply_speed6(cfg, P: dict, play: bool) -> None:
     if float(td.get("weight", 0.0)) > 0:
         R["thigh_drive"] = RewardTermCfg(func=dt.thigh_drive, weight=abs(float(td["weight"])),
                                          params={"cap": float(td["cap"]), "gate_v": float(C.WHEEL_ROLL_LIMIT)})
+    tl = S.get("thigh_legs") or {}
+    if float(tl.get("weight", 0.0)) > 0:   # wheel34 plan B: per-leg thigh drive (rear x2), same key -> impact_relax wraps it
+        R["thigh_drive"] = RewardTermCfg(func=s6.thigh_drive_legs, weight=abs(float(tl["weight"])),
+                                         params={"cap": float(tl["cap"]), "gate_v": float(C.WHEEL_ROLL_LIMIT),
+                                                 "weights": tuple(float(x) for x in tl.get("weights", (1, 1, 2, 2)))})
+    kw = S.get("knee_wall") or {}
+    if float(kw.get("weight", 0.0)) != 0:   # plan B: calf speed past thr x its zero-torque speed
+        R["knee_wall"] = RewardTermCfg(func=s6.knee_wall, weight=-abs(float(kw["weight"])),
+                                       params={"thr": float(kw["thr"]), "gate_v": float(C.WHEEL_ROLL_LIMIT)})
+    sm = S.get("sweep_match") or {}
+    if float(sm.get("weight", 0.0)) > 0:   # plan B2: grounded wheels roll at their rim speed (no braking)
+        R["sweep_match"] = RewardTermCfg(func=s6.sweep_match, weight=abs(float(sm["weight"])),
+                                         params={"sensor_name": "wheels_ground_contact", "sigma": float(sm["sigma"]),
+                                                 "gate_v": float(C.WHEEL_ROLL_LIMIT)})
     sq = S.get("sustained_torque") or {}
     if float(sq.get("weight", 0.0)) != 0:
         R["sustained_torque"] = RewardTermCfg(func=s6.sustained_torque_rms, weight=-abs(float(sq["weight"])),
