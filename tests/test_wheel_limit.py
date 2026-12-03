@@ -5,6 +5,7 @@ W), the anneal band, the gate targets, the wheel34 config (= X2's stage5 config 
 last, after the ADR sampler), and the evaluation hook (off unless XT_WHEEL_W is set).
 """
 import importlib.util
+import math
 import os
 import sys
 import unittest
@@ -267,3 +268,39 @@ class TestPlanA(unittest.TestCase):
         self.assertAlmostEqual(s["best"][10.0], 5.2)
         self.assertAlmostEqual(s["min_retained"], 3.9 / 5.2)
         self.assertEqual(s["falls"], 1)
+
+
+class TestPlanB(unittest.TestCase):
+    """wheel34 plan B: per-leg thigh drive (rear x2), knee-wall penalty, sweep-match reward."""
+
+    def test_values(self):
+        import torch
+        w0, k0 = C.XT_ZERO_SPEED, C.KNEE_NO_LOAD_SPEED
+        dq = torch.tensor([[0.2 * w0, 0.2 * w0, 0.4 * w0, 0.4 * w0]])
+        self.assertAlmostEqual(float(s6.thigh_legs_value(dq, 0.45, torch.tensor([1., 1., 2., 2.]))), (0.4 + 1.6) / 6, places=5)
+        self.assertAlmostEqual(float(s6.thigh_legs_value(dq * 3, 0.45, torch.ones(4))), 0.45, places=5)   # capped
+        dc = torch.tensor([[0.5 * k0, 0.95 * k0, 1.15 * k0, -1.2 * k0]])
+        self.assertAlmostEqual(float(s6.knee_wall_value(dc, 0.9)), 0.05 + 0.25 + 0.30, places=5)
+        om = torch.tensor([[30.0, 30.0, 30.0, 30.0]])
+        g = torch.tensor([[True, False, True, False]])
+        hub = torch.tensor([[30.0 * 0.086, 9.0, 30.0 * 0.086 + 0.5, 9.0]])
+        v = float(s6.sweep_match_value(hub, om, g, 0.086, 0.5))
+        self.assertAlmostEqual(v, (1.0 + math.exp(-1.0)) / 2, places=5)
+        self.assertEqual(float(s6.sweep_match_value(hub, om, torch.zeros(1, 4, dtype=torch.bool), 0.086, 0.5)), 0.0)
+
+    def test_configs_and_env(self):
+        from tests.test_speed6 import build
+        a = yaml.safe_load(open(REPO / "configs/branches/speed6_wheel34A.yaml"))
+        for v, extra in (("B1", {"thigh_legs", "knee_wall"}), ("B2", {"thigh_legs", "knee_wall", "sweep_match"})):
+            b = yaml.safe_load(open(REPO / f"configs/branches/speed6_wheel34{v}.yaml"))
+            self.assertEqual(set(b["speed6"]) - set(a["speed6"]), extra)
+            for k in extra:
+                b["speed6"].pop(k)
+            self.assertEqual(a, b)
+        e = build(REPO / "configs/branches/speed6_wheel34B2.yaml")
+        R = e.rewards
+        self.assertEqual(R["thigh_drive"].func, s6.impact_speed_relax)          # wrapped, inner = per-leg term
+        self.assertIs(R["thigh_drive"].params["inner"], s6.thigh_drive_legs)
+        self.assertLess(R["knee_wall"].weight, 0)
+        self.assertGreater(R["sweep_match"].weight, 0)
+        self.assertNotIn("sweep_match", build(REPO / "configs/branches/speed6_wheel34B1.yaml").rewards)

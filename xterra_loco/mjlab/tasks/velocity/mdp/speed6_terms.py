@@ -497,3 +497,81 @@ def wheel_limit_log(env, env_ids, **_) -> dict:
     w = getattr(env, "_xt_wheel_w", None)
     return {"frac": float(getattr(env, "_xt_wheel_frac", 0.0)), "roll_gate": float(getattr(env, "_xt_wheel_roll", OLD_ROLL)),
             "w_mean": float(w.mean()) if w is not None else 0.0}
+
+
+# --------------------------------------------------------------------------- #
+# wheel34 plan B (docs/handover/e2e_live/WHEEL34_IMPROVEMENT_PLAN.md 3.B): a thigh-led rear sweep.
+# m400 @ 34 rad/s, 0 kg, cmd 6.5: rear knee p95 1.15 of its zero-torque speed (34 % torque-saturated), rear thigh
+# 0.32; the leg stroke adds ~3.0 m/s on both wheel limits, so it did not get faster for the slower wheels.
+# --------------------------------------------------------------------------- #
+def thigh_legs_value(dq_thigh: torch.Tensor, cap: float, weights: torch.Tensor) -> torch.Tensor:
+    """Weighted mean over legs (FL, FR, RL, RR) of min(|dq_thigh| / w0, cap)."""
+    v = torch.clamp(dq_thigh.abs() / _C.XT_ZERO_SPEED, max=cap)
+    return (v * weights).sum(dim=-1) / weights.sum()
+
+
+def knee_wall_value(dq_calf: torch.Tensor, thr: float) -> torch.Tensor:
+    """sum over calves of relu(|dq| / knee zero-torque speed - thr): only the part of the speed past thr."""
+    return torch.clamp(dq_calf.abs() / _C.KNEE_NO_LOAD_SPEED - thr, min=0.0).sum(dim=-1)
+
+
+def sweep_match_value(v_hub_x: torch.Tensor, omega: torch.Tensor, grounded: torch.Tensor, radius: float,
+                      sigma: float) -> torch.Tensor:
+    """Mean over grounded wheels of exp(-(v_hub_x - |omega| r)^2 / sigma^2): the hub moves over the ground at the
+    wheel's rim speed (rolls without braking or spinning), whatever the command; 0 with no wheel grounded."""
+    k = torch.exp(-((v_hub_x - omega.abs() * radius) ** 2) / sigma ** 2) * grounded.float()
+    return k.sum(dim=-1) / grounded.float().sum(dim=-1).clamp_min(1.0)
+
+
+class thigh_drive_legs:
+    """thigh_drive per leg with leg weights (rear x2 by default), paid while cmd > gate_v (the rolling limit)."""
+
+    def __init__(self, cfg, env: "ManagerBasedRlEnv"):
+        a = env.scene["robot"]
+        self._asset = a
+        self._j = [a.find_joints(f"{l}_thigh_joint")[0][0] for l in LEGS]
+        self._w = torch.tensor(cfg.params.get("weights", (1.0, 1.0, 2.0, 2.0)), dtype=torch.float32, device=env.device)
+
+    def __call__(self, env, cap: float = 0.45, gate_v: float = _C.WHEEL_ROLL_LIMIT, weights=(1.0, 1.0, 2.0, 2.0),
+                 command_name: str = "twist"):
+        v = thigh_legs_value(self._asset.data.joint_vel[:, self._j], cap, self._w)
+        return v * (env.command_manager.get_command(command_name)[:, 0] > float(gate_v)).float()
+
+
+class knee_wall:
+    """Penalty (negative weight) on calf speed past thr x its zero-torque speed, while cmd > gate_v."""
+
+    def __init__(self, cfg, env: "ManagerBasedRlEnv"):
+        a = env.scene["robot"]
+        self._asset = a
+        self._j = [a.find_joints(f"{l}_calf_joint")[0][0] for l in LEGS]
+
+    def __call__(self, env, thr: float = 0.9, gate_v: float = _C.WHEEL_ROLL_LIMIT, command_name: str = "twist"):
+        v = knee_wall_value(self._asset.data.joint_vel[:, self._j], thr)
+        return v * (env.command_manager.get_command(command_name)[:, 0] > float(gate_v)).float()
+
+
+class sweep_match:
+    """Grounded wheels roll at their own rim speed (hub ground speed along the body x axis = |omega| r), while
+    cmd > gate_v: the leg sweeps the hub back by exactly v_body - omega r, so the wheel neither brakes nor spins."""
+
+    def __init__(self, cfg, env: "ManagerBasedRlEnv"):
+        a = env.scene["robot"]
+        self._asset = a
+        self._wj = [a.find_joints(f"{l}_wheel_joint")[0][0] for l in LEGS]
+        self._wb = [a.find_bodies(f"{l}_wheel")[0][0] for l in LEGS]
+        sensor = env.scene[cfg.params.get("sensor_name", "wheels_ground_contact")]
+        names = list(getattr(sensor, "primary_names", [])) or [f"{l}_wheel_collision" for l in LEGS]
+        self._order = [next(i for i, n in enumerate(names) if n.split("/")[-1].startswith(l)) for l in LEGS]
+
+    def __call__(self, env, sensor_name: str = "wheels_ground_contact", sigma: float = 0.5,
+                 gate_v: float = _C.WHEEL_ROLL_LIMIT, radius: float = _C.DHAV1W_WHEEL_RADIUS, command_name: str = "twist"):
+        from mjlab.utils.lab_api.math import quat_apply_inverse
+        a = self._asset
+        found = env.scene[sensor_name].data.found
+        grounded = found.reshape(found.shape[0], -1)[:, self._order] > 0
+        vw = a.data.body_link_lin_vel_w[:, self._wb]                                   # [B, 4, 3]
+        q = a.data.root_link_quat_w[:, None, :].expand(-1, len(LEGS), -1)
+        v_hub_x = quat_apply_inverse(q.reshape(-1, 4), vw.reshape(-1, 3)).reshape(-1, len(LEGS), 3)[..., 0]
+        v = sweep_match_value(v_hub_x, a.data.joint_vel[:, self._wj], grounded, float(radius), float(sigma))
+        return v * (env.command_manager.get_command(command_name)[:, 0] > float(gate_v)).float()

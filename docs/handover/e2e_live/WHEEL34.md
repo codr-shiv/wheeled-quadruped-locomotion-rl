@@ -96,11 +96,11 @@ reduction). Everything after X2 m399 on the old 40 rad/s wheels (`14_x2_std`, `l
   audit 279/307, 0 self-contacts, pushes all recovered, worst thigh 5 s RMS 25.7 N·m, std 1.595.
   `logs/eval/EVALUATION.md` rewritten; TensorBoard rebuilt (X2 → W34 m400).
 - User: "train for commands up till 7.5" → A75 (`run_wheel34A75.sh`: plan A at cap 7.5, from m400, anchor m400)
-  launched ~23:40 after A (cap 7.0) finished; `command_levels/lin_vel_x_max: 7.5` confirmed (`raise_to_floor` lifts
+  launched ~23:18 after A (cap 7.0) finished; `command_levels/lin_vel_x_max: 7.5` confirmed (`raise_to_floor` lifts
   the restored 7.0 range to the cap). Probes now include cmd 7.5 (`eval_wheel34.py --cap`, `gap_probe.py`); export
   clamp follows the trained cap. Queue `train/branches/eval_wheel34_branch.sh` (log
   `logs/speed6/eval_wheel34/branches_A.log`): A m300/400/499 then A75 m300/400/499, each eval_wheel34 + gap probe.
-- ~23:50 submission commit on `final_submission` (README, MODEL_CARD, CLAUDE.md, logs/eval, 14_wheel34, eval_wheel34
+- 23:27 submission commit 4ee88f8 on `final_submission` (README, MODEL_CARD, CLAUDE.md, logs/eval, 14_wheel34, eval_wheel34
   evidence, TensorBoard, code + tests incl. plan A). `main` untouched, nothing pushed (user). Not ours / not
   committed: untracked `report/team8914_technical_report.tex`. Report / presentation PDFs still describe the
   earlier policy.
@@ -132,3 +132,53 @@ normalised by the command).
    sequential), selects by WHEEL34_RULE, collects into `logs/speed6/14_wheel34/`, rebuilds TensorBoard. No training.
 2. Std reduction (1000 it, GPU) = `python train/run_all.py --stop-after std` — ask first.
 3. Eval + export (replaces final.pt) — ask first. Then constants / MJCF / deploy.yaml / README / invariants.
+
+## Event log (continued)
+
+- 23:28 the A / A75 evaluation queue was blocked: its `pgrep -f "run_all.py --skip-std"` wait matched my own waiting
+  shells (their command line quotes that text). Killed the two waiter shells; the check now matches python
+  processes only. The queue continues: A m300 → m400 → m499 → A75 (waits for its checkpoints).
+- 23:51 A evals (`m300/m400/m499`) complete (vs `wheel34 m400`: 0/72, audit 279/307, 0 kg 5.80/5.84, 10 kg 4.56/4.17, gap 0.82):
+  - `A m300`: 1/72 falls, audit 277/307 (0 bad), 0 kg 5.65/5.69, 10 kg 4.48/3.96, gap 0.60 (min 0.17).
+  - `A m400`: 1/72 falls, audit 275/307 (0 bad), 0 kg 5.90/6.06, 10 kg 4.58/4.07, gap 0.61 (min 0.19).
+  - `A m499`: 1/72 falls, audit 278/307 (0 bad), 0 kg 5.83/5.49, 10 kg 4.60/4.21, gap 0.68 (min 0.20).
+- 00:00 `A75 m300` complete: 8/72 falls (over stability bar), audit 275/307 (0 bad), 0 kg 5.86/5.73, 10 kg 4.93/4.37, gap 0.70 (min 0.21).
+- 00:15 `A75` evals complete (`m400`: 0/72, audit 277/307, 0 kg 5.88/5.72, 10 kg 4.49/3.97, gap 0.73 min 0.59; `m499`: 3/72, audit 276/307, 0 kg 5.76/5.89, 10 kg 4.83/4.31, gap 0.63 min 0.17).
+- 00:25 `B2` & `B1` training complete (`B1` finished at 00:25). `B2 m300` eval complete: 4/72 falls, audit 273/307 (0 bad), 0 kg 5.79/5.62, 10 kg 4.48/4.14, gap 0.67 (min 0.21), rear knee p95 0.95/0.95 (≤ 1.0). `B2 m400` evaluating, then `B2 m499` and `B1 m300/400/499`.
+
+## PENDING WORK (updated 23:32, 2026-12-03) — a new agent continues from here
+
+Running (detached `setsid` processes; they survive this session; check with `pgrep -af "wheel34|run_name"`):
+1. **GPU queue** `train/branches/queue_wheel34B.sh` (log `logs/speed6/queue_B.log`): A75 training (running, cap 7.5,
+   `logs/speed6/branch_wheel34A75.train.log`) → then **B2** (`run_wheel34B2.sh`, config `speed6_wheel34B2.yaml`) →
+   then **B1** (`run_wheel34B1.sh`). All from wheel34 m400, anchor 0.2 to m400 at every command, cap 7.5, 500 it,
+   ~20–30 min each (slower while CPU evals run).
+2. **CPU eval chain** for A (cap 7.0): `eval_wheel34_branch.sh branch_wheel34A wheel34A 7.0 300 400 499`
+   (log `logs/speed6/eval_wheel34/branches_A.log`), ~15 min per checkpoint.
+3. **CPU eval queue** `train/branches/queue_wheel34_evals.sh` (log `logs/speed6/eval_wheel34/branches_queue.log`):
+   after the A chain, A75 → B2 → B1 (m300 / m400 / m499 each, eval_wheel34.py --cap 7.5 + gap_probe.py).
+   Outputs `logs/speed6/eval_wheel34/wheel34{A,A75,B2,B1}_m<N>/` and `gap_wheel34{...}_m<N>.json`.
+   Lesson: never edit a shell script while a bash process is running it (bash reads scripts incrementally); the
+   first A→A75 `&&` chain was killed for that reason and replaced by queue_wheel34_evals.sh.
+
+Plan B (built 23:3x, tests 263 pass, GPU smoke OK): `speed6_terms.thigh_drive_legs` (per-leg thigh drive, rear ×2,
+replaces `thigh_drive` under the same key so impact_relax still wraps it), `knee_wall` (−Σ relu(|dq_calf|/12.15 −
+0.9)), `sweep_match` (grounded wheels: hub ground speed along body x ≈ |ω|·r; command-independent, unlike
+`stroke_headroom` whose target cmd − 2.55 is unreachable at high commands and pays ~0); config keys
+`speed6.thigh_legs / knee_wall / sweep_match`; `configs/branches/speed6_wheel34B1.yaml` (A + thigh_legs 1.5 +
+knee_wall 1.0) and `B2.yaml` (+ sweep_match 1.0, σ 0.5); tests `TestPlanB`.
+
+To do next, in order:
+4. When evals land: table A / A75 / B2 / B1 (each m300/400/499) vs wheel34 m400 (0/72, audit 279/307; 10 kg cmd
+   6.0/6.5 4.56/4.17; 0 kg 5.80/5.84; gap retained 0.82). Stability bar: Terrain.py ≤ 1/72 on the screen (X2 @ 40
+   5/288 ≈ 1.25/72), audit ≥ 276/307, 0 audit falls / self-contacts. Then fastest 10 kg cmd 6.0/6.5, then 0 kg.
+   Also read gait: rear knee / rear thigh p95 (B's goal: knee ≤ 1.0, thigh up), stride Hz, all-lifted share.
+   Winner → 288 runs + `--slopes` (`eval_wheel34.py <ckpt> <tag>_final --seeds 96 --slopes --cap 7.5`).
+5. Winner into `train/run_all.py` CHAIN as step 15 (config, cap, warm/anchor 14_wheel34, rule-based `used`), std
+   reduction → 16 (STD, tb_sync_final CHAIN, tests TestEndToEndPath). Export clamp 7.5 for cap-7.5 winners
+   (`EXPORT_FLAGS` --vx-max). Ask the user before replacing final.pt / committing.
+6. If B raises falls: plan D (all-airborne penalty on rough terrain only). C (phase coupling) only if speed is
+   left on the table. E (stability stage / CaT) last. Std reduction only on the user's word.
+7. Uncommitted right now: this file, plan B code/configs/tests, run/queue scripts, the eval_wheel34_branch.sh fix.
+   Commit only when the user asks; never push; leave `main` alone. Untracked `report/team8914_technical_report.tex`
+   is not ours.
