@@ -13,7 +13,6 @@ rewritten to the trained range (the run's file records the curriculum's start).
 from __future__ import annotations
 
 import argparse
-import math
 import shutil
 import subprocess
 import sys
@@ -22,7 +21,7 @@ from pathlib import Path
 import torch
 import yaml
 
-from xterra_loco.mjlab.assets.dhav1w.dhav1w_constants import WHEEL_ROLL_LIMIT  # noqa: E402
+from xterra_loco.mjlab.assets.dhav1w.dhav1w_constants import WHEEL_NO_LOAD_SPEED, WHEEL_ROLL_LIMIT  # noqa: E402
 
 TRAINED = {"lin_vel_x": (-1.5, WHEEL_ROLL_LIMIT), "lin_vel_y": (-1.0, 1.0), "ang_vel_z": (-1.5, 1.5)}
 ONE_STEP, HISTORY = 60, 6
@@ -57,63 +56,6 @@ class ClampedPolicy(torch.nn.Module):
             wz = torch.maximum(torch.minimum(c[:, :, 2], lim), -lim)
             cmd = torch.stack([c[:, :, 0], c[:, :, 1], wz], dim=2).reshape(cmd.shape[0], n)
         return self.policy(torch.cat([cmd, obs[:, n:]], dim=1))
-
-
-class HeadingHoldPolicy(torch.nn.Module):
-    """Heading hold inside final.pt (port of upcomming_leaderboard scripts/export_heading_hold.py; the deploy-side
-    replica of mjlab's heading_command loop, Terrain.py / sim2sim HeadingHold). The actor has no heading observation,
-    so a zero yaw-rate command lets any yaw bias integrate into drift. This closes the loop from the observation:
-    yaw is integrated from the newest gyro frame (base_ang_vel z, index 35, scale 0.25) at 0.02 s; while the user's
-    newest wz is inside +-deadband AND the user commands motion (|vx| or |vy| >= move_eps), every history frame's wz
-    slot (2:18:3) is rewritten with clip(k * wrap(target - yaw), +-wz_lim), kept consistent through a ring of the
-    wrapper's own past outputs. A non-zero user wz passes through unchanged and re-anchors the target. Episode starts
-    are detected from the backfilled first observation (history_backfill_first_frame: true) and reset the state.
-    State: estimated yaw, target heading, command ring (declared in deploy.yaml stateful_wrapper)."""
-
-    def __init__(self, inner: torch.nn.Module, k: float = 2.0, wz_lim: float = 1.5, deadband: float = 0.02,
-                 move_eps: float = 0.05, dt: float = 0.02):
-        super().__init__()
-        self.inner = inner
-        self.k = float(k)
-        self.wz_lim = float(wz_lim)
-        self.deadband = float(deadband)
-        self.move_eps = float(move_eps)
-        self.dt = float(dt)
-        self.register_buffer("yaw", torch.zeros(1))
-        self.register_buffer("target", torch.zeros(1))
-        self.register_buffer("ring", torch.zeros(1, 6))   # oldest..newest effective wz
-
-    def forward(self, obs: torch.Tensor) -> torch.Tensor:
-        if obs.size(1) != 360:
-            return self.inner(obs)
-        B = obs.size(0)
-        av = obs[:, 18:36].reshape(B, 6, 3)
-        gv = obs[:, 36:54].reshape(B, 6, 3)
-        jv = obs[:, 150:246].reshape(B, 6, 16)
-        same = ((av == av[:, :1]).all(dim=2).all(dim=1)
-                & (gv == gv[:, :1]).all(dim=2).all(dim=1)
-                & (jv == jv[:, :1]).all(dim=2).all(dim=1))
-        if self.yaw.size(0) != B:
-            self.yaw = torch.zeros(B, dtype=obs.dtype, device=obs.device)
-            self.target = torch.zeros(B, dtype=obs.dtype, device=obs.device)
-            self.ring = torch.zeros(B, 6, dtype=obs.dtype, device=obs.device)
-            same = torch.ones(B, dtype=torch.bool, device=obs.device)
-        wz_body = obs[:, 35] / 0.25
-        self.yaw = torch.where(same, torch.zeros_like(self.yaw), self.yaw + wz_body * self.dt)
-        self.target = torch.where(same, torch.zeros_like(self.target), self.target)
-        wz_user = obs[:, 17]
-        moving = (obs[:, 15].abs() >= self.move_eps) | (obs[:, 16].abs() >= self.move_eps)
-        passthrough = (wz_user.abs() > self.deadband) | (~moving)
-        self.target = torch.where(passthrough, self.yaw, self.target)
-        err = torch.remainder(self.target - self.yaw + math.pi, 2.0 * math.pi) - math.pi
-        hold = torch.clamp(self.k * err, -self.wz_lim, self.wz_lim)
-        eff = torch.where(passthrough, wz_user, hold)
-        shifted = torch.cat([self.ring[:, 1:], eff.unsqueeze(1)], dim=1)
-        self.ring = torch.where(same.unsqueeze(1), eff.unsqueeze(1).expand(B, 6), shifted)
-        out = obs.clone()
-        holdmask = (~passthrough).unsqueeze(1).expand(B, 6)
-        out[:, 2:18:3] = torch.where(holdmask, self.ring, out[:, 2:18:3])
-        return self.inner(out)
 
 
 class WheelLockPolicy(torch.nn.Module):
@@ -181,7 +123,7 @@ def main() -> int:
     ap.add_argument("--out", type=Path, required=True)
     ap.add_argument("--vx-max", type=float, default=None,
                     help="forward clamp. Default: the checkpoint's own curriculum cap (xt_curriculum ranges) "
-                         "if saved, else 3.44 (Deploy/Step/Obstacle stages). Never above the trained cap.")
+                         f"if saved, else {WHEEL_ROLL_LIMIT:.2f} (Deploy/Step/Obstacle stages). Never above the trained cap.")
     ap.add_argument("--lat-acc", type=float, default=0.0,
                     help="lateral-acceleration envelope |wz| <= lat_acc/|vx| in m/s^2 (0 = off; Speed2: 2.943)")
     ap.add_argument("--wheel-lock", action="store_true",
@@ -190,12 +132,7 @@ def main() -> int:
     ap.add_argument("--lock-w-eps", type=float, default=2.0, help="lock only when every wheel is below this [rad/s]")
     ap.add_argument("--lock-brake-k", type=float, default=0.0,
                     help="locked wheel target = -k * wheel speed (0 = plain zero target)")
-    ap.add_argument("--vx-min", type=float, default=None, help="reverse clamp (default: trained -1.5)")
-    ap.add_argument("--heading-hold", type=float, default=0.0,
-                    help="heading-hold gain k inside final.pt (HeadingHoldPolicy; 0 = off; reference 2.0)")
     a = ap.parse_args()
-    if a.vx_min is not None:
-        TRAINED["lin_vel_x"] = (float(a.vx_min), TRAINED["lin_vel_x"][1])
     cur_cap = checkpoint_vx_cap(a.checkpoint)
     vx_max = a.vx_max if a.vx_max is not None else (cur_cap if cur_cap is not None else TRAINED["lin_vel_x"][1])
     if cur_cap is not None and vx_max > cur_cap + 1e-6:
@@ -224,16 +161,6 @@ def main() -> int:
         assert torch.allclose(wrapped(big), pol(torch.cat([big[:, :18].clamp(lo, hi), big[:, 18:]], 1)), atol=1e-6)
     else:  # slow frames (|vx| <= lat_acc / 1.5) are untouched by the envelope
         assert torch.allclose(wrapped(x.clamp(-0.9, 0.9)), pol(x.clamp(-0.9, 0.9)), atol=1e-6)
-    if a.heading_hold > 0:
-        wrapped = torch.jit.script(HeadingHoldPolicy(wrapped, k=a.heading_hold, wz_lim=TRAINED["ang_vel_z"][1]))
-        dep["heading_hold"] = {"in_policy": True, "gain": a.heading_hold, "wz_lim": TRAINED["ang_vel_z"][1],
-                               "deadband": 0.02, "move_eps": 0.05,
-                               "rule": "user |wz| <= deadband and |vx| or |vy| >= move_eps: wz = clip(k wrap(target - "
-                                       "yaw), +-wz_lim), yaw integrated from base_ang_vel z"}
-        dep["stateful_wrapper"] = {"heading_hold": "estimated yaw, target heading, 6-frame wz ring; reset on a "
-                                                   "backfilled (episode-start) observation"}
-    else:
-        dep.pop("heading_hold", None); dep.pop("stateful_wrapper", None)
     if a.wheel_lock:
         ci, wv, wa, sc = wheel_lock_indices(dep)
         clamped = wrapped
@@ -241,9 +168,7 @@ def main() -> int:
         wrapped = torch.jit.script(WheelLockPolicy(clamped, ci, wv, wa, sc, a.lock_cmd_eps, a.lock_w_eps,
                                                    a.lock_brake_k, wscale))
         moving = torch.randn(4, ONE_STEP * HISTORY); moving[:, ci] = 0.5
-        ref = clamped(moving) if a.heading_hold <= 0 else None
-        if ref is not None:
-            assert torch.equal(wrapped(moving), ref), "wheel lock changed a non-zero-command output"
+        assert torch.equal(wrapped(moving), clamped(moving)), "wheel lock changed a non-zero-command output"
         dep["wheel_lock"] = {"in_policy": True, "cmd_eps": a.lock_cmd_eps, "wheel_speed_eps_rad_s": a.lock_w_eps,
                              "brake_k": a.lock_brake_k,
                              "rule": "newest frame: all |cmd| < cmd_eps and all |wheel speed| < eps -> wheel actions 0"}
@@ -254,6 +179,15 @@ def main() -> int:
     dep["command_clamp"] = {"in_policy": True, **{k: list(v) for k, v in TRAINED.items()},
                             **({"lat_acc_max": float(a.lat_acc)} if a.lat_acc > 0 else {})}
     dep.pop("slowdown_governor", None)   # no governor in this pipeline (user decision 2026-11-29)
+    # Keep wheel actuator velocity_limit synced to dhav1w_constants.WHEEL_NO_LOAD_SPEED (38.85 rad/s),
+    # while leaving actions.Vel_*.clip untouched at [-45.0, 45.0].
+    act_block = dep.setdefault("actuator", {})
+    jnames = dep.get("joint_names") or []
+    vnl_list = act_block.get("velocity_limit")
+    if isinstance(vnl_list, list) and len(vnl_list) == len(jnames):
+        for i, jn in enumerate(jnames):
+            if "_wheel_joint" in str(jn):
+                vnl_list[i] = float(WHEEL_NO_LOAD_SPEED)
     # The leg torque law the policy was trained on (the DC "actuator" block above stays the organisers' contract).
     from xterra_loco import actuator_curves as xtc
     pl, c0, c1, c2, z = xtc.coeffs()

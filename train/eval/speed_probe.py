@@ -23,6 +23,11 @@ LEGS = ("FL", "FR", "RL", "RR")
 def job(args):
     policy, v, kg, law = args
     import os
+    _eval_dir = str(Path(__file__).resolve().parent)
+    if _eval_dir not in sys.path:
+        sys.path.insert(0, _eval_dir)
+    from wheel_eval_hook import install_from_env as _install_wheel_eval
+    _install_wheel_eval()
     import deploy_audit as da
     if not getattr(da.scenebuild, "_sp_patched", False):   # workers must not share scene_flat.xml (parse race)
         _ws = da.scenebuild.write_scene
@@ -64,6 +69,8 @@ def job(args):
     wl = A["lift"][w]
     out["wheel_contact"] = [float(1 - wl[:, j].mean()) for j in range(4)]
     out["wheel_rad_s_mean"] = [float(np.abs(dq[:, 4 * j + 3]).mean()) for j in range(4)]
+    out["wheel_rad_s_p95"] = [float(np.percentile(np.abs(dq[:, 4 * j + 3]), 95)) for j in range(4)]
+    out["wheel_rad_s_max"] = [float(np.abs(dq[:, 4 * j + 3]).max()) for j in range(4)]
     # stride frequency from thigh angle (FL) zero crossings of the de-meaned signal
     q = A["q"][w][:, 1] - A["q"][w][:, 1].mean()
     zc = np.nonzero(np.diff(np.sign(q)) > 0)[0]

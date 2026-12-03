@@ -1,0 +1,4 @@
+# Learned rules of the speedmax search (fine_tune/speedmax.yaml v2.rules): same format as fine_tune/pbt_rules.yaml.
+# Starts empty for the new REF; R1 (learned on S4V) is not carried over (user 2026-12-02). A rule acts only with
+# approved: true; every decision stores this file's content and sha256 in rounds/rRR/decision_inputs.json.
+rules: []
