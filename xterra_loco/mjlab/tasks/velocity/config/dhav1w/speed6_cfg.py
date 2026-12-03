@@ -95,6 +95,25 @@ def apply_speed6(cfg, P: dict, play: bool) -> None:
     if float(sq.get("weight", 0.0)) != 0:
         R["sustained_torque"] = RewardTermCfg(func=s6.sustained_torque_rms, weight=-abs(float(sq["weight"])),
                                               params={"frac": float(sq["frac"]), "window_s": float(sq.get("window_s", 5.0))})
+    if S.get("progress_weight") is not None and "track_lin_vel_x_progress" in R:
+        R["track_lin_vel_x_progress"] = dataclasses.replace(
+            R["track_lin_vel_x_progress"], weight=float(S["progress_weight"]))
+    if S.get("stroke_weight") is not None and "stroke_headroom" in R:
+        R["stroke_headroom"] = dataclasses.replace(
+            R["stroke_headroom"], weight=float(S["stroke_weight"]))
+    if S.get("joint_pos_s_min") is not None and "joint_pos_penalty" in R:
+        jp = R["joint_pos_penalty"]
+        R["joint_pos_penalty"] = dataclasses.replace(
+            jp, params={**jp.params, "s_min": float(S["joint_pos_s_min"])})
+    if S.get("x_track_k") is not None and "track_lin_vel_x_exp" in R:
+        tx = R["track_lin_vel_x_exp"]
+        R["track_lin_vel_x_exp"] = dataclasses.replace(
+            tx, params={**tx.params, "k": float(S["x_track_k"])})
+    if S.get("drag_scale") is not None:
+        ds = float(S["drag_scale"])
+        for dname in ("action_rate_l2", "smoothness_legs"):
+            if dname in R:
+                R[dname] = dataclasses.replace(R[dname], weight=float(R[dname].weight) * ds)
     if wa_shift:
         shift_specs = {
             "joint_pos_penalty": {"v_lo": (3.0, v_lo_end), "v_hi": (float(C.WHEEL_ROLL_LIMIT), v0_end)},

@@ -64,6 +64,18 @@ class TestWheelAdaptConfigAndWrapper(unittest.TestCase):
                 self.assertIs(cfg.rewards["stroke_headroom"].params["shift_inner"], dt.stroke_headroom)
                 self.assertAlmostEqual(cfg.rewards["stroke_headroom"].params["relax_v_gate_end"], 2.924, places=5)
                 self.assertAlmostEqual(cfg.commands["twist"].acs_floor_end, 2.924, places=5)
+            E.CONFIG_PATH = REPO / "configs" / "branches" / "speed6_wheel_m5.yaml"
+            m5 = e2e_env_cfg("S4V", play=False)
+            self.assertEqual(m5.events["wheel_max_speed"].params["anneal_iters"], 0)
+            self.assertAlmostEqual(m5.rewards["track_lin_vel_x_wide"].weight, 5.0, places=6)
+            self.assertAlmostEqual(m5.rewards["track_lin_vel_x_progress"].weight, 3.0, places=6)
+            self.assertAlmostEqual(m5.rewards["stroke_headroom"].weight, 1.5, places=6)
+            self.assertAlmostEqual(m5.rewards["thigh_drive"].weight, 2.0, places=6)
+            self.assertAlmostEqual(m5.rewards["sustained_torque"].params["frac"], 0.56, places=6)
+            self.assertAlmostEqual(m5.rewards["joint_pos_penalty"].params["s_min"], 0.1, places=6)
+            self.assertAlmostEqual(m5.rewards["track_lin_vel_x_exp"].params["k"], 0.8, places=6)
+            self.assertAlmostEqual(m5.rewards["action_rate_l2"].weight, -0.008, places=6)
+            self.assertAlmostEqual(m5.rewards["smoothness_legs"].weight, -0.008, places=6)
         finally:
             E.CONFIG_PATH = old
 
