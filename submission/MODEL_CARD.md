@@ -2,8 +2,8 @@
 
 **What it is:** one blind PPO policy (MLP 360-512-256-128-16, ELU), 50 Hz, 6 x 60 proprioceptive history -> 12 leg
 position targets + 4 wheel velocity targets. `final.pt` = TorchScript of the zero-command wheel lock, the heading hold
-(gain 2.0, yaw integrated from the gyro; only when moving with zero yaw command), the command clamp (vx -1.5..7.0 m/s,
-vy ±1.0 m/s, wz ±1.5 rad/s = the trained range), the lateral-acceleration envelope (2.943 m/s^2) and the actor.
+(gain 2.0, yaw integrated from the gyro; only when moving with zero yaw command), the command clamp (vx -1.5..6.5 m/s,
+vy ±1.0 m/s, wz ±1.5 rad/s), the lateral-acceleration envelope (2.943 m/s^2) and the actor.
 
 **Lineage:** S0 -> S1 -> S2 -> S3 -> S4 -> S4S -> S4T -> S4V (model_3000) -> A2 -> P -> stage1 (m200) -> stage2 -> stage4
 -> X2 (m399) -> **wheel34 (m400 = `logs/speed6/14_wheel34/selected/model_400.pt`)**: X2 adapted to the new wheel top
