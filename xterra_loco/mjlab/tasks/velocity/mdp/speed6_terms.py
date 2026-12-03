@@ -403,7 +403,7 @@ class wheel_max_speed_reset:
 
     def __call__(self, env, env_ids: torch.Tensor | None, mode: str = "damping", steps_per_iter: int = 24,
                  anneal_iters: int = 350, w_start: float = _C.WHEEL_MAX_SPEED, w_lo_end: float = 33.0,
-                 w_hi_end: float = _C.WHEEL_MAX_SPEED):
+                 w_hi_end: float = _C.WHEEL_MAX_SPEED, w_bias: float = 1.0):
         if env_ids is None:
             env_ids = torch.arange(env.num_envs, device=env.device)
         else:
@@ -416,7 +416,10 @@ class wheel_max_speed_reset:
         )
         env._xt_wheel_frac = frac
         n = env_ids.numel()
-        w_max = (w_lo + (w_hi - w_lo) * torch.rand(n, device=env.device, generator=self._gen)).clamp(max=w_cap)
+        u = torch.rand(n, device=env.device, generator=self._gen)
+        if float(w_bias) != 1.0:
+            u = 1.0 - (1.0 - u).pow(float(w_bias))
+        w_max = (w_lo + (w_hi - w_lo) * u).clamp(max=w_cap)
         env._xt_wheel_wmax[env_ids] = w_max
 
         m = env.sim.model

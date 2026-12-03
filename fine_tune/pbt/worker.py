@@ -62,7 +62,7 @@ def segment_config(ins: dict, out: Path, C: dict | None = None) -> Path:
     freeze_forces from the instruction's env (search v2 option B; absent = False, i.e. round 1 as trained).
     Base = configs/pipeline.yaml (search v2) or, in speedmax mode, REF's own training config (C["ref"]["config"],
     e.g. configs/branches/speed6_stage5.yaml for X2) with fine_tune.mode = speedmax (five groups, G5 = thigh_drive)."""
-    sm = C is not None and K.mode(C) == "speedmax"
+    sm = C is not None and K.is_sm(C)
     base = rp.REPO / (C["ref"]["config"] if sm else "configs/pipeline.yaml")
     P = rp.load_cfg(base)
     if "fine_tune" in P:
@@ -70,7 +70,7 @@ def segment_config(ins: dict, out: Path, C: dict | None = None) -> Path:
     P["fine_tune"] = {"scales": {g: float(f) for g, f in sorted(ins["scales"].items())},
                       "freeze_forces": bool((ins.get("env") or {}).get("freeze_forces", False))}
     if sm:
-        P["fine_tune"]["mode"] = "speedmax"
+        P["fine_tune"]["mode"] = K.mode(C)
         P["fine_tune"]["base_config"] = str(C["ref"]["config"])
         P["fine_tune"]["base_config_sha256"] = K.sha256(base)
     out.parent.mkdir(parents=True, exist_ok=True)
@@ -247,15 +247,29 @@ def run_segment(C: dict, H: Path, ins_path: Path, code_check: bool = True, do_ww
     with open(M / "train.log", "rb") as fi, gzip.open(out / "console.log.gz", "wb") as fo:
         shutil.copyfileobj(fi, fo)
     ww = None
-    if do_ww and K.mode(C) == "speedmax":
-        for attempt in (1, 2):
-            try:
-                ww = gpu_probes(C, H, out / ckpt.name, M / "eval")["ww"]["ww_events"]
-                break
-            except Exception as e:  # noqa: BLE001
-                K.log(H, f"[worker] {tag}: GPU probes failed (attempt {attempt}): {e}")
-                for f in ("ww.json", "selfcol.json", "gpu.json"):
-                    (M / "eval" / f).unlink(missing_ok=True)
+    if do_ww and K.is_sm(C):
+        ckpts_meta = {}
+        extra_ck = run / "model_300.pt"
+        if K.mode(C) == "robustmaxnew" and extra_ck.exists() and extra_ck.name != ckpt.name:
+            shutil.copy2(extra_ck, out / "model_300.pt")
+        for tag, ck_file, gdir in (
+                [("m300", out / "model_300.pt", M / "eval_m300")]
+                if (K.mode(C) == "robustmaxnew" and (out / "model_300.pt").exists()) else []
+        ) + [("last", out / ckpt.name, M / "eval")]:
+            for attempt in (1, 2):
+                try:
+                    g = gpu_probes(C, H, ck_file, gdir)
+                    if tag == "last":
+                        ww = g["ww"]["ww_events"]
+                    ckpts_meta[tag] = {"ckpt": str(ck_file), "gpu": str(gdir / "gpu.json")}
+                    break
+                except Exception as e:  # noqa: BLE001
+                    K.log(H, f"[worker] {tag} ({ck_file.name}): GPU probes failed (attempt {attempt}): {e}")
+                    for f in ("ww.json", "selfcol.json", "gpu.json"):
+                        (gdir / f).unlink(missing_ok=True)
+        if K.mode(C) == "robustmaxnew" and ckpts_meta:
+            (M / "eval").mkdir(parents=True, exist_ok=True)
+            K.write_json(M / "eval" / "ckpts.json", ckpts_meta)
     elif do_ww:
         for attempt in (1, 2):
             try:

@@ -487,12 +487,12 @@ SPEEDMAX_FIXED = REWARD_FIXED + ("sustained_torque",)
 
 
 def reward_buckets(mode: str | None) -> tuple[dict, tuple, tuple]:
-    """(groups, anchor, fixed) of a PBT mode: None = search v2 on S4V, "speedmax" = the speed-6 search."""
+    """(groups, anchor, fixed) of a PBT mode: None = search v2 on S4V, "speedmax"/"robustmaxnew" = speed-6 search."""
     if mode in (None, "", "v2"):
         return REWARD_GROUPS, REWARD_ANCHOR, REWARD_FIXED
-    if mode == "speedmax":
+    if mode in ("speedmax", "robustmaxnew"):
         return SPEEDMAX_GROUPS, REWARD_ANCHOR, SPEEDMAX_FIXED
-    raise ValueError(f"fine_tune.mode: unknown {mode!r} (allowed: v2, speedmax)")
+    raise ValueError(f"fine_tune.mode: unknown {mode!r} (allowed: v2, speedmax, robustmaxnew)")
 
 
 def check_partition(rewards: dict, mode: str | None) -> None:
@@ -560,10 +560,11 @@ def pbt_env_cfg(play: bool = False) -> ManagerBasedRlEnvCfg:
                                                       if k in load_pipeline_cfg()["force_dims"]}, sort_keys=True))
     scales = pbt_scales()
     mode = (load_pipeline_cfg().get("fine_tune") or {}).get("mode")
-    if mode == "speedmax" and not play:   # the play env (built at task registration) drops training-only terms
+    is_sm = mode in ("speedmax", "robustmaxnew")
+    if is_sm and not play:   # the play env (built at task registration) drops training-only terms
         check_partition(cfg.rewards, mode)
     cfg.rewards = apply_reward_scales(cfg.rewards, scales, reward_buckets(mode)[0],
-                                      strict=not (play and mode == "speedmax"))
+                                      strict=not (play and is_sm))
     key = json.dumps({k: float(v) for k, v in scales.items()}, sort_keys=True)
     if key not in _PBT_SHOWN:          # printed once per process (the cfg is built at import for task registration)
         _PBT_SHOWN.add(key)

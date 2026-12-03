@@ -180,16 +180,18 @@ def build_sm(C: dict, H: Path, upto: int) -> tuple[dict, dict]:
 
 
 def inputs_sm(C: dict, H: Path, r: int) -> dict:
+    import pbt_rm_new as rm_new
     import pbt_sm
 
     arc, files = build_sm(C, H, r)
     rules, rules_sha = load_rules(C)
     prev = K.read_json(K.rdir(H, r - 1) / "decision.json") if r > 1 else None
+    t0 = rm_new.TRUST0 if K.mode(C) == "robustmaxnew" else pbt_sm.TRUST0
     nudges = []
     for m in C["members"]:
         nudges += (K.read_json(K.mdir(H, r, m) / "instruction.json") or {}).get("nudges", []) or []
     return {"round": r, "members": {m: eid(r, m) for m in C["members"]}, "ref": arc["REF"]["metrics"],
             "archive": arc, "rules": rules, "rules_sha256": rules_sha, "best": None,
-            "trust_prev": prev["trust"]["after"] if prev else pbt_sm.TRUST0, "prev_nudges": nudges,
+            "trust_prev": prev["trust"]["after"] if prev else t0, "prev_nudges": nudges,
             "seed": int(C["decision_seed"]), "margin": float(C["exploit_margin"]), "iters": int(C["iters_arg"]),
             "limits": dict(C["limits"]), "files": files, "code_hash": K.code_hash(C)}

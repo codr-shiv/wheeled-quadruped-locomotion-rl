@@ -31,8 +31,10 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 CODE_FILES = ("fine_tune/pbt/common.py", "fine_tune/pbt/pbt_core.py", "fine_tune/pbt/pbt_v2.py", "fine_tune/pbt/archive.py", "fine_tune/pbt/worker.py", "fine_tune/pbt/eval_member.py",
               "fine_tune/pbt/coordinator.py", "xterra_loco/mjlab/tasks/velocity/config/dhav1w/e2e_env_cfg.py",
               "xterra_loco/mjlab/tasks/velocity/config/dhav1w/__init__.py", "configs/pipeline.yaml",
-              # speedmax (docs/speed6/SPEEDMAX_METHOD.md): scorer, evaluation, decision, the speed-6 env code
+              # speedmax / robustmaxnew (docs/speed6/{SPEEDMAX_METHOD,robustmaxnew}.md)
               "fine_tune/pbt/speedmax.py", "fine_tune/pbt/eval_speedmax.py", "fine_tune/pbt/pbt_sm.py",
+              "fine_tune/pbt/robustmaxnew.py", "fine_tune/pbt/pbt_rm_new.py", "fine_tune/pbt/eval_robustmaxnew.py",
+              "fine_tune/pbt/report_rm_new.py",
               "xterra_loco/mjlab/tasks/velocity/config/dhav1w/speed6_cfg.py",
               "xterra_loco/mjlab/tasks/velocity/mdp/speed6_terms.py", "xterra_loco/mjlab/rl/anchored_ppo.py",
               "xterra_loco/mjlab/rl/runner.py", "train/eval/selfcol_probe.py", "train/eval/ww_probe.py",
@@ -42,7 +44,7 @@ CODE_FILES = ("fine_tune/pbt/common.py", "fine_tune/pbt/pbt_core.py", "fine_tune
 EXTRA_SCRUB = ("XT_REWARD_SCALES", "XT_PBT_SCALES", "XT_E2E_PHASE", "XT_E2E_LAT_CEIL", "XT_STD_ANNEAL",
                "XT_ANCHOR_SCALE", "XT_STD_TIMING", "XT_ACT_PERTURB", "XT_ANCHOR_BETA", "XT_ANCHOR_CKPT", "XT_E2E_CAP",
                "XT_E2E_CARRIED", "XT_CARRY_CURRICULUM", "XT_E2E_CONFIG", "XT_RUN_PREFIX",
-               "XT_ANCHOR_CMD_MAX")   # speed-6: the KL anchor acts at every command in the PBT (no 5.5 m/s gating)
+               "XT_ANCHOR_CMD_MAX", "XT_EVAL_WHEEL_WMAX", "XT_EVAL_WHEEL_MODE", "XT_WHEEL_W", "XT_WHEEL_MODE")
 
 
 def load_cfg(path: str | Path | None = None) -> dict:
@@ -82,8 +84,12 @@ def sha256(p: str | Path) -> str:
 
 
 def mode(C: dict) -> str:
-    """'v2' (search v2 on S4V) or 'speedmax' (docs/speed6/SPEEDMAX_METHOD.md)."""
+    """'v2' (search v2 on S4V), 'speedmax', or 'robustmaxnew'."""
     return str(C.get("mode", "v2"))
+
+
+def is_sm(C: dict | None) -> bool:
+    return C is not None and mode(C) in ("speedmax", "robustmaxnew")
 
 
 def code_hash(C: dict | None = None) -> str:
@@ -186,10 +192,12 @@ def validate_instruction(ins: dict, C: dict) -> str | None:
         return "parent needs path and sha256"
     if int(ins["iters_arg"]) != int(C["iters_arg"]):
         return f"iters_arg {ins['iters_arg']} != config {C['iters_arg']}"
-    if mode(C) == "speedmax":
+    if is_sm(C):
+        import robustmaxnew as rm
         import speedmax as S
 
-        groups, clips = S.GROUPS, S.CLIP
+        groups = rm.GROUPS if mode(C) == "robustmaxnew" else S.GROUPS
+        clips = rm.CLIP if mode(C) == "robustmaxnew" else S.CLIP
     else:
         groups, clips = pc.GROUPS, {g: tuple(C["explore"]["clip"]) for g in pc.GROUPS}
     for g, f in ins["scales"].items():

@@ -24,8 +24,9 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import common as K  # noqa: E402
 import pbt_core as pc  # noqa: E402
-import pbt_v2 as v2  # noqa: E402
+import pbt_rm_new  # noqa: E402
 import pbt_sm  # noqa: E402
+import pbt_v2 as v2  # noqa: E402
 import archive as A  # noqa: E402
 import run_pipeline as rp  # noqa: E402
 
@@ -47,9 +48,8 @@ def save_state(H: Path, st: dict) -> None:
 
 
 def cmd_init(C: dict, H: Path) -> int:
-    if K.mode(C) == "speedmax" and not ((C.get("ref") or {}).get("ckpt") and C["ref"].get("sha256")):
-        raise SystemExit("speedmax: set ref.label / ref.ckpt / ref.sha256 in the config first (the user picks REF); "
-                         "the config is part of the code hash, so it cannot change after init")
+    if K.is_sm(C) and not ((C.get("ref") or {}).get("ckpt") and C["ref"].get("sha256")):
+        raise SystemExit("speedmax/robustmaxnew: set ref.label / ref.ckpt / ref.sha256 in the config first")
     if (H / "state.json").exists():
         raise SystemExit(f"{H / 'state.json'} exists: this hub is initialised (move it away to start over)")
     git = subprocess.run(["git", "rev-parse", "HEAD"], cwd=K.REPO, capture_output=True, text=True).stdout.strip()
@@ -82,12 +82,21 @@ def cmd_ref_sm(C: dict, H: Path) -> int:
         shutil.copy2(src, R / "model_REF.pt")
         if (R / "params").exists():
             shutil.rmtree(R / "params")
-        shutil.copytree(src.parent / "params", R / "params")
+        if (src.parent / "params").exists():
+            shutil.copytree(src.parent / "params", R / "params")
+        else:
+            (R / "params").mkdir(parents=True, exist_ok=True)
+            for fn in ("deploy.yaml", "agent.yaml"):
+                if (src.parent / fn).exists():
+                    shutil.copy2(src.parent / fn, R / "params" / fn)
         car = Path(C["ref"]["carried"])
         shutil.copy2(car if car.is_absolute() else K.REPO / car, R / "carried_ranges.json")
         git = subprocess.run(["git", "rev-parse", "HEAD"], cwd=K.REPO, capture_output=True, text=True).stdout.strip()
-        K.write_json(R / "ref_meta.json", {"source": str(src), "sha256": K.sha256(src), "selected_iter":
-                                           int(src.stem.split("_")[1]), "cap": float(C["ref"]["cap"]),
+        tail = src.stem.split("_")[-1]
+        sel_iter = int(C["ref"]["iter"]) if C["ref"].get("iter") is not None else (
+            int(tail) if tail.isdigit() else 0)
+        K.write_json(R / "ref_meta.json", {"source": str(src), "sha256": K.sha256(src), "selected_iter": sel_iter,
+                                           "cap": float(C["ref"]["cap"]),
                                            "cap_source": "fine_tune config ref.cap", "config": C["ref"]["config"],
                                            "config_sha256": K.sha256(K.REPO / C["ref"]["config"]),
                                            "label": C["ref"].get("label"), "pipeline_commit": git,
@@ -104,17 +113,20 @@ def cmd_ref_sm(C: dict, H: Path) -> int:
             K.log(H, f"[ref] GPU probes run {i}: ww {g['ww']['ww_events']} (fall after {g['ww']['ww_fall_after']}), "
                      f"selfcol {g['selfcol']}")
     if not (R / "metrics.json").exists():
-        rc = subprocess.call([K.PY, "fine_tune/pbt/eval_speedmax.py", "--ckpt", str(R / "model_REF.pt"), "--out",
+        eval_tool = "fine_tune/pbt/eval_robustmaxnew.py" if K.mode(C) == "robustmaxnew" else "fine_tune/pbt/eval_speedmax.py"
+        extra = ["--cap", str(float(C["ref"]["cap"]))] if K.mode(C) == "robustmaxnew" else []
+        rc = subprocess.call([K.PY, eval_tool, "--ckpt", str(R / "model_REF.pt"), "--out",
                               str(R / "eval"), "--metrics", str(R / "metrics.json"), "--health", "ok", "--gpu",
                               str(R / "gpu_runs" / "run1.json"), "--iter",
-                              str(K.read_json(R / "ref_meta.json")["selected_iter"]), *wk(C)], cwd=K.REPO,
+                              str(K.read_json(R / "ref_meta.json")["selected_iter"]), *extra, *wk(C)], cwd=K.REPO,
                              stdout=open(R / "eval.log", "a"), stderr=subprocess.STDOUT)
         m = K.read_json(R / "metrics.json")
         if m is None:
             raise SystemExit(f"REF evaluation failed (rc {rc}, see {R / 'eval.log'})")
-        K.log(H, f"[ref] REF metrics: screen falls {m['screen']['falls']}/{m['screen']['runs']}, speed objective "
-                 f"{m['speed']:.3f} m/s, torque max {m['torque']['nm']:.2f} N*m, audit "
-                 f"{m['audit']['audit_pass']}/{m['audit']['audit_total']}")
+        sp_txt = (f"10kg {m['probe'].get('6@10kg', 0):.2f}/{m['probe'].get('6.5@10kg', 0):.2f}"
+                  if K.mode(C) == "robustmaxnew" else f"speed objective {m['speed']:.3f} m/s")
+        K.log(H, f"[ref] REF metrics: screen falls {m['screen']['falls']}/{m['screen']['runs']}, {sp_txt}, "
+                 f"torque max {m['torque']['nm']:.2f} N*m, audit {m['audit']['audit_pass']}/{m['audit']['audit_total']}")
     return 0
 
 
@@ -233,15 +245,17 @@ def fmt_row(m: str, row: dict, mt: dict, scales: dict) -> str:
 def auto_decision(C: dict, H: Path, r: int, best: str | None = None, inputs_out: Path | None = None) -> dict:
     """Search v2 (Part L): build the complete decision input (archive, rules snapshot, trust, nudges), write it to
     `inputs_out` first when given, then decide from it alone (so `redecide --check` can recompute it)."""
-    sm = K.mode(C) == "speedmax"
+    sm = K.is_sm(C)
     if sm and best is not None:
-        raise SystemExit("speedmax: selection is automatic (no user pick)")
+        raise SystemExit("speedmax/robustmaxnew: selection is automatic (no user pick)")
     inp = A.inputs_sm(C, H, r) if sm else A.inputs(C, H, r, best)
     if inputs_out is not None:   # decide from the file as written: exactly what redecide --check will read
         K.write_json(inputs_out, inp)
         inp = K.read_json(inputs_out)
     else:
         inp = json.loads(json.dumps(inp, default=str))
+    if K.mode(C) == "robustmaxnew":
+        return pbt_rm_new.decide(inp)
     return pbt_sm.decide(inp) if sm else v2.decide(inp)
 
 
@@ -258,7 +272,20 @@ def decide_round(C: dict, H: Path, st: dict, r: int, best: str | None = None) ->
     st["history"].append({"round": r, "rank": d["rank"], "best_F": bf,
                           "actions": {m: (a["action"], a["parent"]) for m, a in d["actions"].items()},
                           "vetoed": [m for m, row in d["rows"].items() if row["vetoes"]]})
-    if K.mode(C) == "speedmax":
+    if K.mode(C) == "robustmaxnew":
+        lines = [f"\n### Round {r} decision ({K.now()})", "",
+                 "| member | scales | R (fall/mgn) | F_speed | P_pen | falls screen / fresh | torque N*m | gap m | vetoes |",
+                 "|---|---|---|---|---|---|---|---|---|"]
+        for m in C["members"]:
+            row = d["rows"][m]
+            rR = "-" if row["R"] is None else f"{row['R']:+.2f} ({row['R_fall']:+.1f}/{row['R_margin']:+.1f})"
+            fs = "-" if row["F_speed"] is None else f"{row['F_speed']:+.2f}"
+            pp = "-" if row["P_pen"] is None else f"{row['P_pen']:.2f}"
+            tq = "-" if row["torque"] is None else f"{row['torque']:.2f}"
+            gp = "-" if row["gap_min"] is None else f"{row['gap_min']:.4f}"
+            lines.append(f"| {m} | {scales[m]} | {rR} | {fs} | {pp} | {row['falls']} / {row['fresh_falls']} | "
+                         f"{tq} | {gp} | {'; '.join(row['vetoes']) or '-'} |")
+    elif K.mode(C) == "speedmax":
         lines = [f"\n### Round {r} decision ({K.now()})", "",
                  "| member | scales | F (speed z) | speed m/s | falls screen / fresh | torque N*m | vetoes |",
                  "|---|---|---|---|---|---|---|"]
@@ -355,6 +382,13 @@ def cmd_run(C: dict, H: Path) -> int:
                     continue
                 ev_m = m
                 st["running_eval"] = f"r{r:02d}/{m}"
+                if K.mode(C) == "robustmaxnew":
+                    ckpts_f = M / "eval" / "ckpts.json"
+                    ckpt_args = ["--ckpts-json", str(ckpts_f)] if ckpts_f.exists() else ["--ckpt", str(H / dn["path"])]
+                    evaler = spawn(["fine_tune/pbt/eval_robustmaxnew.py", *ckpt_args, "--out", str(M / "eval"),
+                                    "--health", str(dn["health"]), "--gpu", str(M / "eval" / "gpu.json"),
+                                    "--metrics", str(M / "metrics.json"), "--cap", repr(cap), *wk(C)], M / "eval.log")
+                    break
                 if K.mode(C) == "speedmax":
                     evaler = spawn(["fine_tune/pbt/eval_speedmax.py", "--ckpt", str(H / dn["path"]), "--out",
                                     str(M / "eval"), "--health", str(dn["health"]), "--gpu",
@@ -418,7 +452,7 @@ def fresh_checks(C: dict, H: Path, r: int, cap: float) -> None:
     the round's fresh seeds (never used by the search, the final or the pipeline); also backfills earlier rounds
     (from_round on) still missing them. Results: <member>/fresh.json, <hub>/ref/fresh/rRR.json. Blocking; resumes
     after a restart (finished checks are skipped)."""
-    if K.mode(C) == "speedmax":
+    if K.is_sm(C):
         return fresh_checks_sm(C, H, r)
     fr = (C.get("v2") or {}).get("fresh")
     if not fr:
@@ -467,12 +501,13 @@ def fresh_checks_sm(C: dict, H: Path, r: int) -> None:
         if mt is None or mt.get("eval_failed"):
             continue
         jobs.append((m, export_of(M / "eval"), M / "eval", M / "fresh.json"))
+    fresh_tool = "fine_tune/pbt/eval_robustmaxnew.py" if K.mode(C) == "robustmaxnew" else "fine_tune/pbt/eval_speedmax.py"
     for m, pol, out, dest in jobs:
         if dest.exists() or pol is None:
             continue
         dest.parent.mkdir(parents=True, exist_ok=True)
         K.log(H, f"[gate] round {r}: fresh-seed screen {m} (seeds {s0}+{fr['seeds']})")
-        subprocess.call([K.PY, "fine_tune/pbt/eval_speedmax.py", "--fresh", "--policy", str(pol), "--out", str(out),
+        subprocess.call([K.PY, fresh_tool, "--fresh", "--policy", str(pol), "--out", str(out),
                          "--seed0", str(s0), "--seeds", str(fr["seeds"]), "--metrics", str(dest), *wk(C)],
                         cwd=K.REPO, stdout=open(out / f"fresh_r{r:02d}.log", "a"), stderr=subprocess.STDOUT)
 
@@ -503,7 +538,12 @@ def cmd_redecide(C: dict, H: Path, r: int, check: bool) -> int:
     inp = K.read_json(K.rdir(H, r) / "decision_inputs.json")
     if inp is None:
         raise SystemExit(f"round {r} has no decision_inputs.json")
-    d = (pbt_sm.decide(inp) if K.mode(C) == "speedmax" else v2.decide(inp))
+    if K.mode(C) == "robustmaxnew":
+        d = pbt_rm_new.decide(inp)
+    elif K.mode(C) == "speedmax":
+        d = pbt_sm.decide(inp)
+    else:
+        d = v2.decide(inp)
     d["inputs_sha256"] = K.sha256(K.rdir(H, r) / "decision_inputs.json")
     if not check:
         print(json.dumps(d, indent=1, default=str))
@@ -531,7 +571,12 @@ def cmd_preview(C: dict, H: Path, r: int, best: str | None) -> int:
 def write_report(C: dict, H: Path, r: int) -> None:
     (H / "reports").mkdir(parents=True, exist_ok=True)
     with open(H / "reports" / f"round_{r:02d}.err", "w") as err:
-        tool = "fine_tune/pbt/report_sm.py" if K.mode(C) == "speedmax" else "fine_tune/pbt/report.py"
+        if K.mode(C) == "robustmaxnew":
+            tool = "fine_tune/pbt/report_rm_new.py"
+        elif K.mode(C) == "speedmax":
+            tool = "fine_tune/pbt/report_sm.py"
+        else:
+            tool = "fine_tune/pbt/report.py"
         subprocess.call([K.PY, tool, "--config", C["_path"], "--round", str(r)], cwd=K.REPO,
                         stdout=subprocess.DEVNULL, stderr=err)
 
@@ -642,13 +687,14 @@ def cmd_final_sm(C: dict, H: Path) -> int:
             rr, m = int(d["best"].split("/")[0][1:]), d["best"].split("/")[1]
             cands[f"r{rr:02d}_{m}"] = export_of(K.mdir(H, rr, m) / "eval")
     res = {}
+    fresh_tool = "fine_tune/pbt/eval_robustmaxnew.py" if K.mode(C) == "robustmaxnew" else "fine_tune/pbt/eval_speedmax.py"
     for name, pol in cands.items():
         rows = []
         for s0 in F["seed0"]:
             dest = Fd / name / f"screen_{s0}.json"
             if not dest.exists():
                 (Fd / name).mkdir(parents=True, exist_ok=True)
-                subprocess.call([K.PY, "fine_tune/pbt/eval_speedmax.py", "--fresh", "--policy", str(pol), "--out",
+                subprocess.call([K.PY, fresh_tool, "--fresh", "--policy", str(pol), "--out",
                                  str(Fd / name), "--seed0", str(s0), "--seeds", str(F["seeds"]), "--metrics",
                                  str(dest), *wk(C)], cwd=K.REPO, stdout=open(Fd / name / "final.log", "a"),
                                 stderr=subprocess.STDOUT)
@@ -660,6 +706,7 @@ def cmd_final_sm(C: dict, H: Path) -> int:
     extra = int(round(max(0, int(C["limits"]["fall_cap"]) - K.read_json(H / "ref" / "metrics.json")["screen"]["falls"])
                       * per288))
     verdict = {}
+    ref_m = K.read_json(H / "ref" / "metrics.json")
     for n, v in res.items():
         if n == "REF":
             continue
@@ -670,8 +717,20 @@ def cmd_final_sm(C: dict, H: Path) -> int:
             why.append(f"falls {v['falls']}/{v['runs']} > {cap}")
         why += S._falls_family("final", v, base, extra, None)
         why += S._trips("final", v, base)
-        verdict[n] = {"falls": f"{v['falls']}/{v['runs']}", "speed": mt["speed"], "fails": why, "accepted": not why}
-    ok = sorted((n for n in verdict if verdict[n]["accepted"]), key=lambda n: -verdict[n]["speed"])
+        if K.mode(C) == "robustmaxnew":
+            import robustmaxnew as rm
+            sc = rm.R_score({**mt, "fresh": v}, {**ref_m, "fresh": base})
+            verdict[n] = {"falls": f"{v['falls']}/{v['runs']}", "R": sc["R"], "speed": sc["F_speed"],
+                          "fails": why, "accepted": not why}
+        else:
+            verdict[n] = {"falls": f"{v['falls']}/{v['runs']}", "speed": mt["speed"], "fails": why, "accepted": not why}
+    if K.mode(C) == "robustmaxnew":
+        import robustmaxnew as rm
+        acc = [n for n in verdict if verdict[n]["accepted"]]
+        ok = rm.rank_members(acc, {n: {"R": verdict[n]["R"], "F_speed": verdict[n]["speed"]} for n in acc},
+                            eps_R=float(C["limits"].get("tie_band", 2.5)))
+    else:
+        ok = sorted((n for n in verdict if verdict[n]["accepted"]), key=lambda n: -verdict[n]["speed"])
     K.write_json(Fd / "decision.json", {"candidates": {n: str(p) for n, p in cands.items()}, "stats": res,
                                         "verdict": verdict, "winner": ok[0] if ok else None, "written": K.now()})
     L = [f"# speedmax final ({K.now()})", "", f"Seeds {F['seed0']} x {F['seeds']} x 3 schedules; REF falls "
@@ -778,7 +837,7 @@ def main() -> int:
     if a.cmd == "init":
         return cmd_init(C, H)
     if a.cmd == "ref":
-        return cmd_ref_sm(C, H) if K.mode(C) == "speedmax" else cmd_ref(C, H)
+        return cmd_ref_sm(C, H) if K.is_sm(C) else cmd_ref(C, H)
     if a.cmd == "run":
         return cmd_run(C, H)
     if a.cmd == "status":
@@ -791,7 +850,7 @@ def main() -> int:
         return cmd_preview(C, H, a.round, a.best)
     if a.cmd == "lineage":
         return cmd_lineage(C, H, a.member, a.round)
-    return cmd_final_sm(C, H) if K.mode(C) == "speedmax" else cmd_final(C, H)
+    return cmd_final_sm(C, H) if K.is_sm(C) else cmd_final(C, H)
 
 
 if __name__ == "__main__":

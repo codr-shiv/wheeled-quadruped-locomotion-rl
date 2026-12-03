@@ -38,6 +38,18 @@ def apply_speed6(cfg, P: dict, play: bool) -> None:
         for name in om.get("height_cols", ("boxes_c", "boxes_d")):
             gen.sub_terrains[name] = dataclasses.replace(gen.sub_terrains[name],
                                                          box_height_range=tuple(float(x) for x in om["heights"]))
+    wa = S.get("wheel_adapt") or {}
+    if wa.get("enabled"):
+        w_cap = float(C.WHEEL_MAX_SPEED)
+        cfg.events["wheel_max_speed"] = EventTermCfg(   # registered for both train & play so wheel physics match
+            func=s6.wheel_max_speed_reset, mode="reset",
+            params={"mode": str(wa.get("mode", "damping")),
+                    "steps_per_iter": int(wa.get("steps_per_iter", 24)),
+                    "anneal_iters": int(wa.get("anneal_iters", 350)),
+                    "w_start": min(float(wa.get("w_start", w_cap)), w_cap),
+                    "w_lo_end": min(float(wa.get("w_lo_end", 33.0)), w_cap),
+                    "w_hi_end": min(float(wa.get("w_hi_end", w_cap)), w_cap),
+                    "w_bias": float(wa.get("bias", 1.0))})
     if play:
         return
     names = list(gen.sub_terrains)
@@ -53,7 +65,6 @@ def apply_speed6(cfg, P: dict, play: bool) -> None:
         bi = cfg.events["base_inertia"]
         cfg.events["base_inertia"] = dataclasses.replace(bi, params={**bi.params, "corner_frac": float(S["corner_lane"])})
     # ---- doc 2.A.1-2: dash episodes + speed lane (ACS floors per lane) ----
-    wa = S.get("wheel_adapt") or {}
     wa_shift = bool(wa.get("enabled") and wa.get("shift_gates"))
     v0_end = float(wa.get("v0_end", C.WHEEL_ROLL_LIMIT))
     v_lo_end = float(wa.get("v_lo_end", 3.0))
@@ -69,16 +80,6 @@ def apply_speed6(cfg, P: dict, play: bool) -> None:
             func=s6.dash_reset, mode="reset",
             params={"p": float(d["p"]), "back": float(d.get("back", 3.0)), "yaw": float(d.get("yaw", 0.1)),
                     "column": d.get("column", "flat")})
-    if wa.get("enabled"):
-        w_cap = float(C.WHEEL_MAX_SPEED)
-        cfg.events["wheel_max_speed"] = EventTermCfg(   # appended after xt_adr_sample so ADR damping scales cleanly
-            func=s6.wheel_max_speed_reset, mode="reset",
-            params={"mode": str(wa.get("mode", "damping")),
-                    "steps_per_iter": int(wa.get("steps_per_iter", 24)),
-                    "anneal_iters": int(wa.get("anneal_iters", 350)),
-                    "w_start": min(float(wa.get("w_start", w_cap)), w_cap),
-                    "w_lo_end": min(float(wa.get("w_lo_end", 33.0)), w_cap),
-                    "w_hi_end": min(float(wa.get("w_hi_end", w_cap)), w_cap)})
     # ---- doc 2.B: rewards ----
     R = cfg.rewards
     st = S.get("stumble") or {}
