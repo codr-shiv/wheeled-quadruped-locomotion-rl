@@ -1,0 +1,14 @@
+# S4F round 1 (FINE_TUNE_STAGE.md 4; user decisions 2026-12-01: D4 x2 / x0.5, D5 500 iterations, D3 turning x1.5 only).
+# One group at a time from S4V's winner, ONE training at a time (single GPU). Delete lines from the BOTTOM if short on
+# time. G4 x2 is skipped: harder effort penalties hurt before.
+# TAG     launch_screen.py --set overrides (none = S4V's weights)
+CTRL
+CTRL2     seed=43
+G1x2      fine_tune.scales.G1=2.0
+G3x2      fine_tune.scales.G3=2.0
+G5x1.5    fine_tune.scales.G5=1.5
+G1x0.5    fine_tune.scales.G1=0.5
+G3x0.5    fine_tune.scales.G3=0.5
+G2x2      fine_tune.scales.G2=2.0
+G4x0.5    fine_tune.scales.G4=0.5
+G2x0.5    fine_tune.scales.G2=0.5

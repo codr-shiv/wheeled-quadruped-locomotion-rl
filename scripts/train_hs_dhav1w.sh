@@ -10,10 +10,10 @@
 # 0.5 -> 1.0 m/s via the per-env speed curriculum -- a deliberate starting
 # baseline, not the target. Raise it in stages.
 #
-# ROLLING tops out at WHEEL_MAX_SPEED 40 rad/s x r 0.086 m = 3.44 m/s, where
+# ROLLING tops out at WHEEL_MAX_SPEED 35.0 rad/s x r 0.086 m = 3.01 m/s, where
 # the wheel's available torque exactly cancels its own losses. That caps the
-# WHEELS, not the robot: the legs can propel it too, so faster than 3.44 m/s
-# is a legs problem, not an impossible one. (45 rad/s is the no-load
+# WHEELS, not the robot: the legs can propel it too, so faster than 3.01 m/s
+# is a legs problem, not an impossible one. (38.85 rad/s is the no-load
 # intercept, not a reachable wheel speed.)
 set -euo pipefail
 
