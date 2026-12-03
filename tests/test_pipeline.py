@@ -106,7 +106,7 @@ class TestOrchestratorRules(unittest.TestCase):
                     json.dump([{"v_cmd": 4.0, "kg": 0.0, "vx_mean": 3.9}, {"v_cmd": 5.5, "kg": 0.0, "vx_mean": v0},
                                {"v_cmd": 5.5, "kg": 10.0, "vx_mean": 4.2}], open(G / "speedprobe.json", "w"))
                     return {"stage": stage, "iter": n}
-                self.assertTrue(rp.gave_up_speed(P, "S2", mk("S2", 1000, 3.06)))     # S2 model_1000, 2026-11-29
+                self.assertTrue(rp.gave_up_speed(P, "S2", mk("S2", 1000, 2.95)))     # < WHEEL_ROLL_LIMIT (3.01)
                 self.assertFalse(rp.gave_up_speed(P, "S2", mk("S2", 1100, 4.18)))
                 self.assertFalse(rp.gave_up_speed(P, "S0", mk("S0", 500, 3.2)))      # S0: cap is the wheel limit
                 self.assertTrue(rp.gave_up_speed(P, "S6_4.69", mk("S6_4.69", 500, 3.0)))
@@ -116,6 +116,7 @@ class TestOrchestratorRules(unittest.TestCase):
 
     def test_gave_up_speed_real_s2_gates(self):
         P = legacy(rp.load_cfg())
+        P["gates"]["min_top_speed_0kg"] = 3.44  # S2 gate artifacts were recorded under 3.44 m/s rolling limit (2026-11-29)
         g = {n: {"stage": "S2", "iter": n} for n in (500, 1000, 1500)}
         if not all((rp.PIPE / "S2" / "gates" / str(n) / "speedprobe.json").exists() for n in g):
             self.skipTest("live S2 gate records not present")
@@ -124,23 +125,23 @@ class TestOrchestratorRules(unittest.TestCase):
         self.assertFalse(rp.gave_up_speed(P, "S2", g[1500]))
 
     def test_final_variants_clamps(self):
-        P = {"final": {"vx_clamps": [3.44, 3.8]}}
+        P = {"final": {"vx_clamps": [3.01, 3.8]}}
         v = rp.final_variants(P, {"S5": 4.1899999999999995, "S6": 5.19})
-        self.assertEqual(sorted(v), ["S5@3.44", "S5@3.80", "S5@4.19", "S6@3.44", "S6@3.80", "S6@4.19", "S6@5.19"])
+        self.assertEqual(sorted(v), ["S5@3.01", "S5@3.80", "S5@4.19", "S6@3.01", "S6@3.80", "S6@4.19", "S6@5.19"])
         self.assertEqual(v["S6@4.19"], ("S6", 4.19))
-        self.assertEqual(sorted(rp.final_variants(P, {"S5": 3.6})), ["S5@3.44", "S5@3.60"])   # never above the cap
+        self.assertEqual(sorted(rp.final_variants(P, {"S5": 3.6})), ["S5@3.01", "S5@3.60"])   # never above the cap
         self.assertEqual(rp.final_variants({}, {"S5": None}), {"S5@cap": ("S5", None)})
-        self.assertEqual(sorted(rp.final_variants(legacy(rp.load_cfg()), {"S5": 4.19})), ["S5@3.44", "S5@3.80", "S5@4.19"])
+        self.assertEqual(sorted(rp.final_variants(legacy(rp.load_cfg()), {"S5": 4.19})), ["S5@3.01", "S5@3.80", "S5@4.19"])
 
     def test_final_pick_fastest_meeting_bar(self):
         r = lambda f, v: {"falls": f, "runs": 576, "cruise_v": v}  # noqa: E731
-        variants = {"S5@3.44": 0, "S5@4.19": 0, "S6@4.19": 0, "S6@5.19": 0}
-        res = {"best_s2_nogov": r(62, 3.52), "S5@3.44": r(40, 3.30), "S5@4.19": r(90, 3.60),
+        variants = {"S5@3.01": 0, "S5@4.19": 0, "S6@4.19": 0, "S6@5.19": 0}
+        res = {"best_s2_nogov": r(62, 3.52), "S5@3.01": r(40, 3.30), "S5@4.19": r(90, 3.60),
                "S6@4.19": r(60, 3.62), "S6@5.19": r(120, 3.90)}
         self.assertEqual(rp.final_pick(res, variants), ("S6@4.19", "meets the bar"))
         res["S6@4.19"] = r(70, 3.62)
-        self.assertEqual(rp.final_pick(res, variants)[0], "S5@3.44")
-        res = {"best_s2_nogov": r(10, 3.5), "S5@3.44": r(40, 3.3), "S5@4.19": r(90, 3.6), "S6@4.19": r(40, 3.5),
+        self.assertEqual(rp.final_pick(res, variants)[0], "S5@3.01")
+        res = {"best_s2_nogov": r(10, 3.5), "S5@3.01": r(40, 3.3), "S5@4.19": r(90, 3.6), "S6@4.19": r(40, 3.5),
                "S6@5.19": r(0, 0.0) | {"runs": 0}}
         k, why = rp.final_pick(res, variants)
         self.assertEqual(k, "S6@4.19")                       # fewest falls, then fastest; 0-run variant ignored
@@ -317,11 +318,11 @@ class TestSelectionPrefersClean(unittest.TestCase):
 class TestExitAxes(unittest.TestCase):
     def test_s0_exit_ignores_yaw(self):
         P = legacy(rp.load_cfg())
-        r = {"lin_vel_x": [-1.5, 3.44], "lin_vel_y": [-1.0, 1.0], "ang_vel_z": [-1.0, 1.0]}
-        self.assertFalse(rp.ranges_at_max(r, P, 3.44))                                  # all axes: yaw blocks
+        r = {"lin_vel_x": [-1.5, 3.01], "lin_vel_y": [-1.0, 1.0], "ang_vel_z": [-1.0, 1.0]}
+        self.assertFalse(rp.ranges_at_max(r, P, 3.01))                                  # all axes: yaw blocks
         spec = rp.stage_spec(P, "S0")
         self.assertEqual(spec["exit_axes"], ["lin_vel_x", "lin_vel_y"])
-        self.assertTrue(rp.ranges_at_max(r, P, 3.44, tuple(spec["exit_axes"])))      # S0: forward + sideways
+        self.assertTrue(rp.ranges_at_max(r, P, 3.01, tuple(spec["exit_axes"])))      # S0: forward + sideways
         self.assertNotIn("exit_axes", rp.stage_spec(P, "S1"))                           # S1 still checks all three
 
 
@@ -372,7 +373,7 @@ class TestFallPenaltyAndWideKernel(unittest.TestCase):
         self.assertEqual(dt.fall_event(env).tolist(), [0.0, 1.0, 1.0, 0.0])
 
     def test_wide_kernel_gated(self):
-        v = dt.wide_x_kernel_value(torch.tensor([3.0, 4.0, 5.5]), torch.tensor([3.0, 5.5, 5.5]), 2.0, 3.44)
+        v = dt.wide_x_kernel_value(torch.tensor([3.0, 4.0, 5.5]), torch.tensor([3.0, 5.5, 5.5]), 2.0, 3.01)
         self.assertEqual(float(v[0]), 0.0)
         self.assertAlmostEqual(float(v[2]), 1.0)
         self.assertGreater(float(v[1]), 0.5)

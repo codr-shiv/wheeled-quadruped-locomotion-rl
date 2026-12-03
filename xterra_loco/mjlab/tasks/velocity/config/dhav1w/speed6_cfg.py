@@ -70,14 +70,15 @@ def apply_speed6(cfg, P: dict, play: bool) -> None:
             params={"p": float(d["p"]), "back": float(d.get("back", 3.0)), "yaw": float(d.get("yaw", 0.1)),
                     "column": d.get("column", "flat")})
     if wa.get("enabled"):
+        w_cap = float(C.WHEEL_MAX_SPEED)
         cfg.events["wheel_max_speed"] = EventTermCfg(   # appended after xt_adr_sample so ADR damping scales cleanly
             func=s6.wheel_max_speed_reset, mode="reset",
             params={"mode": str(wa.get("mode", "damping")),
                     "steps_per_iter": int(wa.get("steps_per_iter", 24)),
                     "anneal_iters": int(wa.get("anneal_iters", 350)),
-                    "w_start": float(wa.get("w_start", C.WHEEL_MAX_SPEED)),
-                    "w_lo_end": float(wa.get("w_lo_end", 33.0)),
-                    "w_hi_end": float(wa.get("w_hi_end", 35.0))})
+                    "w_start": min(float(wa.get("w_start", w_cap)), w_cap),
+                    "w_lo_end": min(float(wa.get("w_lo_end", 33.0)), w_cap),
+                    "w_hi_end": min(float(wa.get("w_hi_end", w_cap)), w_cap)})
     # ---- doc 2.B: rewards ----
     R = cfg.rewards
     st = S.get("stumble") or {}

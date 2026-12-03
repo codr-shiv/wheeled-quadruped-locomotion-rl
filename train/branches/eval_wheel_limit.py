@@ -6,7 +6,7 @@ Runs:
   3. Broad Terrain.py screen (default 24 seeds x 3 = 72 runs, or --seeds 96 for 288 runs) under XT_EVAL_WHEEL_WMAX.
 
 usage:
-  python train/branches/eval_wheel_limit.py <ckpt_or_final.pt> <tag> [--wmax 34.0] [--mode damping] [--seeds 24]
+  python train/branches/eval_wheel_limit.py <ckpt_or_final.pt> <tag> [--wmax 35.0] [--mode damping] [--seeds 24]
 """
 from __future__ import annotations
 
@@ -42,7 +42,7 @@ def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("target", help="Training checkpoint model_*.pt OR exported final.pt")
     ap.add_argument("tag", help="Output folder tag under logs/speed6/eval_wheel/<tag>/")
-    ap.add_argument("--wmax", type=float, default=34.0)
+    ap.add_argument("--wmax", type=float, default=35.0)
     ap.add_argument("--mode", choices=("damping", "vnl"), default="damping")
     ap.add_argument("--seeds", type=int, default=24)
     ap.add_argument("--seed0", type=int, default=200)

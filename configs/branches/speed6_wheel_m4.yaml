@@ -30,7 +30,7 @@ reward:
 
 command:
   # S0 starts here and widens with legged_gym's rule (tracking > 0.8 x weight) to the wheel limit
-  # (dhav1w_constants.WHEEL_ROLL_LIMIT = 3.44 m/s), vy +-1, yaw +-1.5.
+  # (dhav1w_constants.WHEEL_ROLL_LIMIT = 3.01 m/s), vy +-1, yaw +-1.5.
   start: {lin_vel_x: [-1.0, 1.0], lin_vel_y: [-0.5, 0.5], ang_vel_z: [-1.0, 1.0]}
   min_x: -1.5
   max_y: 1.0
@@ -171,7 +171,7 @@ latency:                # S5: total sensor-to-actuation latency per robot per ep
 
 stages:
   # iterations: the stage's cap; min: never ends earlier; exit: what ends it early (train/run_pipeline.py)
-  # S0 ends early when forward (3.44) and sideways (1.0) ranges are at target for 1000 iterations, never before
+  # S0 ends early when forward (3.01) and sideways (1.0) ranges are at target for 1000 iterations, never before
   # `min`. Yaw is NOT part of S0's exit: the legged_gym rule does not widen it on this terrain, and from S1 on it is
   # held at +-1.5 (command.fixed_axes), so waiting for it would only run S0 to its cap (decision 2026-11-29).
   - {name: S0, task: xTerra-Mjlab-Velocity-Dhav1w-E2E-S0, iterations: 9000, min: 6000, warm: null, anchor: false,
@@ -290,5 +290,5 @@ speed6:
   thigh_drive: {weight: 0.75, cap: 0.45}
   sustained_torque: {weight: -3.0, frac: 0.48, window_s: 5.0}
   wheel_adapt: {enabled: true, mode: mixed, steps_per_iter: 24, anneal_iters: 300,
-                w_start: 40.0, w_lo_end: 33.0, w_hi_end: 35.0, shift_gates: true,
+                w_start: 35.0, w_lo_end: 33.0, w_hi_end: 35.0, shift_gates: true,
                 v0_end: 2.924, v_lo_end: 2.45, v_wheel_target_end: 2.45}

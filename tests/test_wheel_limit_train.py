@@ -16,7 +16,14 @@ REPO = Path(__file__).resolve().parents[1]
 
 class TestWheelAdaptMath(unittest.TestCase):
     def test_damping_and_vnl_match_equilibrium(self):
-        for wmax in (33.0, 34.0, 35.0, 40.0):
+        self.assertEqual(C.WHEEL_MAX_SPEED, 35.0)
+        self.assertEqual(C.WHEEL_NO_LOAD_SPEED, 38.85)
+        self.assertAlmostEqual(C.WHEEL_ROLL_LIMIT, 3.01, places=6)
+        self.assertAlmostEqual(C.WHEEL_JOINT_DAMPING, 0.0339, places=4)
+        self.assertEqual(C.DHAV1W_WHEEL_VEL_LIMIT, 45.0)
+        self.assertEqual(C.HIP_NO_LOAD_SPEED, 24.3)
+        self.assertEqual(C.KNEE_NO_LOAD_SPEED, 12.15)
+        for wmax in (33.0, 34.0, 35.0):
             bw = s6.wheel_damping_for_wmax(wmax)
             tau_motor = C.WHEEL_SATURATION_EFFORT * (1.0 - wmax / C.WHEEL_NO_LOAD_SPEED)
             tau_loss = C.WHEEL_JOINT_FRICTIONLOSS + bw * wmax
@@ -31,15 +38,69 @@ class TestWheelAdaptMath(unittest.TestCase):
 
     def test_anneal_band_linear_and_clamped(self):
         lo0, hi0, f0 = s6.wheel_band_at_step(0, steps_per_iter=24, anneal_iters=350)
-        self.assertEqual((lo0, hi0, f0), (C.WHEEL_MAX_SPEED, C.WHEEL_MAX_SPEED, 0.0))
+        self.assertEqual((lo0, hi0, f0), (35.0, 35.0, 0.0))
 
         lom, him, fm = s6.wheel_band_at_step(175 * 24, steps_per_iter=24, anneal_iters=350)
         self.assertAlmostEqual(fm, 0.5, places=6)
-        self.assertAlmostEqual(lom, 36.5, places=6)
-        self.assertAlmostEqual(him, 37.5, places=6)
+        self.assertAlmostEqual(lom, 34.0, places=6)
+        self.assertAlmostEqual(him, 35.0, places=6)
 
         lo1, hi1, f1 = s6.wheel_band_at_step(450 * 24, steps_per_iter=24, anneal_iters=350)
         self.assertEqual((lo1, hi1, f1), (33.0, 35.0, 1.0))
+
+        # Clamps any caller passing > 35.0 down to WHEEL_MAX_SPEED (35.0).
+        lo_c, hi_c, _ = s6.wheel_band_at_step(0, steps_per_iter=24, anneal_iters=100, w_start=40.0, w_lo_end=33.0, w_hi_end=40.0)
+        self.assertEqual((lo_c, hi_c), (35.0, 35.0))
+
+    def test_reset_does_not_compound_and_clamps_35(self):
+        import types
+        import torch
+
+        class _Idx:
+            joint_v_adr = torch.tensor([0, 1, 2, 3], dtype=torch.long)
+
+        class _ActCfg:
+            target_names_expr = (".*_wheel_joint",)
+
+        class _Act:
+            cfg = _ActCfg()
+            velocity_limit_motor = torch.full((2, 4), C.WHEEL_NO_LOAD_SPEED)
+
+        class _Robot:
+            indexing = _Idx()
+            _actuators = [_Act()]
+
+            def find_joints(self, pattern, preserve_order=True):
+                return ([0, 1, 2, 3], ["FL_wheel_joint", "FR_wheel_joint", "RL_wheel_joint", "RR_wheel_joint"])
+
+        class _Sim:
+            def __init__(self, def_d):
+                self._def = def_d
+                self.model = types.SimpleNamespace(dof_damping=def_d.unsqueeze(0).repeat(2, 1).clone())
+
+            def get_default_field(self, name):
+                assert name == "dof_damping"
+                return self._def
+
+        def_d = torch.full((4,), C.WHEEL_JOINT_DAMPING)
+        env = types.SimpleNamespace(
+            num_envs=2, device="cpu", common_step_counter=2400,
+            scene={"robot": _Robot()}, sim=_Sim(def_d),
+        )
+        reset = s6.wheel_max_speed_reset(types.SimpleNamespace(params={}), env)
+        # First without _xt_adr_joint_damping_scale (e.g. ADR set dof_damping once * 1.2)
+        env.sim.model.dof_damping[:] = def_d * 1.2
+        ids = torch.tensor([0, 1])
+        reset(env, ids, mode="damping", steps_per_iter=24, anneal_iters=0, w_start=40.0, w_lo_end=35.0, w_hi_end=35.0)
+        first = env.sim.model.dof_damping[:, 0].clone()
+        reset(env, ids, mode="damping", steps_per_iter=24, anneal_iters=0, w_start=40.0, w_lo_end=35.0, w_hi_end=35.0)
+        second = env.sim.model.dof_damping[:, 0].clone()
+        self.assertTrue(torch.allclose(first, second, atol=1e-6))
+        self.assertTrue(bool((env._xt_wheel_wmax <= 35.0).all()))
+        # Now with explicit ADR scale (1.5x)
+        env._xt_adr_joint_damping_scale = torch.tensor([1.5, 0.8])
+        reset(env, ids, mode="damping", steps_per_iter=24, anneal_iters=0, w_lo_end=35.0, w_hi_end=35.0)
+        self.assertTrue(torch.allclose(env.sim.model.dof_damping[:, 0], torch.tensor([1.5, 0.8]) * C.WHEEL_JOINT_DAMPING, atol=1e-6))
 
 
 class TestWheelAdaptConfigAndWrapper(unittest.TestCase):

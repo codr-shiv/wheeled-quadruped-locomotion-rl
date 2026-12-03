@@ -4,9 +4,9 @@ Every stage is the SAME task family with the SAME reward set as baselines/best_s
 penalty (S0 learns to stand and roll without it), on the official XTerra leg curve with flipped braking from
 iteration 0. Stages only open difficulty:
 
-  S0 foundation   commands from +-1 m/s up to the wheel limit (3.44), run A's obstacle grid under the terrain
+  S0 foundation   commands from +-1 m/s up to the wheel limit (3.01), run A's obstacle grid under the terrain
                   curriculum, payload box, base pushes, per-wheel friction 0.3-1.6
-  S1 speed        forward cap 3.44 -> 5.5 (hysteresis), friction 0.15-1.6
+  S1 speed        forward cap 3.01 -> 5.5 (hysteresis), friction 0.15-1.6
   S2 payload      corner-payload lane 0.3; cap frozen at S1's
   S3 motor DR     ADR over kp / kd / effort / motor noise / link mass / damping / wheel spin+roll / obs noise
   S4 forces       forces anywhere (trunk point, vertical, leg / wheel kicks, pulls), one per event, ADR

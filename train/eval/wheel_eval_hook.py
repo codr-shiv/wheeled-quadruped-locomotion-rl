@@ -1,7 +1,7 @@
 """Opt-in evaluator hook for altered wheel max-speed physics (active only when XT_EVAL_WHEEL_WMAX is set).
 
 Supports two evaluation modes via XT_EVAL_WHEEL_MODE:
-  * "damping" (default): raises wheel dof_damping so free-spin matches W_max while keeping v_nl = 45.0.
+  * "damping" (default): raises wheel dof_damping so free-spin matches W_max while keeping v_nl = WHEEL_NO_LOAD_SPEED (38.85).
   * "vnl": lowers wheel ActuatorModel.v_nl so motor curve + nominal damping equilibrates at W_max.
 """
 from __future__ import annotations
@@ -92,5 +92,24 @@ def install_from_env() -> tuple[float, str] | None:
 
             _act_mod.ActuatorModel.__init__ = _patched_init
             _act_mod.ActuatorModel._xt_wheel_vnl_patched = True
+
+    raw_vx = os.environ.get("XT_VIEW_VX", "").strip()
+    if raw_vx:
+        import mujoco.viewer as _mj_v
+        if not getattr(_mj_v, "_xt_vx_patched", False):
+            _orig_lp = _mj_v.launch_passive
+            _steps = int(round(float(raw_vx) * 2.0))
+
+            def _patched_lp(*a, **kw):
+                v = _orig_lp(*a, **kw)
+                cb = kw.get("key_callback")
+                if cb is not None:
+                    key = 265 if _steps >= 0 else 264  # UP (+0.5 m/s) / DOWN (-0.5 m/s)
+                    for _ in range(abs(_steps)):
+                        cb(key)
+                return v
+
+            _mj_v.launch_passive = _patched_lp
+            _mj_v._xt_vx_patched = True
 
     return w_max, mode
