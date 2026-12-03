@@ -1,0 +1,68 @@
+{
+ "name": "x2",
+ "source": "REF",
+ "lineage": [
+  "S0..S4V",
+  "speed-6 A2/P/stage1/stage2/stage4",
+  "X2",
+  "convergence branch_conv2_x2"
+ ],
+ "ckpt": "logs/convergence/x2/selected/model_999.pt",
+ "mean_std_last": 0.25,
+ "std_ok": true,
+ "speed": 6.0171879529953,
+ "speed_before_std": 6.0551598072052,
+ "probe": {
+  "5.5@0kg": 5.67501974105835,
+  "6@0kg": 6.062017917633057,
+  "6.5@0kg": 6.369086265563965,
+  "7@0kg": 6.616579532623291,
+  "5.5@10kg": 5.552961826324463,
+  "6@10kg": 5.795223236083984,
+  "6.5@10kg": 5.793163299560547,
+  "7@10kg": 5.289922714233398
+ },
+ "falls_288": "6/288",
+ "falls_288_before_std": "5/288",
+ "falls_864": "22/864",
+ "stats_864": {
+  "runs": 864,
+  "falls": 22,
+  "seed0": 600,
+  "falls_scen": {
+   "cruise55": 11,
+   "steer4": 7,
+   "stopgo": 4
+  },
+  "falls_corner": {
+   "front-left": 8,
+   "front-right": 8,
+   "rear-left": 1,
+   "rear-right": 5
+  },
+  "falls_gate144": 7,
+  "falls_sub72": 3,
+  "trips": 1370,
+  "trips_per_min": 1.605206367732587,
+  "fast_trips": 274,
+  "fast_trip_falls": 12,
+  "unrecovered": 168,
+  "fall_time_median": 33.87449999997972
+ },
+ "torque": {
+  "nm": 27.440735689898624,
+  "joint": "thigh",
+  "v_cmd": 6.5,
+  "kg": 10.0
+ },
+ "audit": "279/307",
+ "gap_min": 0.0185,
+ "ww": 13,
+ "selfcol": 102,
+ "slope": {
+  "slope_falls": 0,
+  "slope_runs": 72,
+  "slope_selfc": 0,
+  "slope_targets_met": 6
+ }
+}

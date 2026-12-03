@@ -1,0 +1,14 @@
+2026-12-03 13:20:20 [4 eval] logs/eval/EVALUATION.md written (std 0.250, falls 6/288)
+2026-12-03 13:23:17 [run_all] start (dry True)
+2026-12-03 13:23:17 [1 pipeline] done: S4V selected logs/pipeline/S4V/selected/model_3000.pt
+2026-12-03 13:23:17 [2 speed-6] 08_A2 done: logs/speed6/08_A2/selected/model_399.pt
+2026-12-03 13:23:17 [2 speed-6] 09_P done: logs/speed6/09_P/selected/model_399.pt
+2026-12-03 13:23:17 [2 speed-6] 10_stage1 done: logs/speed6/10_stage1/selected/model_200.pt
+2026-12-03 13:23:17 [2 speed-6] 11_stage2 done: logs/speed6/11_stage2/selected/model_399.pt
+2026-12-03 13:23:17 [2 speed-6] 12_stage4 done: logs/speed6/12_stage4/selected/model_399.pt
+2026-12-03 13:23:17 [2 speed-6] 13_x2_anchor399 done: logs/speed6/13_x2_anchor399/selected/model_399.pt
+2026-12-03 13:23:17 [3 std] done: logs/speed6/14_x2_std/selected/model_999.pt
+2026-12-03 13:23:17 [4 eval] TODO: train/branches/eval_speed6.py on the std-reduced checkpoint -> logs/eval
+2026-12-03 13:23:17 [5 export] TODO
+2026-12-03 13:23:17 [6 tensorboard] TODO: train/branches/tb_sync_final.py -> logs/tensorboard/curriculum
+2026-12-03 13:23:17 [run_all] finished
