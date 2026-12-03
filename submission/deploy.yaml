@@ -230,19 +230,19 @@ actuator:
   - 24.3
   - 24.3
   - 12.15
-  - 45.0
+  - 38.85
   - 24.3
   - 24.3
   - 12.15
-  - 45.0
+  - 38.85
   - 24.3
   - 24.3
   - 12.15
-  - 45.0
+  - 38.85
   - 24.3
   - 24.3
   - 12.15
-  - 45.0
+  - 38.85
   leg_curve:
     source: official XTerra o40 P50 fit (docs/handover/image.png)
     tau_hip_thigh: min(38.71, 53.34 - 0.9759 w - 0.04997 w^2), 0 <= |w| <= 24.3
@@ -339,7 +339,7 @@ pose_command:
 twist_command:
   lin_vel_x:
   - -1.5
-  - 7.0
+  - 6.5
   lin_vel_y:
   - -1.0
   - 1.0
@@ -357,22 +357,11 @@ command_clamp:
   in_policy: true
   lin_vel_x:
   - -1.5
-  - 7.0
+  - 6.5
   lin_vel_y:
   - -1.0
   - 1.0
   ang_vel_z:
   - -1.5
   - 1.5
-  lat_acc_max: 2.943000078201294
-heading_hold:
-  in_policy: true
-  gain: 2.0
-  wz_lim: 1.5
-  deadband: 0.02
-  move_eps: 0.05
-  rule: 'user |wz| <= deadband and |vx| or |vy| >= move_eps: wz = clip(k wrap(target
-    - yaw), +-wz_lim), yaw integrated from base_ang_vel z'
-stateful_wrapper:
-  heading_hold: estimated yaw, target heading, 6-frame wz ring; reset on a backfilled
-    (episode-start) observation
+  lat_acc_max: 2.943

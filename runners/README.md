@@ -9,8 +9,5 @@
   - Returns the 16 joint targets: leg positions = default + scale x action; wheel velocities = scale x action,
     clipped to deploy.yaml's limits.
 
-`final.pt` = zero-command wheel lock + heading hold + command clamp (vx -1.5..7.0 m/s, vy ±1.0 m/s, wz ±1.5 rad/s, the
-trained range; commands outside it are ignored, which the organisers allow) + lateral-acceleration envelope + actor.
-The heading hold is the only state (estimated yaw, target heading, 6-frame wz ring; declared in deploy.yaml
-`stateful_wrapper`). It resets on its own on an episode-start observation (all history frames equal, which
-`PolicyRunner.reset()` + the first `step()` produce), so no extra call is needed.
+`final.pt` is stateless (no governor). The command clamp inside it ignores commands outside the trained range, which
+the organisers allow.

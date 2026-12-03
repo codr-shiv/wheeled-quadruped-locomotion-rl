@@ -130,7 +130,7 @@ class TestP3(unittest.TestCase):
         r = SimpleNamespace(lin_vel_x=(-1.5, 4.19)); st = {"ranges": {"lin_vel_x": [-1.5, 4.19]}}
         dt.raise_to_floor(r, st, 4.1899999999999995)                     # S2-S5: floor = restored cap
         self.assertEqual(r.lin_vel_x, (-1.5, 4.19))
-        r = SimpleNamespace(lin_vel_x=(-1.5, 4.44)); dt.raise_to_floor(r, {}, 3.44)   # S1: wheel-limit floor
+        r = SimpleNamespace(lin_vel_x=(-1.5, 4.44)); dt.raise_to_floor(r, {}, 3.01)   # S1: wheel-limit floor
         self.assertEqual(r.lin_vel_x, (-1.5, 4.44))
         dt.raise_to_floor(r, {}, None)
         self.assertEqual(r.lin_vel_x, (-1.5, 4.44))

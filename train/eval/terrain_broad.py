@@ -63,6 +63,8 @@ def install(TR, seed: int, spec: dict) -> dict:
     """Patch the imported Terrain module for one run (re-installed per job; pool workers run many jobs)."""
     import dataclasses as dc
     import numpy as np
+    from wheel_eval_hook import install_from_env as _install_wheel_eval
+    _install_wheel_eval()
     rec, rng = draws(seed, spec)
     kg, dx, dy, dz = rec["payload"]
     if not hasattr(TR, "_xt_orig_dr"):

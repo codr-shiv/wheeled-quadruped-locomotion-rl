@@ -3,7 +3,7 @@
 Goal: pass the organisers' deployability gate (stable posture near stance, hips
 at 0, no self-collision, smooth motion, vx/vy/yaw tracking, pushes), driving on
 the wheels with the legs held near the calibrated stance, up to the wheel
-rolling limit (3.44 m/s). Speed beyond that is Stage 3.
+rolling limit (3.01 m/s). Speed beyond that is Stage 3.
 
 Built on the organisers' ``dhav1w_phase1_env_cfg`` (scene, 16-d interleaved
 action, 6 x 60 actor observation, 414-d privileged critic, delayed actuators,
@@ -26,7 +26,7 @@ hip 0.125, thigh/calf 0.25, wheel 5.0), weights copied as written there, plus:
 Terminations: time-out, trunk contact (organisers), 70 deg tilt (PS), any
 self-contact (PS: no self collisions), divergence guard (organisers).
 Commands: start +-1 m/s / +-0.5 m/s / +-1 rad/s, widened by legged_gym's
-command curriculum (mean tracking reward > 0.8 x weight) to vx -1.5..3.44,
+command curriculum (mean tracking reward > 0.8 x weight) to vx -1.5..3.01,
 vy +-1.0, yaw +-1.5 (Lee et al. ranges: vy +-1.2, yaw +-1.5). 15 % standing
 envs (Spot/robot_lab zero-command practice). Pose command pinned to nominal.
 DR: wheel friction 0.3-1.6 (PDF: yaw is tested at high friction), payload
@@ -73,7 +73,7 @@ from .env_cfgs import LEG_JOINT_NAMES, PAYLOAD_ZERO_FRAC, POS_ACTION_TERMS, WHEE
 from .phase1_env_cfg import dhav1w_phase1_env_cfg
 
 STANCE_HEIGHT_M = STANCE_HEIGHT   # dhav1w_constants (INIT_STATE stance, all wheels grounded)
-# WHEEL_ROLL_LIMIT (dhav1w_constants) = WHEEL_MAX_SPEED x DHAV1W_WHEEL_RADIUS = 3.44 m/s
+# WHEEL_ROLL_LIMIT (dhav1w_constants) = WHEEL_MAX_SPEED x DHAV1W_WHEEL_RADIUS = 3.01 m/s
 
 # Payload: trunk 7.312 kg; mass multiple e^(2 alpha). -1 kg -> -0.0735, +12 kg -> 0.4856.
 PAYLOAD_ALPHA = (-0.0735, 0.4856)
@@ -371,7 +371,7 @@ SPEED_CMD_MAX_X = 5.5
 def dhav1w_deploy_speed_env_cfg(play: bool = False) -> ManagerBasedRlEnvCfg:
     """``xTerra-Mjlab-Velocity-Dhav1w-Deploy-Speed``: the obstacle stage plus
     * forward command range widened to 5.5 m/s by the same curriculum, 20 % at-cap lane;
-    * leg-pose penalty scaled 1 -> 0.2 between 3.0 m/s and the 3.44 m/s wheel limit;
+    * leg-pose penalty scaled 1 -> 0.2 between 3.0 m/s and the 3.01 m/s wheel limit;
     * the professor's CG guard (7 cm circle quadratic -1, offset rate -1 per m/s,
       outside the wheel rectangle -10 per 5 cm)."""
     cfg = dhav1w_deploy_obstacle_env_cfg(play=play)
@@ -393,7 +393,7 @@ def dhav1w_deploy_speed_env_cfg(play: bool = False) -> ManagerBasedRlEnvCfg:
     R["cg_rate"] = RewardTermCfg(func=dt.cg_guard, weight=-1.0, params={"component": "rate"})
     R["cg_outside"] = RewardTermCfg(func=dt.cg_guard, weight=-10.0, params={"component": "outside", "out_scale": 0.05})
     # High-speed research (section 11.2): speed-scaled forward tracking above the wheel limit
-    # (Spot / Hound) and Hound's diagonal-pair gait term (+1.2), gated to vx_cmd > 3.44 m/s.
+    # (Spot / Hound) and Hound's diagonal-pair gait term (+1.2), gated to vx_cmd > 3.01 m/s.
     tx = R["track_lin_vel_x_exp"]
     R["track_lin_vel_x_exp"] = RewardTermCfg(func=dt.track_lin_vel_x_speed_scaled, weight=tx.weight,
                                              params={**tx.params, "v0": WHEEL_ROLL_LIMIT, "k": 0.5})
