@@ -1,3 +1,5 @@
+> **Historical (29 Nov - 1 Dec).** Current state: [STATE_2026-12-03.md](STATE_2026-12-03.md).
+
 # Open items and the plan for what is not fixed yet (2026-11-29 23:05)
 
 ## Where we stand on the two problems

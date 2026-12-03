@@ -9,12 +9,11 @@ policy for the DHAV-Hy / Dhav1w wheel-legged quadruped, 50 Hz, 360-d input (6 ×
 position targets + 4 wheel velocity targets). Built on mjlab 1.5.3 + rsl_rl. The whole policy is produced by one
 scripted pipeline (`train/run_pipeline.py`) from iteration 0 to `final.pt`, run once on branch `scratch_run`.
 
-**State (2026-12-01):** chain S0-S4 (frozen) -> S4S (slopes, pyramids; done, m1000) -> **S4T** (tilted-gravity slopes
-<= 25 deg, T30 values) -> **S4V** (speed, cap 6.5, G recipe + 4 cm same-side floor), then STOP (latency, fine-tuning, std
-convergence and `final` are out of scope until the user decides; S5/S6/G/I archived). Every pipeline export carries the
-zero-command **wheel lock** (`export.wheel_lock`, the only allowed output modification). The user pre-authorised running
-to the end of S4V with the defined checks; stop and report on any failed check. Plan: `docs/handover/e2e_live/
-PLAN_AND_CURRICULUM.md` (chain from 2026-12-01), `SLOPE_PLAN.md` 10-13, `SLOPE_ROOT_CAUSE.md` 12-16.
+**State (2026-12-03):** branch `speedmaxfinetune` = S0-S4V pipeline -> speed-6 chain (A2, P, stage1, stage2,
+stage4) -> X2 (stage5 config) -> speedmax search (ended: 10/10 vetoed) -> std convergence of three candidates
+(`candidates/{x2,fastest,stable}`) -> the user chooses (`train/run_all.py --choose`). One command: `train/run_all.py`.
+Leg motor = the posted o40 curve only (`xterra2026`). **Read `docs/handover/e2e_live/STATE_2026-12-03.md` first**, then
+AGENT_CONTEXT.md section 12 (event log; keep it and its "Last updated" line current after every event).
 
 **Before doing anything, read `docs/handover/e2e_live/AGENT_CONTEXT.md`** (the living summary: task list, what is
 running, open decisions, event log; **keep it and its "Last updated" line current after every event**, the user may

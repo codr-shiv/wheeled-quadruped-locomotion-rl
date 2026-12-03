@@ -1,6 +1,8 @@
 # Handover: the live end-to-end training run (branch `scratch_run`)
 
-> **NEW AGENT? Read [AGENT_CONTEXT.md](AGENT_CONTEXT.md) first.** It is the living, always-current summary (state,
+> **NEW AGENT (2026-12-03)? Read [STATE_2026-12-03.md](STATE_2026-12-03.md) first** (speed-6 -> speedmax -> three
+> candidates, what runs, what to do next), then [AGENT_CONTEXT.md](AGENT_CONTEXT.md) section 12 (event log).
+> Files below dated 29 Nov - 1 Dec are history. Older note: **Read [AGENT_CONTEXT.md](AGENT_CONTEXT.md) first.** It is the living, always-current summary (state,
 > what is running, rules, open decisions, event log) and is updated after every event. The files below are the detail.
 
 

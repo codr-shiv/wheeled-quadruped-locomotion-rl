@@ -1,3 +1,5 @@
+> **Historical (29 Nov - 1 Dec).** Current state: [STATE_2026-12-03.md](STATE_2026-12-03.md).
+
 # Live status (2026-11-30 07:50 IST): PIPELINE FINISHED, final.pt exported
 
 `xt-e2e` ended with `success` at 07:43 (`[final] picked S5@4.19`). It is boot-enabled; on a reboot `run` sees
