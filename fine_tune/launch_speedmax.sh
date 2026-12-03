@@ -21,5 +21,5 @@ systemctl --user is-active -q xt-speedmax-tbsync || systemd-run --user --unit xt
   --working-directory="$REPO" -p MemoryMax=8G "$PY" train/branches/tb_sync_speedmax.py --loop 120 || true
 echo "started xt-speedmax (log logs/speedmax/run.log, decisions logs/speedmax/hub/PBT_LOG.md)"
 # the single runner (train/run_all.py) waits for this search, then: speedmax final -> std convergence -> export
-systemctl --user is-active -q xt-run-all || systemd-run --user --unit xt-run-all --working-directory="$REPO" \
+[ -f "$REPO/logs/speedmax/HOLD_RUN_ALL" ] || systemctl --user is-active -q xt-run-all || systemd-run --user --unit xt-run-all --working-directory="$REPO" \
   -p MemoryMax=24G --setenv=PY="$PY" /bin/bash -c "exec '$PY' train/run_all.py >> logs/run_all_unit.log 2>&1" || true
