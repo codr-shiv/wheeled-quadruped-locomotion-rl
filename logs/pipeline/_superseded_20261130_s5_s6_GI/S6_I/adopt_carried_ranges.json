@@ -1,0 +1,58 @@
+{
+ "kp_scale": [
+  0.75,
+  1.05
+ ],
+ "kd_scale": [
+  0.75,
+  1.25
+ ],
+ "effort_scale": [
+  0.85,
+  1.15
+ ],
+ "motor_noise": [
+  0.0,
+  0.08
+ ],
+ "link_mass_scale": [
+  0.92,
+  1.08
+ ],
+ "joint_damping_scale": [
+  0.85,
+  1.15
+ ],
+ "wheel_mu_spin": [
+  0.003,
+  0.05
+ ],
+ "wheel_mu_roll": [
+  0.001,
+  0.025
+ ],
+ "obs_noise_scale": [
+  1.0,
+  1.5
+ ],
+ "push_offset": [
+  0.0,
+  1.0
+ ],
+ "push_vertical": [
+  0.0,
+  0.7
+ ],
+ "kick_force": [
+  0.0,
+  100.0
+ ],
+ "pull_force": [
+  0.0,
+  60.0
+ ],
+ "loop_latency_ms": [
+  20.0,
+  20.0
+ ]
+}

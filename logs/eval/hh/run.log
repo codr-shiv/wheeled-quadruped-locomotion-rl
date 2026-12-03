@@ -1,8 +1,0 @@
-+ cd ~/interiit/xterra_final_submission
-+ export OMP_NUM_THREADS=1
-+ OMP_NUM_THREADS=1
-+ ~/miniconda3/envs/dhav/bin/python scripts/deploy_audit.py --policy final.pt --workers 14 --actuator-model xterra2026 --out logs/eval/hh/audit
-+ XT_ACT_LAW=xterra2026
-+ ~/miniconda3/envs/dhav/bin/python train/eval/terrain_broad.py --models final.pt --scen cruise55 stopgo steer4 --seeds 96 --seed0 200 --workers 14 --out logs/eval/hh/terrain288.json
-+ echo DONE
-DONE

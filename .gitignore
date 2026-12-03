@@ -12,12 +12,6 @@ logs/*
 !logs/gates/
 !logs/eval/
 !logs/README.md
-# submission logs: the speed-6 chain + X2 + its action-std reduction, the continuous TensorBoard run, the runner log
-!logs/tensorboard/
-!logs/run_all.log
-logs/_tb_pipe/
-logs/speed6/**/export/
-logs/speed6/**/*.partial.jsonl
 # bulky duplicates inside the tracked logs/pipeline (kept on disk, not in git): raw console logs (each stage keeps a
 # gzipped copy in runs/<run>/console.log.gz), per-gate / per-selection exports (re-creatable from the checkpoint),
 # the orchestrator's state backups and per-stage training-run copies of checkpoints other than the selected one.

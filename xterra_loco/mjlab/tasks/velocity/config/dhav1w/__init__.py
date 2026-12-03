@@ -4,7 +4,7 @@ Registers ``xTerra-Mjlab-Velocity-HighSpeed-Dhav1w-Phase1``: phase1's
 obs/action/reward contract on the high-speed terrain (25 deg slope columns,
 uneven ramping to 0.10 m, a 0.20-share 2 m drop). The speed curriculum ramps x
 from 0.5 to 1.0 m/s -- a starting baseline, not a ceiling. Pure ROLLING tops out
-at WHEEL_MAX_SPEED 40 rad/s x 0.086 m = 3.44 m/s, but that bounds the wheels
+at WHEEL_MAX_SPEED 35.0 rad/s x 0.086 m = 3.01 m/s, but that bounds the wheels
 rather than the robot, which can also propel itself with its legs; see the
 headroom note in ``phase1_highspeed_env_cfg.py``.
 
@@ -170,6 +170,17 @@ for _st in _E2E_STAGES + _E2E_EXTRA:
         rl_cfg=dhav1w_phase1_ppo_runner_cfg(),
         runner_cls=Dhav1wSymmetryRunner,
     )
+
+# PBT reward-group search (fine_tune/PBT_PORT_PLAN.md): S4V's environment with the config's fine_tune.scales applied.
+from .e2e_env_cfg import pbt_env_cfg as _pbt_env_cfg  # noqa: E402
+
+register_mjlab_task(
+    task_id="xTerra-Mjlab-Velocity-Dhav1w-E2E-PBT",
+    env_cfg=_pbt_env_cfg(),
+    play_env_cfg=_pbt_env_cfg(play=True),
+    rl_cfg=dhav1w_phase1_ppo_runner_cfg(),
+    runner_cls=Dhav1wSymmetryRunner,
+)
 
 register_mjlab_task(
     task_id="xTerra-Mjlab-Velocity-HighSpeed-Dhav1w-Phase1",

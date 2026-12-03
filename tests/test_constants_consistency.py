@@ -14,8 +14,8 @@ from xterra_loco.mjlab.tasks.velocity.config.dhav1w.e2e_env_cfg import STAGES, e
 REPO = Path(__file__).resolve().parents[1]
 JOINTS = [f"{l}_{k}_joint" for l in ("FL", "FR", "RL", "RR") for k in ("hip", "thigh", "calf", "wheel")]
 # Distinctive robot / motor numbers that may appear as code literals ONLY in dhav1w_constants.py.
-BANNED = {"0.44049", "19.0315", "9.51575", "9.5157", "0.013841", "0.086", "3.44", "1.37528", "38.71", "53.34",
-          "0.9759", "0.04997", "24.3", "0.03388889"}
+BANNED = {"0.44049", "19.0315", "9.51575", "9.5157", "0.013841", "0.086", "3.44", "3.01", "38.85", "1.37528", "38.71", "53.34",
+          "0.9759", "0.04997", "24.3", "0.03388889", "0.0339"}
 
 
 def _cfgs():
@@ -105,6 +105,16 @@ class TestDeployContract(unittest.TestCase):
             self.assertAlmostEqual(d["effort_limit"][i], eff[k], places=5, msg=j)
             ref = C.INIT_STATE.joint_pos.get(j, 0.0)
             self.assertAlmostEqual(d["default_joint_pos"][i], ref, places=5, msg=j)
+        if path in (REPO / "deploy.yaml", REPO / "submission" / "deploy.yaml"):
+            vnl = d["actuator"]["velocity_limit"]
+            exp_vnl = {"hip": C.HIP_NO_LOAD_SPEED, "thigh": C.HIP_NO_LOAD_SPEED,
+                       "calf": C.KNEE_NO_LOAD_SPEED, "wheel": C.WHEEL_NO_LOAD_SPEED}
+            for i, j in enumerate(order):
+                k = j.split("_")[1]
+                self.assertAlmostEqual(vnl[i], exp_vnl[k], places=5, msg=j)
+            for l in ("FL", "FR", "RL", "RR"):
+                self.assertEqual(tuple(d["actions"][f"Vel_{l}"]["clip"][f"{l}_wheel_joint"]),
+                                 (-C.DHAV1W_WHEEL_VEL_LIMIT, C.DHAV1W_WHEEL_VEL_LIMIT))
         self.assertAlmostEqual(d["init_pos_z"], C.INIT_STATE.pos[2])
         self.assertAlmostEqual(d["pose_command"]["nominal_height"], C.STANCE_HEIGHT)
 

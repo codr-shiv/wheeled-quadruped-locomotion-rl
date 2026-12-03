@@ -39,6 +39,11 @@ def window_rms_max(x: np.ndarray, dt: float, win_s: float) -> float:
 def job(args):
     name, policy, v, kg, law, secs = args
     import os
+    _eval_dir = str(Path(__file__).resolve().parent)
+    if _eval_dir not in sys.path:
+        sys.path.insert(0, _eval_dir)
+    from wheel_eval_hook import install_from_env as _install_wheel_eval
+    _install_wheel_eval()
     import deploy_audit as da
     if not getattr(da.scenebuild, "_tp_patched", False):   # workers must not share scene files (parse race)
         _ws = da.scenebuild.write_scene

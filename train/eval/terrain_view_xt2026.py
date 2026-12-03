@@ -12,6 +12,9 @@ from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[2]
 UT = Path(os.environ.get("XT_ULTIMATE_TEST", str(Path(__file__).resolve().parents[2] / "third_party" / "xterra_ultimate_test")))  # organisers' Terrain.py, vendored in this repo (unmodified, commit 6f3d298)
+sys.path.insert(0, str(REPO / "train" / "eval"))
+from wheel_eval_hook import install_from_env as _install_wheel_eval  # noqa: E402
+_install_wheel_eval()
 sys.path.insert(0, str(UT / "scripts"))
 import Terrain as TR  # noqa: E402
 

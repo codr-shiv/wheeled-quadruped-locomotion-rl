@@ -134,8 +134,8 @@ class TestEnv(unittest.TestCase):
 
 class TestHelpers(unittest.TestCase):
     def test_acs(self):
-        c = s6.acs_ceiling(torch.tensor([0.0, 6.0, 3.0]), torch.tensor([5.0, 5.0, 3.44]), 1.0)
-        self.assertTrue(torch.allclose(c, torch.tensor([6.0, 7.0, 4.44])))
+        c = s6.acs_ceiling(torch.tensor([0.0, 6.0, 3.0]), torch.tensor([5.0, 5.0, 3.01]), 1.0)
+        self.assertTrue(torch.allclose(c, torch.tensor([6.0, 7.0, 4.01])))
 
     def test_rms(self):
         p = s6.ema_rms_penalty(torch.tensor([[100.0, 400.0]]), 0.5, 20.0)   # rms 10, 20 vs 10 -> (0 + 10) / 20

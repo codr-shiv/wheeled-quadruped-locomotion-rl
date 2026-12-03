@@ -24,6 +24,6 @@ export OMP_NUM_THREADS=8 PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True
 export XT_E2E_CONFIG=$CFG XT_CARRY_CURRICULUM=1 XT_E2E_CAP=$CAP XT_E2E_CARRIED=$CAR
 export XT_ANCHOR_BETA=$BETA XT_ANCHOR_CKPT=$CK XT_ANCHOR_SCALE=current
 export XT_ENTROPY_COEF=0.0 XT_STD_ANNEAL=0.25,$AN XT_STD_TIMING=after XT_ACT_PERTURB=$PERT
-exec ~/miniconda3/envs/dhav/bin/python scripts/mjlab/train.py --task $TASK \
+exec "${XT_PYTHON:-~/miniconda3/envs/dhav/bin/python}" scripts/mjlab/train.py --task $TASK \
   --num_envs 4096 --device cuda:0 --max_iterations $IT --experiment_name mjlab/dhav1w/e2e --run_name "$RUN" \
   --logger tensorboard --headless --seed 42 --warm_start $CK

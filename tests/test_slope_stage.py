@@ -137,7 +137,15 @@ class TestStage(unittest.TestCase):
 
 
 ALLOWED = ("resume:", "load_run:", "load_checkpoint:", "acs_delta: 0.0", "acs_floor: 0.0", "slope_standing: 0.0",
-           "slope_cols: !!python/tuple []", "slope_cols: []")
+           "slope_cols: !!python/tuple []", "slope_cols: []",
+           "velocity_limit: 45.0", "velocity_limit: 38.85",
+           "v_hi: 3.4399999999999995", "v_hi: 3.01",
+           "v0: 3.4399999999999995", "v0: 3.01",
+           "gate_v: 3.4399999999999995", "gate_v: 3.01",
+           "style_vmax: 3.4399999999999995", "style_vmax: 3.01",
+           "- 3.4399999999999995", "- 3.01",
+           "x_band_from: 3.4399999999999995", "x_band_from: 3.01",
+           "x_band_floor: 3.4399999999999995", "x_band_floor: 3.01")
 
 
 @unittest.skipUnless((REPO / "logs/pipeline/S4/runs").is_dir(), "frozen pipeline runs not present")

@@ -58,18 +58,18 @@ WHEEL_SATURATION_EFFORT = EFFORT_WHEEL
 
 # Both wheel speeds are operator spec, hence literals:
 #   WHEEL_NO_LOAD_SPEED -- zero-torque intercept, carried by `velocity_limit` /
-#     the action clip / deploy.yaml. Not reachable.
+#     deploy.yaml (`14*(1 - 35.0/38.85) = 0.2 + 0.0339*35.0`). Not reachable.
 #   WHEEL_MAX_SPEED -- the speed the wheel actually reaches; sets the forward
-#     ceiling (x DHAV1W_WHEEL_RADIUS 0.086 m = 3.44 m/s).
-WHEEL_NO_LOAD_SPEED = 45.0
-WHEEL_MAX_SPEED = 40.0
+#     ceiling (x DHAV1W_WHEEL_RADIUS 0.086 m = 3.01 m/s).
+WHEEL_NO_LOAD_SPEED = 38.85
+WHEEL_MAX_SPEED = 35.0
 WHEEL_JOINT_FRICTIONLOSS = 0.2
 # DERIVED from the two speeds above, which over-determine the joint: the viscous
 # term is whatever puts the free-spin balance at WHEEL_MAX_SPEED, i.e. available
 # torque exactly cancelling passive losses:
 #     sat*(1 - W/v_nl) = frictionloss + damping*W
-# At v_nl 45 only 14*(1 - 40/45) = 1.5556 N.m is left at 40 rad/s, so losses
-# must stay under that; the result is 0.0339.
+# At v_nl 38.85 only 14*(1 - 35.0/38.85) = 1.3874 N.m is left at 35.0 rad/s, so
+# losses must stay under that; the result is 0.0339 (0.033925).
 # MUST MATCH `damping` on the `wheel` joint class in xmls/dhav1w.xml -- MuJoCo
 # reads the XML, this constant only feeds the arithmetic above.
 WHEEL_JOINT_DAMPING = (
@@ -258,14 +258,15 @@ DHAV1W_ACTION_SCALE: dict[str, float] = {
 
 DHAV1W_WHEEL_ACTION_SCALE: dict[str, float] = {".*_wheel_joint": 5.0}
 
-DHAV1W_WHEEL_VEL_LIMIT = WHEEL_NO_LOAD_SPEED
+# Action clip for actions.Vel_*.clip (kept unchanged at +-45.0 so exported policy contract stays fixed).
+DHAV1W_WHEEL_VEL_LIMIT = 45.0
 
 DHAV1W_WHEEL_RADIUS = 0.086
 
 # Stance height: FK on the compiled model at INIT_STATE with all four wheels grounded (see INIT_STATE comment).
 STANCE_HEIGHT = 0.44049
 INIT_BASE_Z = INIT_STATE.pos[2]
-# Fastest pure rolling: WHEEL_MAX_SPEED (40 rad/s) x DHAV1W_WHEEL_RADIUS (0.086 m) = 3.44 m/s.
+# Fastest pure rolling: WHEEL_MAX_SPEED (35.0 rad/s) x DHAV1W_WHEEL_RADIUS (0.086 m) = 3.01 m/s.
 WHEEL_ROLL_LIMIT = WHEEL_MAX_SPEED * DHAV1W_WHEEL_RADIUS
 
 

@@ -183,6 +183,7 @@ def _apply_joint_damping(env, env_ids, v):
     dofs = robot.indexing.joint_v_adr.to(env.device)
     m = env.sim.model
     m.dof_damping[env_ids.reshape(-1, 1), dofs] = env.sim.get_default_field("dof_damping")[dofs].unsqueeze(0) * _col(v)
+    _per_env(env, "_xt_adr_joint_damping_scale", 1.0)[env_ids] = v
 
 
 def _wheel_geoms(env):
