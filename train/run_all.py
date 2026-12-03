@@ -33,7 +33,7 @@ Steps (each one's output is the next one's input; nothing is picked by hand):
      288-run screen, speed probe 5.5-7.0 m/s x 0/10 kg, wheel-contact probe, torque RMS probe)
      -> logs/speed6/eval/wheel34_std; summary for the guidelines (speed, CoT, push recovery, payload)
      -> logs/eval/EVALUATION.md
-  5. export: scripts/export_deploy.py (clamp vx -1.5..7.0 / vy 1 / wz 1.5, lateral envelope 2.943, heading hold k 2.0, zero-command wheel lock) -> final.pt +
+  5. export: scripts/export_deploy.py (clamp vx -1.5..6.5 / vy 1 / wz 1.5, lateral envelope 2.943, heading hold k 2.0, zero-command wheel lock) -> final.pt +
      deploy.yaml at the root and in submission/; runners/policy.py + scripts/export_final.py --check
   6. one continuous TensorBoard run S0 -> std reduction: train/branches/tb_sync_final.py -> logs/tensorboard/curriculum
 Every step appends to logs/run_all.log. Reproducible = the same procedure from this one command, not bit-identical
@@ -80,7 +80,7 @@ WHEEL_W = "34"
 STD = {"dir": "15_wheel34_std", "run": "branch_conv2_wheel34", "from": "14_wheel34",
        "config": "configs/branches/speed6_wheel34_hold.yaml",
        "task": "xTerra-Mjlab-Velocity-Dhav1w-E2E-S4V", "anneal": 700, "iters": 1000, "beta": 0.3, "perturb": 1.0}
-EXPORT_FLAGS = ["--lat-acc", "2.943", "--vx-max", "7.0", "--heading-hold", "2.0"]   # user 2026-12-03: heading hold k 2.0; clamp = trained range
+EXPORT_FLAGS = ["--lat-acc", "2.943", "--vx-max", "6.5", "--heading-hold", "2.0"]   # user 2026-12-03/04: heading hold k 2.0; clamp 6.5 m/s
 
 
 def log(msg: str) -> None:
