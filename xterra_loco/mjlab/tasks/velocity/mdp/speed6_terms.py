@@ -128,6 +128,7 @@ class Speed6VelocityCommand(DeployRampVelocityCommand):
         super().__init__(cfg, env)
         self.is_lane_env = torch.zeros(self.num_envs, dtype=torch.bool, device=self.device)
         self.is_dash_env = torch.zeros(self.num_envs, dtype=torch.bool, device=self.device)
+        self.is_gap_env = torch.zeros(self.num_envs, dtype=torch.bool, device=self.device)
 
     def _speed_lanes(self, env_ids: torch.Tensor) -> None:
         cap = float(self.cfg.ranges.lin_vel_x[1])
@@ -174,7 +175,12 @@ class Speed6VelocityCommand(DeployRampVelocityCommand):
         floor = torch.where(self.is_lane_env[env_ids], torch.full_like(floor, float(self.cfg.lane_lo)), floor)
         floor = torch.where(self.is_dash_env[env_ids], torch.full_like(floor, float(self.cfg.dash_lo)), floor)
         vx = self.robot.data.root_link_lin_vel_b[env_ids, 0]
-        self.vel_command_b[env_ids, 0] = torch.minimum(self.vel_command_b[env_ids, 0], acs_ceiling(vx, floor, d))
+        # wheel34 plan A: a share of resamples keeps the sampled command (an instant step, possibly far above the
+        # robot's own speed): the large command gaps the organisers' fixed commands produce, otherwise never trained
+        gap = torch.rand(env_ids.numel(), device=self.device) < float(getattr(self.cfg, "gap_share", 0.0))
+        self.is_gap_env[env_ids] = gap
+        clipped = torch.minimum(self.vel_command_b[env_ids, 0], acs_ceiling(vx, floor, d))
+        self.vel_command_b[env_ids, 0] = torch.where(gap, self.vel_command_b[env_ids, 0], clipped)
         self.vel_command_w[env_ids, 0] = self.vel_command_b[env_ids, 0]
 
 
@@ -183,6 +189,7 @@ class Speed6VelocityCommandCfg(DeployRampVelocityCommandCfg):
     lane_share: float = 0.0
     lane_lo: float = 5.0
     dash_lo: float = 5.0
+    gap_share: float = 0.0          # wheel34 plan A: share of resamples exempt from the ACS clip
 
     def build(self, env):
         return Speed6VelocityCommand(self, env)
@@ -327,3 +334,166 @@ class sustained_torque_rms:
         self._ema = torch.where(fresh, tau.square(), ema)
         env._xt_torque_rms = torch.sqrt(self._ema)
         return ema_rms_penalty(self._ema, float(frac), _C.XT_PLATEAU)
+
+
+# --------------------------------------------------------------------------- #
+# Wheel top-speed change (xTerra hardware notice 2026-12-03: actual max wheel speed 33-35 rad/s, was 40).
+# Fine-tune from X2: the wheel top speed W is lowered a little every iteration (start -> [lo, hi] over anneal_iters),
+# then held. Each reset gives every robot its own W ~ U(band) and one of two equivalent plants for it:
+#   damping:  wheel dof_damping = b(W), v_nl = 45                  (W = free-spin balance with more viscous loss)
+#   vnl:      wheel dof_damping = ADR's (MJCF x scale), v_nl = v(W, b)   (W = free-spin balance with a slower motor)
+# Both put the free-spin balance 14 (1 - w / v_nl) = frictionloss + b w exactly at W for THIS robot, so the policy
+# sees both laws an evaluator might implement and the sampled W is the robot's true top speed (the band already
+# carries the spread ADR's +-15 % wheel damping gave before; at b(34) that jitter alone would move W by +-1.2 rad/s). Every reward / command gate placed at the old rolling limit
+# (3.44 m/s) moves in lockstep to W_c x 0.086 (W_c = band centre); the gates 3.0 m/s just below it scale with it.
+# --------------------------------------------------------------------------- #
+WHEEL_SAT = float(_C.WHEEL_SATURATION_EFFORT)
+WHEEL_VNL = float(_C.WHEEL_NO_LOAD_SPEED)
+WHEEL_FLOSS = float(_C.WHEEL_JOINT_FRICTIONLOSS)
+OLD_ROLL = float(_C.WHEEL_ROLL_LIMIT)          # 3.44 m/s (the constants stay at 40 rad/s; this branch moves it)
+OLD_BAND_LO = 3.0                             # v_lo / v_wheel_target just below the old rolling limit
+ROLL_KEYS_LO = ("v_lo", "v_wheel_target")
+
+
+def wheel_damping_for_w(w, sat: float = WHEEL_SAT, vnl: float = WHEEL_VNL, floss: float = WHEEL_FLOSS):
+    """Viscous wheel damping b with free-spin balance sat (1 - w / vnl) = floss + b w at w."""
+    return (sat * (1.0 - w / vnl) - floss) / w
+
+
+def wheel_vnl_for_w(w, b, sat: float = WHEEL_SAT, floss: float = WHEEL_FLOSS):
+    """No-load speed v_nl with free-spin balance sat (1 - w / v_nl) = floss + b w at w (damping b kept)."""
+    return w / (1.0 - (floss + b * w) / sat)
+
+
+def wheel_band(step: int, start: float, lo: float, hi: float, anneal_iters: int, steps_per_iter: int):
+    """(w_lo, w_hi, frac): the band moves linearly from [start, start] to [lo, hi] over anneal_iters iterations."""
+    n = int(anneal_iters) * int(steps_per_iter)
+    frac = 1.0 if n <= 0 else min(max(float(step) / n, 0.0), 1.0)
+    return start + (lo - start) * frac, start + (hi - start) * frac, frac
+
+
+def roll_gates(frac: float, start: float, lo: float, hi: float, radius: float = _C.DHAV1W_WHEEL_RADIUS):
+    """(rolling gate, gate just below it) for the band centre at frac: 3.44 / 3.0 at 40 rad/s."""
+    w = start + (0.5 * (lo + hi) - start) * frac
+    roll = w * radius
+    return roll, OLD_BAND_LO * roll / OLD_ROLL
+
+
+def _param_chain(term_cfg):
+    """[cfg.params, wrapper._kw, ...] down a wrapper chain (slope_scaled / impact_speed_relax keep the inner
+    term's kwargs in `_kw`), and the innermost callable."""
+    dicts, f = [term_cfg.params], term_cfg.func
+    while hasattr(f, "_kw") and hasattr(f, "_inner"):
+        dicts.append(f._kw)
+        f = f._inner
+    return dicts, f
+
+
+def collect_roll_gates(env) -> list:
+    """Every (dict, key, kind) that holds a rolling-limit gate: float params equal to 3.44 ('roll'), v_lo /
+    v_wheel_target equal to 3.0 ('lo'), including signature defaults the config never set (written in explicitly),
+    plus the command's ACS floor."""
+    import inspect
+    out = []
+    rm = env.reward_manager
+    for cfg in rm._term_cfgs:
+        dicts, inner = _param_chain(cfg)
+        try:
+            sig = inspect.signature(inner)
+            for name, p in sig.parameters.items():
+                if isinstance(p.default, float) and name not in dicts[-1] and (
+                        abs(p.default - OLD_ROLL) < 1e-6 or (name in ROLL_KEYS_LO and abs(p.default - OLD_BAND_LO) < 1e-6)):
+                    for d in dicts:
+                        d[name] = p.default
+        except (TypeError, ValueError):
+            pass
+        for d in dicts:
+            for k, v in list(d.items()):
+                if isinstance(v, bool) or not isinstance(v, (int, float)):
+                    continue
+                if abs(float(v) - OLD_ROLL) < 1e-6:
+                    out.append((d, k, "roll"))
+                elif k in ROLL_KEYS_LO and abs(float(v) - OLD_BAND_LO) < 1e-6:
+                    out.append((d, k, "lo"))
+    cm = env.command_manager.get_term("twist")
+    if abs(float(getattr(cm.cfg, "acs_floor", 0.0)) - OLD_ROLL) < 1e-6:
+        out.append((cm.cfg, "acs_floor", "roll"))
+    return out
+
+
+def _set(holder, key, v):
+    if isinstance(holder, dict):
+        holder[key] = v
+    else:
+        setattr(holder, key, v)
+
+
+class wheel_limit_reset:
+    """Reset event, registered LAST (after xt_adr_sample, which writes dof_damping = default x ADR scale)."""
+
+    from mjlab.managers.event_manager import RecomputeLevel as _RL
+    model_fields = ("dof_damping",)
+    recompute = _RL.none
+
+    def __init__(self, cfg, env: "ManagerBasedRlEnv"):
+        robot = env.scene["robot"]
+        jl, names = robot.find_joints(".*_wheel_joint", preserve_order=True)
+        self._dofs = robot.indexing.joint_v_adr[torch.tensor(jl, device=robot.indexing.joint_v_adr.device)].to(env.device)
+        self._b0 = env.sim.get_default_field("dof_damping")[self._dofs].clone().to(env.device)   # MJCF 0.0339
+        acts = [a for a in robot._actuators if any("wheel" in n for n in a._target_names)]
+        assert len(acts) == 1 and acts[0].velocity_limit_motor is not None, "one DcMotor wheel actuator expected"
+        self._act = acts[0]
+        n, k = env.num_envs, len(jl)
+        self._scale = torch.ones(n, k, device=env.device)
+        self._written = self._b0.expand(n, k).clone()
+        env._xt_wheel_w = torch.full((n,), WHEEL_VNL, device=env.device)
+        env._xt_wheel_vnl_mode = torch.zeros(n, dtype=torch.bool, device=env.device)
+        env._xt_wheel_frac = 0.0
+        self._gates = None
+        self._last_frac = -1.0
+
+    def _retarget(self, env, frac, start, lo, hi):
+        if self._gates is None:
+            self._gates = collect_roll_gates(env)
+        roll, band_lo = roll_gates(frac, start, lo, hi)
+        for holder, key, kind in self._gates:
+            _set(holder, key, float(roll if kind == "roll" else band_lo))
+        env._xt_wheel_roll = roll
+
+    def __call__(self, env, env_ids, start: float = 40.0, lo: float = 33.0, hi: float = 35.0, anneal_iters: int = 300,
+                 steps_per_iter: int = 24, p_vnl: float = 0.5):
+        if env_ids is None:
+            env_ids = torch.arange(env.num_envs, device=env.device)
+        env_ids = env_ids.to(env.device).long()
+        w_lo, w_hi, frac = wheel_band(int(env.common_step_counter), start, lo, hi, anneal_iters, steps_per_iter)
+        env._xt_wheel_frac = frac
+        if abs(frac - self._last_frac) > 1e-4:
+            self._retarget(env, frac, start, lo, hi)
+            self._last_frac = frac
+        if env_ids.numel() == 0:
+            return
+        m = env.sim.model
+        ei = env_ids.reshape(-1, 1)
+        cur = m.dof_damping[ei, self._dofs]
+        # ADR's damping scale (it rewrote dof_damping this reset) or the one stored at the last reset (it did not)
+        fresh = (cur - self._written[env_ids]).abs() > 1e-9
+        self._scale[env_ids] = torch.where(fresh, (cur / self._b0).clamp(0.5, 2.0), self._scale[env_ids])
+        s = self._scale[env_ids]
+        w = w_lo + torch.rand(env_ids.numel(), device=env.device) * (w_hi - w_lo)
+        vnl_mode = torch.rand(env_ids.numel(), device=env.device) < float(p_vnl)
+        b_nom = self._b0 * s                                              # ADR-scaled MJCF damping
+        b_damp = wheel_damping_for_w(w)[:, None].expand_as(s)
+        b = torch.where(vnl_mode[:, None], b_nom, b_damp)
+        vnl = torch.where(vnl_mode[:, None], wheel_vnl_for_w(w[:, None], b_nom), torch.full_like(b, WHEEL_VNL))
+        m.dof_damping[ei, self._dofs] = b
+        self._written[env_ids] = b
+        self._act.velocity_limit_motor[env_ids] = vnl
+        env._xt_wheel_w[env_ids] = w
+        env._xt_wheel_vnl_mode[env_ids] = vnl_mode
+
+
+def wheel_limit_log(env, env_ids, **_) -> dict:
+    """Curriculum logger: anneal progress, current rolling gate, mean sampled wheel top speed."""
+    w = getattr(env, "_xt_wheel_w", None)
+    return {"frac": float(getattr(env, "_xt_wheel_frac", 0.0)), "roll_gate": float(getattr(env, "_xt_wheel_roll", OLD_ROLL)),
+            "w_mean": float(w.mean()) if w is not None else 0.0}

@@ -21,7 +21,7 @@ LEGS = ("FL", "FR", "RL", "RR")
 
 
 def job(args):
-    policy, v, kg, law = args
+    policy, v, kg, law, t_ramp = args if len(args) > 4 else (*args, 2.0)
     import os
     import deploy_audit as da
     if not getattr(da.scenebuild, "_sp_patched", False):   # workers must not share scene_flat.xml (parse race)
@@ -34,7 +34,7 @@ def job(args):
         return {}
     da.metrics = _cap
     pl = (0.0, 0.0, 0.0, 0.0) if kg == 0 else (float(kg), 0.0, 0.0, 0.14)
-    sc = da.Scenario(f"v{v}_{kg}kg", 12.0, da.ramp(v, t_ramp=2.0), (5.0, 12.0), payload=pl, kind="move",
+    sc = da.Scenario(f"v{v}_{kg}kg", 12.0, da.ramp(v, t_ramp=max(float(t_ramp), 1e-3)), (5.0, 12.0), payload=pl, kind="move",
                      cmd_ref=(v, 0.0, 0.0))
     ap = argparse.ArgumentParser(); da.add_actuator_args(ap); d = ap.parse_args([])
     act = argparse.Namespace(actuator_model=law, actuator_report=False)
@@ -81,9 +81,10 @@ def main():
     ap.add_argument("--payloads", nargs="+", type=float, default=[0.0, 10.0])
     ap.add_argument("--workers", type=int, default=6)
     ap.add_argument("--out", required=True)
+    ap.add_argument("--t-ramp", type=float, default=2.0, help="command ramp seconds; 0 = instant step at t = 1 s")
     ap.add_argument("--actuator-model", default="xterra2026", help="xterra2026 (official measured curve, the training law; default) or auto (organisers' DC law, comparison only)")
     a = ap.parse_args()
-    jobs = [(a.policy, v, kg, a.actuator_model) for kg in a.payloads for v in a.cmds]
+    jobs = [(a.policy, v, kg, a.actuator_model, a.t_ramp) for kg in a.payloads for v in a.cmds]
     with mp.get_context("spawn").Pool(a.workers) as pool:
         res = pool.map(job, jobs)
     Path(a.out).write_text(json.dumps(res, indent=1))
