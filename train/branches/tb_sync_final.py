@@ -5,10 +5,14 @@ rule, same Gate/... curves, same custom-scalars layout); only its inputs are set
     SELECTED checkpoint (S0 6000, S1 500, S2 1500, S3 1500, S4 1500, S4S 1000, S4T 1500, S4V 3000): the checkpoint
     the next stage started from; the iterations each stage trained after it are not on the path;
   * the speed-6 chain, each cut at the checkpoint the next stage started from: A2 (m399) -> P (m399) -> stage1 (m200)
-    -> stage2 (m399) -> stage4 (m399) -> X2 (m399) -> action-std reduction of X2 (m999)   (logs/speed6/<NN>/runs);
+    -> stage2 (m399) -> stage4 (m399) -> X2 (m399) -> wheel34 (wheel top speed 40 -> 33-35 rad/s; cut at the
+    checkpoint WHEEL34_RULE selected, logs/speed6/14_wheel34/selected) -> action-std reduction of wheel34 (m999)
+    (logs/speed6/<NN>/runs);
   * Gate/... points: pipeline gates (S0-S4V) and the evaluation gate of each path checkpoint (logs/speed6/eval/...,
-    logs/speed6/14_x2_std/eval), plus flat speed at cmd 6.0 / 6.5 / 7.0 from the evaluations' speedprobe_hi.json.
-Pipeline/stage: S0..S4 = 0..4, S4S 5, S4T 6, S4V 7, A2 8, P 9, stage1 10, stage2 11, stage4 12, X2 13, std 14.
+    logs/speed6/15_wheel34_std/eval), plus flat speed at cmd 6.0 / 6.5 / 7.0 from the evaluations' speedprobe_hi.json;
+  * Curriculum/wheel_limit/{frac, roll_gate, w_mean}: the wheel top-speed anneal (wheel34 and its std reduction).
+Pipeline/stage: S0..S4 = 0..4, S4S 5, S4T 6, S4V 7, A2 8, P 9, stage1 10, stage2 11, stage4 12, X2 13, wheel34 14,
+std reduction of wheel34 15.
 x axis = cumulative iteration. usage: tb_sync_final.py [--loop 120]   (rebuilds from scratch when run without --loop)
 """
 from __future__ import annotations
@@ -31,7 +35,16 @@ BASE = ("S0", "S1", "S2", "S3", "S4", "S4S", "S4T", "S4V")
 # (TB tag, logs/speed6 folder, cut = the checkpoint used next, evaluation folders (eval tag prefix))
 CHAIN = (("V6A2", "08_A2", 399, "A2"), ("V6P", "09_P", 399, "P"), ("V6S1", "10_stage1", 200, "stage1"),
          ("V6S2", "11_stage2", 399, "stage2"), ("V6S4", "12_stage4", 399, "stage4"),
-         ("X2", "13_x2_anchor399", 399, "x2"), ("X2STD", "14_x2_std", 999, "x2_std"))
+         ("X2", "13_x2_anchor399", 399, "x2"), ("W34", "14_wheel34", None, "wheel34"),
+         ("W34STD", "15_wheel34_std", 999, "wheel34_std"))
+
+
+def _selected(folder: str) -> int | None:
+    p = sorted((SP6 / folder / "selected").glob("model_*.pt"))
+    return int(p[-1].stem.split("_")[1]) if p else None
+
+
+CHAIN = tuple((t, f, c if c is not None else _selected(f), e) for t, f, c, e in CHAIN)
 # every pipeline stage is cut at its SELECTED checkpoint (the one the next stage warm-started from); the stages kept
 # training after it until their exit rule, and those iterations are not on the path
 CUT = {s: int(Path(json.load(open(PIPE_SRC / "state.json"))["stages"][s]["selected"]).stem.split("_")[1]) for s in BASE}
@@ -41,7 +54,10 @@ T.PIPE = VPIPE
 T.OUT = REPO / "logs" / "tensorboard" / "curriculum"
 T.CURSOR = T.OUT / "_cursor.json"
 T.HINT["Pipeline/stage"] = ("stage index (S0..S4 = 0..4, S4S 5, S4T 6, S4V 7; speed-6: A2 8, P 9, stage1 10, stage2 11, "
-                            "stage4 12, X2 13; action-std reduction of X2 14)")
+                            "stage4 12, X2 13; wheel34 (wheel top speed 33-35 rad/s) 14; action-std reduction of "
+                            "wheel34 15)")
+T.IMPORTANT = tuple(T.IMPORTANT) + ("Curriculum/wheel_limit/frac", "Curriculum/wheel_limit/roll_gate",
+                                    "Curriculum/wheel_limit/w_mean")
 
 
 def _link(src: Path, dst: Path) -> None:
@@ -60,7 +76,7 @@ def _virtual_pipe() -> None:
                  if e.name.split("_m")[-1].isdigit()]
         gates += list((SP6 / folder / "eval" / "S4V" / "gates").glob("*")) + list((EVAL6 / ev / "S4V" / "gates").glob("*"))
         for g in gates:
-            if g.name.isdigit() and int(g.name) <= cut and (g / "gate.json").exists():
+            if g.name.isdigit() and cut is not None and int(g.name) <= cut and (g / "gate.json").exists():
                 _link(g, VPIPE / tag / "gates" / g.name)
 
 
@@ -74,7 +90,7 @@ def _stage_runs():
             out.append((tag, dirs, CUT[tag]))
     for tag, folder, cut, _ in CHAIN:
         dirs = sorted((SP6 / folder / "runs").glob("*"))
-        if dirs:
+        if dirs and cut is not None:   # only stages on the path (a checkpoint was selected)
             out.append((tag, dirs[-1:], cut))
     return out
 

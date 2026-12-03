@@ -1197,22 +1197,25 @@ def track_lin_vel_x_speed_scaled(env, std: float, command_name: str, v0: float =
     return kern * speed_track_scale_value(cmd[:, 0], v0, k)
 
 
-def forward_progress_value(vx_body: torch.Tensor, vx_cmd: torch.Tensor, v_gate: float) -> torch.Tensor:
+def forward_progress_value(vx_body: torch.Tensor, vx_cmd: torch.Tensor, v_gate: float,
+                           norm: float | None = None) -> torch.Tensor:
     """Capped linear forward progress clamp(v, 0, cmd) / cmd for cmd > v_gate, else 0 (Extreme
-    Parkour, arXiv 2309.14341 Eq. 2: r = min(<v, d>, v_cmd); body-frame, normalised to [0, 1])."""
+    Parkour, arXiv 2309.14341 Eq. 2: r = min(<v, d>, v_cmd); body-frame, normalised to [0, 1]).
+    norm (wheel34 plan A): divide by this fixed speed instead of the command, so every m/s gained pays the same
+    however far the command is out of reach (None = the command, as before)."""
     on = vx_cmd > v_gate
     c = vx_cmd.clamp_min(max(v_gate, 1e-3))
-    r = torch.minimum(vx_body.clamp_min(0.0), c) / c
+    r = torch.minimum(vx_body.clamp_min(0.0), c) / (c if norm is None else float(norm))
     return torch.where(on, r, torch.zeros_like(r))
 
 
-def track_lin_vel_x_progress(env, command_name: str, v_gate: float = 1.0,
+def track_lin_vel_x_progress(env, command_name: str, v_gate: float = 1.0, norm: float | None = None,
                              asset_cfg: SceneEntityCfg = _ROBOT) -> torch.Tensor:
     """Section 11.7 fix A: unlike the exp kernel (0 beyond ~1 m/s error) it pays every m/s
     gained up to the command, removing the low-speed local optimum (the crawl)."""
     asset = env.scene[asset_cfg.name]
     cmd = env.command_manager.get_command(command_name)
-    return forward_progress_value(asset.data.root_link_lin_vel_b[:, 0], cmd[:, 0], v_gate)
+    return forward_progress_value(asset.data.root_link_lin_vel_b[:, 0], cmd[:, 0], v_gate, norm)
 
 
 def diagonal_pair_value(contact: torch.Tensor) -> torch.Tensor:

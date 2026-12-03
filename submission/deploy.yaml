@@ -346,6 +346,17 @@ twist_command:
   ang_vel_z:
   - -1.5
   - 1.5
+heading_hold:
+  in_policy: true
+  gain: 2.0
+  wz_lim: 1.5
+  deadband: 0.02
+  move_eps: 0.05
+  rule: 'user |wz| <= deadband and |vx| or |vy| >= move_eps: wz = clip(k wrap(target
+    - yaw), +-wz_lim), yaw integrated from base_ang_vel z'
+stateful_wrapper:
+  heading_hold: estimated yaw, target heading, 6-frame wz ring; reset on a backfilled
+    (episode-start) observation
 wheel_lock:
   in_policy: true
   cmd_eps: 0.05
@@ -364,15 +375,4 @@ command_clamp:
   ang_vel_z:
   - -1.5
   - 1.5
-  lat_acc_max: 2.943000078201294
-heading_hold:
-  in_policy: true
-  gain: 2.0
-  wz_lim: 1.5
-  deadband: 0.02
-  move_eps: 0.05
-  rule: 'user |wz| <= deadband and |vx| or |vy| >= move_eps: wz = clip(k wrap(target
-    - yaw), +-wz_lim), yaw integrated from base_ang_vel z'
-stateful_wrapper:
-  heading_hold: estimated yaw, target heading, 6-frame wz ring; reset on a backfilled
-    (episode-start) observation
+  lat_acc_max: 2.943

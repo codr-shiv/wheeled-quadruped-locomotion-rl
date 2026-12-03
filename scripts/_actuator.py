@@ -37,6 +37,11 @@ _spec = _ilu.spec_from_file_location("_xt_actuator_curves_repo",
 _xtc = _ilu.module_from_spec(_spec)
 _spec.loader.exec_module(_xtc)
 _C = _xtc.constants()
+# Evaluation wheel top speed (XT_WHEEL_W / XT_WHEEL_MODE, scripts/_wheel_limit.py; unset = unchanged). By path too.
+_wspec = _ilu.spec_from_file_location("_xt_wheel_limit_repo", str(_Path(__file__).resolve().parent / "_wheel_limit.py"))
+_wl = _ilu.module_from_spec(_wspec)
+_wspec.loader.exec_module(_wl)
+_wl.install()
 
 _FALLBACK_DC = {
     "_hip_joint": (_C.EFFORT_HIP, _C.HIP_NO_LOAD_SPEED),
@@ -112,6 +117,11 @@ class ActuatorModel:
                                      f"(velocity_limit {d_vnl[i]}): upgrade it first with "
                                      f"python scripts/motor_curve_upgrade.py <export dir>")
 
+        _wt = _wl.target()
+        if _wt is not None and _wt[1] == "vnl":   # wheel top speed as a slower wheel motor (MJCF damping kept)
+            for i, jn in enumerate(self.names):
+                if "_wheel_joint" in jn and np.isfinite(self.v_nl[i]):
+                    self.v_nl[i] = _wl.vnl_for(_wt[0])
         self.active = np.isfinite(self.sat) & np.isfinite(self.v_nl)
         # Official measured leg curve (test-only): per-joint gear ratio and the scale of this joint's effort
         # cap against the nominal 40 / 80 N.m (Terrain.py's DR scales the effort; the curve scales with it).

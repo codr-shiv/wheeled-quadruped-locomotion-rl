@@ -2,15 +2,21 @@
 
 One blind (proprioception-only) RL policy for xTerra's DHAV-Hy wheeled-legged quadruped. It runs at 50 Hz: 360-d
 input (6 x 60 history of joint states and IMU, the provided layout), 16-d output (12 leg position targets, 4 wheel
-velocity targets). `final.pt` is trained end to end from iteration 0 by one command (`train/run_all.py`).
+velocity targets). `final.pt` is trained end to end from iteration 0 by one command (`train/run_all.py --skip-std` for the current final.pt).
 
-**final.pt** = X2 model_399 after the action-std reduction (mean action std **0.25**, organisers'
-guideline < 0.3), wrapped with a zero-command wheel lock, a **heading hold** (gain 2.0, yaw integrated from the gyro;
-active only while moving with a zero yaw command: 20 s straight runs drift 0.06-0.25 m sideways instead of 0.68-1.02 m)
-and a command clamp to the trained range (vx -1.5..7.0 m/s, vy ±1.0 m/s, wz ±1.5 rad/s). Flat speed at cmd 6.5 / 7.0 m/s: 6.37 / 6.62 m/s (0 kg), 5.79 / 5.29 m/s (10 kg); Terrain.py broad
-screen (10 kg at the four corners, random per-wheel friction) 7/288 falls (6/288 before the heading hold), 22/864 on 864 fresh runs (measured before the heading hold); deploy
-audit 279/307. Full evaluation: [logs/eval/EVALUATION.md](logs/eval/EVALUATION.md); card:
-[submission/MODEL_CARD.md](submission/MODEL_CARD.md).
+**Wheel hardware change (xTerra, 2026-12-03):** the wheels' actual top speed is now **33-35 rad/s** (was 40), i.e.
+a rolling limit of 2.84-3.01 m/s instead of 3.44. The policy was adapted by fine-tuning X2 model_399 for 500 iterations
+while lowering each simulated robot's wheel top speed a little every iteration, from 40 to U(32.5, 35.5) rad/s
+(step 14 below).
+
+**final.pt** = wheel34 model_400 (X2 model_399 adapted to 33-35 rad/s wheels; the action-std reduction for the new
+wheels is the next step and is **not applied yet**: mean action std 1.60), wrapped with a zero-command wheel lock, a
+**heading hold** (gain 2.0, yaw integrated from the gyro; active only while moving with a zero yaw command) and a
+command clamp to the trained range (vx -1.5..7.0 m/s, vy ±1.0 m/s, wz ±1.5 rad/s). On 34 rad/s wheels: flat speed at
+cmd 6.0 / 6.5 / 7.0 m/s 5.80 / 5.84 / 5.32 m/s (0 kg), 4.56 / 4.17 / 3.90 m/s (10 kg; 5.15 at cmd 5.5); Terrain.py broad
+screen (10 kg at the four corners, random per-wheel friction) **1/288 falls** (X2 model_399 on the old 40 rad/s wheels:
+5/288); slope battery 15-33° 0/120 falls; deploy audit 279/307 (X2: 276/307); 0 self-contacts. Full evaluation:
+[logs/eval/EVALUATION.md](logs/eval/EVALUATION.md); card: [submission/MODEL_CARD.md](submission/MODEL_CARD.md).
 
 ## Repository layout (endterm guidelines, section 2)
 
@@ -19,7 +25,7 @@ audit 279/307. Full evaluation: [logs/eval/EVALUATION.md](logs/eval/EVALUATION.m
 | `final.pt` | the policy (TorchScript: zero-command wheel lock + heading hold (gain 2.0) + command clamp (vx -1.5..7.0, vy ±1.0, wz ±1.5 m/s, rad/s) + lateral-acceleration envelope + actor), loadable by `runners/` |
 | `runners/` | `policy.py` (architecture MLP 360-512-256-128-16, ELU, loader), `run_policy.py` (50 Hz inference loop, observation builder from `deploy.yaml`) |
 | `train/`, `configs/` | training: `train/run_all.py` (the whole curriculum), `train/run_pipeline.py` (stages S0-S4V), `train/branches/launch_speedlane.sh` / `launch_conv2.sh` (speed-6 stages, std reduction), `scripts/mjlab/train.py` (PPO); environment, reward, curriculum and domain-randomisation code in `xterra_loco/`; every value in `configs/pipeline.yaml` and `configs/branches/speed6_*.yaml`; seeds in the configs / `run_all.py` |
-| `logs/` | `pipeline/<S0..S4V>/` and `speed6/<08..14>/`: every training run of the path (TensorBoard events, resolved params, console log, the checkpoint the next stage started from), gates and evaluations; `tensorboard/curriculum/`: **one continuous TensorBoard run from S0 iteration 0 to the last iteration of the std reduction**; `eval/`: speed, CoT, push recovery, payload of `final.pt` |
+| `logs/` | `pipeline/<S0..S4V>/` and `speed6/<08..14>/` (14 = wheel34; its checkpoint selection in `speed6/eval_wheel34/`): every training run of the path (TensorBoard events, resolved params, console log, the checkpoint the next stage started from), gates and evaluations; `tensorboard/curriculum/`: **one continuous TensorBoard run from S0 iteration 0 to wheel34 model_400**; `eval/`: speed, CoT, push recovery, payload of `final.pt` |
 | `report/` | technical report (`team8914_technical_report.pdf`; source in `report/`) |
 | `presentation/` | novelty presentation (`team8914_novelty_presentation.pdf`) |
 | `submission/` | `final.pt`, `deploy.yaml`, `agent.yaml`, `final_weights.pt`, `MODEL_CARD.md` (copies of the shipped policy) |
@@ -41,6 +47,7 @@ OMP_NUM_THREADS=1 python -m pytest -q tests/              # CPU tests
 python train/run_all.py --dry          # the plan and which steps are already done
 python train/run_all.py --from-zero    # move existing outputs aside, then train everything (~1.5 days, 1 GPU)
 python train/run_all.py                # resume: finished steps are skipped
+python train/run_all.py --skip-std     # the current final.pt: up to wheel34 model_400, evaluation, export (no std step)
 ```
 
 The curriculum (each step warm-starts from the previous step's selected checkpoint):
@@ -54,7 +61,8 @@ The curriculum (each step warm-starts from the previous step's selected checkpoi
 | 11 | stage2 | 400 | cap 7.0, thigh drive, sustained-torque penalty |
 | 12 | stage4 | 400 | sustained-torque / thigh-drive weights retuned |
 | 13 | X2 | 400 | stage 5 (tall boxes on all box columns), KL anchor 0.3 to stage4 at every command |
-| 14 | std reduction | 1000 | mean action std 1.71 -> 0.25 (anneal 700 it, anchor to X2, entropy 0, noise moved into the env) ([docs/handover/e2e_live/STD_CONVERGENCE.md](docs/handover/e2e_live/STD_CONVERGENCE.md)) |
+| 14 | wheel34 | 500 | wheels 33-35 rad/s: per-robot wheel top speed lowered 40 -> U(32.5, 35.5) rad/s over 300 it, then held; half the robots through wheel damping, half through the motor's no-load speed (both exact at the sampled speed); every 3.44 m/s reward / command gate moved with it to 2.924 m/s; KL anchor 0.2 to X2 at every command. model_400 selected among 300 / 400 / 499 by a rule written before the results (fewest Terrain.py falls, then audit, then speed) ([docs/handover/e2e_live/WHEEL34.md](docs/handover/e2e_live/WHEEL34.md)) |
+| 15 | std reduction | (next) | action std 1.60 -> < 0.3 on the new wheels (`train/run_all.py` without `--skip-std`); not run yet |
 
 Stages 8-13: [docs/speed6/SPEED6_REBUILD.md](docs/speed6/SPEED6_REBUILD.md). TensorBoard of the whole path:
 `tensorboard --logdir logs/tensorboard` (run `curriculum`; `Pipeline/stage` marks the stages; rebuilt by
@@ -64,7 +72,8 @@ Stages 8-13: [docs/speed6/SPEED6_REBUILD.md](docs/speed6/SPEED6_REBUILD.md). Ten
 
 - Leg joints follow the **official XTerra leg curve** from iteration 0: tau(w) = min(38.71, 53.34 - 0.9759 w -
   0.04997 w^2), 0 <= w <= 24.3 rad/s (hip / thigh); knee 2 x tau(2 w); braking = the same curve flipped (Review Meet
-  1); motor noise and effort scale randomised in S3. Wheels: DC law, 14 N.m, 45 rad/s (wheel curve not yet published).
+  1); motor noise and effort scale randomised in S3. Wheels: DC law, 14 N.m, 45 rad/s no-load; actual top speed 33-35 rad/s
+  (organisers, 2026-12-03), modelled in step 14 and in evaluation (`XT_WHEEL_W`, `scripts/_wheel_limit.py`).
 - PD gains, efforts, armature, stance, action scales and the collision model (conaffinity 1, wheel condim 6,
   solimp width 0.001, as the evaluation MJCF) are never changed; `tests/test_constants_consistency.py` enforces it.
 
@@ -72,11 +81,12 @@ Stages 8-13: [docs/speed6/SPEED6_REBUILD.md](docs/speed6/SPEED6_REBUILD.md). Ten
 
 ```bash
 python runners/policy.py final.pt && python scripts/export_final.py --check final.pt      # loads, 360 -> 16
-python train/branches/eval_speed6.py logs/speed6/14_x2_std/selected/model_999.pt x2_std  # gate, audit, Terrain.py, probes
-XT_ACT_LAW=xterra2026 python train/eval/terrain_broad.py --models final.pt --scen cruise55 stopgo steer4 \
+# every command below runs on 34 rad/s wheels with XT_WHEEL_W=34 (XT_WHEEL_MODE=damping | vnl); unset = 40 rad/s
+XT_WHEEL_W=34 python train/branches/eval_wheel34.py logs/speed6/14_wheel34/selected/model_400.pt final --seeds 96 --slopes
+XT_WHEEL_W=34 XT_ACT_LAW=xterra2026 python train/eval/terrain_broad.py --models final.pt --scen cruise55 stopgo steer4 \
     --seeds 96 --seed0 200 --workers 8 --out broad.json                                     # 288 Terrain.py runs
-python scripts/deploy_audit.py --policy final.pt --actuator-model xterra2026 --out audit/  # deployability audit
-python train/eval/terrain_view_xt2026.py --model $PWD/final.pt --gamma 1.0                  # watch it (MuJoCo GUI)
+XT_WHEEL_W=34 python scripts/deploy_audit.py --policy final.pt --actuator-model xterra2026 --out audit/  # deployability audit
+XT_WHEEL_W=34 python train/eval/terrain_view_xt2026.py --model $PWD/final.pt --gamma 1.0                  # watch it (MuJoCo GUI)
 ```
 
 Results of `final.pt`: [logs/eval/EVALUATION.md](logs/eval/EVALUATION.md).

@@ -1,14 +1,35 @@
-2026-12-03 13:20:20 [4 eval] logs/eval/EVALUATION.md written (std 0.250, falls 6/288)
-2026-12-03 13:23:17 [run_all] start (dry True)
-2026-12-03 13:23:17 [1 pipeline] done: S4V selected logs/pipeline/S4V/selected/model_3000.pt
-2026-12-03 13:23:17 [2 speed-6] 08_A2 done: logs/speed6/08_A2/selected/model_399.pt
-2026-12-03 13:23:17 [2 speed-6] 09_P done: logs/speed6/09_P/selected/model_399.pt
-2026-12-03 13:23:17 [2 speed-6] 10_stage1 done: logs/speed6/10_stage1/selected/model_200.pt
-2026-12-03 13:23:17 [2 speed-6] 11_stage2 done: logs/speed6/11_stage2/selected/model_399.pt
-2026-12-03 13:23:17 [2 speed-6] 12_stage4 done: logs/speed6/12_stage4/selected/model_399.pt
-2026-12-03 13:23:17 [2 speed-6] 13_x2_anchor399 done: logs/speed6/13_x2_anchor399/selected/model_399.pt
-2026-12-03 13:23:17 [3 std] done: logs/speed6/14_x2_std/selected/model_999.pt
-2026-12-03 13:23:17 [4 eval] TODO: train/branches/eval_speed6.py on the std-reduced checkpoint -> logs/eval
-2026-12-03 13:23:17 [5 export] TODO
-2026-12-03 13:23:17 [6 tensorboard] TODO: train/branches/tb_sync_final.py -> logs/tensorboard/curriculum
-2026-12-03 13:23:17 [run_all] finished
+2026-12-03 22:11:34 [run_all] start (dry False, stop after chain)
+2026-12-03 22:11:34 [1 pipeline] done: S4V selected logs/pipeline/S4V/selected/model_3000.pt
+2026-12-03 22:11:34 [2 speed-6] 08_A2 done: logs/speed6/08_A2/selected/model_399.pt
+2026-12-03 22:11:34 [2 speed-6] 09_P done: logs/speed6/09_P/selected/model_399.pt
+2026-12-03 22:11:34 [2 speed-6] 10_stage1 done: logs/speed6/10_stage1/selected/model_200.pt
+2026-12-03 22:11:34 [2 speed-6] 11_stage2 done: logs/speed6/11_stage2/selected/model_399.pt
+2026-12-03 22:11:34 [2 speed-6] 12_stage4 done: logs/speed6/12_stage4/selected/model_399.pt
+2026-12-03 22:11:34 [2 speed-6] 13_x2_anchor399 done: logs/speed6/13_x2_anchor399/selected/model_399.pt
+2026-12-03 21:49:02 [2 speed-6] 14_wheel34 trained by train/branches/run_wheel34.sh = the same launch_speedlane.sh call run_all makes (branch_wheel34, configs/branches/speed6_wheel34.yaml, anchor 0.2 to X2 m399 at every command, 500 it, cap 7.0, warm X2 m399, seed 42); run dir logs/him_rsl_rl/mjlab/e2e/dhav1w/2026-12-03_21-49-02_branch_wheel34, log logs/speed6/branch_wheel34.train.log (entry added after the run; run_all then skipped the launch: model_499 exists)
+2026-12-03 22:11:34 $ /home/team8914/miniconda3/envs/dhav/bin/python train/branches/eval_wheel34.py /home/team8914/interiit/xterra_final_submission/logs/him_rsl_rl/mjlab/e2e/dhav1w/2026-12-03_21-49-02_branch_wheel34/model_300.pt wheel34_m300
+2026-12-03 22:18:10 [2 speed-6] wheel34 model_300: (terrain falls, audit falls+selfc, -v10, -v0) = (3, 0, -4.777668237686157, -5.814907789230347)
+2026-12-03 22:18:10 $ /home/team8914/miniconda3/envs/dhav/bin/python train/branches/eval_wheel34.py /home/team8914/interiit/xterra_final_submission/logs/him_rsl_rl/mjlab/e2e/dhav1w/2026-12-03_21-49-02_branch_wheel34/model_400.pt wheel34_m400
+2026-12-03 22:24:46 [2 speed-6] wheel34 model_400: (terrain falls, audit falls+selfc, -v10, -v0) = (0, 0, -4.361760139465332, -5.822415828704834)
+2026-12-03 22:24:46 $ /home/team8914/miniconda3/envs/dhav/bin/python train/branches/eval_wheel34.py /home/team8914/interiit/xterra_final_submission/logs/him_rsl_rl/mjlab/e2e/dhav1w/2026-12-03_21-49-02_branch_wheel34/model_499.pt wheel34_m499
+2026-12-03 22:31:16 [2 speed-6] wheel34 model_499: (terrain falls, audit falls+selfc, -v10, -v0) = (3, 0, -4.6630542278289795, -5.877999305725098)
+2026-12-03 22:31:16 [2 speed-6] 14_wheel34 done: logs/speed6/14_wheel34/selected/model_400.pt sha 1dfef01fad6d
+2026-12-03 22:31:16 $ /home/team8914/miniconda3/envs/dhav/bin/python train/branches/tb_sync_final.py
+2026-12-03 22:32:04 [run_all] finished
+2026-12-03 22:57:44 [run_all] start (dry False, stop after export)
+2026-12-03 22:57:44 [1 pipeline] done: S4V selected logs/pipeline/S4V/selected/model_3000.pt
+2026-12-03 22:57:44 [2 speed-6] 08_A2 done: logs/speed6/08_A2/selected/model_399.pt
+2026-12-03 22:57:44 [2 speed-6] 09_P done: logs/speed6/09_P/selected/model_399.pt
+2026-12-03 22:57:44 [2 speed-6] 10_stage1 done: logs/speed6/10_stage1/selected/model_200.pt
+2026-12-03 22:57:44 [2 speed-6] 11_stage2 done: logs/speed6/11_stage2/selected/model_399.pt
+2026-12-03 22:57:44 [2 speed-6] 12_stage4 done: logs/speed6/12_stage4/selected/model_399.pt
+2026-12-03 22:57:44 [2 speed-6] 13_x2_anchor399 done: logs/speed6/13_x2_anchor399/selected/model_399.pt
+2026-12-03 22:57:44 [2 speed-6] 14_wheel34 done: logs/speed6/14_wheel34/selected/model_400.pt
+2026-12-03 22:57:44 $ /home/team8914/miniconda3/envs/dhav/bin/python train/branches/eval_wheel34.py /home/team8914/interiit/xterra_final_submission/logs/speed6/14_wheel34/selected/model_400.pt wheel34_final --seeds 96 --slopes
+2026-12-03 23:21:09 [4 eval] logs/eval/EVALUATION.md written (std 1.595, falls 1/288)
+2026-12-03 23:21:09 $ /home/team8914/miniconda3/envs/dhav/bin/python scripts/export_deploy.py /home/team8914/interiit/xterra_final_submission/logs/speed6/14_wheel34/selected/model_400.pt --out /home/team8914/interiit/xterra_final_submission/logs/speed6/14_wheel34/export --lat-acc 2.943 --vx-max 7.0 --heading-hold 2.0 --wheel-lock --lock-cmd-eps 0.05 --lock-w-eps 8.0
+2026-12-03 23:21:11 $ /home/team8914/miniconda3/envs/dhav/bin/python runners/policy.py final.pt
+2026-12-03 23:21:12 $ /home/team8914/miniconda3/envs/dhav/bin/python scripts/export_final.py --check final.pt
+2026-12-03 23:21:13 [5 export] final.pt = logs/speed6/14_wheel34/selected/model_400.pt (sha 3d726b170db3)
+2026-12-03 23:21:13 $ /home/team8914/miniconda3/envs/dhav/bin/python train/branches/tb_sync_final.py
+2026-12-03 23:22:01 [run_all] finished
