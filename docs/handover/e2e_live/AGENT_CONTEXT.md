@@ -1,6 +1,6 @@
 # AGENT CONTEXT: read this first (living file, updated after every event)
 
-**Last updated: 2026-11-30 20:15 IST** by the Claude Code session that ran the E2E pipeline (29-30 Nov) and the
+**Last updated: 2026-12-03 13:12 IST** by the Claude Code session that ran the E2E pipeline (29-30 Nov) and the
 30 Nov afternoon speed / std work. **If you are a new agent (e.g. after a context or usage-limit reset), this file is
 the complete state: read it top to bottom, then act from section 7.** Deeper detail: SPEED_RESEARCH.md (speed),
 STD_CONVERGENCE.md (action std), FINDINGS_2026-11-30.md (morning findings), README.md (index of this folder),
@@ -8,7 +8,16 @@ CLAUDE.md at the repo root (rules, commands, architecture). Keep this file curre
 result, and bump "Last updated" (user's standing request, 12:50 and 15:10: "if the limit resets, your entire context
 should be in that"). The user may switch agents at any time.
 
+
+**2026-12-02 21:50 (speed-6 fork session):** main `c48ebb5` = final.pt (root + submission/) = speed-6 X2 model_399 (stage5 config warm from stage4 m399, 400 it, KL anchor 0.3 to stage4 m399 at every command; sha256 a66c80d5...). 288 runs: 5 falls (stage4 m399 22, PBT r01/m2 20, S4V 7); flat 6.42/5.82 m/s at 6.5 (0/10 kg). Code on speed6_rebuild `cbb9e1e`. Earlier: stage4 m399 702-run o40 eval = 50/702. Not yet run on X2: fresh seeds, 702-run o40, ww/torque probes.
 ---
+
+## 0. CURRENT STATE (2026-12-03): read [STATE_2026-12-03.md](STATE_2026-12-03.md) first
+
+Active work: `/home/team8914/interiit/xterra_speedmax`, branch `speedmaxfinetune` (local, not pushed). The speedmax
+search ended (10/10 vetoed); unit `xt-run-all` is preparing THREE std-converged candidates (x2, fastest r02/m3, stable
+r01/m0) in `candidates/<name>/` for the user to choose (`train/run_all.py --choose`). Sections 1-11 below are the
+29 Nov - 1 Dec state (history); section 12 (event log) is current.
 
 ## 1. Project in brief
 - Team 8914, xTerra high-speed challenge (Inter IIT Tech Meet 15). One blind PPO policy for the DHAV-Hy / Dhav1w
@@ -629,3 +638,166 @@ EOF
 - 16:16 curriculum_till_speed pushed (6ea9277): other session's worktree WIP committed + scratch_run merged; T4 gate_last all stages, J3 turn_hold, gates.screen broad in every stage (user), CG along gravity unchanged; 232 pass / 2 skip. scratch_run untouched; xt-final still running.
 - 17:16 USER: PBT port questions all answered (P=5 source vectors, 4 source groups, anchor incl. wide kernel + stand_hold, config-copy scales, broad screen, slope/ww vetoes with no new slope fall, no latency, xterra2026 only, V3 floor REF-0.1 on probe best, beta 0.3, adopt, eval overlap, 8 rounds one training at a time, no date bound, ~30 h). Recorded in fine_tune/PBT_PORT_PLAN.md. Implementation on scratch_run after xt-final ends, on the user's go.
 - 17:16 FINAL done: S4V@5.50 picked (13/576 vs best_s2 raw 26/576; clamps tie); audit 277/307 (training law), 278/307 (DC); final.pt / submission / logs/eval regenerated, load checks OK, 231 tests pass. Committing + pushing scratch_run, then merging into curriculum_till_speed.
+- 17:32 PBT implemented (uncommitted): train/pbt/{common,pbt_core,worker,eval_member,coordinator,replay}.py, configs/pbt.yaml, task E2E-PBT + reward buckets in e2e_env_cfg.py, tests test_pbt_{core,env,protocol}.py; full suite 259 passed. Dry hub logs/pbt/_dry (config logs/pbt/_dry/pbt_dry.yaml): REF evaluated, numbers = S4V gate 3000 exactly (audit 276/307, turn 0.104, CoT 0.421, probe best 5.31/5.00), ww 22 (S4V accept probe had 18). Round-1 instructions written. No training launched: awaiting the user's go for the dry run (2 rounds x 5 x 21 it), then the real run. HEAD moved to 7f6b93a (final.pt @5.5) by another commit.
+- 18:09 PBT dry run passed (logs/pbt/_dry; all mechanisms exercised). Risk: critical audit check "front wheels not behind hips" REF margin 3 mm in yaw_+1_mu1.6 -> vetoed 5/5 members r1, 3/5 r2 (21 it). Added source rule: all vetoed twice -> stop. Code moved to fine_tune/pbt + fine_tune/pbt.yaml (user); unaudited S4F files removed from fine_tune/. Real hub logs/pbt/hub: init + REF evaluation running. Launch: fine_tune/launch.sh (unit xt-pbt).
+- 18:19 REAL PBT LAUNCHED: unit xt-pbt (fine_tune/launch.sh), hub logs/pbt/hub, log logs/pbt/run.log + logs/pbt/hub/PBT_LOG.md. REF (S4V m3000) on seeds 500-547 (144 broad runs): 6/144 falls, cruise 3.237, probe best 5.31/5.00, audit 276/307, slope falls 0, ww 17, CoT 0.421. Veto rule for "front wheels not behind hips" = source (option A; the user did not answer B/C before launch). Round 1 m0 training since 18:18; ~1.85 h/round, 8 rounds -> ~09:15 Wed 2 Dec. Status: $PY fine_tune/pbt/coordinator.py status. Clean stop: touch logs/pbt/hub/STOP.
+- 20:47 [decision] USER: manual gate after EVERY PBT round (search waits; I report verdict + full report; user picks best via `coordinator.py choose R mX`; best = rank 1, veto waived, every replaced member copies it). Round 1 best = m2 (user). Round 2 from m1 (auto rule) stopped 20:44, archived logs/pbt/hub/_discarded/r02_from_m1_auto_rule. Relaunched 20:46: round 2 = all members from m2 (m2 continues; m0,m1,m3,m4 perturbed copies). Reports: logs/pbt/hub/reports/round_RR.md. 260 tests pass.
+- 22:25 [decision] USER 'Apply both' (PBT logic change, after round 1): F = 2 zf + zs + 0.5 zt + 1 zv (zv = flat top speed 0/10 kg, unit 2 % of REF's); the 5 margin critical checks (gap 5 mm, wheels ahead of COM 1 cm, wheels behind hips 1 cm, hips 0.05 rad, stance 0.05 rad) veto only beyond tolerance, the 4 actual-failure checks stay strict. Staged in the scratchpad (18 core tests pass); applied at round 2's gate: stop xt-pbt, copy code, new code hash, round 1 best F recomputed (7.23 -> 10.05), round 2 auto proposal re-made, restart. Recorded in fine_tune/PBT_PORT_PLAN.md 'Sixth answers'. Under the new rules round 1 is still m2 > m4 > m3; m2 still vetoed by 1 mm (wheel behind hip 6.1 cm), m3 no longer vetoed.
+- 22:41 'Apply both' applied (xt-pbt stopped at the round-2 gate, code 80c0d293 -> 42115908, 264 tests pass, relaunched; round_02 report re-made, old proposal kept as decision_auto_v1.json / round_02_v1.md). ROUND 2 REGRESSION in falls (same seeds 500-547): all members 10-20/144 vs REF 6 and r01/m2 1/144; speed up (index 3.35-3.53 vs 3.14, top 5.50-5.70 / 5.32-5.52). m2 (continued) has real self-contact in spin-in-place (V1). Survivors m4 (F 4.06, 10 falls) and m1 (F 0.07, 15 falls). Waiting for the user's round-2 pick.
+- 22:58 USER: fresh-seed check before the round-2 pick. Unit xt-pbt-diag (8 workers; xt-pbt idle at the gate): r01 m2, r02 m2, r02 m4 on seeds 800-847 (144 broad runs each, rp.terrain, xterra2026), out logs/pbt/hub/diag/fresh800/ (summary.json). Question: was r01 m2's 1/144 real, and did round 2 degrade it? Finding so far: the r02 m2 self-contact in spin-in-place grows with G2 x0.5 (front-thigh gap 1.9/1.8 cm r01 -> touching r02).
+- 23:20 Fresh-seed check done (seeds 800-847, 144 runs each): r01 m2 7/144 (2.4-9.7 %; seeds 500 gave 1/144), r02 m2 19/144 (8.6-19.7 %), r02 m4 11/144 (4.3-13.2 %). Reading: r01 m2's 1/144 was partly seeds (true rate ~REF level); round 2 degraded the m2 line; m4 between. r02 m1 not checked (offered to the user). Search still paused at the round-2 gate.
+- 2026-12-02 01:31 [decision] USER: search v2 (fine_tune/PBT_PORT_PLAN.md Part L, L.0 = answers): z_top removed; archive + backjump; grace round (hard = V0/V1/V6/V7/V8); fresh-seed checks of the top 3 each round (seeds 800+100(r-1)); learned rules fine_tune/pbt_rules.yaml (R1 proposed, NOT approved: G2<=0.5 & G1<=1.0 for >=1000 it -> spin self-contact; G2 alone contradicted by r02 m1/m3); ridge direction model + earned trust (0.6). Restart from the end of round 1 keeping the user's pick m2: round 2 v1 moved to logs/pbt/hub/_discarded/r02_from_m2_v1 (MOVED.json), round-1 v1 decision -> decision_v1.json, state reset to round 1. Reproducibility: decision_inputs.json + `coordinator.py redecide R --check`, provenance/<code hash>/ snapshots. 276 tests pass, plumbing tested on a hub copy. Code f36141cf. xt-pbt NOT relaunched: waiting for the user (approve R1? launch?). Preview: `coordinator.py preview 1 --best m2`. Round-2 plan: m0 (hard V8) copies r01 m2 nudged; m1/m3/m4 continue in grace; m2 continues (nudged to G2 0.55 if R1 approved).
+- 01:41 [decision] USER 'Turn grace off': pbt_v2.GRACE_ROUNDS = 1; 277 tests pass; code 45c15c0a (snapshot in logs/pbt/hub/provenance/). Still not relaunched: waiting for R1 approval + go.
+- 02:20 [decision] USER 'Yes, set up and launch': force ranges frozen at REF's (option B, kick<=20 N pull<=12 N offset<=0.2 vertical 0, no force ADR; per-instruction env.freeze_forces), R1 approved, exact-repeat block (archive + same-round plans). 278 tests pass; code c1d3463b (provenance snapshot). Diagnosis (paused, resumes later; logs/pbt/hub/diag/ckpt_traj, unit xt-pbt-diag): r01 m2 falls 13/19/19 at it 100/200/300 vs 1 at it 500 -> segment results very noisy; ADR force ranges swung 0-100 N inside segments. Training curves (fall terminations, episode length) do not see the Terrain degradation. xt-pbt RELAUNCHED 02:20: round 1 v2 decision (best r01/m2; redecide --check MATCHES) -> round 2: m0 exploit r01/m2 {G1 .9 G2 .55 G3 1.25 G4 1.25}; m1 backjump REF {G1 1.8 G2 1.1 G3 .8 G4 .8}; m2 continue_nudged r01/m2 {G1 .9 G2 .55 G3 1.25 G4 .8} (R1 + already trained); m3 continue {G3 2}; m4 exploit r01/m2 {G1 1.1 G2 .45 G3 1.25 G4 .8}. r02/m0 training verified (frozen forces line, scales, warm start, anchor, terrain restored). Gate ~04:40 (+ fresh checks of top 3 on seeds 900-947).
+- 02:50 [recovery] PC rebooted ~02:45 (r02/m0 at it ~494/501, no model_500). Partial run archived to logs/pbt/hub/_discarded/r02_m0_interrupted_reboot (not evidence); xt-pbt relaunched 02:50, r02/m0 re-runs from scratch with the same instruction (seed 2000), code c1d3463b unchanged; verified frozen forces, scales, terrain restored. xt-pbt is NOT reboot-safe (plain systemd-run unit). Checkpoint diagnosis still paused (xt-pbt-diag, resumes from summary.json). Gate expected ~05:10.
+- 02:55 USER 'Yes, add auto-resume': xt-pbt-resume.service (fine_tune/xt-pbt-resume.service -> ~/.config/systemd/user, ENABLED, linger on) runs fine_tune/pbt/resume.py 90 s after boot: archives interrupted segments of the current round to _discarded/rRR_mM_interrupted_<ts>, clears running_*, logs [recovery], relaunches launch.sh. BEFORE ANY DELIBERATE STOP: touch logs/pbt/hub/NO_AUTORESUME (STOP / STOPPED / phase stopped also block it). Tests tests/test_pbt_resume.py (3). resume.py is not in the code hash (operational only). Note: xt-e2e.service is also enabled at boot; it exits ('pipeline already finished').
+- 04:25 USER 'I need you to automatically select the member after every round': fine_tune/pbt.yaml manual_gate false; coordinator's automatic branch also runs the fresh-seed checks and writes the round report + '[gate] round R decided AUTOMATICALLY' line. Applied at the round-2 gate by a switch-over script (NO_AUTORESUME, stop, new hash + snapshot, relaunch); round 2 decided by the automatic rule (best = top F among non-vetoed members). Round 2 so far: m0 12/144, m1 17/144, m2 32/144 (fastest: top 5.64/5.41, cruise 3.88) vs REF 6. main/origin-main already holds a94cf63 = r01 m2 submission (made 00:46, not reproducible from main: PBT code absent; model card claims 1/144, fresh seeds 7/144); proposed fix commit awaits the user.
+- 04:59 [recovery] coordinator crashed 04:56 at the round-2 decision (pbt_v2.update_trust KeyError 'rules'); fixed (rules-forced nudges not counted for trust) + test; relaunched with automatic selection, code b941591e. ROUND 2 (auto): best r02/m3 (G3 x2, 2nd round) F +2.56, 5/144 falls (fresh seeds 900: 13/144). m4 F +2.61 vetoed (hips 0.276 at fwd_3mps), 4/144 (fresh 8); m0 12 (fresh 9, soft vetoes); m1 17; m2 32 (fastest 5.64/5.41). Trust 0.6 -> 0.7 (model 6/6 right vs random 1/6). Round 3 training since 04:59: m0 exploit r02/m3 {.9,1.1,2.5,.8}; m1 backjump REF {1.98,.99,1,.64}; m2 backjump r01/m2 {.99,.605,1.562,.64}; m3 continue G3 2; m4 exploit r02/m3 {.9,.9,2.5,.8}. Issue: auto rule ranks on search seeds only; fresh seeds disagree (m3 13 vs m4 8). Checkpoint diagnosis still paused (CPU busy with evals).
+- 05:11 USER 'Yes, apply now' (pooled ranking): every member + REF on the round's fresh seeds (800+100(r-1)); F / ranking / backjump / bottom on search+fresh (288 runs) where member and REF both have them (pbt_v2.pool, archive ref_metrics); rounds 1-2 backfilled at the round-3 gate (~75 min once). redecide 1 and 2 still MATCH. Code 702e1ee8. Stop with NO_AUTORESUME; r03/m0 (it 220) archived by resume.py and re-run; round-3 instructions restamped to the new hash (decision-only change; old hash kept as code_hash_written) after the worker refused them (rc 3, as designed). Relaunched 05:11. NOTE: other Claude sessions on this machine also drove this hub: 447855eb made + PUSHED main a94cf63 (r01/m2 submission, 00:46); 52b68173 did the 01:24 rewind (_discarded/r03_from_r02m4_v1) and picks; 8794fefc (00:56). Only ONE session should drive xt-pbt.
+- 2026-12-02 01:16 USER picked round-2 best = m4 ('continue from round 2' while the v2 redesign is discussed; v2 spec = PBT_PORT_PLAN.md Part L, not built). z_top still in F (removal approved but not applied). Round 3 running (xt-pbt): all members copy r02 m4 (m3 gets G2 0.5 again), m4 continues; ~2 h, then gate.
+- 2026-12-02 01:23 USER: stop. xt-pbt stopped during r03/m0 training (partial, no done.json); no GPU/CPU jobs left.
+- 2026-12-02 01:24 USER: rewind to round-2 gate for the v2 search. r03 (partial m0) and round-2 decision.json/choice.json (m4) moved to logs/pbt/hub/_discarded/r03_from_r02m4_v1 (state.json.pre_rewind kept). xt-pbt NOT restarted.
+
+- **2026-12-02 13:15 (status check):** PBT ran rounds 3 and 4 automatically and **stopped itself at 10:28** by the
+  early-stop rule (window 3, min_gain 1.0): round-4 best F 3.26 (r04/m2) vs round-1 best 7.23. Caveat: 7.23 was round
+  1's search-seed-only F; on the pooled 288-run basis r01/m2 is F 6.16 (8/288 falls), still the best snapshot in the
+  archive, so the stop holds on like-for-like numbers too. Round 3 best r03/m0 F 0.82 (28/288); round 4 best r04/m2
+  F 3.26 (14/288, top 5.32), r04/m1 F 3.21 (14/288). REF fresh falls per round 3/5/9/4 of 144. xt-pbt inactive, phase
+  stopped; nothing committed or pushed. Next per the coordinator: `coordinator.py final` (needs the user's word).
+
+- **2026-12-02 14:50 (speed-6 rebuild, user "Rebuild from doc"):** the friend's high-speed curriculum
+  (`~/Downloads/s4v_high_speed.md`; code never pushed) rebuilt in a SEPARATE folder `/home/team8914/interiit/
+  xterra_speed6` (git worktree, branch `speed6_rebuild` from `7f6b93a`, logs/pipeline up to S4V copied). Design and
+  interpretations: that folder's `docs/speed6/SPEED6_REBUILD.md`. Existing tests/eval scripts untouched (241 pass =
+  229 + 12 new). Running: unit `xt-speed6` (chain A2 -> P -> stage1 -> stage2 -> stage3, 400 it each, ~15 min/stage,
+  anchor S4V m3000 beta 0.3 gated <= 5.5) and `xt-speed6-eval` (S4V m3000 reference + m200/m399 of each stage through
+  run_pipeline's S4V gate + 288 runs; results `logs/speed6/eval/<tag>/summary.json`). Stop: touch
+  `xterra_speed6/logs/speed6/STOP`. Nothing committed. This main checkout and the PBT hub are not touched.
+
+- **2026-12-02 14:57 (user "ok start the replay"):** PBT reproducibility replay of round 1 m2 (the `main` submission):
+  `coordinator.py lineage m2 --round 1` -> `logs/pbt/lineage_m2_r01.json` (1 segment: REF S4V m3000, G2 x0.5, seed
+  1002, 501 it, forces moving as in the search); unit `xt-pbt-replay` runs `replay.py` into `logs/pbt/replay/m2_r01/`
+  (log `logs/pbt/replay/m2_r01.log`). Second GPU training next to xt-speed6 (18 GB of 23 GB; both ~2.4x slower).
+  Original output sha c27d7327...; replay is not bit-identical (GPU), to be judged on the same eval (search seeds +
+  fresh seeds 800) once CPU frees up after the speed-6 eval queue.
+
+- **2026-12-02 15:00-15:06:** user: "don't bother with round 1 m2, start from S4V" -> replay STOPPED (unit
+  xt-pbt-replay), partial run archived to `logs/pbt/_stopped/replay_m2_r01_2026-12-02_1500/` (not evidence). Speed-6 (from
+  S4V m3000) continues. User: TensorBoard consistent from start to finish in xterra_speed6 -> S0-S4V run dirs copied
+  there (2.7 GB); `train/branches/tb_sync_speed6.py` (unit xt-speed6-tbsync) = pipeline tb_sync unchanged + speed-6
+  stages after S4V (Pipeline/stage 8-12); TensorBoard unit xt-speed6-tb on port 6007. S0-S4V curves identical to the
+  main view.
+
+- **2026-12-02 15:10-15:20 (xterra_speed6):** TensorBoard S4V cut at model_3000 (user "Yes, cut at 3000"; units
+  xt-speed6-tbsync / xt-speed6-tb :6007 recreated). Chain trimmed (user: "just run the parts ... that achieved speed
+  6.5+"; A / A3 redundant): A2 done 15:11 -> P (running) -> stage1 200 it -> stage2 400 it (m399 = doc's 6.55 m/s);
+  stage 3 dropped. Units xt-speed6 (stops after P via logs/speed6/STOP), xt-speed6-v2 (stage1/stage2, stop file
+  STOP2), xt-speed6-eval-v2 (stage1 m200, stage2 m200/m399). S4V m3000 reference eval reproduces the doc's baseline
+  (0/72, flat 5.31/4.92/4.41 m/s at 5.5/6.0/6.5) and our 7/288.
+
+- **2026-12-02 16:50 (xterra_speed6 results; chain + evals complete 16:33):** 288 runs (seeds 200-295) / flat 0 kg at
+  cmd 6.5: S4V m3000 7/288, 4.41 m/s; stage1 m200 33/288, 5.75; stage2 m200 46/288, 6.36; stage2 m399 24/288, 6.04
+  (10 kg 5.29). Doc claimed stage2 m399 6.55 / 6.04 m/s with 16/72; ours 4/72 on the same 72-run subset. Audit
+  278-281/307, 0 self-contact, slopes 0/72 for all. Every speed-6 checkpoint falls 3-7x more than S4V (cruise, front-
+  corner payload, trips above 4.5 m/s): none passes "never degrade". Nothing committed; units idle except tb.
+
+- **2026-12-02 17:09 (xterra_speed6):** user: curriculum updated, "append the new stages". Friend's updated doc + their
+  code now in `~/Downloads/xterra_high_speed_challenge-super_speed` (read only). Stage 4 (warm stage2 m399, 400 it, cap
+  7.0, = stage 3 + thigh_drive 0.75 + sustained_torque -3.0/0.48, values checked against their speed6_stage4.yaml)
+  running as unit xt-speed6-s4 (then evals stage4 m200/m399, ~17:25 train end, ~18:05 evals). Stage 3 (ablation) not
+  run. TensorBoard: stage 4 = Pipeline/stage 12.
+
+- **2026-12-02 ~17:20 (user "pussh it to github"):** speed-6 code committed in xterra_speed6 as `3de5303` on branch
+  `speed6_rebuild` and pushed (new branch origin/speed6_rebuild). Code, configs, scripts, tests, docs only; logs
+  (git-ignored) not included. MuJoCo viewer (terrain_view_xt2026.py) opened for the user on stage2 m399.
+
+- **2026-12-02 17:29 (xterra_speed6, user: 1k more iterations on high obstacles, robustness while keeping speed):**
+  stage 4 trained 17:09-17:26 (evals m200 / m399 running in xt-speed6-s4). Stage 5 = stage 4 + tall boxes (7-12 cm)
+  on all four box columns + row_mix 0.75, warm stage4 m399, 1000 it, unit xt-speed6-s5 (~18:15 train end; evals
+  m500/m800/m999 after stage 4's, ~19:20). Config + script uncommitted (not pushed).
+
+- **2026-12-02 (motor-law audit, user: "make sure EVERYWHERE we are using the new motor curve"):** training (every
+  S0-S4V and speed-6 run: XtCurveActuatorCfg on hip/thigh/knee, verified 38.71 / 27.46 / ~0 N·m at 0 / 15 / 24 rad/s,
+  knee 2tau(2w), braking flipped) and every evaluation we ran (gates, 288 screens, audit, slopes, speed probes,
+  viewer) already use the curve. In xterra_speed6 the tools' DEFAULT law was the organisers' DC law ("auto") when no
+  law is passed: switched to xterra2026 in scripts/_actuator.py, speed_probe.py, terrain_headless{,_sweep,_cam}.py,
+  terrain_ramps.py (243 tests pass; uncommitted). Still DC by design: deploy.yaml actuator block (organisers'
+  format), vendored Terrain.py run directly, run_pipeline.final's "auto" comparison column, explicit opt-ins. The
+  main checkout (scratch_run) still has the old defaults.
+- **(follow-up, user "update this everywhere, even on main and push it"):** the 6-file default change committed and
+  pushed: main 99029a3, scratch_run 71f027c, speed6_rebuild 20e3e83 (only those 6 files; scratch_run's other
+  uncommitted PBT work untouched). main has a PRE-EXISTING failing test (test_root_and_submission_final_identical:
+  root final.pt != submission/final.pt since a94cf63), not caused by this change.
+  plus test_motor_law_everywhere.py guard (5 tests) on all three branches, pushed.
+
+- **2026-12-02 ~19:30 (user: "CHANGE it ... forget about the old curve entirely ... consistently new values
+  everywhere", push):** leg numbers = the posted curve: EFFORT_HIP = XT_PLATEAU 38.71, HIP_NO_LOAD_SPEED =
+  XT_ZERO_SPEED 24.3 (knee 77.42 / 12.15), wheels unchanged; retired values only as RETIRED_* constants. Every
+  tracked deploy.yaml / env.yaml record upgraded with the new scripts/motor_curve_upgrade.py (also run on this
+  checkout's untracked logs: 1553 files); scripts/_actuator.py refuses an un-upgraded deploy.yaml under the curve
+  law. Training torque identical (verified); soft_torque_limit normaliser 40 -> 38.71 and audit speed thresholds
+  19.03 -> 24.3 change with it (audit counts not comparable with earlier ones). Pushed: main e236878, scratch_run
+  3e9946e, speed6_rebuild 5744c3e (tests: 236 + the pre-existing final.pt failure / 291 / 250 pass). xterra_speed6
+  checkout fast-forwards after its eval queue (unit xt-speed6-curvesync, log logs/speed6/motor_curve_sync.log).
+  Vendored third_party/ untouched.
+- 2026-12-02 23:20 - 12-03 00:10 speedmax fine-tuning BUILT, not launched (user: "Yes, start building while we tell
+  you which model to start from ... keep logging every process ... reproducible ... torque max 26.12 instead of
+  27.2"). Worktree /home/team8914/interiit/xterra_speedmax, branch speedmaxfinetune (local, NOT pushed):
+  d4ec177 + a8247dc + bda9459 on origin/speed6_rebuild cbb9e1e (o40 numbers). Method + every decision:
+  docs/speed6/SPEEDMAX_METHOD.md there. Search v2 (fine_tune/pbt) ported + mode speedmax: rank by speed (mean flat
+  speed cmd 6.5/7.0 x 0/10 kg), vetoes: falls <= 6/288 (seeds 200-295), fall breakdowns <= REF + 1, every other
+  measure <= REF (trips/min, unrecovered, audit checks, min gap, yaw +0.03, slopes, ww events/falls/near-misses,
+  selfcol per kind) on the screen and on fresh seeds 800+100(r-1) x 96, torque (worst 5 s motor RMS) <= 26.12 N*m
+  (X2 = 27.24, fails it). G5 = thigh_drive x0.5-2; sustained_torque / self_clearance / fall penalty fixed; anchor
+  0.3 to REF at every command; R1 off; hub logs/speedmax/hub; unit xt-speedmax (not created). 319 tests pass (+1
+  pre-existing final.pt failure). REF is EMPTY in fine_tune/speedmax.yaml until the user names it. Calibration: none
+  of 15 evaluated speed-6 checkpoints passes X2's screen bounds (closest stage5 m800 fails trips/min only).
+  Also committed on local speed6_rebuild 6c8ebbc (xterra_speed6; diverged from origin since 6e59524, not pushed).
+- 2026-12-03 00:08 speedmax: torque limit 26.5 N*m (user "26.5 instead of 26.12", 341344e); REF = X2 model_399
+  (user, 73a67c0); hub initialised (code b7e232ddd4ef). Unit xt-speedmax-ref (fine_tune/run_ref_speedmax.sh in
+  xterra_speedmax) waits for the X2b evaluations (other session) to free the CPU, then `coordinator.py ref`:
+  REF GPU probes x2 + evaluation (~40 min); log logs/speedmax/ref.log + hub PBT_LOG.md. Round 1 NOT launched (ask).
+- 2026-12-03 00:17 speedmax LAUNCHED (user: "shift to 14 worker and begin finetuning"). Unit xt-speedmax
+  (xterra_speedmax/fine_tune/run_speedmax.sh: `coordinator.py ref` then `run`), code a73efc03a81e (git 3341151),
+  eval_workers 14. Machine was idle at launch (another session stopped all xt units at 00:14 on the user's word).
+  Fixed before launch: selfcol_probe KeyError on ADR envs; GPU probes now import this checkout (PYTHONPATH; the
+  editable install points at the main checkout). First hub moved to logs/speedmax/_superseded/hub_20261203_*.
+  Stop: touch logs/speedmax/hub/NO_AUTORESUME logs/speedmax/hub/STOP. Auto-resume unit NOT installed (ask).
+- 2026-12-03 00:23-00:41 speedmax: TensorBoard xt-speedmax-tb on :6008; auto-resume xt-speedmax-resume.service
+  installed + enabled (user asked); periodic reports at :07/:32 (session cron). Two REF-evaluation fixes, each a
+  fresh hub or a logged [recovery]: (1) model_REF.pt has no iteration in its name (52c746f, hub re-initialised,
+  code 3ee5cb4fa8ce); (2) the REF audit hung: X2's params/deploy.yaml carries the retired linear leg numbers (X2 was
+  trained before the o40 commit) and _actuator.py refuses them -> scripts/motor_curve_upgrade.py on hub ref/params
+  (originals in ref/params_pre_o40). Member checkpoints are trained here, so their params are o40 already.
+- 2026-12-03 01:35 speedmax branch made self-contained + single runner (user): commit 69c0e8c in xterra_speedmax.
+  logs/speed6/<NN_stage> = copies of the speed-6 path runs (A2, P, stage1, stage2, stage4, X2; yaml upgraded to o40);
+  dropped logs/pipeline/_aborted_* / _superseded_* removed; ONE continuous TensorBoard run logs/tensorboard/
+  speedmax/line (S0 -> S4V@3000 -> speed-6 -> X2 -> speedmax best), built from this repo only (xt-speedmax-tbsync,
+  :6008). train/run_all.py = whole training from zero (pipeline -> speed-6 -> X2 -> speedmax -> std convergence v2
+  (launch_conv2: anneal 700 / 1000 it / beta 0.3 / perturb 1.0, accept std < 0.3 and Wilson falls) -> export);
+  unit xt-run-all now WAITS for xt-speedmax, then runs speedmax final, convergence, export (final.pt not committed).
+  Leg motor law: only xterra2026 accepted anywhere (DC / dcbrake / auto refused; DC audit removed). Hub code hash
+  unchanged (search unaffected). xt-speed6-tb viewer slowdown: the MuJoCo viewer on the GPU cut training 4x.
+- 2026-12-03 04:00 speedmax ROUND 1 decided: all 5 vetoed, every member SLOWER than X2 (speed obj 5.21-5.99 vs
+  6.055) and 4/5 over 6/288 falls (m0: 3/288 but slower, torque 27.86, audit -4, ww 17). X2 itself: 5/288 screen,
+  7/288 on fresh seeds 800-895. Round 2 (all 5 restart from X2, nudged scales) training since 04:00; if round 2
+  is all-vetoed too the stop rule ends the search (~07:15) and xt-run-all continues: final check -> std
+  convergence on X2 -> export.
+- 2026-12-03 04:40 speedmax: fresh screen now right after each member's evaluation, REF's at the round start
+  (user; 8471f80; hub code 35a59c9d4047, logged [decision]). Clean stop after r02/m0 (done), restart 04:40, nothing
+  lost; xt-run-all restarted (waits for the search). ~2h25 per round. MuJoCo viewers on the GPU slow training ~4x.
+- 2026-12-03 06:46 PC CRASH (journal ends 06:45:01, no OOM/kernel message; reboot 10:41) during r02/m4's evaluation
+  (m4 trained 06:40). Auto-resume relaunched 10:42, but the crash had left gate.json + slope/audit.json EMPTY ->
+  m4 "evaluation failed twice" -> round 2 decided "all vetoed" -> STOPPED 10:43:50; xt-run-all was stopped before it
+  ran anything. Recovery (logged): tainted decision/STOPPED/empty files archived in rounds/r02/_crash_0646/, m4
+  re-evaluated by hand (10 workers), unit xt-speedmax-relaunch relaunches the search when m4's metrics + fresh exist
+  (re-decides round 2). Round 2 so far: m0-m3 vetoed (m3 faster 6.13 but 20/288 falls).
+- 2026-12-03 11:22 speedmax search ENDED properly: r02/m4 re-evaluated (5.782 m/s, 8/288, torque 27.29, audit error)
+  -> round 2 all vetoed (10/10 over two rounds) -> STOPPED by the rule. (Relaunch watcher had self-matched its pgrep;
+  relaunched by hand.) User 2026-12-03: prepare THREE candidates in separate folders and choose one: x2 (X2 m399),
+  fastest (r02/m3, 6.130, 28/576 falls), stable (r01/m0, 5.595, 6/576). train/run_all.py (034706b) now: speedmax
+  final -> per candidate std convergence v2 -> same evaluation (288 + 864 runs on seeds 600/700/1700) -> export to
+  candidates/<name>/ + MODEL_CARD.md + candidates/README.md; one continuous TB run per candidate
+  (logs/tensorboard/speedmax/cand_<name>). xt-run-all started 11:24 (ETA ~15:45). Ship with
+  `train/run_all.py --choose x2|fastest|stable` (user decides; commit/push on the user's word).
+
