@@ -20,6 +20,18 @@ logs/*
 !logs/run_all.log
 logs/speed6/**/export/
 logs/speed6/**/*.partial.jsonl
+# speedmax search records (every decision recomputable) + the candidates' segments; checkpoints only where used
+!logs/speedmax/
+logs/speedmax/tb_pipe*/
+logs/speedmax/_superseded/
+logs/speedmax/HOLD_RUN_ALL
+logs/speedmax/hub/locks/
+logs/speedmax/hub/**/*.pt
+logs/speedmax/hub/**/export/
+logs/speedmax/hub/**/out/
+logs/speedmax/hub/**/*.partial.jsonl
+logs/convergence/**/export/
+logs/convergence/**/*.partial.jsonl
 # bulky duplicates inside the tracked logs/pipeline (kept on disk, not in git): raw console logs (each stage keeps a
 # gzipped copy in runs/<run>/console.log.gz), per-gate / per-selection exports (re-creatable from the checkpoint),
 # the orchestrator's state backups and per-stage training-run copies of checkpoints other than the selected one.

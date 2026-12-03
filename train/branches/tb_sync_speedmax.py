@@ -43,7 +43,7 @@ CHAIN = (("V6A2", "branch_speed6_A2", 399, "A2"), ("V6P", "branch_speed6_P", 399
 ROUNDS = tuple(f"SM{r:02d}" for r in range(1, 21))
 CUT_S4V = int(next((PIPE_SRC / "S4V" / "selected").glob("model_*.pt")).stem.split("_")[1])
 
-T.STAGES = BASE + tuple(c[0] for c in CHAIN) + ROUNDS
+T.STAGES = BASE + tuple(c[0] for c in CHAIN) + ROUNDS + ("CONV",)
 T.PIPE = VPIPE
 T.OUT = ROOT / "line"
 T.CURSOR = T.OUT / "_cursor.json"
@@ -95,8 +95,9 @@ def _virtual_pipe(lin: list[dict]) -> None:
             if n.isdigit() and int(n) <= cut and (e / "S4V" / "gates" / n / "gate.json").exists():
                 _link(e / "S4V" / "gates" / n, VPIPE / tag / "gates" / n)
     for k, seg in enumerate(lin):
-        if (seg["gate"] / "gate.json").exists():
-            _link(seg["gate"], VPIPE / f"SM{k + 1:02d}" / "gates" / "500")
+        tag = seg.get("tag", f"SM{k + 1:02d}")
+        if seg.get("gate") is not None and (seg["gate"] / "gate.json").exists():
+            _link(seg["gate"], VPIPE / tag / "gates" / seg["gate"].name)
 
 
 def _stage_runs_for(lin: list[dict]):
@@ -112,7 +113,7 @@ def _stage_runs_for(lin: list[dict]):
             out.append((tag, dirs[-1:], cut))
     for k, seg in enumerate(lin):
         if seg["run_dir"] and Path(seg["run_dir"]).exists():
-            out.append((f"SM{k + 1:02d}", [Path(seg["run_dir"])], 500))
+            out.append((seg.get("tag", f"SM{k + 1:02d}"), [Path(seg["run_dir"])], seg.get("cut", 500)))
     return out
 
 
@@ -141,21 +142,63 @@ def gate_scalars(gdir: Path) -> dict[str, float]:
 
 T._gate_scalars = gate_scalars
 _sync = T.sync
+CONV = REPO / "logs" / "convergence"
+SEGS = REPO / "logs" / "speedmax" / "segments"
+
+
+def candidate_lines() -> dict:
+    """One continuous line per candidate (user 2026-12-03: "prepare for all 3 ... logs continuous"): S0 -> X2 ->
+    the candidate's speedmax segments (logs/speedmax/segments/<rRR_mM>) -> its std convergence (logs/convergence/
+    <name>, tag CONV, Pipeline/stage 34). Output logs/tensorboard/speedmax/cand_<name>/."""
+    cf = CONV / "candidates.json"
+    if not cf.exists():
+        return {}
+    out = {}
+    for name, c in json.load(open(cf)).items():
+        if name == "rules":
+            continue
+        lin = []
+        for sid in c["segments"]:
+            runs = sorted((SEGS / sid.replace("/", "_") / "runs").glob("*"))
+            lin.append({"id": sid, "run_dir": runs[-1] if runs else None,
+                        "gate": HUB / "rounds" / sid / "eval" / "S4V" / "gates" / "500"})
+        runs = sorted((CONV / name / "runs").glob("*"))
+        if runs:
+            g = sorted((CONV / name / "eval" / "S4V" / "gates").glob("*"))
+            lin.append({"id": f"conv:{name}", "tag": "CONV", "run_dir": runs[-1], "cut": 999,
+                        "gate": g[-1] if g else None})
+        out[f"cand_{name}"] = lin
+    return out
+
+
+def _sync_line(name: str, lin: list[dict]) -> int:
+    global VPIPE
+    out_dir = ROOT / name
+    sig = [s["id"] + ("" if s.get("run_dir") else ":missing") for s in lin]
+    sf = out_dir / "_lineage.json"
+    old = json.load(open(sf)) if sf.exists() else None
+    vp = VPIPE.parent / f"tb_pipe_{name}" if name != "line" else VPIPE
+    if old is not None and old != sig:   # lineage changed: rebuild that line (points cannot be replaced)
+        shutil.rmtree(out_dir, ignore_errors=True)
+        shutil.rmtree(vp, ignore_errors=True)
+    out_dir.mkdir(parents=True, exist_ok=True)
+    json.dump(sig, open(sf, "w"))
+    keep = VPIPE
+    VPIPE = vp
+    try:
+        _virtual_pipe(lin)
+        T.PIPE, T.OUT, T.CURSOR = vp, out_dir, out_dir / "_cursor.json"
+        T._stage_runs = lambda: _stage_runs_for(lin)
+        return _sync()
+    finally:
+        VPIPE = keep
 
 
 def sync() -> int:
-    lin = lineage()
-    sig = [s["id"] for s in lin]
-    sf = ROOT / "_lineage.json"
-    old = json.load(open(sf)) if sf.exists() else None
-    if old is not None and old != sig:   # the best changed: rebuild the whole line (points cannot be replaced)
-        shutil.rmtree(T.OUT, ignore_errors=True)
-        shutil.rmtree(VPIPE, ignore_errors=True)
-    ROOT.mkdir(parents=True, exist_ok=True)
-    json.dump(sig, open(sf, "w"))
-    _virtual_pipe(lin)
-    T._stage_runs = lambda: _stage_runs_for(lin)
-    return _sync()
+    n = _sync_line("line", lineage())          # the search's current best (live view)
+    for name, lin in candidate_lines().items():
+        n += _sync_line(name, lin)
+    return n
 
 
 T.sync = sync
