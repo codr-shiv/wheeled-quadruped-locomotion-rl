@@ -31,6 +31,11 @@ def _load(*a, **k):
 
 TR.pdr.load_policy_bundle = _load
 
+# wheel top-speed hardware change (XT_WHEEL_W; scripts/_wheel_limit.py), drawn from --seed (Terrain.py default 42)
+_s_wl = importlib.util.spec_from_file_location("_xt_wheel_limit", str(REPO / "scripts" / "_wheel_limit.py"))
+_wl = importlib.util.module_from_spec(_s_wl); _s_wl.loader.exec_module(_wl)
+_wl.patch_terrain(TR, int(sys.argv[sys.argv.index("--seed") + 1]) if "--seed" in sys.argv else 42)
+
 sys.argv = ["Terrain.py", *sys.argv[1:]]
 os.chdir(UT)
 TR.main()

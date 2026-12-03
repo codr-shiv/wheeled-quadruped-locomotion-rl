@@ -327,3 +327,76 @@ class sustained_torque_rms:
         self._ema = torch.where(fresh, tau.square(), ema)
         env._xt_torque_rms = torch.sqrt(self._ema)
         return ema_rms_penalty(self._ema, float(frac), _C.XT_PLATEAU)
+
+
+# --------------------------------------------------------------------------- #
+# Wheel top-speed hardware change (organisers 2026-12-03: "vary your max wheel speed (actual, not no load) between
+# 33 rad/s and 35 rad/s ... just decrease the max speed of the wheel per iteration by some amount").
+# The wheel's actual top speed is where the wheel motor's available torque (stall 14 N*m, no-load 45 rad/s, linear)
+# equals its passive losses: frictionloss 0.2 N*m + viscous damping b * w (dhav1w_constants.WHEEL_JOINT_DAMPING
+# derives b for 40 rad/s). For a top speed w: b(w) = (14 (1 - w / 45) - 0.2) / w. Same law as the evaluation tools'
+# scripts/_wheel_limit.py (XT_WHEEL_W).
+# --------------------------------------------------------------------------- #
+def wheel_damping_for(w):
+    """Viscous wheel damping [N*m*s/rad] that puts the free-spin balance at top speed w [rad/s]."""
+    return (_C.WHEEL_SATURATION_EFFORT * (1.0 - w / _C.WHEEL_NO_LOAD_SPEED) - _C.WHEEL_JOINT_FRICTIONLOSS) / w
+
+
+def wheel_band(it: float, start: float, lo: float, hi: float, anneal_iters: float) -> tuple[float, float]:
+    """Top-speed band at training iteration `it`: linear from (start, start) to (lo, hi) over anneal_iters, then held."""
+    f = min(max(float(it) / float(anneal_iters), 0.0), 1.0) if anneal_iters > 0 else 1.0
+    return start - (start - lo) * f, start - (start - hi) * f
+
+
+from mjlab.managers.event_manager import requires_model_fields  # noqa: E402
+
+
+@requires_model_fields("dof_damping")
+def wheel_limit_damping(env, env_ids, start: float = 40.0, lo: float = 32.0, hi: float = 36.0,
+                        anneal_iters: float = 400.0, steps_per_iter: int = 24):
+    """Reset event (after xt_adr_sample): every resetting robot draws one top speed PER WHEEL from the current band
+    and gets the wheel damping for it, times the ADR joint-damping scale the robot just drew (ADR wrote
+    default x scale into every dof at this reset)."""
+    if env_ids is None:
+        env_ids = torch.arange(env.num_envs, device=env.device)
+    if len(env_ids) == 0:
+        return
+    robot = env.scene["robot"]
+    widx = [i for i, n in enumerate(robot.joint_names) if n.endswith("wheel_joint")]
+    dofs = robot.indexing.joint_v_adr.to(env.device)[widx]
+    a, b = wheel_band(int(env.common_step_counter) / steps_per_iter, start, lo, hi, anneal_iters)
+    w = a + (b - a) * torch.rand(len(env_ids), len(widx), device=env.device)
+    m = env.sim.model
+    rows = env_ids.reshape(-1, 1)
+    default = env.sim.get_default_field("dof_damping")[dofs].unsqueeze(0)
+    scale = m.dof_damping[rows, dofs] / default
+    m.dof_damping[rows, dofs] = wheel_damping_for(w) * scale
+    env._xt_wheel_band = (a, b)
+
+
+# reward / curriculum / command parameters gated at the pure-rolling limit (wheel top speed x wheel radius)
+ROLL_KEYS = ("v0", "gate_v", "relax_v_gate", "v_hi")
+
+
+def retarget_roll_limit(cfg, roll: float) -> list[str]:
+    """Move every rolling-limit gate of the built env from WHEEL_ROLL_LIMIT (40 rad/s x 0.086 = 3.44 m/s) to `roll`,
+    and scale the two gates set just below it (joint_pos_penalty v_lo 3.0, stroke_headroom v_wheel_target 3.0) by
+    the same ratio. Returns what changed (for the log / tests)."""
+    old = float(_C.WHEEL_ROLL_LIMIT)
+    r = roll / old
+    done = []
+    for kind, terms in (("rewards", cfg.rewards), ("curriculum", cfg.curriculum)):
+        for name, t in terms.items():
+            for k, v in list((t.params or {}).items()):
+                if isinstance(v, (int, float)) and not isinstance(v, bool) and abs(v - old) < 1e-6 and (
+                        k in ROLL_KEYS or k == "x_band_from"):
+                    t.params[k] = roll
+                    done.append(f"{kind}.{name}.{k}")
+                elif (name, k) in (("joint_pos_penalty", "v_lo"), ("stroke_headroom", "v_wheel_target")):
+                    t.params[k] = float(v) * r
+                    done.append(f"{kind}.{name}.{k}")
+    tw = cfg.commands["twist"]
+    if abs(float(getattr(tw, "acs_floor", 0.0)) - old) < 1e-6:
+        tw.acs_floor = roll
+        done.append("commands.twist.acs_floor")
+    return done

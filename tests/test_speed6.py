@@ -163,3 +163,47 @@ class TestHelpers(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TestWheelLimit(unittest.TestCase):
+    """Wheel top-speed hardware change (organisers 2026-12-03: actual max wheel speed 33-35 rad/s)."""
+
+    def test_damping_law(self):
+        from xterra_loco.mjlab.assets.dhav1w import dhav1w_constants as C
+        self.assertAlmostEqual(float(s6.wheel_damping_for(torch.tensor(40.0))), C.WHEEL_JOINT_DAMPING, places=6)
+        for w, b in ((33.0, 0.10707), (34.0, 0.09477), (35.0, 0.08317)):
+            self.assertAlmostEqual(float(s6.wheel_damping_for(torch.tensor(w))), b, places=4)
+            # free-spin balance: available torque == friction + damping x w
+            avail = C.WHEEL_SATURATION_EFFORT * (1 - w / C.WHEEL_NO_LOAD_SPEED)
+            self.assertAlmostEqual(avail, C.WHEEL_JOINT_FRICTIONLOSS + float(s6.wheel_damping_for(torch.tensor(w))) * w, 6)
+        sys.path.insert(0, str(REPO / "scripts"))
+        import _wheel_limit as wl
+        self.assertAlmostEqual(float(wl.damping_for(34.0)), float(s6.wheel_damping_for(torch.tensor(34.0))), places=6)
+
+    def test_band(self):
+        self.assertEqual(s6.wheel_band(0, 40, 32, 36, 400), (40.0, 40.0))
+        self.assertEqual(s6.wheel_band(200, 40, 32, 36, 400), (36.0, 38.0))
+        self.assertEqual(s6.wheel_band(400, 40, 32, 36, 400), (32.0, 36.0))
+        self.assertEqual(s6.wheel_band(900, 40, 32, 36, 400), (32.0, 36.0))
+
+    def test_env(self):
+        e5 = build(REPO / "configs/branches/speed6_stage5.yaml")
+        ew = build(REPO / "configs/branches/speed6_wheel34.yaml")
+        self.assertEqual(list(ew.events)[-1], "wheel_limit")
+        self.assertIs(ew.events["wheel_limit"].func, s6.wheel_limit_damping)
+        self.assertEqual((ew.events["wheel_limit"].params["lo"], ew.events["wheel_limit"].params["hi"]), (32.0, 36.0))
+        roll = 34.0 * 0.086
+        self.assertEqual(set(ew.rewards), set(e5.rewards))
+        for k in ew.rewards:
+            self.assertEqual(ew.rewards[k].weight, e5.rewards[k].weight, k)
+        for name, key in (("track_lin_vel_x_wide", "v0"), ("thigh_drive", "gate_v"), ("diagonal_pair_gait", "v0"),
+                          ("stroke_headroom", "v0"), ("joint_pos_penalty", "v_hi"), ("track_lin_vel_x_progress", "relax_v_gate")):
+            self.assertAlmostEqual(ew.rewards[name].params[key], roll, 6, (name, key))
+            self.assertAlmostEqual(e5.rewards[name].params[key], 3.44, 6, (name, key))
+        self.assertAlmostEqual(ew.rewards["joint_pos_penalty"].params["v_lo"], 3.0 * roll / 3.44, 6)
+        self.assertAlmostEqual(ew.rewards["stroke_headroom"].params["v_wheel_target"], 3.0 * roll / 3.44, 6)
+        self.assertAlmostEqual(ew.curriculum["command_levels"].params["x_band_from"], roll, 6)
+        self.assertAlmostEqual(ew.commands["twist"].acs_floor, roll, 6)
+        left = [(n, k) for n, t in ew.rewards.items() for k, v in (t.params or {}).items()
+                if isinstance(v, float) and abs(v - 3.44) < 1e-6]
+        self.assertEqual(left, [])

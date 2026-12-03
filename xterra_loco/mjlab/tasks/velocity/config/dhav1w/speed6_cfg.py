@@ -91,4 +91,12 @@ def apply_speed6(cfg, P: dict, play: bool) -> None:
                 params={**t.params, "inner": t.func, "relax_sensor": "wheels_edge_contact",
                         "relax_hold_s": float(ir["hold_s"]), "relax_scale": float(ir["scale"]),
                         "relax_force_min": 30.0, "relax_tilt_deg": 45.0, "relax_v_gate": float(C.WHEEL_ROLL_LIMIT)})
+    # ---- wheel top-speed hardware change (organisers 2026-12-03; configs/branches/speed6_wheel34.yaml) ----
+    wl = S.get("wheel_limit") or {}
+    if wl.get("enabled"):
+        cfg.events["wheel_limit"] = EventTermCfg(   # appended LAST: after xt_adr_sample's damping draw
+            func=s6.wheel_limit_damping, mode="reset",
+            params={"start": float(wl.get("start", C.WHEEL_MAX_SPEED)), "lo": float(wl["lo"]), "hi": float(wl["hi"]),
+                    "anneal_iters": float(wl["anneal_iters"]), "steps_per_iter": int(wl.get("steps_per_iter", 24))})
+        # the rolling-limit gates move at the END of e2e_env_cfg._add_speed (after the ACS floor is set)
     assert list(R)[0] == "stumble_reflex"

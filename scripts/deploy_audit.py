@@ -40,6 +40,7 @@ import mujoco  # noqa: E402
 import eval_policy_dhav1w as ev  # noqa: E402
 import sim2sim_mujoco_dhav1w as drv  # noqa: E402
 import _scene_builder as scenebuild  # noqa: E402
+import _wheel_limit  # noqa: E402  (XT_WHEEL_W: wheel top-speed hardware change)
 from _actuator import add_actuator_args  # noqa: E402
 from _contacts import ContactProbe  # noqa: E402
 
@@ -269,6 +270,12 @@ def force_battery():
 # Model loading: payload at (x, y, z) in the base frame, wheel friction.
 # --------------------------------------------------------------------------- #
 def load_scene(terrain: str, payload):
+    m = _load_scene(terrain, payload)
+    _wheel_limit.apply(m, seed=0)   # XT_WHEEL_W: wheel top-speed hardware change (no-op when unset)
+    return m
+
+
+def _load_scene(terrain: str, payload):
     path = scenebuild.resolve_scene(terrain)
     kg, px, py, pz = payload
     if not kg:

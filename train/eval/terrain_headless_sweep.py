@@ -230,6 +230,10 @@ def run_one(job):
             holder["bundle"].actuator_args.actuator_model = law
         return holder["bundle"]
     TR.pdr.load_policy_bundle = _load
+    import importlib.util as _ilu_wl   # wheel top-speed hardware change (XT_WHEEL_W; scripts/_wheel_limit.py)
+    _s_wl = _ilu_wl.spec_from_file_location("_xt_wheel_limit", str(Path(__file__).resolve().parents[2] / "scripts" / "_wheel_limit.py"))
+    _wl = _ilu_wl.module_from_spec(_s_wl); _s_wl.loader.exec_module(_wl)
+    _wl.patch_terrain(TR, int(seed))
     _install_sweep_patches(TR)
     TR._TerminalKeyReader = NoKeys
     # parallel workers must not share Terrain's fixed scene file name (XML parse race)
