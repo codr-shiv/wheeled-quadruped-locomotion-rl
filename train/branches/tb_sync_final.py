@@ -1,8 +1,9 @@
 """ONE continuous TensorBoard run from S0 iteration 0 to the last iteration of the action-std reduction
 (logs/tensorboard/curriculum). The pipeline's own train/eval/tb_sync.py does all the work (same curves, same warm-up
 rule, same Gate/... curves, same custom-scalars layout); only its inputs are set here:
-  * S0 .. S4V: the pipeline's runs (logs/pipeline/state.json -> logs/pipeline/<stage>/runs/<run>), S4V cut at its
-    selected checkpoint (model_3000; its later iterations were not used by anything);
+  * S0 .. S4V: the pipeline's runs (logs/pipeline/state.json -> logs/pipeline/<stage>/runs/<run>), each cut at its
+    SELECTED checkpoint (S0 6000, S1 500, S2 1500, S3 1500, S4 1500, S4S 1000, S4T 1500, S4V 3000): the checkpoint
+    the next stage started from; the iterations each stage trained after it are not on the path;
   * the speed-6 chain, each cut at the checkpoint the next stage started from: A2 (m399) -> P (m399) -> stage1 (m200)
     -> stage2 (m399) -> stage4 (m399) -> X2 (m399) -> action-std reduction of X2 (m999)   (logs/speed6/<NN>/runs);
   * Gate/... points: pipeline gates (S0-S4V) and the evaluation gate of each path checkpoint (logs/speed6/eval/...,
@@ -31,7 +32,9 @@ BASE = ("S0", "S1", "S2", "S3", "S4", "S4S", "S4T", "S4V")
 CHAIN = (("V6A2", "08_A2", 399, "A2"), ("V6P", "09_P", 399, "P"), ("V6S1", "10_stage1", 200, "stage1"),
          ("V6S2", "11_stage2", 399, "stage2"), ("V6S4", "12_stage4", 399, "stage4"),
          ("X2", "13_x2_anchor399", 399, "x2"), ("X2STD", "14_x2_std", 999, "x2_std"))
-CUT_S4V = int(next((PIPE_SRC / "S4V" / "selected").glob("model_*.pt")).stem.split("_")[1])
+# every pipeline stage is cut at its SELECTED checkpoint (the one the next stage warm-started from); the stages kept
+# training after it until their exit rule, and those iterations are not on the path
+CUT = {s: int(Path(json.load(open(PIPE_SRC / "state.json"))["stages"][s]["selected"]).stem.split("_")[1]) for s in BASE}
 
 T.STAGES = BASE + tuple(c[0] for c in CHAIN)
 T.PIPE = VPIPE
@@ -50,7 +53,7 @@ def _link(src: Path, dst: Path) -> None:
 def _virtual_pipe() -> None:
     for s in BASE:
         for g in (PIPE_SRC / s / "gates").glob("*"):
-            if g.name.isdigit() and (s != "S4V" or int(g.name) <= CUT_S4V):
+            if g.name.isdigit() and int(g.name) <= CUT[s]:
                 _link(g, VPIPE / s / "gates" / g.name)
     for tag, folder, cut, ev in CHAIN:
         gates = [e / "S4V" / "gates" / e.name.split("_m")[-1] for e in EVAL6.glob(f"{ev}_m*")
@@ -68,7 +71,7 @@ def _stage_runs():
         dirs = [PIPE_SRC / tag / "runs" / Path(d).name for d in st.get(tag, {}).get("run_dirs", [])]
         dirs = [d for d in dirs if d.exists()]
         if dirs:
-            out.append((tag, dirs, CUT_S4V if tag == "S4V" else None))
+            out.append((tag, dirs, CUT[tag]))
     for tag, folder, cut, _ in CHAIN:
         dirs = sorted((SP6 / folder / "runs").glob("*"))
         if dirs:
