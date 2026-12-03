@@ -1,21 +1,23 @@
-# Model card
+# Model card: final.pt (team 8914)
 
-- Policy: speed-6 X2, `model_399` (branch `speed6_rebuild`, run `branch_speed6_x2_anchor399`, `docs/speed6/SPEED6_REBUILD.md`
-  section 11): S4V `model_3000` of the end-to-end pipeline -> A2 -> P -> stage1 (m200) -> stage2 (m399) -> stage4 (m399) ->
-  X2 = 400 iterations of the stage-5 config (`configs/branches/speed6_stage5.yaml`: tall boxes 7-12 cm on all box columns,
-  75 % of box-column resets on rows 7-9, stage-4 speed recipe unchanged), warm-started from stage4 `model_399`, KL anchor
-  beta 0.3 to stage4 `model_399` at every command, cap 7.0, 4096 envs, seed 42 (`train/branches/launch_speedlane.sh`).
-- Forward command clamp: -1.5 .. 7.0 m/s (the trained cap); lateral-acceleration envelope 2.943 m/s^2.
-- Architecture: MLP 360 -> 512 -> 256 -> 128 -> 16 (ELU), `runners/policy.py`; 50 Hz; 6 x 60 history, term-major, oldest first.
-  The critic (training only) had 4 extra payload inputs; the deployed actor's inputs and outputs are unchanged.
-- `final.pt`: TorchScript, command clamp + lateral-acceleration envelope + actor + zero-command wheel lock. Stateless, no governor.
-  sha256 a66c80d5d95ad631efb698fccc270f1a4ec9b86d40552c1d4081f8b8aef2474c.
-- Leg motor model: official XTerra curve, braking = the curve flipped; wheels DC law (dhav1w_constants.py).
-- Evaluation (`train/branches/eval_speed6_lite.py` = the pipeline's S4V gate + 288 runs, `logs/speed6/eval/x2_m399/`):
-  - Terrain.py broad, 288 runs (seeds 200-295, 10 kg corner payload): 5 falls (cruise 3, steer 2, stop-go 0); previous
-    submission (stage4 m399) 22, S4V m3000 7. Gate 144 runs: 4 falls.
-  - Flat speed 0 / 10 kg: 5.69 / 5.54 at 5.5, 6.11 / 5.79 at 6.0, 6.42 / 5.82 at 6.5, 6.66 / 5.34 at 7.0 m/s.
-  - Deployability audit 276/307, 0 self-contacts, 0 falls; slopes 0/72 falls, 0 self-contacts.
-  - Not yet run on this checkpoint: fresh seeds, the 702-run o40 evaluation, wheel-wheel and torque probes.
-- Mean action std about 1.7: the organisers' std < 0.3 convergence step has not been run yet.
-- Not hardware-validated (simulation only).
+**What it is:** one blind PPO policy (MLP 360-512-256-128-16, ELU), 50 Hz, 6 x 60 proprioceptive history -> 12 leg
+position targets + 4 wheel velocity targets. `final.pt` = TorchScript of the command clamp (forward <= 7.0 m/s), the
+lateral-acceleration envelope (2.943 m/s^2), the zero-command wheel lock and the actor.
+
+**Lineage:** S0 -> S1 -> S2 -> S3 -> S4 -> S4S -> S4T -> S4V (model_3000) -> A2 -> P -> stage1 (m200) -> stage2 -> stage4
+-> X2 (m399) -> action-std reduction (m999 = `logs/speed6/14_x2_std/selected/model_999.pt`). One command:
+`python train/run_all.py`. Leg motor model: the posted o40 curve (`xterra2026`, flipped braking); wheels 14 N*m / 45 rad/s.
+
+| measure (simulation) | value |
+|---|---|
+| mean action std at the end of training | 0.250 (< 0.3) |
+| flat speed cmd 5.5 / 6.0 / 6.5 / 7.0, 0 kg | 5.68 / 6.06 / 6.37 / 6.62 m/s |
+| flat speed cmd 5.5 / 6.0 / 6.5 / 7.0, 10 kg | 5.55 / 5.80 / 5.79 / 5.29 m/s |
+| Terrain.py broad screen (seeds 200-295, 10 kg corner payload, random wheel friction) | 6/288 falls |
+| 864 fresh runs (seeds 600 / 700 / 1700) | 22/864 falls, 1.61 trips/min |
+| worst 5 s motor-side torque RMS | 27.44 N*m (thigh, 6.5 m/s, 10 kg) |
+| deploy audit | 279/307, min self-clearance gap 18.5 mm |
+| slope battery (15-25 deg) | 0/72 falls, 6/7 targets |
+
+**Known limits:** the std reduction raised the fresh-seed fall rate from 0.9 % (X2, 8/864) to 2.5 %; most falls
+come with the 10 kg payload at a front corner after a trip above 4 m/s. Evaluation details: `logs/eval/EVALUATION.md`.
