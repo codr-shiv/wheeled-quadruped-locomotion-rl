@@ -163,13 +163,17 @@ class Speed6VelocityCommand(DeployRampVelocityCommand):
             self.vel_command_w[ids] = self.vel_command_b[ids]
             self.is_lane_env[ids] = True
 
-    def _acs_clip(self, env_ids: torch.Tensor) -> None:
+    def _acs_clip(self, env_ids: torch.Tensor, skip: torch.Tensor | None = None) -> None:
         if env_ids.numel() == 0:
             return
-        self._speed_lanes(env_ids)
+        self._speed_lanes(env_ids)   # lanes for every env; ``skip`` (acs_free_envs) only leaves the clip out
         d = float(getattr(self.cfg, "acs_delta", 0.0))
         if d <= 0.0:
             return
+        if skip is not None:
+            env_ids = env_ids[~skip]
+            if env_ids.numel() == 0:
+                return
         floor = torch.full((env_ids.numel(),), float(self.cfg.acs_floor), device=self.device)
         floor = torch.where(self.is_lane_env[env_ids], torch.full_like(floor, float(self.cfg.lane_lo)), floor)
         floor = torch.where(self.is_dash_env[env_ids], torch.full_like(floor, float(self.cfg.dash_lo)), floor)
@@ -378,7 +382,7 @@ def wheel_limit_damping(env, env_ids, start: float = 40.0, lo: float = 32.0, hi:
 ROLL_KEYS = ("v0", "gate_v", "relax_v_gate", "v_hi")
 
 
-def retarget_roll_limit(cfg, roll: float) -> list[str]:
+def retarget_roll_limit(cfg, roll: float, keep_acs_floor: bool = False) -> list[str]:
     """Move every rolling-limit gate of the built env from WHEEL_ROLL_LIMIT (40 rad/s x 0.086 = 3.44 m/s) to `roll`,
     and scale the two gates set just below it (joint_pos_penalty v_lo 3.0, stroke_headroom v_wheel_target 3.0) by
     the same ratio. Returns what changed (for the log / tests)."""
@@ -396,7 +400,7 @@ def retarget_roll_limit(cfg, roll: float) -> list[str]:
                     t.params[k] = float(v) * r
                     done.append(f"{kind}.{name}.{k}")
     tw = cfg.commands["twist"]
-    if abs(float(getattr(tw, "acs_floor", 0.0)) - old) < 1e-6:
+    if not keep_acs_floor and abs(float(getattr(tw, "acs_floor", 0.0)) - old) < 1e-6:   # keep: steps from rest to 4.44
         tw.acs_floor = roll
         done.append("commands.twist.acs_floor")
     return done

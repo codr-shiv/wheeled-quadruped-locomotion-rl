@@ -136,7 +136,8 @@ class TestStage(unittest.TestCase):
         self.assertEqual(rp.gate_score({"falls": 3, "slope_falls": 5, "cruise_v": 4.0}), (8, -4.0))
 
 
-ALLOWED = ("resume:", "load_run:", "load_checkpoint:", "acs_delta: 0.0", "acs_floor: 0.0", "slope_standing: 0.0",
+ALLOWED = ("resume:", "load_run:", "load_checkpoint:", "acs_delta: 0.0", "acs_floor: 0.0", "acs_free_envs: 0.0",
+           "slope_standing: 0.0",
            "slope_cols: !!python/tuple []", "slope_cols: []")
 
 
@@ -144,7 +145,7 @@ ALLOWED = ("resume:", "load_run:", "load_checkpoint:", "acs_delta: 0.0", "acs_fl
 class TestS0S4Unchanged(unittest.TestCase):
     """Reproducibility (SLOPE_PLAN.md 11.3): the current code rebuilds S0-S4's env.yaml / agent.yaml exactly as their
     frozen runs recorded them. Allowed: run-specific resume fields, and the ACS fields added on 2026-11-30 at their
-    inert default 0 (ACS off)."""
+    inert default 0 (ACS off), and acs_free_envs (2026-12-03) at its inert default 0."""
 
     def test_identical(self):
         P = rp.load_cfg()

@@ -496,10 +496,12 @@ class DeployRampVelocityCommand(XTerraVelocityCommand):
         super()._resample_command(env_ids)
         self._slope_standing(env_ids)
         self._turn_lane(env_ids)
-        self._acs_clip(env_ids)
+        free = torch.rand(env_ids.numel(), device=self.device) < float(getattr(self.cfg, "acs_free_envs", 0.0))
+        free &= ~self.is_world_env[env_ids] & ~self.is_standing_env[env_ids]
+        self._acs_clip(env_ids, skip=free)
         target = self.vel_command_b[env_ids, :2].clone()
         on = torch.rand(env_ids.numel(), device=self.device) >= float(self.cfg.rel_step_envs)
-        on &= ~self.is_world_env[env_ids] & ~self.is_standing_env[env_ids]
+        on &= ~self.is_world_env[env_ids] & ~self.is_standing_env[env_ids] & ~free   # ACS-free envs: instant steps
         self._ramp_target[env_ids] = target
         self._ramp_rate[env_ids] = (target - prev).abs() / max(float(self.cfg.ramp_time_s), 1e-6)
         self._ramp_on[env_ids] = on
@@ -507,15 +509,21 @@ class DeployRampVelocityCommand(XTerraVelocityCommand):
         self.vel_command_b[env_ids, :2] = start
         self._apply_lat_acc(env_ids)
 
-    def _acs_clip(self, env_ids: torch.Tensor) -> None:
+    def _acs_clip(self, env_ids: torch.Tensor, skip: torch.Tensor | None = None) -> None:
         """Adaptive command scheduling (speed-push branch G; Tao et al. 2026, arXiv 2609.13289): a newly sampled
         forward command may exceed the robot's current forward speed by at most ``acs_delta`` m/s, with the ceiling
         never below ``acs_floor + acs_delta`` (so everything up to the floor stays reachable from rest). Reaching a
         fast command then requires actually being fast, instead of sampling infeasible caps. Off when acs_delta <= 0;
-        applies to every lane (the at-cap lane included); reverse and lateral commands are unchanged."""
+        applies to every lane (the at-cap lane included); reverse and lateral commands are unchanged. ``skip``: envs
+        left unclipped (``acs_free_envs``: instant command steps far above the current speed, as a keyboard or RC
+        gives them; wheel-limit fine-tune 2026-12-03)."""
         d = float(getattr(self.cfg, "acs_delta", 0.0))
         if d <= 0.0 or env_ids.numel() == 0:
             return
+        if skip is not None:
+            env_ids = env_ids[~skip]
+            if env_ids.numel() == 0:
+                return
         vx = self.robot.data.root_link_lin_vel_b[env_ids, 0]
         ceil = torch.clamp(vx, min=float(getattr(self.cfg, "acs_floor", 0.0))) + d
         self.vel_command_b[env_ids, 0] = torch.minimum(self.vel_command_b[env_ids, 0], ceil)
@@ -588,6 +596,8 @@ class DeployRampVelocityCommandCfg(XTerraVelocityCommandCfg):
     """Adaptive command scheduling: max forward command above the current forward speed (m/s; 0 = off)."""
     acs_floor: float = 0.0
     """ACS ceiling never below acs_floor + acs_delta (m/s; e.g. the wheel limit)."""
+    acs_free_envs: float = 0.0
+    """Fraction of free envs per resample exempt from ACS, given an instant (unramped) step to the sampled command."""
     slope_standing: float = 0.0
     """F3 (SLOPE_ROOT_CAUSE.md): extra standing (zero-command) probability per resample for robots on the terrain
     columns in ``slope_cols`` (0 = off). Holding on a slope is data-starved (0.19 % of steps at 25-30 deg)."""

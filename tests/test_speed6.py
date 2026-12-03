@@ -207,3 +207,24 @@ class TestWheelLimit(unittest.TestCase):
         left = [(n, k) for n, t in ew.rewards.items() for k, v in (t.params or {}).items()
                 if isinstance(v, float) and abs(v - 3.44) < 1e-6]
         self.assertEqual(left, [])
+        self.assertEqual(ew.commands["twist"].acs_free_envs, 0.0)
+        eb = build(REPO / "configs/branches/speed6_wheel34b.yaml")   # option A: 20 % ACS-free steps, gates as wheel34
+        self.assertAlmostEqual(eb.commands["twist"].acs_floor, roll, 6)
+        self.assertEqual(eb.commands["twist"].acs_free_envs, 0.2)
+        self.assertEqual(e5.commands["twist"].acs_free_envs, 0.0)
+        for name in eb.rewards:
+            self.assertEqual(eb.rewards[name].params, ew.rewards[name].params, name)
+            self.assertEqual(eb.rewards[name].weight, ew.rewards[name].weight, name)
+        self.assertEqual(eb.events["wheel_limit"].params, ew.events["wheel_limit"].params)
+
+    def test_acs_skip(self):
+        import types
+        import torch
+        from xterra_loco.mjlab.tasks.velocity.mdp.commands import DeployRampVelocityCommand as D
+        o = types.SimpleNamespace(cfg=types.SimpleNamespace(acs_delta=1.0, acs_floor=3.44),
+                                  robot=types.SimpleNamespace(data=types.SimpleNamespace(
+                                      root_link_lin_vel_b=torch.zeros(4, 3))),
+                                  vel_command_b=torch.full((4, 3), 7.0), vel_command_w=torch.full((4, 3), 7.0))
+        D._acs_clip(o, torch.arange(4), skip=torch.tensor([False, True, False, True]))
+        for a, b in zip(o.vel_command_b[:, 0].tolist(), [4.44, 7.0, 4.44, 7.0]):
+            self.assertAlmostEqual(a, b, 5)

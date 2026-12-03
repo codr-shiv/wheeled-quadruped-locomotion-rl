@@ -344,7 +344,9 @@ def _add_speed(cfg: ManagerBasedRlEnvCfg, P: dict, play: bool) -> None:
     wl = ((P.get("speed6") or {}).get("wheel_limit") or {})
     if (P.get("speed6") or {}).get("enabled") and wl.get("enabled"):   # wheel top-speed change: LAST, after ACS floor
         from xterra_loco.mjlab.tasks.velocity.mdp import speed6_terms as s6
-        s6.retarget_roll_limit(cfg, float(wl["roll_w"]) * float(C.DHAV1W_WHEEL_RADIUS))
+        s6.retarget_roll_limit(cfg, float(wl["roll_w"]) * float(C.DHAV1W_WHEEL_RADIUS),
+                               keep_acs_floor=bool(wl.get("keep_acs_floor", False)))
+        cfg.commands["twist"].acs_free_envs = float(wl.get("acs_free_envs", 0.0))
 
 
 def e2e_env_cfg(stage: str, play: bool = False) -> ManagerBasedRlEnvCfg:

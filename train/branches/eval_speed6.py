@@ -9,7 +9,8 @@ of logs/pipeline/ (XT_PIPE_DIR). Then, with the same tools:
   * speed probe at 5.5 / 6.0 / 6.5 / 7.0 m/s, 0 and 10 kg, on the unclamped export;
   * ww_probe (same-side wheel contacts) in S4V's training env at cap 6.5 (configs/pipeline.yaml, the same env for
     every candidate);
-  * torque_rms_probe (5 s motor-side RMS) at 5.5 / 6.5 / 7.0 m/s.
+  * torque_rms_probe (5 s motor-side RMS) at 5.5 / 6.5 / 7.0 m/s;
+  * step_probe: instant command steps from rest in Terrain.py (stalls; added 2026-12-03).
 usage: eval_speed6.py <ckpt.pt> <tag>
 """
 from __future__ import annotations
@@ -60,6 +61,8 @@ def main() -> int:
          "XT_E2E_CARRIED": str(REPO / "logs/pipeline/S4V/carried_ranges.json")})
     run([PY, "train/eval/torque_rms_probe.py", f"{TAG}={pol_unc}", "--cmds", "5.5", "6.5", "7.0", "--payloads", "0",
          "10", "--workers", "4", "--out", str(OUT / "torque_rms.json")], OUT / "torque_rms.log", env1)
+    run([PY, "train/eval/step_probe.py", str(pol), "--out", str(OUT / "step_probe.json"), "--workers", "6"],
+        OUT / "step_probe.log", env1)   # instant command steps (Terrain.py keys); added 2026-12-03 after wheel34
     summary = {"tag": TAG, "ckpt": str(ck), "gate144": g, "screen288": s288, "screen72_first24": s72}
     json.dump(summary, open(OUT / "summary.json", "w"), indent=1, default=str)
     print(json.dumps({k: summary[k] for k in ("tag", "screen288", "screen72_first24")}, indent=1, default=str))
