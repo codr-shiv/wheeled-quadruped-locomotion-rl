@@ -33,7 +33,7 @@ Evaluation commands (Terrain.py broad screen, deploy audit, MuJoCo viewer) are i
   `train/branches/launch_speedlane.sh` / `launch_conv2.sh` (values in `configs/branches/speed6_*.yaml`). Each stage
   warm-starts from the previous stage's *selected* checkpoint; resume skips finished steps.
 - `scripts/mjlab/train.py` — the PPO launcher everything calls. `scripts/export_final.py` builds the TorchScript
-  `final.pt` (zero-command wheel lock + heading hold (gain 2.0) + command clamp (vx -1.5..7.0, vy ±1.0, wz ±1.5 m/s, rad/s) + lateral-acceleration envelope + actor). `scripts/rewrap_final.py` rewraps an existing final.pt without re-exporting.
+  `final.pt` (zero-command wheel lock + heading hold (gain 2.0) + command clamp (vx -1.5..6.5, vy ±1.0, wz ±1.5 m/s, rad/s) + lateral-acceleration envelope + actor). `scripts/rewrap_final.py` rewraps an existing final.pt without re-exporting.
 - `runners/` — deployment-side loader and 50 Hz inference loop; must load `final.pt` with no repo dependencies.
 - `logs/` — per-stage run artefacts (`pipeline/`, `speed6/`), the continuous TensorBoard run, and `eval/EVALUATION.md`.
 - `submission/` — copies of the shipped policy; must match root `final.pt` / `deploy.yaml`.
