@@ -7,7 +7,8 @@ set -e
 cd "$(dirname "$0")/../.."
 RUN=$1; TAG=$2; CAP=$3; shift 3
 PY=${PY:-/home/team8914/miniconda3/envs/dhav/bin/python}
-while pgrep -f "run_all.py --skip-std" >/dev/null; do sleep 30; done
+while pgrep -f "^[^ ]*python[^ ]* train/run_all.py --skip-std" >/dev/null; do sleep 30; done   # python processes only (a shell quoting the text would match itself)
+until ls -d logs/him_rsl_rl/mjlab/e2e/dhav1w/*_"$RUN" >/dev/null 2>&1; do sleep 60; done   # run may not have started yet
 D=$(ls -d logs/him_rsl_rl/mjlab/e2e/dhav1w/*_"$RUN" | tail -1)
 for N in "$@"; do
   while [ ! -f "$D/model_$N.pt" ]; do sleep 30; done

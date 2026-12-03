@@ -1,0 +1,1410 @@
+%% =====================================================================
+%%  Team 8914 -- xTerra High-Speed Locomotion Challenge
+%%  Inter IIT Tech Meet 15.0 -- End-term technical report
+%%  IEEE conference (double-column) format
+%%  Updated 2026-12-03 (night): final.pt = X2 + action-std reduction + heading hold;
+%%  Phase 7 (33-35 rad/s wheels) as run; timeline from all 422 commits on 79 branches.
+%% =====================================================================
+\documentclass[conference]{IEEEtran}
+
+% ---------- fonts and encoding (one family throughout) ----------------
+\usepackage[T1]{fontenc}
+\usepackage{newtxtext,newtxmath}   % Times text + matching maths
+\usepackage{microtype}
+
+% ---------- content packages -----------------------------------------
+\usepackage{amsmath}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{xcolor}
+\usepackage{float}
+\usepackage{tikz}
+\usepackage{enumitem}
+\setlist{leftmargin=*,itemsep=1pt,topsep=2pt}
+
+% ---------- hyperlinks (load last) -----------------------------------
+\usepackage{cite}
+\usepackage[colorlinks=true,linkcolor=blue!60!black,
+            citecolor=blue!60!black,urlcolor=blue!60!black,
+            pdftitle={XTerra High-Speed Locomotion Challenge},
+            pdfauthor={Team 8914}]{hyperref}
+\usepackage{url}
+
+% ---------- house style ----------------------------------------------
+% Bold section titles (IEEEtran sets them in small caps; keep that, add bold).
+\makeatletter
+\def\section{\@startsection{section}{1}{\z@}{1.5ex plus 1.5ex minus 0.5ex}%
+  {0.7ex plus 1ex minus 0ex}{\normalfont\normalsize\centering\scshape\bfseries}}
+\def\subsection{\@startsection{subsection}{2}{\z@}{1.5ex plus 1.5ex minus 0.5ex}%
+  {0.7ex plus .5ex minus 0ex}{\normalfont\normalsize\itshape\bfseries}}
+\makeatother
+
+\newcommand{\term}[1]{\texttt{\detokenize{#1}}}       % reward / code names
+\newcommand{\ms}{\,m/s}
+\newcommand{\todo}[1]{\textcolor{red}{\textbf{[#1]}}}
+
+% Figure slot: shows the file if it exists, otherwise a labelled red box.
+% Usage: \figslot{figures/name.pdf}{width}{what goes here}
+\newcommand{\figslot}[3]{%
+  \IfFileExists{#1}%
+    {\includegraphics[width=#2]{#1}}%
+    {\fbox{\parbox[c][3.4cm][c]{\dimexpr #2-2\fboxsep-2\fboxrule\relax}{\centering
+      \textcolor{red}{\textbf{[FIGURE PLACEHOLDER]}}\\[2pt]
+      \footnotesize\texttt{\detokenize{#1}}\\[2pt]#3}}}}
+
+\graphicspath{{figures/}}
+
+% Float placement: let tables/figures go to column tops/bottoms instead of
+% forcing them inline ([H]), which stretched the text around them.
+\renewcommand{\topfraction}{0.9}
+\renewcommand{\bottomfraction}{0.8}
+\renewcommand{\textfraction}{0.07}
+\renewcommand{\floatpagefraction}{0.85}
+\renewcommand{\dbltopfraction}{0.9}
+\renewcommand{\dblfloatpagefraction}{0.85}
+\setcounter{topnumber}{3}
+\setcounter{bottomnumber}{2}
+\setcounter{totalnumber}{5}
+\setcounter{dbltopnumber}{2}
+\setlength{\textfloatsep}{8pt plus 2pt minus 2pt}
+\setlength{\floatsep}{6pt plus 2pt minus 2pt}
+\setlength{\intextsep}{6pt plus 2pt minus 2pt}
+\raggedbottom   % no vertical stretching to fill columns
+
+% =====================================================================
+\begin{document}
+
+\title{XTerra High-Speed Locomotion Challenge}
+
+\author{\IEEEauthorblockN{Team 8914}
+\IEEEauthorblockA{Inter IIT Tech Meet 15.0}}
+
+\maketitle
+
+% ---------------------------------------------------------------------
+\begin{abstract}
+\bfseries
+We present a single blind reinforcement-learning policy for DHAV-Hy, xTerra's
+16-actuator wheeled-legged quadruped, trained to run a 100\,m dash as fast as
+possible without falling. The policy sees only proprioception (joint states and
+IMU) at 50\,Hz and outputs 12 leg position targets and 4 wheel velocity
+targets. Because the wheels alone saturate (3.44\,m/s with the original
+40\,rad/s wheels, 2.92\,m/s with the 33--35\,rad/s wheels announced later),
+all speed above that limit must come from learned leg strokes, which makes
+speed and stability compete directly. Over one month we moved from a pure
+rolling policy to stroking and galloping, and then to a deployability-first
+gait that rolls when the wheels suffice and adds diagonal-pair strokes above
+the rolling limit.
+Our main novelty is explicit \emph{centre-of-gravity (CG) awareness}: from the
+first training iteration, the whole-body CG, payload included, is kept inside
+the wheel support polygon; earlier policies also held its height inside a
+measured safe band. The final policy is fine-tuned in speed stages, each
+anchored to a robust predecessor by a KL term, and its action noise is
+reduced to a mean std of 0.25.
+Training uses PPO in GPU-parallel MuJoCo with a staged
+curriculum, domain randomisation, the actual hardware leg-motor curve and
+independent MuJoCo gates on every candidate checkpoint. The shipped policy
+reaches \textbf{6.62\,m/s} on flat ground (5.79\,m/s with a 10\,kg payload)
+with 7 falls in 288 stress-test runs.
+\end{abstract}
+
+\begin{IEEEkeywords}
+wheeled-legged robots, reinforcement learning, high-speed locomotion,
+centre of gravity, curriculum learning, sim-to-real.
+\end{IEEEkeywords}
+
+% =====================================================================
+\section{Executive Summary}
+\label{sec:exec}
+
+\subsection{Findings}
+
+Our leaderboard entries went from the starter checkpoint (0.51\,m/s) to a
+rolling baseline (2.59\,m/s), a stride roll policy (6.01\,m/s, fell on an
+out-of-range command), a CG-aware policy (5.41\,m/s, no fall) and a
+deployability-first policy (5.86\,m/s, no fall, no self-collision).
+Late in the project we reached X2 (6.66\,m/s at a 7.0\,m/s command, 5/288 falls)
+and then the shipped policy: X2 after the action-std reduction (mean std
+0.25, the organisers' guideline is $<0.3$) with the heading hold inside
+\texttt{final.pt}. It reaches \textbf{6.62\,m/s} with diagonal-pair strokes
+and no flight (Table~\ref{tab:final}).
+\todo{leaderboard position at submission}
+
+\begin{table}[!tb]
+\centering
+\caption{Shipped policy (\texttt{final.pt}): key results in MuJoCo, 40\,rad/s wheels}
+\label{tab:final}
+\footnotesize
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{0.46\columnwidth}
+                >{\centering\arraybackslash}p{0.22\columnwidth}
+                >{\centering\arraybackslash}p{0.22\columnwidth}@{}}
+\toprule
+\textbf{Metric} & \textbf{0\,kg} & \textbf{10\,kg} \\
+\midrule
+Flat top speed (m/s)$^{a}$                 & \textbf{6.62} & \textbf{5.79} \\
+Cost of transport at top speed             & 0.50 & 0.40 \\
+Falls, stress test (288 runs)$^{b}$        & --   & \textbf{7/288} \\
+Falls, fresh seeds (864 runs)$^{c}$        & --   & 22/864 \\
+Deploy audit (22 scenarios)                & \multicolumn{2}{c}{279/307 checks} \\
+Self-collisions, audit                     & 0    & 0 \\
+Recovery after 250\,N push                 & no fall (1--5\,m/s) & no fall (standing) \\
+Mean action std                            & \multicolumn{2}{c}{\textbf{0.25}} \\
+\bottomrule
+\multicolumn{3}{@{}p{0.97\columnwidth}@{}}{\scriptsize $^{a}$Best of commands 5.5--7.0\,m/s (0\,kg at 7.0, 10\,kg at 6.5).
+$^{b}$The stress test always carries the 10\,kg payload at a corner; seeds 200--295 (X2 before the std reduction: 5/288).
+$^{c}$Never-used seeds, measured before the heading hold was added (X2: 8/864).}
+\end{tabular}
+\end{table}
+
+\subsection{Problem}
+
+DHAV-Hy has four legs (hip, thigh, calf), each ending in a driven wheel
+(Fig.~\ref{fig:robot}). The policy is \textbf{blind}: it sees the command,
+gyro, gravity direction, joint states and its previous action, but no
+velocity, force, height or payload. It must carry a \textbf{10\,kg payload}
+offset by $\pm7$\,cm in $x,y$ and $+14$\,cm in $z$, survive a \textbf{250\,N
+push}, handle unknown friction and never fall or self-collide. With wheel
+radius $r_w=0.086$\,m and wheel speed limit $\omega_{w,\max}$, pure rolling
+stops at
+\begin{equation}
+v_{\text{roll}} = \omega_{w,\max}\, r_w ,
+\label{eq:vroll}
+\end{equation}
+3.44\,m/s for the original 40\,rad/s wheels and about 2.92\,m/s for the
+hardware's actual 33--35\,rad/s (Phase~7).
+Faster motion needs the legs to sweep the wheel hubs backward. Efficiency is
+judged by the cost of transport $\mathrm{CoT} = P/(m g v) = E/(m g d)$.
+
+\begin{figure}[!tb]
+\centering
+\includegraphics[width=\linewidth]{fig1_dhav.pdf}
+\caption{DHAV-Hy: four legs (hip, thigh, calf) with a driven wheel each, 16 actuators.}
+\label{fig:robot}
+\end{figure}
+
+\subsection{Implementation}
+
+\begin{enumerate}
+\item \textbf{Gait.} The robot rolls below $v_{\text{roll}}$ and adds
+  thigh-led diagonal-pair strokes above it. It steps only to turn, sidestep
+  or clear an obstacle.
+\item \textbf{CG awareness (novelty).} From iteration~0 the whole-body CG is
+  kept within 7\,cm of the centre and inside the wheel contact polygon
+  (Section~\ref{sec:cg}).
+\item \textbf{Staged curriculum.} A robust base (payload, motor and sensor
+  uncertainty, pushes, slopes) comes first; speed stages up to 7\,m/s follow,
+  each anchored to the stage before (Section~\ref{sec:setup}).
+\item \textbf{Deployability.} Training uses the measured leg-motor curve,
+  peak and sustained torque limits, the evaluator's contact settings and
+  domain randomisation.
+\item \textbf{Obstacles at speed.} The policy trains on tall boxes, has a
+  one-step stumble reflex, and gets no sprint reward right after hitting an
+  edge.
+\item \textbf{Independent evaluation.} Checkpoints are chosen by an audit and
+  a stress test with confidence intervals, never by training reward.
+\item \textbf{Fine-tuning.} We searched reward weights, tried speed-first
+  fine-tuning, reduced the action std to 0.25 and are adapting to the slower
+  real wheels (Section~\ref{sec:finetuning}).
+\end{enumerate}
+
+% =====================================================================
+\section{Timeline}
+\label{sec:timeline}
+
+The work ran in eight phases over one month (422 commits on 79 branches).
+Details and verdicts are in Section~\ref{sec:exp}.
+
+\subsection{Phase 0: Set-up}
+\begin{itemize}
+\item We set up the starter code (mjlab with rsl\_rl PPO), the updated robot
+  model, a TorchScript exporter and a leaderboard. The starter policy ran at
+  0.51\,m/s.
+\end{itemize}
+
+\subsection{Phase 1: Curricula, rolling and stride roll}
+\begin{itemize}
+\item A grid curriculum~\cite{hacl} was replaced within a day by our
+  two-fold curriculum.
+\item A pure rolling policy reached 3.25\,m/s, just below the 3.44\,m/s
+  rolling limit of the original 40\,rad/s wheels.
+\item In \textbf{stride roll} the legs sweep the wheel hubs backward while
+  rolling, which gave 5.78\,m/s. It fell on a 10\,m/s command, so we added
+  a command clamp to \texttt{final.pt}.
+\item Variants with stairs, mirror loss, payload mixes, grass and
+  radio-style commands did not beat stride roll; grass alone cost speed.
+\item A \textbf{heading hold} around the actor cut straight-run drift from
+  1.69 to 0.15\,m (Fig.~\ref{fig:heading}).
+\item We built our own MuJoCo stress test (Terrain.py) with obstacles up to
+  10\,cm and noise matched to training.
+\end{itemize}
+
+\begin{figure}[!tb]
+\centering
+\figslot{figures/headinghold.pdf}{\columnwidth}{Heading error from integrated gyro and command yaw rates, written into the unused wheel-angle input slots.}
+\caption{Heading hold (Phase 1).}
+\label{fig:heading}
+\end{figure}
+
+\subsection{Phase 2: CG-aware line}
+\begin{itemize}
+\item CG awareness became our core idea: CG zones, a CG height band and a
+  CG curriculum, trained with 10\,cm obstacles and per-wheel friction. The
+  best policy reached 6.20\,m/s (5.06\,m/s with 10\,kg).
+\item We found and fixed a tester bug that applied 4--20$\times$ the
+  training noise.
+\item A gallop fine-tune reached 6.12--6.22\,m/s but had flight phases, so
+  we dropped it.
+\end{itemize}
+
+\subsection{Phase 3: Clean restart and review}
+\begin{itemize}
+\item We rebuilt a clean baseline with one environment and one PPO builder,
+  removing 69 unused reward functions.
+\item xTerra's review set the deployability criteria: a stable stance, legs
+  near default, no flight, honest CoT and measured motor curves.
+\item We added kerb terrain on the faculty advisor's suggestion and tried
+  one gated run that unlocked standing, rolling, diagonal stepping and speed
+  in turn.
+\end{itemize}
+
+\subsection{Phase 4: Deployability first}
+\begin{itemize}
+\item We built a deployability audit (22 scenarios, about 300 checks)
+  before training, and matched contact physics to the evaluator.
+\item A speed stage with an IMU governor fell 18/144 times; Run~B with a
+  ride-quality term cut this to 9/144.
+\item From here on the legs follow xTerra's \textbf{official motor curve},
+  $\tau(\omega)=\min(38.71,\,53.34-0.9759\,\omega-0.04997\,\omega^2)$\,N\,m
+  (knee $2\tau(2\omega)$), and the governor was removed.
+\end{itemize}
+
+\subsection{Phase 5: End-to-end pipeline}
+\begin{itemize}
+\item One script now trains S0--S4 from iteration~0, gates every 500
+  iterations and selects on 288 stress-test runs
+  (Fig.~\ref{fig:pipeline}).
+\item A 25$^\circ$ fall in xTerra's review led to slope training: pyramids
+  (S4S) failed, tilted gravity (S4T) worked. Every export now locks the
+  wheels at a zero command.
+\item S4V added speed: 7/288 falls, but only 5.3\,m/s.
+\end{itemize}
+
+\begin{figure}[!tb]
+\centering
+\figslot{figures/pipeline.pdf}{\columnwidth}{Staged training pipeline: GPU training stages, periodic gates (export, audit, speed/torque probes, stress test) and selection on 288 runs.}
+\caption{Training and evaluation pipeline.}
+\label{fig:pipeline}
+\end{figure}
+
+\subsection{Phase 6: Beyond 6\,m/s}
+\begin{itemize}
+\item Reward-group fine-tuning of S4V gave 5.60\,m/s with 1/144 falls.
+\item Six speed stages added dash episodes, a 7\,m/s cap, tall boxes, a
+  thigh-drive reward and a torque limit. The last, \textbf{X2}, reached
+  6.66\,m/s with 5/288 falls.
+\item A speed-first fine-tune of X2 found no candidate that passed every
+  robustness veto, so X2 was kept.
+\item We reduced X2's action std from 1.71 to 0.25 and moved the heading
+  hold inside \texttt{final.pt}. This is the shipped policy
+  (Table~\ref{tab:final}).
+\item For hardware we prepared a 31-scene test bench, a ramp course and a
+  430-scenario readiness suite.
+\end{itemize}
+
+\subsection{Phase 7: Real wheel speed limit}
+\begin{itemize}
+\item xTerra reported that the wheels actually top out at 33--35\,rad/s,
+  which lowers $v_{\text{roll}}$ from 3.44 to 2.92\,m/s \eqref{eq:vroll}.
+  On these wheels X2 slows to 5.07\,m/s (3.65\,m/s with 10\,kg).
+\item Our first adaptation lowered the wheel speed gradually but anchored
+  the policy to X2 only below 2.8\,m/s. It learned to stroke in place and
+  barely moved.
+\item Anchoring at every command fixed the stalls and kept robustness close
+  to X2 (1--6/144 falls vs 4/144), but brought no clear speed gain.
+\item Switching the wheel speed in one step failed with stalls on rough
+  ground. A full re-run of the speed stages at 34\,rad/s finished training
+  and awaits evaluation.
+\item No wheel-adapted policy has beaten X2 yet.
+  \todo{final wheel-adapted checkpoint and numbers}
+\end{itemize}
+
+% =====================================================================
+\section{Experiments}
+\label{sec:exp}
+
+This section lists what we tried, what it gave, and whether we kept it.
+
+\subsection{Gaits}
+\label{sec:exp-gait}
+\begin{itemize}
+\item \textbf{Rolling only} is safe but stops at 3.25\,m/s. We keep it below
+  $v_{\text{roll}}$.
+\item \textbf{Stride roll} added 1.4\,m/s through a reward for backward hub
+  speed. It plateaued with the calves above their no-load speed, the rear
+  thighs nearly idle and no wheel on the ground 52\,\% of the time at
+  7\,m/s. Diagonal strokes replaced it.
+\item \textbf{Gallop} reached 6.12--6.22\,m/s (5.12--5.16 with 10\,kg) but
+  had flight phases and worse sideways tracking. We dropped it because
+  flight is banned.
+\item \textbf{Diagonal stepping} at first stepped in place to collect
+  reward. Gating the reward on progress fixed this, and we kept it.
+\item \textbf{The knee limits speed}: it reaches zero torque at
+  12.15\,rad/s, the thigh only at 24.3\,rad/s. Penalising knee speed killed
+  thrust (1.34\,m/s). Rewarding thigh speed gave 5.51\,m/s but raised
+  sustained thigh torque from 11.5 to 18.3\,N\,m RMS, so we kept it together
+  with a sustained-torque penalty.
+\end{itemize}
+
+\subsection{Curricula}
+\label{sec:exp-curr}
+\begin{itemize}
+\item The \textbf{grid curriculum}~\cite{hacl} widened all command axes
+  together and was replaced the same day.
+\item The \textbf{two-fold curriculum} widened each axis on good tracking
+  and raised payload, pushes and friction with a robustness level. It suited
+  the robot, but one long run cannot be rolled back, so the staged pipeline
+  replaced it.
+\item Blending onto the motor curve with ADR~\cite{adr} was replaced by
+  using the curve from iteration~0.
+\end{itemize}
+
+\subsection{History, memory and estimation}
+\label{sec:exp-memory}
+\begin{itemize}
+\item A \textbf{50-frame} (1\,s) CNN predictor of velocity, payload, CG,
+  contacts and friction helped: without it the policy fell under a 250\,N
+  push with 10\,kg and was 0.33--0.75\,m/s slower. It needs a second network,
+  so we ship 6 frames and give privileged state to the critic instead.
+\item GRU and LSTM actors gave no gain in short trials; the MLP stayed.
+\item Learned estimators (a physics wrapper, MUJICA~\cite{mujica}) were not
+  shipped. Giving the payload to the critic cut same-side wheel contacts by
+  26\,\% and was kept.
+\item Resuming with a fresh optimiser once dropped the policy from 5.9 to
+  0.7\,m/s in one update, so the optimiser state is now carried over.
+\end{itemize}
+
+\subsection{Drift and heading}
+\label{sec:exp-drift}
+\begin{itemize}
+\item A heading hold removed metres of drift. It now runs inside
+  \texttt{final.pt}, integrating yaw from the gyro while the robot moves
+  with a zero yaw command.
+\item World-frame tracking was not needed: a sharp yaw-rate reward is
+  enough.
+\end{itemize}
+
+\subsection{CG experiments}
+\label{sec:exp-cg}
+\begin{itemize}
+\item \textbf{CG zones with a speed gate.} We rewarded a CG offset below
+  5\,cm and scaled speed rewards down as the offset grew:
+  \begin{equation}
+  g_{\text{cg}}(d)=\mathrm{clip}\!\left(\tfrac{10-d}{10-8},\,0,\,1\right),\quad d\ \text{in cm}.
+  \label{eq:gate}
+  \end{equation}
+  The CG stayed within 8\,cm 99.3\,\% of the time, but flat speed fell from
+  4.73 to 4.38\,m/s, so we simplified this to three terms
+  (Section~\ref{sec:cg}).
+\item A physics wrapper in the actor estimated the CG to 0.5\,cm but was not
+  shipped. Banking into turns was unnecessary at 1.5\,rad/s.
+\item \textbf{CG height band.} From 658k simulations we derived a safe band
+  ($h_{\text{lo}}=0.25$, $h_{\text{hi}}=0.48$, $\delta=0.05$\,m) and
+  penalised leaving it (Fig.~\ref{fig:cgheight}):
+  \begin{equation}
+  b(h)=\begin{cases}
+  0, & h_{\text{lo}}\le h\le h_{\text{hi}},\\
+  (h_{\text{lo}}-h)/\delta, & h_{\text{lo}}-\delta\le h<h_{\text{lo}},\\
+  1+\big((h_{\text{lo}}-\delta-h)/\delta\big)^{2}, & h<h_{\text{lo}}-\delta,
+  \end{cases}
+  \label{eq:vbound}
+  \end{equation}
+  mirrored above $h_{\text{hi}}$, with a penalty on $|\dot h|$. We removed
+  it: keeping the CG over the wheel polygon already kept the height in the
+  band on 99.98\,\% of steps, and the rate term stiffened the body (falls
+  rose from 7/72 to 32/72).
+\end{itemize}
+
+\begin{figure}[!tb]
+\centering
+\figslot{figures/cgheight.pdf}{\columnwidth}{CG graph (to be supplied).}
+\caption{CG height against speed with the safe band (CG-aware line).}
+\label{fig:cgheight}
+\end{figure}
+
+\subsection{Robustness and simulator matching}
+\label{sec:exp-robust}
+\begin{itemize}
+\item None of stairs, mirror loss, payload mixes, grass or radio-style
+  commands beat stride roll; grass alone cost 0.4\,m/s.
+\item The evaluator's rolling friction alone cost 0.7\,m/s and caused kerb
+  falls. We train with the evaluator's contact settings.
+\end{itemize}
+
+\subsection{Obstacles}
+\label{sec:exp-obst}
+\begin{itemize}
+\item Blind policies only learn obstacles they meet
+  often~\cite{lee2020,siekmann,chamorro}, and boxes of 10\,cm or more were
+  rare at speed. Tall boxes plus a 60\,\% corner-payload share cut falls
+  from 17/72 to 1/72. The final stages use them on every box column.
+\item A stumble reflex~\cite{ctbc,chamorro} that needed a 60\,ms hit never
+  fired, because edge hits last 20--40\,ms. A one-step trigger~\cite{focchi}
+  that also lifts the same-side rear leg works and is kept.
+\end{itemize}
+
+\subsection{Slopes}
+\label{sec:exp-slope}
+\begin{itemize}
+\item Pyramid slopes up to 33$^\circ$ (S4S) did not help (27/120 vs 23/120
+  falls): their faces are at most 4\,m long, so robots left them within
+  1--3\,s.
+\item Tilting gravity by up to 25$^\circ$ for 30\,\% of robots (S4T) gives a
+  slope of unlimited length. It gave 0 falls and 0 self-contacts at
+  15--25$^\circ$ and was kept.
+\item At a zero command the robot crept (up to 0.66\,m/s uphill). A
+  standing-hold reward reduced this, and the wheel lock in \texttt{final.pt}
+  removed it.
+\end{itemize}
+
+\subsection{Smoothness and safety terms}
+\label{sec:exp-smooth}
+\begin{itemize}
+\item Strong smoothness penalties raised falls from 2/32 to 15/32.
+\item An IMU governor that slows the robot after hard hits cut obstacle falls
+  from 7/72 to 2/72, but in training the policy forgot speed (5.23
+  $\rightarrow$ 3.34\,m/s).
+\item A Lagrangian fall price~\cite{pidlag} collapsed training, and a large
+  self-contact price made it diverge; a smooth same-side wheel-gap penalty
+  replaced the latter.
+\end{itemize}
+All three were dropped.
+
+\subsection{Sim-to-real tests}
+\label{sec:exp-s2r}
+\begin{itemize}
+\item On the Stage-2 policy, encoder bias, 2.5$\times$ sensor noise, IMU
+  filtering and changes in effort, PD gains or contact stiffness made no
+  significant difference.
+\item Using the flipped motor curve on the braking side raised falls from
+  4/288 to 31/288.
+\item Latency matters most: falls were 2.1, 2.8, 15.3 and 85\,\% at 0, 20,
+  40 and 60\,ms. A latency training stage did not help.
+\end{itemize}
+
+\subsection{Speed curricula}
+\label{sec:exp-speed}
+\begin{itemize}
+\item Raising the speed cap from 5.5 to 7\,m/s overloaded the knees (17/72
+  falls vs 3/72).
+\item A fixed cap with 20\,\% of robots at the cap, plus adaptive command
+  scheduling~\cite{tao}, reached 5.2--5.33\,m/s.
+\item S4V stalled at 5.3\,m/s because commands of 5.75\,m/s or more were
+  only 0.06\,\% of training, and the anchor to slower S4T held at all
+  speeds. Dash episodes, a speed lane and an anchor only below 5.5\,m/s
+  gave the first policy above 6\,m/s, but with 18/72 falls.
+\item A strong torque limit (weight $-10$ above 38\,\%) capped speed at
+  5.75\,m/s; we kept a milder one ($-3$ above 48\,\%).
+\item Tall boxes alone lost robustness over time (22--36/288). Anchoring to
+  the stage-4 winner at all speeds restored it: X2 had 5/288 falls.
+\end{itemize}
+
+\subsection{Reward-group fine-tuning}
+\label{sec:exp-ft}
+A population-based search scaled the reward groups G1--G4
+(Table~\ref{tab:reward}), with vetoes on falls, slopes, wheel contacts and
+the audit. Halving G2 won the first round (1/144 vs 6/144 falls); later
+rounds found nothing better.
+
+\subsection{Action-std reduction}
+\label{sec:exp-std}
+The organisers require a mean action std below 0.3. A first attempt with a
+weak anchor gave 82/288 falls. The working method (Section~\ref{sec:finetuning})
+took X2 from 1.71 to 0.25 with almost no loss of speed.
+
+\subsection{Ideas from research papers}
+\label{sec:exp-papers}
+
+\begin{table}[!tb]
+\centering
+\caption{Ideas from the literature}
+\label{tab:papers}
+\footnotesize
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{0.20\columnwidth}
+                >{\raggedright\arraybackslash}p{0.44\columnwidth}
+                >{\raggedright\arraybackslash}p{0.30\columnwidth}@{}}
+\toprule
+\textbf{Source} & \textbf{Idea} & \textbf{Outcome} \\
+\midrule
+\multicolumn{3}{@{}l}{\textbf{Used in the shipped policy}} \\
+\cite{leggedgym}           & widen command range on good tracking & S0 curriculum \\
+\cite{adr}                 & automatic domain randomisation & S3, S4 \\
+\cite{hound}               & diagonal-pair gait reward & gait term \\
+\cite{parkour}             & capped progress reward & tracking term \\
+\cite{spot}                & speed-scaled tracking weight & tracking term \\
+\cite{leeanymal}           & base-height deadband, nose-down penalty & reward terms \\
+\cite{skatestudy}          & rolling reward for skating & stroke term \\
+\cite{tao}                 & adaptive command scheduling & speed stages \\
+\cite{ctbc,focchi}         & impact-triggered leg lift & stumble reflex \\
+\cite{bjelonicral,leeanymal} & slow and unload before a step & impact relaxation \\
+\cite{lee2020,siekmann,chamorro} & frequent obstacle exposure & tall-box training \\
+\cite{np3o,kimcrl}         & constrained RL & soft torque limit \\
+\midrule
+\multicolumn{3}{@{}l}{\textbf{Tried and dropped}} \\
+\cite{hacl}                & grid curriculum & replaced \\
+\cite{bjelonic,chamorro}   & leg utility, stall penalty & replaced \\
+\cite{cat,mittal}          & knee termination, mirror augmentation & CG-aware line only \\
+\cite{bank}                & lean into turns & not needed \\
+\cite{mujica}              & state estimator & not shipped \\
+\cite{pidlag}              & Lagrangian fall price & collapsed \\
+\midrule
+\multicolumn{3}{@{}l}{\textbf{Reviewed, not adopted}} \\
+\cite{kickstart,apex}      & teacher, action priors & gaits cancel \\
+\cite{lcp}                 & Lipschitz policy & lag on impacts \\
+\cite{cbf}                 & safety filter & raw policy evaluated \\
+\cite{moe,symgait}         & experts, gait switching & single policy required \\
+\cite{nmpc}                & NMPC jumping & model-based \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+% =====================================================================
+\section{CG Implementation}
+\label{sec:cg}
+
+A robot falls when its centre of gravity leaves the region its wheels
+support. We therefore bound the \textbf{whole-body CG, payload included},
+from the first training iteration.
+
+\subsection{What is controlled}
+
+We use MuJoCo's centre of mass of the trunk subtree, which includes the legs
+(14.83\,kg) and the payload as well as the trunk (8.08\,kg). Its stance height
+is 0.354\,m. The controlled quantity is its horizontal offset $d$ from the
+centre of the wheel rectangle. The payload alone shifts $d$ by at most
+5.7\,cm; posture and motion cause the rest.
+
+\subsection{Turning inside the tipping limit}
+
+Lateral acceleration is $a_{\text{lat}}=v\,\omega$. To stay below the loaded
+tipping limit, \texttt{final.pt} limits the yaw command to
+\begin{equation}
+|\omega| \le a_{\text{lat,max}}/|v|, \qquad a_{\text{lat,max}} = 0.3\,g = 2.943\ \text{m/s}^2,
+\label{eq:turn}
+\end{equation}
+and never above 1.5\,rad/s.
+
+\subsection{Horizontal bound: CG zones}
+
+Three reward terms define three zones (Fig.~\ref{fig:zones},
+Table~\ref{tab:reward}). Within 7\,cm of the centre (zone~1) the CG is free.
+Beyond it (zone~2) the penalty grows as $(d-0.07)^2$, and a penalty on
+$|\dot d|$ applies everywhere. Outside the wheel contact polygon (zone~3) a
+heavy penalty applies per 5\,cm. The polygon is built from the wheels'
+actual contact points, and both CG and contacts are projected along gravity,
+so the test also holds on slopes. This bound keeps the CG height safe as
+well, so no separate height bound is needed.
+
+\begin{figure}[!tb]
+\centering
+\begin{tikzpicture}[font=\scriptsize, scale=0.95]
+\fill[red!8] (-3.0,-1.8) rectangle (3.0,1.8);
+\fill[white] (-2.6,-1.5) -- (2.6,-1.5) -- (2.6,1.5) -- (-2.6,1.5) -- cycle;
+\draw[thick, dashed] (-2.6,-1.5) -- (2.6,-1.5) -- (2.6,1.5) -- (-2.6,1.5) -- cycle;
+\foreach \x/\y in {-2.6/-1.5, 2.6/-1.5, 2.6/1.5, -2.6/1.5}{
+  \fill[black!70] (\x,\y) circle (0.12);
+}
+\draw[thick] (-1.9,-0.75) rectangle (1.9,0.75);
+\fill[green!25, opacity=0.8] (0,0) circle (0.7);
+\draw (0,0) circle (0.7);
+\fill (0,0) circle (0.03);
+\node at (0,0.3) {1};
+\node at (1.3,0.4) {2};
+\node at (2.8,0) {3};
+\draw[<->] (0,-0.05) -- (0,-0.7) node[midway, left] {7\,cm};
+\node[align=left, anchor=west] at (-3.0,-2.1) {solid: trunk; dashed: polygon of wheel contact points};
+\end{tikzpicture}
+\caption{CG zones (top view, not to scale). Zone 1 ($d\leq7$\,cm) is free,
+zone 2 is penalised quadratically, and zone 3 (outside the polygon of wheel
+contact points) very heavily.}
+\label{fig:zones}
+\end{figure}
+
+\subsection{Estimating the CG}
+
+The actor has no force sensor; it infers the CG from its 6-frame history.
+The critic (training only) receives the payload mass and CG shift.
+
+\subsection{Results}
+
+At top speed the CG offset reaches \textbf{8.0\,cm} (\textbf{10.3\,cm} with
+10\,kg), so the fast gait uses zone~2, while the CG stays \textbf{at least
+14.7\,cm inside} the support polygon. Under a push with the 10\,kg corner
+payload it peaks at 7.5\,cm. (Measured on X2.)
+
+% =====================================================================
+\section{Sim-to-Real Transferability}
+\label{sec:sim2real}
+
+We randomise a parameter only if a mismatch is plausible and the policy is
+sensitive to it; everything else is covered by evaluation. Numbers are for
+the shipped policy unless stated.
+
+\subsection{Actuators}
+\begin{itemize}
+\item The legs follow the measured motor curve from iteration~0, with the
+  knee at $2\tau(2\omega)$ and braking on the flipped curve, as xTerra
+  instructed.
+\item The wheels use a DC law (14\,N\,m, 45\,rad/s no load), because no
+  wheel curve is published. The shipped policy was trained with a
+  40\,rad/s top speed; the real 33--35\,rad/s is the subject of Phase~7.
+\item ADR~\cite{adr} varies PD gains by 0.75--1.25$\times$, effort by
+  0.85--1.15$\times$ and adds up to 8\,\% torque noise, matching our stress
+  test.
+\item Torque is penalised above 75\,\% of peak and, averaged over 5\,s,
+  above 48\,\% of peak.
+\item The policy passes 279 of 307 audit checks (X2 on 33--35\,rad/s
+  wheels: 272).
+\end{itemize}
+
+\subsection{Body and contact}
+\begin{itemize}
+\item Link masses vary by 0.92--1.08$\times$ and joint damping by
+  0.85--1.15$\times$.
+\item Training uses the evaluator's torsional and rolling friction, with
+  randomisation, and hard contacts.
+\item Each wheel's sliding friction is drawn from 0.15--1.6 and redrawn
+  every 2.5--4\,s.
+\item Self-collision is on, as in the evaluation model.
+\end{itemize}
+
+\subsection{Sensing and timing}
+\begin{itemize}
+\item Gyro, gravity and joint readings carry uniform noise, scaled up to
+  1.5$\times$ by ADR, plus a fixed encoder bias.
+\item Actuator delay is drawn from 5--20\,ms per episode.
+\item Latency is the most sensitive axis: S4V fell in 2.1, 19.4, 48.6 and
+  69.4\,\% of runs at 0, 20, 40 and 60\,ms. \textbf{The hardware control
+  loop must stay within 20\,ms.}
+\end{itemize}
+
+\subsection{Payload, pushes and terrain}
+\begin{itemize}
+\item The payload ranges from $-1$ to $+12$\,kg with a CG shift. In 30\,\%
+  of episodes (60\,\% in speed stages) 8--12\,kg sit at a corner, 10--16\,cm
+  up.
+\item Pushes of 50--300\,N arrive every 4--8\,s at all speeds, together with
+  off-centre, vertical, leg and wheel kicks. The shipped policy survives
+  250\,N pushes at 1, 3 and 5\,m/s and when standing with 10\,kg.
+\item Terrain includes rough ground, boxes up to 12\,cm, gravity tilted up to
+  25$^\circ$ and a 100\,m flat strip for dashes.
+\end{itemize}
+
+\subsection{Deployment and evaluation}
+\begin{itemize}
+\item Every test runs the exported \texttt{final.pt}. Around the actor it
+  adds only the command clamp, the turn envelope, the heading hold and the
+  wheel lock.
+\item Privileged critic inputs are dropped at export.
+\item Checkpoints are compared on 288 stress-test runs with 10\,kg at each
+  corner and Wilson confidence intervals. The shipped policy falls 7 times
+  in 288 runs (X2: 5) and 22 times in 864 fresh runs (X2: 8).
+\end{itemize}
+
+\subsection{Remaining gaps}
+\begin{itemize}
+\item The shipped policy has not yet been adapted to the real 33--35\,rad/s
+  wheels.
+\item The wheel curve, the leg braking side and the continuous torque
+  rating are unmeasured; the thighs run at 22--24\,N\,m RMS on a dash.
+\item The std reduction raised fresh-seed falls from 0.9 to 2.5\,\%.
+\item There has been no hardware test yet.
+\end{itemize}
+
+% =====================================================================
+\section{Final Architecture}
+\label{sec:arch}
+
+An \textbf{asymmetric actor--critic} trained with PPO~\cite{ppo}
+(rsl\_rl~\cite{rslrl}, mjlab~\cite{mjlab}). The actor sees only the robot's
+sensors and is deployed; the critic also sees privileged state and is used
+only in training (Fig.~\ref{fig:arch}).
+
+\begin{figure}[!tb]
+\centering
+\begin{tikzpicture}[font=\scriptsize, >=stealth,
+  box/.style={draw, rounded corners=2pt, align=center, minimum height=0.62cm, inner sep=2pt},
+  net/.style={box, fill=blue!8}, priv/.style={box, fill=orange!12}, dep/.style={box, fill=green!10}]
+\node[box, text width=2.1cm] (obs) at (0,0) {proprioception\\60-d frame $\times$ 6};
+\node[net, text width=2.0cm] (act) at (2.75,0) {actor MLP\\360-512-256-128-16};
+\node[dep, text width=1.75cm] (out) at (5.6,0) {12 leg targets\\4 wheel targets};
+\node[priv, text width=2.1cm] (pr) at (0,-1.25) {current frame (noise-free)\\+ privileged state};
+\node[net, text width=2.0cm] (cri) at (2.75,-1.25) {critic MLP\\418-512-256-128-1};
+\node[box, text width=1.75cm] (val) at (5.6,-1.25) {value $V(s)$\\(training only)};
+\node[dep, text width=6.9cm] (wrap) at (2.75,1.05) {\texttt{final.pt}: clamp $\rightarrow$ turn envelope $\rightarrow$ heading hold $\rightarrow$ actor $\rightarrow$ wheel lock};
+\draw[->] (obs) -- (act); \draw[->] (act) -- (out);
+\draw[->] (pr) -- (cri);  \draw[->] (cri) -- (val);
+\end{tikzpicture}
+\caption{Asymmetric actor--critic. Only the actor, wrapped by the command
+clamp, turn envelope, heading hold and wheel lock, is exported.}
+\label{fig:arch}
+\end{figure}
+
+\textbf{Actor.} The actor reads the last 6 frames of 60 values each
+(Table~\ref{tab:obs}), oldest first, giving a 360-d input. It is an MLP with
+layers 360--512--256--128--16, ELU activations and a linear output. In
+training it samples a Gaussian with a learned std per action; deployed, it
+outputs the mean. Actions become targets as
+\begin{equation}
+q^{*}_{\text{leg}} = q_0 + s\,a, \qquad
+\omega^{*}_{\text{wheel}} = \mathrm{clip}(5a,\,-45,\,45)\ \text{rad/s},
+\label{eq:action}
+\end{equation}
+with $s=0.125$\,rad (hip), 0.25\,rad (thigh, calf). Policy 50\,Hz, physics
+200\,Hz.
+
+\begin{table}[!tb]
+\centering
+\caption{One actor frame (60 values)}
+\label{tab:obs}
+\footnotesize
+\begin{tabular}{@{}lcc@{}}
+\toprule
+\textbf{Term} & \textbf{Dim} & \textbf{Scale} \\
+\midrule
+Velocity command $(c_x, c_y, c_\omega)$               & 3  & 1    \\
+Base angular velocity (gyro)                          & 3  & 0.25 \\
+Gravity direction in the body frame $\mathbf{g}$     & 3  & 1    \\
+Joint position $-$ default (wheel slots $=0$)         & 16 & 1    \\
+Joint velocity                                        & 16 & 0.05 \\
+Previous action                                       & 16 & 1    \\
+Pose command (height 0.44\,m, roll 0, pitch 0)        & 3  & 1    \\
+\midrule
+\textbf{Total per frame / with 6 frames}              & \textbf{60} & \textbf{360} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\textbf{Critic.} The critic has the same widths and one output. Its 418-d
+input is noise-free: the 60 actor values, the base velocity, a
+$17\times11$ height scan, per-wheel air time, contact and force, terrain
+patches under the wheels, and the payload mass and CG shift.
+
+\textbf{KL anchor.} Each stage starts from an earlier winner
+$\pi_{\text{ref}}$ and a penalty keeps it close:
+\begin{equation}
+\mathcal{L} = \mathcal{L}_{\text{PPO}} +
+\beta\, \frac{1}{|B|}\sum_{t\in B}\frac{1}{16}\sum_{j=1}^{16}
+\left(\frac{\mu_j-\mu_{\text{ref},j}}{\sigma_{\text{ref},j}}\right)^{2},
+\label{eq:anchor}
+\end{equation}
+with $\beta=0.1$, or 0.3 from S4V on. Without it a stage drifts to a riskier
+optimum. In the speed stages the anchor to S4V applies only to commands up to
+5.5\,m/s, while X2 is anchored to stage~4 at all speeds. In the std reduction $\sigma_{\text{ref}}$
+is replaced by the current std.
+
+\begin{table}[!tb]
+\centering
+\caption{PPO hyperparameters}
+\label{tab:ppo}
+\footnotesize
+\begin{tabular}{@{}lc@{\hspace{10pt}}lc@{}}
+\toprule
+Parallel robots     & 4096       & Discount $\gamma$     & 0.99 \\
+Steps per update    & 24         & GAE $\lambda$         & 0.95 \\
+Epochs / mini-batches & 5 / 8    & Clip $\epsilon$       & 0.2  \\
+Learning rate       & $10^{-3}$, adaptive & Target KL     & 0.01 \\
+Entropy coefficient & 0.01 (0 in std reduction) & Max grad norm & 1.0  \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\textbf{\texttt{final.pt}.} The exported TorchScript first clamps the
+command to the trained range ($c_x\in[-1.5,7.0]$\,m/s, $|c_y|\le1$\,m/s,
+$|c_\omega|\le1.5$\,rad/s) and the turn envelope \eqref{eq:turn}. A heading
+hold (gain 2.0) then corrects yaw drift from the integrated gyro while the
+robot moves with a zero yaw command. After the actor, a wheel lock zeroes the
+wheel actions when all commands are below 0.05 and all wheels below
+8\,rad/s, so the robot does not creep. The mean action std is 0.25.
+
+% =====================================================================
+\section{Reward and Penalty Function}
+\label{sec:reward}
+
+\textbf{Rewards} pay for tracking the command, plus forward and gait terms
+above $v_{\text{roll}}$ where the legs must add speed. \textbf{Penalties}
+keep the body level, the CG centred, the legs near default and the effort
+low. \textbf{Constraints} price what the deployability criteria forbid. Per
+step,
+\begin{equation}
+r_t = \Delta t \sum_{i} w_i\, f_i(s_t, a_t), \qquad \Delta t = 0.02\ \text{s},
+\label{eq:reward}
+\end{equation}
+with the 39 terms of Table~\ref{tab:reward}, in four shaping groups G1--G4
+(rescaled by fine-tuning) plus tracking and constraints (never rescaled).
+In the shipped policy $v_{\text{roll}}=3.44$\,m/s; the wheel adaptation
+moves every such threshold to 2.92\,m/s (and 3.0\,m/s to 2.55\,m/s).
+
+\textbf{Impact relaxation.} Terms marked $^\dagger$ pay nothing for 1.5\,s
+after a wheel-edge strike ($>30$\,N, normal tilted $>45^\circ$) at
+$c_x>v_{\text{roll}}$: the robot slows and steps over instead of pushing
+through~\cite{bjelonicral,leeanymal}.
+
+\textbf{Notation.} $v,\omega$: body velocities; $c$: command; $q,\dot q,\ddot
+q,\tau$: joint states and torques; $q_0$: default pose; $\mathbf{g}$: gravity
+in body frame; $h$: base height; $d$: CG offset; $\omega_w,r_w$: wheel speed
+and radius; $\tau_{\max}=38.71$\,N\,m; $(x)_+=\max(x,0)$; standing:
+$\|c\|<0.1$.
+
+\begin{table*}[!t]
+\centering
+\caption{Complete reward of the shipped policy. Weights are per second; one
+fall costs exactly 250. $^\dagger$: paid nothing for 1.5\,s after a
+wheel-edge strike at $c_x>v_{\text{roll}}$ (impact relaxation).}
+\label{tab:reward}
+\footnotesize
+\renewcommand{\arraystretch}{1.12}
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{0.19\textwidth}
+                >{\raggedleft\arraybackslash}p{0.07\textwidth}
+                >{\raggedright\arraybackslash}p{0.39\textwidth}
+                >{\raggedright\arraybackslash}p{0.27\textwidth}@{}}
+\toprule
+\textbf{Term} & \textbf{Weight} & \textbf{Expression $f_i$} & \textbf{Purpose} \\
+\midrule
+\multicolumn{4}{@{}l}{\textbf{Tracking (never rescaled)}} \\
+\term{track_lin_vel_x_exp}$^\dagger$      & $+2.0$  & $e^{-(c_x-v_x)^2/0.5^2}\cdot\max\!\big(1,\,1+0.5(|c_x|-v_{\text{roll}})\big)$ & forward tracking, louder at high speed \\
+\term{track_lin_vel_x_progress}$^\dagger$ & $+2.0$  & $\min\!\big((v_x)_+,\,c_x\big)/c_x$ \ for $c_x>1$ & pays every m/s gained \\
+\term{track_lin_vel_x_wide}$^\dagger$     & $+3.0$  & $e^{-(c_x-v_x)^2/2.0^2}$ \ for $c_x>v_{\text{roll}}$ & keeps striving when the command is far \\
+\term{track_lin_vel_y_exp}      & $+2.0$  & $e^{-(c_y-v_y)^2/0.5^2}$ & sideways tracking \\
+\term{track_ang_vel_z_exp}      & $+4.5$  & $e^{-(c_\omega-\omega_z)^2/0.25^2}$ & yaw tracking \\
+\midrule
+\multicolumn{4}{@{}l}{\textbf{G1 -- Body stability}} \\
+\term{lin_vel_z_l2}        & $-2.0$   & $v_z^2$ (along the ground normal on slopes) & no bouncing \\
+\term{ang_vel_xy_l2}       & $-0.05$  & $\omega_x^2+\omega_y^2$ & no rocking \\
+\term{flat_orientation_l2} & $-2.0$   & $g_x^2+g_y^2$ & level trunk \\
+\term{upward}              & $+1.0$   & $(1-g_z)^2$ & stay upright \\
+\term{nose_down_rate}      & $-0.4$   & $(\text{nose-down pitch rate})_+$ & no pitching into obstacles \\
+\term{ride_attitude_rate}  & $-2.462$ & roll/pitch rate above 0.8\,rad/s, for 0.6\,s after a wheel-edge impact $>30$\,N & ride quality after impacts \\
+\term{cg_circle}           & $-1.0$   & $(d-0.07)_+^2$ & CG centred (Section~\ref{sec:cg}) \\
+\term{cg_rate}             & $-1.0$   & $|\dot d|$ & CG steady \\
+\midrule
+\multicolumn{4}{@{}l}{\textbf{G2 -- Posture and standing} (first four relaxed by up to 50\,\% on slopes of 4--8$^\circ$ and more)} \\
+\term{joint_pos_penalty}   & $-1.0$   & $\|q-q_0\|$ (legs); $\times5$ standing; scaled down to $0.2\times$ between 3.0\,m/s and $v_{\text{roll}}$ & default pose while wheels suffice \\
+\term{joint_deviation_hip} & $-0.1$   & $\sum|q_{\text{hip}}-q_{0,\text{hip}}|$ & hips straight \\
+\term{joint_mirror}        & $-0.05$  & $\|q_{\text{FL}}-q_{\text{RR}}\|^2+\|q_{\text{FR}}-q_{\text{RL}}\|^2$ & diagonal symmetry \\
+\term{stand_still}         & $-2.0$   & $\sum|q-q_0|$ when standing & still legs at rest \\
+\term{stand_hold}          & $-3.0$   & $\min(\|\mathbf{v}\|+0.5|\omega_z|,\,1)$ when standing & no creep at a zero command \\
+\midrule
+\multicolumn{4}{@{}l}{\textbf{G3 -- Gait and obstacles}} \\
+\term{feet_air_time_step}     & $+1.0$ & $\sum(t_{\text{air}}-0.33)$ at touchdown, only for sideways or turning commands below 1\,m/s & real steps when stepping \\
+\term{feet_air_time_variance} & $-1.0$ & variance of air and contact times within each diagonal pair & even diagonal rhythm \\
+\term{diagonal_pair_gait}$^\dagger$ & $+1.2$ & $\mathbf{1}[\text{one diagonal pair down, the other up}]$ for $c_x>v_{\text{roll}}$ & diagonal strokes~\cite{hound} \\
+\term{stroke_headroom}$^\dagger$    & $+0.7$ & mean over grounded wheels of $e^{-(e-e^\ast)^2/0.5^2}$, $e=v_x-\omega_w r_w$, $e^\ast=c_x-3.0$, for $c_x>v_{\text{roll}}$ & legs supply the speed the wheels cannot \\
+\term{thigh_drive}$^\dagger$        & $+0.75$ & mean over thighs of $\min(|\dot q_{\text{thigh}}|/24.3,\ 0.45)$ for $c_x>v_{\text{roll}}$ & thighs drive the stroke, not the knee \\
+\term{stumble_reflex}         & $+2.0$ & lift of a wheel towards 0.12\,m within 0.3\,s of a frontal impact $>30$\,N (one step); also opens the rear leg on the same side & step over obstacles~\cite{ctbc,focchi} \\
+\midrule
+\multicolumn{4}{@{}l}{\textbf{G4 -- Effort and smoothness}} \\
+\term{joint_torques_l2}   & $-2.5\!\times\!10^{-5}$ & $\sum\tau^2$ & low torque \\
+\term{joint_power}        & $-2\!\times\!10^{-5}$   & $\sum|\tau\,\dot q|$ & low power (CoT) \\
+\term{joint_acc_l2}       & $-2.5\!\times\!10^{-7}$ & $\sum\ddot q^{\,2}$ (legs) & smooth legs \\
+\term{joint_acc_wheel_l2} & $-2.5\!\times\!10^{-9}$ & $\sum\ddot q^{\,2}$ (wheels) & smooth wheels \\
+\term{action_rate_l2}     & $-0.01$ & $\|a_t-a_{t-1}\|^2$ & no jitter \\
+\term{smoothness_legs}    & $-0.01$ & $\|a_t-2a_{t-1}+a_{t-2}\|^2$ (legs) & no jerk \\
+\term{contact_forces}     & $-1.5\!\times\!10^{-4}$ & $\sum_{\text{wheels}}(F-150\,\text{N})_+$ & soft landings \\
+\midrule
+\multicolumn{4}{@{}l}{\textbf{Constraints (never rescaled)}} \\
+\term{base_height}        & $-100$ & $\big(|h-0.44|-0.05\big)_+^2$ & keep the stance height \\
+\term{cg_outside}         & $-10$  & distance of the CG outside the wheel polygon, per 5\,cm & CG over the wheels \\
+\term{joint_pos_limits}   & $-5.0$ & excess beyond the soft joint limits & joint limits \\
+\term{soft_torque_limit}  & $-5.0$ & $|\tau|$ above 75\,\% of the official curve's torque & no reliance on peak torque \\
+\term{sustained_torque}   & $-3.0$ & $\sum_j\big(\tau^{\text{rms}}_j-0.48\,\tau_{\max}\big)_+/\tau_{\max}$, $\tau^{\text{rms}}$ over a 5\,s window (motor side) & no long high-torque phases \\
+\term{undesired_contacts} & $-1.0$ & number of leg (non-wheel) contacts with the ground & only wheels touch the ground \\
+\term{self_clearance}     & $-1.0$ & $\sum\big((0.02-\delta)_+/0.02\big)^2$ over close body pairs; same-side front--rear pairs instead $\min\!\big(((0.06-\delta)_+/0.015)^2,1\big)+12\min\!\big(((0.045-\delta)_+/0.045)^2,1\big)$ & no self-collision, same-side legs apart \\
+\term{fall_penalty}       & $-250$ per fall & $\mathbf{1}[\text{tilt}>70^\circ\ \text{or trunk contact}]$ & no falls \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+\textbf{Schedule.} Terms enter the curriculum in stages. The fall penalty
+starts in S1, \term{stand_hold} and the sharp yaw kernel in S4T, and
+\term{track_lin_vel_x_wide} in S4V. The stumble reflex, same-side clearance
+and impact relaxation start in speed stage~1, and \term{thigh_drive} and
+\term{sustained_torque} in stage~2. An episode ends after 20\,s, or earlier on
+a fall (tilt above $70^\circ$ or trunk contact), a self-collision, a
+non-physical state or leaving the grid. Only falls are penalised.
+
+% =====================================================================
+\section{Training Setup}
+\label{sec:setup}
+
+We train 4096 robots in parallel in mjlab on MuJoCo Warp~\cite{mjwarp}
+on one RTX 4090, with 24 steps per robot per iteration. Training has three
+parts: the pipeline S0--S4V (at most 32,500 iterations), six speed stages
+(2,200 iterations) and the action-std reduction (1,000 iterations).
+
+\subsection{Curriculum}
+
+The rules are: go from easy to hard and keep every earlier skill; price
+falls only once they are avoidable; add speed last, anchored to a robust
+policy.
+
+\begin{itemize}
+\item \textbf{S0} teaches standing, rolling, sidestepping and turning below
+  $v_{\text{roll}}$; command ranges widen as tracking improves~\cite{leggedgym}.
+\item \textbf{S1} raises the forward cap above $v_{\text{roll}}$ in 0.25\,m/s
+  steps and adds the fall penalty. The first leg strokes appear.
+\item \textbf{S2} puts 10\,kg at a corner in 30\,\% of episodes and starts the
+  KL anchor.
+\item \textbf{S3} randomises motors, body and sensors with ADR.
+\item \textbf{S4} adds pushes, kicks and pulls anywhere on the body.
+\item \textbf{S4S and S4T} add slopes, first as pyramids and then as tilted
+  gravity up to 25$^\circ$.
+\item \textbf{S4V} raises the cap to 6.5\,m/s with command
+  scheduling~\cite{tao}.
+\item \textbf{The speed stages} add dash episodes and a speed lane, payload
+  inputs to the critic, tall boxes with the stumble reflex, a 7\,m/s cap with
+  the thigh-drive reward and torque limit, and finally tall boxes on every
+  column (X2).
+\item \textbf{The std reduction} lowers the action std from 1.71 to 0.25.
+\end{itemize}
+
+\begin{table}[!tb]
+\centering
+\caption{Training stages as run (iterations in thousands)}
+\label{tab:stages}
+\footnotesize
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{@{}l>{\raggedright\arraybackslash}p{0.36\columnwidth}cccc@{}}
+\toprule
+\textbf{Stage} & \textbf{Adds} & \textbf{Cap / min} & \textbf{Pick} & \textbf{Falls$^{a}$} & \textbf{$c_x$ cap} \\
+\midrule
+S0  & stand, roll, turn; command ranges widen   & 9 / 6   & 6.0 & 53 & 3.44 \\
+S1  & forward cap above $v_{\text{roll}}$; fall penalty & 6 / 5 & 0.5 & 97 & 4.19 \\
+S2  & 10\,kg corner payload lane; KL anchor     & 3 / 1.5 & 1.5 & 84 & 4.19 \\
+\midrule
+S3  & motor, body and sensor ADR                & 3.5 / 1.5 & 1.5 & 24 & 4.19 \\
+S4  & forces anywhere (ADR)                     & 3 / 1.5 & 1.5 & 9  & 4.19 \\
+S4S & pyramid slopes                            & 2 / 1   & 1.0 & 15 & 4.19 \\
+S4T & tilted-gravity slopes $\le25^\circ$, standing hold & 2 / 1 & 1.5 & 16 & 4.19 \\
+S4V & speed: cap 6.5, command scheduling        & 4 / 0.5 & 3.0 & 7 & 6.5 \\
+\midrule
+A2      & dash episodes, speed lane            & 0.4 & 0.4 & --$^{b}$ & 6.5 \\
+P       & payload inputs to the critic         & 0.4 & 0.4 & --$^{b}$ & 6.5 \\
+Stage 1 & tall boxes, reflex, impact relaxation & 0.4 & 0.2 & 33 & 6.5 \\
+Stage 2 & sprint: thigh drive, torque limit    & 0.4 & 0.4 & 24 & 7.0 \\
+Stage 4 & impact relaxation on all sprint terms & 0.4 & 0.4 & 22 & 7.0 \\
+X2      & tall boxes everywhere, anchor to stage 4 & 0.4 & 0.4 & 5 & 7.0 \\
+Std     & action std 1.71 $\rightarrow$ 0.25   & 1.0 & 1.0 & \textbf{7} & 7.0 \\
+\bottomrule
+\multicolumn{6}{@{}p{0.97\columnwidth}@{}}{\scriptsize $^{a}$Falls in 288 runs. S0--S2 were
+screened with the 10\,kg payload always at the hardest corner, later stages with all four corners, so counts are not
+comparable across the first line. $^{b}$Only a 72-run screen: 18/72 (A2) and 17/72 (P).
+Speed stages: one fixed length each, no minimum. Std: 7/288 with the heading hold (6/288 without).}
+\end{tabular}
+\end{table}
+
+\subsection{Stage mechanics}
+
+Each pipeline stage warm-starts from the previous winner and carries over
+its curriculum and terrain levels. Every 500 iterations a gate exports the
+policy and runs the audit, a speed probe and a 72-run stress screen. A stage
+ends at its iteration cap or when it reaches its goal; the best three gated
+checkpoints are then re-run on 288 runs and the winner is frozen. Speed
+stages run a fixed 200 or 400 iterations and face the same tests.
+
+ADR~\cite{adr} lets half the robots test a range at its edge. After 240
+episodes the range widens if their tracking exceeds 95\,\% of reference
+robots on the same terrain, and narrows below 80\,\%.
+
+\subsection{Reproducibility}
+
+One command, \texttt{python train/run\_all.py}, trains everything from
+iteration~0 in about 1.5 days on one GPU. Each stage reads its own config
+(\texttt{configs/pipeline.yaml} and \texttt{configs/branches/speed6\_*.yaml}),
+and finished stages are skipped on resume. Every run records its config, git
+commit and code, and all stages appear as one continuous TensorBoard run.
+Results are reproducible in procedure but not bit for bit, because GPU
+simulation is nondeterministic.
+
+% =====================================================================
+\section{Ablation Report}
+\label{sec:ablation}
+
+% To be written: symmetric critic, one frame, 50 frames (branches from Phase 5).
+\todo{ablation results}
+
+% =====================================================================
+\section{Finetuning}
+\label{sec:finetuning}
+
+Every fine-tune starts from a selected checkpoint, stays close to it through
+the KL anchor \eqref{eq:anchor}, and is judged on the same independent tests,
+never on training reward.
+
+\textbf{Reward-group search.} A population-based search scaled the reward
+groups of S4V. Halving the posture group cut falls from 6/144 to 1/144;
+later rounds gave nothing better.
+
+\textbf{Speed-first fine-tuning.} We ranked X2 variants by flat speed and
+vetoed any loss in robustness (more than 6/288 falls, more than 26.5\,N\,m
+RMS torque, or worse slopes, audit or wheel contacts). No candidate passed
+every veto, so X2 was kept.
+
+\textbf{Action-std reduction.} Over 1,000 iterations the std of X2 was
+annealed to 0.25 and then held. Two changes made this work: the anchor is
+scaled by the current std, so it keeps pace with PPO's pull, and the removed
+exploration noise is added back as an action perturbation in the
+environment. Speed and the audit stayed the same and stress-test falls went
+from 5 to 7 in 288, but fresh-seed falls rose from 8 to 22 in 864.
+
+\textbf{Wheel adaptation.} A wheel's top speed is where the motor torque
+balances friction and damping, $14(1-\omega/45)=0.2+b\,\omega$, so a top speed
+$W$ needs damping $b(W)=\big(14(1-W/45)-0.2\big)/W$. We tried four ways to
+move X2 from 40 to 33--35\,rad/s:
+\begin{enumerate}
+\item Lowering $W$ gradually with the anchor only below 2.8\,m/s: the policy
+  learned to stroke in place and cruised at 0.10\,m/s.
+\item The same with the anchor at every command and 20\,\% instant command
+  steps: no stalls and robustness close to X2 (1--6/144 falls vs 4/144), but
+  no clear speed gain.
+\item Switching $W$ in one step with a critic warm-up and a decaying anchor:
+  stalls on rough ground (0.46\,m/s).
+\item Re-running all speed stages at 34\,rad/s from S4V: trained, evaluation
+  pending.
+\end{enumerate}
+As the organisers advised, $W$ must be lowered gradually and the whole
+command range kept anchored. The chosen policy will get its own std
+reduction before export.
+\todo{selected wheel-adapted checkpoint and its results}
+
+% =====================================================================
+\section{Limitations and Future Work}
+\label{sec:limits}
+
+\begin{itemize}
+\item The shipped policy was trained for 40\,rad/s wheels. On the real
+  33--35\,rad/s wheels it slows to 5.07\,m/s (3.65\,m/s with 10\,kg) and
+  overshoots low commands; adaptation is in progress.
+\item The std reduction cost some robustness on fresh seeds (0.9
+  $\rightarrow$ 2.5\,\% falls).
+\item Falls rise sharply with latency above 20\,ms.
+\item The wheel curve, leg braking side and continuous torque rating are
+  still unmeasured.
+\item As a blind policy it still falls on tall obstacles at speed, mostly
+  with the payload at the front-left corner (6 of 7 falls).
+\item It has not yet been tested on hardware.
+\end{itemize}
+
+% =====================================================================
+\section*{Acknowledgment}
+We thank xTerra Robotics and the Inter IIT Tech Meet 15.0 organisers for the
+challenge, the starter code and the evaluation feedback.
+
+% =====================================================================
+\begin{thebibliography}{99}
+\footnotesize
+
+\bibitem{hacl}
+S.~Mishra, A.~Raj, X.~Xiao, and D.~Manocha, ``HACL: History-aware curriculum
+learning for fast locomotion,''
+\href{https://arxiv.org/abs/2505.18429}{arXiv:2505.18429}.
+
+\bibitem{bjelonic}
+M.~Bjelonic \emph{et al.}, ``Whole-body MPC and online gait sequence generation
+for wheeled-legged robots,'' in \emph{Proc. IEEE/RSJ IROS}, 2021,
+\href{https://arxiv.org/abs/2010.06322}{arXiv:2010.06322}.
+
+\bibitem{bjelonicral}
+M.~Bjelonic, P.~K.~Sankar, C.~D.~Bellicoso, H.~Vallery, and M.~Hutter,
+``Rolling in the deep -- hybrid locomotion for wheeled-legged robots using
+online trajectory optimization,'' \emph{IEEE Robotics and Automation Letters},
+vol.~5, no.~2, 2020.
+
+\bibitem{chamorro}
+S.~Chamorro \emph{et al.}, ``Reinforcement learning for blind stair climbing
+with legged and wheeled-legged robots,'' in \emph{Proc. IEEE ICRA}, 2024,
+\href{https://arxiv.org/abs/2402.06143}{arXiv:2402.06143}.
+
+\bibitem{focchi}
+M.~Focchi, V.~Barasuol, I.~Havoutis, J.~Buchli, C.~Semini, and
+D.~G.~Caldwell, ``Local reflex generation for obstacle negotiation in
+quadrupedal locomotion,'' in \emph{Proc. Int. Conf. Climbing and Walking Robots
+(CLAWAR)}, 2013.
+
+\bibitem{siekmann}
+J.~Siekmann, K.~Green, J.~Warila, A.~Fern, and J.~Hurst, ``Blind bipedal stair
+traversal via sim-to-real reinforcement learning,'' in \emph{Proc. Robotics:
+Science and Systems (RSS)}, 2021.
+
+\bibitem{cat}
+E.~Chane-Sane \emph{et al.}, ``CaT: Constraints as terminations for legged
+locomotion reinforcement learning,'' in \emph{Proc. IEEE/RSJ IROS}, 2024,
+\href{https://arxiv.org/abs/2403.18765}{arXiv:2403.18765}.
+
+\bibitem{hound}
+Y.-H.~Shin \emph{et al.}, ``Actuator-constrained reinforcement learning for
+high-speed quadrupedal locomotion,''
+\href{https://arxiv.org/abs/2312.17507}{arXiv:2312.17507}; journal version in
+\emph{IEEE Robotics \& Automation Magazine}, 2025,
+\href{https://doi.org/10.1109/MRA.2024.3487322}{doi:10.1109/MRA.2024.3487322}.
+
+\bibitem{mittal}
+M.~Mittal, N.~Rudin, V.~Klemm, A.~Allshire, and M.~Hutter, ``Symmetry
+considerations for learning task symmetric robot policies,'' in \emph{Proc.
+IEEE ICRA}, 2024, \href{https://arxiv.org/abs/2403.04359}{arXiv:2403.04359}.
+
+\bibitem{ctbc}
+``CTBC'' (impact-triggered leg lift),
+\href{https://arxiv.org/abs/2509.02986}{arXiv:2509.02986}.
+\todo{authors and title}
+
+\bibitem{adr}
+OpenAI, I.~Akkaya \emph{et al.}, ``Solving Rubik's cube with a robot hand,''
+\href{https://arxiv.org/abs/1910.07113}{arXiv:1910.07113}, 2019.
+
+\bibitem{mujica}
+``MUJICA: Multi-skill unified control for wheeled-legged robots,''
+\href{https://arxiv.org/abs/2605.13058}{arXiv:2605.13058}.
+
+\bibitem{pidlag}
+A.~Stooke, J.~Achiam, and P.~Abbeel, ``Responsive safety in reinforcement
+learning by PID Lagrangian methods,'' in \emph{Proc. ICML}, 2020,
+\href{https://arxiv.org/abs/2007.03964}{arXiv:2007.03964}.
+
+\bibitem{np3o}
+J.~Lee, L.~Schroth, V.~Klemm, M.~Bjelonic, A.~Reske, and M.~Hutter,
+``Evaluation of constrained reinforcement learning algorithms for legged
+locomotion,'' \href{https://arxiv.org/abs/2309.15430}{arXiv:2309.15430}.
+
+\bibitem{kimcrl}
+Y.~Kim \emph{et al.}, ``Not only rewards but also constraints: Applications
+on legged robot locomotion,''
+\href{https://arxiv.org/abs/2308.12517}{arXiv:2308.12517}.
+
+\bibitem{kickstart}
+S.~Schmitt \emph{et al.}, ``Kickstarting deep reinforcement learning,''
+\href{https://arxiv.org/abs/1803.03835}{arXiv:1803.03835}.
+
+\bibitem{apex}
+``APEX: Action priors enable efficient exploration for skill imitation on
+articulated robots,''
+\href{https://arxiv.org/abs/2505.10022}{arXiv:2505.10022}.
+
+\bibitem{lcp}
+Z.~Chen \emph{et al.}, ``Learning smooth humanoid locomotion through
+Lipschitz-constrained policies,''
+\href{https://arxiv.org/abs/2410.11825}{arXiv:2410.11825}.
+
+\bibitem{cbf}
+CBF safety filter for learned locomotion,
+\href{https://arxiv.org/abs/2510.14959}{arXiv:2510.14959}.
+\todo{authors and title}
+
+\bibitem{moe}
+``Deep reinforcement learning in a mixture of experts control system for blind
+wheeled-legged quadrupedal locomotion,'' IEEE document 10680005,
+\href{https://ieeexplore.ieee.org/document/10680005}{ieeexplore.ieee.org/document/10680005}.
+
+\bibitem{symgait}
+Symmetry-guided reinforcement learning for gait transitions,
+\href{https://arxiv.org/abs/2403.10723}{arXiv:2403.10723}.
+\todo{authors and title}
+
+\bibitem{nmpc}
+``Jumping control for a quadrupedal wheeled-legged robot via NMPC and
+differential-evolution optimisation,''
+\href{https://arxiv.org/abs/2602.21612}{arXiv:2602.21612}.
+
+\bibitem{mjlab}
+mjlab, \url{https://github.com/mujocolab/mjlab}.
+
+\bibitem{rslrl}
+rsl\_rl, \url{https://github.com/leggedrobotics/rsl_rl}.
+
+\bibitem{mujoco}
+E.~Todorov, T.~Erez, and Y.~Tassa, ``MuJoCo: A physics engine for
+model-based control,'' in \emph{Proc. IEEE/RSJ IROS}, 2012.
+
+\bibitem{mjwarp}
+MuJoCo Warp, \url{https://github.com/google-deepmind/mujoco_warp}.
+
+\bibitem{robotlab}
+Z.~Fan, robot\_lab: RL extension library for robots, based on Isaac Lab,
+\url{https://github.com/fan-ziqi/robot_lab}.
+
+\bibitem{ppo}
+J.~Schulman, F.~Wolski, P.~Dhariwal, A.~Radford, and O.~Klimov, ``Proximal
+policy optimization algorithms,''
+\href{https://arxiv.org/abs/1707.06347}{arXiv:1707.06347}, 2017.
+
+\bibitem{him}
+J.~Long \emph{et al.}, ``Hybrid internal model: Learning agile legged
+locomotion with simulated robot response,'' in \emph{Proc. ICLR}, 2024,
+\href{https://arxiv.org/abs/2312.11460}{arXiv:2312.11460}.
+
+\bibitem{leggedgym}
+N.~Rudin, D.~Hoeller, P.~Reist, and M.~Hutter, ``Learning to walk in minutes
+using massively parallel deep reinforcement learning,'' in \emph{Proc. CoRL},
+2021, \href{https://arxiv.org/abs/2109.11978}{arXiv:2109.11978}.
+
+\bibitem{rapid}
+G.~B.~Margolis, G.~Yang, K.~Paigwar, T.~Chen, and P.~Agrawal, ``Rapid
+locomotion via reinforcement learning,'' in \emph{Proc. RSS}, 2022,
+\href{https://arxiv.org/abs/2205.02824}{arXiv:2205.02824}.
+
+\bibitem{tao}
+Tao \emph{et al.}, \href{https://arxiv.org/abs/2609.13289}{arXiv:2609.13289}.
+\todo{title}
+
+\bibitem{leeanymal}
+J.~Lee \emph{et al.}, ``Learning robust autonomous navigation and locomotion
+for wheeled-legged robots,'' \emph{Science Robotics}, 2024,
+\href{https://arxiv.org/abs/2405.01792}{arXiv:2405.01792}.
+
+\bibitem{flores}
+Liu \emph{et al.}, ``FLORES: Learning reconfigurable wheel-legged
+locomotion,'' \href{https://arxiv.org/abs/2507.22345}{arXiv:2507.22345}.
+
+\bibitem{recover}
+Wang \emph{et al.}, ``Learning to recover: Dynamic reward shaping with
+wheel-leg coordination for fallen robots,''
+\href{https://arxiv.org/abs/2506.05516}{arXiv:2506.05516}.
+
+\bibitem{atros}
+``ATRos: Energy-efficient agile locomotion for wheeled-legged robots,''
+\href{https://arxiv.org/abs/2510.09980}{arXiv:2510.09980}.
+
+\bibitem{attnwalk}
+``AttnWalk: Attention-enhanced reinforcement learning with reward-predicted
+curriculum for wheel-legged robots,'' \emph{IEEE Trans. Industrial
+Electronics}, 2026,
+\href{https://doi.org/10.1109/TIE.2026.3722976}{doi:10.1109/TIE.2026.3722976}.
+
+\bibitem{sideways}
+Wheeled-legged sideways stepping study,
+\href{https://arxiv.org/abs/2601.10723}{arXiv:2601.10723}.
+\todo{authors and title}
+
+\bibitem{unilab}
+UniLab Go2-W, \href{https://arxiv.org/abs/2605.30313}{arXiv:2605.30313}.
+\todo{authors and title}
+
+\bibitem{skater}
+Gu \emph{et al.}, ``SKATER,''
+\href{https://arxiv.org/abs/2601.04948}{arXiv:2601.04948}.
+\todo{full title}
+
+\bibitem{ampskate}
+Cheng \emph{et al.}, roller-skating with AMP-PPO,
+\href{https://arxiv.org/abs/2607.10815}{arXiv:2607.10815}.
+\todo{full title}
+
+\bibitem{skatestudy}
+Skating reward study,
+\href{https://arxiv.org/abs/2606.31807}{arXiv:2606.31807}.
+\todo{authors and title}
+
+\bibitem{spot}
+Isaac Lab Spot flat-terrain configuration,
+\href{https://arxiv.org/abs/2504.17857}{arXiv:2504.17857}.
+\todo{authors and title}
+
+\bibitem{cot}
+Battery-aware cost of transport,
+\href{https://arxiv.org/abs/2509.06342}{arXiv:2509.06342}.
+\todo{authors and title}
+
+\bibitem{bank}
+Lean-into-turn target, IEEE document 11385280,
+\href{https://ieeexplore.ieee.org/document/11385280}{ieeexplore.ieee.org/document/11385280}.
+\todo{authors and title}
+
+\bibitem{wtw}
+G.~B.~Margolis and P.~Agrawal, ``Walk these ways: Tuning robot control for
+generalization with multiplicity of behavior,'' in \emph{Proc. CoRL}, 2022,
+\href{https://arxiv.org/abs/2212.03238}{arXiv:2212.03238}.
+
+\bibitem{parkour}
+X.~Cheng, K.~Shi, A.~Agarwal, and D.~Pathak, ``Extreme parkour with legged
+robots,'' \href{https://arxiv.org/abs/2309.14341}{arXiv:2309.14341}.
+
+\bibitem{lee2020}
+J.~Lee, J.~Hwangbo, L.~Wellhausen, V.~Koltun, and M.~Hutter, ``Learning
+quadrupedal locomotion over challenging terrain,'' \emph{Science Robotics},
+2020, \href{https://arxiv.org/abs/2010.11251}{arXiv:2010.11251}.
+
+\end{thebibliography}
+
+% =====================================================================
+\section*{Appendix A: Sources and Licences}
+
+\subsection*{Codebases, models and data}
+
+Table~\ref{tab:licences} lists every public codebase we used. No pretrained
+model or external dataset was used; every policy was trained by us. The papers
+in the references contributed ideas only.
+
+\begin{table}[!tb]
+\centering
+\caption{Third-party software and licences}
+\label{tab:licences}
+\footnotesize
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{0.40\columnwidth}
+                >{\raggedright\arraybackslash}p{0.26\columnwidth}
+                >{\raggedright\arraybackslash}p{0.24\columnwidth}@{}}
+\toprule
+\textbf{Component} & \textbf{Licence} & \textbf{Use} \\
+\midrule
+xTerra starter repository                   & as provided  & base code \\
+DHAV-Hy robot description                   & DHAV-Hy licence & robot model \\
+mjlab~\cite{mjlab}                          & Apache-2.0   & environments \\
+rsl\_rl~\cite{rslrl}                        & BSD-3-Clause & PPO \\
+MuJoCo / MuJoCo Warp~\cite{mujoco,mjwarp}   & Apache-2.0   & physics \\
+NVIDIA Warp                                 & Apache-2.0   & GPU kernels \\
+PyTorch                                     & BSD-3-Clause & networks \\
+robot\_lab~\cite{robotlab}                  & \todo{check} & reward reference \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection*{Papers}
+
+Table~\ref{tab:papers} lists the ideas we took from the references and their outcome.
+Further background reading: \cite{him,rapid,wtw,flores,recover,atros,attnwalk,sideways,unilab,skater,ampskate,cot}.
+
+\section*{Appendix B: Glossary}
+
+\begin{description}[leftmargin=0pt,itemsep=1pt]
+\item[ADR] Automatic domain randomisation~\cite{adr}: a range widens only
+  while the policy copes at its edge.
+\item[Audit] Our deployability audit: 22 MuJoCo scenarios with about 300
+  sourced pass/fail checks.
+\item[Cap] The current maximum command trained on one axis.
+\item[CG] Centre of gravity of the whole robot, payload included.
+\item[Clamp] The command limit inside \texttt{final.pt}.
+\item[Command scheduling] A new forward command may exceed the robot's current
+  speed by at most 1\,m/s.
+\item[CoT] Cost of transport, $P/(mgv)$.
+\item[Dash episode] An episode on the 100\,m flat strip with a fast forward
+  command and no turning.
+\item[Flight] All four wheels off the ground.
+\item[Gate] A periodic independent test of a checkpoint.
+\item[Governor] An IMU rule that briefly caps forward speed after a hard hit.
+\item[Heading hold] Yaw integrated from the gyro and fed back as a yaw-rate
+  command while moving straight; inside \texttt{final.pt}.
+\item[Impact relaxation] Sprint rewards pay nothing for 1.5\,s after a
+  wheel-edge strike.
+\item[Leash] The command leads the robot's speed by at most 1\,m/s.
+\item[$\rho$] Robustness level of the two-fold curriculum.
+\item[Speed lane] A share of robots on all terrains commanded between a
+  lower bound and the cap.
+\item[Std reduction] Fine-tuning that lowers the policy's action std below
+  0.3 without losing speed or stability.
+\item[Stress test] Our MuJoCo obstacle course with a 10\,kg corner payload,
+  pushes and changing friction, run headless with scripted driving.
+\item[$v_{\text{roll}}$] Pure-rolling speed limit: 3.44\,m/s with 40\,rad/s
+  wheels, about 2.92\,m/s with the actual 33--35\,rad/s.
+\end{description}
+
+\end{document}
