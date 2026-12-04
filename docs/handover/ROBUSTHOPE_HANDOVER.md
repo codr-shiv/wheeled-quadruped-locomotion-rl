@@ -1,20 +1,19 @@
 # `robusthope` Live Handover (`robustmaxnew` Fine-Tuning)
 
-**Last updated:** `2026-12-04 11:02 IST`  
-**Branch:** `final_submission` @ `08f2f21` (`origin/final_submission` `f502616` & `main` untouched)  
+**Last updated:** `2026-12-04 11:05 IST`  
+**Branch:** `final_submission` (`origin/final_submission` `f502616` & `main` untouched)  
 **Sibling docs:** [docs/speed6/robustmaxnew.md](../speed6/robustmaxnew.md) · [docs/speed6/speedmaxnew.md](../speed6/speedmaxnew.md) (`m400_finetuning`)
 
 ---
 
-## 1. Current Run State (`Paused / Clean Idle at X2`)
+## 1. Current Run State (`Clean Idle at X2 — Ready for New Base Model`)
 
-- **Services:** **Nothing running** (`xt-robustmaxnew.service` stopped at `10:45 IST`; `xt-m4m5-chain.service` stopped at `11:01 IST` per user instruction *"found a better model to start fine tune on... don't run anything"*).
-- **Partial `branch_speed6_wheel_m4` run discarded:** removed the 3-minute interrupted run directory from `logs/him_rsl_rl/` and `logs/speed6/branch_speed6_wheel_m4.train.log`, restored `logs/run_all.log`.
-- **Current workspace state on `final_submission`:**
-  - `fine_tune/` contains the full `robustmaxnew` fine-tuning suite (`robustmaxnew.yaml`, `robustmaxnew_rules.yaml`, `pbt/`, `launch_robustmaxnew.sh`, `run_robustmaxnew.sh`), ready for the new base model (`ref.ckpt` still needs to be pointed at the user's new checkpoint).
-  - Pre-`X2` continuous logs currently intact on disk: `logs/pipeline/S0..S4V`, `logs/speed6/08_A2..13_x2_anchor399`, `logs/speed6/eval/{S4V_m3000,stage1_m200,stage2_m399,stage4_m399,x2_m399}`, and `logs/tensorboard/curriculum` (synced through `X2 model_399`).
-  - **Pending confirmation:** whether `"clean all logs upto x2 . all models upto x2"` means keeping `S0..X2` clean (and removing post-`X2` `logs/eval/` + `logs/_archive_robusthope_20261204/` + old `wheel34` `final.pt`/`submission/` exports) OR deleting `S0..X2` logs/models too.
-- **Previous `r01` reference (`robusthope`, archived under `logs/_archive_robusthope_20261204/robustmaxnew/hub`):**
+- **Services:** **Nothing running** (`xt-robustmaxnew.service` stopped at `10:45 IST`; `xt-m4m5-chain.service` stopped at `11:01 IST`).
+- **Post-`X2` cleanup complete (per user confirmation):**
+  - Removed `logs/eval/`, `logs/_archive_robusthope_20261204/`, the 3-minute interrupted `branch_speed6_wheel_m4` run, `logs/_tb_pipe/`, empty `logs/robustmaxnew/`, and the stale `wheel34` exports (`final.pt`, `deploy.yaml`, `submission/`).
+  - Kept continuous logs & models cleanly up to `X2`: `logs/pipeline/S0..S4V`, `logs/speed6/08_A2..13_x2_anchor399`, `logs/speed6/eval/{S4V_m3000,stage1_m200,stage2_m399,stage4_m399,x2_m399}`, and `logs/tensorboard/curriculum` (synced through `X2 model_399`, cumulative step `18,708`).
+  - `fine_tune/` contains the full `robustmaxnew` fine-tuning suite (`robustmaxnew.yaml`, `robustmaxnew_rules.yaml`, `pbt/`, `launch_robustmaxnew.sh`, `run_robustmaxnew.sh`), idle and ready for the user's new base checkpoint (`ref.ckpt` + `ref.sha256` to be updated before starting).
+- **Previous `r01` reference (`robusthope`, metrics recorded before archive removal):**
   - `REF` (`Lim_33-35 m5_300` = `204687cd...`, `cap = 6.5`): `11/288` screen, `7/288` fresh, `26.17 N·m`
   - `r01/m0` (`{}`): `11/288` screen, `14/288` fresh, `27.31 N·m`, `gap_min 0.0086 m` — vetoed
   - **`r01/m1` (`G1: 1.4`)**: `4/288` screen falls, `273/307` audit, `0/72` slopes, `26.20 N·m`, `W34 10 kg 5.84 / 5.98`, `W33 5.83 / 5.91`, `0` probe33 falls, `6` ww events / `0` fall after
@@ -58,9 +57,9 @@
 5. **`2026-12-04 10:45–10:56` Switch to `final_submission` & Continuous Chain Setup (`08f2f21`):**
    - Stopped `xt-robustmaxnew.service` cleanly (`r01/m1` already showed `4/288` falls vs `11/288` REF and `5.84/5.98` at `10 kg`), archived pre-continuous artifacts to `logs/_archive_robusthope_20261204/`.
    - Checked out `final_submission`, deleted old `wheel34` fine-tuning files (`speed6_wheel34*.yaml`, `*wheel34*`, `_wheel_limit.py`, `rewrap_final.py`, `gap_probe.py`, `test_wheel_limit.py`, old `14_wheel34` / `eval_wheel34` logs), ported `Lim_33-35` + `robustmaxnew` (`fine_tune/`, `xterra_loco/`, `configs/`, `train/`, `tests/`, `docs/`), preserved `HeadingHoldPolicy` (`scripts/export_deploy.py`, `tests/test_heading_hold.py`) and `S0..S4V -> 08_A2..13_x2_anchor399` continuous logs, and updated `train/branches/tb_sync_final.py` + `train/run_all.py` (`332 passed, 2 skipped, 2 deselected`).
-6. **`2026-12-04 11:01–11:02` Stopped `xt-m4m5-chain` & Prepared Clean `fine_tune/`:**
+6. **`2026-12-04 11:01–11:05` Stopped `xt-m4m5-chain` & Cleaned Post-`X2` Artifacts:**
    - Stopped `xt-m4m5-chain.service` and cancelled monitor timer (`task-853`) after user reported finding a better base model for fine-tuning.
-   - Removed the 3-minute interrupted `branch_speed6_wheel_m4` run, `logs/_tb_pipe`, and empty `logs/robustmaxnew/`, restored `logs/run_all.log`, and paused with zero running training/eval processes awaiting confirmation on `S0..X2` log/model cleanup scope and the new `ref.ckpt` path.
+   - Removed post-`X2` logs/exports (`logs/eval/`, `logs/_archive_robusthope_20261204/`, the 3-minute interrupted `branch_speed6_wheel_m4` run, `logs/_tb_pipe/`, empty `logs/robustmaxnew/`, old `wheel34` `final.pt` / `deploy.yaml` / `submission/*`), restored `logs/run_all.log`, and left `final_submission` cleanly at `X2` (`S0..S4V -> 08_A2..13_x2_anchor399` + `logs/tensorboard/curriculum` + `fine_tune/`) with zero running jobs.
 
 ---
 
