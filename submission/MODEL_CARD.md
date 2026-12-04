@@ -1,14 +1,25 @@
 # Model card
 
-- Policy: wheel-limit speed polish `m5_300` (`branch_speed6_wheel_m5`, `model_300.pt`, branch `Lim_33-35`): warm-started and KL-anchored (`beta = 0.25`, all commands) from `m4_300` (`branch_speed6_wheel_m4/model_300.pt`) with config `configs/branches/speed6_wheel_m5.yaml` and `train/branches/launch_speedlane.sh` (`mode: mixed`, `[33.0, 35.0] rad/s` held from step 0 with `anneal_iters: 0`, `v0_end = 2.924`, `v_wheel_target_end = 2.20`, `thigh_drive 2.0`, `sustained_torque.frac 0.56`, `wide_x_kernel 5.0`), seed 42.
-- Forward command clamp: `-1.5 .. 6.5 m/s` (the trained cap); lateral-acceleration envelope `2.943 m/s^2`.
+- Policy: `hi75_300` (`2026-12-04_16-19-43_branch_speed6_wheel_m5_hi75/model_300.pt`, branch `Lim_33-35`): `300` iterations (out of `500`-iter `hi75` sweep) warm-started and full-command KL-anchored (`XT_ANCHOR_BETA=0.25`, `seed 42`) from `hi7_299` (`branch_speed6_wheel_m5_hi7/model_299.pt`) under `configs/branches/speed6_wheel_m5.yaml` (`XT_E2E_CAP=7.5`, `wheel_adapt` `mode: mixed`, `[33.0, 35.0] rad/s`, `anneal_iters: 0`).
+- Mean training action `std` in `submission/final_weights.pt` (`distribution.std_param`): **`1.8917`** (`min = 0.9785`, `max = 4.0040`) — **pre-`conv2`** (`std < 0.3` convergence run pending; `final.pt` exports the deterministic mean).
+- Forward command clamp: `-1.5 .. 7.5 m/s`; lateral-acceleration envelope `|wz| <= 2.943 / |vx|`.
 - Architecture: MLP `360 -> 512 -> 256 -> 128 -> 16` (ELU), `runners/policy.py`; `50 Hz`; `6 x 60` history, term-major, oldest first. The critic (training only) had 4 extra payload inputs (`418-d`); the deployed actor inputs and outputs are unchanged.
-- `final.pt`: TorchScript, command clamp (`[-1.5, 6.5]`) + lateral-acceleration envelope + actor + zero-command wheel lock (`cmd_eps = 0.05`, `w_eps = 8.0 rad/s`). Stateless, no governor.
-  `sha256`: `a92b842d213d8bdc4f7ce29e859e1aa42e76fefc1f6a9da4567acc444bae20d1`.
-- Leg motor model: official XTerra `o40` curve (`xterra2026`, braking flipped); wheels DC law (`dhav1w_constants.py`), policy adapted for `33-35 rad/s` (`W_max ~ 34.0 rad/s`) wheel limits.
-- Evaluation (`34.0 rad/s` wheel physics, results in `logs/speed6/eval_wheel/wheel_m5_300/`):
-  - `Terrain.py` broad, `72` runs (`seeds 200-223`, `10 kg` corner/friction DR): **`1/72` falls** (`0/24` `cruise55` at `2.35 m/s`, `0/24` `stopgo` at `1.86 m/s`, `1/24` `steer4` at `3.17 m/s`).
-  - Flat `speed_probe` `0 / 10 kg` (`damping` `34 rad/s`): `5.55 / 5.36` at `5.5`, `5.90 / 5.49` at `6.0`, `6.13 / 5.46` at `6.5`, `6.13 / 5.45` at `7.0 m/s` (clamped at `6.5`); `vnl` mode matches (`5.55 / 5.35` at `5.5`, `5.91 / 5.48` at `6.0`, `6.13 / 5.43` at `6.5`); peak `wheel_rad_s_max <= 35.19` (`0 kg`) and `<= 35.50 rad/s` (`10 kg` damping; `<= 35.71` `vnl`).
-  - Sustained `100 m` thigh RMS torque (`34 rad/s`): worst `10 kg @ 6.5` `23.54 N.m` full-run / `26.00 N.m` 5 s window (`<= 26.5 N.m` limit).
-- Mean action `std` in `final_weights.pt` is `1.7601`: the `conv2` (`std < 0.3`) convergence step (and full `288`-run / `deploy_audit` / `--slopes` confirmation) has not been run yet (`final.pt` exports the deterministic mean).
+- `final.pt` == `submission/final.pt`: TorchScript (`[-1.5, 7.5]` clamp + lateral-acceleration envelope + actor + zero-command wheel lock `cmd_eps = 0.05`, `w_eps = 8.0 rad/s`, `brake_k = 0.0`). Stateless, no governor.
+  - `submission/final.pt` & `final.pt` `sha256`: `282d60460a421422ed9817f585f1db5af859da17c57ed7082f25bc7cce1fdfe3`
+  - `submission/final_weights.pt` `sha256`: `3cbd1f240330734e2d391015b6227bebd3ba976faa4569c1845c8d244322c31f`
+  - `submission/deploy.yaml` & `deploy.yaml` `sha256` (byte-identical): `ef5e632465686c4f7b6c667012ca29e9ae22c23394281159cbc06fb17c05f08e`
+- Actuator & wheel parameters (`dhav1w_constants.py` / `dhav1w.xml` / `deploy.yaml`):
+  - Legs: official XTerra `o40` curve (`xterra2026`, braking flipped; hip/thigh `38.71 N.m`, `24.3 rad/s`; calf `77.42 N.m`, `12.15 rad/s`).
+  - Wheels: DC law (`14.0 N.m` stall, `WHEEL_NO_LOAD_SPEED = 38.85 rad/s`, `WHEEL_JOINT_FRICTIONLOSS = 0.2`, `damping = 0.0339`, **`WHEEL_MAX_SPEED = 35.0 rad/s`**, **`WHEEL_ROLL_LIMIT = 3.01 m/s`**); `actions.Vel_*.clip = [-45.0, 45.0]`.
+- Evaluation (`35.0 rad/s` native wheel physics, outputs under `logs/speed6/eval_w35/hi75_300/`):
+  - `Terrain.py` broad (`72` runs, `cruise55`, `stopgo`, `steer4`, `seeds 200-223`, `10 kg` 4-corner COM + friction DR): **`3 / 72` falls (`4.17%`, Wilson CI `[1.43%, 11.55%]`)**; `cruise55`: `2/24` falls at **`3.04 m/s`**; `steer4`: `1/24` falls at **`3.91 m/s`**; `stopgo`: `0/24` falls at **`2.17 m/s`**; by corner: `-x-y 0/18`, `-x+y 0/18`, `+x-y 0/18`, `+x+y 3/18`.
+  - Flat `speed_probe` (`--actuator-model xterra2026`, `5.5 / 6.0 / 6.5 / 7.0 / 7.5 m/s`):
+    - `0 kg`: **`5.81 / 6.29 / 6.65 / 6.86 / 6.89 m/s`**
+    - `10 kg`: **`5.59 / 5.70 / 5.77 / 5.76 / 5.22 m/s`**
+  - Sustained `24 s` `torque_rms_probe` (`6.5 / 7.0 / 7.5 m/s`):
+    - `0 kg`: `vx = 6.66 / 6.89 / 6.95 m/s` (`t_100m = 17.6 / 17.2 / 17.1 s`), worst-leg thigh RMS / 5 s max **`25.6/27.6`**, **`27.2/29.4`**, **`27.5/29.9 N.m`** (exceeds `26.5 N.m` thermal target).
+    - `10 kg`: `vx = 5.78 / 6.04 / 5.72 m/s` (`t_100m = 19.8 / 19.4 / 20.3 s`), thigh **`24.4/26.5`**, **`25.3/28.1`**, **`24.5/28.3 N.m`**.
+  - `deploy_audit.py --actuator-model xterra2026`: **`273 / 307`** checks pass (**`0` falls**, **`0` self-contacts**, `min clear = 0.0251 m`, **`top_speed_0kg = 7.12 m/s`**, `top_speed_10kg = 5.59 m/s`).
+  - `deploy_audit.py --slopes --only slope15 slope20 slope25 --actuator-model xterra2026`: **`0 / 72` falls**, **`289 / 300`** checks pass (`63` knee/base touch ticks on `slope25_down_4.19_10kg`, `min clear = 0.0111 m`).
+  - GPU ADR `selfcol_probe.py` (`486,400` robot-steps): **`40` first self-contacts (`0.08 / 1k` steps)** (`16` same-side wheel-wheel, `17` calf-hip, `5` thigh-trunk, `2` other; `8` fell within `1 s`, `11` total falls).
 - Not hardware-validated (simulation only).
