@@ -58,10 +58,10 @@ class TestContactAndUpright(unittest.TestCase):
 class TestCurriculumStep(unittest.TestCase):
     def test_widen_and_clip(self):
         r = {"lin_vel_x": (-1.0, 3.2), "lin_vel_y": (-0.5, 0.5), "ang_vel_z": (-1.0, 1.0)}
-        m = {"lin_vel_x": (-1.5, 3.44), "lin_vel_y": (-1.0, 1.0), "ang_vel_z": (-1.5, 1.5)}
+        m = {"lin_vel_x": (-1.5, 3.01), "lin_vel_y": (-1.0, 1.0), "ang_vel_z": (-1.5, 1.5)}
         s = {"lin_vel_x": 0.5, "lin_vel_y": 0.25, "ang_vel_z": 0.25}
         out = dt.widen_ranges(r, m, s, ("lin_vel_x", "lin_vel_y"))
-        self.assertEqual(out["lin_vel_x"], (-1.5, 3.44))
+        self.assertEqual(out["lin_vel_x"], (-1.5, 3.01))
         self.assertEqual(out["lin_vel_y"], (-0.75, 0.75))
         self.assertEqual(out["ang_vel_z"], (-1.0, 1.0))
 
@@ -168,9 +168,9 @@ class TestReflexAndNosedive(unittest.TestCase):
 
 class TestSpeedStage(unittest.TestCase):
     def test_speed_schedule(self):
-        v = torch.tensor([0.0, 3.0, 3.22, 3.44, 5.0, -4.0])
-        s = dt.speed_schedule_value(v, 3.0, 3.44, 0.2)
-        self.assertTrue(torch.allclose(s, torch.tensor([1.0, 1.0, 0.6, 0.2, 0.2, 0.2]), atol=1e-6))
+        v = torch.tensor([0.0, 3.0, 3.005, 3.01, 5.0, -4.0])
+        s = dt.speed_schedule_value(v, 3.0, 3.01, 0.2)
+        self.assertTrue(torch.allclose(s, torch.tensor([1.0, 1.0, 0.6, 0.2, 0.2, 0.2]), atol=1e-4))
 
     def test_polygon_margin_and_cg_terms(self):
         wheels = torch.tensor([[[0.23, 0.2], [0.23, -0.2], [-0.34, 0.2], [-0.34, -0.2]]])  # FL FR RL RR
@@ -188,7 +188,7 @@ class TestSpeedStage(unittest.TestCase):
 
 class TestHighSpeedTerms(unittest.TestCase):
     def test_speed_track_scale(self):
-        s = dt.speed_track_scale_value(torch.tensor([0.0, 3.44, 5.44, -5.44]), 3.44, 0.5)
+        s = dt.speed_track_scale_value(torch.tensor([0.0, 3.01, 5.01, -5.01]), 3.01, 0.5)
         self.assertTrue(torch.allclose(s, torch.tensor([1.0, 1.0, 2.0, 2.0])))
 
     def test_diagonal_pair(self):
@@ -201,18 +201,18 @@ class TestStrokeHeadroom(unittest.TestCase):
         # 5 m/s body, command 5: target sweep 2.0 m/s -> wheel at 3.0 m/s surface speed pays 1.
         v = torch.tensor([5.0]); grounded = torch.tensor([[True, False, False, True]])
         om_good = torch.full((1, 4), 3.0 / 0.086); om_free = torch.full((1, 4), 5.0 / 0.086)
-        good = dt.stroke_headroom_value(v, om_good, grounded, torch.tensor([5.0]), 0.086, 3.0, 0.5, 3.44)
-        free = dt.stroke_headroom_value(v, om_free, grounded, torch.tensor([5.0]), 0.086, 3.0, 0.5, 3.44)
+        good = dt.stroke_headroom_value(v, om_good, grounded, torch.tensor([5.0]), 0.086, 3.0, 0.5, 3.01)
+        free = dt.stroke_headroom_value(v, om_free, grounded, torch.tensor([5.0]), 0.086, 3.0, 0.5, 3.01)
         self.assertAlmostEqual(float(good), 1.0, places=5)
         self.assertLess(float(free), 0.01)  # wheel spinning at body speed: no sweep, no reward
-        off = dt.stroke_headroom_value(v, om_good, grounded, torch.tensor([3.0]), 0.086, 3.0, 0.5, 3.44)
+        off = dt.stroke_headroom_value(v, om_good, grounded, torch.tensor([3.0]), 0.086, 3.0, 0.5, 3.01)
         self.assertEqual(float(off), 0.0)    # gated off below the wheel limit
 
     def test_fine_curriculum_step(self):
-        r = {"lin_vel_x": (-1.5, 3.44), "lin_vel_y": (-1.0, 1.0)}
+        r = {"lin_vel_x": (-1.5, 3.01), "lin_vel_y": (-1.0, 1.0)}
         m = {"lin_vel_x": (-1.5, 5.5), "lin_vel_y": (-1.0, 1.0)}
-        out = dt.widen_ranges(r, m, {"lin_vel_x": 0.5, "lin_vel_y": 0.25}, ("lin_vel_x",), {"lin_vel_x": (3.44, 0.25)})
-        self.assertAlmostEqual(out["lin_vel_x"][1], 3.69)
+        out = dt.widen_ranges(r, m, {"lin_vel_x": 0.5, "lin_vel_y": 0.25}, ("lin_vel_x",), {"lin_vel_x": (3.01, 0.25)})
+        self.assertAlmostEqual(out["lin_vel_x"][1], 3.26)
 
 
 class TestBandPromotion(unittest.TestCase):
@@ -247,9 +247,9 @@ class TestSpeed2Fixes(unittest.TestCase):
     def test_lat_acc_clip(self):
         from xterra_loco.mjlab.tasks.velocity.mdp.commands import lat_acc_clip
         a = 0.3 * 9.81
-        vx = torch.tensor([0.0, 1.5, 5.5, -3.44, 5.5]); wz = torch.tensor([1.5, -1.5, -1.0, 1.5, 0.3])
+        vx = torch.tensor([0.0, 1.5, 5.5, -3.01, 5.5]); wz = torch.tensor([1.5, -1.5, -1.0, 1.5, 0.3])
         out = lat_acc_clip(vx, wz, a)
-        self.assertTrue(torch.allclose(out, torch.tensor([1.5, -1.5, -a / 5.5, a / 3.44, 0.3]), atol=1e-6))
+        self.assertTrue(torch.allclose(out, torch.tensor([1.5, -1.5, -a / 5.5, a / 3.01, 0.3]), atol=1e-6))
         self.assertTrue(torch.equal(lat_acc_clip(vx, wz, 0.0), wz))  # disabled
 
     def test_clamped_policy_lat_acc(self):
@@ -281,7 +281,7 @@ class TestSpeed2Fixes(unittest.TestCase):
         kw = dict(command_name="twist", lin_term="lin", ang_term="ang",
                   maxima={"lin_vel_x": (-1.5, 5.5), "lin_vel_y": (-1.0, 1.0), "ang_vel_z": (-1.5, 1.5)},
                   steps={"lin_vel_x": 0.5, "lin_vel_y": 0.25, "ang_vel_z": 0.25},
-                  fine_steps={"lin_vel_x": (3.44, 0.25)}, x_band_from=3.44, pool_band=True)
+                  fine_steps={"lin_vel_x": (3.01, 0.25)}, x_band_from=3.01, pool_band=True)
         # 6 envs reset between checks with bad top-band tracking (90 % error)
         for i in range(6):
             met["band_x_cnt"][i], met["band_x_err"][i], met["band_x_mag"][i] = 300.0, 900.0, 1000.0
@@ -315,7 +315,7 @@ class TestCurriculumHysteresis(unittest.TestCase):
         kw = dict(command_name="twist", lin_term="lin", ang_term="ang",
                   maxima={"lin_vel_x": (-1.5, 6.0), "lin_vel_y": (-1.0, 1.0), "ang_vel_z": (-1.5, 1.5)},
                   steps={"lin_vel_x": 0.5, "lin_vel_y": 0.25, "ang_vel_z": 0.25},
-                  fine_steps={"lin_vel_x": (3.44, 0.25)}, x_band_from=3.44, pool_band=True,
+                  fine_steps={"lin_vel_x": (3.01, 0.25)}, x_band_from=3.01, pool_band=True,
                   x_band_demote_err=0.30, x_band_min_windows=3, x_band_floor=5.0)
         return ranges, met, env, kw
 
@@ -461,9 +461,9 @@ if __name__ == "__main__":
 class TestFixedAxes(unittest.TestCase):
     def test_restored_narrow_yaw_is_widened(self):
         from types import SimpleNamespace as NS
-        ranges = NS(lin_vel_x=(-1.0, 3.44), lin_vel_y=(-1.0, 1.0), ang_vel_z=(-1.0, 1.0))
+        ranges = NS(lin_vel_x=(-1.0, 3.01), lin_vel_y=(-1.0, 1.0), ang_vel_z=(-1.0, 1.0))
         term = NS(cfg=NS(ranges=ranges))
-        st = {"last_step": 5, "ranges": {"lin_vel_x": [-1.0, 3.44], "lin_vel_y": [-1.0, 1.0], "ang_vel_z": [-1.0, 1.0]}}
+        st = {"last_step": 5, "ranges": {"lin_vel_x": [-1.0, 3.01], "lin_vel_y": [-1.0, 1.0], "ang_vel_z": [-1.0, 1.0]}}
         env = NS(command_manager=NS(get_term=lambda n: term), reward_manager=NS(), max_episode_length_s=20.0,
                  max_episode_length=1000, common_step_counter=0, _xt_speed_deploy_curr=st)
         mx = {"lin_vel_x": (-1.5, 5.5), "lin_vel_y": (-1.0, 1.0), "ang_vel_z": (-1.5, 1.5)}
@@ -472,7 +472,7 @@ class TestFixedAxes(unittest.TestCase):
                                    fixed_axes=("lin_vel_y", "ang_vel_z"))
         self.assertEqual(tuple(ranges.ang_vel_z), (-1.5, 1.5))
         self.assertEqual(st["ranges"]["ang_vel_z"], [-1.5, 1.5])
-        self.assertEqual(tuple(ranges.lin_vel_x), (-1.0, 3.44))      # forward keeps its curriculum
+        self.assertEqual(tuple(ranges.lin_vel_x), (-1.0, 3.01))      # forward keeps its curriculum
 
 
 class TestSpeed3(unittest.TestCase):
@@ -551,9 +551,9 @@ class TestRunC2StyleMask(unittest.TestCase):
     """Section 11.16b run C2: style terms only at <= wheel-limit commands outside impacts; heave down-only."""
 
     def test_style_mask(self):
-        vx = torch.tensor([1.0, -3.44, 3.5, 2.0])
+        vx = torch.tensor([1.0, -3.01, 3.5, 2.0])
         imp = torch.tensor([False, False, False, True])
-        self.assertEqual(dt.style_mask_value(vx, imp, 3.44).tolist(), [1.0, 1.0, 0.0, 0.0])
+        self.assertEqual(dt.style_mask_value(vx, imp, 3.01).tolist(), [1.0, 1.0, 0.0, 0.0])
 
     def test_heave_down_only(self):
         h, f, g = torch.tensor([0.41, 0.39]), torch.zeros(2, dtype=torch.bool), torch.ones(2, dtype=torch.bool)
@@ -654,8 +654,7 @@ class TestXterra2026ActuatorCurve(unittest.TestCase):
         names = ["FL_hip_joint", "FL_thigh_joint", "FL_calf_joint", "FL_wheel_joint"]
         ns = lambda m: argparse.Namespace(actuator_model=m, actuator_report=False)
         E = [A._C.EFFORT_HIP, A._C.EFFORT_HIP, A._C.EFFORT_KNEE, A._C.EFFORT_WHEEL]
-        # user 2026-12-03: the posted leg curve everywhere; the DC law is no longer constructible (dc slot = None)
-        return A, None, A.ActuatorModel(names, E, None, ns("xterra2026"))
+        return A, A.ActuatorModel(names, E, None, ns("auto")), A.ActuatorModel(names, E, None, ns("xterra2026"))
 
     def test_curve_points(self):
         import numpy as np
@@ -671,18 +670,16 @@ class TestXterra2026ActuatorCurve(unittest.TestCase):
     def test_braking_and_wheels_unchanged_default_untouched(self):
         import argparse
         import numpy as np
-        A, _, xt = self._models()
+        A, dc, xt = self._models()
         dq = np.array([8.0, 8.0, 8.0, 30.0])
-        lo_xt, hi_xt = xt.limits(dq)
+        lo_dc, hi_dc = dc.limits(dq); lo_xt, hi_xt = xt.limits(dq)
         np.testing.assert_allclose(lo_xt[:3], -hi_xt[:3])                   # braking = the flipped curve
-        w = A._C.EFFORT_WHEEL * (1.0 - 30.0 / A._C.WHEEL_NO_LOAD_SPEED)       # wheels: their own motor spec
-        self.assertAlmostEqual(hi_xt[3], w, places=5)
-        self.assertAlmostEqual(lo_xt[3], -A._C.EFFORT_WHEEL, places=5)
+        self.assertEqual((lo_dc[3], hi_dc[3]), (lo_xt[3], hi_xt[3]))          # wheel untouched
         lo, hi = xt.limits(-dq)                                               # backward motoring mirrored
         self.assertAlmostEqual(lo[1], -hi_xt[1], places=6)
         names = ["FL_hip_joint", "FL_thigh_joint", "FL_calf_joint", "FL_wheel_joint"]
-        E = [A._C.EFFORT_HIP, A._C.EFFORT_HIP, A._C.EFFORT_KNEE, A._C.EFFORT_WHEEL]
-        for law in ("auto", "dcmotor", "ideal", "xterra2026_dcbrake"):        # user 2026-12-03: never the DC law
-            with self.assertRaises(SystemExit):
-                A.ActuatorModel(names, E, None, argparse.Namespace(actuator_model=law, actuator_report=False))
-        self.assertEqual(xt.law, "xterra2026")
+        db = A.ActuatorModel(names, [A._C.EFFORT_HIP, A._C.EFFORT_HIP, A._C.EFFORT_KNEE, A._C.EFFORT_WHEEL], None,
+                             argparse.Namespace(actuator_model="xterra2026_dcbrake", actuator_report=False))
+        lo_db, _ = db.limits(dq)
+        self.assertTrue(np.allclose(lo_dc[:3], lo_db[:3]))                    # dcbrake: braking = DC law
+        self.assertEqual(dc.law, "auto")

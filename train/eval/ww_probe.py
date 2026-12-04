@@ -63,7 +63,9 @@ geom_body = torch.tensor(mjm.geom_bodyid, device=dev)
 wheel_mj = {w: body_name.index(f"{w}_wheel") for w in ("FL", "FR", "RL", "RR")}
 tm = env.termination_manager
 fall_terms = [t for t in ("fell_over", "base_contact", "bad_root_state") if t in tm.active_terms]
-from xterra_loco.mjlab.assets.dhav1w.dhav1w_constants import WHEEL_ROLL_LIMIT as WL  # noqa: E402
+from xterra_loco.mjlab.assets.dhav1w.dhav1w_constants import DHAV1W_WHEEL_RADIUS as _WR, WHEEL_ROLL_LIMIT as _WL_DEFAULT  # noqa: E402
+_w_env = os.environ.get("XT_EVAL_WHEEL_WMAX", "").strip()
+WL = float(_w_env) * _WR if _w_env else _WL_DEFAULT
 BANDS = [(-1.5, 2.0), (2.0, WL), (WL, 4.0), (4.0, CAP + 1e-6)]
 EDGES = [0.18, 0.20, 0.22, 0.25, 0.30, 0.35, 0.40, 0.50, 9.0]
 
