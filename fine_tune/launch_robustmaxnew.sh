@@ -9,7 +9,7 @@ if systemctl --user is-active -q xt-robustmaxnew 2>/dev/null; then
   echo "xt-robustmaxnew is already running"; exit 1
 fi
 if systemctl --user reset-failed xt-robustmaxnew 2>/dev/null || systemctl --user status >/dev/null 2>&1; then
-  systemd-run --user --unit xt-robustmaxnew --working-directory="$REPO" -p MemoryMax=36G --setenv=PY="$PY" \
+  systemd-run --user --unit xt-robustmaxnew --working-directory="$REPO" -p MemoryMax=28G --setenv=PY="$PY" \
     /bin/bash "$REPO/fine_tune/run_robustmaxnew.sh"
   systemctl --user is-active -q xt-robustmaxnew-tb || systemd-run --user --unit xt-robustmaxnew-tb \
     --working-directory="$REPO" -p MemoryMax=4G "$(dirname "$PY")/tensorboard" \

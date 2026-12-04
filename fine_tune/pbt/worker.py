@@ -42,7 +42,7 @@ def segment_env(C: dict, H: Path, ins: dict, cfg_copy: Path) -> dict:
     env.update({"XT_E2E_CONFIG": str(cfg_copy), "XT_E2E_CAP": repr(float(meta["cap"])),
                 "XT_E2E_CARRIED": str(H / "ref" / "carried_ranges.json"), "XT_CARRY_CURRICULUM": "1",
                 "XT_ANCHOR_BETA": f"{float(C['anchor_beta']):g}", "XT_ANCHOR_CKPT": str(H / "ref" / "model_REF.pt"),
-                "OMP_NUM_THREADS": env.get("OMP_NUM_THREADS", "8"),
+                "OMP_NUM_THREADS": env.get("OMP_NUM_THREADS", "4"),
                 "PYTORCH_CUDA_ALLOC_CONF": "expandable_segments:True"})
     return env
 
