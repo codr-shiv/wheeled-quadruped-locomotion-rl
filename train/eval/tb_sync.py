@@ -35,7 +35,7 @@ HINT = {
     "Loss/value": "stable (jump at S1 start = fall penalty appears)", "Loss/surrogate": "near 0",
     "Loss/entropy": "slowly DOWN", "Loss/symmetry": "DOWN", "Loss/anchor": "small (S2+)",
     "Loss/learning_rate": "stable", "Policy/mean_std": "slowly DOWN, no blow-up",
-    "Curriculum/command_levels/lin_vel_x_max": "UP: commanded speed cap (3.44 S0, 5.5 S1+)",
+    "Curriculum/command_levels/lin_vel_x_max": "UP: commanded speed cap (3.01 S0, 5.5 S1+)",
     "Curriculum/command_levels/lin_vel_y_max": "UP to 1.0", "Curriculum/command_levels/ang_vel_z_max": "UP to 1.5",
     "Curriculum/command_levels/band_x_rel_err": "DOWN, < 0.20 to promote the cap",
     "Curriculum/command_levels/band_x_level_err": "DOWN, < 0.20", "Curriculum/command_levels/x_demotions": "FLAT",
@@ -105,7 +105,7 @@ def _scalars(run_dir: Path) -> dict[str, list[tuple[int, float]]]:
         for t in ea.Tags().get("scalars", []):
             if t not in IMPORTANT:
                 continue
-            # NaN = "not available yet" (e.g. the top-band error before the cap reaches 3.44): leave a gap
+            # NaN = "not available yet" (e.g. the top-band error before the cap reaches 3.01): leave a gap
             out.setdefault(t, []).extend((e.step, e.value) for e in ea.Scalars(t) if math.isfinite(e.value))
     return out
 
