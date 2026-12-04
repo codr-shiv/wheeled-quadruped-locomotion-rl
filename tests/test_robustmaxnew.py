@@ -82,10 +82,26 @@ class TestRobustmaxNew(unittest.TestCase):
         self.assertEqual(rm.hi_cmds(m["probe"], ref["probe"]), (6.0, 6.5, 7.0))
         self.assertAlmostEqual(rm.F_speed(m, ref), (0.70 * 0.20 / 3 + 0.30 * 0.70 / 3) / rm.SPEED_UNIT)
 
-    def test_config_is_hi7_at_cap7(self):
+    def test_speed_score_adds_cmd75_when_probed(self):   # user 2026-12-05: hi75 trains to 7.5 -> check up to 7.5
+        ref, m = _make_metrics(), _make_metrics(v34=(6.00, 5.55))
+        for x in (ref, m):
+            x["probe"].update({"7@0kg": 6.4, "7@10kg": 5.0, "7.5@0kg": 6.5, "7.5@10kg": 4.2})
+        m["probe"]["7.5@10kg"] = 4.6
+        self.assertEqual(rm.hi_cmds(m["probe"], ref["probe"]), (6.0, 6.5, 7.0, 7.5))
+        dv = (0.70 / 4) * (0.10 + 0.10 + 0.0 + 0.4) + (0.30 / 4) * (0.10 + 0.10 + 0.0 + 0.0)
+        self.assertAlmostEqual(rm.F_speed(m, ref), dv / rm.SPEED_UNIT)
+        del ref["probe"]["7.5@0kg"], ref["probe"]["7.5@10kg"]   # REF without 7.5: fall back to the common commands
+        self.assertEqual(rm.hi_cmds(m["probe"], ref["probe"]), (6.0, 6.5, 7.0))
+
+    def test_evaluator_probes_up_to_the_cap(self):
+        src = (REPO / "fine_tune/pbt/eval_robustmaxnew.py").read_text()
+        self.assertIn('("7.5",) if float(a.cap) >= 7.5', src)
+        self.assertIn('("7.5",) if float(cap) >= 7.5', src)
+
+    def test_config_is_hi75_at_cap75(self):
         C = K.load_cfg(REPO / "fine_tune/robustmaxnew.yaml")
-        self.assertEqual(C["ref"]["ckpt"], "logs/speed6/16_wheel_m5_hi7/selected/model_299.pt")
-        self.assertEqual(float(C["ref"]["cap"]), 7.0)
+        self.assertEqual(C["ref"]["ckpt"], "logs/speed6/17_wheel_m5_hi75/selected/model_300.pt")
+        self.assertEqual(float(C["ref"]["cap"]), 7.5)
         self.assertEqual(float(C["limits"]["torque_max"]), 26.5)
         self.assertIn("XT_WHEEL_ERA", K.EXTRA_SCRUB)
 

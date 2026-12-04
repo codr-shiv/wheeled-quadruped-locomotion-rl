@@ -1,5 +1,5 @@
-# robustmaxnew: aligned robustness-first CDCL + PBT on hi7_299 (X2 -> m4 -> m5 -> hi7, docs/speed6/REPRODUCE_X2_TO_HI7.md;
-# method docs/speed6/robustmaxnew.md). Chain step 17 of train/run_all.py.
+# robustmaxnew ("robusthope"): aligned robustness-first CDCL + PBT on hi75_300 (X2 -> m4 -> m5 -> hi7 -> hi75,
+# docs/speed6/REPRODUCE_X2_TO_HI7.md; method docs/speed6/robustmaxnew.md). Step 18 of train/run_all.py (user 2026-12-05).
 mode: robustmaxnew
 task: xTerra-Mjlab-Velocity-Dhav1w-E2E-PBT
 experiment: mjlab/dhav1w/robustmaxnew
@@ -7,13 +7,13 @@ run_prefix: rm
 num_envs: 4096
 iters_arg: 501
 ref:
-  label: "hi7_299"
-  ckpt: logs/speed6/16_wheel_m5_hi7/selected/model_299.pt
-  sha256: f9f0da2acf3ef82556d8aa2f2bc7f9d831075b08e2ca087c70c6391983aa6068
-  iter: 299
+  label: "hi75_300"
+  ckpt: logs/speed6/17_wheel_m5_hi75/selected/model_300.pt
+  sha256: 02f40d16d3cc564e8fdccd54ec0dd5d3ec5d514768eb94240a00205d32dda133
+  iter: 300
   config: configs/branches/speed6_robusthope.yaml
   carried: logs/pipeline/S4V/carried_ranges.json
-  cap: 7.0                     # user 2026-12-04: hi7's trained cap; probes / torque also at cmd 7.0
+  cap: 7.5                     # user 2026-12-05: hi75's trained cap; speed / torque scored at cmd 6.0 / 6.5 / 7.0
   gpu_repeats: 2
 anchor_beta: 0.15
 seed_base: 1000

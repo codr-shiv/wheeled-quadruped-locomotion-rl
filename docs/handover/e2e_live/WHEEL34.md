@@ -322,3 +322,50 @@ After the search stops: `coordinator.py --config fine_tune/robustmaxnew.yaml fin
   writes logs/eval/EVALUATION.md (std now read from the checkpoint: 1.852), exports (wheel lock -> heading hold 2.0 ->
   clamp -1.5..7.0 -> actor), copies to the root and submission/. final.pt sha 145137e03ebc. Tests 364 passed.
   NOT std-reduced (organisers asked < 0.3 on Discord 30 Nov). xt-compare-w (W 33/35 comparison) stopped for this.
+- 23:2x User: main reset to 5001d21 (hi75_300 export) by force-with-lease (removed 08f8387, the r01/m1 export on top of
+  main). final_submission keeps d0a9705 (r01/m1 final.pt). The final 4-model evaluation (xt-final-eval) was stopped at
+  the user's request before any result.
+
+## 2026-12-04 23:55 — REWIND to hi7, build hi75 (user, REPRODUCE_X2_TO_HI7(1).md stage 4)
+- Fine-tune logs moved to `logs/_discarded/finetune_20261204/` (README there): robustmaxnew hub (rounds 1-2), former
+  step 17 (r01/m1), its logs/eval, lineage, final / quick / W-comparison evaluations, member raw runs.
+- `train/run_all.py` CHAIN + step 17 `17_wheel_m5_hi75`: speed6_wheel_m5.yaml, cap 7.5, 500 it, warm + KL anchor 0.25 =
+  hi7_299 at every command, seed 42, keeps model_300 (hi75_300, the doc's selection). Later steps renumbered:
+  18_finetune, 19_speedtune, 20_conv2 (--ship 18_finetune / 19_speedtune); TensorBoard HI75 = stage 17.
+- 23:59 LAUNCHED: unit xt-hi75-chain (`run_all.py --stop-after chain`); log logs/speed6/branch_speed6_wheel_m5_hi75.train.log.
+  Verified: warm start + anchor = hi7_299, beta 0.25, lin_vel_x [-1.5, 7.5], x_band_floor 7.5, wheels 38.85 no-load.
+- Root final.pt / deploy.yaml / submission/ still hold the r01/m1 export (final_submission d0a9705) until hi75 is exported.
+- 00:20 hi75 DONE (500 it, 23:59-00:20): hi75_300 = logs/speed6/17_wheel_m5_hi75/selected/model_300.pt (sha 02f40d16d3cc);
+  at it 300: reward 91.1, episode 832, 0 training falls, std 1.87, commands to 7.5. TensorBoard rebuilt: one run,
+  cumulative 0 -> 19911, monotonic; hi7 19311-19610, hi75 19611-19911 (cut at 300); wheel band [33, 35] throughout.
+  Not exported (user: "not yet"); nothing committed for the rewind yet.
+
+## 2026-12-05 00:57 — robusthope fine-tune on hi75_300 (step 18) LAUNCHED (user: "run the robusthope finetuning on the hi75")
+User calls: cap 7.5 (hi75's own; speed / torque still scored at cmd 6.0 / 6.5 / 7.0), torque_max 26.5 N*m (hardware
+bound; hi75 measured 27.6-29.9 on the other PC), stop rule: "every member vetoed twice" stops only WITHOUT progress
+(best F - P_pen of the last two all-vetoed rounds must rise by early_stop.min_gain 0.5; `coordinator.round_progress`,
+both suites; test tests/test_pbt_protocol.py::TestStopOnlyWithoutProgress). fine_tune/robustmaxnew.yaml ref =
+logs/speed6/17_wheel_m5_hi75/selected/model_300.pt (sha 02f40d16d3cc), iter 300. Fresh hub (code 461f3e2479c5),
+eval_workers 12, pre-check (push falls -> 144-run falls -> slow recoveries -> speed), members continue from the scored
+checkpoint. Unit xt-robustmaxnew; live TB :6009. Tests 365 passed. ~3 h per round, up to 6 rounds.
+- 02:3x Speed fine-tune REMOVED (user): fine_tune_speed/, configs/branches/speed6_speedmaxnew.yaml,
+  tests/test_speedmaxnew.py, docs/speed6/speedmaxnew.md, run_all FTS / step_speedtune / --ship 19_speedtune, TensorBoard
+  FTS stage. std step is now 19 (19_conv2, from 18_finetune). README / CLAUDE.md updated. Tests 358 passed; running
+  fine-tune hash unchanged (one comment in fine_tune/pbt/coordinator.py still mentions speedmaxnew: hashed, left alone).
+- Unit xt-after-search (fine_tune/ops/after_search.sh): waits for the search to stop, runs `coordinator.py final`; if it
+  names a winner -> `run_all.py --stop-after finetune` (lineage, logs/speed6/18_finetune, TensorBoard) and stops; if
+  no member passed every limit -> stops and waits for the user's pick (user: "ask me then"). Log:
+  logs/robustmaxnew/after_search.log. No std step, export or commit afterwards.
+- 02:4x User: "trained to 7.5 m/s, check up till here". Report-only probe at cmd 7.5 (34 rad/s): hi75 0 kg 6.76 /
+  10 kg 4.28 m/s; r1m0 6.70 / 4.10; r1m1 5.05 / 3.76 (logs/robustmaxnew/check_7p5/). Permanent change at the round-1
+  boundary: unit xt-ft-cmd75 (fine_tune/ops/boundary_cmd75.py) STOPs after round 1, applies
+  fine_tune/ops/cmd75_evaluator.patch (evaluator probes speed 33/34/35 rad/s and sustained torque also at cmd 7.5 when
+  cap >= 7.5; robustmaxnew.hi_cmds adds 7.5 when every compared probe has it, F_speed weights spread evenly), probes
+  REF hi75 at 7.5 and merges it into ref/metrics.json (torque bound = worst over all commands), re-syncs the hash
+  (provenance), relaunches round 2 and re-arms xt-after-search (paused meanwhile so the boundary STOP does not trigger it).
+- 02:58 RESTART (user: restart with 7.5 checks from round 1): stopped xt-ft-cmd75 + the run; round 1 (judged to cmd 7.0)
+  moved to logs/_discarded/finetune_hi75_r1_cmd70_20261205/ (README there). fine_tune/ops/cmd75_evaluator.patch applied
+  to fine_tune/pbt (eval probes speed 33/34/35 + torque at cmd 7.5 when cap >= 7.5; hi_cmds / F_speed include 7.5);
+  tests (test_speed_score_adds_cmd75_when_probed, test_evaluator_probes_up_to_the_cap); 360 passed. Fresh hub
+  (code e04eb022055d), REF hi75_300 cap 7.5, xt-robustmaxnew launched 02:58; xt-after-search re-armed.
+  fine_tune/ops/boundary_cmd75.py is no longer needed (kept as the record of the planned boundary path).

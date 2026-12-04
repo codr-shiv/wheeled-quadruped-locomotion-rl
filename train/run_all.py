@@ -23,6 +23,8 @@ Steps (each one's output is the next one's input; nothing is picked by hand):
           anchor 0.25 = m4_300, every command; m5_300 (`model_300.pt`) used next.
        16 wheel_m5_hi7 (cap extension, docs/speed6/REPRODUCE_X2_TO_HI7.md): m5's config with cap 7.0, 300 it,
           warm start + KL anchor 0.25 = m5_300, every command; hi7_299 (`model_299.pt`) used next.
+       17 wheel_m5_hi75 (same doc, stage 4): hi7's setup at cap 7.5, 500 it, warm start + KL anchor 0.25 = hi7_299;
+          hi75_300 (`model_300.pt`) used next. (Steps 18-19: robustness fine-tune, std reduction.)
   3. conv2 action-std reduction on hi7_299 (std -> 0.25 over 1000 it, held to 1200; anchor 0.3, cap 7.0)
      -> `logs/speed6/17_conv2` (`launch_conv2.sh`). The doc's Stage 4 "Finetune" is an empty placeholder.
      Every training step -> logs/speed6/<NN_stage>/{runs (tfevents, params), selected (checkpoint used next), train.log}
@@ -78,29 +80,25 @@ CHAIN = (
      "14_wheel_m4", "", 0.25),
     ("16_wheel_m5_hi7", "branch_speed6_wheel_m5_hi7", "configs/branches/speed6_wheel_m5.yaml", 7.0, 300, 299,
      "15_wheel_m5", "15_wheel_m5", "", 0.25),
+    # 17 hi75 (user 2026-12-04 ~23:55; docs/speed6/REPRODUCE_X2_TO_HI7.md stage 4): hi7's setup at cap 7.5, 500 it,
+    # warm start + KL anchor 0.25 = hi7_299 at every command, seed 42; hi75_300 (model_300.pt) used next.
+    ("17_wheel_m5_hi75", "branch_speed6_wheel_m5_hi75", "configs/branches/speed6_wheel_m5.yaml", 7.5, 500, 300,
+     "16_wheel_m5_hi7", "16_wheel_m5_hi7", "", 0.25),
 )
 WHEEL_W = "34.0"
-# 17 fine-tune (user 2026-12-04): robustmaxnew CDCL + PBT search on hi7_299 (fine_tune/robustmaxnew.yaml, cap 7.0),
+# 18 fine-tune (user 2026-12-04; was step 17 before hi75): robustmaxnew CDCL + PBT search on hi7_299 (fine_tune/robustmaxnew.yaml, cap 7.0),
 # run ONCE (bash fine_tune/launch_robustmaxnew.sh, then coordinator.py final); its winner's lineage (every segment's
 # scales, seed, parent, checkpoint passed on) is recorded in FT["lineage"] and is what this step reproduces: from the
 # search's own runs when they are on disk, else by replaying the segments in order (fine_tune/pbt/replay.py).
-FT = {"dir": "17_finetune", "tag": "3 fine-tune", "from": "16_wheel_m5_hi7", "suite": "fine_tune",
+FT = {"dir": "18_finetune", "tag": "3 fine-tune", "from": "17_wheel_m5_hi75", "suite": "fine_tune",
       "config": "fine_tune/robustmaxnew.yaml", "hub": "logs/robustmaxnew/hub", "lineage": "fine_tune/lineage_hi7.json",
       "replay_hub": "logs/robustmaxnew/replay_hi7", "launcher": "fine_tune/launch_robustmaxnew.sh",
       "ref_config": "configs/branches/speed6_robusthope.yaml"}
-# 18 speed fine-tune (user 2026-12-04; docs/speed6/speedmaxnew.md, fine_tune_speed/README.md): the same suite copied
-# into fine_tune_speed/ with SPEED as the objective and every robustness bound vs step 17's winner; thigh_legs /
-# knee_wall from patch 01 (applied here, after step 17); ref block from fine_tune_speed/prepare_ref.py.
-FTS = {"dir": "18_speedtune", "tag": "3b speed fine-tune", "from": "17_finetune", "suite": "fine_tune_speed",
-       "config": "fine_tune_speed/speedmaxnew.yaml", "hub": "logs/speedmaxnew/hub",
-       "lineage": "fine_tune_speed/lineage_speed.json", "replay_hub": "logs/speedmaxnew/replay",
-       "launcher": "fine_tune_speed/launch_speedmaxnew.sh", "ref_config": "configs/branches/speed6_speedmaxnew.yaml",
-       "patch": "fine_tune_speed/patches/01_thigh_legs_knee_wall.patch"}
-# 18 action-std convergence (plan: docs/handover/e2e_live/STD_CONVERGENCE.md section 7): conv2 (anchor at the current
+# 19 action-std convergence (plan: docs/handover/e2e_live/STD_CONVERGENCE.md section 7): conv2 (anchor at the current
 # std, beta 0.3; exploration noise moved into the env, k 1.0; entropy 0; std set after the update), 1000-it anneal to
 # 0.25 + 200 held, in the start model's OWN env (std_env()); the checkpoint = train/branches/select_std.py's choice
 # among SELECT_ITS (all std 0.25) vs the start model under the fine-tune's bounds; none passes -> stop, ship nothing.
-STD = {"dir": "19_conv2", "run": "branch_conv2_w35_ft", "from": "18_speedtune", "cap": 7.0,
+STD = {"dir": "19_conv2", "run": "branch_conv2_w35_ft", "from": "18_finetune", "cap": 7.0,
        "anneal": 1000, "iters": 1200, "beta": 0.3, "perturb": 1.0, "select_its": (1000, 1100, 1199)}
 HI7_ENV = ("configs/branches/speed6_wheel_m5.yaml", "xTerra-Mjlab-Velocity-Dhav1w-E2E-S4V")   # hi7's own env
 EXPORT_FLAGS = ["--lat-acc", "2.943", "--vx-max", "7.0", "--heading-hold", "2.0"]   # user 2026-12-04: heading hold k 2.0; clamp 7.0 m/s (trained to 7.0)
@@ -283,25 +281,6 @@ def _ft_replay(spec: dict, L: dict) -> Path:
     return H
 
 
-def _speed_prereqs(dry: bool) -> bool:
-    """Step 18 needs the thigh_legs / knee_wall terms (patch 01, applied only after step 17, so the running
-    robustness search never saw a code change) and its ref block filled from step 17 (prepare_ref.py)."""
-    terms = REPO / "xterra_loco/mjlab/tasks/velocity/mdp/speed6_terms.py"
-    patched = "\nclass knee_wall:" in terms.read_text()
-    if dry:
-        log(f"[{FTS['tag']}] patch 01 {'applied' if patched else 'NOT applied yet'}; ref from {FTS['from']}")
-        return patched
-    if not patched:
-        rc = sh(["git", "apply", "-p1", FTS["patch"]])
-        if rc != 0:
-            raise SystemExit(f"[{FTS['tag']}] {FTS['patch']} does not apply")
-        log(f"[{FTS['tag']}] applied {FTS['patch']}")
-    rc = sh([PY, "fine_tune_speed/prepare_ref.py"])
-    if rc != 0:
-        raise SystemExit(f"[{FTS['tag']}] prepare_ref.py failed")
-    return True
-
-
 def step_search(spec: dict, dry: bool) -> Path | None:
     """Steps 17 / 18: collect a fine-tune search's winner into logs/speed6/<dir>/{runs/NN_rRR_mM, selected,
     lineage.json, train_env.yaml, hub.json}: from the search's own runs, or (--from-zero) by replaying its lineage."""
@@ -309,8 +288,6 @@ def step_search(spec: dict, dry: bool) -> Path | None:
     if ckpt_of(spec["dir"]):
         log(f"[{tag}] done: {ckpt_of(spec['dir']).relative_to(REPO)}")
         return ckpt_of(spec["dir"])
-    if spec is FTS:
-        _speed_prereqs(dry)
     lin = REPO / spec["lineage"]
     L = json.load(open(lin)) if lin.exists() else (None if dry else _ft_record_lineage(spec))
     if L is None:
@@ -372,14 +349,10 @@ def step_finetune(dry: bool) -> Path | None:
     return step_search(FT, dry)
 
 
-def step_speedtune(dry: bool) -> Path | None:
-    return step_search(FTS, dry)
-
-
 def std_env() -> tuple[str, str, str]:
     """(config, task, why) the std step trains in = its start model's own training env: the fine-tune winner's
     last-segment config (task E2E-PBT: fine_tune scales, frozen forces, wheel-band bias), else hi7's."""
-    for spec in (FTS, FT):   # the latest search with a winner = the start model's own env
+    for spec in (FT,):   # the fine-tune winner's env = the start model's own env
         te = SP6 / spec["dir"] / "train_env.yaml"
         if te.exists():
             return str(te.relative_to(REPO)), "xTerra-Mjlab-Velocity-Dhav1w-E2E-PBT", f"{spec['dir']} winner's env"
@@ -433,7 +406,7 @@ def mean_std_last(run_dir: Path) -> float | None:
     return max(vals)[1] if vals else None
 
 
-def write_evaluation(ck: Path, ev: Path, desc: str = "hi7 -> robustness fine-tune -> speed fine-tune -> action-std reduction") -> None:
+def write_evaluation(ck: Path, ev: Path, desc: str = "hi75 -> robustness fine-tune -> action-std reduction") -> None:
     """logs/eval/EVALUATION.md (guidelines section 2: speed, CoT, push recovery, payload) from the evaluation files:
     an eval_speed6.py folder (S4V gate audit + speedprobe_hi.json + terrain288.json) or an eval_wheel34.py folder
     (audit/ + speed_34_damping.json + terrain288.json)."""
@@ -542,7 +515,7 @@ def step_tensorboard(dry: bool) -> None:
 def from_zero() -> None:
     ts = time.strftime("%Y%m%d_%H%M%S")
     dst = REPO / "logs" / f"_previous_{ts}"
-    for p in ("pipeline", "speed6", "eval", "tensorboard", "him_rsl_rl", "robustmaxnew", "speedmaxnew"):
+    for p in ("pipeline", "speed6", "eval", "tensorboard", "him_rsl_rl", "robustmaxnew"):
         if (REPO / "logs" / p).exists():
             dst.mkdir(parents=True, exist_ok=True)
             shutil.move(str(REPO / "logs" / p), str(dst / p))
@@ -554,9 +527,9 @@ def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--dry", action="store_true")
     ap.add_argument("--from-zero", action="store_true")
-    ap.add_argument("--stop-after", choices=("chain", "finetune", "speedtune", "std", "eval", "export"), default=None,
+    ap.add_argument("--stop-after", choices=("chain", "finetune", "std", "eval", "export"), default=None,
                     help="stop after this step (then rebuild TensorBoard); e.g. collect a chain step only")
-    ap.add_argument("--ship", choices=("17_finetune", "18_speedtune"), default=None,
+    ap.add_argument("--ship", choices=("18_finetune",), default=None,
                     help="ship that step's selected checkpoint (no later step): its search evaluation -> logs/eval, "
                          "export -> final.pt (user 2026-12-04: final.pt = step 17's r01/m1 model_300, before std)")
     ap.add_argument("--skip-std", action="store_true",
@@ -570,8 +543,6 @@ def main() -> int:
     step_chain(a.dry)
     if a.ship:   # ship a fine-tune step's checkpoint directly (its own search evaluation; no std step)
         ck = step_finetune(a.dry)
-        if a.ship == "18_speedtune":
-            ck = step_speedtune(a.dry)
         if not a.dry and ck is not None:
             ev = SP6 / a.ship / "eval"
             if not (ev / "terrain288.json").exists():
@@ -589,9 +560,8 @@ def main() -> int:
             step_export(ck, a.dry, CHAIN[-1][0])
     elif a.stop_after != "chain":
         ft = step_finetune(a.dry)
-        st = step_speedtune(a.dry) if (ft or a.dry) and a.stop_after != "finetune" else None
-        ck = step_std(a.dry) if (st or a.dry) and a.stop_after not in ("finetune", "speedtune") else None
-        if a.stop_after not in ("std", "finetune", "speedtune"):
+        ck = step_std(a.dry) if (ft or a.dry) and a.stop_after != "finetune" else None
+        if a.stop_after not in ("std", "finetune"):
             step_eval(ck, a.dry)
             if a.stop_after != "eval":
                 step_export(ck, a.dry)

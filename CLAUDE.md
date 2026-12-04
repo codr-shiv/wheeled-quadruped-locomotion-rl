@@ -56,15 +56,15 @@ Evaluation commands (Terrain.py broad screen, deploy audit, MuJoCo viewer) are i
   `WHEEL_ROLL_LIMIT = 3.01`, damping 0.0339. `XT_WHEEL_ERA=w40` (45 / 40 / 3.44, damping 0.03388889) is set by
   `train/run_all.py` only for the pipeline S0–S4V and steps 08–13 (A2 … X2), which were trained on those wheels;
   every later step and every evaluation uses the default w35. Nothing else may carry the old values.
-- Path after X2 (`train/run_all.py`, values in `CHAIN` / `FT` / `FTS` / `STD`): 14 wheel_m4 (35 → [33, 35] rad/s over
-  300 it, mixed damping / v_nl plant), 15 wheel_m5 (cap 6.5), 16 hi7 (cap 7.0) — docs/speed6/REPRODUCE_X2_TO_HI7.md;
-  17 robustness fine-tune (`fine_tune/robustmaxnew.yaml`, PBT on hi7); 18 speed fine-tune (`fine_tune_speed/`, same
-  suite, speed objective, robustness bounds vs 17; needs `fine_tune_speed/patches/01_thigh_legs_knee_wall.patch`,
-  applied by run_all only after 17); 19 action-std convergence (conv2 in the start model's own env, checkpoint by
-  `train/branches/select_std.py`). Searches run once; their winner lineages (`fine_tune/lineage_hi7.json`,
-  `fine_tune_speed/lineage_speed.json`) are what `--from-zero` replays.
-- A running search hashes its code (`fine_tune*/pbt/common.py` CODE_FILES + its config): never edit those files
-  while it runs (`fine_tune_speed/` is a separate copy for that reason).
+- Path after X2 (`train/run_all.py`, values in `CHAIN` / `FT` / `STD`): 14 wheel_m4 (35 → [33, 35] rad/s over 300 it,
+  mixed damping / v_nl plant), 15 wheel_m5 (cap 6.5), 16 hi7 (cap 7.0), 17 hi75 (cap 7.5, model_300) —
+  docs/speed6/REPRODUCE_X2_TO_HI7.md; 18 robustness fine-tune (`fine_tune/robustmaxnew.yaml`, PBT on hi75); 19
+  action-std convergence (conv2 in the start model's own env, checkpoint by `train/branches/select_std.py`). The search
+  runs once; its winner lineage (`fine_tune/lineage_hi7.json`) is what `--from-zero` replays. The speed fine-tune
+  (former `fine_tune_speed/`) was removed 2026-12-05 (user). The first fine-tune on hi7 is in
+  `logs/_discarded/finetune_20261204/`.
+- A running search hashes its code (`fine_tune/pbt/common.py` CODE_FILES + its config): never edit those files while
+  it runs.
 - Evaluation on the reduced wheels: `XT_EVAL_WHEEL_WMAX=34 XT_EVAL_WHEEL_MODE=damping|vnl` (`train/eval/wheel_eval_hook.py`,
   also wraps `MjSpec.compile` for payload scenes); the fine-tune evaluators set it themselves.
 - Every script puts this repo first on `sys.path` (the dhav env's editable `xterra_loco` points at another worktree);
