@@ -1,7 +1,7 @@
-# Agent Reproduction Curriculum: `X2 model_399` → `hi7` → `[Finetune]` → `conv2_m1199`
+# Agent Reproduction Curriculum: `X2 model_399` → `hi7` → `hi75` → `conv2`
 
-> **Naming Note:** User shorthand `hi17` refers to **`hi7`** (`branch_speed6_wheel_m5_hi7`, checkpoint `model_299.pt`).
-> Note on historical vs. sequential lineage: in the repo's actual run log, `branch_conv2_w35_m5` (`conv2_m1199`) forked directly from `m5_300` at `cap = 6.5 m/s`. This curriculum follows your requested sequential template (`X2 -> m4 -> m5 -> hi7 -> [empty Finetune stage] -> conv2`) while documenting both the sequential continuation command and the exact `conv2_m1199` parameters.
+> **Naming Note:** User shorthand `hi17` refers to **`hi7`** (`branch_speed6_wheel_m5_hi7`, `model_299.pt`); **`hi75`** refers to `branch_speed6_wheel_m5_hi75` (`cap = 7.5 m/s`, selected checkpoint **`hi75_300`** = `model_300.pt`).
+> Note on historical vs. sequential lineage: in the repo's actual run log, `m4`, `m5`, and `hi7` trained prior to commit `0913daa` (`40.0 / 45.0 / 3.44` wheel constants with `eval_wheel_limit.py` / `wheel_eval_hook.py`), and `conv2_m1199` forked from `m5_300` at `cap = 6.5 m/s` (`logs/speed6/eval_w35/post_conv2/export_backup/`). Commit `0913daa` then baked the `35.0 rad/s` wheel constants directly into `dhav1w_constants.py` and `dhav1w.xml`, and Stage 4 (`hi75`) trained directly on top of `hi7_299` under those native `35.0 rad/s` constants. Both the sequential `X2 -> m4 -> m5 -> hi7 -> hi75 -> conv2` flow and the exact `hi7 -> hi75` transition diff are documented below.
 
 ---
 
@@ -16,9 +16,10 @@ X2 model_399  (anchor checkpoint, cap 7.0 m/s, mean_std = 1.7089, xterra2026 leg
               └── Stage 2: m5 (400 iters, mode: mixed [33,35] from step 0, beta=0.25, cap 6.5, speed+torque polish)
                     └── Select winner: model_300.pt (m5_300)
                           ├── Stage 3: hi7 (300 iters, same as m5 except cap 7.0, beta=0.25) ──► hi7_299
-                          │     └── Stage 4: Finetune (empty placeholder)
-                          │           └── Stage 5: conv2 (1200 iters, std 1.76->0.25) ──► model_1199.pt
-                          └── [Repo conv2_m1199 path]: m5_300 ─► conv2 (cap 6.5, 1200 iters) ─► conv2_m1199
+                          │     └── Stage 4: hi75 (500 iters, native 35.0 rad/s [0913daa], speed6_wheel_m5.yaml, cap 7.5, beta=0.25) ──► hi75_300 (CURRENT SUBMISSION)
+                          │           ├── [REJECTED] hi8 (500 iters from hi75_300, cap 8.0) ──► Eliminated (hi8_300: 15/288 falls, cruise 1.89 m/s, +0.05 peak only)
+                          │           └── Stage 5: conv2 on hi75_300 (1200 iters, cap 7.5, std 1.89->0.25) ──► model_1199.pt [NEXT]
+                          └── [Reference conv2_m1199 path]: m5_300 ─► conv2 (cap 6.5, 1200 iters, std 1.76->0.25) ─► conv2_m1199
 ```
 
 ---
@@ -139,7 +140,7 @@ If evaluating checkpoints under reduced wheel speed without permanently modifyin
 
 ---
 
-## 5. Step-by-Step Training Curriculum (`X2 → m4 → m5 → hi7`)
+## 5. Step-by-Step Training Curriculum (`X2 → m4 → m5 → hi7 → hi75`)
 
 ### Stage 1 (`m4`): Mixed Wheel-Limit Adaptation (`X2 model_399` → `m4_300`)
 
@@ -243,17 +244,114 @@ bash train/branches/launch_speedlane.sh branch_speed6_wheel_m5_hi7 \
   "$M5" 0.25 "" 300 7.0 "$M5" 42
 ```
 
-**Output checkpoint:** `logs/him_rsl_rl/mjlab/e2e/dhav1w/<timestamp>_branch_speed6_wheel_m5_hi7/model_299.pt` (`hi7_299`).
+**Output checkpoint:** `logs/him_rsl_rl/mjlab/e2e/dhav1w/2026-12-04_02-17-42_branch_speed6_wheel_m5_hi7/model_299.pt` (`hi7_299`, ~27 min).
 
 ---
 
-### Stage 4: Finetune
+### Stage 4 (`hi75`): `7.5 m/s` Cap Extension (`hi7_299` → `hi75_300`)
+
+**Goal:** Push top forward speed past `7.0 m/s` directly on top of `hi7_299` under the native `35.0 rad/s` wheel physics (`0913daa`: `35.0 rad/s` max, `38.85 rad/s` no-load, `3.01 m/s` roll limit, `0.0339` damping) by raising `XT_E2E_CAP` from `7.0` to `7.5` (`lin_vel_x: [-1.5, 7.5]`, `x_band_floor: 7.5`) for `500` iterations while preserving `speed6_wheel_m5.yaml` (`mode: mixed [33, 35]`, full-command anchor `beta = 0.25`).
+
+#### 4.1 What Is Required to Recreate `hi75` Over `hi7`
+If reproducing directly on top of an existing `hi7` setup (before commit `0913daa`) or starting fresh from `hi7_299`, verify **every** prerequisite below:
+
+1. **Native `35.0 rad/s` constants & XML (`0913daa`) must already be applied:**
+   - [dhav1w_constants.py](file:///home/robotiucs/x_constrained_test/xterra_loco/mjlab/assets/dhav1w/dhav1w_constants.py) and [dhav1w.xml](file:///home/robotiucs/x_constrained_test/xterra_loco/mjlab/assets/dhav1w/xmls/dhav1w.xml):
+     - `WHEEL_MAX_SPEED = 35.0`, `WHEEL_NO_LOAD_SPEED = 38.85` (wheel `velocity_limit: 38.85` instead of `45.0`), `WHEEL_ROLL_LIMIT = 3.01`, `WHEEL_JOINT_DAMPING = 0.0339` (`damping="0.0339"`).
+     - Verify with `PYTHONPATH="" OMP_NUM_THREADS=1 python -m pytest -q tests/test_constants_consistency.py tests/test_wheel_limit_train.py` before launching.
+   - `configs/branches/speed6_wheel_m5.yaml` (`sha256`: `dad4e20f325e3eb37a27d982532b0dd17474ea0690a1d9ed1327059b9bbdad70`) has `w_start: 35.0`, `anneal_iters: 0` (so `[33.0, 35.0] rad/s` and `v0_end = 2.924 m/s` gates apply from step `0`), `dash_lane_lo: 5.5`, `lane.lo: 4.5`. *(Do not modify any reward weights or ADR ranges between `hi7` and `hi75`.)*
+2. **Inputs & Carried ADR:**
+   - Parent checkpoint (used for **both** `--warm_start` and `XT_ANCHOR_CKPT`):
+     `logs/him_rsl_rl/mjlab/e2e/dhav1w/2026-12-04_02-17-42_branch_speed6_wheel_m5_hi7/model_299.pt` (`hi7_299`).
+   - Carried ADR ranges: [carried_ranges.json](file:///home/robotiucs/x_constrained_test/logs/pipeline/S4V/carried_ranges.json) (`XT_CARRY_CURRICULUM=1`).
+3. **Exact `hi7 -> hi75` Parameter Diff (`params/env.yaml` and `params/agent.yaml`):**
+   - `env.yaml`:
+     - Wheel `velocity_limit`: `45.0 -> 38.85`
+     - `wheel_adapt.w_start`: `40.0 -> 35.0`
+     - Lockstep gate starts (`v_hi`, `v0`, `gate_v`, `relax_v_gate`, `acs_floor`, `x_band_from`): `3.44 -> 3.01`
+     - `commands.twist.ranges.lin_vel_x` & `x_band_floor`: `[-1.5, 7.0] / 7.0 -> [-1.5, 7.5] / 7.5` (`XT_E2E_CAP=7.5`)
+   - `agent.yaml`:
+     - `max_iterations`: `300 -> 500` (`save_interval: 100` saves `model_0`, `100`, `200`, `300`, `400`, `499.pt`)
+     - `run_name`: `branch_speed6_wheel_m5_hi7 -> branch_speed6_wheel_m5_hi75`
+     - Everything else (`seed: 42`, `num_steps_per_env: 24`, `AnchoredPPO`, `entropy_coef: 0.01`, rewards, events) is identical.
+4. **Compute & naming guards:** Ensure GPU is idle (`nvidia-smi`), no heavy CPU evals are running concurrently, and use a new unique `RUN` name if `logs/him_rsl_rl/mjlab/e2e/dhav1w/*_branch_speed6_wheel_m5_hi75` already exists (`launch_speedlane.sh` exits early on existing run names).
+
+#### 4.2 Launch Command (`beta = 0.25`, `cmd_max = ""`, `500` iters, `cap = 7.5`, `seed = 42`, wall time `~44 min`)
+```bash
+HI7=logs/him_rsl_rl/mjlab/e2e/dhav1w/2026-12-04_02-17-42_branch_speed6_wheel_m5_hi7/model_299.pt
+bash train/branches/launch_speedlane.sh branch_speed6_wheel_m5_hi75 \
+  configs/branches/speed6_wheel_m5.yaml \
+  "$HI7" 0.25 "" 500 7.5 "$HI7" 42
+```
+
+#### 4.3 Multi-Checkpoint Evaluation & Selection (`hi75_100..499` → `hi75_300`)
+After training finishes (`model_499.pt`), evaluate **all five** saved checkpoints (`100`, `200`, `300`, `400`, `499`) sequentially under native `35.0 rad/s` physics (`--actuator-model xterra2026` / `XT_ACT_LAW=xterra2026`, `OMP_NUM_THREADS=1`):
+
+```bash
+PY=/home/robotiucs/miniconda3/envs/dhav/bin/python
+RUN=logs/him_rsl_rl/mjlab/e2e/dhav1w/2026-12-04_16-19-43_branch_speed6_wheel_m5_hi75
+
+for IT in 100 200 300 400 499; do
+  OUT="logs/speed6/eval_w35/hi75_${IT}"
+  $PY scripts/export_deploy.py "$RUN/model_${IT}.pt" --out "$OUT/export" \
+    --vx-max 7.5 --lat-acc 2.943 \
+    --wheel-lock --lock-cmd-eps 0.05 --lock-w-eps 8.0 --lock-brake-k 0.0
+
+  OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 TORCH_NUM_THREADS=1 \
+    $PY train/eval/speed_probe.py "$OUT/export/final.pt" \
+      --cmds 5.5 6.0 6.5 7.0 7.5 --payloads 0 10 --workers 4 \
+      --actuator-model xterra2026 --out "$OUT/speedprobe.json"
+
+  OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 TORCH_NUM_THREADS=1 \
+    $PY train/eval/torque_rms_probe.py "hi75_${IT}=$OUT/export/final.pt" \
+      --cmds 6.5 7.0 7.5 --secs 24 --workers 4 \
+      --actuator-model xterra2026 --out "$OUT/torque_rms.json"
+
+  OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 TORCH_NUM_THREADS=1 \
+    XT_ACT_LAW=xterra2026 $PY train/eval/terrain_broad.py \
+      --models "$OUT/export/final.pt" \
+      --scen cruise55 stopgo steer4 --seeds 24 --seed0 200 \
+      --workers 8 --out "$OUT/terrain72.json"
+
+  OMP_NUM_THREADS=1 $PY scripts/deploy_audit.py --policy "$OUT/export/final.pt" \
+    --actuator-model xterra2026 --workers 4 --out "$OUT/audit"
+
+  OMP_NUM_THREADS=1 $PY scripts/deploy_audit.py --policy "$OUT/export/final.pt" \
+    --slopes --only slope15 slope20 slope25 --actuator-model xterra2026 \
+    --workers 4 --out "$OUT/slope"
+done
+
+# GPU ADR self-collision sweep across all 5 checkpoints:
+XT_E2E_CONFIG=configs/branches/speed6_wheel_m5.yaml XT_E2E_CAP=7.5 \
+  XT_E2E_CARRIED=logs/pipeline/S4V/carried_ranges.json \
+  $PY train/eval/selfcol_probe.py --task xTerra-Mjlab-Velocity-Dhav1w-E2E-S4V \
+    --ckpt "$RUN"/model_{100,200,300,400,499}.pt --out logs/speed6/eval_w35/hi75_selfcol.json
+```
+
+**Observed Evaluation Sweep (`35.0 rad/s` native physics, vs. `hi7_299`):**
+
+| Checkpoint | `Terrain.py` Falls (cruise / steer / stopgo m/s) | `speed_probe` `0 kg` (`5.5..7.5` m/s) | `speed_probe` `10 kg` (`5.5..7.5` m/s) | `deploy_audit` (pass, top0 mean/peak, top10 mean/peak, falls, SC) | Slopes `15–25°` (pass, falls) | GPU `selfcol` (`486,400` steps) |
+|---|---|---|---|---|---|---|
+| `hi7_299` (`cap 7.0`) | `4/288` (`1.74 / 2.86 / 1.49`) | `5.72 / 6.17 / 6.55 / 6.75` (`7.0` max) | `5.49 / 5.70 / 5.85 / 5.68` | `280/307`, `6.62 / 6.97`, `5.52 / 6.31`, `0` falls, `0` SC | `286/296`, `0` falls | — |
+| `hi75_100` | `4/72` (`3.17 / 4.22 / 2.18`) | `5.81 / 6.22 / 6.56 / 6.69 / 6.67` | `5.75 / 5.82 / 5.96 / 6.04 / 5.57` | `274/307`, `6.58 / 6.85`, `5.44 / 6.06`, `0` falls, `0` SC | `291/300`, `0` falls | `82` SC (`17` fell `<1s`, `21` falls) |
+| `hi75_200` | `4/72` (`1.85 / 3.31 / 1.53`) | `5.74 / 6.09 / 6.40 / 6.51 / 6.49` | `5.55 / 5.68 / 5.74 / 5.62 / 5.13` | `270/307`, `6.37 / 6.71`, `5.11 / 5.40`, `0` falls, `0` SC | `290/300`, `0` falls | `29` SC (`8` fell `<1s`, `10` falls) |
+| **`hi75_300` (Selected)** | **`3/72` (`3.04 / 3.91 / 2.17`)** | **`5.81 / 6.29 / 6.65 / 6.86 / 6.89`** | `5.59 / 5.70 / 5.77 / 5.76 / 5.22` | `273/307`, **`6.74 / 7.12`**, `5.16 / 5.59`, `0` falls, `0` SC | `289/300`, `0` falls | `40` SC (`8` fell `<1s`, `11` falls) |
+| `hi75_400` | `3/72` (`1.46 / 2.71 / 1.36`) | `5.69 / 6.21 / 6.54 / 6.60 / 6.61` | `5.50 / 5.72 / 5.90 / 5.71 / 4.96` | `277/307`, `6.52 / 6.79`, `4.92 / 5.05`, `0` falls, `0` SC | `293/300`, `0` falls | `39` SC (`6` fell `<1s`, `6` falls) |
+| `hi75_499` | `5/72` (`1.55 / 2.95 / 1.48`) | `5.76 / 6.16 / 6.44 / 6.51 / 6.34` | `5.63 / 5.74 / 5.89 / 5.38 / 4.97` | `269/307`, `6.30 / 6.68`, `4.91 / 5.06`, `0` falls, `0` SC | `295/300`, `0` falls | `33` SC (`7` fell `<1s`, `11` falls) |
+
+**Selection rationale for `hi75_300` (`model_300.pt`):**
+- Highest unloaded speed across **all three** flat checks: **`6.89 m/s`** (`speed_probe` @ `7.5`), **`6.95 m/s`** sustained `24 s` (`torque_rms_probe` @ `7.5`, `17.1 s` 100 m time; thigh RMS / 5 s max `27.5/29.9 N·m`, `25.6/27.6` at `6.5`), and **`7.12 m/s` peak / `6.74 m/s` mean** (`deploy_audit` `top_speed_0kg`).
+- Lowest terrain fall rate (`3/72 = 4.17%`, Wilson CI `[1.43%, 11.55%]`; corners `-x-y 0/18`, `-x+y 0/18`, `+x-y 0/18`, `+x+y 3/18`) while keeping high `cruise55 = 3.04 m/s`, `steer4 = 3.91 m/s`, `stopgo = 2.17 m/s` (whereas `hi75_200/400/499` slow sharply on obstacles to `1.46–1.85 m/s` cruise, and `hi75_100` has `4/72` falls and `82` GPU self-contacts vs. `40` on `hi75_300`).
+- Zero audit falls & zero audit/slope self-contacts (`min clear = 0.0251 m` flat, `0.0111 m` slopes with `63` knee/base ground touch ticks on `slope25_down_4.19_10kg`); `std_mean = 1.8917` (`min = 0.9785`, `max = 4.004`).
+
+#### 4.4 Eliminated Follow-up Screen: `hi8` (`cap = 8.0`, Not Selected)
+A subsequent `500`-iteration `cap = 8.0` test from `hi75_300` (`branch_speed6_wheel_m5_hi8` -> `hi8_300`) raised `deploy_audit` peak by only `+0.05 m/s` (`7.17` vs `7.12 m/s`, `0 kg` `speed_probe` plateaued at `6.85 m/s`) while regressing to **`15 / 288` falls** on broad `Terrain.py` (`cruise = 1.89 m/s`, `steer4 = 2.95 m/s`) and `44` GPU self-contacts (`486,400` steps). **`hi75_300` remains the best checkpoint to carry into `conv2`.**
 
 ---
 
-### Stage 5: `conv2` Action-Std Convergence (`→ conv2_m1199`)
+### Stage 5: `conv2` Action-Std Convergence (`hi75_300` → `model_1199.pt`)
 
-**Goal:** Collapse the stochastic training action `std` from `~1.76` down to **`0.2500`** (`< 0.3` rule threshold) over `1000` geometric anneal iterations plus `200` hold iterations (`1200` total → `model_1199.pt`) **without** mean-policy drift or stability regression, running under the `35.0 rad/s` (`38.85` no-load, `3.01 m/s` roll limit, `0.0339` damping) constants (`0913daa`) and [speed6_wheel_m5.yaml](file:///home/robotiucs/x_constrained_test/configs/branches/speed6_wheel_m5.yaml).
+**Goal:** Collapse the stochastic training action `std` from `1.8917` down to **`0.2500`** (`< 0.3` rule threshold) over `1000` geometric anneal iterations plus `200` hold iterations (`1200` total → `model_1199.pt`) **without** mean-policy drift or stability regression, running under the `35.0 rad/s` (`38.85` no-load, `3.01 m/s` roll limit, `0.0339` damping) constants (`0913daa`) and [speed6_wheel_m5.yaml](file:///home/robotiucs/x_constrained_test/configs/branches/speed6_wheel_m5.yaml).
 
 #### 5.1 Required `conv2` Mechanisms in [anchored_ppo.py](file:///home/robotiucs/x_constrained_test/xterra_loco/mjlab/rl/anchored_ppo.py)
 Launched via [launch_conv2.sh](file:///home/robotiucs/x_constrained_test/train/branches/launch_conv2.sh):
@@ -265,18 +363,18 @@ Launched via [launch_conv2.sh](file:///home/robotiucs/x_constrained_test/train/b
 
 #### 5.2 Launch Command
 Run via [launch_conv2.sh](file:///home/robotiucs/x_constrained_test/train/branches/launch_conv2.sh) (`~98 min` on `cuda:0` for `1200` iters):
-- **Continuing sequentially from Stage 4 (`hi7` / Finetune candidate):**
+- **Continuing sequentially from Stage 4 (`hi75_300` at `cap = 7.5`) — next step for converged `hi75`:**
   ```bash
-  CANDIDATE=logs/him_rsl_rl/mjlab/e2e/dhav1w/<stage4_or_hi7_run>/<ckpt>.pt
-  bash train/branches/launch_conv2.sh branch_conv2_w35_hi7 \
-    "$CANDIDATE" \
+  HI75=logs/him_rsl_rl/mjlab/e2e/dhav1w/2026-12-04_16-19-43_branch_speed6_wheel_m5_hi75/model_300.pt
+  bash train/branches/launch_conv2.sh branch_conv2_w35_hi75 \
+    "$HI75" \
     configs/branches/speed6_wheel_m5.yaml \
     xTerra-Mjlab-Velocity-Dhav1w-E2E-S4V \
-    7.0 \
+    7.5 \
     logs/pipeline/S4V/carried_ranges.json \
     1000 1200 0.3 1.0
   ```
-- **Exact command that produced repo's latest `conv2_m1199` (from `m5_300` at `cap = 6.5`):**
+- **Previous `conv2_m1199` reference (from `m5_300` at `cap = 6.5`, archived in `logs/speed6/eval_w35/post_conv2/export_backup/`):**
   ```bash
   M5=logs/him_rsl_rl/mjlab/e2e/dhav1w/2026-12-04_01-13-41_branch_speed6_wheel_m5/model_300.pt
   bash train/branches/launch_conv2.sh branch_conv2_w35_m5 \
@@ -292,27 +390,38 @@ Run via [launch_conv2.sh](file:///home/robotiucs/x_constrained_test/train/branch
 
 ---
 
-## 6. Post-Training Export & Verification Under Organizer `35.0 rad/s` Limits
+## 6. Post-Training Export, MuJoCo Viewer & PS Verification (`35.0 rad/s` Limits)
 
-1. **Export `model_1199.pt` (or `hi7_299`) to TorchScript (`final.pt`):**
-   Use `--vx-max 6.5` (for `conv2_m1199` / `cap = 6.5`) or `--vx-max 7.0` (for `hi7` / `cap = 7.0`):
+1. **Export `hi75_300` (or its post-`conv2` `model_1199.pt`) to TorchScript (`final.pt`):**
+   Use `--vx-max 7.5` (for `hi75`) or `--vx-max 6.5` (for `conv2_m1199`):
    ```bash
    PY=/home/robotiucs/miniconda3/envs/dhav/bin/python
-   CKPT=logs/him_rsl_rl/mjlab/e2e/dhav1w/<conv2_run>/model_1199.pt
-   OUT=logs/speed6/eval_w35/post_conv2
+   CKPT=logs/him_rsl_rl/mjlab/e2e/dhav1w/2026-12-04_16-19-43_branch_speed6_wheel_m5_hi75/model_300.pt
+   OUT=logs/speed6/eval_w35/hi75_300
    $PY scripts/export_deploy.py "$CKPT" --out "$OUT/export" \
-     --vx-max 6.5 --lat-acc 2.943 \
+     --vx-max 7.5 --lat-acc 2.943 \
      --wheel-lock --lock-cmd-eps 0.05 --lock-w-eps 8.0 --lock-brake-k 0.0
    ```
-   *(Verify `distribution.std_param` mean `< 0.3` in exported weights `final_weights.pt`.)*
-2. **Run the verification suite & packaging checks sequentially (`OMP_NUM_THREADS=1`):**
-   - **Unit & consistency tests**: `OMP_NUM_THREADS=1 $PY -m pytest -q tests/` (must pass with `0` failures; `325 passed, 2 skipped, 3 subtests passed` on `Lim_33-35`).
-   - **Export & YAML verification**: Verify `deploy.yaml` and `submission/deploy.yaml` are byte-identical (`velocity_limit: 38.85` on wheels, `24.3`/`12.15` on legs, `lin_vel_x: [-1.5, 6.5]`), and run:
-     `$PY runners/policy.py submission/final.pt` and `$PY scripts/export_final.py --check submission/final.pt`.
-   - **Flat top speed**: `$PY train/eval/speed_probe.py "$OUT/export/final.pt" --cmds 5.0 5.5 6.0 6.5 --payloads 0 10 --workers 4 --actuator-model xterra2026 --out "$OUT/speedprobe.json"` *(include `7.0` for `hi7`)*
-   - **Sustained `100 m` torque**: `$PY train/eval/torque_rms_probe.py --models "$OUT/export/final.pt" --cmds 5.5 6.0 6.5 --duration 24 --workers 4 --actuator-model xterra2026 --out "$OUT/torque_rms.json"` *(include `7.0` for `hi7`)*
-   - **Deployability audit**: `$PY train/eval/deploy_audit.py "$OUT/export/final.pt" --actuator-model xterra2026 --workers 4 --out "$OUT/audit"`
-   - **Slopes (`15°/20°/25°`)**: `$PY train/eval/deploy_audit.py "$OUT/export/final.pt" --slopes --only slope15 slope20 slope25 --actuator-model xterra2026 --workers 4 --out "$OUT/slope"`
+   *(Current `submission/` + root export holds `hi75_300`: `final.pt` `sha256 = 282d6046...`, `deploy.yaml` `sha256 = ef5e6324...`, `final_weights.pt` `std_mean = 1.8917` pre-`conv2`; run Stage 5 `conv2` before final freeze to bring `std_param` mean `< 0.3`.)*
+2. **Interactive MuJoCo viewer (`hi75_300`):**
+   ```bash
+   # Ramps & obstacles (unloaded flat = --gamma 0.0, 10 kg obstacle course = --gamma 1.0):
+   XT_ACT_LAW=xterra2026 /home/robotiucs/miniconda3/envs/dhav/bin/python train/eval/terrain_ramps.py \
+     --model submission/final.pt --gamma 1.0
+
+   # Standard Terrain.py viewer:
+   XT_ACT_LAW=xterra2026 /home/robotiucs/miniconda3/envs/dhav/bin/python train/eval/terrain_view_xt2026.py \
+     --model submission/final.pt --gamma 1.0
+   ```
+3. **Run the verification suite & PS packaging checks sequentially (`OMP_NUM_THREADS=1`):**
+   - **Unit & consistency tests**: `PYTHONPATH="" OMP_NUM_THREADS=1 $PY -m pytest -q tests/` (`325 passed, 2 skipped, 3 subtests passed` on `Lim_33-35`).
+   - **Export & YAML verification**: Confirm `final.pt == submission/final.pt`, `deploy.yaml == submission/deploy.yaml` (`velocity_limit: 38.85` on wheels, `24.3`/`12.15` on legs, `lin_vel_x: [-1.5, 7.5]` for `hi75`), and run:
+     `$PY runners/policy.py final.pt`, `$PY runners/policy.py submission/final.pt`, `$PY scripts/export_final.py --check final.pt`, and `$PY scripts/export_final.py --check submission/final.pt`.
+   - **Organisers' starter sanity check**: `PY=$PY scripts/eval_hs_dhav1w.sh submission/final.pt`
+   - **Flat top speed**: `$PY train/eval/speed_probe.py "$OUT/export/final.pt" --cmds 5.5 6.0 6.5 7.0 7.5 --payloads 0 10 --workers 4 --actuator-model xterra2026 --out "$OUT/speedprobe.json"`
+   - **Sustained `100 m` torque**: `$PY train/eval/torque_rms_probe.py "cand=$OUT/export/final.pt" --cmds 6.5 7.0 7.5 --secs 24 --workers 4 --actuator-model xterra2026 --out "$OUT/torque_rms.json"`
+   - **Deployability audit**: `$PY scripts/deploy_audit.py --policy "$OUT/export/final.pt" --actuator-model xterra2026 --workers 4 --out "$OUT/audit"`
+   - **Slopes (`15°/20°/25°`)**: `$PY scripts/deploy_audit.py --policy "$OUT/export/final.pt" --slopes --only slope15 slope20 slope25 --actuator-model xterra2026 --workers 4 --out "$OUT/slope"`
    - **Broad 288-run `Terrain.py`** (use `--workers 8`, `~0.73 GiB` RSS/worker):
      ```bash
      OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 TORCH_NUM_THREADS=1 \
@@ -322,11 +431,6 @@ Run via [launch_conv2.sh](file:///home/robotiucs/x_constrained_test/train/branch
        --workers 8 --out "$OUT/terrain288.json"
      ```
 
-### Reference Benchmark (`conv2_m1199` at `35.0 rad/s`, `cap = 6.5`)
-- `mean_std`: **`0.2500`** (`< 0.3` gate met)
-- Broad `Terrain.py`: **`5 / 288` falls** (`1.74%`, `cruise55 1/96` at `2.39 m/s`, `steer4 4/96` at `3.37 m/s`, `stopgo 0/96` at `1.80 m/s`)
-- Flat `speed_probe`: `0 kg` `5.22 / 5.53 / 5.91 / 6.15 m/s`; `10 kg` `5.11 / 5.37 / 5.56 / 5.59 m/s` (`5.0–6.5`)
-- Sustained `100 m` thigh torque: worst `10 kg @ 6.5` = `23.7 / 26.0 N·m` (`<= 26.5 N·m` limit)
-- `deploy_audit`: **`284 / 307`** checks pass (`0` falls, `0` self-contacts, `top_speed_0kg = 6.24 m/s`, `top_speed_10kg = 5.77 m/s`); `--slopes` `15°–25°`: **`0 / 72` falls**, `6/7` targets.
-
-*(Note: continuing from `hi7_299` with `cap = 7.0` trades higher peak speed `6.75 / 5.85 m/s` against `> 26.5 N·m` sustained thigh torque above `cmd 5.5` unless Stage 4 addresses thermal torque before `conv2`.)*
+### Reference Benchmarks (`35.0 rad/s` Native Physics)
+- **Current pre-`conv2` submission (`hi75_300`, `cap = 7.5`):** `7.12 m/s` audit peak (`6.74` mean), `6.89 m/s` `speed_probe`, `6.95 m/s` 24 s sustained (`17.1 s` 100 m), `3/72` (`4.17%`) `Terrain.py` falls (`cruise 3.04`, `steer 3.91`, `stopgo 2.17 m/s`), `0/72` slope falls, `273/307` audit (`0` falls, `0` SC), `40` GPU self-contacts / `486,400` steps; `std_mean = 1.8917` (pre-`conv2`) and sustained thigh torque `25.6–27.5 / 27.6–29.9 N·m` (`0 kg` `6.5–7.5`) exceeds `26.5 N·m`.
+- **Previous converged reference (`conv2_m1199` from `m5_300`, `cap = 6.5`):** `mean_std = 0.2500` (`< 0.3`), **`5 / 288` falls (`1.74%`)** (`cruise55 1/96` at `2.39 m/s`, `steer4 4/96` at `3.37 m/s`, `stopgo 0/96` at `1.80 m/s`), flat `0 kg` `5.22 / 5.53 / 5.91 / 6.15 m/s`, `10 kg` `5.11 / 5.37 / 5.56 / 5.59 m/s`, worst `10 kg @ 6.5` thigh torque `23.7 / 26.0 N·m` (`<= 26.5 N·m`), `deploy_audit` `284 / 307` (`0` falls, `0` SC, `top_speed_0kg = 6.24 m/s`, `top_speed_10kg = 5.77 m/s`), `--slopes` `0 / 72` falls (`6/7` targets).
