@@ -1732,6 +1732,11 @@ def _rollout(*, _NAN_SLIP, _WHEEL_BODY_IDS, _act_hist, _is_position_joint,
 
 
 def main():
+    _ev_dir = str(Path(__file__).resolve().parents[1] / "train" / "eval")
+    if _ev_dir not in sys.path:
+        sys.path.insert(0, _ev_dir)
+    from wheel_eval_hook import install_from_env as _install_wheel_eval
+    _install_wheel_eval()
     args = _build_parser().parse_args()
     _rollout(**vars(build_context(args)))
 

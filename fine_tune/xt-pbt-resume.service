@@ -1,0 +1,18 @@
+[Unit]
+Description=xterra PBT search: auto-resume after reboot (fine_tune/pbt/resume.py; pause: touch logs/pbt/hub/NO_AUTORESUME)
+After=default.target
+
+[Service]
+Type=oneshot
+WorkingDirectory=/home/team8914/interiit/xterra_high_speed_challenge
+Environment=HOME=/home/team8914
+Environment=PATH=/home/team8914/miniconda3/envs/dhav/bin:/usr/local/bin:/usr/bin:/bin
+Environment=PY=/home/team8914/miniconda3/envs/dhav/bin/python
+# give the GPU driver and the other boot units time to settle
+ExecStartPre=/bin/sleep 90
+ExecStart=/home/team8914/miniconda3/envs/dhav/bin/python fine_tune/pbt/resume.py
+StandardOutput=append:/home/team8914/interiit/xterra_high_speed_challenge/logs/pbt/resume.log
+StandardError=append:/home/team8914/interiit/xterra_high_speed_challenge/logs/pbt/resume.log
+
+[Install]
+WantedBy=default.target
