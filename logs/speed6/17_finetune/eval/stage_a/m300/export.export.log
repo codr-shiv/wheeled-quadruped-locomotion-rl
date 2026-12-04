@@ -1,0 +1,11 @@
+[INFO] actor 360 -> 512 -> 256 -> 128 -> 16  elu
+[INFO] scripted output matches eager to 0.0e+00
+[INFO] wrote /home/team8914/interiit/xterra_final_submission/logs/robustmaxnew/hub/rounds/r01/m1/eval/stage_a/m300/export/final_unclamped.pt
+[INFO] wrote /home/team8914/interiit/xterra_final_submission/logs/robustmaxnew/hub/rounds/r01/m1/eval/stage_a/m300/export/final_weights.pt
+[INFO] copied deploy.yaml
+[INFO] copied agent.yaml
+
+Commit submission/ and push. Verify with:
+  python scripts/export_final.py --check /home/team8914/interiit/xterra_final_submission/logs/robustmaxnew/hub/rounds/r01/m1/eval/stage_a/m300/export/final_unclamped.pt
+[export] forward clamp 7.0 m/s (checkpoint curriculum cap: 7.0)
+[OK] clamped policy -> /home/team8914/interiit/xterra_final_submission/logs/robustmaxnew/hub/rounds/r01/m1/eval/stage_a/m300/export/final.pt  (trained range {'lin_vel_x': (-1.5, 7.0), 'lin_vel_y': (-1.0, 1.0), 'ang_vel_z': (-1.5, 1.5)})
