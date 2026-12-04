@@ -168,8 +168,8 @@ def parent_entry(H: Path, kind: str, r: int | None = None, m: str | None = None)
     if kind == "REF":
         p = H / "ref" / "model_REF.pt"
         return {"kind": "REF", "path": str(p.relative_to(H)), "sha256": K.read_json(H / "ref" / "ref_meta.json")["sha256"]}
-    d = K.read_json(K.mdir(H, r, m) / "done.json")
-    return {"kind": "member", "round": r, "member": m, "path": d["path"], "sha256": d["sha256"]}
+    u = K.passed_on(H, r, m)   # the scored checkpoint (user 2026-12-04)
+    return {"kind": "member", "round": r, "member": m, "path": u["path"], "sha256": u["sha256"]}
 
 
 def write_instructions(C: dict, H: Path, st: dict, r: int) -> None:
@@ -647,6 +647,7 @@ def lineage(C: dict, H: Path, m: str, r: int) -> dict:
         segs.append({"round": rr, "member": mm, "scales": ins["scales"], "seed": ins["seed"],
                      "iters_arg": ins["iters_arg"], "parent_sha256": ins["parent"]["sha256"], "env": ins.get("env") or {},
                      "out_sha256": dn.get("sha256"), "run_dir": dn.get("run_dir"),
+                     "used": K.passed_on(H, rr, mm),   # checkpoint passed on (scored one; last segment = the winner)
                      "segment_config": str(K.mdir(H, rr, mm) / "work" / "pipeline.yaml")})
         if ins["parent"]["kind"] == "REF":
             break

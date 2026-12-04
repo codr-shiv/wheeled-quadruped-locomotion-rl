@@ -4,6 +4,8 @@ payload (+7, +7, +14 cm), flat plane, nominal DR. Records, at the shove onset, h
 the speed and the shove side (toward / away from the payload corner), and whether the robot fails within 2 s.
 --obs-x forces the policy's forward command (e.g. 3.5 = roll on wheels, 5.5 = stroke).
 usage: shove_test.py --ckpt C --obs-x 5.5 [--force 250] [--kg 10] [--num-envs 1024] --out J"""
+import sys as _sys, pathlib as _pathlib  # this repo's own code first, never the env's editable xterra_loco install
+_sys.path.insert(0, str(_pathlib.Path(__file__).resolve().parents[2]))
 import argparse, dataclasses as dc, json, os
 from dataclasses import asdict
 import torch

@@ -4,6 +4,8 @@ DC-motor law, eval MJCF) and records per-joint speed / torque utilisation, wheel
 usage: speed_probe.py POLICY.pt [--cmds 4 4.5 5 5.5] [--payloads 0 10] [--out probe.json] [--workers 6]
 """
 from __future__ import annotations
+import sys as _sys, pathlib as _pathlib  # this repo's own code first, never the env's editable xterra_loco install
+_sys.path.insert(0, str(_pathlib.Path(__file__).resolve().parents[2]))
 
 import argparse, json, math, sys
 from pathlib import Path

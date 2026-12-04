@@ -72,8 +72,9 @@ _FALLBACK_DC = {
     "_thigh_joint": (_curve.HIP_SAT, _curve.HIP_V_NL),   # 38.71, 24.3
     "_calf_joint": (_curve.KNEE_SAT, _curve.KNEE_V_NL),  # 77.42, 12.15: 2:1 reduction after the motor
     # Wheel: linear DC law. PLACEHOLDER until the DHAV-1W actuator report lands: 14 N.m stall is
-    # measured, the 45 rad/s no-load speed is pinned to the wheel command clip.
-    "_wheel_joint": (14.0, 45.0),
+    # measured. No-load 38.85 rad/s = the organisers' 33-35 rad/s actual top speed (2026-12-03; team patch
+    # 2026-12-04, was 45.0): free spin 14(1 - 35/38.85) = 0.2 + 0.0339*35.
+    "_wheel_joint": (14.0, 38.85),
 }
 
 

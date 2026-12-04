@@ -5,6 +5,7 @@ DHAV 1.3 body on the 0.086 m wheel: 12 position-controlled leg joints
 velocity-controlled wheels (14 N.m). Total mass 22.914 kg.
 """
 
+import os
 from pathlib import Path
 
 import mujoco
@@ -18,7 +19,14 @@ assert DHAV1W_XML.exists(), f"DHAV1W XML not found at {DHAV1W_XML}"
 
 
 def get_spec() -> mujoco.MjSpec:
-    return mujoco.MjSpec.from_file(str(DHAV1W_XML))
+    spec = mujoco.MjSpec.from_file(str(DHAV1W_XML))
+    if WHEEL_ERA != "w35":   # the MJCF carries the w35 damping; other eras set their own derived value
+        for j in spec.joints:
+            if j.name.endswith("_wheel_joint"):
+                d = list(j.damping)
+                d[0] = WHEEL_JOINT_DAMPING
+                j.damping = d
+    return spec
 
 
 GEAR_RATIO = 10.0
@@ -61,8 +69,18 @@ WHEEL_SATURATION_EFFORT = EFFORT_WHEEL
 #     deploy.yaml (`14*(1 - 35.0/38.85) = 0.2 + 0.0339*35.0`). Not reachable.
 #   WHEEL_MAX_SPEED -- the speed the wheel actually reaches; sets the forward
 #     ceiling (x DHAV1W_WHEEL_RADIUS 0.086 m = 3.01 m/s).
+# Wheel era (XT_WHEEL_ERA), so `train/run_all.py --from-zero` rebuilds every stage on the wheels it was trained on:
+#   "w35" (default): organisers' 2026-12-03 limit, 35.0 rad/s actual / 38.85 no-load (3.01 m/s) -- m4 onward;
+#   "w40": the plant S0 -> X2 were trained on, 40 rad/s actual / 45 no-load (3.44 m/s, damping 0.03388889).
+# The plain literals below are the shipped (w35) values: deploy.yaml, the MJCF and every parser of this file
+# (xterra_loco/actuator_curves.py reads plain assignments only) see them; the w40 override is for training only.
 WHEEL_NO_LOAD_SPEED = 38.85
 WHEEL_MAX_SPEED = 35.0
+WHEEL_ERA = os.environ.get("XT_WHEEL_ERA", "w35").strip() or "w35"
+if WHEEL_ERA == "w40":
+    WHEEL_NO_LOAD_SPEED, WHEEL_MAX_SPEED = 45.0, 40.0
+elif WHEEL_ERA != "w35":
+    raise ValueError(f"XT_WHEEL_ERA={WHEEL_ERA!r}: allowed w35, w40")
 WHEEL_JOINT_FRICTIONLOSS = 0.2
 # DERIVED from the two speeds above, which over-determine the joint: the viscous
 # term is whatever puts the free-spin balance at WHEEL_MAX_SPEED, i.e. available

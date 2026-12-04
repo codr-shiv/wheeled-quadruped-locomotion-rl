@@ -13,9 +13,10 @@
        collision pass, eight wheel/floor contacts within 1.7 um of dist = 0.
        `base_pose.default_height` must track this figure.
 
-       Wheel joint damping 0.03388889 is NOT free: it is derived so the wheel
-       free-spins at exactly WHEEL_MAX_SPEED 40 rad/s given WHEEL_NO_LOAD_SPEED
-       45, i.e. 14*(1 - 40/45) = 0.2 + damping*40. Keep it in step with
+       Wheel joint damping 0.0339 is NOT free: it is derived so the wheel
+       free-spins at exactly WHEEL_MAX_SPEED 35 rad/s given WHEEL_NO_LOAD_SPEED
+       38.85, i.e. 14*(1 - 35/38.85) = 0.2 + damping*35 (organisers 2026-12-03;
+       team patch to the vendored copy 2026-12-04, was 0.03388889 / 40 / 45). Keep it in step with
        WHEEL_JOINT_DAMPING in dhav1w_constants.py.
 
        Every `fullinertia` is its link's tensor scaled by that link's mass ratio
@@ -44,7 +45,7 @@
         <motor ctrlrange="-80 80"/>
       </default>
       <default class="wheel">
-        <joint axis="0 1 0" damping="0.03388889" armature="0.01" frictionloss="0.2" actuatorfrcrange="-14 14"/>
+        <joint axis="0 1 0" damping="0.0339" armature="0.01" frictionloss="0.2" actuatorfrcrange="-14 14"/>
         <motor ctrlrange="-14 14"/>
       </default>
     </default>

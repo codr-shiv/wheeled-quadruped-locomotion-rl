@@ -5,6 +5,8 @@ Supports two evaluation modes via XT_EVAL_WHEEL_MODE:
   * "vnl": lowers wheel ActuatorModel.v_nl so motor curve + nominal damping equilibrates at W_max.
 """
 from __future__ import annotations
+import sys as _sys, pathlib as _pathlib  # this repo's own code first, never the env's editable xterra_loco install
+_sys.path.insert(0, str(_pathlib.Path(__file__).resolve().parents[2]))
 
 import os
 from pathlib import Path

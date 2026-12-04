@@ -13,6 +13,8 @@ front vs rear knees; and in the 4 control steps before each same-side front-rear
 usage: XT_E2E_CONFIG=configs/pipeline.yaml XT_E2E_CAP=4.44 XT_E2E_CARRIED=logs/pipeline/S5/carried_ranges.json \
        knee_work_probe.py --ckpt A.pt --out a.json [--num-envs 1024 --steps 1000 --frac 0.8]
 """
+import sys as _sys, pathlib as _pathlib  # this repo's own code first, never the env's editable xterra_loco install
+_sys.path.insert(0, str(_pathlib.Path(__file__).resolve().parents[2]))
 import argparse, json, os
 from dataclasses import asdict
 

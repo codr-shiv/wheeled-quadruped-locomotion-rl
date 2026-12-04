@@ -55,10 +55,17 @@ def main() -> int:
         if dn.get("health") != "ok" or not dn.get("path"):
             print(f"[replay] segment {i} r{s['round']:02d}/{s['member']}: health {dn.get('health')}: stop")
             return 2
-        parent = {"kind": "member", "round": s["round"], "member": s["member"], "path": dn["path"],
-                  "sha256": dn["sha256"]}
-        print(f"[replay] segment {i}/{len(L['segments'])} done: {dn['path']} (search's output sha "
-              f"{(s.get('out_sha256') or '-')[:12]}, replay {dn['sha256'][:12]})")
+        path = dn["path"]
+        it = (s.get("used") or {}).get("iter")
+        if it is not None and not path.endswith(f"model_{it}.pt"):   # search passed on model_<it> (the scored one)
+            src = Path(dn["run_dir"]) / f"model_{it}.pt"
+            path = str(Path(path).parent / src.name)
+            if not (H / path).exists():
+                shutil.copy2(src, H / path)
+        parent = {"kind": "member", "round": s["round"], "member": s["member"], "path": path,
+                  "sha256": K.sha256(H / path)}
+        print(f"[replay] segment {i}/{len(L['segments'])} done: {path} (search used "
+              f"{(s.get('used') or {}).get('path', '-')}, replay sha {parent['sha256'][:12]})")
     print(f"[replay] final checkpoint: {H / parent['path']}" if not a.dry else "[replay] dry run done")
     return 0
 

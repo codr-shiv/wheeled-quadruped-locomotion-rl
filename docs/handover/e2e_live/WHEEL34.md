@@ -178,3 +178,119 @@ All queued trainings and 72-seed branch evaluations are finished. Remaining item
 2. Action-std reduction (`< 0.3`, currently `1.595` on `wheel34 m400`): `python train/run_all.py --stop-after std` (requires user go; if `B1` is selected, wire into `train/run_all.py` CHAIN as step 15 first).
 3. Final constants / MJCF / `deploy.yaml` / `tests/test_constants_consistency.py` update for 33–35 rad/s wheels + final 288-run evaluation + report/presentation PDF updates after std reduction.
 4. Commit on `final_submission` only when the user asks; never push; leave `main` alone.
+
+## 2026-12-04 — REPRODUCE_X2_TO_HI7 (supersedes the wheel34 / A / B branch work above; those logs were deleted at 11:04)
+
+Source: the other PC's `REPRODUCE_X2_TO_HI7.md`, copied to `docs/speed6/REPRODUCE_X2_TO_HI7.md`. Wheel constants already
+35.0 / 38.85 / 3.01 / 0.0339 (`0913daa`, via `08f2f21`); code + m4/m5 configs verified identical to the doc.
+- `train/run_all.py` CHAIN: + `16_wheel_m5_hi7` (m5 config, cap 7.0, 300 it, warm + anchor 0.25 = m5_300, keep model_299).
+  Fixed checkpoints per the doc: m4_300, m5_300, hi7_299 (no re-selection). The doc's Stage 4 "Finetune" is empty, skipped.
+  STD step retargeted to hi7: `branch_conv2_w35_hi7`, anneal 1000 / 1200 it, beta 0.3, cap 7.0 (NOT launched).
+- `train/branches/tb_sync_final.py`: step 16 = HI7 (was robustmaxnew), so TensorBoard is one run S0 -> hi7.
+- Not bit-identical to the other PC (GPU nondeterminism; the other PC trained m4/m5/hi7 before `0913daa`; the
+  wheel_max_speed event is registered earlier in `speed6_cfg.py` here -> different RNG draw order).
+- Tests: 331 passed, 3 failed only because final.pt / submission / robustmaxnew ref were deleted on purpose.
+- 11:43 LAUNCHED (user: "Yes, launch"): `systemd-run --user --unit=xt-hi7-chain ... train/run_all.py --stop-after chain`
+  (MemoryMax 40G). Logs: `logs/run_all.log`, `logs/speed6/branch_speed6_wheel_{m4,m5,m5_hi7}.train.log`.
+  Warm start + anchor verified on X2 model_399; ~2.3 s/it. Stop: `systemctl --user stop xt-hi7-chain`.
+- User: the std-reduction step trains up to 7.0 m/s. `STD["cap"] = 7.0` is now explicit in `run_all.py` (passed to
+  `launch_conv2.sh` -> `XT_E2E_CAP`). Export clamp `EXPORT_FLAGS --vx-max` still 6.5 (separate decision).
+- User 12:0x: export clamp raised to 7.0: `EXPORT_FLAGS --vx-max 7.0` (`run_all.py`), `tests/test_heading_hold.py`
+  shipped-clamp assertion [7.0, 1.0, 1.5], CLAUDE.md. README still describes the old (deleted) wheel34 final.pt;
+  rewrite it when the new final.pt is exported. Doc warns: hi7 at cap 7.0 exceeds 26.5 N·m sustained thigh torque
+  above cmd 5.5 unless conv2/finetune fixes it -> check torque_rms_probe at 5.5-7.0 before shipping.
+- 12:1x TensorBoard: `tb_sync_final.py` adds Curriculum/wheel_limit/{w_lo,w_hi,frac}, recomputed per iteration from each
+  run's logged `params/env.yaml` wheel event with `wheel_band_at_step` (the env never logged them live). Server:
+  `systemctl --user` unit `xt-tb-final`, port 6010, logdir `logs/tensorboard` (run `curriculum`). The chain's final
+  step rebuilds it S0 -> hi7; the server reloads every 60 s.
+- 12:1x Wheel era switch (user: "--from-zero must rebuild S0 -> X2 on the wheels they were trained on"):
+  `XT_WHEEL_ERA` in `dhav1w_constants.py`: default `w35` = shipped values (38.85 / 35.0 / 3.01, MJCF damping 0.0339;
+  the plain literals, MJCF and deploy values stay w35); `w40` = 45 / 40 / 3.44 and get_spec() sets the wheel joint
+  damping to 0.03388889 (the pre-0913daa MJCF). `run_all.py` sets w40 for the pipeline and steps 08..13, w35 for 14+
+  and the std step. Test: `tests/test_wheel_era.py`. Running chain unaffected (default path identical).
+- 12:29 chain DONE: m4_300 (sha 7302cef0), m5_300 (dc47bc2f), hi7_299 (f9f0da2a) in `logs/speed6/14..16/selected/`; 0 falls
+  in training; hi7 last it: reward 98.1, episode 822, action std 1.84. std step NOT run (user).
+- 12:29 the chain's TensorBoard rebuild wrote an empty file: `tb_sync_final.py` imported `xterra_loco` from the dhav env's
+  editable install (= worktree xterra_high_speed_challenge). Fixed (REPO first on sys.path, as scripts/mjlab/train.py
+  does; training was unaffected). 12:52 rebuilt: one run, cumulative it 0 -> 19610, monotonic; m4 starts 18709,
+  m5 19010, hi7 19311; wheel band 35 -> [33, 35] over m4 it 0-300. Server xt-tb-final restarted (port 6010).
+- 13:xx Self-contained folder (user): the dhav env's editable `xterra_loco` install points at worktree
+  `xterra_high_speed_challenge`; 8 scripts run as `python path/x.py` (export_deploy, deploy_audit, speed_probe,
+  torque_rms_probe, play, eval_speed_sweep, eval_policy, sim2sim) loaded THAT worktree's code. Training was never
+  affected (scripts/mjlab/train.py already puts this repo first). Fixed in-repo (env untouched, other worktrees use
+  it): a 2-line repo-root preamble in the 27 scripts that import repo code, `tests/conftest.py`, and
+  `tests/test_self_contained.py` (static rule + run-from-/tmp check + no foreign paths on the submitted path).
+  Probe of all scripts from /tmp: 0 wrong. Tests 338 passed, same 3 deleted-file failures.
+  Caveat: evaluations made in this folder before this fix by those 8 scripts may have used the other worktree's code.
+  Off-path files that still point outside the folder are listed in delete.md section 4.
+
+## 2026-12-04 13:08 — Fine-tune (step 17) LAUNCHED on hi7_299 (user: "start the fine tune on the hi7 model")
+
+Suite: robustmaxnew CDCL + PBT (`fine_tune/robustmaxnew.yaml`, method `docs/speed6/robustmaxnew.md`, prior live state
+`docs/handover/ROBUSTHOPE_HANDOVER.md`). Unit `xt-robustmaxnew` (MemoryMax 28G, eval_workers 8); live per-member TB
+`xt-robustmaxnew-tb` :6009; curriculum TB :6010. Hub `logs/robustmaxnew/hub` (init 13:08, code 6bfc82ebecb9, git
+fed0aa1 + uncommitted; the hub snapshots the code under provenance/). ~2 h 40 min / round, up to 6 rounds.
+User decisions (13:0x):
+- REF = `logs/speed6/16_wheel_m5_hi7/selected/model_299.pt` (sha f9f0da2a...), cap 7.0; selection probes / torque
+  also at cmd 7.0 (`robustmaxnew.hi_cmds`; at 6.0 / 6.5 the score weights are unchanged).
+- `limits.torque_max: ref` = hi7's own measured worst 5 s motor RMS (not 26.5): members must not be worse than hi7.
+- Members continue from the checkpoint their evaluation SCORED (model_300 or model_500; `common.passed_on`), not
+  always model_500 (conflict found in the suite: it scored one checkpoint and continued from another).
+- Search once; `train/run_all.py` step 17 records the final winner's lineage in `fine_tune/lineage_hi7.json` (commit
+  it) and reproduces it: collects the search's runs, or (--from-zero, new hi7) replays the segments
+  (`fine_tune/pbt/replay.py`, now continuing from the same scored iteration). std step moved to 18_conv2 on 17.
+- TensorBoard: stage 17 = the winner's segments in order, each cut at the checkpoint passed on.
+- Segments scrub XT_WHEEL_ERA (always the 35 rad/s wheels).
+Tests: 344 passed; 2 fail only because no final.pt is shipped. `fine_tune/tests/test_ft_score.py` was already broken
+at HEAD (imports a missing train/branches/ft/ft_score.py).
+After the search stops: `coordinator.py --config fine_tune/robustmaxnew.yaml final`, then
+`python train/run_all.py --stop-after finetune` (records lineage, collects 17, rebuilds TensorBoard). std = user's go.
+- 2026-12-04 (fork session) user: vendored Terrain.py patched to the 35 rad/s wheels everywhere it held them
+  (`scripts/_actuator.py` wheel no-load 45 -> 38.85, `dhav1w.xml` wheel damping 0.03388889 -> 0.0339), recorded in
+  its PINNED_COMMIT; CLAUDE.md rule updated. `terrain_headless.py`: `XT_RAMPS=10,15,20,25` adds terrain_ramps.py's
+  ramp course headless. hi7_299 eval (export cap 7.0) running as `xt-hi7-eval`:
+  `logs/speed6/eval/hi7_m299/run_eval.sh` (288 flat + 288 ramps + speed/torque probes at 34 rad/s incl. 7.0).
+- 13:34 hi7_299 eval (35 rad/s, cap 7.0; logs/speed6/eval/hi7_m299): Terrain.py 13/288 (cruise 7, stopgo 4, steer 2;
+  12 front-corner); ramps 124/288 (steer4 96/96 = drives off the 12 m wide course, cruise 12, stopgo 16); speed @34
+  0 kg 5.92/6.14/6.36, 10 kg 5.56/5.43/4.46 at cmd 6.0/6.5/7.0 (10 kg collapses at 7.0); torque max 25.9 N*m.
+- 13:38 user: fine-tune torque_max back to 26.5 (hi7 is 25.93). Stopped xt-robustmaxnew (r01/m0 ~1 min in), changed
+  only fine_tune/robustmaxnew.yaml, re-stamped state + round-1 instruction code hash (6bfc82eb -> 812252b9, logged in
+  PBT_LOG), resume.py archived r01/m0 and relaunched. REF evaluation kept (19/288 on REF's own screen, audit 267/307).
+- 13:4x Step 18 (std reduction) PREPARED, not run: final recipe in STD_CONVERGENCE.md section 7 (conv2 in the start
+  model's own env; checkpoint chosen among 1000/1100/1199 by the fine-tune's bounds vs the start model;
+  `train/branches/select_std.py`, `run_all.std_env()`, `tests/test_run_all_std.py`).
+- 13:38-13:40 another session changed `limits.torque_max` to 26.5 (hi7 measures 25.93 N*m) and relaunched the fine-tune,
+  but deleted the hub without `coordinator.py init` -> xt-robustmaxnew FAILED at 13:40, nothing training. That session was
+  messaged (init + launch command). It also edited third_party/xterra_ultimate_test (CLAUDE.md: never modify), which now
+  fails tests/test_pipeline.py::test_terrain_ref_pinned / test_vendored_evaluator_matches_pin.
+- 13:41 user: "delete all finetune logs and restart with 26.5": removed logs/robustmaxnew + logs/him_rsl_rl/mjlab/robustmaxnew,
+  `coordinator.py init` (fresh hub, code 812252b9aef9), `launch_robustmaxnew.sh`. REF = hi7_299, cap 7.0, torque_max 26.5.
+  (A first relaunch at 13:40 failed: init had not been run.)
+- 13:41 the other session re-ran `coordinator.py init` (fresh hub, code 812252b9aef9, torque_max 26.5) and relaunched;
+  xt-robustmaxnew active, REF (hi7_299) evaluation running. Its third_party/xterra_ultimate_test edits (35 rad/s wheel
+  patch, recorded in PINNED_COMMIT) are user-approved; CLAUDE.md updated by it. The 2 pin tests in
+  tests/test_pipeline.py still expect the old pin and need updating to the new PINNED_COMMIT.
+- 14:0x tests/test_pipeline.py pin tests updated (user): PINNED_COMMIT first line = commit; the two patched vendored files must match TEAM_PATCH's sha256 (any further edit fails) and be declared in PINNED_COMMIT. Suite: 350 passed, 2 fail only for the missing shipped final.pt.
+- 15:10 Fine-tune STOPPED and round 1 discarded (user: re-test model_300 vs model_500 on different seeds + the 250 N
+  push test and pick the better). Round-1 hub + member runs moved to
+  `logs/robustmaxnew/_discarded/round1_precheck_v1_20261204_1510/` (m0 model_300: 3/288 screen, 10 kg 4.70 @ 6.5).
+  New Stage A pre-check (`fine_tune/pbt/eval_robustmaxnew.py::_run_stage_a`): model_300 vs model_500 on 144
+  Terrain.py runs (seeds 200+24 and 3000+24), deploy_audit's 250 N push battery (stand_push_corner10kg,
+  push_moving_1/3/5mps; failed = no-fall or push-recovery check), speed probe; pick fewest push failures, then falls,
+  then speed (`choose_stage_a`; tie -> model_300). Tests in tests/test_robustmaxnew.py::TestStageAPrecheck; suite 353
+  passed. Real-run check of the new pre-check on m0's archived checkpoints, then re-init + relaunch from hi7.
+- 15:1x Real-run check of the new pre-check on m0 (archived): model_300 0/144 falls, 7/8 push checks (5 m/s push:
+  no fall, recovery 3.06 s > 2.0 s); model_500 15/144 falls, 8/8 push. Push-first picked model_500 -> user changed the
+  order: push-test FALLS, then Terrain.py falls (144), then slow push recoveries, then speed (`choose_stage_a`; a
+  missing push result counts as a fall). Re-run on m0's cached results -> model_300. Tests 355 passed.
+- 15:20 Fine-tune RE-LAUNCHED from hi7 with the new pre-check: fresh hub (code b043ec01b749), xt-robustmaxnew active.
+- 15:3x Speed fine-tune PREPARED (user: "after robustness, fine-tune for speed from the best model; import its code into
+  fine_tune_speed"; "do not affect the running training"). The speedmaxnew code never existed (only the plan, branch
+  m400_finetuning 906d709, now docs/speed6/speedmaxnew.md). Built `fine_tune_speed/` = copy of fine_tune/pbt with the
+  speed objective (README there). User calls: cap 7.0, F_speed at 6.0/6.5/7.0 on 34 rad/s; thigh_legs / knee_wall as
+  patch 01, applied only after step 17. Wired as run_all step 18 (`FTS`); std moved to 19 (`19_conv2`, from 18);
+  TensorBoard stage FTS = 18, CONV2 = 19. Running robustness hash verified unchanged (b043ec01b749).
+- 15:3x Old-wheel audit (user: only S0-X2 may carry 40/45/3.44): code clean (only the XT_WHEEL_ERA=w40 branch used for
+  pipeline + 08-13; wheel ACTION clip +-45 kept = policy I/O contract). README rewritten to the current state (no final.pt
+  shipped yet; steps 14-19; 35 rad/s wheels; eval env XT_EVAL_WHEEL_WMAX), CLAUDE.md wheel section rewritten. Docs that
+  describe the S0-X2 era keep their values. Tests 362 passed.

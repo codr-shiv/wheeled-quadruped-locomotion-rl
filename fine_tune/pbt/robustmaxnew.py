@@ -22,17 +22,31 @@ def _probe_val(probe: dict, v: float, kg: float) -> float:
     raise KeyError(f"probe missing ({v}, {kg}) in {sorted(probe)}")
 
 
-def mean_payload_speed(probe: dict, kg: float, cmds=(6.0, 6.5)) -> float:
+def hi_cmds(*probes: dict) -> tuple[float, ...]:
+    """High-speed commands scored: 6.0 / 6.5, plus 7.0 when every probe has it (evaluations at cap >= 7.0)."""
+    has7 = all(any(k.startswith(("7@", "7.0@")) for k in p) for p in probes if p)
+    return (6.0, 6.5, 7.0) if has7 else (6.0, 6.5)
+
+
+def torque_limit(ref: dict, L: dict) -> float:
+    """limits.torque_max: a number (N*m), or "ref" = REF's own measured worst 5 s motor RMS (user 2026-12-04, hi7
+    fine-tune: hi7 at cap 7.0 is above 26.5 N*m, so the bound is "not worse than the start model")."""
+    t = L["torque_max"]
+    return float(ref["torque"]["nm"]) if str(t).strip().lower() == "ref" else float(t)
+
+
+def mean_payload_speed(probe: dict, kg: float, cmds=None) -> float:
+    cmds = cmds or hi_cmds(probe)
     return sum(_probe_val(probe, c, kg) for c in cmds) / len(cmds)
 
 
 def F_speed(m: dict, ref: dict) -> float:
-    """Weighted speed score vs REF at W=34 (units of 0.05 m/s; 70% 10 kg, 30% 0 kg across cmd 6.0 / 6.5)."""
+    """Weighted speed score vs REF at W=34 (units of 0.05 m/s; 70% 10 kg, 30% 0 kg, spread evenly over the scored
+    commands: 6.0 / 6.5 (+ 7.0 at cap 7.0); at 6.0 / 6.5 this is exactly 0.35 / 0.35 / 0.15 / 0.15 as before)."""
     mp, rp = m["probe"], ref["probe"]
-    dv = (0.35 * (_probe_val(mp, 6.0, 10.0) - _probe_val(rp, 6.0, 10.0))
-          + 0.35 * (_probe_val(mp, 6.5, 10.0) - _probe_val(rp, 6.5, 10.0))
-          + 0.15 * (_probe_val(mp, 6.0, 0.0) - _probe_val(rp, 6.0, 0.0))
-          + 0.15 * (_probe_val(mp, 6.5, 0.0) - _probe_val(rp, 6.5, 0.0)))
+    cmds = hi_cmds(mp, rp)
+    dv = sum(0.70 / len(cmds) * (_probe_val(mp, c, 10.0) - _probe_val(rp, c, 10.0))
+             + 0.30 / len(cmds) * (_probe_val(mp, c, 0.0) - _probe_val(rp, c, 0.0)) for c in cmds)
     return dv / SPEED_UNIT
 
 
@@ -91,10 +105,10 @@ def vetoes(m: dict, ref: dict, L: dict) -> list[str]:
     if sl["slope_targets_met"] < rsl["slope_targets_met"]:
         v.append(f"S slope_targets_met {sl['slope_targets_met']} < REF {rsl['slope_targets_met']}")
 
-    if float(m["torque"]["nm"]) > float(L["torque_max"]):
+    if float(m["torque"]["nm"]) > torque_limit(ref, L):
         t = m["torque"]
         v.append(f"T 5 s motor RMS {t['nm']:.2f} N*m ({t['joint']}, {t['v_cmd']:g} m/s, {t['kg']:g} kg) > "
-                 f"{float(L['torque_max']):g}")
+                 f"{torque_limit(ref, L):g}")
 
     sc, rs = m["screen"], ref["screen"]
     fall_cap = int(L["fall_cap"])
@@ -129,8 +143,9 @@ def vetoes(m: dict, ref: dict, L: dict) -> list[str]:
 
     tol34 = float(L.get("speed_34_tol", 0.10))
     for kg in (0.0, 10.0):
-        mv = mean_payload_speed(m["probe"], kg)
-        rv = mean_payload_speed(ref["probe"], kg)
+        cm = hi_cmds(m["probe"], ref["probe"])
+        mv = mean_payload_speed(m["probe"], kg, cm)
+        rv = mean_payload_speed(ref["probe"], kg, cm)
         if mv < rv - tol34:
             v.append(f"V3 W34 {kg:g}kg speed {mv:.2f} < REF {rv:.2f} - {tol34:.2f}")
     p33, rp33 = m.get("probe33"), ref.get("probe33")
@@ -139,8 +154,9 @@ def vetoes(m: dict, ref: dict, L: dict) -> list[str]:
             v.append(f"V3 W33 probe falls {m['probe33_falls']} > 0")
         tol33 = float(L.get("speed_33_tol", 0.15))
         for kg in (0.0, 10.0):
-            mv = mean_payload_speed(p33, kg)
-            rv = mean_payload_speed(rp33, kg)
+            cm = hi_cmds(p33, rp33)
+            mv = mean_payload_speed(p33, kg, cm)
+            rv = mean_payload_speed(rp33, kg, cm)
             if mv < rv - tol33:
                 v.append(f"V3 W33 {kg:g}kg speed {mv:.2f} < REF {rv:.2f} - {tol33:.2f}")
     return v
@@ -160,7 +176,7 @@ def penalty(m: dict, ref: dict, L: dict) -> float:
                  for kg in (0.0, 10.0))
     return (2.0 * max(0, sc["falls"] - int(L["fall_cap"]))
             + 2.0 * fresh_ex
-            + 2.0 * max(0.0, float(m["torque"]["nm"]) - float(L["torque_max"]))
+            + 2.0 * max(0.0, float(m["torque"]["nm"]) - torque_limit(ref, L))
             + 1.0 * max(0, audit_floor - int(a["audit_pass"]))
             + 5.0 * (int(a["audit_falls"]) + int(a["audit_self_contact"])
                      + int(sl["slope_falls"]) + int(sl["slope_selfc"]))
