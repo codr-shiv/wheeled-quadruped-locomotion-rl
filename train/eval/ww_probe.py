@@ -12,6 +12,8 @@ vx up to XT_E2E_CAP) with the self-collision termination removed and records:
 usage: XT_E2E_CONFIG=configs/pipeline.yaml XT_E2E_CAP=4.44 XT_E2E_CARRIED=logs/pipeline/S5/carried_ranges.json \
        ww_probe.py --ckpt A.pt --out a.json [--task xTerra-Mjlab-Velocity-Dhav1w-E2E-S6 --num-envs 1024 --steps 1500]
 """
+import sys as _sys, pathlib as _pathlib  # this repo's own code first, never the env's editable xterra_loco install
+_sys.path.insert(0, str(_pathlib.Path(__file__).resolve().parents[2]))
 import argparse, json, math, os
 from dataclasses import asdict
 

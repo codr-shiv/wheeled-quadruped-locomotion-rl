@@ -25,6 +25,8 @@ cleanly after the current checkpoint; the orchestrator never edits code or confi
 """
 
 from __future__ import annotations
+import sys as _sys, pathlib as _pathlib  # this repo's own code first, never the env's editable xterra_loco install
+_sys.path.insert(0, str(_pathlib.Path(__file__).resolve().parents[1]))
 
 import argparse
 import gzip

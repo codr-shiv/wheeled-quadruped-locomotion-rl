@@ -119,3 +119,19 @@ identical, but the training logs would not show convergence; it would misreprese
   real runner), then the full branch on the chosen speed candidate (~1200 it, ~1 h) judged every 100 iterations on
   72 runs and at the end on 288 runs + 40 ms latency. Then it becomes the pipeline's last stage (config block, OFF until
   chosen) like `s6_fixed`.
+
+## 7. Final recipe (2026-12-04, step 18 of train/run_all.py; user: "prepare it")
+Evidence: v1 (above) 82/288 vs 9/288; conv2 on X2 (`14_x2_std`, 700 + 300, X2's own config) 6/288 vs 5/288, speed
+within ~0.05 m/s at cmd 6.0-7.0 x 0/10 kg; conv2_m1199 (other PC, 1000 + 200, on m5_300) 5/288 vs 11/288, audit 284 vs 283.
+- **Recipe** = conv2: `XT_ANCHOR_SCALE=current`, beta 0.3 (anchor = the start model), `XT_ACT_PERTURB=1.0`,
+  `XT_ENTROPY_COEF=0`, `XT_STD_TIMING=after`, `XT_STD_ANNEAL=0.25,1000`, 1200 iterations, cap 7.0. std < 0.3 from ~it 910.
+- **Env = the start model's own** (`run_all.std_env()`): the fine-tune winner's last-segment config
+  (`logs/speed6/17_finetune/train_env.yaml`, task E2E-PBT: fine_tune scales, frozen forces, wheel-band bias 2.0);
+  hi7's env (`speed6_wheel_m5.yaml`, E2E-S4V) only if nothing beat hi7. (Before: S4V + m5 config for any start.)
+- **Checkpoint** = `train/branches/select_std.py`: start, model_1000, model_1100, model_1199 (all std 0.25) through the
+  fine-tune's evaluator (cap 7.0; 288 screen + 288 fresh on seeds 2000+, audit + slopes, W 34/33/35 speed, torque at
+  5.5/6.5/7.0), each passing `robustmaxnew.vetoes(candidate, start, limits)`; among passers `rank_members` (R first,
+  then speed in the tie band). None passes -> step stops, nothing shipped; fallback (anneal 1500, beta 0.5) on the
+  user's go. Output `logs/speed6/18_conv2/eval/selection.json`.
+- Watch in training: `Policy/mean_std` -> 0.250 at it 1000, `act_perturb_sigma` rising, anchor loss FLAT in the hold.
+- Tests: `tests/test_run_all_std.py`. Cost: ~100 min GPU + 4 evaluations (~3 h CPU, 8 workers), after step 17.

@@ -16,6 +16,17 @@ from xterra_loco.mjlab.tasks.velocity.mdp import adr  # noqa: E402
 from xterra_loco.mjlab.tasks.velocity.mdp import deploy_terms as dt  # noqa: E402
 
 
+
+# Vendored Terrain.py: the ONLY allowed edits to the pinned commit (user-approved 2026-12-04, recorded in
+# third_party/xterra_ultimate_test/PINNED_COMMIT): the organisers' 35 rad/s wheels (no-load 45 -> 38.85, wheel
+# joint damping 0.03388889 -> 0.0339). path -> (sha256 of the patched file, value it must contain)
+TEAM_PATCH = {
+    "scripts/_actuator.py": ("c149b8f4d6fc04154693ac462d51035fe8d5f402afbc9c273dff66312fe0696c",
+                             '"_wheel_joint": (14.0, 38.85)'),
+    "xterra_loco/mjlab/assets/dhav1w/xmls/dhav1w.xml": (
+        "ef0e562bc61fcb26a7d46d8f9f91a2a45b80834a7ca57e9d3d0e5433d48626ea", 'damping="0.0339"'),
+}
+
 class TestConfig(unittest.TestCase):
     def test_budget_and_stage_chain(self):
         P = rp.load_cfg()   # user 2026-11-30: S0..S4 + S4S slopes (S5 / S6 set aside), final off
@@ -153,7 +164,8 @@ class TestOrchestratorRules(unittest.TestCase):
         self.assertTrue((d / "scripts" / "Terrain.py").exists())
         self.assertTrue((d / "scripts" / "_ps_dr.py").exists())
         self.assertTrue(d.is_relative_to(REPO.resolve()), f"evaluator must live inside the repository, got {d}")
-        self.assertEqual((d / "PINNED_COMMIT").read_text().strip(), str(P["gates"]["terrain_ref"]))
+        # first line = the pinned commit; the lines after it record the user-approved team patch (2026-12-04)
+        self.assertEqual((d / "PINNED_COMMIT").read_text().splitlines()[0].strip(), str(P["gates"]["terrain_ref"]))
 
     def test_vendored_evaluator_matches_pin(self):
         """Every file of third_party/xterra_ultimate_test is byte-identical to `git archive <terrain_ref>` of the same
@@ -183,8 +195,18 @@ class TestOrchestratorRules(unittest.TestCase):
                     self.assertFalse(f.exists(), f"{m.name} is listed in REMOVED.txt but present")
                     continue
                 self.assertTrue(f.exists(), f"missing vendored file {m.name}")
+                if m.name in TEAM_PATCH:   # user-approved 35 rad/s wheel patch: exactly these bytes, nothing else
+                    import hashlib
+                    self.assertNotEqual(f.read_bytes(), t.extractfile(m).read(), f"{m.name}: patch missing")
+                    self.assertEqual(hashlib.sha256(f.read_bytes()).hexdigest(), TEAM_PATCH[m.name][0],
+                                     f"vendored file differs from the recorded team patch: {m.name}")
+                    self.assertIn(TEAM_PATCH[m.name][1], f.read_text())
+                    continue
                 self.assertEqual(f.read_bytes(), t.extractfile(m).read(), f"vendored file differs: {m.name}")
         self.assertGreater(n, 40)
+        pin = (d / "PINNED_COMMIT").read_text()
+        for name in TEAM_PATCH:   # every patched file is declared in PINNED_COMMIT
+            self.assertIn(name, pin)
 
     def test_eval_tools_default_to_repo(self):
         """No tool falls back to a path outside the repository when XT_ULTIMATE_TEST is unset."""

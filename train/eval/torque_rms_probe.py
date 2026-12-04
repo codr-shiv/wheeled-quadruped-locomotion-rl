@@ -8,6 +8,8 @@ motor's peak (plateau) torque. Distance and time to 100 m are reported too. Noth
 usage: torque_rms_probe.py NAME=POLICY.pt [...] --cmds 5.5 [--payloads 0 10] [--secs 24] --out out.json [--workers 3]
 """
 from __future__ import annotations
+import sys as _sys, pathlib as _pathlib  # this repo's own code first, never the env's editable xterra_loco install
+_sys.path.insert(0, str(_pathlib.Path(__file__).resolve().parents[2]))
 
 import argparse
 import json

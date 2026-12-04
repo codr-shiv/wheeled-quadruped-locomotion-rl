@@ -62,6 +62,33 @@ class TestRobustmaxNew(unittest.TestCase):
         self.assertEqual(K.mode(C), "robustmaxnew")
         self.assertEqual(K.sha256(REPO / C["ref"]["ckpt"]), C["ref"]["sha256"])
 
+    def test_hi7_ref_torque_limit_is_ref(self):
+        """hi7 fine-tune (user 2026-12-04): torque_max "ref" = REF's own measured torque, so REF passes itself even
+        above 26.5 N*m and a member only fails when it is worse than REF."""
+        ref = _make_metrics(torque=28.0)
+        lim = {**LIM, "torque_max": "ref"}
+        self.assertEqual(rm.vetoes(ref, ref, lim), [])
+        self.assertEqual(rm.torque_limit(ref, lim), 28.0)
+        self.assertTrue(any("5 s motor RMS" in v for v in rm.vetoes(_make_metrics(torque=28.2), ref, lim)))
+        self.assertFalse(any("5 s motor RMS" in v for v in rm.vetoes(_make_metrics(torque=27.9), ref, lim)))
+        self.assertEqual(rm.torque_limit(ref, LIM), 26.5)
+
+    def test_speed_score_adds_cmd7_only_when_probed(self):
+        ref, m = _make_metrics(), _make_metrics(v34=(6.00, 5.55))
+        two = rm.F_speed(m, ref)   # 6.0 / 6.5 only: unchanged weights 0.35 / 0.35 / 0.15 / 0.15
+        self.assertAlmostEqual(two, (0.70 * 0.10 + 0.30 * 0.10) / rm.SPEED_UNIT)
+        for x, v7 in ((ref, (5.0, 4.0)), (m, (5.5, 4.0))):
+            x["probe"].update({"7@0kg": v7[0], "7@10kg": v7[1]})
+        self.assertEqual(rm.hi_cmds(m["probe"], ref["probe"]), (6.0, 6.5, 7.0))
+        self.assertAlmostEqual(rm.F_speed(m, ref), (0.70 * 0.20 / 3 + 0.30 * 0.70 / 3) / rm.SPEED_UNIT)
+
+    def test_config_is_hi7_at_cap7(self):
+        C = K.load_cfg(REPO / "fine_tune/robustmaxnew.yaml")
+        self.assertEqual(C["ref"]["ckpt"], "logs/speed6/16_wheel_m5_hi7/selected/model_299.pt")
+        self.assertEqual(float(C["ref"]["cap"]), 7.0)
+        self.assertEqual(float(C["limits"]["torque_max"]), 26.5)
+        self.assertIn("XT_WHEEL_ERA", K.EXTRA_SCRUB)
+
     def test_aligned_vetoes_torque_and_w33(self):
         ref = _make_metrics()
         bad_tq = _make_metrics(torque=26.7)
@@ -122,3 +149,76 @@ class TestRobustmaxNew(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TestPassedOn(unittest.TestCase):
+    """user 2026-12-04: a member passes on the checkpoint its evaluation SCORED (model_300 or the last)."""
+
+    def _hub(self, d: Path, scored: str | None):
+        M = K.mdir(d, 1, "m0")
+        (M / "out" / "params").mkdir(parents=True)
+        (M / "out" / "params" / "deploy.yaml").write_text("x")
+        for n in ("model_300.pt", "model_500.pt"):
+            (M / "out" / n).write_bytes(n.encode())
+        K.write_json(M / "done.json", {"path": str((M / "out" / "model_500.pt").relative_to(d)), "sha256": "-"})
+        if scored:
+            K.write_json(M / "metrics.json", {"ckpt": str(M / "out" / scored)})
+        return M
+
+    def test_scored_m300_is_passed_on(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as t:
+            d = Path(t)
+            M = self._hub(d, "model_300.pt")
+            u = K.passed_on(d, 1, "m0")
+            self.assertEqual(u["iter"], 300)
+            self.assertEqual(u["sha256"], K.sha256(M / "out" / "model_300.pt"))
+
+    def test_without_metrics_falls_back_to_last(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as t:
+            d = Path(t)
+            self._hub(d, None)
+            self.assertEqual(K.passed_on(d, 1, "m0")["iter"], 500)
+
+
+class TestStageAPrecheck(unittest.TestCase):
+    """user 2026-12-04: model_300 vs the last checkpoint: push failures first, then falls on 144 runs, then speed."""
+
+    @classmethod
+    def setUpClass(cls):
+        import importlib.util
+        spec = importlib.util.spec_from_file_location("eval_rm", REPO / "fine_tune/pbt/eval_robustmaxnew.py")
+        cls.E = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(cls.E)
+
+    def test_push_fall_beats_terrain_falls(self):
+        fall = ["push_moving_5mps|no fall (70 deg tilt)"]
+        self.assertEqual(self.E.choose_stage_a([("m300", fall, 0, 5.2), ("last", [], 6, 5.8)]), "last")
+
+    def test_slow_recovery_only_breaks_ties(self):   # m0 2026-12-04: m300 0/144 + slow 5 m/s recovery vs last 15/144
+        slow = ["push_moving_5mps|recovers from 250 N push"]
+        self.assertEqual(self.E.choose_stage_a([("m300", slow, 0, 5.2), ("last", [], 15, 5.8)]), "m300")
+        self.assertEqual(self.E.choose_stage_a([("m300", slow, 2, 5.2), ("last", [], 2, 5.0)]), "last")
+
+    def test_then_falls_then_speed(self):
+        self.assertEqual(self.E.choose_stage_a([("m300", [], 1, 5.2), ("last", [], 4, 5.8)]), "m300")
+        self.assertEqual(self.E.choose_stage_a([("m300", [], 2, 5.2), ("last", [], 2, 5.8)]), "last")
+        self.assertEqual(self.E.choose_stage_a([("last", [], 2, 5.5), ("m300", [], 2, 5.5)]), "m300")
+
+    def test_missing_push_result_counts_as_fall(self):
+        miss = ["push_moving_1mps|no result"]
+        self.assertEqual(self.E.choose_stage_a([("m300", miss, 0, 5.2), ("last", [], 3, 5.0)]), "last")
+
+    def test_push_fails_reads_audit(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as t:
+            d = Path(t)
+            checks = [{"scenario": s, "rule": r, "pass": not (s == "push_moving_5mps" and r.startswith("recovers"))}
+                      for s in self.E.PUSH_SCENARIOS[:3] + ("push_moving_5mps",)
+                      for r in ("no fall (70 deg tilt)", "recovers from 250 N push", "self-clearance gap")]
+            K.write_json(d / "audit.json", {"checks": checks})
+            self.assertEqual(self.E._push_fails(Path("x.pt"), d, {}, K),
+                             ["push_moving_5mps|recovers from 250 N push"])
+            K.write_json(d / "audit.json", {"checks": [c for c in checks if c["scenario"] != "push_moving_1mps"]})
+            self.assertIn("push_moving_1mps|no result", self.E._push_fails(Path("x.pt"), d, {}, K))

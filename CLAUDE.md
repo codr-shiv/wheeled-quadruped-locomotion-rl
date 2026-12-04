@@ -33,47 +33,42 @@ Evaluation commands (Terrain.py broad screen, deploy audit, MuJoCo viewer) are i
   `train/branches/launch_speedlane.sh` / `launch_conv2.sh` (values in `configs/branches/speed6_*.yaml`). Each stage
   warm-starts from the previous stage's *selected* checkpoint; resume skips finished steps.
 - `scripts/mjlab/train.py` — the PPO launcher everything calls. `scripts/export_final.py` builds the TorchScript
-  `final.pt` (zero-command wheel lock + heading hold (gain 2.0) + command clamp (vx -1.5..6.5, vy ±1.0, wz ±1.5 m/s, rad/s) + lateral-acceleration envelope + actor). `scripts/rewrap_final.py` rewraps an existing final.pt without re-exporting.
+  `final.pt` (zero-command wheel lock + heading hold (gain 2.0) + command clamp (vx -1.5..7.0, vy ±1.0, wz ±1.5 m/s, rad/s) + lateral-acceleration envelope + actor). `scripts/rewrap_final.py` rewraps an existing final.pt without re-exporting.
 - `runners/` — deployment-side loader and 50 Hz inference loop; must load `final.pt` with no repo dependencies.
 - `logs/` — per-stage run artefacts (`pipeline/`, `speed6/`), the continuous TensorBoard run, and `eval/EVALUATION.md`.
 - `submission/` — copies of the shipped policy; must match root `final.pt` / `deploy.yaml`.
-- `third_party/xterra_ultimate_test/` — vendored Terrain.py stress test; do not modify.
+- `third_party/xterra_ultimate_test/` — vendored Terrain.py stress test; only the 2026-12-04 wheel patch (35 rad/s, listed in its `PINNED_COMMIT`) is allowed.
 - `delete.md` — files verified unused (not deleted); update it rather than deleting code.
 
 ## Invariants (enforced by tests)
 
 - Leg motors follow the official XTerra curve (tau = min(38.71, 53.34 − 0.9759w − 0.04997w²), w ≤ 24.3 rad/s; knee
-  2·tau(2w)); `deploy.yaml` always carries the new-curve numbers. Wheels: DC law, 14 N·m, 45 rad/s.
+  2·tau(2w)); `deploy.yaml` always carries the new-curve numbers. Wheels: DC law, 14 N·m, 38.85 rad/s no-load,
+  35 rad/s actual (3.01 m/s), damping 0.0339 (organisers 2026-12-03). The old 45 / 40 rad/s (3.44 m/s) wheels exist only
+  as `XT_WHEEL_ERA=w40` for rebuilding S0 → X2; the wheel action clip stays ±45 rad/s (policy I/O contract).
 - PD gains, efforts, armature, stance, action scales and the collision model are fixed
   (`tests/test_constants_consistency.py`, `tests/test_motor_law_everywhere.py`).
 - Never lower the stance for stability.
 
-## Wheel top speed 33–35 rad/s (organisers, 2026-12-03)
+## Wheels 33–35 rad/s (organisers, 2026-12-03) and the training path after X2
 
-The organisers announced that the actual (not no-load) max wheel speed is now 33–35 rad/s, to be incorporated in
-~500 iterations by lowering it a little every iteration. `dhav1w_constants.py` / the MJCF are deliberately still at
-`WHEEL_NO_LOAD_SPEED = 45`, `WHEEL_MAX_SPEED = 40` (3.44 m/s). `final.pt` = wheel34 model_400 (chain step
-`14_wheel34`, no std reduction yet; `train/run_all.py --skip-std`). The new wheels exist only as an opt-in layer:
-
-- Model: W is the free-spin balance `14(1 − w/v_nl) = 0.2 + b·w`. Lower W either by raising wheel damping,
-  `b(W) = (14(1 − W/45) − 0.2)/W` (0.0339 at 40, 0.0948 at 34), or by lowering v_nl to `W/(1 − (0.2 + b·W)/14)`.
-- Training: `configs/branches/speed6_wheel34.yaml` = X2's `speed6_stage5.yaml` + `speed6.wheel_limit`. The reset
-  event `speed6_terms.wheel_limit_reset` (registered last, after `xt_adr_sample`) gives each robot W ~ U(band) and,
-  at random, either the damping or the v_nl plant, both exact at W. The band goes 40 → [32.5, 35.5] over
-  `anneal_iters`, then holds. In lockstep it rewrites every reward param equal to 3.44 (also signature defaults and
-  params inside `slope_scaled` / `impact_speed_relax` wrapper `_kw`) and the command's `acs_floor` to W_c·0.086, and
-  `v_lo` / `v_wheel_target` 3.0 → 3.0·W_c/40. Launch: `train/branches/run_wheel34.sh` (X2 warm start, KL anchor 0.2
-  to X2 at every command, 500 it).
-- Evaluation: `XT_WHEEL_W=34 XT_WHEEL_MODE=damping|vnl` before any eval command. `scripts/_wheel_limit.py`, installed
-  on import of `scripts/_actuator.py`, wraps `MjModel.from_xml_path/from_xml_string` and `MjSpec.compile` (needed:
-  payload scenes are built with MjSpec), or sets the wheel v_nl in `ActuatorModel`. Unset = the 40 rad/s plant, as
-  before. `train/branches/eval_wheel34.py <ckpt> <tag>` runs export + speed probes (34 both modes, 33, 35) + Terrain.py
-  + audit + torque RMS → `logs/speed6/eval_wheel34/<tag>/`.
-- After the run is selected: action-std reduction (`launch_conv2.sh`, with the wheel34 config) before shipping; then
-  constants, MJCF, deploy.yaml, the 45/40 invariants in `tests/test_constants_consistency.py`, README and this file
-  change together.
-- Reference: a friend's report on the same task (`~/Downloads/WHEEL_LIMIT_ADAPTATION_REPORT.md`): anchoring only
-  cmd ≤ 2.8 led to an obstacle crawl; anchoring every command at 0.2 + mixed plant + 300-it anneal won (`m4_300`).
+- `dhav1w_constants.py` / the MJCF carry the new wheels: `WHEEL_NO_LOAD_SPEED = 38.85`, `WHEEL_MAX_SPEED = 35.0`,
+  `WHEEL_ROLL_LIMIT = 3.01`, damping 0.0339. `XT_WHEEL_ERA=w40` (45 / 40 / 3.44, damping 0.03388889) is set by
+  `train/run_all.py` only for the pipeline S0–S4V and steps 08–13 (A2 … X2), which were trained on those wheels;
+  every later step and every evaluation uses the default w35. Nothing else may carry the old values.
+- Path after X2 (`train/run_all.py`, values in `CHAIN` / `FT` / `FTS` / `STD`): 14 wheel_m4 (35 → [33, 35] rad/s over
+  300 it, mixed damping / v_nl plant), 15 wheel_m5 (cap 6.5), 16 hi7 (cap 7.0) — docs/speed6/REPRODUCE_X2_TO_HI7.md;
+  17 robustness fine-tune (`fine_tune/robustmaxnew.yaml`, PBT on hi7); 18 speed fine-tune (`fine_tune_speed/`, same
+  suite, speed objective, robustness bounds vs 17; needs `fine_tune_speed/patches/01_thigh_legs_knee_wall.patch`,
+  applied by run_all only after 17); 19 action-std convergence (conv2 in the start model's own env, checkpoint by
+  `train/branches/select_std.py`). Searches run once; their winner lineages (`fine_tune/lineage_hi7.json`,
+  `fine_tune_speed/lineage_speed.json`) are what `--from-zero` replays.
+- A running search hashes its code (`fine_tune*/pbt/common.py` CODE_FILES + its config): never edit those files
+  while it runs (`fine_tune_speed/` is a separate copy for that reason).
+- Evaluation on the reduced wheels: `XT_EVAL_WHEEL_WMAX=34 XT_EVAL_WHEEL_MODE=damping|vnl` (`train/eval/wheel_eval_hook.py`,
+  also wraps `MjSpec.compile` for payload scenes); the fine-tune evaluators set it themselves.
+- Every script puts this repo first on `sys.path` (the dhav env's editable `xterra_loco` points at another worktree);
+  `tests/test_self_contained.py` enforces it.
 
 ## Working rules for this repo
 

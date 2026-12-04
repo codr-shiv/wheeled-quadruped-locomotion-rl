@@ -8,6 +8,8 @@ under the training reward?". Mean policy, terrain / DR / payload selectable.
   accumulated until their first termination / window (a fall forfeits the rest: the real cost of falling).
 usage: reward_breakdown.py --ckpt C --cmd 6.5 --obs-max 6.0 [--kg 10|0|train] [--dr nominal|train]
        [--terrain flat|train] [--num-envs 512] [--steps 1000] --out J"""
+import sys as _sys, pathlib as _pathlib  # this repo's own code first, never the env's editable xterra_loco install
+_sys.path.insert(0, str(_pathlib.Path(__file__).resolve().parents[2]))
 import argparse, dataclasses as dc, json, os
 from dataclasses import asdict
 import torch

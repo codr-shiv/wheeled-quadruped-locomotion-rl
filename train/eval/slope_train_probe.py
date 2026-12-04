@@ -12,6 +12,8 @@ reward terms pay or charge on slopes vs flat, and whether falls concentrate ther
 usage: XT_E2E_CONFIG=configs/pipeline.yaml XT_E2E_CAP=4.19 XT_E2E_CARRIED=logs/pipeline/S4/carried_ranges.json \
        slope_train_probe.py --ckpt A.pt --out a.json [--steps 1000]
 """
+import sys as _sys, pathlib as _pathlib  # this repo's own code first, never the env's editable xterra_loco install
+_sys.path.insert(0, str(_pathlib.Path(__file__).resolve().parents[2]))
 import argparse
 import json
 import math

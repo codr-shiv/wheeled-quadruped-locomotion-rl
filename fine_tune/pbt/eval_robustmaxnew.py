@@ -1,8 +1,9 @@
 """Evaluate one robustmaxnew member (or REF) on CPU -> metrics.json (docs/speed6/robustmaxnew.md).
 
 Two-stage evaluation on 34.0 rad/s (plus 33.0 / 35.0 rad/s speed checks):
-  * Stage A (when --ckpts-json provides {tag: {ckpt, gpu}} for m300 / m500): fast 72-seed Terrain.py + speed_probe
-    filter at W=34.0 to pick the safer / faster checkpoint before running the full battery.
+  * Stage A (when --ckpts-json provides {tag: {ckpt, gpu}} for m300 / m500), at W=34.0 (user 2026-12-04): 144
+    Terrain.py runs (seeds 200+24 and 3000+24), deploy_audit's 250 N push battery and speed_probe; the checkpoint
+    with the fewest push-test falls, then Terrain.py falls, then slow push recoveries, then speed gets the full battery.
   * Stage B: rp.gate (48 seeds + deploy_audit + --slopes), 288-run Terrain.py screen, W=34/33/35 speed_probe, and
     torque_rms_probe (5.5 / 6.5 x 0 / 10 kg) under XT_EVAL_WHEEL_WMAX=34.0.
   * --fresh: 288-run Terrain.py on novel seeds under XT_EVAL_WHEEL_WMAX=34.0.
@@ -36,6 +37,7 @@ def _probe_dict(rows: list[dict]) -> tuple[dict[str, float], int]:
 
 
 def _run_stage_a(ckpts: dict, out: Path, wmax: str, mode: str, cap: float, workers: int, P: dict, K, rp, S) -> tuple[str, Path, Path]:
+    X7 = ("7.0",) if float(cap) >= 7.0 else ()   # cap 7.0 (hi7 fine-tune): also probe cmd 7.0
     sa = out / "stage_a"
     sa.mkdir(parents=True, exist_ok=True)
     env34 = {**os.environ, "OMP_NUM_THREADS": "1", "XT_EVAL_WHEEL_WMAX": wmax, "XT_EVAL_WHEEL_MODE": mode}
@@ -50,25 +52,70 @@ def _run_stage_a(ckpts: dict, out: Path, wmax: str, mode: str, cap: float, worke
         sp_p, tr_p = d / "speed72.json", d / "terrain72.json"
         if _read_nonempty(sp_p) is None:
             subprocess.run(
-                [K.PY, "train/eval/speed_probe.py", str(pol_unc), "--cmds", "5.5", "6.0", "6.5",
+                [K.PY, "train/eval/speed_probe.py", str(pol_unc), "--cmds", "5.5", "6.0", "6.5", *X7,
                  "--payloads", "0", "10", "--workers", "4", "--actuator-model", "xterra2026", "--out", str(sp_p)],
                 cwd=K.REPO, env=env34, stdout=open(d / "speed72.log", "w"), stderr=subprocess.STDOUT, check=False,
             )
         rows = _read_nonempty(tr_p)
         if not rows or len(rows) != 72:
             rows = rp.terrain([pol], tr_p, 24, int(P["gates"]["select_seed0"]), P, stage="S4V")
+        # user 2026-12-04: a second, never-used seed set (72 more runs -> 144) and the 250 N push battery
+        tr_b = d / "terrain72b.json"
+        rows_b = _read_nonempty(tr_b)
+        if not rows_b or len(rows_b) != 72:
+            rows_b = rp.terrain([pol], tr_b, 24, STAGE_A_SEED0_B, P, stage="S4V")
+        push = _push_fails(pol, d / "push", env34, K)
         sp_rows = _read_nonempty(sp_p) or []
         pr, _ = _probe_dict(sp_rows)
-        falls = sum(1 for r in rows if r["fell"]) if rows else 999
-        v_score = (0.35 * (pr.get("6@10kg", 0.0) + pr.get("6.5@10kg", 0.0))
-                   + 0.15 * (pr.get("6@0kg", 0.0) + pr.get("6.5@0kg", 0.0)))
-        scored.append((falls, -v_score, tag, ck, Path(info["gpu"])))
-    scored.sort()
-    _, _, best_tag, best_ck, best_gpu = scored[0]
+        falls = (sum(1 for r in rows if r["fell"]) if rows else 999) + (sum(1 for r in rows_b if r["fell"]) if rows_b else 999)
+        hc = ("6", "6.5", "7") if X7 else ("6", "6.5")   # same weights as robustmaxnew.F_speed
+        v_score = sum(0.70 / len(hc) * pr.get(f"{c}@10kg", 0.0) + 0.30 / len(hc) * pr.get(f"{c}@0kg", 0.0) for c in hc)
+        scored.append((push, falls, -v_score, tag, ck, Path(info["gpu"])))
+    best = choose_stage_a([(t, pf, f, -nv) for pf, f, nv, t, _, _ in scored])
+    _, _, _, best_tag, best_ck, best_gpu = next(x for x in scored if x[3] == best)
     K.write_json(sa / "selection.json", {
-        "chosen": best_tag, "candidates": {t: {"falls72": f, "v_score": -vs} for f, vs, t, _, _ in scored},
+        "chosen": best_tag, "rule": "fewest falls in the 250 N push tests, then fewest Terrain.py falls on 144 runs "
+                                     f"(seeds {int(P['gates']['select_seed0'])}+24 and {STAGE_A_SEED0_B}+24), then fewest "
+                                     "slow push recoveries, then speed",
+        "candidates": {t: {"push_failed": pf, "falls144": f, "v_score": -vs}
+                       for pf, f, vs, t, _, _ in scored},
     })
     return best_tag, best_ck, best_gpu
+
+
+STAGE_A_SEED0_B = 3000   # second pre-check seed set: never used by the gates (200+), the search's fresh screens
+                         # (800 + 100 r), its final (600 / 700 / 1700) or step 18 (2000)
+PUSH_SCENARIOS = ("stand_push_corner10kg", "push_moving_1mps", "push_moving_3mps", "push_moving_5mps")
+PUSH_RULES = ("no fall", "recovers from 250 N push")
+
+
+def _push_fails(pol: Path, out: Path, env: dict, K) -> list[str]:
+    """deploy_audit's 250 N push scenarios (10 kg corner payload) on one export -> the failed critical checks
+    ("<scenario>|<rule>" for no-fall and push recovery); a missing result counts as failed."""
+    f = out / "audit.json"
+    if _read_nonempty(f) is None:
+        out.mkdir(parents=True, exist_ok=True)
+        subprocess.run([K.PY, "scripts/deploy_audit.py", "--policy", str(pol), "--only", *PUSH_SCENARIOS,
+                        "--workers", "4", "--actuator-model", "xterra2026", "--out", str(out)],
+                       cwd=K.REPO, env=env, stdout=open(out / "audit.log", "w"), stderr=subprocess.STDOUT, check=False)
+    a = _read_nonempty(f)
+    if not a:
+        return [f"{s}|no result" for s in PUSH_SCENARIOS]
+    seen = {c["scenario"] for c in a["checks"]}
+    bad = [f"{c['scenario']}|{c['rule']}" for c in a["checks"]
+           if c["scenario"] in PUSH_SCENARIOS and c["rule"].startswith(PUSH_RULES) and not c["pass"]]
+    return bad + [f"{s}|no result" for s in PUSH_SCENARIOS if s not in seen]
+
+
+def choose_stage_a(cands: list[tuple[str, list[str], int, float]]) -> str:
+    """[(tag, failed push checks, falls on 144 runs, speed score)] -> tag (user 2026-12-04): fewest falls in the push
+    tests, then fewest Terrain.py falls, then fewest slow push recoveries (no fall), then the higher speed score
+    (ties: model_300 before the last). A failed check is "<scenario>|<rule>"; a missing result counts as a fall."""
+    def key(c):
+        tag, pf, falls, v = c
+        push_falls = sum(1 for x in pf if x.split("|", 1)[1].startswith(("no fall", "no result")))
+        return (push_falls, falls, len(pf) - push_falls, -v, 0 if tag == "m300" else 1)
+    return min(cands, key=key)[0]
 
 
 def main() -> int:
@@ -92,6 +139,7 @@ def main() -> int:
     ap.add_argument("--wmode", default="damping")
     ap.add_argument("--cap", type=float, default=6.5)
     a = ap.parse_args()
+    X7 = ("7.0",) if float(a.cap) >= 7.0 else ()   # cap 7.0 (hi7 fine-tune): also probe / torque at cmd 7.0
 
     out = a.out.resolve()
     out.mkdir(parents=True, exist_ok=True)
@@ -142,16 +190,16 @@ def main() -> int:
 
     base_env = {**os.environ, "OMP_NUM_THREADS": "1", "XT_EVAL_WHEEL_MODE": str(a.wmode)}
     jobs = (
-        ([K.PY, "train/eval/speed_probe.py", str(pol_unc), "--cmds", "3.0", "5.5", "6.0", "6.5",
+        ([K.PY, "train/eval/speed_probe.py", str(pol_unc), "--cmds", "3.0", "5.5", "6.0", "6.5", *X7,
           "--payloads", "0", "10", "--workers", "4", "--actuator-model", "xterra2026",
           "--out", str(out / "speedprobe_hi.json")], out / "speedprobe_hi.log", str(a.wmax)),
-        ([K.PY, "train/eval/speed_probe.py", str(pol_unc), "--cmds", "6.0", "6.5",
+        ([K.PY, "train/eval/speed_probe.py", str(pol_unc), "--cmds", "6.0", "6.5", *X7,
           "--payloads", "0", "10", "--workers", "4", "--actuator-model", "xterra2026",
           "--out", str(out / "speedprobe_33.json")], out / "speedprobe_33.log", "33.0"),
-        ([K.PY, "train/eval/speed_probe.py", str(pol_unc), "--cmds", "6.0", "6.5",
+        ([K.PY, "train/eval/speed_probe.py", str(pol_unc), "--cmds", "6.0", "6.5", *X7,
           "--payloads", "0", "10", "--workers", "4", "--actuator-model", "xterra2026",
           "--out", str(out / "speedprobe_35.json")], out / "speedprobe_35.log", "35.0"),
-        ([K.PY, "train/eval/torque_rms_probe.py", f"m={pol_unc}", "--cmds", "5.5", "6.5",
+        ([K.PY, "train/eval/torque_rms_probe.py", f"m={pol_unc}", "--cmds", "5.5", "6.5", *X7,
           "--payloads", "0", "10", "--workers", "4", "--out", str(out / "torque_rms.json")],
          out / "torque_rms.log", str(a.wmax)),
     )
