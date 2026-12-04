@@ -8,6 +8,8 @@ Hub tree (<hub> = fine_tune/pbt.yaml hub.root, G.6 of the plan):
   state.json  PBT_LOG.md  STOP (user)  STOPPED (coordinator)  locks/  final/
 """
 from __future__ import annotations
+import sys as _sys, pathlib as _pathlib  # this repo's own code first, never the env's editable xterra_loco install
+_sys.path.insert(0, str(_pathlib.Path(__file__).resolve().parents[2]))
 
 import fcntl
 import hashlib
@@ -44,7 +46,8 @@ CODE_FILES = ("fine_tune/pbt/common.py", "fine_tune/pbt/pbt_core.py", "fine_tune
 EXTRA_SCRUB = ("XT_REWARD_SCALES", "XT_PBT_SCALES", "XT_E2E_PHASE", "XT_E2E_LAT_CEIL", "XT_STD_ANNEAL",
                "XT_ANCHOR_SCALE", "XT_STD_TIMING", "XT_ACT_PERTURB", "XT_ANCHOR_BETA", "XT_ANCHOR_CKPT", "XT_E2E_CAP",
                "XT_E2E_CARRIED", "XT_CARRY_CURRICULUM", "XT_E2E_CONFIG", "XT_RUN_PREFIX",
-               "XT_ANCHOR_CMD_MAX", "XT_EVAL_WHEEL_WMAX", "XT_EVAL_WHEEL_MODE", "XT_WHEEL_W", "XT_WHEEL_MODE")
+               "XT_ANCHOR_CMD_MAX", "XT_EVAL_WHEEL_WMAX", "XT_EVAL_WHEEL_MODE", "XT_WHEEL_W", "XT_WHEEL_MODE",
+               "XT_WHEEL_ERA")   # segments always train on the shipped 35 rad/s wheels (dhav1w_constants default w35)
 
 
 def load_cfg(path: str | Path | None = None) -> dict:
@@ -101,6 +104,23 @@ def code_hash(C: dict | None = None) -> str:
         h.update(f.encode())
         h.update((REPO / f).read_bytes())
     return h.hexdigest()
+
+
+def passed_on(H: Path, r: int, m: str) -> dict:
+    """The checkpoint (round r, member m) passes on as a parent = the one its evaluation SCORED (metrics.json "ckpt":
+    model_300 or the last, robustmaxnew Stage A; user 2026-12-04), so the search only ever continues models it judged.
+    Falls back to done.json's last checkpoint when there is no scored checkpoint (other modes / failed evaluation)."""
+    M = mdir(H, r, m)
+    d = read_json(M / "done.json")
+    mt = read_json(M / "metrics.json") or {}
+    ck = Path(mt["ckpt"]).resolve() if mt.get("ckpt") else None
+    if ck is not None and ck.exists() and (ck.parent / "params" / "deploy.yaml").exists() and ck.is_relative_to(H.resolve()):
+        path = str(ck.relative_to(H.resolve()))
+        digest = d["sha256"] if path == d["path"] else sha256(H / path)
+    else:
+        path, digest = d["path"], d["sha256"]
+    it = Path(path).stem.split("_")[-1]
+    return {"path": path, "sha256": digest, "iter": int(it) if it.isdigit() else None}
 
 
 def read_json(p: str | Path, default=None):

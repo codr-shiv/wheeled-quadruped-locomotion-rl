@@ -1,4 +1,5 @@
-# robustmaxnew: aligned robustness-first CDCL + PBT on Lim_33-35 m5_300 (docs/speed6/robustmaxnew.md).
+# robustmaxnew: aligned robustness-first CDCL + PBT on hi7_299 (X2 -> m4 -> m5 -> hi7, docs/speed6/REPRODUCE_X2_TO_HI7.md;
+# method docs/speed6/robustmaxnew.md). Chain step 17 of train/run_all.py.
 mode: robustmaxnew
 task: xTerra-Mjlab-Velocity-Dhav1w-E2E-PBT
 experiment: mjlab/dhav1w/robustmaxnew
@@ -6,13 +7,13 @@ run_prefix: rm
 num_envs: 4096
 iters_arg: 501
 ref:
-  label: "Lim_33-35 m5_300"
-  ckpt: submission/final_weights.pt
-  sha256: 204687cdc94a4749c6f453d1474baf553daa0d266e5c4983737df215cb0e034a
-  iter: 300
+  label: "hi7_299"
+  ckpt: logs/speed6/16_wheel_m5_hi7/selected/model_299.pt
+  sha256: f9f0da2acf3ef82556d8aa2f2bc7f9d831075b08e2ca087c70c6391983aa6068
+  iter: 299
   config: configs/branches/speed6_robusthope.yaml
   carried: logs/pipeline/S4V/carried_ranges.json
-  cap: 6.5
+  cap: 7.0                     # user 2026-12-04: hi7's trained cap; probes / torque also at cmd 7.0
   gpu_repeats: 2
 anchor_beta: 0.15
 seed_base: 1000
@@ -31,7 +32,7 @@ manual_gate: false
 limits:
   fall_cap: 5
   fresh_cap: 6
-  torque_max: 26.5
+  torque_max: 26.5             # user 2026-12-04: hi7 measures 25.93 N*m (< 26.5), so keep the hardware bound ("ref" also allowed)
   yaw_tol: 0.03
   audit_pass_drop_max: 3
   trips_ratio: 1.15

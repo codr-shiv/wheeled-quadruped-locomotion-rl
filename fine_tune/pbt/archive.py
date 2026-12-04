@@ -117,8 +117,8 @@ def parent_entry(H: Path, pid: str) -> dict:
     if ":" in pid:
         raise SystemExit(f"{pid} is evidence only, never a parent")
     r, m = int(pid.split("/")[0][1:]), pid.split("/")[1]
-    d = K.read_json(K.mdir(H, r, m) / "done.json")
-    return {"kind": "member", "round": r, "member": m, "path": d["path"], "sha256": d["sha256"]}
+    u = K.passed_on(H, r, m)   # the scored checkpoint (user 2026-12-04)
+    return {"kind": "member", "round": r, "member": m, "path": u["path"], "sha256": u["sha256"]}
 
 
 # --------------------------------------------------------------------------- #

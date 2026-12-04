@@ -6,7 +6,12 @@
 
 ---
 
-## 1. Current Run State (`Clean Idle at X2 — Ready for New Base Model`)
+## 0. 2026-12-04 13:08: RUNNING again on hi7_299 (cap 7.0) as step 17 of train/run_all.py
+
+See `docs/handover/e2e_live/WHEEL34.md` (13:08 entry) for the REF, limits and the scored-checkpoint change. Everything
+below describes the earlier m5_300 run (its logs were deleted at 11:04).
+
+## 1. Current Run State (historical) (`Clean Idle at X2 — Ready for New Base Model`)
 
 - **Services:** **Nothing running** (`xt-robustmaxnew.service` stopped at `10:45 IST`; `xt-m4m5-chain.service` stopped at `11:01 IST`).
 - **Post-`X2` cleanup complete (per user confirmation):**

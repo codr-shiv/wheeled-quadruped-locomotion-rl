@@ -1,1 +1,5 @@
 6f3d298
+
+Team patch 2026-12-04 (user-approved; organisers' wheel limit 33-35 rad/s, 2026-12-03), otherwise unmodified:
+  scripts/_actuator.py                          wheel DC no-load 45.0 -> 38.85 rad/s
+  xterra_loco/mjlab/assets/dhav1w/xmls/dhav1w.xml   wheel joint damping 0.03388889 -> 0.0339 (free spin 35 rad/s)
