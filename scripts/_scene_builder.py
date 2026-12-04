@@ -44,6 +44,7 @@ import sys as _sys, pathlib as _pathlib  # this repo's own code first, never the
 _sys.path.insert(0, str(_pathlib.Path(__file__).resolve().parents[1]))
 
 import argparse
+import os
 import math
 from pathlib import Path
 
@@ -351,7 +352,17 @@ def write_scene(content: str, name: str, out_dir: Path | None = None,
     out_dir = Path(out_dir) if out_dir is not None else ROBOTS[robot][0]
     out_dir.mkdir(parents=True, exist_ok=True)
     path = out_dir / name
-    path.write_text(content)
+    # Atomic (2026-12-04): parallel evaluations regenerate the same scene; an in-place write_text let a reader see an
+    # EMPTY file ("ParseXML: empty file scene_flat.xml", a lost deploy-audit scenario). Unchanged content is not
+    # rewritten; otherwise write a private temp file and rename it over the target (readers see old or new, never empty).
+    try:
+        if path.read_text() == content:
+            return path
+    except OSError:
+        pass
+    tmp = path.with_name(f".{path.name}.{os.getpid()}.tmp")
+    tmp.write_text(content)
+    os.replace(tmp, path)
     return path
 
 

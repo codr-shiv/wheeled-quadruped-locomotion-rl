@@ -1,0 +1,12 @@
+{
+ "source": "/home/team8914/interiit/xterra_final_submission/logs/speed6/16_wheel_m5_hi7/selected/model_299.pt",
+ "sha256": "f9f0da2acf3ef82556d8aa2f2bc7f9d831075b08e2ca087c70c6391983aa6068",
+ "selected_iter": 299,
+ "cap": 7.0,
+ "cap_source": "fine_tune config ref.cap",
+ "config": "configs/branches/speed6_robusthope.yaml",
+ "config_sha256": "8d36946b018478305c3a79008eaaca76f75f08fbb63847c076c6db087d34c843",
+ "label": "hi7_299",
+ "pipeline_commit": "fed0aa1a315e32e9322b00ad060fa3a1978819c4",
+ "copied_at": "2026-12-04 15:20:28"
+}

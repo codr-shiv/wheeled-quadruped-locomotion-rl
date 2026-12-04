@@ -1,0 +1,22 @@
+[
+ {
+  "at": "2026-12-04 19:31:40",
+  "after_round": 1,
+  "change": {
+   "eval_workers": "12"
+  },
+  "old_code_hash": "b043ec01b7492ab8137e3acfd02966bcbaae4eea261181e5496881d4e729ee2a",
+  "new_code_hash": "7e8df1078351e306991d86c24d20ccfab8bf6931f12f7329c2753fbde990336d",
+  "why": "user 2026-12-04: evaluation workers 8 -> 12 (speed only)"
+ },
+ {
+  "at": "2026-12-04 19:32:46",
+  "after_round": 1,
+  "change": {
+   "fine_tune/pbt/coordinator.py": "write_instructions: archive-id parents (rRR/mM) via archive.parent_entry"
+  },
+  "old_code_hash": "7e8df1078351e306991d86c24d20ccfab8bf6931f12f7329c2753fbde990336d",
+  "new_code_hash": "f8f2d9462b4de79810fe717afe3178e53aaef698615b378fe66b2ed3e749197d",
+  "why": "bug: robustmaxnew decisions name parents rRR/mM; the coordinator looked them up as member names (crash at round 2, 19:31). Training / judging unchanged."
+ }
+]
