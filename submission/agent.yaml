@@ -1,6 +1,6 @@
 seed: 42
 num_steps_per_env: 24
-max_iterations: 1200
+max_iterations: 500
 obs_groups:
   actor: !!python/tuple
   - actor
@@ -8,7 +8,7 @@ obs_groups:
   - critic
 save_interval: 100
 experiment_name: mjlab/dhav1w/e2e
-run_name: branch_conv2_w35_m5
+run_name: branch_speed6_wheel_m5_hi75
 logger: tensorboard
 wandb_project: mjlab
 wandb_tags: !!python/tuple []
@@ -57,7 +57,7 @@ algorithm:
   schedule: adaptive
   gamma: 0.99
   lam: 0.95
-  entropy_coef: 0.0
+  entropy_coef: 0.01
   desired_kl: 0.01
   max_grad_norm: 1.0
   value_loss_coef: 1.0
