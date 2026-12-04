@@ -1,4 +1,4 @@
-"""ONE continuous TensorBoard run from S0 iteration 0 through X2 -> m4_300 -> m5_300 -> hi7_299 -> robustness fine-tune -> speed fine-tune (-> conv2)
+"""ONE continuous TensorBoard run from S0 iteration 0 through X2 -> m4_300 -> m5_300 -> hi7_299 -> hi75_300 -> robustness fine-tune (-> conv2)
 (logs/tensorboard/curriculum). The pipeline's own train/eval/tb_sync.py does all the work (same curves, same warm-up
 rule, same Gate/... curves, same custom-scalars layout); only its inputs are set here:
   * S0 .. S4V: the pipeline's runs (logs/pipeline/state.json -> logs/pipeline/<stage>/runs/<run>), each cut at its
@@ -6,11 +6,11 @@ rule, same Gate/... curves, same custom-scalars layout); only its inputs are set
     the next stage started from; the iterations each stage trained after it are not on the path;
   * the speed-6 & wheel-limit chain, each cut at the checkpoint the next stage started from: A2 (m399) -> P (m399) ->
     stage1 (m200) -> stage2 (m399) -> stage4 (m399) -> X2 (m399) -> m4 (m4_300, wheel 35 -> 33-35 rad/s) ->
-    m5 (m5_300, held [33, 35] rad/s polish) -> hi7 (hi7_299, cap 7.0) -> fine-tune (robustmaxnew winner lineage) -> optional conv2 action-std reduction;
+    m5 (m5_300, held [33, 35] rad/s polish) -> hi7 (hi7_299, cap 7.0) -> hi75 (hi75_300, cap 7.5) -> fine-tune (robustmaxnew winner lineage) -> optional conv2 action-std reduction;
   * Gate/... points: pipeline gates (S0-S4V) and the evaluation gate of each path checkpoint (logs/speed6/eval/...,
     logs/speed6/<NN>/eval), plus flat speed at cmd 6.0 / 6.5 / 7.0 from the evaluations' speedprobe_hi.json;
 Pipeline/stage: S0..S4 = 0..4, S4S 5, S4T 6, S4V 7, A2 8, P 9, stage1 10, stage2 11, stage4 12, X2 13,
-wheel_m4 14, wheel_m5 15, hi7 16, robustness fine-tune 17 and speed fine-tune 18 (one piece per winner-lineage segment), conv2 19.
+wheel_m4 14, wheel_m5 15, hi7 16, hi75 17, robustness fine-tune 18 (one piece per winner-lineage segment), conv2 19.
 x axis = cumulative iteration. usage: tb_sync_final.py [--loop 120]   (rebuilds from scratch when run without --loop)
 """
 from __future__ import annotations
@@ -36,8 +36,8 @@ CHAIN = (("V6A2", "08_A2", 399, "A2"), ("V6P", "09_P", 399, "P"), ("V6S1", "10_s
          ("V6S2", "11_stage2", 399, "stage2"), ("V6S4", "12_stage4", 399, "stage4"),
          ("X2", "13_x2_anchor399", 399, "x2"), ("WM4", "14_wheel_m4", None, "wheel_m4"),
          ("WM5", "15_wheel_m5", None, "wheel_m5"), ("HI7", "16_wheel_m5_hi7", None, "wheel_m5_hi7"),
-         ("FT", "17_finetune", None, "finetune"), ("FTS", "18_speedtune", None, "speedtune"),
-         ("CONV2", "19_conv2", None, "conv2"))
+         ("HI75", "17_wheel_m5_hi75", None, "wheel_m5_hi75"),
+         ("FT", "18_finetune", None, "finetune"), ("CONV2", "19_conv2", None, "conv2"))
 
 
 def _selected(folder: str) -> int | None:
@@ -55,7 +55,7 @@ T.PIPE = VPIPE
 T.OUT = REPO / "logs" / "tensorboard" / "curriculum"
 T.CURSOR = T.OUT / "_cursor.json"
 T.HINT["Pipeline/stage"] = ("stage index (S0..S4 = 0..4, S4S 5, S4T 6, S4V 7; speed-6: A2 8, P 9, stage1 10, stage2 11, "
-                            "stage4 12, X2 13; wheel_m4 14, wheel_m5 15, hi7 16, fine-tune 17, speed fine-tune 18, conv2 19)")
+                            "stage4 12, X2 13; wheel_m4 14, wheel_m5 15, hi7 16, hi75 17, fine-tune 18, conv2 19)")
 T.IMPORTANT = tuple(T.IMPORTANT) + ("Curriculum/wheel_limit/frac", "Curriculum/wheel_limit/w_lo",
                                     "Curriculum/wheel_limit/w_hi")
 
@@ -90,7 +90,7 @@ def _stage_runs():
             out.append((tag, dirs, CUT[tag]))
     for tag, folder, cut, _ in CHAIN:
         dirs = sorted((SP6 / folder / "runs").glob("*"))
-        if tag in ("FT", "FTS"):   # fine-tunes: the winner's segments in order, each cut at the checkpoint it passed on
+        if tag == "FT":   # the fine-tune: the winner's segments in order, each cut at the checkpoint it passed on
             for d in dirs:   # runs/NN_rRR_mM/segment.json (train/run_all.py step_finetune)
                 seg = json.load(open(d / "segment.json"))
                 out.append((f"{tag}_{d.name}", [d], int(seg["cut"])))

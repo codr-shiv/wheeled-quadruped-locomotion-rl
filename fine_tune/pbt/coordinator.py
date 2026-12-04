@@ -220,13 +220,30 @@ def best_F(dec: dict) -> float | None:
     return max((dec["rows"][k]["F"] for k in dec["rank"]), default=None)
 
 
+def round_progress(C: dict, r: int) -> float | None:
+    """Best penalised score of round r's members (max of F - P_pen over the decision rows), None if unknown."""
+    d = K.read_json(K.rdir(K.hub(C), r) / "decision.json")
+    if not d:
+        return None
+    v = [float(x["F"]) - float(x.get("P_pen") or 0.0) for x in (d.get("rows") or {}).values()
+         if x.get("F") is not None]
+    return max(v) if v else None
+
+
 def stop_reason(C: dict, st: dict, r: int) -> str | None:
     """Source D.6 without the deadline rule (user Q13: no date bound)."""
     if r >= int(C["rounds_max"]):
         return f"round limit {C['rounds_max']}"
     allv = [h["round"] for h in st.get("history", []) if not h["rank"]]
-    if len(allv) >= 2:   # source I.3: everyone vetoed (restart_from_ref) twice -> stop PBT and report
-        return f"every member vetoed in rounds {allv} (restart_from_ref twice): stop and report"
+    if len(allv) >= 2:   # source I.3: everyone vetoed twice -> stop PBT and report ...
+        # ... unless the vetoed members are still improving (user 2026-12-05): the best penalised score of the latest
+        # all-vetoed round (max over members of F - P_pen; F = R for robustmaxnew, F_speed for speedmaxnew) beats the
+        # previous all-vetoed round's by early_stop.min_gain. Without both decision files: stop as before.
+        prog = [round_progress(C, rr) for rr in allv[-2:]]
+        if None in prog or prog[1] <= prog[0] + float(C["early_stop"]["min_gain"]):
+            return (f"every member vetoed in rounds {allv}, no progress (best F - P_pen "
+                    f"{prog[0] if prog[0] is None else round(prog[0], 2)} -> "
+                    f"{prog[1] if prog[1] is None else round(prog[1], 2)}): stop and report")
     es = C["early_stop"]
     b = st["best_F_by_round"]
     if r >= int(es["from_round"]) and str(r - int(es["window"])) in b:
