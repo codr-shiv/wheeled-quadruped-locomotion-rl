@@ -1,14 +1,25 @@
 # Model card
 
-- Policy: wheel-limit speed polish `m5_300` (`branch_speed6_wheel_m5`, `model_300.pt`, branch `Lim_33-35`): warm-started and KL-anchored (`beta = 0.25`, all commands) from `m4_300` (`branch_speed6_wheel_m4/model_300.pt`) with config `configs/branches/speed6_wheel_m5.yaml` and `train/branches/launch_speedlane.sh` (`mode: mixed`, `[33.0, 35.0] rad/s` held from step 0 with `anneal_iters: 0`, `v0_end = 2.924`, `v_wheel_target_end = 2.20`, `thigh_drive 2.0`, `sustained_torque.frac 0.56`, `wide_x_kernel 5.0`), seed 42.
-- Forward command clamp: `-1.5 .. 6.5 m/s` (the trained cap); lateral-acceleration envelope `2.943 m/s^2`.
+- Policy: `conv2_m1199` (`branch_conv2_w35_m5/model_1199.pt`, branch `Lim_33-35`): `conv2` action-std convergence (`1200` iters: geometric `std` anneal `1.7601 -> 0.2500` over `1000` iters then `200` iters held at `0.2500`, `XT_ANCHOR_BETA=0.3`, `XT_ANCHOR_SCALE=current`, `XT_STD_TIMING=after`, `XT_ACT_PERTURB=1.0`, `XT_ENTROPY_COEF=0.0`, `seed 42`) warm-started from `m5_300` (`branch_speed6_wheel_m5/model_300.pt`) under `configs/branches/speed6_wheel_m5.yaml` and `xTerra-Mjlab-Velocity-Dhav1w-E2E-S4V` (`cap = 6.5 m/s`, `wheel_adapt` `mode: mixed`, `[33.0, 35.0] rad/s`, `anneal_iters: 0`).
+- Mean training action `std` in `submission/final_weights.pt` (`distribution.std_param`): **`0.2500`** (`min = 0.2500`, `max = 0.2500`, `< 0.3` satisfied).
+- Forward command clamp: `-1.5 .. 6.5 m/s`; lateral-acceleration envelope `|wz| <= 2.943 / |vx|`.
 - Architecture: MLP `360 -> 512 -> 256 -> 128 -> 16` (ELU), `runners/policy.py`; `50 Hz`; `6 x 60` history, term-major, oldest first. The critic (training only) had 4 extra payload inputs (`418-d`); the deployed actor inputs and outputs are unchanged.
-- `final.pt`: TorchScript, command clamp (`[-1.5, 6.5]`) + lateral-acceleration envelope + actor + zero-command wheel lock (`cmd_eps = 0.05`, `w_eps = 8.0 rad/s`). Stateless, no governor.
-  `sha256`: `a92b842d213d8bdc4f7ce29e859e1aa42e76fefc1f6a9da4567acc444bae20d1`.
-- Leg motor model: official XTerra `o40` curve (`xterra2026`, braking flipped); wheels DC law (`dhav1w_constants.py`), policy adapted for `33-35 rad/s` (`W_max ~ 34.0 rad/s`) wheel limits.
-- Evaluation (`34.0 rad/s` wheel physics, results in `logs/speed6/eval_wheel/wheel_m5_300/`):
-  - `Terrain.py` broad, `72` runs (`seeds 200-223`, `10 kg` corner/friction DR): **`1/72` falls** (`0/24` `cruise55` at `2.35 m/s`, `0/24` `stopgo` at `1.86 m/s`, `1/24` `steer4` at `3.17 m/s`).
-  - Flat `speed_probe` `0 / 10 kg` (`damping` `34 rad/s`): `5.55 / 5.36` at `5.5`, `5.90 / 5.49` at `6.0`, `6.13 / 5.46` at `6.5`, `6.13 / 5.45` at `7.0 m/s` (clamped at `6.5`); `vnl` mode matches (`5.55 / 5.35` at `5.5`, `5.91 / 5.48` at `6.0`, `6.13 / 5.43` at `6.5`); peak `wheel_rad_s_max <= 35.19` (`0 kg`) and `<= 35.50 rad/s` (`10 kg` damping; `<= 35.71` `vnl`).
-  - Sustained `100 m` thigh RMS torque (`34 rad/s`): worst `10 kg @ 6.5` `23.54 N.m` full-run / `26.00 N.m` 5 s window (`<= 26.5 N.m` limit).
-- Mean action `std` in `final_weights.pt` is `1.7601`: the `conv2` (`std < 0.3`) convergence step (and full `288`-run / `deploy_audit` / `--slopes` confirmation) has not been run yet (`final.pt` exports the deterministic mean).
+- `final.pt` == `submission/final.pt`: TorchScript (`[-1.5, 6.5]` clamp + lateral-acceleration envelope + actor + zero-command wheel lock `cmd_eps = 0.05`, `w_eps = 8.0 rad/s`, `brake_k = 0.0`). Stateless, no governor.
+  - `submission/final.pt` & `final.pt` `sha256`: `5bdffec9198f3c7041640f33577a4a9ced9a78d5396e1b6e8161ad68acdd5ad6`
+  - `submission/final_weights.pt` `sha256`: `772eb8f09f5082c6c214a6f008bdfb709ba5f8da505ea029c028c8ea784f2046`
+  - `submission/deploy.yaml` & `deploy.yaml` `sha256` (byte-identical): `4b4e88d604661209821f56a55140033021fbd37b06ad6748233c5744c4f68bcc`
+- Actuator & wheel parameters (`dhav1w_constants.py` / `dhav1w.xml` / `deploy.yaml`):
+  - Legs: official XTerra `o40` curve (`xterra2026`, braking flipped; hip/thigh `38.71 N.m`, `24.3 rad/s`; calf `77.42 N.m`, `12.15 rad/s`).
+  - Wheels: DC law (`14.0 N.m` stall, `WHEEL_NO_LOAD_SPEED = 38.85 rad/s`, `WHEEL_JOINT_FRICTIONLOSS = 0.2`, `damping = 0.0339`, **`WHEEL_MAX_SPEED = 35.0 rad/s`**, **`WHEEL_ROLL_LIMIT = 3.01 m/s`**); `actions.Vel_*.clip = [-45.0, 45.0]`.
+- Verification & Evaluation (`35.0 rad/s` native wheel physics, outputs under `logs/speed6/eval_w35/post_conv2/`):
+  - `Terrain.py` broad screen, `288` runs (`cruise55`, `stopgo`, `steer4`, `seeds 200-295`, `10 kg` 4-corner COM + friction DR): **`5 / 288` falls (`1.74%`, Wilson CI `[0.74%, 4.00%]`)**; `cruise55`: `1/96` falls at **`2.39 m/s`** (`2.08` trips/min); `steer4`: `4/96` falls at **`3.37 m/s`**; `stopgo`: `0/96` falls at **`1.80 m/s`**; by corner: `-x-y 0/72`, `-x+y 0/72`, `+x-y 1/72`, `+x+y 4/72` (improved vs pre-`conv2` `m5_300` at `9/288` falls).
+  - Flat `speed_probe` (`--actuator-model xterra2026`, `5.0 / 5.5 / 6.0 / 6.5 m/s`):
+    - `0 kg`: **`5.22 / 5.53 / 5.91 / 6.15 m/s`** (mean wheels `33–34 rad/s`).
+    - `10 kg`: **`5.11 / 5.37 / 5.56 / 5.59 m/s`** (mean wheels `32–33 rad/s`).
+  - Sustained `24 s` `torque_rms_probe` (`5.5 / 6.0 / 6.5 m/s`, `t_100m` & worst-leg thigh RMS / 5 s max vs `26.5 N.m` thermal target):
+    - `0 kg`: `t_100m = 20.5 / 19.3 / 18.7 s`, thigh **`22.0 / 23.7`**, **`22.6 / 24.3`**, **`22.9 / 24.7 N.m`**.
+    - `10 kg`: `t_100m = 21.2 / 20.6 / 20.3 s`, thigh **`23.0 / 25.2`**, **`23.7 / 25.9`**, **`23.7 / 26.0 N.m`**.
+  - `deploy_audit.py --actuator-model xterra2026`: **`284 / 307`** checks pass (**`0` falls**, **`0` self-contacts**, min clearance `0.0255 m`, `top_speed_0kg = 6.24 m/s`, `top_speed_10kg = 5.77 m/s`; remaining failures are style/smoothness checks on target rate, `fwd_3mps` leg lift, `fwd_5mps`/`push_moving_5mps` height dev, and high-`mu` yaw hip angle).
+  - `deploy_audit.py --slopes --only slope15 slope20 slope25 --actuator-model xterra2026`: **`0 / 72` falls**, **`0` self-contacts**, **`6 / 7`** Section 7.1 slope targets met (`min clear >= 0.024 m`).
+  - `pytest -q tests/`: **`325 passed, 2 skipped, 3 subtests passed`** (`0` failures).
 - Not hardware-validated (simulation only).
