@@ -1,0 +1,466 @@
+{
+ "round": 2,
+ "version": "robustmaxnew",
+ "rows": {
+  "m0": {
+   "id": "r02/m0",
+   "F": 35.25169618368905,
+   "R": 35.25169618368905,
+   "R_fall": 22.5,
+   "R_margin": 12.751696183689045,
+   "F_speed": 4.409929911295572,
+   "P_pen": 12.522124395840287,
+   "R_surr": 22.729571787848762,
+   "vetoes": [
+    "S slope falls 0 / selfc 1",
+    "S slope_targets_met 5 < REF 6",
+    "T 5 s motor RMS 27.26 N*m (thigh, 7 m/s, 0 kg) > 26.5",
+    "F screen falls 8/288 > cap 5",
+    "F fresh falls 9/288 > 6",
+    "R screen trips/min 3.224 > 1.15 x REF 2.610",
+    "R screen unrecovered 120 > REF 94 + 8",
+    "R fresh trips/min 2.934 > 1.15 x REF 2.395"
+   ],
+   "hard": false,
+   "grace": 1,
+   "falls": 8,
+   "fresh_falls": 9,
+   "torque": 27.261062197920143,
+   "gap_min": 0.0271
+  },
+  "m1": {
+   "id": "r02/m1",
+   "F": 67.67012827591066,
+   "R": 67.67012827591066,
+   "R_fall": 54.75,
+   "R_margin": 12.920128275910649,
+   "F_speed": -1.601731300354004,
+   "P_pen": 19.433970471343308,
+   "R_surr": 48.23615780456735,
+   "vetoes": [
+    "A lost critical audit checks ['yaw_+1_mu1|hips near 0']",
+    "S slope falls 1 / selfc 1",
+    "S slope_targets_met 5 < REF 6",
+    "T 5 s motor RMS 26.81 N*m (thigh, 7 m/s, 0 kg) > 26.5",
+    "F screen falls 8/288 > cap 5",
+    "V3 W34 10kg speed 4.98 < REF 5.15 - 0.10",
+    "V3 W33 10kg speed 4.69 < REF 4.87 - 0.15"
+   ],
+   "hard": false,
+   "grace": 1,
+   "falls": 8,
+   "fresh_falls": 1,
+   "torque": 26.806846151809342,
+   "gap_min": 0.0299
+  },
+  "m2": {
+   "id": "r02/m2",
+   "F": 73.46390545873047,
+   "R": 73.46390545873047,
+   "R_fall": 66.0,
+   "R_margin": 7.463905458730464,
+   "F_speed": -3.396293004353841,
+   "P_pen": 9.679693857828802,
+   "R_surr": 63.78421160090166,
+   "vetoes": [
+    "F screen falls 6/288 > cap 5",
+    "F fresh falls 7/288 > 6",
+    "V3 W34 10kg speed 4.86 < REF 5.15 - 0.10",
+    "V3 W33 10kg speed 4.55 < REF 4.87 - 0.15"
+   ],
+   "hard": false,
+   "grace": 1,
+   "falls": 6,
+   "fresh_falls": 7,
+   "torque": 25.819957560399434,
+   "gap_min": 0.0308
+  },
+  "m3": {
+   "id": "r02/m3",
+   "F": -48.26841834002845,
+   "R": -48.26841834002845,
+   "R_fall": -52.25,
+   "R_margin": 3.9815816599715514,
+   "F_speed": 8.746087392171221,
+   "P_pen": 51.87223891955778,
+   "R_surr": -100.14065725958622,
+   "vetoes": [
+    "A lost critical audit checks ['yaw_+1_mu1|hips near 0']",
+    "Y turn yaw error 0.289 > REF 0.222 + 0.03",
+    "T 5 s motor RMS 27.44 N*m (thigh, 7 m/s, 0 kg) > 26.5",
+    "F screen falls 24/288 > cap 5",
+    "F screen falls_scen[cruise55] 19 > REF 12 + 2",
+    "F screen falls_scen[stopgo] 4 > REF 1 + 2",
+    "F fresh falls 18/288 > 6",
+    "R screen unrecovered 111 > REF 94 + 8",
+    "R fresh unrecovered 117 > REF 93 + 8"
+   ],
+   "hard": false,
+   "grace": 1,
+   "falls": 24,
+   "fresh_falls": 18,
+   "torque": 27.43611945977889,
+   "gap_min": 0.0241
+  },
+  "m4": {
+   "id": "r02/m4",
+   "F": 81.10533513088099,
+   "R": 81.10533513088099,
+   "R_fall": 68.0,
+   "R_margin": 13.105335130880984,
+   "F_speed": -6.134563128153482,
+   "P_pen": 20.370037078857486,
+   "R_surr": 60.7352980520235,
+   "vetoes": [
+    "A lost critical audit checks ['fwd_3mps|front wheels not behind hips', 'yaw_+1_mu1|hips near 0']",
+    "S slope falls 0 / selfc 1",
+    "S slope_targets_met 5 < REF 6",
+    "V3 W34 0kg speed 5.88 < REF 6.14 - 0.10",
+    "V3 W34 10kg speed 4.82 < REF 5.15 - 0.10",
+    "V3 W33 0kg speed 5.83 < REF 6.12 - 0.15",
+    "V3 W33 10kg speed 4.55 < REF 4.87 - 0.15"
+   ],
+   "hard": false,
+   "grace": 1,
+   "falls": 5,
+   "fresh_falls": 5,
+   "torque": 24.869242724324174,
+   "gap_min": 0.0184
+  }
+ },
+ "rank": [],
+ "best": null,
+ "best_F": null,
+ "best_R": null,
+ "best_speed": null,
+ "soft_parent": "r02/m2",
+ "actions": {
+  "m0": {
+   "action": "exploit_soft",
+   "parent": "r02/m2",
+   "scales": {
+    "G1": 0.896,
+    "G2": 1.562,
+    "G3": 0.64,
+    "G4": 1.0,
+    "G5": 1.562
+   },
+   "nudges": [
+    {
+     "group": "G1",
+     "dir": -1,
+     "src": "model"
+    },
+    {
+     "group": "G2",
+     "dir": 1,
+     "src": "random"
+    },
+    {
+     "group": "G3",
+     "dir": -1,
+     "src": "model"
+    },
+    {
+     "group": "G4",
+     "dir": -1,
+     "src": "random"
+    },
+    {
+     "group": "G5",
+     "dir": 1,
+     "src": "random"
+    }
+   ],
+   "rejected": [],
+   "why": "veto: S slope falls 0 / selfc 1; S slope_targets_met 5 < REF 6; T 5 s motor RMS 27.26 N*m (thigh, 7 m/s, 0 kg) > 26.5; F screen falls 8/288 > cap 5; F fresh falls 9/288 > 6; R screen trips/min 3.224 > 1.15 x REF 2.610; R screen unrecovered 120 > REF 94 + 8; R fresh trips/min 2.934 > 1.15 x REF 2.395 [soft recovery <- r02/m2]"
+  },
+  "m1": {
+   "action": "exploit_soft",
+   "parent": "r02/m2",
+   "scales": {
+    "G1": 0.896,
+    "G2": 1.562,
+    "G3": 0.64,
+    "G4": 1.562,
+    "G5": 1.562
+   },
+   "nudges": [
+    {
+     "group": "G1",
+     "dir": -1,
+     "src": "model"
+    },
+    {
+     "group": "G2",
+     "dir": 1,
+     "src": "random"
+    },
+    {
+     "group": "G3",
+     "dir": -1,
+     "src": "random"
+    },
+    {
+     "group": "G4",
+     "dir": 1,
+     "src": "random"
+    },
+    {
+     "group": "G5",
+     "dir": 1,
+     "src": "random"
+    }
+   ],
+   "rejected": [],
+   "why": "veto: A lost critical audit checks ['yaw_+1_mu1|hips near 0']; S slope falls 1 / selfc 1; S slope_targets_met 5 < REF 6; T 5 s motor RMS 26.81 N*m (thigh, 7 m/s, 0 kg) > 26.5; F screen falls 8/288 > cap 5; V3 W34 10kg speed 4.98 < REF 5.15 - 0.10; V3 W33 10kg speed 4.69 < REF 4.87 - 0.15 [soft recovery <- r02/m2]"
+  },
+  "m2": {
+   "action": "exploit_soft",
+   "parent": "r02/m2",
+   "scales": {
+    "G1": 1.4,
+    "G2": 1.562,
+    "G3": 0.64,
+    "G4": 1.562,
+    "G5": 1.0
+   },
+   "nudges": [
+    {
+     "group": "G1",
+     "dir": 1,
+     "src": "random"
+    },
+    {
+     "group": "G2",
+     "dir": 1,
+     "src": "model"
+    },
+    {
+     "group": "G3",
+     "dir": -1,
+     "src": "random"
+    },
+    {
+     "group": "G4",
+     "dir": 1,
+     "src": "model"
+    },
+    {
+     "group": "G5",
+     "dir": -1,
+     "src": "model"
+    }
+   ],
+   "rejected": [],
+   "why": "veto: F screen falls 6/288 > cap 5; F fresh falls 7/288 > 6; V3 W34 10kg speed 4.86 < REF 5.15 - 0.10; V3 W33 10kg speed 4.55 < REF 4.87 - 0.15 [soft recovery <- r02/m2]"
+  },
+  "m3": {
+   "action": "exploit_soft",
+   "parent": "r02/m2",
+   "scales": {
+    "G1": 0.896,
+    "G2": 1.562,
+    "G3": 0.64,
+    "G4": 1.562,
+    "G5": 1.0
+   },
+   "nudges": [
+    {
+     "group": "G1",
+     "dir": -1,
+     "src": "rules"
+    },
+    {
+     "group": "G2",
+     "dir": 1,
+     "src": "rules"
+    },
+    {
+     "group": "G3",
+     "dir": -1,
+     "src": "rules"
+    },
+    {
+     "group": "G4",
+     "dir": 1,
+     "src": "rules"
+    },
+    {
+     "group": "G5",
+     "dir": -1,
+     "src": "rules"
+    }
+   ],
+   "rejected": [
+    {
+     "scales": {
+      "G1": 0.896,
+      "G2": 1.562,
+      "G3": 0.64,
+      "G4": 1.562,
+      "G5": 1.562
+     },
+     "blocked_by": [
+      "already planned this round"
+     ]
+    }
+   ],
+   "why": "veto: A lost critical audit checks ['yaw_+1_mu1|hips near 0']; Y turn yaw error 0.289 > REF 0.222 + 0.03; T 5 s motor RMS 27.44 N*m (thigh, 7 m/s, 0 kg) > 26.5; F screen falls 24/288 > cap 5; F screen falls_scen[cruise55] 19 > REF 12 + 2; F screen falls_scen[stopgo] 4 > REF 1 + 2; F fresh falls 18/288 > 6; R screen unrecovered 111 > REF 94 + 8; R fresh unrecovered 117 > REF 93 + 8 [soft recovery <- r02/m2]"
+  },
+  "m4": {
+   "action": "exploit_soft",
+   "parent": "r02/m2",
+   "scales": {
+    "G1": 0.896,
+    "G2": 1.562,
+    "G3": 1.0,
+    "G4": 1.562,
+    "G5": 1.0
+   },
+   "nudges": [
+    {
+     "group": "G1",
+     "dir": -1,
+     "src": "rules"
+    },
+    {
+     "group": "G2",
+     "dir": 1,
+     "src": "rules"
+    },
+    {
+     "group": "G3",
+     "dir": 1,
+     "src": "rules"
+    },
+    {
+     "group": "G4",
+     "dir": 1,
+     "src": "rules"
+    },
+    {
+     "group": "G5",
+     "dir": -1,
+     "src": "rules"
+    }
+   ],
+   "rejected": [
+    {
+     "scales": {
+      "G1": 0.896,
+      "G2": 1.562,
+      "G3": 0.64,
+      "G4": 1.562,
+      "G5": 1.0
+     },
+     "blocked_by": [
+      "already planned this round"
+     ]
+    },
+    {
+     "scales": {
+      "G1": 0.896,
+      "G2": 1.562,
+      "G3": 0.64,
+      "G4": 1.562,
+      "G5": 1.0
+     },
+     "blocked_by": [
+      "already planned this round"
+     ]
+    },
+    {
+     "scales": {
+      "G1": 1.4,
+      "G2": 1.562,
+      "G3": 0.64,
+      "G4": 1.562,
+      "G5": 1.0
+     },
+     "blocked_by": [
+      "already planned this round"
+     ]
+    },
+    {
+     "scales": {
+      "G1": 0.896,
+      "G2": 1.562,
+      "G3": 0.64,
+      "G4": 1.562,
+      "G5": 1.562
+     },
+     "blocked_by": [
+      "already planned this round"
+     ]
+    }
+   ],
+   "why": "veto: A lost critical audit checks ['fwd_3mps|front wheels not behind hips', 'yaw_+1_mu1|hips near 0']; S slope falls 0 / selfc 1; S slope_targets_met 5 < REF 6; V3 W34 0kg speed 5.88 < REF 6.14 - 0.10; V3 W34 10kg speed 4.82 < REF 5.15 - 0.10; V3 W33 0kg speed 5.83 < REF 6.12 - 0.15; V3 W33 10kg speed 4.55 < REF 4.87 - 0.15 [soft recovery <- r02/m2]"
+  }
+ },
+ "rules_active": [],
+ "trust": {
+  "before": 0.6,
+  "after": 0.6,
+  "hit_model": null,
+  "hit_random": null,
+  "n_model": 0,
+  "n_random": 0
+ },
+ "model": {
+  "active": true,
+  "n": 10,
+  "coef_R": [
+   1.0707710335192822,
+   -7.285076911424917,
+   25.357496193700182,
+   -18.92445352991065,
+   31.672364379359866,
+   -17.52734072529559,
+   0.7034567689232047
+  ],
+  "coef_S": [
+   -9.15158621802238,
+   -1.16613836897677,
+   -1.0911199021083864,
+   2.9340701875427238,
+   4.3416410885225005,
+   -1.9505477200603272,
+   -0.04604126965345512
+  ],
+  "grad_R": {
+   "G1": -7.285076911424917,
+   "G2": 25.357496193700182,
+   "G3": -18.92445352991065,
+   "G4": 31.672364379359866,
+   "G5": -17.52734072529559
+  },
+  "grad_S": {
+   "G1": -1.16613836897677,
+   "G2": -1.0911199021083864,
+   "G3": 2.9340701875427238,
+   "G4": 4.3416410885225005,
+   "G5": -1.9505477200603272
+  },
+  "grad_F": {
+   "G1": -7.285076911424917,
+   "G2": 25.357496193700182,
+   "G3": -18.92445352991065,
+   "G4": 31.672364379359866,
+   "G5": -17.52734072529559
+  }
+ },
+ "model_points": [
+  "r01/m0",
+  "r01/m1",
+  "r01/m2",
+  "r01/m3",
+  "r01/m4",
+  "r02/m0",
+  "r02/m1",
+  "r02/m2",
+  "r02/m3",
+  "r02/m4"
+ ],
+ "inputs_sha256": "304b249f6b7dc6efcdf1394bd98e3342f7b2266ed8093ee6a7ca17528b78acf2"
+}

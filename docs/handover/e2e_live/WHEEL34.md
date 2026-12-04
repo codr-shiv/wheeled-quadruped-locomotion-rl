@@ -294,3 +294,31 @@ After the search stops: `coordinator.py --config fine_tune/robustmaxnew.yaml fin
   pipeline + 08-13; wheel ACTION clip +-45 kept = policy I/O contract). README rewritten to the current state (no final.pt
   shipped yet; steps 14-19; 35 rad/s wheels; eval env XT_EVAL_WHEEL_WMAX), CLAUDE.md wheel section rewritten. Docs that
   describe the S0-X2 era keep their values. Tests 362 passed.
+- 16:2x User: evaluation workers 8 -> 12, applied at the round-1 boundary (no work lost). Unit `xt-ft-workers12` runs
+  `fine_tune/ops/resume_after_round.py`: touched hub/STOP (the coordinator stops by itself right after round 1 is
+  decided), then sets eval_workers 12 in fine_tune/robustmaxnew.yaml, re-syncs state.json code_hash (old -> new in
+  PBT_LOG.md and hub/provenance/config_changes.json), sets round 2 and relaunches. Only `eval_workers` may change this
+  way (evaluation parallelism; results are deterministic per seed). Load: 12 eval workers + 1 GPU training <= 14.
+- 16:3x BUG FIXED: parallel evaluations regenerate xmls/scene_flat.xml with an in-place write; a reader could see an
+  EMPTY file -> deploy_audit scenario crash ("ParseXML: empty file"). Hit: r01/m0 model_300 push_moving_3mps (counted
+  as a push "fall" by the pre-check; the choice was unaffected: model_500 9/144 vs model_300 13/144 falls), and run B's
+  hi7 audit (onset_step_2mps -> 245/284). `scripts/_scene_builder.write_scene` is now atomic (temp + os.replace, skip
+  if unchanged); 8 parallel writers x 200: 0 empty reads. Not in the search's code hash (run unaffected).
+- 16:31 r01/m0 pre-check: model_500 chosen (9/144 falls; pushes: 0 falls, 5 m/s recovery 3.1 s) over model_300
+  (13/144; 5 m/s recovery never within the window, 3 m/s crashed by the bug above).
+- 19:31 ROUND 1 DECIDED (logs/robustmaxnew/hub/reports/round_01.md): every member vetoed (screen-falls cap 5/288 among
+  others) -> soft recovery: all 5 round-2 members exploit r01/m1 (G1 1.4; model_300; R +30.4, F_speed +6.8, falls 10/12,
+  torque 25.94, all pushes pass). Then the planned STOP -> eval_workers 12 (hash b043ec01b749 -> 7e8df1078351).
+- 19:31 relaunch CRASHED at round 2 instructions: robustmaxnew decisions name parents by archive id rRR/mM, the
+  coordinator looked them up as member names (pre-existing suite bug, never reached before). Fixed in
+  fine_tune/pbt/coordinator.py and fine_tune_speed/pbt/coordinator.py (archive ids -> archive.parent_entry); hash
+  7e8df1078351 -> f8f2d9462b4d recorded in hub/provenance/config_changes.json; relaunched 19:32:46. Round 2 parents =
+  rounds/r01/m1/out/model_300.pt (the scored checkpoint), sha checked. A 19:32:20 log line came from my offline test on a
+  hard-linked hub copy (noted in PBT_LOG.md).
+- 23:0x SHIPPED r01/m1 model_300 as final.pt (user: "generate export of submission for r1m1 according to latest
+  submission instructions ... push to the branch, then put that commit on main"). Guidelines: main's
+  "xTerra Endterm Submission Guidelines.pdf". Lineage fine_tune/lineage_hi7.json (decision text inside);
+  `train/run_all.py --ship 17_finetune` (new) collects step 17 (logs/speed6/17_finetune incl. its search eval),
+  writes logs/eval/EVALUATION.md (std now read from the checkpoint: 1.852), exports (wheel lock -> heading hold 2.0 ->
+  clamp -1.5..7.0 -> actor), copies to the root and submission/. final.pt sha 145137e03ebc. Tests 364 passed.
+  NOT std-reduced (organisers asked < 0.3 on Discord 30 Nov). xt-compare-w (W 33/35 comparison) stopped for this.

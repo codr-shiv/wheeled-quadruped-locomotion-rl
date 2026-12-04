@@ -1,0 +1,23 @@
+{
+ "round": 2,
+ "member": "m4",
+ "health": "ok",
+ "started": "2026-12-04 21:37:47",
+ "ended": "2026-12-04 22:10:32",
+ "host": "local1",
+ "path": "rounds/r02/m4/out/model_500.pt",
+ "sha256": "adaa97b2610ee808240d7b52c33fcbe6850a6ab39a2d81a1b7c56c640aadb4a3",
+ "ww_events": 4,
+ "scales_seen": [
+  "{\"G1\": 1.75, \"G2\": 1.25, \"G3\": 0.8, \"G4\": 0.8, \"G5\": 0.8}"
+ ],
+ "scales_ok": true,
+ "forces_frozen_seen": [
+  "[XT_PBT_FORCES] frozen {\"kick_force\": [0.0, 20.0], \"pull_force\": [0.0, 12.0], \"push_offset\": [0.0, 0.2], \"push_vertical\": [0.0, 0.0]}"
+ ],
+ "forces_ok": true,
+ "warm_start_ok": true,
+ "anchor_ok": true,
+ "run_dir": "/home/team8914/interiit/xterra_final_submission/logs/him_rsl_rl/mjlab/robustmaxnew/dhav1w/2026-12-04_21-37-52_rm_r02_m4",
+ "s_per_it": 2.72
+}
