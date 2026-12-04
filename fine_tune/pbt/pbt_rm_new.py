@@ -185,11 +185,12 @@ def decide(inp: dict) -> dict:
     rank = rm.rank_members(ok, scores, eps_R=eps_R)
     top = mem[rank[0]] if rank else None
 
-    # Soft recovery: if every member was vetoed, pick safest finite member if P_pen <= 4.0 and zero safety fail
+    # Soft recovery: if every member was vetoed, pick safest improving member (no audit/slope safety fail)
     soft_parent = None
     if top is None:
         cands = [m for m in mem if arc[mem[m]]["R_surr"] is not None and not arc[mem[m]]["hard"]
-                 and arc[mem[m]]["P_pen"] <= 4.0 and not has_safety_fail(arc[mem[m]]["metrics"])]
+                 and not has_safety_fail(arc[mem[m]]["metrics"])
+                 and (arc[mem[m]]["P_pen"] <= 4.0 or (arc[mem[m]]["R"] > 0 and arc[mem[m]]["R_surr"] > 0))]
         if cands:
             cands.sort(key=lambda m: (arc[mem[m]]["P_pen"], -arc[mem[m]]["R_surr"], m))
             soft_parent = mem[cands[0]]
