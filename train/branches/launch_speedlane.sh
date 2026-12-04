@@ -16,6 +16,8 @@ fi
 export OMP_NUM_THREADS=8 PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True
 export XT_E2E_CONFIG=$CFG XT_CARRY_CURRICULUM=1 XT_E2E_CAP=$CAP XT_E2E_CARRIED=$CAR
 export XT_ANCHOR_BETA=$BETA XT_ANCHOR_CKPT=$AN XT_ANCHOR_CMD_MAX=$CMAX
-exec ~/miniconda3/envs/dhav/bin/python scripts/mjlab/train.py --task xTerra-Mjlab-Velocity-Dhav1w-E2E-S4V \
+PY_BIN=${XT_PYTHON:-~/miniconda3/envs/dhav/bin/python}
+[ -x "$PY_BIN" ] || PY_BIN=$(command -v python)
+exec "$PY_BIN" scripts/mjlab/train.py --task xTerra-Mjlab-Velocity-Dhav1w-E2E-S4V \
   --num_envs 4096 --device cuda:0 --max_iterations $IT --experiment_name mjlab/dhav1w/e2e --run_name "$RUN" \
   --logger tensorboard --headless --seed $SEED --warm_start $WARM

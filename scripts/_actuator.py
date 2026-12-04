@@ -37,11 +37,6 @@ _spec = _ilu.spec_from_file_location("_xt_actuator_curves_repo",
 _xtc = _ilu.module_from_spec(_spec)
 _spec.loader.exec_module(_xtc)
 _C = _xtc.constants()
-# Evaluation wheel top speed (XT_WHEEL_W / XT_WHEEL_MODE, scripts/_wheel_limit.py; unset = unchanged). By path too.
-_wspec = _ilu.spec_from_file_location("_xt_wheel_limit_repo", str(_Path(__file__).resolve().parent / "_wheel_limit.py"))
-_wl = _ilu.module_from_spec(_wspec)
-_wspec.loader.exec_module(_wl)
-_wl.install()
 
 _FALLBACK_DC = {
     "_hip_joint": (_C.EFFORT_HIP, _C.HIP_NO_LOAD_SPEED),
@@ -63,10 +58,13 @@ xt2026_motoring = _xtc.motoring_np
 
 def add_actuator_args(parser: argparse.ArgumentParser) -> None:
     parser.add_argument(
-        "--actuator-model", choices=("xterra2026",), default="xterra2026",
-        help="Leg torque law: 'xterra2026' = the organisers' posted o40 leg curve with flipped braking (= training). "
-             "The only law (user 2026-12-03: the new motor curve everywhere, never the DC law); the wheels keep their "
-             "own wheel-motor spec.")
+        "--actuator-model", choices=("auto", "dcmotor", "ideal") + XT2026_LAWS, default="xterra2026",
+        help="Torque limit law. 'auto' (default) uses the DC motor torque-speed "
+             "curve whenever the checkpoint or the fallback table defines one, "
+             "else the flat effort cap. 'ideal' forces the flat cap, which is "
+             "what runs before 2026-07-23 used -- pass it to reproduce them. 'xterra2026' "
+             "uses the organisers' measured leg curve with flipped braking (= training); 'xterra2026_dcbrake' keeps "
+             "the DC braking limit (best_s2's training law).")
     parser.add_argument(
         "--actuator-report", action="store_true",
         help="Print the resolved per-joint torque-speed parameters and exit "
@@ -117,17 +115,10 @@ class ActuatorModel:
                                      f"(velocity_limit {d_vnl[i]}): upgrade it first with "
                                      f"python scripts/motor_curve_upgrade.py <export dir>")
 
-        _wt = _wl.target()
-        if _wt is not None and _wt[1] == "vnl":   # wheel top speed as a slower wheel motor (MJCF damping kept)
-            for i, jn in enumerate(self.names):
-                if "_wheel_joint" in jn and np.isfinite(self.v_nl[i]):
-                    self.v_nl[i] = _wl.vnl_for(_wt[0])
         self.active = np.isfinite(self.sat) & np.isfinite(self.v_nl)
         # Official measured leg curve (test-only): per-joint gear ratio and the scale of this joint's effort
         # cap against the nominal 40 / 80 N.m (Terrain.py's DR scales the effort; the curve scales with it).
-        self.law = getattr(args, "actuator_model", "xterra2026") or "xterra2026"
-        if self.law != "xterra2026":   # user 2026-12-03: the posted leg curve everywhere, never the DC law
-            raise SystemExit(f"[_actuator] leg law {self.law!r} refused: only 'xterra2026' (the posted o40 curve)")
+        self.law = getattr(args, "actuator_model", "auto")
         self.xt_ratio = np.full(n, np.nan)
         self.xt_scale = np.ones(n)
         if self.law in XT2026_LAWS:

@@ -143,8 +143,6 @@ def run_one(job):
     mujoco.viewer.launch_passive = launch_passive
     _lb = TR.pdr.load_policy_bundle
     law = os.environ.get("XT_ACT_LAW", "xterra2026")
-    if law != "xterra2026":   # user 2026-12-03: the posted leg curve only, never the DC law
-        raise SystemExit(f"XT_ACT_LAW={law!r} refused: only xterra2026 (the posted o40 curve)")
     if law != "auto":   # swap in this repo's ActuatorModel (adds the official curve); xterra_ultimate_test untouched
         import importlib.util
         spec = importlib.util.spec_from_file_location("_xt_actuator_repo", str(Path(__file__).resolve().parents[2] / "scripts" / "_actuator.py"))

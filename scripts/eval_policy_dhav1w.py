@@ -1159,8 +1159,8 @@ def main():
                          "skipped with a note for 57-d policies.")
     # Defaults span the high-speed task's trained envelope: lin_vel_x ramps to
     # 3.0 m/s forward with reverse fixed at -2.0, lin_vel_y to +-1.5, ang_vel_z
-    # to +-2.0. The forward ceiling is the plant's: 40 rad/s * 0.086 m =
-    # 3.44 m/s is free-spin, where no propulsive torque is left, so commands
+    # to +-2.0. The forward ceiling is the plant's: 35.0 rad/s * 0.086 m =
+    # 3.01 m/s is free-spin, where no propulsive torque is left, so commands
     # above ~3 only measure how a policy fails past its cap.
     ap.add_argument("--vx", type=float, nargs="+",
                     default=[-2.0, -1.0, -0.5, 0.0, 0.5, 1.0, 1.5, 2.0, 2.5, 3.0])

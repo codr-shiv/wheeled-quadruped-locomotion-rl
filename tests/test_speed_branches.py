@@ -40,7 +40,6 @@ class TestACS(unittest.TestCase):
         self.assertEqual(o.vel_command_b[0, 0].item(), 5.5)
 
 
-@unittest.skipUnless((REPO / G_CFG).exists(), "S6 G/I archive removed from the speedmax branch: dropped, not on the curriculum path")
 class TestBranchConfigs(unittest.TestCase):
     def _s6(self, cfg_name):
         from xterra_loco.mjlab.tasks.velocity.config.dhav1w import e2e_env_cfg as E
@@ -57,7 +56,7 @@ class TestBranchConfigs(unittest.TestCase):
 
     def test_g_has_acs_and_f_equals_run(self):
         tw = self._s6(G_CFG).commands["twist"]
-        self.assertEqual((tw.acs_delta, round(tw.acs_floor, 2)), (1.0, 3.44))
+        self.assertEqual((tw.acs_delta, round(tw.acs_floor, 2)), (1.0, 3.01))
         self.assertEqual((tw.rel_atcap_envs, tw.atcap_band_frac), (0.2, 0.1))   # at-cap lane already in S6
         # (branch F, anchored to best_s2, was rejected by the user 2026-11-30 13:55: not reproducible)
 
@@ -81,7 +80,6 @@ if __name__ == "__main__":
     unittest.main()
 
 
-@unittest.skipUnless((REPO / G_CFG).exists(), "S6 G/I archive removed from the speedmax branch: dropped, not on the curriculum path")
 class TestBranchI(unittest.TestCase):
     def test_thigh_drive_value(self):
         from xterra_loco.mjlab.tasks.velocity.mdp import deploy_terms as dt
@@ -96,7 +94,7 @@ class TestBranchI(unittest.TestCase):
             E.CONFIG_PATH = REPO / I_CFG
             c = E.e2e_env_cfg("S6")
             r = c.rewards["thigh_drive"]
-            self.assertEqual((r.weight, r.params["cap"], round(r.params["gate_v"], 2)), (3.0, 0.6, 3.44))
+            self.assertEqual((r.weight, r.params["cap"], round(r.params["gate_v"], 2)), (3.0, 0.6, 3.01))
             self.assertEqual(c.commands["twist"].acs_delta, 1.0)                     # G's ACS kept
             E.CONFIG_PATH = REPO / "configs/pipeline.yaml"
             self.assertNotIn("thigh_drive", E.e2e_env_cfg("S6").rewards)
@@ -104,7 +102,6 @@ class TestBranchI(unittest.TestCase):
             E.CONFIG_PATH = old
 
 
-@unittest.skipUnless((REPO / G_CFG).exists(), "S6 G/I archive removed from the speedmax branch: dropped, not on the curriculum path")
 class TestS6FixedMode(unittest.TestCase):
     """The speed branches as pipeline curriculum (configs/pipeline.yaml s6_mode / s6_fixed): each phase must rebuild
     the same S6 environment and anchor as the offline branch it reproduces."""
@@ -136,7 +133,7 @@ class TestS6FixedMode(unittest.TestCase):
 
     def test_phase_g_equals_branch_g(self):
         c = self._env_with_phase("S6_G")
-        self.assertEqual((c.commands["twist"].acs_delta, round(c.commands["twist"].acs_floor, 2)), (1.0, 3.44))
+        self.assertEqual((c.commands["twist"].acs_delta, round(c.commands["twist"].acs_floor, 2)), (1.0, 3.01))
         self.assertNotIn("thigh_drive", c.rewards)
 
     def test_phase_i_equals_branch_i(self):
