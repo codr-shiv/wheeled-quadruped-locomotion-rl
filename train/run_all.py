@@ -354,6 +354,14 @@ def step_search(spec: dict, dry: bool) -> Path | None:
         shutil.copy2(H / "rounds" / f"r{int(last['round']):02d}" / last["member"] / "work" / "pipeline.yaml",
                      D / "train_env.yaml")
     json.dump({"hub": str((H or search_hub).relative_to(REPO)), "config": spec["config"]}, open(D / "hub.json", "w"))
+    if L["segments"] and H is search_hub:   # the winner's own search evaluation (screen, fresh, audit, speed, torque)
+        last = L["segments"][-1]
+        Mw = H / "rounds" / f"r{int(last['round']):02d}" / last["member"]
+        shutil.copytree(Mw / "eval", D / "eval", dirs_exist_ok=True,
+                        ignore=shutil.ignore_patterns("export", "*.partial.jsonl", "*.pt"))
+        for f in ("metrics.json", "fresh.json"):
+            if (Mw / f).exists():
+                shutil.copy2(Mw / f, D / "eval" / f)
     p = ckpt_of(spec["dir"])
     log(f"[{tag}] done ({'search' if H is search_hub else 'replay' if H else 'no winner'}): "
         f"{p.relative_to(REPO)} sha {sha(p)[:12]}")
@@ -439,7 +447,10 @@ def write_evaluation(ck: Path, ev: Path, desc: str = "hi7 -> robustness fine-tun
     probe = json.load(open(probe_f))
     rows = json.load(open(ev / "terrain288.json"))
     sp = {f"{float(r['v_cmd']):g}@{float(r['kg']):g}": float(r["vx_mean"]) for r in probe}
-    std = mean_std_last(sorted((ck.parent.parent / "runs").glob("*"))[-1])
+    import torch   # the shipped checkpoint's own action std (not the training log's last iteration)
+    _sd = torch.load(ck, map_location="cpu", weights_only=False)
+    _sd = _sd.get("actor_state_dict", _sd.get("model_state_dict", _sd))
+    std = float(next(v for k, v in _sd.items() if k.endswith("std_param")).mean())
     falls = sum(1 for r in rows if r["fell"])
     corner = {}
     for r in rows:
@@ -545,15 +556,32 @@ def main() -> int:
     ap.add_argument("--from-zero", action="store_true")
     ap.add_argument("--stop-after", choices=("chain", "finetune", "speedtune", "std", "eval", "export"), default=None,
                     help="stop after this step (then rebuild TensorBoard); e.g. collect a chain step only")
+    ap.add_argument("--ship", choices=("17_finetune", "18_speedtune"), default=None,
+                    help="ship that step's selected checkpoint (no later step): its search evaluation -> logs/eval, "
+                         "export -> final.pt (user 2026-12-04: final.pt = step 17's r01/m1 model_300, before std)")
     ap.add_argument("--skip-std", action="store_true",
                     help="ship the last chain step's selected checkpoint (wheel34) without the std reduction: "
                          "evaluate it (eval_wheel34.py) and export it (how final.pt of 2026-12-03 was built)")
     a = ap.parse_args()
     if a.from_zero and not a.dry:
         from_zero()
-    log(f"[run_all] start (dry {a.dry}, stop after {a.stop_after or '-'})")
+    log(f"[run_all] start (dry {a.dry}, stop after {a.stop_after or '-'}{', ship ' + a.ship if a.ship else ''})")
     step_pipeline(a.dry)
     step_chain(a.dry)
+    if a.ship:   # ship a fine-tune step's checkpoint directly (its own search evaluation; no std step)
+        ck = step_finetune(a.dry)
+        if a.ship == "18_speedtune":
+            ck = step_speedtune(a.dry)
+        if not a.dry and ck is not None:
+            ev = SP6 / a.ship / "eval"
+            if not (ev / "terrain288.json").exists():
+                raise SystemExit(f"[4 eval] {ev}: no search evaluation of the shipped checkpoint")
+            write_evaluation(ck, ev, desc=f"{a.ship} winner ({json.load(open(SP6 / a.ship / 'lineage.json')).get('winner')}"
+                                          f"), no action-std reduction yet")
+        step_export(ck, a.dry, a.ship)
+        step_tensorboard(a.dry)
+        log("[run_all] finished")
+        return 0
     if a.skip_std and a.stop_after != "chain":
         ck = ckpt_of(CHAIN[-1][0]) if not a.dry else None
         step_eval_wheel34(ck, a.dry)

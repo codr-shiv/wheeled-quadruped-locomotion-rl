@@ -163,3 +163,38 @@
 2026-12-04 15:37:14 [5 export] TODO
 2026-12-04 15:37:14 [6 tensorboard] TODO: train/branches/tb_sync_final.py -> logs/tensorboard/curriculum
 2026-12-04 15:37:14 [run_all] finished
+2026-12-04 23:04:39 [run_all] start (dry True, stop after -, ship 17_finetune)
+2026-12-04 23:04:39 [1 pipeline] done: S4V selected logs/pipeline/S4V/selected/model_3000.pt
+2026-12-04 23:04:39 [2 speed-6] 08_A2 done: logs/speed6/08_A2/selected/model_399.pt
+2026-12-04 23:04:39 [2 speed-6] 09_P done: logs/speed6/09_P/selected/model_399.pt
+2026-12-04 23:04:39 [2 speed-6] 10_stage1 done: logs/speed6/10_stage1/selected/model_200.pt
+2026-12-04 23:04:39 [2 speed-6] 11_stage2 done: logs/speed6/11_stage2/selected/model_399.pt
+2026-12-04 23:04:39 [2 speed-6] 12_stage4 done: logs/speed6/12_stage4/selected/model_399.pt
+2026-12-04 23:04:39 [2 speed-6] 13_x2_anchor399 done: logs/speed6/13_x2_anchor399/selected/model_399.pt
+2026-12-04 23:04:39 [2 speed-6] 14_wheel_m4 done: logs/speed6/14_wheel_m4/selected/model_300.pt
+2026-12-04 23:04:39 [2 speed-6] 15_wheel_m5 done: logs/speed6/15_wheel_m5/selected/model_300.pt
+2026-12-04 23:04:39 [2 speed-6] 16_wheel_m5_hi7 done: logs/speed6/16_wheel_m5_hi7/selected/model_299.pt
+2026-12-04 23:04:39 [3 fine-tune] TODO: collect / replay fine_tune/lineage_hi7.json (winner r01_m1, 1 segments)
+2026-12-04 23:04:39 [5 export] TODO
+2026-12-04 23:04:39 [6 tensorboard] TODO: train/branches/tb_sync_final.py -> logs/tensorboard/curriculum
+2026-12-04 23:04:39 [run_all] finished
+2026-12-04 23:04:39 [run_all] start (dry False, stop after -, ship 17_finetune)
+2026-12-04 23:04:39 [1 pipeline] done: S4V selected logs/pipeline/S4V/selected/model_3000.pt
+2026-12-04 23:04:39 [2 speed-6] 08_A2 done: logs/speed6/08_A2/selected/model_399.pt
+2026-12-04 23:04:39 [2 speed-6] 09_P done: logs/speed6/09_P/selected/model_399.pt
+2026-12-04 23:04:39 [2 speed-6] 10_stage1 done: logs/speed6/10_stage1/selected/model_200.pt
+2026-12-04 23:04:39 [2 speed-6] 11_stage2 done: logs/speed6/11_stage2/selected/model_399.pt
+2026-12-04 23:04:39 [2 speed-6] 12_stage4 done: logs/speed6/12_stage4/selected/model_399.pt
+2026-12-04 23:04:39 [2 speed-6] 13_x2_anchor399 done: logs/speed6/13_x2_anchor399/selected/model_399.pt
+2026-12-04 23:04:39 [2 speed-6] 14_wheel_m4 done: logs/speed6/14_wheel_m4/selected/model_300.pt
+2026-12-04 23:04:39 [2 speed-6] 15_wheel_m5 done: logs/speed6/15_wheel_m5/selected/model_300.pt
+2026-12-04 23:04:39 [2 speed-6] 16_wheel_m5_hi7 done: logs/speed6/16_wheel_m5_hi7/selected/model_299.pt
+2026-12-04 23:04:39 [3 fine-tune] done (search): logs/speed6/17_finetune/selected/model_300.pt sha 1fe648ff677c
+2026-12-04 23:04:39 [4 eval] logs/eval/EVALUATION.md written (std 1.810, falls 10/288)
+2026-12-04 23:04:39 $ ~/miniconda3/envs/dhav/bin/python scripts/export_deploy.py ~/interiit/xterra_final_submission/logs/speed6/17_finetune/selected/model_300.pt --out ~/interiit/xterra_final_submission/logs/speed6/17_finetune/export --lat-acc 2.943 --vx-max 7.0 --heading-hold 2.0 --wheel-lock --lock-cmd-eps 0.05 --lock-w-eps 8.0
+2026-12-04 23:04:42 $ ~/miniconda3/envs/dhav/bin/python runners/policy.py final.pt
+2026-12-04 23:04:43 $ ~/miniconda3/envs/dhav/bin/python scripts/export_final.py --check final.pt
+2026-12-04 23:04:43 [5 export] final.pt = logs/speed6/17_finetune/selected/model_300.pt (sha 145137e03ebc)
+2026-12-04 23:04:43 $ ~/miniconda3/envs/dhav/bin/python train/branches/tb_sync_final.py
+2026-12-04 23:05:37 [run_all] finished
+2026-12-04 23:07:03 [4 eval] logs/eval/EVALUATION.md written (std 1.852, falls 10/288)

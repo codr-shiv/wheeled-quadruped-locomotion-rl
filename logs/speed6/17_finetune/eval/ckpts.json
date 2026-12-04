@@ -1,0 +1,10 @@
+{
+ "m300": {
+  "ckpt": "~/interiit/xterra_final_submission/logs/robustmaxnew/hub/rounds/r01/m1/out/model_300.pt",
+  "gpu": "~/interiit/xterra_final_submission/logs/robustmaxnew/hub/rounds/r01/m1/eval_m300/gpu.json"
+ },
+ "last": {
+  "ckpt": "~/interiit/xterra_final_submission/logs/robustmaxnew/hub/rounds/r01/m1/out/model_500.pt",
+  "gpu": "~/interiit/xterra_final_submission/logs/robustmaxnew/hub/rounds/r01/m1/eval/gpu.json"
+ }
+}

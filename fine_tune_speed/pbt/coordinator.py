@@ -191,8 +191,12 @@ def write_instructions(C: dict, H: Path, st: dict, r: int) -> None:
         else:
             a = dec["actions"][m]
             action, scales = a["action"], a["scales"]
-            parent = parent_entry(H, "REF") if a["action"] == "restart_from_ref" else \
-                parent_entry(H, "member", r - 1, a["parent"])
+            if a["action"] == "restart_from_ref" or a["parent"] == "REF":
+                parent = parent_entry(H, "REF")
+            elif "/" in str(a["parent"]):   # robustmaxnew / speedmaxnew decisions name parents by archive id rRR/mM
+                parent = A.parent_entry(H, a["parent"])   # (any earlier round); fixed 2026-12-04 at round 2
+            else:
+                parent = parent_entry(H, "member", r - 1, a["parent"])
         st["members"][m]["scales"] = dict(scales)
         K.write_json(f, {"round": r, "member": m, "slot": "local1", "iters_arg": int(C["iters_arg"]),
                          "seed": int(C["seed_base"]) * r + K.member_index(m), "scales": dict(scales),
