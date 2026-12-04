@@ -22,7 +22,7 @@ from pathlib import Path
 import torch
 import yaml
 
-from xterra_loco.mjlab.assets.dhav1w.dhav1w_constants import WHEEL_ROLL_LIMIT  # noqa: E402
+from xterra_loco.mjlab.assets.dhav1w.dhav1w_constants import WHEEL_NO_LOAD_SPEED, WHEEL_ROLL_LIMIT  # noqa: E402
 
 TRAINED = {"lin_vel_x": (-1.5, WHEEL_ROLL_LIMIT), "lin_vel_y": (-1.0, 1.0), "ang_vel_z": (-1.5, 1.5)}
 ONE_STEP, HISTORY = 60, 6
@@ -181,7 +181,7 @@ def main() -> int:
     ap.add_argument("--out", type=Path, required=True)
     ap.add_argument("--vx-max", type=float, default=None,
                     help="forward clamp. Default: the checkpoint's own curriculum cap (xt_curriculum ranges) "
-                         "if saved, else 3.44 (Deploy/Step/Obstacle stages). Never above the trained cap.")
+                         f"if saved, else {WHEEL_ROLL_LIMIT:.2f} (Deploy/Step/Obstacle stages). Never above the trained cap.")
     ap.add_argument("--lat-acc", type=float, default=0.0,
                     help="lateral-acceleration envelope |wz| <= lat_acc/|vx| in m/s^2 (0 = off; Speed2: 2.943)")
     ap.add_argument("--wheel-lock", action="store_true",
@@ -254,6 +254,15 @@ def main() -> int:
     dep["command_clamp"] = {"in_policy": True, **{k: list(v) for k, v in TRAINED.items()},
                             **({"lat_acc_max": float(a.lat_acc)} if a.lat_acc > 0 else {})}
     dep.pop("slowdown_governor", None)   # no governor in this pipeline (user decision 2026-11-29)
+    # Keep wheel actuator velocity_limit synced to dhav1w_constants.WHEEL_NO_LOAD_SPEED (38.85 rad/s),
+    # while leaving actions.Vel_*.clip untouched at [-45.0, 45.0].
+    act_block = dep.setdefault("actuator", {})
+    jnames = dep.get("joint_names") or []
+    vnl_list = act_block.get("velocity_limit")
+    if isinstance(vnl_list, list) and len(vnl_list) == len(jnames):
+        for i, jn in enumerate(jnames):
+            if "_wheel_joint" in str(jn):
+                vnl_list[i] = float(WHEEL_NO_LOAD_SPEED)
     # The leg torque law the policy was trained on (the DC "actuator" block above stays the organisers' contract).
     from xterra_loco import actuator_curves as xtc
     pl, c0, c1, c2, z = xtc.coeffs()
