@@ -68,6 +68,20 @@ same `launch_speedlane.sh` / `launch_conv2.sh` commands (`launch_speedlane.sh` a
 |---|---|
 | `watch.sh` | viewer shortcut for old stage results (Stage 1 / 2 checkpoints that are not in this branch) |
 
+## 4. Off the X2 -> m4 -> m5 -> hi7 -> fine-tune path (added 2026-12-04, REPRODUCE_X2_TO_HI7)
+
+The robustmaxnew fine-tune suite (`fine_tune/robustmaxnew*.yaml`, `fine_tune/pbt/`, `configs/branches/speed6_robusthope.yaml`,
+`tests/test_robustmaxnew.py`, `docs/speed6/robustmaxnew.md`) is step 17 of the path (user 2026-12-04) and is NOT listed.
+
+`train/run_all.py` reproduces S0 -> hi7 (-> conv2) without any of these.
+
+| file | what it was |
+|---|---|
+| `configs/branches/speed6_wheel_m2.yaml` | failed m2 run (0.057 m/s crawl); kept only as a `tests/test_wheel_limit_train.py` fixture |
+| `logs/pipeline/_superseded_20261130_s5_s6_GI/` | superseded S6_G / S6_I branch artefacts (not on the path) |
+| `logs/robustmaxnew/_discarded/` | fine-tune round 1 stopped 2026-12-04 15:10 for the new pre-check (not on the path; step 17 uses only the winner's lineage) |
+| `fine_tune/speedmax.yaml` (checkpoint in `xterra_speed6`), `fine_tune/xt-pbt-resume.service` / `xt-speedmax-resume.service` (other worktrees' folders), `watch.sh` (`xterra_high_speed_challenge`) | refer to files OUTSIDE this folder; off the path (`tests/test_self_contained.py` keeps the path itself clean) |
+
 ## Checked and kept on purpose (not certain they are unused)
 
 - `xterra_loco/rl/__init__.py`, `xterra_loco/tasks/__init__.py`: deprecated import paths (re-export

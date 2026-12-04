@@ -12,7 +12,7 @@ import argparse, io, json, math, os, sys, contextlib
 from pathlib import Path
 import multiprocessing as mp
 
-UT = Path(os.environ.get("XT_ULTIMATE_TEST", str(Path(__file__).resolve().parents[2] / "third_party" / "xterra_ultimate_test")))  # organisers' Terrain.py, vendored in this repo (unmodified, commit 6f3d298)
+UT = Path(os.environ.get("XT_ULTIMATE_TEST", str(Path(__file__).resolve().parents[2] / "third_party" / "xterra_ultimate_test")))  # organisers' Terrain.py, vendored in this repo (commit 6f3d298 + the 2026-12-04 35 rad/s wheel patch, see its PINNED_COMMIT)
 KEY = {"UP": 265, "DOWN": 264, "Q": 81, "E": 69, "SPACE": 32, **{str(i): 48 + i for i in range(10)}}
 
 
@@ -154,6 +154,19 @@ def run_one(job):
         _ws = TR.scenebuild.write_scene
         TR.scenebuild.write_scene = lambda xml, name, **kw: _ws(xml, name.replace(".xml", f"_hl{os.getpid()}.xml"), **kw)
         TR.scenebuild._hl_patched = True
+    ramps = os.environ.get("XT_RAMPS", "").strip()   # e.g. "10,15,20,25": terrain_ramps.py's ramp course, headless
+    if ramps and not getattr(TR, "_ramps_patched", False):
+        sys.path.insert(0, str(Path(__file__).resolve().parent))
+        from terrain_ramps import ramp_course
+        _orig = TR.build_gamma_scene
+
+        def _with_ramps(*a, **k):
+            path = Path(_orig(*a, **k))
+            geoms, _ = ramp_course([float(x) for x in ramps.split(",")], 8.0, 6.0, 12.0, 12.0)
+            path.write_text(path.read_text().replace("  </worldbody>", "\n".join(geoms) + "\n  </worldbody>", 1))
+            return path
+        TR.build_gamma_scene = _with_ramps
+        TR._ramps_patched = True
     time.sleep = lambda *_: None
     sys.argv = ["Terrain.py", "--model", str(model_path), "--gamma", str(gamma), "--seed", str(seed), "--no-hud", "--no-cog"]
     cwd = os.getcwd()

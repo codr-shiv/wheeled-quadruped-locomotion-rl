@@ -12,6 +12,8 @@ usage: worker.py segment <instruction.json> [--config fine_tune/pbt.yaml] [--no-
 Exit 0 = done.json written (whatever the health); 3 = code mismatch / broken REF bundle (stop everything).
 """
 from __future__ import annotations
+import sys as _sys, pathlib as _pathlib  # this repo's own code first, never the env's editable xterra_loco install
+_sys.path.insert(0, str(_pathlib.Path(__file__).resolve().parents[2]))
 
 import argparse
 import gzip

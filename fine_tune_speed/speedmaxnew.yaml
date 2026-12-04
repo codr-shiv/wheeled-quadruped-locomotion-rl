@@ -1,0 +1,58 @@
+# speedmaxnew: speed fine-tune (step 18 of train/run_all.py) on the robustness fine-tune's winner (step 17).
+# Plan: docs/speed6/speedmaxnew.md (adapted 2026-12-04: cap 7.0, speed scored at 6.0 / 6.5 / 7.0 on 34 rad/s; README.md).
+# Same suite as fine_tune/robustmaxnew.yaml (copied into fine_tune_speed/pbt), objective = SPEED; every robustness bound
+# is kept vs REF (= the robustness winner), so speed never buys robustness back.
+# The ref block is written by fine_tune_speed/prepare_ref.py from logs/speed6/17_finetune (do not edit by hand).
+mode: speedmaxnew
+task: xTerra-Mjlab-Velocity-Dhav1w-E2E-PBT
+experiment: mjlab/dhav1w/speedmaxnew
+run_prefix: sx
+num_envs: 4096
+iters_arg: 501
+ref:
+  label: null                  # prepare_ref.py: "17_finetune <winner>" (or hi7 if nothing beat it)
+  ckpt: null
+  sha256: null
+  iter: null
+  scales: {}                   # the winner's own G1..G5 (its env); members multiply them; G6 = knee_wall multiplier
+  config: configs/branches/speed6_speedmaxnew.yaml
+  carried: logs/pipeline/S4V/carried_ranges.json
+  cap: 7.0
+  gpu_repeats: 2
+anchor_beta: 0.15              # plan 4.3: half of v1's 0.30 so speed is not frozen
+seed_base: 2000                # robustmaxnew used 1000: different training seeds per search
+decision_seed: 43
+rounds_max: 6
+early_stop: {from_round: 3, window: 2, min_gain: 1.0}    # stop after 2 rounds without +0.05 m/s (plan 5.4)
+exploit_margin: 2.0            # 0.1 m/s
+members: [m0, m1, m2, m3, m4]
+initial_scales:                # plan 4.3 (G5 x thigh_legs 1.5, G6 x knee_wall 1.0)
+  m0: {}                       # B1 baseline: thigh_legs 1.5, knee_wall 1.0
+  m1: {G5: 1.33, G6: 1.25}     # strong thigh: thigh_legs 2.0, knee_wall 1.25
+  m2: {G5: 1.2, G6: 0.6}       # stronger thigh, lighter knee wall
+  m3: {G4: 0.75}               # lighter effort / smoothness (keeps calf power)
+  m4: {G1: 1.25}               # tighter posture / CG
+manual_gate: false
+limits:                        # the robustness bounds of fine_tune/robustmaxnew.yaml, vs REF = the robustness winner
+  fall_cap: 5
+  fresh_cap: 6
+  torque_max: 26.5
+  yaw_tol: 0.03
+  audit_pass_drop_max: 3
+  trips_ratio: 1.15
+  unrecov_tol: 8
+  selfcol_ratio: 1.25
+  speed_34_tol: 0.10
+  speed_33_tol: 0.15
+  tie_band: 2.5
+  speed_tie_band: 1.0          # 0.05 m/s: within it, robustness R decides (speedmaxnew.rank_members)
+fresh: {seed0_base: 4000, seeds: 96}           # never used by robustmaxnew (800+), its final, step 19, the pre-check
+final: {seed0: [4600, 4700, 5700], seeds: 96}
+v2:
+  rules: fine_tune_speed/speedmaxnew_rules.yaml
+  freeze_forces: true
+eval_workers: 8
+gpu: {max_other_apps: 1}
+hub: {root: logs/speedmaxnew/hub}
+unit: xt-speedmaxnew
+launcher: fine_tune_speed/launch_speedmaxnew.sh
