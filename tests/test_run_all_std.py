@@ -26,7 +26,7 @@ class TestStdRecipe(unittest.TestCase):
     def test_recipe_values(self):
         S = RA.STD
         self.assertEqual((S["anneal"], S["iters"], S["beta"], S["perturb"], S["cap"]), (1000, 1200, 0.3, 1.0, 7.0))
-        self.assertEqual(S["from"], "18_speedtune")
+        self.assertEqual(S["from"], "18_finetune")
         self.assertEqual(tuple(S["select_its"]), (1000, 1100, 1199))
 
     def test_selected_checkpoints_are_below_0_3(self):
@@ -50,17 +50,8 @@ class TestStdRecipe(unittest.TestCase):
                     cfg, task, _ = RA.std_env()
                 finally:
                     RA.REPO = real_repo
-                self.assertTrue(cfg.endswith("17_finetune/train_env.yaml"))
+                self.assertTrue(cfg.endswith("18_finetune/train_env.yaml"))
                 self.assertEqual(task, "xTerra-Mjlab-Velocity-Dhav1w-E2E-PBT")
-                d2 = Path(t) / RA.FTS["dir"]   # a speed winner too: the speed winner's env wins
-                d2.mkdir(parents=True)
-                (d2 / "train_env.yaml").write_text("fine_tune: {scales: {G1: 1.75}}\n")
-                RA.REPO = Path(t)
-                try:
-                    cfg, _, _ = RA.std_env()
-                finally:
-                    RA.REPO = real_repo
-                self.assertTrue(cfg.endswith("18_speedtune/train_env.yaml"))
             finally:
                 RA.SP6 = real
 

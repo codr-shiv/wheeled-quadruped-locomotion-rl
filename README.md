@@ -9,13 +9,10 @@ velocity targets). Everything is trained end to end from iteration 0 by one comm
 were trained before the change, on the earlier 40 rad/s wheels (3.44 m/s); `train/run_all.py` rebuilds exactly those
 stages on those wheels (`XT_WHEEL_ERA=w40`) and every later step on the new ones.
 
-**final.pt (2026-12-04)** = step 17's **r01/m1 model_300** (hi7 + 300 iterations of the robustness fine-tune, G1 x1.4),
-wrapped with a zero-command wheel lock, a heading hold (gain 2.0) and a command clamp (vx -1.5..7.0 m/s, vy ±1.0 m/s,
-wz ±1.5 rad/s) + lateral-acceleration envelope. On 34 rad/s wheels: Terrain.py broad screen (10 kg at the four corners,
-random friction) **10/288 falls** (fresh seeds 12/288; hi7: 19 and 12); flat speed at cmd 6.0 / 6.5 / 7.0 m/s
-5.99 / 6.30 / 6.57 (0 kg) and 5.66 / 5.73 / 5.33 m/s (10 kg); all 250 N pushes recovered; slopes 15-33° 0/72 falls;
-deploy audit 270/307, 0 self-contacts. **Mean action std 1.85: the action-std reduction (step 19) is not applied
-yet.** Full evaluation: [logs/eval/EVALUATION.md](logs/eval/EVALUATION.md); card: [submission/MODEL_CARD.md](submission/MODEL_CARD.md).
+**Status (2026-12-05):** the path was rewound to hi7 and continues hi7 -> **hi75** (step 17, cap 7.5) -> the
+robustness fine-tune on hi75 (step 18, running) -> the action-std reduction (step 19). The earlier fine-tune on hi7 and
+its r01/m1 export are kept aside in `logs/_discarded/finetune_20261204/`. The `final.pt` / `deploy.yaml` /
+`submission/` at the root are still that r01/m1 export (`submission/MODEL_CARD.md`) until step 18's winner is exported.
 
 ## Repository layout (endterm guidelines, section 2)
 
@@ -23,7 +20,7 @@ yet.** Full evaluation: [logs/eval/EVALUATION.md](logs/eval/EVALUATION.md); card
 |---|---|
 | `final.pt` | the policy (TorchScript: zero-command wheel lock + heading hold (gain 2.0) + command clamp (vx -1.5..7.0, vy ±1.0, wz ±1.5 m/s, rad/s) + lateral-acceleration envelope + actor), loadable by `runners/` |
 | `runners/` | `policy.py` (architecture MLP 360-512-256-128-16, ELU, loader), `run_policy.py` (50 Hz inference loop, observation builder from `deploy.yaml`) |
-| `train/`, `configs/`, `fine_tune/`, `fine_tune_speed/` | training: `train/run_all.py` (the whole curriculum), `train/run_pipeline.py` (stages S0-S4V), `train/branches/launch_speedlane.sh` / `launch_conv2.sh` (speed-6 stages, std reduction), `fine_tune/` (robustness fine-tune, step 17) and `fine_tune_speed/` (speed fine-tune, step 18), `scripts/mjlab/train.py` (PPO); environment, reward, curriculum and domain-randomisation code in `xterra_loco/`; every value in `configs/pipeline.yaml` and `configs/branches/speed6_*.yaml`; seeds in the configs / `run_all.py` |
+| `train/`, `configs/`, `fine_tune/` | training: `train/run_all.py` (the whole curriculum), `train/run_pipeline.py` (stages S0-S4V), `train/branches/launch_speedlane.sh` / `launch_conv2.sh` (speed-6 stages, std reduction), `fine_tune/` (robustness fine-tune, step 18), `scripts/mjlab/train.py` (PPO); environment, reward, curriculum and domain-randomisation code in `xterra_loco/`; every value in `configs/pipeline.yaml` and `configs/branches/speed6_*.yaml`; seeds in the configs / `run_all.py` |
 | `logs/` | `pipeline/<S0..S4V>/` and `speed6/<08..19>/`: every training run of the path (TensorBoard events, resolved params, console log, the checkpoint the next stage started from), gates and evaluations; fine-tunes: the winner's segments in order; `tensorboard/curriculum/`: **one continuous TensorBoard run from S0 iteration 0 to the last trained step**; `eval/`: speed, CoT, push recovery, payload of `final.pt` |
 | `report/` | technical report (`team8914_technical_report.pdf`; source in `report/`) |
 | `presentation/` | novelty presentation (`team8914_novelty_presentation.pdf`) |
@@ -47,7 +44,7 @@ python train/run_all.py --dry          # the plan and which steps are already do
 python train/run_all.py --from-zero    # move existing outputs aside, then train everything (~1.5 days, 1 GPU)
 python train/run_all.py                # resume: finished steps are skipped
 python train/run_all.py --stop-after chain   # S0 -> hi7 only
-python train/run_all.py --ship 17_finetune   # the current final.pt: S0 -> hi7 -> step 17 (r01/m1) -> evaluation -> export
+python train/run_all.py --ship 18_finetune   # ship step 18's winner: S0 -> hi75 -> fine-tune -> evaluation -> export
 ```
 
 The curriculum (each step warm-starts from the previous step's selected checkpoint):
@@ -64,8 +61,8 @@ The curriculum (each step warm-starts from the previous step's selected checkpoi
 | 14 | wheel_m4 | 500 (model_300 used) | 35 rad/s wheels from here: per-robot wheel top speed 35 -> U(33, 35) rad/s over 300 it, half the robots through wheel damping, half through the motor's no-load speed; reward / command gates moved from 3.01 to 2.924 m/s; KL anchor 0.2 to X2 |
 | 15 | wheel_m5 | 400 (model_300) | [33, 35] rad/s from step 0, speed / thermal polish, cap 6.5, anchor 0.25 to m4 |
 | 16 | hi7 | 300 (model_299) | the m5 setup at cap 7.0 ([docs/speed6/REPRODUCE_X2_TO_HI7.md](docs/speed6/REPRODUCE_X2_TO_HI7.md)) |
-| 17 | robustness fine-tune | rounds of 5 x 500 | population search over reward-group scales on hi7 (`fine_tune/robustmaxnew.yaml`): falls / audit / torque / self-contact bounds, robustness first, speed breaks ties; each member's checkpoint picked by 250 N push tests, 144 Terrain.py runs and speed. Ran 2 rounds; **shipped: r01/m1 model_300** (user's pick, lineage `fine_tune/lineage_hi7.json`, replayed by `run_all.py`) |
-| 18 | speed fine-tune | rounds of 5 x 500 | the same search with speed as the objective and every robustness bound kept vs step 17 (`fine_tune_speed/`), plus a thigh-led stroke (`thigh_legs`) and a knee speed wall (`knee_wall`) |
+| 17 | hi75 | 500 (model_300) | the hi7 setup at cap 7.5, KL anchor 0.25 to hi7 ([docs/speed6/REPRODUCE_X2_TO_HI7.md](docs/speed6/REPRODUCE_X2_TO_HI7.md) stage 4) |
+| 18 | robustness fine-tune | rounds of 5 x 500 | population search over reward-group scales on hi75 (`fine_tune/robustmaxnew.yaml`, cap 7.5): falls / audit / torque (26.5 N.m) / self-contact bounds, robustness first, speed breaks ties; each member's checkpoint picked by 250 N push tests, 144 Terrain.py runs and speed; the winner's lineage is replayed by `run_all.py` |
 | 19 | std reduction | 1200 | action std -> 0.25 (< 0.3) in the start model's own environment; checkpoint 1000 / 1100 / 1199 chosen against the start model's bounds |
 
 Stages 8-13: [docs/speed6/SPEED6_REBUILD.md](docs/speed6/SPEED6_REBUILD.md). TensorBoard of the whole path:

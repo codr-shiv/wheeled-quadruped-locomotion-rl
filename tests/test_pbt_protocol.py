@@ -176,3 +176,23 @@ class TestCoordinator(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TestStopOnlyWithoutProgress(unittest.TestCase):
+    """user 2026-12-05: 'everyone vetoed twice' ends the search only if the vetoed members stopped improving."""
+
+    def test_progress_keeps_running_stall_stops(self):
+        import tempfile
+        sys.path.insert(0, str(REPO / "fine_tune" / "pbt"))
+        import common as K2
+        import coordinator as CO2
+        with tempfile.TemporaryDirectory() as t:
+            C = {"hub": {"root": t}, "rounds_max": 6, "early_stop": {"from_round": 9, "window": 2, "min_gain": 0.5}}
+            st = {"history": [{"round": 1, "rank": []}, {"round": 2, "rank": []}], "best_F_by_round": {}}
+            def dec(r, rows):
+                K2.write_json(K2.rdir(Path(t), r) / "decision.json", {"rows": rows})
+            dec(1, {"m0": {"F": 30.0, "P_pen": 10.0}, "m1": {"F": None, "P_pen": None}})
+            dec(2, {"m0": {"F": 70.0, "P_pen": 9.0}})
+            self.assertIsNone(CO2.stop_reason(C, st, 2))              # 20 -> 61: still improving
+            dec(2, {"m0": {"F": 25.0, "P_pen": 5.0}})
+            self.assertIn("no progress", CO2.stop_reason(C, st, 2))   # 20 -> 20

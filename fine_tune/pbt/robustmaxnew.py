@@ -23,9 +23,10 @@ def _probe_val(probe: dict, v: float, kg: float) -> float:
 
 
 def hi_cmds(*probes: dict) -> tuple[float, ...]:
-    """High-speed commands scored: 6.0 / 6.5, plus 7.0 when every probe has it (evaluations at cap >= 7.0)."""
-    has7 = all(any(k.startswith(("7@", "7.0@")) for k in p) for p in probes if p)
-    return (6.0, 6.5, 7.0) if has7 else (6.0, 6.5)
+    """High-speed commands scored: 6.0 / 6.5, plus 7.0 and 7.5 when every probe has them (evaluations at cap >= 7.0 /
+    7.5; user 2026-12-05: hi75 trained to 7.5). Members evaluated before a command was added fall back to the common set."""
+    has = lambda c: all(any(k.startswith((f"{c:g}@", f"{c:.1f}@")) for k in p) for p in probes if p)
+    return (6.0, 6.5) + tuple(c for c in (7.0, 7.5) if has(c))
 
 
 def torque_limit(ref: dict, L: dict) -> float:
