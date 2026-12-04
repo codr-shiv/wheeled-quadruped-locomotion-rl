@@ -15,27 +15,20 @@ Steps (each one's output is the next one's input; nothing is picked by hand):
        08 A2 (dash lane, cap 6.5, 400 it) -> 09 P (cap 6.5, 400) -> 10 stage1 (cap 6.5, 201; model_200 used) ->
        11 stage2 (cap 7.0, 400) -> 12 stage4 (cap 7.0, 400); KL anchor 0.3 to S4V's selected, commands <= 5.5 m/s;
        13 X2 (stage5 config, cap 7.0, 400 it, warm start + KL anchor 0.3 = stage4 model_399, every command)
-       14 wheel34 (xTerra hardware notice 2026-12-03: actual max wheel speed 33-35 rad/s, was 40): X2's env +
-          speed6.wheel_limit (configs/branches/speed6_wheel34.yaml: per-robot wheel top speed lowered 40 -> U(32.5,
-          35.5) rad/s over 300 it, held 200; half damping / half motor v_nl; 3.44 m/s gates -> 2.924), 500 it, warm
-          start + KL anchor 0.2 = X2 model_399, every command. The checkpoint used next is chosen among model_300 /
-          400 / 499 by WHEEL34_RULE (train/branches/eval_wheel34.py at 34 rad/s; written before the run's results).
-  3. 15 action-std reduction of wheel34 (docs/handover/e2e_live/STD_CONVERGENCE.md 4B, "convergence v2"; organisers:
-     mean action std < 0.3): train/branches/launch_conv2.sh, wheel34's env with the band held at [32.5, 35.5] from
-     step 0 (configs/branches/speed6_wheel34_hold.yaml, task E2E-S4V, cap 7.0), anchor = the wheel34 checkpoint
-     (scale = current std), entropy 0, std annealed to 0.25 over 700 it, 1000 it in total, exploration noise moved
-     into the environment (perturb 1.0), seed 42. -> logs/speed6/15_wheel34_std
-     (The earlier path X2 -> std reduction on the old 40 rad/s wheels was removed 2026-12-03: everything after X2
-      m399 starts again from here, with new logs.)
+       14 wheel_m4 (Lim_33-35: actual max wheel speed 33-35 rad/s): X2's env + configs/branches/speed6_wheel_m4.yaml
+          (mixed damping / v_nl; 35 -> [33, 35] rad/s over 300 it, held 200; gates shifted to 2.924 / 2.45),
+          500 it, cap 7.0, warm start + KL anchor 0.2 = X2 model_399, every command; m4_300 (`model_300.pt`) used next.
+       15 wheel_m5 (Lim_33-35 speed polish): m4_300's env + configs/branches/speed6_wheel_m5.yaml (held [33, 35] rad/s,
+          anneal_iters 0, boosted wide/progress/thigh_drive/stroke_headroom), 400 it, cap 6.5, warm start + KL
+          anchor 0.25 = m4_300, every command; m5_300 (`model_300.pt`) used next for `robustmaxnew` fine-tuning.
+  3. Fine-tuning (`fine_tune/robustmaxnew.yaml`, `robusthope` harness) -> `logs/speed6/16_robustmaxnew`, optional
+     conv2 action-std reduction -> `logs/speed6/17_conv2` (`launch_conv2.sh`).
      Every training step -> logs/speed6/<NN_stage>/{runs (tfevents, params), selected (checkpoint used next), train.log}
-  4. evaluation of the final checkpoint on 34 rad/s wheels (XT_WHEEL_W=34, damping; scripts/_wheel_limit.py):
-     train/branches/eval_speed6.py (the S4V gate (deploy audit, speed probe, Terrain.py 144 runs, slope battery),
-     288-run screen, speed probe 5.5-7.0 m/s x 0/10 kg, wheel-contact probe, torque RMS probe)
-     -> logs/speed6/eval/wheel34_std; summary for the guidelines (speed, CoT, push recovery, payload)
-     -> logs/eval/EVALUATION.md
+  4. evaluation of the final checkpoint on 34 rad/s wheels (`XT_EVAL_WHEEL_WMAX=34.0`, `XT_EVAL_WHEEL_MODE=damping`):
+     `train/branches/eval_speed6.py` + `train/branches/eval_wheel_limit.py`.
   5. export: scripts/export_deploy.py (clamp vx -1.5..6.5 / vy 1 / wz 1.5, lateral envelope 2.943, heading hold k 2.0, zero-command wheel lock) -> final.pt +
      deploy.yaml at the root and in submission/; runners/policy.py + scripts/export_final.py --check
-  6. one continuous TensorBoard run S0 -> std reduction: train/branches/tb_sync_final.py -> logs/tensorboard/curriculum
+  6. one continuous TensorBoard run S0 -> fine-tuning: train/branches/tb_sync_final.py -> logs/tensorboard/curriculum
 Every step appends to logs/run_all.log. Reproducible = the same procedure from this one command, not bit-identical
 (GPU nondeterminism). Leg motor = the posted o40 curve (`xterra2026`) everywhere; nothing is committed or pushed.
 """
@@ -68,17 +61,14 @@ CHAIN = (
     ("12_stage4", "branch_speed6_stage4", "configs/branches/speed6_stage4.yaml", 7.0, 400, 399, "11_stage2", "S4V", "5.5", 0.3),
     ("13_x2_anchor399", "branch_speed6_x2_anchor399", "configs/branches/speed6_stage5.yaml", 7.0, 400, 399, "12_stage4",
      "12_stage4", "", 0.3),
-    ("14_wheel34", "branch_wheel34", "configs/branches/speed6_wheel34.yaml", 7.0, 500, None, "13_x2_anchor399",
+    ("14_wheel_m4", "branch_speed6_wheel_m4", "configs/branches/speed6_wheel_m4.yaml", 7.0, 500, 300, "13_x2_anchor399",
      "13_x2_anchor399", "", 0.2),
+    ("15_wheel_m5", "branch_speed6_wheel_m5", "configs/branches/speed6_wheel_m5.yaml", 6.5, 400, 300, "14_wheel_m4",
+     "14_wheel_m4", "", 0.25),
 )
-# wheel34's checkpoint used next (written 2026-12-03 before the run's results): among model_300 / 400 / 499, each
-# evaluated by train/branches/eval_wheel34.py (34 rad/s wheels): fewest Terrain.py falls (72 runs), then fewest deploy
-# audit falls + self-contact scenarios, then the fastest mean flat speed at cmd 6.0 / 6.5 with 10 kg (W 34, damping),
-# then the same at 0 kg.
-WHEEL34_CANDIDATES = (300, 400, 499)
-WHEEL_W = "34"
-STD = {"dir": "15_wheel34_std", "run": "branch_conv2_wheel34", "from": "14_wheel34",
-       "config": "configs/branches/speed6_wheel34_hold.yaml",
+WHEEL_W = "34.0"
+STD = {"dir": "17_conv2", "run": "branch_conv2_wheel_m5", "from": "15_wheel_m5",
+       "config": "configs/branches/speed6_wheel_m5.yaml",
        "task": "xTerra-Mjlab-Velocity-Dhav1w-E2E-S4V", "anneal": 700, "iters": 1000, "beta": 0.3, "perturb": 1.0}
 EXPORT_FLAGS = ["--lat-acc", "2.943", "--vx-max", "6.5", "--heading-hold", "2.0"]   # user 2026-12-03/04: heading hold k 2.0; clamp 6.5 m/s
 
@@ -300,27 +290,25 @@ def write_evaluation(ck: Path, ev: Path, desc: str = "X2 -> wheel34 -> action-st
 
 
 def step_eval_wheel34(ck: Path | None, dry: bool) -> None:
-    """--skip-std: evaluate wheel34's selected checkpoint itself (eval_wheel34.py, 34 rad/s: speed probes 33/34/35 and
-    both plants, Terrain.py 288 runs, audit + slope battery, torque RMS) -> logs/speed6/eval_wheel34/wheel34_final."""
+    """--skip-std: evaluate m5_300 at 34 rad/s via eval_wheel_limit.py."""
     if dry or ck is None:
-        log("[4 eval] TODO: train/branches/eval_wheel34.py --seeds 96 --slopes on wheel34's selected checkpoint")
+        log("[4 eval] TODO: train/branches/eval_wheel_limit.py --wmax 34.0 --seeds 96 on selected checkpoint")
         return
-    ev = SP6 / "eval_wheel34" / "wheel34_final"
+    ev = SP6 / "eval_wheel" / "wheel_m5_final"
     if not (ev / "summary.json").exists():
-        sh([PY, "train/branches/eval_wheel34.py", ck, "wheel34_final", "--seeds", "96", "--slopes"],
-           SP6 / "eval_wheel34" / "wheel34_final.log")
-    write_evaluation(ck, ev, "X2 -> wheel34; action-std reduction not yet applied")
+        sh([PY, "train/branches/eval_wheel_limit.py", ck, "wheel_m5_final", "--wmax", WHEEL_W, "--seeds", "96"],
+           SP6 / "eval_wheel" / "wheel_m5_final.log")
 
 
 def step_eval(ck: Path | None, dry: bool) -> None:
     if dry or ck is None:
-        log("[4 eval] TODO: train/branches/eval_speed6.py on the std-reduced checkpoint -> logs/eval")
+        log("[4 eval] TODO: train/branches/eval_speed6.py on the final checkpoint -> logs/eval")
         return
-    ev = SP6 / "eval" / "wheel34_std"
+    ev = SP6 / "eval" / "wheel_m5_std"
     if not (ev / "summary.json").exists():
-        sh([PY, "train/branches/eval_speed6.py", ck, "wheel34_std"], SP6 / "eval" / "wheel34_std.log",
-           {"XT_WHEEL_W": WHEEL_W, "XT_WHEEL_MODE": "damping"})
-    write_evaluation(ck, ev)
+        sh([PY, "train/branches/eval_speed6.py", ck, "wheel_m5_std"], SP6 / "eval" / "wheel_m5_std.log",
+           {"XT_EVAL_WHEEL_WMAX": WHEEL_W, "XT_EVAL_WHEEL_MODE": "damping"})
+    write_evaluation(ck, ev, "X2 -> m4_300 -> m5_300 -> conv2")
 
 
 def step_export(ck: Path | None, dry: bool, folder: str = STD["dir"]) -> None:
