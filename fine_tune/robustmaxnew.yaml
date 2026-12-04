@@ -45,7 +45,7 @@ final: {seed0: [600, 700, 1700], seeds: 96}
 v2:
   rules: fine_tune/robustmaxnew_rules.yaml
   freeze_forces: true
-eval_workers: 10
+eval_workers: 14
 gpu: {max_other_apps: 1}
 hub: {root: logs/robustmaxnew/hub}
 unit: xt-robustmaxnew

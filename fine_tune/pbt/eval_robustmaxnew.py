@@ -83,6 +83,9 @@ def main() -> int:
     ap.add_argument("--fresh", action="store_true")
     ap.add_argument("--seed0", type=int, default=None)
     ap.add_argument("--seeds", type=int, default=96)
+    ap.add_argument("--fresh-seed0", type=int, default=None)
+    ap.add_argument("--fresh-seeds", type=int, default=96)
+    ap.add_argument("--fresh-metrics", type=Path, default=None)
     ap.add_argument("--iter", type=int, default=None)
     ap.add_argument("--workers", type=int, default=None)
     ap.add_argument("--wmax", default="34.0")
@@ -188,6 +191,13 @@ def main() -> int:
     if g.get("falls") != m["screen"]["falls_gate144"]:
         raise SystemExit(f"gate 144 falls {g.get('falls')} != screen first-48-seed falls {m['screen']['falls_gate144']}")
     K.write_json(a.metrics, m)
+    if a.fresh_seed0 is not None and a.fresh_metrics is not None and not a.fresh_metrics.exists():
+        ff = out / f"fresh_{a.fresh_seed0}.json"
+        frows = rp.terrain([pol], ff, int(a.fresh_seeds), int(a.fresh_seed0), P, stage="S4V")
+        if len(frows) != 3 * int(a.fresh_seeds):
+            raise SystemExit(f"fresh screen seed0 {a.fresh_seed0}: {len(frows)}/{3 * int(a.fresh_seeds)} runs")
+        K.write_json(a.fresh_metrics, {**S.stats(frows, int(a.fresh_seed0)), "policy": str(pol),
+                                       "seeds": int(a.fresh_seeds), "terrain_sha256": K.sha256(ff)})
     print(json.dumps({"ckpt": selected_tag, "screen_falls": m["screen"]["falls"], "torque": m["torque"],
                       "gap_min": m["audit"]["gap_min"]}))
     return 0

@@ -360,14 +360,17 @@ def cmd_run(C: dict, H: Path) -> int:
                 st["running_train"] = None
         # ---- evaluation: one at a time, on the CPU, overlapping the next training (user Q16) ----
         if evaler is not None and evaler.poll() is not None:
-            M = K.mdir(H, r, ev_m)
-            if not (M / "metrics.json").exists():
-                key = f"r{r:02d}/{ev_m}"
-                st["eval_attempts"][key] = st["eval_attempts"].get(key, 0) + 1
-                K.log(H, f"[run] evaluation of {key} failed (attempt {st['eval_attempts'][key]}, rc {evaler.returncode})")
-                if st["eval_attempts"][key] >= 2:   # source I.3: resubmit once; second failure = V0 this round
-                    K.write_json(M / "metrics.json", {"eval_failed": "evaluation failed twice", "health":
-                                                      K.read_json(M / "done.json", {}).get("health")})
+            if ev_m != "__REF__":
+                M = K.mdir(H, r, ev_m)
+                if not (M / "metrics.json").exists():
+                    key = f"r{r:02d}/{ev_m}"
+                    st["eval_attempts"][key] = st["eval_attempts"].get(key, 0) + 1
+                    K.log(H, f"[run] evaluation of {key} failed (attempt {st['eval_attempts'][key]}, rc {evaler.returncode})")
+                    if st["eval_attempts"][key] >= 2:   # source I.3: resubmit once; second failure = V0 this round
+                        K.write_json(M / "metrics.json", {"eval_failed": "evaluation failed twice", "health":
+                                                          K.read_json(M / "done.json", {}).get("health")})
+            elif not A.ref_fresh(H, r).exists():
+                K.log(H, f"[run] r{r:02d}/REF fresh screen exited rc {evaler.returncode} cleanly without output; will retry at gate")
             evaler = ev_m = None
         if evaler is None:
             for m in C["members"]:
@@ -385,9 +388,14 @@ def cmd_run(C: dict, H: Path) -> int:
                 if K.mode(C) == "robustmaxnew":
                     ckpts_f = M / "eval" / "ckpts.json"
                     ckpt_args = ["--ckpts-json", str(ckpts_f)] if ckpts_f.exists() else ["--ckpt", str(H / dn["path"])]
+                    fr = C.get("fresh") or {}
+                    fr_args = (["--fresh-seed0", str(int(fr["seed0_base"]) + 100 * (r - 1)),
+                                "--fresh-seeds", str(int(fr["seeds"])), "--fresh-metrics", str(M / "fresh.json")]
+                               if fr else [])
                     evaler = spawn(["fine_tune/pbt/eval_robustmaxnew.py", *ckpt_args, "--out", str(M / "eval"),
                                     "--health", str(dn["health"]), "--gpu", str(M / "eval" / "gpu.json"),
-                                    "--metrics", str(M / "metrics.json"), "--cap", repr(cap), *wk(C)], M / "eval.log")
+                                    "--metrics", str(M / "metrics.json"), "--cap", repr(cap), *fr_args, *wk(C)],
+                                   M / "eval.log")
                     break
                 if K.mode(C) == "speedmax":
                     evaler = spawn(["fine_tune/pbt/eval_speedmax.py", "--ckpt", str(H / dn["path"]), "--out",
@@ -400,7 +408,21 @@ def cmd_run(C: dict, H: Path) -> int:
                                 "--metrics", str(M / "metrics.json"), *cfg], M / "eval.log")
                 break
             else:
-                st["running_eval"] = None
+                rf = A.ref_fresh(H, r)
+                ref_pol = export_of(H / "ref" / "eval")
+                fr = C.get("fresh") or {}
+                if (K.mode(C) == "robustmaxnew" and fr and ref_pol is not None and not rf.exists()
+                        and not st.get("_ref_fresh_tried_" + str(r))):
+                    s0 = int(fr["seed0_base"]) + 100 * (r - 1)
+                    st["_ref_fresh_tried_" + str(r)] = True
+                    ev_m = "__REF__"
+                    st["running_eval"] = f"r{r:02d}/REF_fresh"
+                    K.log(H, f"[run] overlapping REF fresh-seed screen for round {r} (seeds {s0}+{fr['seeds']})")
+                    evaler = spawn(["fine_tune/pbt/eval_robustmaxnew.py", "--fresh", "--policy", str(ref_pol),
+                                    "--out", str(H / "ref" / "eval"), "--seed0", str(s0), "--seeds", str(fr["seeds"]),
+                                    "--metrics", str(rf), *wk(C)], H / "ref" / "eval" / f"fresh_r{r:02d}.log")
+                else:
+                    st["running_eval"] = None
         save_state(H, st)
         # ---- decision when every member has metrics ----
         if all((K.mdir(H, r, m) / "metrics.json").exists() for m in C["members"]) and trainer is None \
