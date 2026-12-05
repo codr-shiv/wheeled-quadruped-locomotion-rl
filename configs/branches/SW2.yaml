@@ -8,7 +8,7 @@
 # xterra_loco/mjlab/assets/dhav1w/dhav1w_constants.py.
 #
 # Sources for every value: docs/DEPLOYABILITY_RESEARCH.md, docs/handover/TRAINING_GUIDE.md,
-# docs/handover/AUTONOMOUS_RUN_REPORT.md (the earlier lineage that produced baselines/best_s2).
+# the team's earlier baseline lineage (s2_v1, not part of this repository).
 
 seed: 42
 num_envs: 4096

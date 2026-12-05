@@ -1125,7 +1125,7 @@ class tilt_gravity:
                  margin: float = 0.1, asset_cfg: SceneEntityCfg = _ROBOT, skip_cols: tuple[int, ...] = (),
                  low_mu_frac: float = 0.0):
         """skip_cols (stage 4B): terrain columns with real geometric slopes, never tilted (no double incline).
-        low_mu_frac is kept at 0 in every config (REPRODUCE_SX_TO_C75.md 4B exclusions)."""
+        low_mu_frac is kept at 0 in every config (edge-case options, kept 0)."""
         if float(low_mu_frac) != 0.0:
             raise ValueError("tilt_gravity: low_mu_frac is not used (stage 4B keeps it 0.0)")
         if env_ids is None:
@@ -1595,7 +1595,7 @@ class loop_latency_reset:
 
     def __call__(self, env, env_ids, p_nominal: float = 0.3, obs_prob: float = 0.5,
                  nominal_lag: tuple[int, int] = (1, 4), exact_obs_20ms: bool = False):
-        """exact_obs_20ms (stage 4B E75, REPRODUCE_SX_TO_C75.md 4B.1): 1 - p_nominal of the robots get exactly
+        """exact_obs_20ms (optional edge-case stage, optional edge-case lanes): 1 - p_nominal of the robots get exactly
         one 20 ms policy tick of sensor delay, the rest none; legs keep the nominal 5-20 ms lag, wheels 0."""
         if env_ids is None:
             env_ids = torch.arange(env.num_envs, device=env.device)

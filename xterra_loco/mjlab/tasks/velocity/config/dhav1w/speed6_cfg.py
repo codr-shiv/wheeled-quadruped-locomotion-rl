@@ -38,7 +38,7 @@ def apply_speed6(cfg, P: dict, play: bool) -> None:
         for name in om.get("height_cols", ("boxes_c", "boxes_d")):
             gen.sub_terrains[name] = dataclasses.replace(gen.sub_terrains[name],
                                                          box_height_range=tuple(float(x) for x in om["heights"]))
-    # ---- stage 4B (E75, REPRODUCE_SX_TO_C75.md 4B.1): 3D pyramid slopes <= max_deg (terrain geometry) ----
+    # ---- optional edge-case stage (optional edge-case lanes): 3D pyramid slopes <= max_deg (terrain geometry) ----
     sl = S.get("slope_terrain") or {}
     if sl.get("enabled"):
         import math
@@ -125,7 +125,7 @@ def apply_speed6(cfg, P: dict, play: bool) -> None:
                                      mid_brake_p=float(ed.get("mid_brake_p", 0.0)),
                                      launch_share=float(ln.get("share", 0.0)), launch_lo=float(ln.get("lo", 3.0)),
                                      launch_rest_v=float(ln.get("rest_v", 0.5)))
-    if ln:   # stage L75: launch-lane share in the training log
+    if ln:   # optional launch lane: launch-lane share in the training log
         cfg.curriculum["launch"] = CurriculumTermCfg(func=s6.launch_log, params={})
     if float(d.get("p", 0.0)) > 0:
         cfg.events["dash_reset"] = EventTermCfg(   # appended: runs after reset_base and tilt_gravity
