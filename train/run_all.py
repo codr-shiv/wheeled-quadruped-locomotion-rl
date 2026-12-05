@@ -60,7 +60,7 @@ TB = REPO / "logs" / "him_rsl_rl" / "mjlab" / "e2e" / "dhav1w"
 SP6 = REPO / "logs" / "speed6"
 CAP = 7.0
 CARRIED = "logs/pipeline/S4V/carried_ranges.json"
-# (dir, run name, config, cap, iterations, checkpoint used next (None = WHEEL34_RULE), warm from, anchor ref,
+# (dir, run name, config, cap, iterations, checkpoint used next, warm from, anchor ref,
 #  anchor cmd max, anchor beta)
 # Wheel plant per step (XT_WHEEL_ERA, dhav1w_constants.WHEEL_ERAS): the pipeline and 08..13 were trained on the
 # 40 rad/s wheels (before commit 0913daa); the wheel-limit steps from 14 on use the organisers' 35 rad/s wheels.
@@ -100,11 +100,6 @@ EXPORT_FLAGS = ["--lat-acc", "2.943", "--vx-max", "7.5", "--heading-hold", "2.0"
 STD = {"dir": "18_C75", "run": "C75", "from": "17_S75", "beta": 3.0, "used": 1000, "anneal": 1000, "iters": 1200,
        "perturb": 1.0, "cap": 7.5, "config": "configs/branches/SW2.yaml", "task": "xTerra-Mjlab-Velocity-Dhav1w-E2E-S4V"}
 
-
-def selected_from(tag: str) -> int | None:
-    """The checkpoint a selection step recorded (logs/speed6/<tag>/selection.json {"selected": n}), else None."""
-    f = SP6 / tag / "selection.json"
-    return int(json.load(open(f))["selected"]) if f.exists() else None
 
 
 def log(msg: str) -> None:
@@ -180,38 +175,6 @@ def step_pipeline(dry: bool) -> bool:
     return True
 
 
-def _speed(rows: list, cmds, kg: float) -> float:
-    v = [float(r["vx_mean"]) for r in rows if float(r["kg"]) == kg and any(abs(float(r["v_cmd"]) - c) < 1e-6 for c in cmds)]
-    return sum(v) / len(v) if v else float("nan")
-
-
-def wheel34_score(ev: Path) -> tuple:
-    """WHEEL34_RULE sort key of one eval_wheel34.py output folder (smaller = better)."""
-    rows = json.load(open(ev / "terrain72.json"))
-    falls = sum(1 for r in rows if r["fell"])
-    au = json.load(open(ev / "audit" / "audit.json"))["results"]
-    bad = sum(1 for r in au.values() if r.get("fell") or (r.get("self_contact_ticks") or 0) > 0)
-    sp = json.load(open(ev / "speed_34_damping.json"))
-    return (falls, bad, -_speed(sp, (6.0, 6.5), 10.0), -_speed(sp, (6.0, 6.5), 0.0))
-
-
-def select_wheel34(run: str) -> int:
-    src = sorted(TB.glob(f"*_{run}"))[-1]
-    scores = {}
-    for n in WHEEL34_CANDIDATES:
-        ev = SP6 / "eval_wheel34" / f"wheel34_m{n}"
-        if not (ev / "summary.json").exists():
-            sh([PY, "train/branches/eval_wheel34.py", src / f"model_{n}.pt", f"wheel34_m{n}"],
-               SP6 / "eval_wheel34" / f"wheel34_m{n}.log")
-        scores[n] = wheel34_score(ev)
-        log(f"[2 speed-6] wheel34 model_{n}: (terrain falls, audit falls+selfc, -v10, -v0) = {scores[n]}")
-    best = min(scores, key=lambda n: scores[n])
-    json.dump({"rule": "fewest terrain falls, audit falls+selfc, fastest 10 kg then 0 kg at cmd 6.0/6.5 (W 34)",
-               "scores": {str(k): v for k, v in scores.items()}, "selected": best},
-              open(SP6 / "eval_wheel34" / "selection.json", "w"), indent=1)
-    return best
-
-
 def step_chain(dry: bool) -> None:
     for tag, run, cfg, cap, iters, used, warm, anchor, cmax, beta in CHAIN:
         if ckpt_of(tag):
@@ -219,8 +182,7 @@ def step_chain(dry: bool) -> None:
             continue
         if dry:
             log(f"[2 speed-6] TODO {tag} ({wheel_env(tag)['XT_WHEEL_ERA']}): {run} cfg {cfg} cap {cap} {iters} it, warm {warm}, anchor {anchor} "
-                f"beta {beta} <= {cmax or 'all'}" + (" (checkpoint by WHEEL34_RULE)" if used is None else "")
-                + (" (checkpoint from its selection.json)" if used == "selection" else ""))
+                f"beta {beta} <= {cmax or 'all'}, model_{used} used next")
             continue
         w, a = ckpt_of(warm), ckpt_of(anchor)
         if w is None or a is None:
@@ -230,88 +192,10 @@ def step_chain(dry: bool) -> None:
         if not sorted(TB.glob(f"*_{run}/model_{iters - 1}.pt")):   # not trained yet (an earlier launch may have)
             sh(["bash", "train/branches/launch_speedlane.sh", run, cfg, a.relative_to(REPO), f"{beta:g}", cmax, iters,
                 f"{cap:g}", w.relative_to(REPO)], lf, wheel_env(tag))
-        if used is None:
-            used = select_wheel34(run)
-        if used == "selection":
-            used = selected_from(tag)
-            if used is None:
-                log(f"[2 speed-6] {tag} trained; waiting for its checkpoint selection "
-                    f"(logs/speed6/{tag}/selection.json): the chain stops here")
-                return
         if not sorted(TB.glob(f"*_{run}/model_{used}.pt")):
             raise SystemExit(f"[2 speed-6] {tag} FAILED: no model_{used}.pt (see {lf})")
         p = collect(run, SP6 / tag, used, lf)
         log(f"[2 speed-6] {tag} done: {p.relative_to(REPO)} sha {sha(p)[:12]}")
-
-
-def write_evaluation(ck: Path, ev: Path, desc: str = "the last step of the curriculum") -> None:
-    """logs/eval/EVALUATION.md (guidelines section 2: speed, CoT, push recovery, payload) from the evaluation files:
-    an eval_speed6.py folder (S4V gate audit + speedprobe_hi.json + terrain288.json) or an eval_wheel34.py folder
-    (audit/ + speed_34_damping.json + terrain288.json)."""
-    out = REPO / "logs" / "eval"
-    out.mkdir(parents=True, exist_ok=True)
-    gates = sorted(ev.glob("S4V/gates/*/gate.json"))
-    audit_f = gates[-1].parent / "audit" / "audit.json" if gates else ev / "audit" / "audit.json"
-    probe_f = ev / "speedprobe_hi.json" if (ev / "speedprobe_hi.json").exists() else ev / "speed_34_damping.json"
-    a = json.load(open(audit_f))
-    res = a["results"]
-    probe = json.load(open(probe_f))
-    rows = json.load(open(ev / "terrain288.json"))
-    sp = {f"{float(r['v_cmd']):g}@{float(r['kg']):g}": float(r["vx_mean"]) for r in probe}
-    import torch   # the shipped checkpoint's own action std (not the training log's last iteration)
-    _sd = torch.load(ck, map_location="cpu", weights_only=False)
-    _sd = _sd.get("actor_state_dict", _sd.get("model_state_dict", _sd))
-    std = float(next(v for k, v in _sd.items() if k.endswith("std_param")).mean())
-    falls = sum(1 for r in rows if r["fell"])
-    corner = {}
-    for r in rows:
-        sx, sy = r["dr"]["corner"]
-        c = ("front" if sx > 0 else "rear") + ("-left" if sy > 0 else "-right")
-        corner.setdefault(c, [0, 0])
-        corner[c][1] += 1
-        corner[c][0] += bool(r["fell"])
-    L = ["# Evaluation of final.pt (simulation, official leg curve `xterra2026`)", "",
-         f"Checkpoint `{ck.relative_to(REPO)}` ({desc}); wheels at the new top speed "
-         f"{WHEEL_W} rad/s (XT_EVAL_WHEEL_WMAX, damping law); final mean action std "
-         f"**{std:.3f}** (organisers' guideline < 0.3). Files: `{ev.relative_to(REPO)}`.", "",
-         "## Speed (flat ground, speed probe, final.pt unclamped)", "", "| command m/s | 0 kg | 10 kg |", "|---|---|---|"]
-    for c in (5.5, 6.0, 6.5, 7.0):
-        L.append(f"| {c:g} | {sp.get(f'{c:g}@0', float('nan')):.2f} | {sp.get(f'{c:g}@10', float('nan')):.2f} |")
-    for s in ("top_speed_0kg", "top_speed_10kg"):
-        if s in res:
-            L.append(f"\nAudit `{s}` (ramp to 8 m/s): mean {res[s]['vx_mean']:.2f} m/s, peak "
-                     f"{res[s].get('top_speed_mps', float('nan')):.2f} m/s.")
-    L += ["", "## Cost of transport (mechanical, deploy audit)", "", "| scenario | CoT |", "|---|---|"]
-    for s in ("fwd_4mps", "fwd_5mps", "top_speed_0kg", "top_speed_10kg"):
-        if s in res and res[s].get("cot_mech") is not None:
-            L.append(f"| {s} | {res[s]['cot_mech']:.3f} |")
-    L += ["", "## Push recovery (250 N pushes / kicks, deploy audit)", "", "| scenario | fell |", "|---|---|"]
-    for s in sorted(k for k in res if k.startswith(("push", "kick", "stand_push"))):
-        L.append(f"| {s} | {'yes' if res[s].get('fell') else 'no'} |")
-    L += ["", "## Payload (10 kg at the four corners, Terrain.py broad screen, seeds 200-295, 288 runs)", "",
-          f"Falls {falls}/288.", "", "| payload corner | falls / runs |", "|---|---|"]
-    for c, (k, n) in sorted(corner.items()):
-        L.append(f"| {c} | {k}/{n} |")
-    L += ["", f"Deploy audit: {sum(c['pass'] for c in a['checks'])}/{len(a['checks'])} checks pass."]
-    (out / "EVALUATION.md").write_text("\n".join(L) + "\n")
-    for f in (audit_f, probe_f, ev / "terrain288.json"):
-        shutil.copy2(f, out / f.name)
-    for extra in ("slope/audit.json", "torque_rms.json", "speed_34_vnl.json", "speed_33_damping.json", "speed_35_damping.json"):
-        if (ev / extra).exists():
-            shutil.copy2(ev / extra, out / extra.replace("/", "_"))
-    log(f"[4 eval] logs/eval/EVALUATION.md written (std {std:.3f}, falls {falls}/288)")
-
-
-def step_eval(ck: Path | None, dry: bool) -> None:
-    if dry or ck is None:
-        log("[4 eval] TODO: train/branches/eval_speed6.py on the final checkpoint -> logs/eval")
-        return
-    name = f"{CHAIN[-1][0]}_m{int(ck.stem.split('_')[1])}"
-    ev = SP6 / "eval" / name
-    if not (ev / "summary.json").exists():
-        sh([PY, "train/branches/eval_speed6.py", ck, name], SP6 / "eval" / f"{name}.log",
-           {"XT_EVAL_WHEEL_WMAX": WHEEL_W, "XT_EVAL_WHEEL_MODE": "damping"})
-    write_evaluation(ck, ev)
 
 
 def step_export(ck: Path | None, dry: bool, folder: str = CHAIN[-1][0]) -> None:
