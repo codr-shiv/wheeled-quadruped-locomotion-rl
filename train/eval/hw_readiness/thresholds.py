@@ -6,10 +6,12 @@ Every threshold carries:
   - provisional: True whenever no official company hardware spec exists
   - old_value / old_location / rationale / requires_hw_validation
 
-No banned robot/motor literals are duplicated here; physical constants are imported
-from xterra_loco.mjlab.assets.dhav1w.dhav1w_constants.
+No banned robot/motor literals are duplicated here; physical constants are imported from
+`xterra_loco.mjlab.assets.dhav1w.dhav1w_constants`.
 """
 from __future__ import annotations
+import sys as _sys, pathlib as _pathlib  # this repo's own code first, never the env's editable xterra_loco install
+_sys.path.insert(0, str(_pathlib.Path(__file__).resolve().parents[3]))
 
 import json
 import math
