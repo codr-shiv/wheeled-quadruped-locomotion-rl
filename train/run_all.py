@@ -7,7 +7,7 @@
     $PY train/run_all.py --export      # + evaluate C75 and export it to final.pt / deploy.yaml / submission/
 
 Stage names: logs/STAGE_NAMES.md. Curriculum: S0 -> S1 -> S2 -> S3 -> S4 -> S4S -> S4T -> S4V -> S5A -> S5P -> S6 -> S7
--> S8 -> SX -> SW1 -> SW2 -> S70 -> S75 -> C75 (final.pt = C75 model_1000).
+-> S8 -> SX -> SW1 -> SW2 -> S70 -> S75 -> E75 -> C75 (final.pt = C75 model_1000).
 
 Steps (each step warm-starts from the previous step's selected checkpoint; nothing is picked by hand):
   1. E2E pipeline S0 -> S1 -> S2 -> S3 -> S4 -> S4S -> S4T -> S4V   (train/run_pipeline.py run, configs/pipeline.yaml)
@@ -27,12 +27,16 @@ Steps (each step warm-starts from the previous step's selected checkpoint; nothi
           warm start + KL anchor 0.25 = SW2_300, every command; S70_299 (`model_299.pt`) used next.
        17 S75 (same doc, stage 4): S70's setup at cap 7.5, 500 it, warm start + KL anchor 0.25 = S70_299;
           S75_300 (`model_300.pt`) used next.
+       18 E75 (edge cases, docs/speed6/REPRODUCE_SX_TO_C75.md 4B): configs/branches/E75.yaml = SW2.yaml + exact +20 ms
+          sensor delay on half the robots, extra self-clearance pairs, 3D pyramid slopes <= 25 deg, fast multi-directional
+          box / slope lanes with random spawn yaw; 400 it, cap 7.5, warm start + KL anchor 0.35 = S75_300, every command;
+          E75_399 (`model_399.pt`) used next.
      Every training step -> logs/speed6/<NN_stage>/{runs (tfevents, params), selected (checkpoint used next), train.log}
-  3. 18 C75 action-std convergence of S75_300 (train/branches/launch_conv2.sh, AnchoredPPO, method A): std 1.87 ->
-     0.25 over 1000 it, held to 1200, KL anchor beta 3.0 to S75_300 scaled by the current std, the exploration noise
-     moved into the environment, entropy 0, seed 42, S75's env (SW2.yaml, cap 7.5); model_1000 -> logs/speed6/18_C75.
-  4. only with --export: logs/eval/EVALUATION.md from C75's evaluation battery (train/branches/eval_actionreduction.py:
-     Terrain.py screen + fresh seeds, flat speed probe 0 / 10 kg, deploy audit incl. CoT and pushes, slopes, torque,
+  3. 19 C75 action-std convergence of E75_399 (train/branches/launch_conv2.sh, AnchoredPPO, method A): std 1.86 ->
+     0.25 over 1000 it, held to 1200, KL anchor beta 3.0 to E75_399 scaled by the current std, the exploration noise
+     moved into the environment, entropy 0, seed 42, E75's env (E75.yaml, cap 7.5); model_1000 -> logs/speed6/19_C75.
+  4. only with --export: logs/eval/EVALUATION.md from C75's evaluation battery (train/branches/eval_c75.py:
+     Terrain.py screen + fresh seeds + 20 ms sensor delay, flat speed probe 0 / 10 kg, deploy audit incl. CoT and pushes, slopes, torque,
      organiser starter evaluator), then export: scripts/export_deploy.py (clamp vx -1.5..7.5 / vy 1 / wz 1.5, lateral
      envelope 2.943, heading hold k 2.0, zero-command wheel lock) -> final.pt + deploy.yaml at the root and in
      submission/; runners/policy.py + scripts/export_final.py --check
@@ -89,16 +93,19 @@ CHAIN = (
     # warm start + KL anchor 0.25 = S70_299 at every command, seed 42; S75_300 (model_300.pt) used next.
     ("17_S75", "S75", "configs/branches/SW2.yaml", 7.5, 500, 300,
      "16_S70", "16_S70", "", 0.25),
+    # 18 E75 edge-case stage (docs/speed6/REPRODUCE_SX_TO_C75.md 4B): configs/branches/E75.yaml, cap 7.5, 400 it, warm start
+    # + KL anchor 0.35 = S75_300 at every command, seed 42; model_399 (the final checkpoint) used next.
+    ("18_E75", "E75", "configs/branches/E75.yaml", 7.5, 400, 399, "17_S75", "17_S75", "", 0.35),
 )
 WHEEL_W = "34.0"
 EXPORT_FLAGS = ["--lat-acc", "2.943", "--vx-max", "7.5", "--heading-hold", "2.0"]   # heading hold k 2.0 (user 2026-12-04); clamp 7.5 m/s = S75's trained cap (user 2026-12-05)
-# 18 C75 action-std convergence (organisers: mean action std in training < 0.3): conv2 on S75_300 in S75's own env
-# (configs/branches/SW2.yaml at cap 7.5; AnchoredPPO with the KL anchor to S75_300 scaled by the CURRENT std, beta 3.0
-# = method A; std 1.87 -> 0.25 geometric over 1000 it, held to 1200; the exploration noise taken from the policy is
+# 19 C75 action-std convergence (organisers: mean action std in training < 0.3): conv2 on E75_399 in E75's own env
+# (configs/branches/E75.yaml at cap 7.5; AnchoredPPO with the KL anchor to E75_399 scaled by the CURRENT std, beta 3.0
+# = method A; std 1.86 -> 0.25 geometric over 1000 it, held to 1200; the exploration noise taken from the policy is
 # put into the environment (XT_ACT_PERTURB 1.0); entropy 0; seed 42; train/branches/launch_conv2.sh). model_1000 (std
 # 0.250, the end of the anneal) is the submitted policy.
-STD = {"dir": "18_C75", "run": "C75", "from": "17_S75", "beta": 3.0, "used": 1000, "anneal": 1000, "iters": 1200,
-       "perturb": 1.0, "cap": 7.5, "config": "configs/branches/SW2.yaml", "task": "xTerra-Mjlab-Velocity-Dhav1w-E2E-S4V"}
+STD = {"dir": "19_C75", "run": "C75", "from": "18_E75", "beta": 3.0, "used": 1000, "anneal": 1000, "iters": 1200,
+       "perturb": 1.0, "cap": 7.5, "config": "configs/branches/E75.yaml", "task": "xTerra-Mjlab-Velocity-Dhav1w-E2E-S4V"}
 
 
 
@@ -219,7 +226,7 @@ def step_export(ck: Path | None, dry: bool, folder: str = CHAIN[-1][0]) -> None:
 
 
 def step_std(dry: bool) -> Path | None:
-    """Step 18 C75: conv2 (method A) on S75_300, trained (or found) and model_1000 collected into logs/speed6/18_C75."""
+    """Step 19 C75: conv2 (method A) on E75_399, trained (or found) and model_1000 collected into logs/speed6/19_C75."""
     if ckpt_of(STD["dir"]):
         log(f"[3 C75] done: {ckpt_of(STD['dir']).relative_to(REPO)}")
         return ckpt_of(STD["dir"])
@@ -245,12 +252,12 @@ def step_std(dry: bool) -> Path | None:
 
 def write_evaluation_std(ck: Path) -> None:
     """logs/eval/EVALUATION.md (guidelines section 2: speed, CoT, push recovery, payload) for C75 from its evaluation
-    battery (train/branches/eval_actionreduction.py) in logs/speed6/18_C75/eval: C75_m1000/ = final.pt, S75_300/ = the
+    battery (train/branches/eval_c75.py) in logs/speed6/19_C75/eval: C75_m1000/ = final.pt, E75_399/ = the
     checkpoint before the std reduction, same seeds. The evidence files are copied next to it."""
     E = SP6 / STD["dir"] / "eval"
     C = E / f"C75_m{STD['used']}"
     c = json.load(open(C / "metrics.json"))
-    s = json.load(open(E / "S75_300" / "metrics.json"))
+    s = json.load(open(E / "E75_399" / "metrics.json"))
     audit = json.load(open(C / "audit" / "audit.json"))
     res = audit["results"]
     rows = json.load(open(C / "screen288.json")) + json.load(open(C / "fresh288.json"))
@@ -259,15 +266,17 @@ def write_evaluation_std(ck: Path) -> None:
     f2 = lambda v: "fell" if v is None else f"{float(v):.2f}"   # noqa: E731
     row = lambda name, f: f"| {name} | {f(c)} | {f(s)} |"   # noqa: E731
     L = ["# Evaluation of final.pt (simulation: official XTerra leg curve `xterra2026`, wheels 14 N.m / 35 rad/s)", "",
-         f"`final.pt` = `{ck.relative_to(REPO)}` (step 18 C75: action-std convergence of S75_300, method A, beta "
+         f"`final.pt` = `{ck.relative_to(REPO)}` (step 19 C75: action-std convergence of E75_399, method A, beta "
          f"{STD['beta']}, model_{STD['used']}), exported with the command clamp (vx -1.5..7.5, vy +-1.0, wz +-1.5), "
          "lateral-acceleration envelope 2.943 m/s^2, heading hold k 2.0 and the zero-command wheel lock. Battery: "
-         f"`train/branches/eval_actionreduction.py`; files: `{E.relative_to(REPO)}`; the S75_300 column is the same "
+         f"`train/branches/eval_c75.py`; files: `{E.relative_to(REPO)}`; the E75_399 column is the same "
          "battery on the checkpoint before the std reduction (same seeds).", "",
-         "## Summary", "", "| measure | final.pt | S75_300 |", "|---|---|---|",
+         "## Summary", "", "| measure | final.pt | E75_399 |", "|---|---|---|",
          row("mean action std (organisers: < 0.3)", lambda m: f"{m['std']:.3f}"),
          row("Terrain.py broad screen falls, 10 kg at a corner + random wheel friction (seeds 200-295 / 300-395)",
              lambda m: f"{m['falls_screen']}/{m['runs_screen']} + {m['falls_fresh']}/{m['runs_fresh']}"),
+         row("the same screen with every sensor reading 20 ms late (seeds 200-295)",
+             lambda m: f"{m['falls_lat20']}/{m['runs_lat20']}"),
          row("deploy audit checks passed", lambda m: f"{m['audit_pass']}/{m['audit_total']}"),
          row("slope battery falls (15 / 20 / 25 deg)", lambda m: f"{m['slope_falls']}/{m['slope_runs']}"),
          row("worst 5 s thigh RMS torque (N.m)", lambda m: f"{m['thigh_win5s_max']:.2f}"), "",
@@ -313,13 +322,13 @@ def write_evaluation_std(ck: Path) -> None:
         L.append(f"\nAudit `stand_10kg`: fell {'yes' if res['stand_10kg'].get('fell') else 'no'}; "
                  f"10 kg flat speed at cmd 6.5: {f2(c['speed'].get('10kg@6.5'))} m/s (probe).")
     (out / "EVALUATION.md").write_text("\n".join(L) + "\n")
-    for src, dst in ((C / "metrics.json", "metrics_final.json"), (E / "S75_300" / "metrics.json", "metrics_S75_300.json"),
+    for src, dst in ((C / "metrics.json", "metrics_final.json"), (E / "E75_399" / "metrics.json", "metrics_E75_399.json"),
                      (C / "audit" / "audit.json", "audit.json"), (C / "speedprobe.json", "speedprobe.json"),
                      (C / "screen288.json", "terrain_screen288.json"), (C / "fresh288.json", "terrain_fresh288.json"),
                      (C / "slope" / "audit.json", "slope_audit.json"), (C / "torque_rms.json", "torque_rms.json")):
         if src.exists():
             shutil.copy2(src, out / dst)
-    log("[4 eval] logs/eval/EVALUATION.md written (step 18 C75 battery)")
+    log("[4 eval] logs/eval/EVALUATION.md written (step 19 C75 battery)")
 
 
 def step_tensorboard(dry: bool) -> None:

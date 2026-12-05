@@ -1,0 +1,97 @@
+~/interiit/xterra_final_submission/scripts/sim2sim_mujoco_dhav1w.py:698: UserWarning: 'torch.load' received a zip file that looks like a TorchScript archive dispatching to 'torch.jit.load' (call 'torch.jit.load' directly to silence this warning)
+  ckpt = torch.load(policy_path, map_location="cpu", weights_only=False)
+~/interiit/xterra_final_submission/scripts/sim2sim_mujoco_dhav1w.py:698: UserWarning: 'torch.load' received a zip file that looks like a TorchScript archive dispatching to 'torch.jit.load' (call 'torch.jit.load' directly to silence this warning)
+  ckpt = torch.load(policy_path, map_location="cpu", weights_only=False)
+~/interiit/xterra_final_submission/scripts/sim2sim_mujoco_dhav1w.py:698: UserWarning: 'torch.load' received a zip file that looks like a TorchScript archive dispatching to 'torch.jit.load' (call 'torch.jit.load' directly to silence this warning)
+  ckpt = torch.load(policy_path, map_location="cpu", weights_only=False)
+~/interiit/xterra_final_submission/scripts/sim2sim_mujoco_dhav1w.py:698: UserWarning: 'torch.load' received a zip file that looks like a TorchScript archive dispatching to 'torch.jit.load' (call 'torch.jit.load' directly to silence this warning)
+  ckpt = torch.load(policy_path, map_location="cpu", weights_only=False)
+~/interiit/xterra_final_submission/scripts/sim2sim_mujoco_dhav1w.py:698: UserWarning: 'torch.load' received a zip file that looks like a TorchScript archive dispatching to 'torch.jit.load' (call 'torch.jit.load' directly to silence this warning)
+  ckpt = torch.load(policy_path, map_location="cpu", weights_only=False)
+~/interiit/xterra_final_submission/scripts/sim2sim_mujoco_dhav1w.py:698: UserWarning: 'torch.load' received a zip file that looks like a TorchScript archive dispatching to 'torch.jit.load' (call 'torch.jit.load' directly to silence this warning)
+  ckpt = torch.load(policy_path, map_location="cpu", weights_only=False)
+[INFO] Reading deploy descriptor: ~/interiit/xterra_final_submission/logs/speed6/19_C75/eval/C75_m1000/export/deploy.yaml
+[WARN] Could not parse ~/interiit/xterra_final_submission/logs/speed6/19_C75/eval/C75_m1000/export/params/env.yaml for legacy obs detection: while constructing a Python object
+cannot find 'OriginType' in the module 'mjlab.viewer.viewer_config'
+  in "~/interiit/xterra_final_submission/logs/speed6/19_C75/eval/C75_m1000/export/params/env.yaml", line 1825, column 16
+[INFO] Actuator model: DC motor torque-speed curve (deploy.yaml+xterra2026); per-joint JOINT-side parameters:
+         hip/thigh x8         tau_lim= 38.7 N.m  sat= 38.7  v_nl= 24.30 rad/s  v_corner= 48.60  [xterra2026]
+         calf x4              tau_lim= 77.4 N.m  sat= 77.4  v_nl= 12.15 rad/s  v_corner= 24.30  [xterra2026]
+         wheel x4             tau_lim= 14.0 N.m  sat= 14.0  v_nl= 38.85 rad/s  v_corner= 77.70  [deploy.yaml]
+[INFO] Raw action clip: ±100 (training wrapper contract)
+[INFO] final_unclamped: policy history layout: term_major_oldest_first
+[INFO] Loaded TorchScript policy: ~/interiit/xterra_final_submission/logs/speed6/19_C75/eval/C75_m1000/export/final_unclamped.pt
+[WARN] height minimum -0.3 m is below the trained 0 m; the lowest height commands extrapolate.
+[INFO] 6-D command policy: pose command (height, pitch, roll) = (+0.00 m from nominal → 0.44 m absolute, 0.00 rad, 0.00 rad) — held constant across the battery.
+[INFO] Reading deploy descriptor: ~/interiit/xterra_final_submission/logs/speed6/19_C75/eval/C75_m1000/export/deploy.yaml
+[WARN] Could not parse ~/interiit/xterra_final_submission/logs/speed6/19_C75/eval/C75_m1000/export/params/env.yaml for legacy obs detection: while constructing a Python object
+cannot find 'OriginType' in the module 'mjlab.viewer.viewer_config'
+  in "~/interiit/xterra_final_submission/logs/speed6/19_C75/eval/C75_m1000/export/params/env.yaml", line 1825, column 16
+[INFO] Actuator model: DC motor torque-speed curve (deploy.yaml+xterra2026); per-joint JOINT-side parameters:
+         hip/thigh x8         tau_lim= 38.7 N.m  sat= 38.7  v_nl= 24.30 rad/s  v_corner= 48.60  [xterra2026]
+         calf x4              tau_lim= 77.4 N.m  sat= 77.4  v_nl= 12.15 rad/s  v_corner= 24.30  [xterra2026]
+         wheel x4             tau_lim= 14.0 N.m  sat= 14.0  v_nl= 38.85 rad/s  v_corner= 77.70  [deploy.yaml]
+[INFO] Raw action clip: ±100 (training wrapper contract)
+[INFO] final_unclamped: policy history layout: term_major_oldest_first
+[INFO] Loaded TorchScript policy: ~/interiit/xterra_final_submission/logs/speed6/19_C75/eval/C75_m1000/export/final_unclamped.pt
+[WARN] height minimum -0.3 m is below the trained 0 m; the lowest height commands extrapolate.
+[INFO] 6-D command policy: pose command (height, pitch, roll) = (+0.00 m from nominal → 0.44 m absolute, 0.00 rad, 0.00 rad) — held constant across the battery.
+[INFO] Reading deploy descriptor: ~/interiit/xterra_final_submission/logs/speed6/19_C75/eval/C75_m1000/export/deploy.yaml
+[WARN] Could not parse ~/interiit/xterra_final_submission/logs/speed6/19_C75/eval/C75_m1000/export/params/env.yaml for legacy obs detection: while constructing a Python object
+cannot find 'OriginType' in the module 'mjlab.viewer.viewer_config'
+  in "~/interiit/xterra_final_submission/logs/speed6/19_C75/eval/C75_m1000/export/params/env.yaml", line 1825, column 16
+[INFO] Actuator model: DC motor torque-speed curve (deploy.yaml+xterra2026); per-joint JOINT-side parameters:
+         hip/thigh x8         tau_lim= 38.7 N.m  sat= 38.7  v_nl= 24.30 rad/s  v_corner= 48.60  [xterra2026]
+         calf x4              tau_lim= 77.4 N.m  sat= 77.4  v_nl= 12.15 rad/s  v_corner= 24.30  [xterra2026]
+         wheel x4             tau_lim= 14.0 N.m  sat= 14.0  v_nl= 38.85 rad/s  v_corner= 77.70  [deploy.yaml]
+[INFO] Raw action clip: ±100 (training wrapper contract)
+[INFO] final_unclamped: policy history layout: term_major_oldest_first
+[INFO] Loaded TorchScript policy: ~/interiit/xterra_final_submission/logs/speed6/19_C75/eval/C75_m1000/export/final_unclamped.pt
+[WARN] height minimum -0.3 m is below the trained 0 m; the lowest height commands extrapolate.
+[INFO] 6-D command policy: pose command (height, pitch, roll) = (+0.00 m from nominal → 0.44 m absolute, 0.00 rad, 0.00 rad) — held constant across the battery.
+[INFO] Reading deploy descriptor: ~/interiit/xterra_final_submission/logs/speed6/19_C75/eval/C75_m1000/export/deploy.yaml
+[WARN] Could not parse ~/interiit/xterra_final_submission/logs/speed6/19_C75/eval/C75_m1000/export/params/env.yaml for legacy obs detection: while constructing a Python object
+cannot find 'OriginType' in the module 'mjlab.viewer.viewer_config'
+  in "~/interiit/xterra_final_submission/logs/speed6/19_C75/eval/C75_m1000/export/params/env.yaml", line 1825, column 16
+[INFO] Actuator model: DC motor torque-speed curve (deploy.yaml+xterra2026); per-joint JOINT-side parameters:
+         hip/thigh x8         tau_lim= 38.7 N.m  sat= 38.7  v_nl= 24.30 rad/s  v_corner= 48.60  [xterra2026]
+         calf x4              tau_lim= 77.4 N.m  sat= 77.4  v_nl= 12.15 rad/s  v_corner= 24.30  [xterra2026]
+         wheel x4             tau_lim= 14.0 N.m  sat= 14.0  v_nl= 38.85 rad/s  v_corner= 77.70  [deploy.yaml]
+[INFO] Raw action clip: ±100 (training wrapper contract)
+[INFO] final_unclamped: policy history layout: term_major_oldest_first
+[INFO] Loaded TorchScript policy: ~/interiit/xterra_final_submission/logs/speed6/19_C75/eval/C75_m1000/export/final_unclamped.pt
+[WARN] height minimum -0.3 m is below the trained 0 m; the lowest height commands extrapolate.
+[INFO] 6-D command policy: pose command (height, pitch, roll) = (+0.00 m from nominal → 0.44 m absolute, 0.00 rad, 0.00 rad) — held constant across the battery.
+[INFO] Reading deploy descriptor: ~/interiit/xterra_final_submission/logs/speed6/19_C75/eval/C75_m1000/export/deploy.yaml
+[WARN] Could not parse ~/interiit/xterra_final_submission/logs/speed6/19_C75/eval/C75_m1000/export/params/env.yaml for legacy obs detection: while constructing a Python object
+cannot find 'OriginType' in the module 'mjlab.viewer.viewer_config'
+  in "~/interiit/xterra_final_submission/logs/speed6/19_C75/eval/C75_m1000/export/params/env.yaml", line 1825, column 16
+[INFO] Actuator model: DC motor torque-speed curve (deploy.yaml+xterra2026); per-joint JOINT-side parameters:
+         hip/thigh x8         tau_lim= 38.7 N.m  sat= 38.7  v_nl= 24.30 rad/s  v_corner= 48.60  [xterra2026]
+         calf x4              tau_lim= 77.4 N.m  sat= 77.4  v_nl= 12.15 rad/s  v_corner= 24.30  [xterra2026]
+         wheel x4             tau_lim= 14.0 N.m  sat= 14.0  v_nl= 38.85 rad/s  v_corner= 77.70  [deploy.yaml]
+[INFO] Raw action clip: ±100 (training wrapper contract)
+[INFO] final_unclamped: policy history layout: term_major_oldest_first
+[INFO] Loaded TorchScript policy: ~/interiit/xterra_final_submission/logs/speed6/19_C75/eval/C75_m1000/export/final_unclamped.pt
+[WARN] height minimum -0.3 m is below the trained 0 m; the lowest height commands extrapolate.
+[INFO] 6-D command policy: pose command (height, pitch, roll) = (+0.00 m from nominal → 0.44 m absolute, 0.00 rad, 0.00 rad) — held constant across the battery.
+[INFO] Reading deploy descriptor: ~/interiit/xterra_final_submission/logs/speed6/19_C75/eval/C75_m1000/export/deploy.yaml
+[WARN] Could not parse ~/interiit/xterra_final_submission/logs/speed6/19_C75/eval/C75_m1000/export/params/env.yaml for legacy obs detection: while constructing a Python object
+cannot find 'OriginType' in the module 'mjlab.viewer.viewer_config'
+  in "~/interiit/xterra_final_submission/logs/speed6/19_C75/eval/C75_m1000/export/params/env.yaml", line 1825, column 16
+[INFO] Actuator model: DC motor torque-speed curve (deploy.yaml+xterra2026); per-joint JOINT-side parameters:
+         hip/thigh x8         tau_lim= 38.7 N.m  sat= 38.7  v_nl= 24.30 rad/s  v_corner= 48.60  [xterra2026]
+         calf x4              tau_lim= 77.4 N.m  sat= 77.4  v_nl= 12.15 rad/s  v_corner= 24.30  [xterra2026]
+         wheel x4             tau_lim= 14.0 N.m  sat= 14.0  v_nl= 38.85 rad/s  v_corner= 77.70  [deploy.yaml]
+[INFO] Raw action clip: ±100 (training wrapper contract)
+[INFO] final_unclamped: policy history layout: term_major_oldest_first
+[INFO] Loaded TorchScript policy: ~/interiit/xterra_final_submission/logs/speed6/19_C75/eval/C75_m1000/export/final_unclamped.pt
+[WARN] height minimum -0.3 m is below the trained 0 m; the lowest height commands extrapolate.
+[INFO] 6-D command policy: pose command (height, pitch, roll) = (+0.00 m from nominal → 0.44 m absolute, 0.00 rad, 0.00 rad) — held constant across the battery.
+policy      cmd  kg    vx   t100 | motor-side RMS N.m (worst leg) / 5 s window / %time >50 % peak
+C75_m1000  6.5   0  6.80   17.2 | hip  12.4/ 13.2   16% | thigh  26.0/ 27.8   44% | calf  11.5/ 12.5   10% | wheel   2.5/  3.3
+C75_m1000  6.5  10  6.14   19.0 | hip  15.0/ 16.3   16% | thigh  24.5/ 26.8   43% | calf  15.0/ 16.3   18% | wheel   3.1/  3.9
+C75_m1000  7.0   0  6.97   16.9 | hip  12.6/ 13.5   16% | thigh  26.6/ 28.5   45% | calf  12.1/ 13.1   11% | wheel   2.5/  3.3
+C75_m1000  7.0  10  6.15   19.0 | hip  14.8/ 16.1   17% | thigh  24.7/ 27.2   44% | calf  15.3/ 16.6   19% | wheel   3.1/  3.9
+C75_m1000  7.5   0  7.05   16.8 | hip  12.8/ 14.0   16% | thigh  26.9/ 29.0   45% | calf  12.2/ 13.2   10% | wheel   2.5/  3.3
+C75_m1000  7.5  10  5.73   20.4 | hip  13.8/ 16.0   18% | thigh  23.2/ 27.4   40% | calf  14.8/ 17.0   18% | wheel   3.1/  3.9
