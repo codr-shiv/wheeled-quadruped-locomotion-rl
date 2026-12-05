@@ -1,16 +1,17 @@
-"""ONE continuous TensorBoard run from S0 iteration 0 through X2 -> m4_300 -> m5_300 -> hi7_299 -> hi75_300 -> robustness fine-tune (-> conv2)
+"""ONE continuous TensorBoard run from S0 iteration 0 through SX -> SW1_300 -> SW2_300 -> S70_299 -> S75_300 -> E75 -> C75
 (logs/tensorboard/curriculum). The pipeline's own train/eval/tb_sync.py does all the work (same curves, same warm-up
 rule, same Gate/... curves, same custom-scalars layout); only its inputs are set here:
   * S0 .. S4V: the pipeline's runs (logs/pipeline/state.json -> logs/pipeline/<stage>/runs/<run>), each cut at its
     SELECTED checkpoint (S0 6000, S1 500, S2 1500, S3 1500, S4 1500, S4S 1000, S4T 1500, S4V 3000): the checkpoint
     the next stage started from; the iterations each stage trained after it are not on the path;
-  * the speed-6 & wheel-limit chain, each cut at the checkpoint the next stage started from: A2 (m399) -> P (m399) ->
-    stage1 (m200) -> stage2 (m399) -> stage4 (m399) -> X2 (m399) -> m4 (m4_300, wheel 35 -> 33-35 rad/s) ->
-    m5 (m5_300, held [33, 35] rad/s polish) -> hi7 (hi7_299, cap 7.0) -> hi75 (hi75_300, cap 7.5) -> fine-tune (robustmaxnew winner lineage) -> optional conv2 action-std reduction;
+  * the speed-6 & wheel-limit chain, each cut at the checkpoint the next stage started from: S5A (m399) -> S5P (m399) ->
+    S6 (m200) -> S7 (m399) -> S8 (m399) -> SX (m399) -> SW1 (SW1_300, wheel 35 -> 33-35 rad/s) ->
+    SW2 (SW2_300, held [33, 35] rad/s polish) -> S70 (S70_299, cap 7.0) -> S75 (S75_300, cap 7.5) -> E75 (edge-case stage on S75_300, cap 7.5; model_399)
+    -> C75 (action-std convergence of E75_399); a stage enters once its checkpoint is selected (logs/speed6/<NN>/selected);
   * Gate/... points: pipeline gates (S0-S4V) and the evaluation gate of each path checkpoint (logs/speed6/eval/...,
     logs/speed6/<NN>/eval), plus flat speed at cmd 6.0 / 6.5 / 7.0 from the evaluations' speedprobe_hi.json;
-Pipeline/stage: S0..S4 = 0..4, S4S 5, S4T 6, S4V 7, A2 8, P 9, stage1 10, stage2 11, stage4 12, X2 13,
-wheel_m4 14, wheel_m5 15, hi7 16, hi75 17, robustness fine-tune 18 (one piece per winner-lineage segment), conv2 19.
+Pipeline/stage: S0..S4 = 0..4, S4S 5, S4T 6, S4V 7, S5A 8, S5P 9, S6 10, S7 11, S8 12, SX 13,
+SW1 14, SW2 15, S70 16, S75 17, E75 18, C75 19.
 x axis = cumulative iteration. usage: tb_sync_final.py [--loop 120]   (rebuilds from scratch when run without --loop)
 """
 from __future__ import annotations
@@ -32,12 +33,12 @@ EVAL6 = SP6 / "eval"
 VPIPE = REPO / "logs" / "_tb_pipe"          # symlinks only, outside the TensorBoard logdir, not tracked
 BASE = ("S0", "S1", "S2", "S3", "S4", "S4S", "S4T", "S4V")
 # (TB tag, logs/speed6 folder, cut = the checkpoint used next, evaluation folders (eval tag prefix))
-CHAIN = (("V6A2", "08_A2", 399, "A2"), ("V6P", "09_P", 399, "P"), ("V6S1", "10_stage1", 200, "stage1"),
-         ("V6S2", "11_stage2", 399, "stage2"), ("V6S4", "12_stage4", 399, "stage4"),
-         ("X2", "13_x2_anchor399", 399, "x2"), ("WM4", "14_wheel_m4", None, "wheel_m4"),
-         ("WM5", "15_wheel_m5", None, "wheel_m5"), ("HI7", "16_wheel_m5_hi7", None, "wheel_m5_hi7"),
-         ("HI75", "17_wheel_m5_hi75", None, "wheel_m5_hi75"),
-         ("FT", "18_finetune", None, "finetune"), ("CONV2", "19_conv2", None, "conv2"))
+CHAIN = (("S5A", "08_S5A", 399, "S5A"), ("S5P", "09_S5P", 399, "S5P"), ("S6", "10_S6", 200, "S6"),
+         ("S7", "11_S7", 399, "S7"), ("S8", "12_S8", 399, "S8"),
+         ("SX", "13_SX", 399, "SX"), ("SW1", "14_SW1", None, "SW1"),
+         ("SW2", "15_SW2", None, "SW2"), ("S70", "16_S70", None, "S70"),
+         ("S75", "17_S75", None, "S75"), ("E75", "18_E75", None, "E75"),
+         ("C75", "19_C75", None, "C75"))
 
 
 def _selected(folder: str) -> int | None:
@@ -54,8 +55,8 @@ T.STAGES = BASE + tuple(c[0] for c in CHAIN)
 T.PIPE = VPIPE
 T.OUT = REPO / "logs" / "tensorboard" / "curriculum"
 T.CURSOR = T.OUT / "_cursor.json"
-T.HINT["Pipeline/stage"] = ("stage index (S0..S4 = 0..4, S4S 5, S4T 6, S4V 7; speed-6: A2 8, P 9, stage1 10, stage2 11, "
-                            "stage4 12, X2 13; wheel_m4 14, wheel_m5 15, hi7 16, hi75 17, fine-tune 18, conv2 19)")
+T.HINT["Pipeline/stage"] = ("stage index (S0..S4 = 0..4, S4S 5, S4T 6, S4V 7; speed-6: S5A 8, S5P 9, S6 10, S7 11, "
+                            "S8 12, SX 13; SW1 14, SW2 15, S70 16, S75 17, E75 18, C75 19)")
 T.IMPORTANT = tuple(T.IMPORTANT) + ("Curriculum/wheel_limit/frac", "Curriculum/wheel_limit/w_lo",
                                     "Curriculum/wheel_limit/w_hi")
 
@@ -90,11 +91,6 @@ def _stage_runs():
             out.append((tag, dirs, CUT[tag]))
     for tag, folder, cut, _ in CHAIN:
         dirs = sorted((SP6 / folder / "runs").glob("*"))
-        if tag == "FT":   # the fine-tune: the winner's segments in order, each cut at the checkpoint it passed on
-            for d in dirs:   # runs/NN_rRR_mM/segment.json (train/run_all.py step_finetune)
-                seg = json.load(open(d / "segment.json"))
-                out.append((f"{tag}_{d.name}", [d], int(seg["cut"])))
-            continue
         if dirs and cut is not None:   # only stages on the path (a checkpoint was selected)
             out.append((tag, dirs[-1:], cut))
     return out

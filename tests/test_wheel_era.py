@@ -1,4 +1,4 @@
-"""XT_WHEEL_ERA: w35 (default, shipped) vs w40 (the plant S0 -> X2 were trained on); run_all sets it per step."""
+"""XT_WHEEL_ERA: w35 (default, shipped) vs w40 (the plant S0 -> SX were trained on); run_all sets it per step."""
 import os
 import subprocess
 import sys
@@ -46,9 +46,18 @@ class TestWheelEra(unittest.TestCase):
         self.assertEqual(R.wheel_env("pipeline")["XT_WHEEL_ERA"], "w40")
         for t in R.W40_STEPS:
             self.assertEqual(R.wheel_env(t)["XT_WHEEL_ERA"], "w40")
-        for t in ("14_wheel_m4", "15_wheel_m5", "16_wheel_m5_hi7", "17_wheel_m5_hi75", R.STD["dir"]):
+        for t in ("14_SW1", "15_SW2", "16_S70", "17_S75", "18_E75"):
             self.assertEqual(R.wheel_env(t)["XT_WHEEL_ERA"], "w35")
         self.assertEqual([c[0] for c in R.CHAIN][:6], list(R.W40_STEPS))
+        self.assertEqual([c[0] for c in R.CHAIN][-2:], ["17_S75", "18_E75"])   # S75 -> E75 -> C75 (L75 dropped)
+        self.assertEqual(R.CHAIN[-1][1:6], ("E75", "configs/branches/E75.yaml", 7.5, 400, 399))
+        self.assertEqual(R.CHAIN[-1][6:], ("17_S75", "17_S75", "", 0.35))
+        self.assertFalse(hasattr(R, "FT"))                     # the fine-tune is off the path
+        self.assertEqual(R.wheel_env(R.STD["dir"])["XT_WHEEL_ERA"], "w35")   # step 19 C75: E75's wheels
+        self.assertEqual((R.STD["dir"], R.STD["arms"], R.STD["from"], R.STD["cap"], R.STD["config"],
+                          R.STD["anneal"], R.STD["iters"]),
+                         ("19_C75", {"C75B": 0.3, "C75A": 3.0}, "18_E75", 7.5, "configs/branches/E75.yaml", 1000, 1200))
+        self.assertIn("7.5", R.EXPORT_FLAGS)
 
 
 if __name__ == "__main__":

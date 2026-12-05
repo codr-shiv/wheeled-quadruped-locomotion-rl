@@ -1,7 +1,7 @@
 #!/bin/bash
 # Speed-6 chain, the parts that reached 6.5+ m/s in s4v_high_speed.md (user 2026-12-02 15:1x: "just run the parts of
-# curriculum that actually matter and achieved speed 6.5+"): A2 (S4V m3000) -> P (A2 m399) -> stage1, 200 iterations
-# (only its model_200 is used) -> stage2 (stage1 m200), 400 iterations: model_399 = the doc's 6.55 m/s checkpoint.
+# curriculum that actually matter and achieved speed 6.5+"): S5A (S4V m3000) -> S5P (S5A m399) -> S6, 200 iterations
+# (only its model_200 is used) -> S7 (S6 m200), 400 iterations: model_399 = the doc's 6.55 m/s checkpoint.
 # Stage 3 (doc: unfinished, flat 5.75 / 5.26 m/s) and arms A / A3 (redundant / rejected) are not run.
 # Every stage: KL anchor 0.3 to S4V m3000 gated at cmd <= 5.5, seed 42. Waits for the first chain unit (xt-speed6,
 # which stops after P through logs/speed6/STOP) to exit. Clean stop: touch logs/speed6/STOP2.
@@ -22,8 +22,8 @@ stage() {   # run cfg cap warm iters last
   [ -f "$(ck $1 $6)" ] || { echo "$(date '+%F %T') $1 FAILED (no model_$6; see $L/$1.train.log)" | tee -a $L/chain.log; exit 4; }
   echo "$(date '+%F %T') done $1" | tee -a $L/chain.log
 }
-stage branch_speed6_A2 configs/branches/speed6_dash_lane.yaml 6.5 $REF 400 399
-stage branch_speed6_P configs/branches/speed6_P.yaml 6.5 "$(ck branch_speed6_A2 399)" 400 399
-stage branch_speed6_stage1 configs/branches/speed6_stage1.yaml 6.5 "$(ck branch_speed6_P 399)" 201 200
-stage branch_speed6_stage2 configs/branches/speed6_stage2.yaml 7.0 "$(ck branch_speed6_stage1 200)" 400 399
+stage S5A configs/branches/S5A.yaml 6.5 $REF 400 399
+stage S5P configs/branches/S5P.yaml 6.5 "$(ck S5A 399)" 400 399
+stage S6 configs/branches/S6.yaml 6.5 "$(ck S5P 399)" 201 200
+stage S7 configs/branches/S7.yaml 7.0 "$(ck S6 200)" 400 399
 echo "$(date '+%F %T') chain v2 complete" | tee -a $L/chain.log

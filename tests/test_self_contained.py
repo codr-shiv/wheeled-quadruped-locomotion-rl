@@ -18,7 +18,7 @@ INSERT = re.compile(r"sys\.path\.insert\(\s*0\s*,\s*str\(\s*(REPO|ROOT|_ROOT|_RE
 USES = re.compile(r"^\s*(from|import)\s+(xterra_loco|_actuator|_rewards|_scene_builder|_wheel_limit|wheel_eval_hook|"
                   r"speed_probe|deploy_audit|terrain_headless)\b|import_module\(", re.M)   # real imports (also lazy, indented)
 # folders whose scripts may run as `python path/to/script.py` (sys.path[0] = the script's folder, not the repo)
-ENTRY = re.compile(r"^(scripts|train|fine_tune)/")
+ENTRY = re.compile(r"^(scripts|train)/")
 # on the submitted path: must not name another worktree / download folder / machine
 ON_PATH = ("train/run_all.py", "train/run_pipeline.py", "train/branches/launch_speedlane.sh",
            "train/branches/launch_conv2.sh", "train/branches/tb_sync_final.py", "scripts/mjlab/train.py",

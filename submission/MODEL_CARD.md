@@ -1,14 +1,16 @@
 # Model card
 
+> **Note (2026-12-05):** this card describes the file still at the root, the r01/m1 export of the robustness fine-tune, which is now OFF the path (discarded; copy in `discarded/finetune_after_hi75_20261205/submission_r01m1_hi7_finetune/`). The curriculum continues S75 -> E75 -> C75 (`logs/STAGE_NAMES.md`); this card is replaced when C75 is exported.
+
 - Policy: **r01/m1 model_300** of the robustness fine-tune (step 17 of `train/run_all.py`):
-  `logs/speed6/17_finetune/selected/model_300.pt` (sha256 `1fe648ff677c…`). hi7_299 (step 16) trained 300 more PPO
+  `logs/speed6/17_finetune/selected/model_300.pt` (sha256 `1fe648ff677c…`). S70_299 (step 16) trained 300 more PPO
   iterations with the attitude / centre-of-gravity reward group G1 x1.4 (`fine_tune/robustmaxnew.yaml`, seed 1001,
-  KL anchor 0.15 to hi7 at every command, cap 7.0, wheels U(33, 35) rad/s weighted toward 35, mixed damping / no-load
+  KL anchor 0.15 to S70 at every command, cap 7.0, wheels U(33, 35) rad/s weighted toward 35, mixed damping / no-load
   plant, force ranges frozen). Lineage: `fine_tune/lineage_hi7.json`; chosen by the user on 2026-12-04 after the
   search stopped itself in round 2 (no member met every bound, e.g. the 5/288 fall cap); r01/m1 was the search's own
   round-1 parent choice. Reports: `logs/robustmaxnew/hub/reports/round_01.md`, `round_02.md`.
-- Reproduce: `python train/run_all.py --ship 17_finetune` (S0 -> hi7 -> step 17 -> evaluation -> export; resumes,
-  `--from-zero` replays the recorded lineage on a re-trained hi7; GPU training is not bit-identical).
+- Reproduce: `python train/run_all.py --ship 17_finetune` (S0 -> S70 -> step 17 -> evaluation -> export; resumes,
+  `--from-zero` replays the recorded lineage on a re-trained S70; GPU training is not bit-identical).
 - Mean training action std (`distribution.std_param` of the checkpoint): **1.852** (min 0.946, max 4.002).
   **The action-std reduction (step 19, std -> 0.25) has NOT been applied**: the organisers asked (Discord, 2026-11-30)
   for a training std below 0.3. `final.pt` exports the deterministic mean action.
@@ -28,7 +30,7 @@
 
 ## Evaluation (simulation; wheels 34 rad/s unless stated; `logs/eval/EVALUATION.md`, files in `logs/speed6/17_finetune/eval/`)
 
-| measure | r01/m1 (this policy) | hi7 (step 16, start of the fine-tune) |
+| measure | r01/m1 (this policy) | S70 (step 16, start of the fine-tune) |
 |---|---|---|
 | Terrain.py broad screen, 288 runs (seeds 200-295; 10 kg at the four corners, random friction) | **10/288** falls (cruise55 6, steer4 3, stopgo 1) | 19/288 |
 | Terrain.py fresh seeds, 288 runs (seeds 800-895) | **12/288** | 12/288 |

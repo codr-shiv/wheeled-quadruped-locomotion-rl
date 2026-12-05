@@ -1,15 +1,15 @@
 # Wheel34: gait analysis and plan to regain speed on 33–35 rad/s wheels (updated 2026-12-03 23:2x, wheel34 m400)
 
 Goal (user, 2026-12-03): **optimise the gait for higher speed now that the wheel limit is lower, keeping the
-stability of the baseline X2 m399 as it was on 40 rad/s wheels.** Every branch runs as a `train/run_all.py` chain
+stability of the baseline SX m399 as it was on 40 rad/s wheels.** Every branch runs as a `train/run_all.py` chain
 step (one reproducible run); training needs the user's word; results go to `WHEEL34.md`.
 
 ## 0. Where we stand
 
 | policy (wheels) | flat 0 kg cmd 6.0 / 6.5 / 7.0 | flat 10 kg cmd 5.5 / 6.0 / 6.5 / 7.0 | Terrain.py falls | audit |
 |---|---|---|---|---|
-| **X2 m399 (40 rad/s) — stability baseline** | 6.11 / 6.42 / 6.66 | 5.54 / 5.79 / 5.82 / 5.34 | **5/288** (cruise 3, steer 2) | **276/307** |
-| X2 m399 (34) | 5.94 / 5.85 / 5.21 | 5.09 / 4.35 / 3.96 / 3.68 | 1/72 | – |
+| **SX m399 (40 rad/s) — stability baseline** | 6.11 / 6.42 / 6.66 | 5.54 / 5.79 / 5.82 / 5.34 | **5/288** (cruise 3, steer 2) | **276/307** |
+| SX m399 (34) | 5.94 / 5.85 / 5.21 | 5.09 / 4.35 / 3.96 / 3.68 | 1/72 | – |
 | wheel34 m300 (34) | 5.72 / 5.91 / 5.68 | 5.21 / 5.13 / 4.43 / 3.94 | 3/72 | 0 falls / selfc |
 | **wheel34 m400 (34) — selected, shipped as final.pt** | 5.80 / 5.84 / 5.32 | 5.15 / 4.56 / 4.17 / 3.90 | **0/72** (288 pending) | **279/307** |
 | wheel34 m499 (34) | – | – | 3/72 | 0 falls / selfc |
@@ -17,7 +17,7 @@ step (one reproducible run); training needs the user's word; results go to `WHEE
 m400 @ 33 / 35 rad/s: 0 kg cmd 6.5 5.54 / 5.97; 10 kg cmd 6.0 4.27 / 5.01. Gap probe (m400 @ 34): mean speed
 retained at command gaps ≥ 1 m/s **0.82** (worst 0.75, 10 kg step to 7.0), 0 falls.
 
-**Stability bar for every branch below:** Terrain.py ≤ 5/288 at 34 rad/s (X2's count at 40), audit ≥ 276/307, 0 audit
+**Stability bar for every branch below:** Terrain.py ≤ 5/288 at 34 rad/s (SX's count at 40), audit ≥ 276/307, 0 audit
 falls and self-contacts, slope battery 0 falls, at 34 rad/s and spot-checked at 33 / 35 and on the v_nl plant.
 **Speed targets:** 0 kg ≥ 6.2 m/s and 10 kg ≥ 5.5 m/s at cmd 6.5 (34 rad/s); no drop at cmd 7.0 (no collapse).
 
@@ -36,7 +36,7 @@ get faster, and they already run at their limits:
 | thigh p95 / zero-torque speed | 0.48 | **0.32** |
 | stride 3.74 Hz; thigh amp 0.43 rad; calf amp 0.40 rad; all wheels airborne 30 %; wheel contact 0.31 | | |
 
-Leg stroke contribution (v − rim speed) is ~3.0 m/s on both wheel limits: X2 @ 40 cmd 6.5 6.42 − 3.29 = 3.13, m400 @
+Leg stroke contribution (v − rim speed) is ~3.0 m/s on both wheel limits: SX @ 40 cmd 6.5 6.42 − 3.29 = 3.13, m400 @
 34 5.84 − 2.80 = 3.04. **The stroke did not get any faster for the slower wheels.** The rear knee is at its wall,
 the rear thigh has 3× headroom, and the stride frequency is pinned at 3.7–3.9 Hz.
 
@@ -50,7 +50,7 @@ load off the rear knees, which are torque-saturated a third of the time, and it 
 10 kg is stroke-limited at a lower speed (5.15 m/s best). At cmd ≥ 6.0 the gap exceeds ~1 m/s and the stroke shuts
 down: leg power 385 → 141–258 W, calf amplitude 0.28 → 0.07, 0 % torque saturation (a behaviour, not a limit; ACS
 delta 1.0 never trains such gaps). m400 shuts down *earlier* than m300 (10 kg cmd 6.0: 4.56 vs 5.13): its extra
-stability came partly from leaving the high-gap regime. Same pattern across 32 probe points of X2 / m300 (earlier
+stability came partly from leaving the high-gap regime. Same pattern across 32 probe points of SX / m300 (earlier
 analysis). Gap probe: 82 % retained.
 
 ### 1.4 What not to change
