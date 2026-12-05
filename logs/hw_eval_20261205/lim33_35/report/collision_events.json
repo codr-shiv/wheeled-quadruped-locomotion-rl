@@ -1,0 +1,2153 @@
+{
+  "schema_version": "2.1-selfcol",
+  "collision_eval_mode": "self_only",
+  "external_contacts_excluded": true,
+  "experiences_unintended_self_collision": true,
+  "total_self_collision_episodes": 25,
+  "minor_count": 0,
+  "major_count": 0,
+  "critical_count": 25,
+  "counts_by_severity": {
+    "MINOR": 0,
+    "MAJOR": 0,
+    "CRITICAL": 25
+  },
+  "scenarios_with_self_collisions": {
+    "SLP_05": {
+      "total": 3,
+      "MINOR": 0,
+      "MAJOR": 0,
+      "CRITICAL": 3
+    },
+    "SLP_06": {
+      "total": 3,
+      "MINOR": 0,
+      "MAJOR": 0,
+      "CRITICAL": 3
+    },
+    "TIP_08": {
+      "total": 6,
+      "MINOR": 0,
+      "MAJOR": 0,
+      "CRITICAL": 6
+    },
+    "CMB_08": {
+      "total": 3,
+      "MINOR": 0,
+      "MAJOR": 0,
+      "CRITICAL": 3
+    },
+    "HRD_12": {
+      "total": 2,
+      "MINOR": 0,
+      "MAJOR": 0,
+      "CRITICAL": 2
+    },
+    "RPO_13": {
+      "total": 1,
+      "MINOR": 0,
+      "MAJOR": 0,
+      "CRITICAL": 1
+    },
+    "WFR_25": {
+      "total": 7,
+      "MINOR": 0,
+      "MAJOR": 0,
+      "CRITICAL": 7
+    }
+  },
+  "most_frequent_geom_pairs": [
+    {
+      "pair": "FR_hip_collision <-> FR_calf_collision3",
+      "sub_category": "SELF_SAME_LEG_HIP_CALF",
+      "count": 13,
+      "max_force_N": 1003.13,
+      "max_impulse_Ns": 6.594
+    },
+    {
+      "pair": "FL_hip_collision <-> FL_calf_collision3",
+      "sub_category": "SELF_SAME_LEG_HIP_CALF",
+      "count": 3,
+      "max_force_N": 1229.72,
+      "max_impulse_Ns": 12.8965
+    },
+    {
+      "pair": "trunk_front_left_collision <-> FL_thigh_collision1",
+      "sub_category": "SELF_TRUNK_LEG",
+      "count": 2,
+      "max_force_N": 6930.62,
+      "max_impulse_Ns": 51.5512
+    },
+    {
+      "pair": "trunk_front_left_collision <-> FL_thigh_collision2",
+      "sub_category": "SELF_TRUNK_LEG",
+      "count": 2,
+      "max_force_N": 1597.19,
+      "max_impulse_Ns": 18.9956
+    },
+    {
+      "pair": "FL_wheel_collision <-> RL_calf_collision3",
+      "sub_category": "SELF_CROSS_LEG_FR",
+      "count": 2,
+      "max_force_N": 1114.5,
+      "max_impulse_Ns": 13.8194
+    },
+    {
+      "pair": "FL_wheel_collision <-> RL_wheel_collision",
+      "sub_category": "SELF_WHEEL_WHEEL",
+      "count": 1,
+      "max_force_N": 1248.36,
+      "max_impulse_Ns": 29.3467
+    },
+    {
+      "pair": "trunk_front_right_collision <-> FR_calf_collision3",
+      "sub_category": "SELF_TRUNK_LEG",
+      "count": 1,
+      "max_force_N": 532.03,
+      "max_impulse_Ns": 2.6637
+    },
+    {
+      "pair": "RL_hip_collision <-> RL_calf_collision3",
+      "sub_category": "SELF_SAME_LEG_HIP_CALF",
+      "count": 1,
+      "max_force_N": 17.92,
+      "max_impulse_Ns": 0.0398
+    }
+  ],
+  "max_force_N": 6930.62,
+  "max_impulse_Ns": 51.5512,
+  "longest_duration_s": 0.066,
+  "repeated_contact_cases": [
+    {
+      "scenario_id": "WFR_25",
+      "role": "single",
+      "seed": 0,
+      "pair": "FL_wheel_collision <-> RL_calf_collision3",
+      "repeat_count": 2,
+      "severity": "CRITICAL"
+    },
+    {
+      "scenario_id": "WFR_25",
+      "role": "single",
+      "seed": 0,
+      "pair": "trunk_front_left_collision <-> FL_thigh_collision2",
+      "repeat_count": 2,
+      "severity": "CRITICAL"
+    },
+    {
+      "scenario_id": "WFR_25",
+      "role": "single",
+      "seed": 0,
+      "pair": "trunk_front_left_collision <-> FL_thigh_collision1",
+      "repeat_count": 2,
+      "severity": "CRITICAL"
+    }
+  ],
+  "self_collision_induced_falls": 10,
+  "total_operational_rollouts": 601,
+  "rollouts_with_self_collision": 19,
+  "collision_free_rollout_pct": 96.839,
+  "total_intended_wheel_steps": 38283434,
+  "deliberate_knockover_self_events": [
+    {
+      "scenario_id": "REC_08",
+      "scenario_category": "Recovery/safety",
+      "role": "single",
+      "seed": 0,
+      "geom_a_id": 3,
+      "geom_b_id": 10,
+      "geom_a": "trunk_front_left_collision",
+      "geom_b": "FL_thigh_collision1",
+      "body_a_id": 1,
+      "body_b_id": 3,
+      "body_a": "base",
+      "body_b": "FL_thigh_link",
+      "category": "PROHIBITED_SELF",
+      "sub_category": "SELF_TRUNK_LEG",
+      "rule_id": "R2B_PROHIBITED_TRUNK_LEG",
+      "severity": "CRITICAL",
+      "t_start": 2.2205,
+      "t_end": 2.2785,
+      "duration_s": 0.0585,
+      "n_steps": 117,
+      "sim_dt": 0.0005,
+      "repeat_count": 1,
+      "contact_pos": [
+        0.0963,
+        0.641,
+        0.3447
+      ],
+      "contact_normal": [
+        -0.1382,
+        0.7764,
+        -0.6149
+      ],
+      "min_dist": -0.00358,
+      "peak_normal_force_N": 2438.24,
+      "summed_normal_force_N": 172214.76,
+      "peak_tangential_force_N": 2437.78,
+      "normal_impulse_Ns": 86.1074,
+      "tangential_impulse_Ns": 79.0314,
+      "robot_state_at_impact": {
+        "t": 2.2205,
+        "pos": [
+          -0.002,
+          0.449,
+          0.465
+        ],
+        "rpy_deg": [
+          -2.12,
+          0.87,
+          9.41
+        ],
+        "lin_vel": [
+          0.31,
+          4.026,
+          0.081
+        ],
+        "ang_vel": [
+          -2.536,
+          -0.759,
+          1.939
+        ],
+        "cmd": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      },
+      "baseline_tilt_deg": 2.12,
+      "peak_tilt_during_or_post_deg": 35.87,
+      "delta_tilt_deg": 33.74,
+      "destabilized": true,
+      "caused_fall": true,
+      "reason": "critical self-collision (SELF_TRUNK_LEG, fn=2438.2N, imp=86.11Ns, dur=0.059s)"
+    },
+    {
+      "scenario_id": "REC_08",
+      "scenario_category": "Recovery/safety",
+      "role": "single",
+      "seed": 0,
+      "geom_a_id": 3,
+      "geom_b_id": 10,
+      "geom_a": "trunk_front_left_collision",
+      "geom_b": "FL_thigh_collision1",
+      "body_a_id": 1,
+      "body_b_id": 3,
+      "body_a": "base",
+      "body_b": "FL_thigh_link",
+      "category": "PROHIBITED_SELF",
+      "sub_category": "SELF_TRUNK_LEG",
+      "rule_id": "R2B_PROHIBITED_TRUNK_LEG",
+      "severity": "CRITICAL",
+      "t_start": 2.4195,
+      "t_end": 2.42,
+      "duration_s": 0.001,
+      "n_steps": 2,
+      "sim_dt": 0.0005,
+      "repeat_count": 2,
+      "contact_pos": [
+        -0.0648,
+        1.6845,
+        0.1404
+      ],
+      "contact_normal": [
+        0.8035,
+        0.0929,
+        -0.588
+      ],
+      "min_dist": -0.00131,
+      "peak_normal_force_N": 1445.81,
+      "summed_normal_force_N": 2807.9,
+      "peak_tangential_force_N": 1445.81,
+      "normal_impulse_Ns": 1.4039,
+      "tangential_impulse_Ns": 1.4039,
+      "robot_state_at_impact": {
+        "t": 2.4195,
+        "pos": [
+          -0.169,
+          1.618,
+          0.273
+        ],
+        "rpy_deg": [
+          -35.7,
+          3.32,
+          35.61
+        ],
+        "lin_vel": [
+          3.291,
+          6.361,
+          2.28
+        ],
+        "ang_vel": [
+          -6.265,
+          -3.085,
+          1.724
+        ],
+        "cmd": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      },
+      "baseline_tilt_deg": 35.7,
+      "peak_tilt_during_or_post_deg": 35.87,
+      "delta_tilt_deg": 0.17,
+      "destabilized": true,
+      "caused_fall": true,
+      "reason": "critical self-collision (SELF_TRUNK_LEG, fn=1445.8N, imp=1.40Ns, dur=0.001s)"
+    }
+  ],
+  "events": [
+    {
+      "scenario_id": "SLP_05",
+      "scenario_category": "Slopes/ramp/lateral traverse",
+      "role": "single",
+      "seed": 0,
+      "geom_a_id": 22,
+      "geom_b_id": 29,
+      "geom_a": "FR_hip_collision",
+      "geom_b": "FR_calf_collision3",
+      "body_a_id": 6,
+      "body_b_id": 8,
+      "body_a": "FR_hip_link",
+      "body_b": "FR_calf_link",
+      "category": "PROHIBITED_SELF",
+      "sub_category": "SELF_SAME_LEG_HIP_CALF",
+      "rule_id": "R3A_PROHIBITED_SAME_LEG_HIP_CALF",
+      "severity": "CRITICAL",
+      "t_start": 3.7585,
+      "t_end": 3.7815,
+      "duration_s": 0.0235,
+      "n_steps": 47,
+      "sim_dt": 0.0005,
+      "repeat_count": 1,
+      "contact_pos": [
+        10.2497,
+        0.1096,
+        0.2441
+      ],
+      "contact_normal": [
+        -0.1731,
+        0.2073,
+        -0.9629
+      ],
+      "min_dist": -0.00578,
+      "peak_normal_force_N": 773.97,
+      "summed_normal_force_N": 10551.28,
+      "peak_tangential_force_N": 773.97,
+      "normal_impulse_Ns": 5.2756,
+      "tangential_impulse_Ns": 5.2756,
+      "robot_state_at_impact": {
+        "t": 3.7585,
+        "pos": [
+          10.037,
+          0.247,
+          0.34
+        ],
+        "rpy_deg": [
+          0.98,
+          7.76,
+          0.7
+        ],
+        "lin_vel": [
+          3.555,
+          0.111,
+          0.746
+        ],
+        "ang_vel": [
+          -0.53,
+          0.391,
+          -0.243
+        ],
+        "cmd": [
+          7.5,
+          0.0,
+          0.0
+        ]
+      },
+      "baseline_tilt_deg": 7.76,
+      "peak_tilt_during_or_post_deg": 9.52,
+      "delta_tilt_deg": 1.76,
+      "destabilized": false,
+      "caused_fall": false,
+      "reason": "critical self-collision (SELF_SAME_LEG_HIP_CALF, fn=774.0N, imp=5.28Ns, dur=0.024s)"
+    },
+    {
+      "scenario_id": "SLP_05",
+      "scenario_category": "Slopes/ramp/lateral traverse",
+      "role": "single",
+      "seed": 1,
+      "geom_a_id": 22,
+      "geom_b_id": 29,
+      "geom_a": "FR_hip_collision",
+      "geom_b": "FR_calf_collision3",
+      "body_a_id": 6,
+      "body_b_id": 8,
+      "body_a": "FR_hip_link",
+      "body_b": "FR_calf_link",
+      "category": "PROHIBITED_SELF",
+      "sub_category": "SELF_SAME_LEG_HIP_CALF",
+      "rule_id": "R3A_PROHIBITED_SAME_LEG_HIP_CALF",
+      "severity": "CRITICAL",
+      "t_start": 3.7585,
+      "t_end": 3.7815,
+      "duration_s": 0.0235,
+      "n_steps": 47,
+      "sim_dt": 0.0005,
+      "repeat_count": 1,
+      "contact_pos": [
+        10.2497,
+        0.1096,
+        0.2441
+      ],
+      "contact_normal": [
+        -0.1731,
+        0.2073,
+        -0.9629
+      ],
+      "min_dist": -0.00578,
+      "peak_normal_force_N": 773.97,
+      "summed_normal_force_N": 10551.28,
+      "peak_tangential_force_N": 773.97,
+      "normal_impulse_Ns": 5.2756,
+      "tangential_impulse_Ns": 5.2756,
+      "robot_state_at_impact": {
+        "t": 3.7585,
+        "pos": [
+          10.037,
+          0.247,
+          0.34
+        ],
+        "rpy_deg": [
+          0.98,
+          7.76,
+          0.7
+        ],
+        "lin_vel": [
+          3.555,
+          0.111,
+          0.746
+        ],
+        "ang_vel": [
+          -0.53,
+          0.391,
+          -0.243
+        ],
+        "cmd": [
+          7.5,
+          0.0,
+          0.0
+        ]
+      },
+      "baseline_tilt_deg": 7.76,
+      "peak_tilt_during_or_post_deg": 9.52,
+      "delta_tilt_deg": 1.76,
+      "destabilized": false,
+      "caused_fall": false,
+      "reason": "critical self-collision (SELF_SAME_LEG_HIP_CALF, fn=774.0N, imp=5.28Ns, dur=0.024s)"
+    },
+    {
+      "scenario_id": "SLP_05",
+      "scenario_category": "Slopes/ramp/lateral traverse",
+      "role": "single",
+      "seed": 2,
+      "geom_a_id": 22,
+      "geom_b_id": 29,
+      "geom_a": "FR_hip_collision",
+      "geom_b": "FR_calf_collision3",
+      "body_a_id": 6,
+      "body_b_id": 8,
+      "body_a": "FR_hip_link",
+      "body_b": "FR_calf_link",
+      "category": "PROHIBITED_SELF",
+      "sub_category": "SELF_SAME_LEG_HIP_CALF",
+      "rule_id": "R3A_PROHIBITED_SAME_LEG_HIP_CALF",
+      "severity": "CRITICAL",
+      "t_start": 3.7585,
+      "t_end": 3.7815,
+      "duration_s": 0.0235,
+      "n_steps": 47,
+      "sim_dt": 0.0005,
+      "repeat_count": 1,
+      "contact_pos": [
+        10.2497,
+        0.1096,
+        0.2441
+      ],
+      "contact_normal": [
+        -0.1731,
+        0.2073,
+        -0.9629
+      ],
+      "min_dist": -0.00578,
+      "peak_normal_force_N": 773.97,
+      "summed_normal_force_N": 10551.28,
+      "peak_tangential_force_N": 773.97,
+      "normal_impulse_Ns": 5.2756,
+      "tangential_impulse_Ns": 5.2756,
+      "robot_state_at_impact": {
+        "t": 3.7585,
+        "pos": [
+          10.037,
+          0.247,
+          0.34
+        ],
+        "rpy_deg": [
+          0.98,
+          7.76,
+          0.7
+        ],
+        "lin_vel": [
+          3.555,
+          0.111,
+          0.746
+        ],
+        "ang_vel": [
+          -0.53,
+          0.391,
+          -0.243
+        ],
+        "cmd": [
+          7.5,
+          0.0,
+          0.0
+        ]
+      },
+      "baseline_tilt_deg": 7.76,
+      "peak_tilt_during_or_post_deg": 9.52,
+      "delta_tilt_deg": 1.76,
+      "destabilized": false,
+      "caused_fall": false,
+      "reason": "critical self-collision (SELF_SAME_LEG_HIP_CALF, fn=774.0N, imp=5.28Ns, dur=0.024s)"
+    },
+    {
+      "scenario_id": "SLP_06",
+      "scenario_category": "Slopes/ramp/lateral traverse",
+      "role": "single",
+      "seed": 0,
+      "geom_a_id": 22,
+      "geom_b_id": 29,
+      "geom_a": "FR_hip_collision",
+      "geom_b": "FR_calf_collision3",
+      "body_a_id": 6,
+      "body_b_id": 8,
+      "body_a": "FR_hip_link",
+      "body_b": "FR_calf_link",
+      "category": "PROHIBITED_SELF",
+      "sub_category": "SELF_SAME_LEG_HIP_CALF",
+      "rule_id": "R3A_PROHIBITED_SAME_LEG_HIP_CALF",
+      "severity": "CRITICAL",
+      "t_start": 3.755,
+      "t_end": 3.789,
+      "duration_s": 0.0345,
+      "n_steps": 69,
+      "sim_dt": 0.0005,
+      "repeat_count": 1,
+      "contact_pos": [
+        10.241,
+        0.1103,
+        0.2421
+      ],
+      "contact_normal": [
+        -0.1163,
+        0.2188,
+        -0.9688
+      ],
+      "min_dist": -0.01005,
+      "peak_normal_force_N": 1003.13,
+      "summed_normal_force_N": 13188.04,
+      "peak_tangential_force_N": 1003.13,
+      "normal_impulse_Ns": 6.594,
+      "tangential_impulse_Ns": 6.594,
+      "robot_state_at_impact": {
+        "t": 3.755,
+        "pos": [
+          10.024,
+          0.247,
+          0.338
+        ],
+        "rpy_deg": [
+          1.62,
+          7.54,
+          0.75
+        ],
+        "lin_vel": [
+          3.58,
+          0.067,
+          0.608
+        ],
+        "ang_vel": [
+          0.592,
+          0.903,
+          -0.373
+        ],
+        "cmd": [
+          7.5,
+          0.0,
+          0.0
+        ]
+      },
+      "baseline_tilt_deg": 7.54,
+      "peak_tilt_during_or_post_deg": 9.21,
+      "delta_tilt_deg": 1.67,
+      "destabilized": false,
+      "caused_fall": false,
+      "reason": "critical self-collision (SELF_SAME_LEG_HIP_CALF, fn=1003.1N, imp=6.59Ns, dur=0.035s)"
+    },
+    {
+      "scenario_id": "SLP_06",
+      "scenario_category": "Slopes/ramp/lateral traverse",
+      "role": "single",
+      "seed": 1,
+      "geom_a_id": 22,
+      "geom_b_id": 29,
+      "geom_a": "FR_hip_collision",
+      "geom_b": "FR_calf_collision3",
+      "body_a_id": 6,
+      "body_b_id": 8,
+      "body_a": "FR_hip_link",
+      "body_b": "FR_calf_link",
+      "category": "PROHIBITED_SELF",
+      "sub_category": "SELF_SAME_LEG_HIP_CALF",
+      "rule_id": "R3A_PROHIBITED_SAME_LEG_HIP_CALF",
+      "severity": "CRITICAL",
+      "t_start": 3.755,
+      "t_end": 3.789,
+      "duration_s": 0.0345,
+      "n_steps": 69,
+      "sim_dt": 0.0005,
+      "repeat_count": 1,
+      "contact_pos": [
+        10.241,
+        0.1103,
+        0.2421
+      ],
+      "contact_normal": [
+        -0.1163,
+        0.2188,
+        -0.9688
+      ],
+      "min_dist": -0.01005,
+      "peak_normal_force_N": 1003.13,
+      "summed_normal_force_N": 13188.04,
+      "peak_tangential_force_N": 1003.13,
+      "normal_impulse_Ns": 6.594,
+      "tangential_impulse_Ns": 6.594,
+      "robot_state_at_impact": {
+        "t": 3.755,
+        "pos": [
+          10.024,
+          0.247,
+          0.338
+        ],
+        "rpy_deg": [
+          1.62,
+          7.54,
+          0.75
+        ],
+        "lin_vel": [
+          3.58,
+          0.067,
+          0.608
+        ],
+        "ang_vel": [
+          0.592,
+          0.903,
+          -0.373
+        ],
+        "cmd": [
+          7.5,
+          0.0,
+          0.0
+        ]
+      },
+      "baseline_tilt_deg": 7.54,
+      "peak_tilt_during_or_post_deg": 9.21,
+      "delta_tilt_deg": 1.67,
+      "destabilized": false,
+      "caused_fall": false,
+      "reason": "critical self-collision (SELF_SAME_LEG_HIP_CALF, fn=1003.1N, imp=6.59Ns, dur=0.035s)"
+    },
+    {
+      "scenario_id": "SLP_06",
+      "scenario_category": "Slopes/ramp/lateral traverse",
+      "role": "single",
+      "seed": 2,
+      "geom_a_id": 22,
+      "geom_b_id": 29,
+      "geom_a": "FR_hip_collision",
+      "geom_b": "FR_calf_collision3",
+      "body_a_id": 6,
+      "body_b_id": 8,
+      "body_a": "FR_hip_link",
+      "body_b": "FR_calf_link",
+      "category": "PROHIBITED_SELF",
+      "sub_category": "SELF_SAME_LEG_HIP_CALF",
+      "rule_id": "R3A_PROHIBITED_SAME_LEG_HIP_CALF",
+      "severity": "CRITICAL",
+      "t_start": 3.755,
+      "t_end": 3.789,
+      "duration_s": 0.0345,
+      "n_steps": 69,
+      "sim_dt": 0.0005,
+      "repeat_count": 1,
+      "contact_pos": [
+        10.241,
+        0.1103,
+        0.2421
+      ],
+      "contact_normal": [
+        -0.1163,
+        0.2188,
+        -0.9688
+      ],
+      "min_dist": -0.01005,
+      "peak_normal_force_N": 1003.13,
+      "summed_normal_force_N": 13188.04,
+      "peak_tangential_force_N": 1003.13,
+      "normal_impulse_Ns": 6.594,
+      "tangential_impulse_Ns": 6.594,
+      "robot_state_at_impact": {
+        "t": 3.755,
+        "pos": [
+          10.024,
+          0.247,
+          0.338
+        ],
+        "rpy_deg": [
+          1.62,
+          7.54,
+          0.75
+        ],
+        "lin_vel": [
+          3.58,
+          0.067,
+          0.608
+        ],
+        "ang_vel": [
+          0.592,
+          0.903,
+          -0.373
+        ],
+        "cmd": [
+          7.5,
+          0.0,
+          0.0
+        ]
+      },
+      "baseline_tilt_deg": 7.54,
+      "peak_tilt_during_or_post_deg": 9.21,
+      "delta_tilt_deg": 1.67,
+      "destabilized": false,
+      "caused_fall": false,
+      "reason": "critical self-collision (SELF_SAME_LEG_HIP_CALF, fn=1003.1N, imp=6.59Ns, dur=0.035s)"
+    },
+    {
+      "scenario_id": "TIP_08_base",
+      "scenario_category": "Tip control/recovery",
+      "role": "baseline",
+      "seed": 0,
+      "geom_a_id": 22,
+      "geom_b_id": 29,
+      "geom_a": "FR_hip_collision",
+      "geom_b": "FR_calf_collision3",
+      "body_a_id": 6,
+      "body_b_id": 8,
+      "body_a": "FR_hip_link",
+      "body_b": "FR_calf_link",
+      "category": "PROHIBITED_SELF",
+      "sub_category": "SELF_SAME_LEG_HIP_CALF",
+      "rule_id": "R3A_PROHIBITED_SAME_LEG_HIP_CALF",
+      "severity": "CRITICAL",
+      "t_start": 3.7585,
+      "t_end": 3.7815,
+      "duration_s": 0.0235,
+      "n_steps": 47,
+      "sim_dt": 0.0005,
+      "repeat_count": 1,
+      "contact_pos": [
+        10.2497,
+        0.1096,
+        0.2441
+      ],
+      "contact_normal": [
+        -0.1731,
+        0.2073,
+        -0.9629
+      ],
+      "min_dist": -0.00578,
+      "peak_normal_force_N": 773.97,
+      "summed_normal_force_N": 10551.28,
+      "peak_tangential_force_N": 773.97,
+      "normal_impulse_Ns": 5.2756,
+      "tangential_impulse_Ns": 5.2756,
+      "robot_state_at_impact": {
+        "t": 3.7585,
+        "pos": [
+          10.037,
+          0.247,
+          0.34
+        ],
+        "rpy_deg": [
+          0.98,
+          7.76,
+          0.7
+        ],
+        "lin_vel": [
+          3.555,
+          0.111,
+          0.746
+        ],
+        "ang_vel": [
+          -0.53,
+          0.391,
+          -0.243
+        ],
+        "cmd": [
+          7.5,
+          0.0,
+          0.0
+        ]
+      },
+      "baseline_tilt_deg": 7.76,
+      "peak_tilt_during_or_post_deg": 9.52,
+      "delta_tilt_deg": 1.76,
+      "destabilized": false,
+      "caused_fall": false,
+      "reason": "critical self-collision (SELF_SAME_LEG_HIP_CALF, fn=774.0N, imp=5.28Ns, dur=0.024s)"
+    },
+    {
+      "scenario_id": "TIP_08_base",
+      "scenario_category": "Tip control/recovery",
+      "role": "baseline",
+      "seed": 1,
+      "geom_a_id": 22,
+      "geom_b_id": 29,
+      "geom_a": "FR_hip_collision",
+      "geom_b": "FR_calf_collision3",
+      "body_a_id": 6,
+      "body_b_id": 8,
+      "body_a": "FR_hip_link",
+      "body_b": "FR_calf_link",
+      "category": "PROHIBITED_SELF",
+      "sub_category": "SELF_SAME_LEG_HIP_CALF",
+      "rule_id": "R3A_PROHIBITED_SAME_LEG_HIP_CALF",
+      "severity": "CRITICAL",
+      "t_start": 3.7585,
+      "t_end": 3.7815,
+      "duration_s": 0.0235,
+      "n_steps": 47,
+      "sim_dt": 0.0005,
+      "repeat_count": 1,
+      "contact_pos": [
+        10.2497,
+        0.1096,
+        0.2441
+      ],
+      "contact_normal": [
+        -0.1731,
+        0.2073,
+        -0.9629
+      ],
+      "min_dist": -0.00578,
+      "peak_normal_force_N": 773.97,
+      "summed_normal_force_N": 10551.28,
+      "peak_tangential_force_N": 773.97,
+      "normal_impulse_Ns": 5.2756,
+      "tangential_impulse_Ns": 5.2756,
+      "robot_state_at_impact": {
+        "t": 3.7585,
+        "pos": [
+          10.037,
+          0.247,
+          0.34
+        ],
+        "rpy_deg": [
+          0.98,
+          7.76,
+          0.7
+        ],
+        "lin_vel": [
+          3.555,
+          0.111,
+          0.746
+        ],
+        "ang_vel": [
+          -0.53,
+          0.391,
+          -0.243
+        ],
+        "cmd": [
+          7.5,
+          0.0,
+          0.0
+        ]
+      },
+      "baseline_tilt_deg": 7.76,
+      "peak_tilt_during_or_post_deg": 9.52,
+      "delta_tilt_deg": 1.76,
+      "destabilized": false,
+      "caused_fall": false,
+      "reason": "critical self-collision (SELF_SAME_LEG_HIP_CALF, fn=774.0N, imp=5.28Ns, dur=0.024s)"
+    },
+    {
+      "scenario_id": "TIP_08_base",
+      "scenario_category": "Tip control/recovery",
+      "role": "baseline",
+      "seed": 2,
+      "geom_a_id": 22,
+      "geom_b_id": 29,
+      "geom_a": "FR_hip_collision",
+      "geom_b": "FR_calf_collision3",
+      "body_a_id": 6,
+      "body_b_id": 8,
+      "body_a": "FR_hip_link",
+      "body_b": "FR_calf_link",
+      "category": "PROHIBITED_SELF",
+      "sub_category": "SELF_SAME_LEG_HIP_CALF",
+      "rule_id": "R3A_PROHIBITED_SAME_LEG_HIP_CALF",
+      "severity": "CRITICAL",
+      "t_start": 3.7585,
+      "t_end": 3.7815,
+      "duration_s": 0.0235,
+      "n_steps": 47,
+      "sim_dt": 0.0005,
+      "repeat_count": 1,
+      "contact_pos": [
+        10.2497,
+        0.1096,
+        0.2441
+      ],
+      "contact_normal": [
+        -0.1731,
+        0.2073,
+        -0.9629
+      ],
+      "min_dist": -0.00578,
+      "peak_normal_force_N": 773.97,
+      "summed_normal_force_N": 10551.28,
+      "peak_tangential_force_N": 773.97,
+      "normal_impulse_Ns": 5.2756,
+      "tangential_impulse_Ns": 5.2756,
+      "robot_state_at_impact": {
+        "t": 3.7585,
+        "pos": [
+          10.037,
+          0.247,
+          0.34
+        ],
+        "rpy_deg": [
+          0.98,
+          7.76,
+          0.7
+        ],
+        "lin_vel": [
+          3.555,
+          0.111,
+          0.746
+        ],
+        "ang_vel": [
+          -0.53,
+          0.391,
+          -0.243
+        ],
+        "cmd": [
+          7.5,
+          0.0,
+          0.0
+        ]
+      },
+      "baseline_tilt_deg": 7.76,
+      "peak_tilt_during_or_post_deg": 9.52,
+      "delta_tilt_deg": 1.76,
+      "destabilized": false,
+      "caused_fall": false,
+      "reason": "critical self-collision (SELF_SAME_LEG_HIP_CALF, fn=774.0N, imp=5.28Ns, dur=0.024s)"
+    },
+    {
+      "scenario_id": "TIP_08_mod",
+      "scenario_category": "Tip control/recovery",
+      "role": "modified",
+      "seed": 0,
+      "geom_a_id": 22,
+      "geom_b_id": 29,
+      "geom_a": "FR_hip_collision",
+      "geom_b": "FR_calf_collision3",
+      "body_a_id": 6,
+      "body_b_id": 8,
+      "body_a": "FR_hip_link",
+      "body_b": "FR_calf_link",
+      "category": "PROHIBITED_SELF",
+      "sub_category": "SELF_SAME_LEG_HIP_CALF",
+      "rule_id": "R3A_PROHIBITED_SAME_LEG_HIP_CALF",
+      "severity": "CRITICAL",
+      "t_start": 3.755,
+      "t_end": 3.789,
+      "duration_s": 0.0345,
+      "n_steps": 69,
+      "sim_dt": 0.0005,
+      "repeat_count": 1,
+      "contact_pos": [
+        10.241,
+        0.1103,
+        0.2421
+      ],
+      "contact_normal": [
+        -0.1163,
+        0.2188,
+        -0.9688
+      ],
+      "min_dist": -0.01005,
+      "peak_normal_force_N": 1003.13,
+      "summed_normal_force_N": 13188.04,
+      "peak_tangential_force_N": 1003.13,
+      "normal_impulse_Ns": 6.594,
+      "tangential_impulse_Ns": 6.594,
+      "robot_state_at_impact": {
+        "t": 3.755,
+        "pos": [
+          10.024,
+          0.247,
+          0.338
+        ],
+        "rpy_deg": [
+          1.62,
+          7.54,
+          0.75
+        ],
+        "lin_vel": [
+          3.58,
+          0.067,
+          0.608
+        ],
+        "ang_vel": [
+          0.592,
+          0.903,
+          -0.373
+        ],
+        "cmd": [
+          7.5,
+          0.0,
+          0.0
+        ]
+      },
+      "baseline_tilt_deg": 7.54,
+      "peak_tilt_during_or_post_deg": 9.21,
+      "delta_tilt_deg": 1.67,
+      "destabilized": false,
+      "caused_fall": false,
+      "reason": "critical self-collision (SELF_SAME_LEG_HIP_CALF, fn=1003.1N, imp=6.59Ns, dur=0.035s)"
+    },
+    {
+      "scenario_id": "TIP_08_mod",
+      "scenario_category": "Tip control/recovery",
+      "role": "modified",
+      "seed": 1,
+      "geom_a_id": 22,
+      "geom_b_id": 29,
+      "geom_a": "FR_hip_collision",
+      "geom_b": "FR_calf_collision3",
+      "body_a_id": 6,
+      "body_b_id": 8,
+      "body_a": "FR_hip_link",
+      "body_b": "FR_calf_link",
+      "category": "PROHIBITED_SELF",
+      "sub_category": "SELF_SAME_LEG_HIP_CALF",
+      "rule_id": "R3A_PROHIBITED_SAME_LEG_HIP_CALF",
+      "severity": "CRITICAL",
+      "t_start": 3.755,
+      "t_end": 3.789,
+      "duration_s": 0.0345,
+      "n_steps": 69,
+      "sim_dt": 0.0005,
+      "repeat_count": 1,
+      "contact_pos": [
+        10.241,
+        0.1103,
+        0.2421
+      ],
+      "contact_normal": [
+        -0.1163,
+        0.2188,
+        -0.9688
+      ],
+      "min_dist": -0.01005,
+      "peak_normal_force_N": 1003.13,
+      "summed_normal_force_N": 13188.04,
+      "peak_tangential_force_N": 1003.13,
+      "normal_impulse_Ns": 6.594,
+      "tangential_impulse_Ns": 6.594,
+      "robot_state_at_impact": {
+        "t": 3.755,
+        "pos": [
+          10.024,
+          0.247,
+          0.338
+        ],
+        "rpy_deg": [
+          1.62,
+          7.54,
+          0.75
+        ],
+        "lin_vel": [
+          3.58,
+          0.067,
+          0.608
+        ],
+        "ang_vel": [
+          0.592,
+          0.903,
+          -0.373
+        ],
+        "cmd": [
+          7.5,
+          0.0,
+          0.0
+        ]
+      },
+      "baseline_tilt_deg": 7.54,
+      "peak_tilt_during_or_post_deg": 9.21,
+      "delta_tilt_deg": 1.67,
+      "destabilized": false,
+      "caused_fall": false,
+      "reason": "critical self-collision (SELF_SAME_LEG_HIP_CALF, fn=1003.1N, imp=6.59Ns, dur=0.035s)"
+    },
+    {
+      "scenario_id": "TIP_08_mod",
+      "scenario_category": "Tip control/recovery",
+      "role": "modified",
+      "seed": 2,
+      "geom_a_id": 22,
+      "geom_b_id": 29,
+      "geom_a": "FR_hip_collision",
+      "geom_b": "FR_calf_collision3",
+      "body_a_id": 6,
+      "body_b_id": 8,
+      "body_a": "FR_hip_link",
+      "body_b": "FR_calf_link",
+      "category": "PROHIBITED_SELF",
+      "sub_category": "SELF_SAME_LEG_HIP_CALF",
+      "rule_id": "R3A_PROHIBITED_SAME_LEG_HIP_CALF",
+      "severity": "CRITICAL",
+      "t_start": 3.755,
+      "t_end": 3.789,
+      "duration_s": 0.0345,
+      "n_steps": 69,
+      "sim_dt": 0.0005,
+      "repeat_count": 1,
+      "contact_pos": [
+        10.241,
+        0.1103,
+        0.2421
+      ],
+      "contact_normal": [
+        -0.1163,
+        0.2188,
+        -0.9688
+      ],
+      "min_dist": -0.01005,
+      "peak_normal_force_N": 1003.13,
+      "summed_normal_force_N": 13188.04,
+      "peak_tangential_force_N": 1003.13,
+      "normal_impulse_Ns": 6.594,
+      "tangential_impulse_Ns": 6.594,
+      "robot_state_at_impact": {
+        "t": 3.755,
+        "pos": [
+          10.024,
+          0.247,
+          0.338
+        ],
+        "rpy_deg": [
+          1.62,
+          7.54,
+          0.75
+        ],
+        "lin_vel": [
+          3.58,
+          0.067,
+          0.608
+        ],
+        "ang_vel": [
+          0.592,
+          0.903,
+          -0.373
+        ],
+        "cmd": [
+          7.5,
+          0.0,
+          0.0
+        ]
+      },
+      "baseline_tilt_deg": 7.54,
+      "peak_tilt_during_or_post_deg": 9.21,
+      "delta_tilt_deg": 1.67,
+      "destabilized": false,
+      "caused_fall": false,
+      "reason": "critical self-collision (SELF_SAME_LEG_HIP_CALF, fn=1003.1N, imp=6.59Ns, dur=0.035s)"
+    },
+    {
+      "scenario_id": "CMB_08",
+      "scenario_category": "Combined stress gauntlet",
+      "role": "single",
+      "seed": 0,
+      "geom_a_id": 11,
+      "geom_b_id": 18,
+      "geom_a": "FL_hip_collision",
+      "geom_b": "FL_calf_collision3",
+      "body_a_id": 2,
+      "body_b_id": 4,
+      "body_a": "FL_hip_link",
+      "body_b": "FL_calf_link",
+      "category": "PROHIBITED_SELF",
+      "sub_category": "SELF_SAME_LEG_HIP_CALF",
+      "rule_id": "R3A_PROHIBITED_SAME_LEG_HIP_CALF",
+      "severity": "CRITICAL",
+      "t_start": 4.749,
+      "t_end": 4.8145,
+      "duration_s": 0.066,
+      "n_steps": 132,
+      "sim_dt": 0.0005,
+      "repeat_count": 1,
+      "contact_pos": [
+        3.5679,
+        6.662,
+        0.126
+      ],
+      "contact_normal": [
+        0.4498,
+        -0.057,
+        -0.8913
+      ],
+      "min_dist": -0.01288,
+      "peak_normal_force_N": 1229.72,
+      "summed_normal_force_N": 25793.04,
+      "peak_tangential_force_N": 1229.72,
+      "normal_impulse_Ns": 12.8965,
+      "tangential_impulse_Ns": 12.8823,
+      "robot_state_at_impact": {
+        "t": 4.749,
+        "pos": [
+          3.687,
+          6.501,
+          0.329
+        ],
+        "rpy_deg": [
+          -17.97,
+          28.34,
+          91.11
+        ],
+        "lin_vel": [
+          2.17,
+          0.229,
+          -0.105
+        ],
+        "ang_vel": [
+          -2.613,
+          1.202,
+          -0.233
+        ],
+        "cmd": [
+          2.2,
+          0.5,
+          0.5
+        ]
+      },
+      "baseline_tilt_deg": 28.34,
+      "peak_tilt_during_or_post_deg": 28.58,
+      "delta_tilt_deg": 0.24,
+      "destabilized": false,
+      "caused_fall": false,
+      "reason": "critical self-collision (SELF_SAME_LEG_HIP_CALF, fn=1229.7N, imp=12.90Ns, dur=0.066s)"
+    },
+    {
+      "scenario_id": "CMB_08",
+      "scenario_category": "Combined stress gauntlet",
+      "role": "single",
+      "seed": 1,
+      "geom_a_id": 11,
+      "geom_b_id": 18,
+      "geom_a": "FL_hip_collision",
+      "geom_b": "FL_calf_collision3",
+      "body_a_id": 2,
+      "body_b_id": 4,
+      "body_a": "FL_hip_link",
+      "body_b": "FL_calf_link",
+      "category": "PROHIBITED_SELF",
+      "sub_category": "SELF_SAME_LEG_HIP_CALF",
+      "rule_id": "R3A_PROHIBITED_SAME_LEG_HIP_CALF",
+      "severity": "CRITICAL",
+      "t_start": 4.749,
+      "t_end": 4.8145,
+      "duration_s": 0.066,
+      "n_steps": 132,
+      "sim_dt": 0.0005,
+      "repeat_count": 1,
+      "contact_pos": [
+        3.5679,
+        6.662,
+        0.126
+      ],
+      "contact_normal": [
+        0.4498,
+        -0.057,
+        -0.8913
+      ],
+      "min_dist": -0.01288,
+      "peak_normal_force_N": 1229.72,
+      "summed_normal_force_N": 25793.04,
+      "peak_tangential_force_N": 1229.72,
+      "normal_impulse_Ns": 12.8965,
+      "tangential_impulse_Ns": 12.8823,
+      "robot_state_at_impact": {
+        "t": 4.749,
+        "pos": [
+          3.687,
+          6.501,
+          0.329
+        ],
+        "rpy_deg": [
+          -17.97,
+          28.34,
+          91.11
+        ],
+        "lin_vel": [
+          2.17,
+          0.229,
+          -0.105
+        ],
+        "ang_vel": [
+          -2.613,
+          1.202,
+          -0.233
+        ],
+        "cmd": [
+          2.2,
+          0.5,
+          0.5
+        ]
+      },
+      "baseline_tilt_deg": 28.34,
+      "peak_tilt_during_or_post_deg": 28.58,
+      "delta_tilt_deg": 0.24,
+      "destabilized": false,
+      "caused_fall": false,
+      "reason": "critical self-collision (SELF_SAME_LEG_HIP_CALF, fn=1229.7N, imp=12.90Ns, dur=0.066s)"
+    },
+    {
+      "scenario_id": "CMB_08",
+      "scenario_category": "Combined stress gauntlet",
+      "role": "single",
+      "seed": 2,
+      "geom_a_id": 11,
+      "geom_b_id": 18,
+      "geom_a": "FL_hip_collision",
+      "geom_b": "FL_calf_collision3",
+      "body_a_id": 2,
+      "body_b_id": 4,
+      "body_a": "FL_hip_link",
+      "body_b": "FL_calf_link",
+      "category": "PROHIBITED_SELF",
+      "sub_category": "SELF_SAME_LEG_HIP_CALF",
+      "rule_id": "R3A_PROHIBITED_SAME_LEG_HIP_CALF",
+      "severity": "CRITICAL",
+      "t_start": 4.749,
+      "t_end": 4.8145,
+      "duration_s": 0.066,
+      "n_steps": 132,
+      "sim_dt": 0.0005,
+      "repeat_count": 1,
+      "contact_pos": [
+        3.5679,
+        6.662,
+        0.126
+      ],
+      "contact_normal": [
+        0.4498,
+        -0.057,
+        -0.8913
+      ],
+      "min_dist": -0.01288,
+      "peak_normal_force_N": 1229.72,
+      "summed_normal_force_N": 25793.04,
+      "peak_tangential_force_N": 1229.72,
+      "normal_impulse_Ns": 12.8965,
+      "tangential_impulse_Ns": 12.8823,
+      "robot_state_at_impact": {
+        "t": 4.749,
+        "pos": [
+          3.687,
+          6.501,
+          0.329
+        ],
+        "rpy_deg": [
+          -17.97,
+          28.34,
+          91.11
+        ],
+        "lin_vel": [
+          2.17,
+          0.229,
+          -0.105
+        ],
+        "ang_vel": [
+          -2.613,
+          1.202,
+          -0.233
+        ],
+        "cmd": [
+          2.2,
+          0.5,
+          0.5
+        ]
+      },
+      "baseline_tilt_deg": 28.34,
+      "peak_tilt_during_or_post_deg": 28.58,
+      "delta_tilt_deg": 0.24,
+      "destabilized": false,
+      "caused_fall": false,
+      "reason": "critical self-collision (SELF_SAME_LEG_HIP_CALF, fn=1229.7N, imp=12.90Ns, dur=0.066s)"
+    },
+    {
+      "scenario_id": "HRD_12",
+      "scenario_category": "Hard gauntlet / XTerra judging",
+      "role": "single",
+      "seed": 1,
+      "geom_a_id": 20,
+      "geom_b_id": 42,
+      "geom_a": "trunk_front_right_collision",
+      "geom_b": "FR_calf_collision3",
+      "body_a_id": 1,
+      "body_b_id": 8,
+      "body_a": "base",
+      "body_b": "FR_calf_link",
+      "category": "PROHIBITED_SELF",
+      "sub_category": "SELF_TRUNK_LEG",
+      "rule_id": "R2B_PROHIBITED_TRUNK_LEG",
+      "severity": "CRITICAL",
+      "t_start": 13.475,
+      "t_end": 13.48,
+      "duration_s": 0.0055,
+      "n_steps": 11,
+      "sim_dt": 0.0005,
+      "repeat_count": 1,
+      "contact_pos": [
+        21.4404,
+        6.5411,
+        2.0148
+      ],
+      "contact_normal": [
+        0.092,
+        0.7335,
+        -0.6734
+      ],
+      "min_dist": -0.00439,
+      "peak_normal_force_N": 532.03,
+      "summed_normal_force_N": 5327.36,
+      "peak_tangential_force_N": 532.03,
+      "normal_impulse_Ns": 2.6637,
+      "tangential_impulse_Ns": 2.6637,
+      "robot_state_at_impact": {
+        "t": 13.475,
+        "pos": [
+          21.386,
+          6.654,
+          2.15
+        ],
+        "rpy_deg": [
+          -30.14,
+          67.9,
+          25.64
+        ],
+        "lin_vel": [
+          4.613,
+          0.801,
+          0.166
+        ],
+        "ang_vel": [
+          -1.351,
+          4.557,
+          -1.235
+        ],
+        "cmd": [
+          2.5,
+          0.0,
+          0.0
+        ]
+      },
+      "baseline_tilt_deg": 67.9,
+      "peak_tilt_during_or_post_deg": 68.8,
+      "delta_tilt_deg": 0.91,
+      "destabilized": true,
+      "caused_fall": true,
+      "reason": "critical self-collision (SELF_TRUNK_LEG, fn=532.0N, imp=2.66Ns, dur=0.005s)"
+    },
+    {
+      "scenario_id": "HRD_12",
+      "scenario_category": "Hard gauntlet / XTerra judging",
+      "role": "single",
+      "seed": 2,
+      "geom_a_id": 46,
+      "geom_b_id": 53,
+      "geom_a": "RL_hip_collision",
+      "geom_b": "RL_calf_collision3",
+      "body_a_id": 10,
+      "body_b_id": 12,
+      "body_a": "RL_hip_link",
+      "body_b": "RL_calf_link",
+      "category": "PROHIBITED_SELF",
+      "sub_category": "SELF_SAME_LEG_HIP_CALF",
+      "rule_id": "R3A_PROHIBITED_SAME_LEG_HIP_CALF",
+      "severity": "CRITICAL",
+      "t_start": 13.2845,
+      "t_end": 13.3065,
+      "duration_s": 0.0225,
+      "n_steps": 45,
+      "sim_dt": 0.0005,
+      "repeat_count": 1,
+      "contact_pos": [
+        21.1023,
+        6.4676,
+        2.6316
+      ],
+      "contact_normal": [
+        -0.7206,
+        -0.6569,
+        0.2218
+      ],
+      "min_dist": -0.00129,
+      "peak_normal_force_N": 17.92,
+      "summed_normal_force_N": 79.59,
+      "peak_tangential_force_N": 17.92,
+      "normal_impulse_Ns": 0.0398,
+      "tangential_impulse_Ns": 0.0398,
+      "robot_state_at_impact": {
+        "t": 13.2845,
+        "pos": [
+          21.343,
+          6.502,
+          2.453
+        ],
+        "rpy_deg": [
+          -23.42,
+          51.85,
+          45.93
+        ],
+        "lin_vel": [
+          3.917,
+          0.518,
+          -0.797
+        ],
+        "ang_vel": [
+          -1.804,
+          3.592,
+          0.222
+        ],
+        "cmd": [
+          2.5,
+          0.0,
+          0.0
+        ]
+      },
+      "baseline_tilt_deg": 51.85,
+      "peak_tilt_during_or_post_deg": 69.31,
+      "delta_tilt_deg": 17.45,
+      "destabilized": true,
+      "caused_fall": true,
+      "reason": "critical self-collision (SELF_SAME_LEG_HIP_CALF, fn=17.9N, imp=0.04Ns, dur=0.022s)"
+    },
+    {
+      "scenario_id": "RPO_13",
+      "scenario_category": "Repeated obstacle stress",
+      "role": "single",
+      "seed": 0,
+      "geom_a_id": 23,
+      "geom_b_id": 30,
+      "geom_a": "FR_hip_collision",
+      "geom_b": "FR_calf_collision3",
+      "body_a_id": 6,
+      "body_b_id": 8,
+      "body_a": "FR_hip_link",
+      "body_b": "FR_calf_link",
+      "category": "PROHIBITED_SELF",
+      "sub_category": "SELF_SAME_LEG_HIP_CALF",
+      "rule_id": "R3A_PROHIBITED_SAME_LEG_HIP_CALF",
+      "severity": "CRITICAL",
+      "t_start": 3.3935,
+      "t_end": 3.4035,
+      "duration_s": 0.0105,
+      "n_steps": 21,
+      "sim_dt": 0.0005,
+      "repeat_count": 1,
+      "contact_pos": [
+        0.2699,
+        1.4036,
+        0.5039
+      ],
+      "contact_normal": [
+        0.5467,
+        -0.7233,
+        -0.4219
+      ],
+      "min_dist": -0.00466,
+      "peak_normal_force_N": 0.0,
+      "summed_normal_force_N": 0.0,
+      "peak_tangential_force_N": 0.0,
+      "normal_impulse_Ns": 0.0,
+      "tangential_impulse_Ns": 0.0,
+      "robot_state_at_impact": {
+        "t": 3.3935,
+        "pos": [
+          0.037,
+          1.463,
+          0.354
+        ],
+        "rpy_deg": [
+          -46.17,
+          -12.46,
+          16.73
+        ],
+        "lin_vel": [
+          0.131,
+          0.492,
+          0.88
+        ],
+        "ang_vel": [
+          1.466,
+          -3.922,
+          2.519
+        ],
+        "cmd": [
+          0.0,
+          0.8,
+          0.0
+        ]
+      },
+      "baseline_tilt_deg": 46.17,
+      "peak_tilt_during_or_post_deg": 77.25,
+      "delta_tilt_deg": 31.08,
+      "destabilized": true,
+      "caused_fall": true,
+      "reason": "critical self-collision (SELF_SAME_LEG_HIP_CALF, fn=0.0N, imp=0.00Ns, dur=0.011s)"
+    },
+    {
+      "scenario_id": "WFR_25",
+      "scenario_category": "Per-wheel friction stress",
+      "role": "single",
+      "seed": 0,
+      "geom_a_id": 3,
+      "geom_b_id": 10,
+      "geom_a": "trunk_front_left_collision",
+      "geom_b": "FL_thigh_collision1",
+      "body_a_id": 1,
+      "body_b_id": 3,
+      "body_a": "base",
+      "body_b": "FL_thigh_link",
+      "category": "PROHIBITED_SELF",
+      "sub_category": "SELF_TRUNK_LEG",
+      "rule_id": "R2B_PROHIBITED_TRUNK_LEG",
+      "severity": "CRITICAL",
+      "t_start": 6.0685,
+      "t_end": 6.0965,
+      "duration_s": 0.0285,
+      "n_steps": 57,
+      "sim_dt": 0.0005,
+      "repeat_count": 1,
+      "contact_pos": [
+        22.8551,
+        -0.7319,
+        0.2078
+      ],
+      "contact_normal": [
+        0.7529,
+        0.0706,
+        -0.6544
+      ],
+      "min_dist": -0.00299,
+      "peak_normal_force_N": 1602.11,
+      "summed_normal_force_N": 30682.6,
+      "peak_tangential_force_N": 1433.76,
+      "normal_impulse_Ns": 15.3413,
+      "tangential_impulse_Ns": 14.7607,
+      "robot_state_at_impact": {
+        "t": 6.0685,
+        "pos": [
+          22.726,
+          -0.604,
+          0.294
+        ],
+        "rpy_deg": [
+          -6.03,
+          -11.84,
+          -74.19
+        ],
+        "lin_vel": [
+          1.861,
+          5.448,
+          -0.049
+        ],
+        "ang_vel": [
+          -2.217,
+          -1.694,
+          -2.578
+        ],
+        "cmd": [
+          2.5,
+          0.0,
+          0.0
+        ]
+      },
+      "baseline_tilt_deg": 11.84,
+      "peak_tilt_during_or_post_deg": 26.21,
+      "delta_tilt_deg": 14.37,
+      "destabilized": true,
+      "caused_fall": true,
+      "reason": "critical self-collision (SELF_TRUNK_LEG, fn=1602.1N, imp=15.34Ns, dur=0.029s)"
+    },
+    {
+      "scenario_id": "WFR_25",
+      "scenario_category": "Per-wheel friction stress",
+      "role": "single",
+      "seed": 0,
+      "geom_a_id": 3,
+      "geom_b_id": 11,
+      "geom_a": "trunk_front_left_collision",
+      "geom_b": "FL_thigh_collision2",
+      "body_a_id": 1,
+      "body_b_id": 3,
+      "body_a": "base",
+      "body_b": "FL_thigh_link",
+      "category": "PROHIBITED_SELF",
+      "sub_category": "SELF_TRUNK_LEG",
+      "rule_id": "R2B_PROHIBITED_TRUNK_LEG",
+      "severity": "CRITICAL",
+      "t_start": 6.0685,
+      "t_end": 6.0965,
+      "duration_s": 0.0285,
+      "n_steps": 57,
+      "sim_dt": 0.0005,
+      "repeat_count": 1,
+      "contact_pos": [
+        22.8604,
+        -0.7149,
+        0.2036
+      ],
+      "contact_normal": [
+        0.7529,
+        0.0706,
+        -0.6544
+      ],
+      "min_dist": -0.00299,
+      "peak_normal_force_N": 1412.1,
+      "summed_normal_force_N": 37991.14,
+      "peak_tangential_force_N": 1412.1,
+      "normal_impulse_Ns": 18.9956,
+      "tangential_impulse_Ns": 18.4352,
+      "robot_state_at_impact": {
+        "t": 6.0685,
+        "pos": [
+          22.726,
+          -0.604,
+          0.294
+        ],
+        "rpy_deg": [
+          -6.03,
+          -11.84,
+          -74.19
+        ],
+        "lin_vel": [
+          1.861,
+          5.448,
+          -0.049
+        ],
+        "ang_vel": [
+          -2.217,
+          -1.694,
+          -2.578
+        ],
+        "cmd": [
+          2.5,
+          0.0,
+          0.0
+        ]
+      },
+      "baseline_tilt_deg": 11.84,
+      "peak_tilt_during_or_post_deg": 26.21,
+      "delta_tilt_deg": 14.37,
+      "destabilized": true,
+      "caused_fall": true,
+      "reason": "critical self-collision (SELF_TRUNK_LEG, fn=1412.1N, imp=19.00Ns, dur=0.029s)"
+    },
+    {
+      "scenario_id": "WFR_25",
+      "scenario_category": "Per-wheel friction stress",
+      "role": "single",
+      "seed": 0,
+      "geom_a_id": 17,
+      "geom_b_id": 37,
+      "geom_a": "FL_wheel_collision",
+      "geom_b": "RL_calf_collision3",
+      "body_a_id": 5,
+      "body_b_id": 12,
+      "body_a": "FL_wheel",
+      "body_b": "RL_calf_link",
+      "category": "PROHIBITED_SELF",
+      "sub_category": "SELF_CROSS_LEG_FR",
+      "rule_id": "R4C_PROHIBITED_FRONT_REAR_LEG",
+      "severity": "CRITICAL",
+      "t_start": 6.373,
+      "t_end": 6.393,
+      "duration_s": 0.0205,
+      "n_steps": 41,
+      "sim_dt": 0.0005,
+      "repeat_count": 1,
+      "contact_pos": [
+        24.6066,
+        -0.9407,
+        0.0894
+      ],
+      "contact_normal": [
+        0.9382,
+        -0.333,
+        -0.0943
+      ],
+      "min_dist": -0.00688,
+      "peak_normal_force_N": 872.8,
+      "summed_normal_force_N": 9387.55,
+      "peak_tangential_force_N": 420.65,
+      "normal_impulse_Ns": 4.6938,
+      "tangential_impulse_Ns": 2.7083,
+      "robot_state_at_impact": {
+        "t": 6.373,
+        "pos": [
+          24.508,
+          -0.65,
+          0.232
+        ],
+        "rpy_deg": [
+          -13.95,
+          -26.77,
+          -119.01
+        ],
+        "lin_vel": [
+          -2.721,
+          4.985,
+          2.464
+        ],
+        "ang_vel": [
+          0.046,
+          0.641,
+          -2.095
+        ],
+        "cmd": [
+          2.5,
+          0.0,
+          0.0
+        ]
+      },
+      "baseline_tilt_deg": 26.77,
+      "peak_tilt_during_or_post_deg": 36.65,
+      "delta_tilt_deg": 9.88,
+      "destabilized": true,
+      "caused_fall": true,
+      "reason": "critical self-collision (SELF_CROSS_LEG_FR, fn=872.8N, imp=4.69Ns, dur=0.021s)"
+    },
+    {
+      "scenario_id": "WFR_25",
+      "scenario_category": "Per-wheel friction stress",
+      "role": "single",
+      "seed": 0,
+      "geom_a_id": 17,
+      "geom_b_id": 39,
+      "geom_a": "FL_wheel_collision",
+      "geom_b": "RL_wheel_collision",
+      "body_a_id": 5,
+      "body_b_id": 13,
+      "body_a": "FL_wheel",
+      "body_b": "RL_wheel",
+      "category": "PROHIBITED_SELF",
+      "sub_category": "SELF_WHEEL_WHEEL",
+      "rule_id": "R4A_PROHIBITED_WHEEL_WHEEL",
+      "severity": "CRITICAL",
+      "t_start": 6.4135,
+      "t_end": 6.46,
+      "duration_s": 0.047,
+      "n_steps": 94,
+      "sim_dt": 0.0005,
+      "repeat_count": 1,
+      "contact_pos": [
+        24.7832,
+        -0.9837,
+        0.1746
+      ],
+      "contact_normal": [
+        0.8498,
+        -0.5267,
+        -0.0197
+      ],
+      "min_dist": -0.01301,
+      "peak_normal_force_N": 1248.36,
+      "summed_normal_force_N": 58693.39,
+      "peak_tangential_force_N": 533.79,
+      "normal_impulse_Ns": 29.3467,
+      "tangential_impulse_Ns": 14.2022,
+      "robot_state_at_impact": {
+        "t": 6.4135,
+        "pos": [
+          24.759,
+          -0.649,
+          0.229
+        ],
+        "rpy_deg": [
+          -13.04,
+          -26.12,
+          -124.56
+        ],
+        "lin_vel": [
+          -3.198,
+          4.588,
+          2.562
+        ],
+        "ang_vel": [
+          -1.787,
+          0.428,
+          -2.403
+        ],
+        "cmd": [
+          2.5,
+          0.0,
+          0.0
+        ]
+      },
+      "baseline_tilt_deg": 26.12,
+      "peak_tilt_during_or_post_deg": 36.65,
+      "delta_tilt_deg": 10.53,
+      "destabilized": true,
+      "caused_fall": true,
+      "reason": "critical self-collision (SELF_WHEEL_WHEEL, fn=1248.4N, imp=29.35Ns, dur=0.047s)"
+    },
+    {
+      "scenario_id": "WFR_25",
+      "scenario_category": "Per-wheel friction stress",
+      "role": "single",
+      "seed": 0,
+      "geom_a_id": 17,
+      "geom_b_id": 37,
+      "geom_a": "FL_wheel_collision",
+      "geom_b": "RL_calf_collision3",
+      "body_a_id": 5,
+      "body_b_id": 12,
+      "body_a": "FL_wheel",
+      "body_b": "RL_calf_link",
+      "category": "PROHIBITED_SELF",
+      "sub_category": "SELF_CROSS_LEG_FR",
+      "rule_id": "R4C_PROHIBITED_FRONT_REAR_LEG",
+      "severity": "CRITICAL",
+      "t_start": 6.437,
+      "t_end": 6.46,
+      "duration_s": 0.0235,
+      "n_steps": 47,
+      "sim_dt": 0.0005,
+      "repeat_count": 2,
+      "contact_pos": [
+        24.8466,
+        -0.8881,
+        0.1756
+      ],
+      "contact_normal": [
+        0.7832,
+        0.6046,
+        -0.1454
+      ],
+      "min_dist": -0.00723,
+      "peak_normal_force_N": 1114.5,
+      "summed_normal_force_N": 27638.74,
+      "peak_tangential_force_N": 891.7,
+      "normal_impulse_Ns": 13.8194,
+      "tangential_impulse_Ns": 8.8275,
+      "robot_state_at_impact": {
+        "t": 6.437,
+        "pos": [
+          24.898,
+          -0.651,
+          0.229
+        ],
+        "rpy_deg": [
+          -15.76,
+          -28.91,
+          -127.38
+        ],
+        "lin_vel": [
+          -2.651,
+          3.88,
+          2.929
+        ],
+        "ang_vel": [
+          -4.23,
+          -4.28,
+          -1.986
+        ],
+        "cmd": [
+          2.5,
+          0.0,
+          0.0
+        ]
+      },
+      "baseline_tilt_deg": 28.91,
+      "peak_tilt_during_or_post_deg": 36.65,
+      "delta_tilt_deg": 7.74,
+      "destabilized": true,
+      "caused_fall": true,
+      "reason": "critical self-collision (SELF_CROSS_LEG_FR, fn=1114.5N, imp=13.82Ns, dur=0.024s)"
+    },
+    {
+      "scenario_id": "WFR_25",
+      "scenario_category": "Per-wheel friction stress",
+      "role": "single",
+      "seed": 0,
+      "geom_a_id": 3,
+      "geom_b_id": 11,
+      "geom_a": "trunk_front_left_collision",
+      "geom_b": "FL_thigh_collision2",
+      "body_a_id": 1,
+      "body_b_id": 3,
+      "body_a": "base",
+      "body_b": "FL_thigh_link",
+      "category": "PROHIBITED_SELF",
+      "sub_category": "SELF_TRUNK_LEG",
+      "rule_id": "R2B_PROHIBITED_TRUNK_LEG",
+      "severity": "CRITICAL",
+      "t_start": 6.4485,
+      "t_end": 6.4555,
+      "duration_s": 0.0075,
+      "n_steps": 15,
+      "sim_dt": 0.0005,
+      "repeat_count": 2,
+      "contact_pos": [
+        24.898,
+        -0.8214,
+        0.1941
+      ],
+      "contact_normal": [
+        0.1989,
+        -0.7039,
+        -0.6819
+      ],
+      "min_dist": -0.00252,
+      "peak_normal_force_N": 1597.19,
+      "summed_normal_force_N": 9606.73,
+      "peak_tangential_force_N": 763.71,
+      "normal_impulse_Ns": 4.8034,
+      "tangential_impulse_Ns": 3.0877,
+      "robot_state_at_impact": {
+        "t": 6.4485,
+        "pos": [
+          24.96,
+          -0.654,
+          0.232
+        ],
+        "rpy_deg": [
+          -18.15,
+          -32.54,
+          -127.72
+        ],
+        "lin_vel": [
+          -2.443,
+          3.744,
+          3.098
+        ],
+        "ang_vel": [
+          -3.029,
+          -5.457,
+          -1.901
+        ],
+        "cmd": [
+          2.5,
+          0.0,
+          0.0
+        ]
+      },
+      "baseline_tilt_deg": 32.54,
+      "peak_tilt_during_or_post_deg": 36.65,
+      "delta_tilt_deg": 4.11,
+      "destabilized": true,
+      "caused_fall": true,
+      "reason": "critical self-collision (SELF_TRUNK_LEG, fn=1597.2N, imp=4.80Ns, dur=0.007s)"
+    },
+    {
+      "scenario_id": "WFR_25",
+      "scenario_category": "Per-wheel friction stress",
+      "role": "single",
+      "seed": 0,
+      "geom_a_id": 3,
+      "geom_b_id": 10,
+      "geom_a": "trunk_front_left_collision",
+      "geom_b": "FL_thigh_collision1",
+      "body_a_id": 1,
+      "body_b_id": 3,
+      "body_a": "base",
+      "body_b": "FL_thigh_link",
+      "category": "PROHIBITED_SELF",
+      "sub_category": "SELF_TRUNK_LEG",
+      "rule_id": "R2B_PROHIBITED_TRUNK_LEG",
+      "severity": "CRITICAL",
+      "t_start": 6.4485,
+      "t_end": 6.46,
+      "duration_s": 0.012,
+      "n_steps": 24,
+      "sim_dt": 0.0005,
+      "repeat_count": 2,
+      "contact_pos": [
+        24.938,
+        -0.8229,
+        0.2146
+      ],
+      "contact_normal": [
+        0.1989,
+        -0.7039,
+        -0.6819
+      ],
+      "min_dist": -0.00922,
+      "peak_normal_force_N": 6930.62,
+      "summed_normal_force_N": 103102.48,
+      "peak_tangential_force_N": 6875.39,
+      "normal_impulse_Ns": 51.5512,
+      "tangential_impulse_Ns": 39.961,
+      "robot_state_at_impact": {
+        "t": 6.4485,
+        "pos": [
+          24.96,
+          -0.654,
+          0.232
+        ],
+        "rpy_deg": [
+          -18.15,
+          -32.54,
+          -127.72
+        ],
+        "lin_vel": [
+          -2.443,
+          3.744,
+          3.098
+        ],
+        "ang_vel": [
+          -3.029,
+          -5.457,
+          -1.901
+        ],
+        "cmd": [
+          2.5,
+          0.0,
+          0.0
+        ]
+      },
+      "baseline_tilt_deg": 32.54,
+      "peak_tilt_during_or_post_deg": 36.65,
+      "delta_tilt_deg": 4.11,
+      "destabilized": true,
+      "caused_fall": true,
+      "reason": "critical self-collision (SELF_TRUNK_LEG, fn=6930.6N, imp=51.55Ns, dur=0.012s)"
+    }
+  ]
+}

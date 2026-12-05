@@ -369,3 +369,16 @@ checkpoint. Unit xt-robustmaxnew; live TB :6009. Tests 365 passed. ~3 h per roun
   tests (test_speed_score_adds_cmd75_when_probed, test_evaluator_probes_up_to_the_cap); 360 passed. Fresh hub
   (code e04eb022055d), REF hi75_300 cap 7.5, xt-robustmaxnew launched 02:58; xt-after-search re-armed.
   fine_tune/ops/boundary_cmd75.py is no longer needed (kept as the record of the planned boundary path).
+
+- 2026-12-05 14:01-16:54 **action-std reduction test on hi75_300** (user: test which method works; not on the curriculum):
+  conv2 two arms, beta 3.0 (b3) and 0.3 (b03), 1200 it, std 1.874 -> 0.25 (`train/branches/launch_actionreduction.sh`).
+  Battery vs hi75 (`train/branches/eval_actionreduction.py`, 576 Terrain.py runs + speed probe + organiser step
+  commands + audit + slopes + torque): falls hi75 76, b3_m1000 82, b3_m1199 88, b03_m1000 91, b03_m1199 73 (only
+  passer). 462-scenario hw-readiness suite (branch feat/hw-readiness-eval-viewer) on hi75, b3_m1000, b03_m1199
+  and the Lim_33-35 submission (b03_m1000 run stopped by the user): all SAFETY_FAIL; b3_m1000 closest to hi75; b03_m1199 adds 25 deg downhill
+  braking falls with trunk-thigh impacts; Lim_33-35 fails ramps with hip-calf impacts. Results: logs/actionreduction/,
+  logs/hw_eval_20261205/. Committed on final_submission from a clean worktree (xterra_final_submission was switched to
+  fine_tune_merged by another session). Nothing exported.
+  Submission candidates (user 18:50): `sub_metA/` = method A b3_m1000, `sub_metB/` = method B b03_m1199 (final.pt,
+  deploy.yaml, agent.yaml, final_weights.pt, MODEL_CARD.md; exports = the evaluated ones, hashes checked). The root
+  final.pt / submission/ are unchanged.

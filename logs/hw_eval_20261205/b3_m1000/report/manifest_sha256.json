@@ -1,0 +1,22 @@
+{
+  "generated_utc": "2026-12-05T12:01:07Z",
+  "decision": "SAFETY_FAIL",
+  "threshold_config_version": "2.2.0-xterra-selfcol-refined",
+  "files": {
+    "report.json": "5431df601ea5d39bc7b1514d2626d067a9702b234d9ffe3b4ece22f6ab66b71d",
+    "report.md": "28174ba6b9a76686762bfb230c2889bf12c60056f88eae0dddcfa5e338ca3327",
+    "scenarios.csv": "c07536ebfc25de61a90c86404a79874fd245b1bf06ccd0e28d5473ec1a33110a",
+    "collision_events.json": "448efdc89db1b4bc250e98198f6a2997f0e0075302c1813cfbdbc776e0737697",
+    "self_collision_events.csv": "c3588fda2ffc2100dd26bfbd44bec5e8ce3b94a38b6391b2cc71396832f5fdb5",
+    "collision_events.csv": "c3588fda2ffc2100dd26bfbd44bec5e8ce3b94a38b6391b2cc71396832f5fdb5",
+    "external_contacts_diagnostic.json": "a99d5e5594c37dc9ee7712491e815aabd1cafa52f58f48afda813473f9d2923f",
+    "fall_events.json": "c3cc00fa7b7d992cb1d2cdfe1ba074ae010a4494831706c41b29548daeb9c0bc",
+    "threshold_calibration.json": "fca8f3ec572d9fb614b2880b3c5086c4d3a6d7901bd958e1eb390b7170e3eaa1",
+    "scenario_coverage.json": "64627e210d015aacda26438dbd585b612c7e5d66878de0e5c5f908c5ce612391",
+    "regression_comparison.json": "318a083875035f861ac279b2f4d420af88c140eb104f3761225046f236739799",
+    "self_collision_report.md": "50613f8a2e05edaeab84734e510a4bebadc3708e0916cd8b5b9edc90e4c0019e",
+    "failures_compilation.md": "b0beef62cc260d5497f6e7811a3364c2e8f712631b664ba6a6cfe321542779d6",
+    "plots/category_pass_rates.png": "531aeba39acfda800d860cab34c2b5bdb9157492424d9f6abdc286c90ae6bb1a",
+    "plots/actuator_torque_duty.png": "c883ab628bfde961500b66725edf6e03ac6719bc1534208b435fe2528d9e1137"
+  }
+}

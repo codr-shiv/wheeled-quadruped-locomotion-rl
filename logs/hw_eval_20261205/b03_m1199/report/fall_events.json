@@ -1,0 +1,4048 @@
+{
+  "schema_version": "2.0",
+  "rollouts_classification_counts": {
+    "NOMINAL": 554,
+    "RECOVERED": 36,
+    "UNRECOVERABLE": 2,
+    "FALL_CONFIRMED": 10
+  },
+  "total_fall_detector_events": 84,
+  "events": [
+    {
+      "scenario_id": "CMD_12",
+      "scenario_category": "Command tracking",
+      "role": "single",
+      "seed": 0,
+      "final_classification": "RECOVERED",
+      "classification": "TRANSIENT_INSTABILITY",
+      "t_onset": 4.58,
+      "t_end": 4.6,
+      "peak_tilt_deg": 6.39,
+      "min_height_m": 0.4169,
+      "peak_ang_rate_rad_s": 4.289,
+      "trigger_signals": [
+        "ang_rate>=3.0"
+      ],
+      "robot_state": {
+        "t": 4.58,
+        "pos": [
+          11.704,
+          0.012,
+          0.417
+        ],
+        "rpy_deg": [
+          -3.77,
+          5.16,
+          2.48
+        ],
+        "terrain_tilt_deg": 6.39,
+        "gravity_tilt_deg": 6.39,
+        "support_slope_deg": 0.0,
+        "lin_vel": [
+          5.02,
+          -0.013,
+          0.579
+        ],
+        "ang_vel": [
+          -3.858,
+          1.875,
+          0.653
+        ],
+        "cmd": [
+          -3.0,
+          0.0,
+          0.0
+        ]
+      },
+      "recovered": true
+    },
+    {
+      "scenario_id": "CMD_12",
+      "scenario_category": "Command tracking",
+      "role": "single",
+      "seed": 0,
+      "final_classification": "RECOVERED",
+      "classification": "RECOVERED",
+      "t_onset": 4.58,
+      "t_end": 5.1,
+      "peak_tilt_deg": 6.39,
+      "min_height_m": 0.4169,
+      "peak_ang_rate_rad_s": 4.289,
+      "trigger_signals": [
+        "ang_rate>=3.0"
+      ],
+      "robot_state": {
+        "t": 5.1,
+        "pos": [
+          13.496,
+          0.03,
+          0.477
+        ],
+        "rpy_deg": [
+          0.54,
+          1.83,
+          1.66
+        ],
+        "terrain_tilt_deg": 1.91,
+        "gravity_tilt_deg": 1.91,
+        "support_slope_deg": 0.0,
+        "lin_vel": [
+          2.012,
+          -0.03,
+          0.077
+        ],
+        "ang_vel": [
+          0.053,
+          -0.384,
+          -0.009
+        ],
+        "cmd": [
+          -3.0,
+          0.0,
+          0.0
+        ]
+      },
+      "recovered": true
+    },
+    {
+      "scenario_id": "WRP_06",
+      "scenario_category": "Deployment wrappers",
+      "role": "single",
+      "seed": 0,
+      "final_classification": "RECOVERED",
+      "classification": "TRANSIENT_INSTABILITY",
+      "t_onset": 4.02,
+      "t_end": 4.28,
+      "peak_tilt_deg": 25.12,
+      "min_height_m": 0.3808,
+      "peak_ang_rate_rad_s": 4.844,
+      "trigger_signals": [
+        "ang_rate>=3.0",
+        "tilt>=22deg"
+      ],
+      "robot_state": {
+        "t": 4.02,
+        "pos": [
+          12.063,
+          -0.055,
+          0.381
+        ],
+        "rpy_deg": [
+          2.21,
+          -1.86,
+          -0.4
+        ],
+        "terrain_tilt_deg": 2.89,
+        "gravity_tilt_deg": 2.89,
+        "support_slope_deg": 0.0,
+        "lin_vel": [
+          4.545,
+          0.15,
+          0.007
+        ],
+        "ang_vel": [
+          3.375,
+          0.165,
+          0.094
+        ],
+        "cmd": [
+          4.0,
+          0.0,
+          0.0
+        ]
+      },
+      "recovered": true
+    },
+    {
+      "scenario_id": "WRP_06",
+      "scenario_category": "Deployment wrappers",
+      "role": "single",
+      "seed": 0,
+      "final_classification": "RECOVERED",
+      "classification": "RECOVERED",
+      "t_onset": 4.02,
+      "t_end": 4.78,
+      "peak_tilt_deg": 25.12,
+      "min_height_m": 0.3808,
+      "peak_ang_rate_rad_s": 4.844,
+      "trigger_signals": [
+        "ang_rate>=3.0",
+        "tilt>=22deg"
+      ],
+      "robot_state": {
+        "t": 4.78,
+        "pos": [
+          14.371,
+          -0.104,
+          0.404
+        ],
+        "rpy_deg": [
+          -0.07,
+          -1.41,
+          -2.37
+        ],
+        "terrain_tilt_deg": 1.41,
+        "gravity_tilt_deg": 1.41,
+        "support_slope_deg": 0.0,
+        "lin_vel": [
+          2.069,
+          -0.031,
+          -0.069
+        ],
+        "ang_vel": [
+          0.001,
+          -0.299,
+          -0.012
+        ],
+        "cmd": [
+          4.0,
+          0.0,
+          0.0
+        ]
+      },
+      "recovered": true
+    },
+    {
+      "scenario_id": "WRP_08",
+      "scenario_category": "Deployment wrappers",
+      "role": "single",
+      "seed": 0,
+      "final_classification": "UNRECOVERABLE",
+      "classification": "UNRECOVERABLE",
+      "t_onset": 9.32,
+      "t_end": 9.98,
+      "peak_tilt_deg": 3.59,
+      "min_height_m": 0.405,
+      "peak_ang_rate_rad_s": 3.034,
+      "trigger_signals": [
+        "ang_rate>=3.0"
+      ],
+      "robot_state": {
+        "t": 9.98,
+        "pos": [
+          54.518,
+          -0.575,
+          0.406
+        ],
+        "rpy_deg": [
+          -1.46,
+          -1.46,
+          -2.7
+        ],
+        "lin_vel": [
+          7.02,
+          0.173,
+          -0.081
+        ],
+        "cmd": [
+          9.0,
+          0.0,
+          0.0
+        ]
+      },
+      "recovered": false
+    },
+    {
+      "scenario_id": "WRP_10",
+      "scenario_category": "Deployment wrappers",
+      "role": "single",
+      "seed": 0,
+      "final_classification": "RECOVERED",
+      "classification": "TRANSIENT_INSTABILITY",
+      "t_onset": 3.54,
+      "t_end": 3.72,
+      "peak_tilt_deg": 9.71,
+      "min_height_m": 0.3812,
+      "peak_ang_rate_rad_s": 3.227,
+      "trigger_signals": [
+        "ang_rate>=3.0"
+      ],
+      "robot_state": {
+        "t": 3.54,
+        "pos": [
+          9.884,
+          -0.031,
+          0.381
+        ],
+        "rpy_deg": [
+          5.77,
+          -2.04,
+          -0.29
+        ],
+        "terrain_tilt_deg": 6.12,
+        "gravity_tilt_deg": 6.12,
+        "support_slope_deg": 0.0,
+        "lin_vel": [
+          4.468,
+          0.058,
+          -0.177
+        ],
+        "ang_vel": [
+          3.169,
+          -0.258,
+          -0.03
+        ],
+        "cmd": [
+          4.0,
+          0.0,
+          0.0
+        ]
+      },
+      "recovered": true
+    },
+    {
+      "scenario_id": "WRP_10",
+      "scenario_category": "Deployment wrappers",
+      "role": "single",
+      "seed": 0,
+      "final_classification": "RECOVERED",
+      "classification": "RECOVERED",
+      "t_onset": 3.54,
+      "t_end": 4.22,
+      "peak_tilt_deg": 9.71,
+      "min_height_m": 0.3812,
+      "peak_ang_rate_rad_s": 3.227,
+      "trigger_signals": [
+        "ang_rate>=3.0"
+      ],
+      "robot_state": {
+        "t": 4.22,
+        "pos": [
+          11.981,
+          -0.05,
+          0.401
+        ],
+        "rpy_deg": [
+          0.89,
+          -0.18,
+          0.01
+        ],
+        "terrain_tilt_deg": 0.91,
+        "gravity_tilt_deg": 0.91,
+        "support_slope_deg": 0.0,
+        "lin_vel": [
+          2.029,
+          -0.0,
+          -0.005
+        ],
+        "ang_vel": [
+          -0.152,
+          -0.358,
+          0.028
+        ],
+        "cmd": [
+          4.0,
+          0.0,
+          0.0
+        ]
+      },
+      "recovered": true
+    },
+    {
+      "scenario_id": "RMP_18",
+      "scenario_category": "Ramp all-directional stress",
+      "role": "single",
+      "seed": 0,
+      "final_classification": "RECOVERED",
+      "classification": "TRANSIENT_INSTABILITY",
+      "t_onset": 9.12,
+      "t_end": 9.36,
+      "peak_tilt_deg": 22.94,
+      "min_height_m": 2.4795,
+      "peak_ang_rate_rad_s": 0.615,
+      "trigger_signals": [
+        "tilt>=22deg"
+      ],
+      "robot_state": {
+        "t": 9.12,
+        "pos": [
+          14.358,
+          0.008,
+          2.623
+        ],
+        "rpy_deg": [
+          -1.08,
+          22.23,
+          -0.32
+        ],
+        "terrain_tilt_deg": 22.25,
+        "gravity_tilt_deg": 22.25,
+        "support_slope_deg": 0.0,
+        "lin_vel": [
+          3.616,
+          -0.026,
+          -0.32
+        ],
+        "ang_vel": [
+          -0.38,
+          0.483,
+          -0.034
+        ],
+        "cmd": [
+          3.0,
+          0.0,
+          0.0
+        ]
+      },
+      "recovered": true
+    },
+    {
+      "scenario_id": "RMP_18",
+      "scenario_category": "Ramp all-directional stress",
+      "role": "single",
+      "seed": 0,
+      "final_classification": "RECOVERED",
+      "classification": "RECOVERED",
+      "t_onset": 9.12,
+      "t_end": 9.86,
+      "peak_tilt_deg": 22.94,
+      "min_height_m": 2.4795,
+      "peak_ang_rate_rad_s": 0.615,
+      "trigger_signals": [
+        "tilt>=22deg"
+      ],
+      "robot_state": {
+        "t": 9.86,
+        "pos": [
+          16.472,
+          -0.059,
+          1.515
+        ],
+        "rpy_deg": [
+          -3.23,
+          8.95,
+          -0.31
+        ],
+        "terrain_tilt_deg": 9.51,
+        "gravity_tilt_deg": 9.51,
+        "support_slope_deg": 0.0,
+        "lin_vel": [
+          2.438,
+          -0.07,
+          -0.761
+        ],
+        "ang_vel": [
+          -0.148,
+          -0.053,
+          -0.066
+        ],
+        "cmd": [
+          3.0,
+          0.0,
+          0.0
+        ]
+      },
+      "recovered": true
+    },
+    {
+      "scenario_id": "TIP_03",
+      "scenario_category": "Tip control/recovery",
+      "role": "single",
+      "seed": 0,
+      "final_classification": "RECOVERED",
+      "classification": "TRANSIENT_INSTABILITY",
+      "t_onset": 4.18,
+      "t_end": 4.22,
+      "peak_tilt_deg": 7.68,
+      "min_height_m": 0.4111,
+      "peak_ang_rate_rad_s": 3.113,
+      "trigger_signals": [
+        "ang_rate>=3.0"
+      ],
+      "robot_state": {
+        "t": 4.18,
+        "pos": [
+          4.762,
+          -0.003,
+          0.411
+        ],
+        "rpy_deg": [
+          7.53,
+          -1.48,
+          -0.01
+        ],
+        "terrain_tilt_deg": 7.68,
+        "gravity_tilt_deg": 7.68,
+        "support_slope_deg": 0.0,
+        "lin_vel": [
+          1.472,
+          -0.165,
+          0.029
+        ],
+        "ang_vel": [
+          -3.111,
+          -0.117,
+          -0.102
+        ],
+        "cmd": [
+          1.5,
+          0.0,
+          0.0
+        ]
+      },
+      "recovered": true
+    },
+    {
+      "scenario_id": "TIP_03",
+      "scenario_category": "Tip control/recovery",
+      "role": "single",
+      "seed": 0,
+      "final_classification": "RECOVERED",
+      "classification": "RECOVERED",
+      "t_onset": 4.18,
+      "t_end": 4.72,
+      "peak_tilt_deg": 7.68,
+      "min_height_m": 0.4111,
+      "peak_ang_rate_rad_s": 3.113,
+      "trigger_signals": [
+        "ang_rate>=3.0"
+      ],
+      "robot_state": {
+        "t": 4.72,
+        "pos": [
+          5.569,
+          -0.003,
+          0.408
+        ],
+        "rpy_deg": [
+          0.33,
+          -1.11,
+          -0.03
+        ],
+        "terrain_tilt_deg": 1.16,
+        "gravity_tilt_deg": 1.16,
+        "support_slope_deg": 0.0,
+        "lin_vel": [
+          1.507,
+          0.006,
+          -0.035
+        ],
+        "ang_vel": [
+          -0.009,
+          0.009,
+          -0.003
+        ],
+        "cmd": [
+          1.5,
+          0.0,
+          0.0
+        ]
+      },
+      "recovered": true
+    },
+    {
+      "scenario_id": "TIP_04",
+      "scenario_category": "Tip control/recovery",
+      "role": "single",
+      "seed": 0,
+      "final_classification": "RECOVERED",
+      "classification": "TRANSIENT_INSTABILITY",
+      "t_onset": 4.02,
+      "t_end": 4.26,
+      "peak_tilt_deg": 22.93,
+      "min_height_m": 0.4011,
+      "peak_ang_rate_rad_s": 4.493,
+      "trigger_signals": [
+        "ang_rate>=3.0",
+        "tilt>=22deg"
+      ],
+      "robot_state": {
+        "t": 4.02,
+        "pos": [
+          9.029,
+          -0.014,
+          0.401
+        ],
+        "rpy_deg": [
+          2.09,
+          -2.84,
+          -0.16
+        ],
+        "terrain_tilt_deg": 3.52,
+        "gravity_tilt_deg": 3.52,
+        "support_slope_deg": 0.0,
+        "lin_vel": [
+          3.133,
+          0.147,
+          -0.126
+        ],
+        "ang_vel": [
+          3.732,
+          -0.102,
+          0.032
+        ],
+        "cmd": [
+          3.0,
+          0.0,
+          0.0
+        ]
+      },
+      "recovered": true
+    },
+    {
+      "scenario_id": "TIP_04",
+      "scenario_category": "Tip control/recovery",
+      "role": "single",
+      "seed": 0,
+      "final_classification": "RECOVERED",
+      "classification": "RECOVERED",
+      "t_onset": 4.02,
+      "t_end": 4.76,
+      "peak_tilt_deg": 22.93,
+      "min_height_m": 0.4011,
+      "peak_ang_rate_rad_s": 4.493,
+      "trigger_signals": [
+        "ang_rate>=3.0",
+        "tilt>=22deg"
+      ],
+      "robot_state": {
+        "t": 4.76,
+        "pos": [
+          11.232,
+          -0.014,
+          0.402
+        ],
+        "rpy_deg": [
+          -1.12,
+          -2.51,
+          -0.1
+        ],
+        "terrain_tilt_deg": 2.75,
+        "gravity_tilt_deg": 2.75,
+        "support_slope_deg": 0.0,
+        "lin_vel": [
+          2.94,
+          -0.006,
+          -0.213
+        ],
+        "ang_vel": [
+          0.153,
+          -0.005,
+          -0.106
+        ],
+        "cmd": [
+          3.0,
+          0.0,
+          0.0
+        ]
+      },
+      "recovered": true
+    },
+    {
+      "scenario_id": "TIP_05",
+      "scenario_category": "Tip control/recovery",
+      "role": "single",
+      "seed": 0,
+      "final_classification": "RECOVERED",
+      "classification": "TRANSIENT_INSTABILITY",
+      "t_onset": 4.04,
+      "t_end": 4.24,
+      "peak_tilt_deg": 6.98,
+      "min_height_m": 0.3994,
+      "peak_ang_rate_rad_s": 3.354,
+      "trigger_signals": [
+        "ang_rate>=3.0"
+      ],
+      "robot_state": {
+        "t": 4.04,
+        "pos": [
+          9.209,
+          -0.083,
+          0.4
+        ],
+        "rpy_deg": [
+          3.19,
+          0.02,
+          -0.71
+        ],
+        "terrain_tilt_deg": 3.19,
+        "gravity_tilt_deg": 3.19,
+        "support_slope_deg": 0.0,
+        "lin_vel": [
+          3.142,
+          0.103,
+          -0.004
+        ],
+        "ang_vel": [
+          3.148,
+          1.158,
+          0.119
+        ],
+        "cmd": [
+          3.0,
+          0.0,
+          0.0
+        ]
+      },
+      "recovered": true
+    },
+    {
+      "scenario_id": "TIP_05",
+      "scenario_category": "Tip control/recovery",
+      "role": "single",
+      "seed": 0,
+      "final_classification": "RECOVERED",
+      "classification": "RECOVERED",
+      "t_onset": 4.04,
+      "t_end": 4.74,
+      "peak_tilt_deg": 6.98,
+      "min_height_m": 0.3994,
+      "peak_ang_rate_rad_s": 3.354,
+      "trigger_signals": [
+        "ang_rate>=3.0"
+      ],
+      "robot_state": {
+        "t": 4.74,
+        "pos": [
+          11.323,
+          -0.068,
+          0.406
+        ],
+        "rpy_deg": [
+          -0.58,
+          -2.12,
+          -0.15
+        ],
+        "terrain_tilt_deg": 2.2,
+        "gravity_tilt_deg": 2.2,
+        "support_slope_deg": 0.0,
+        "lin_vel": [
+          3.017,
+          0.036,
+          -0.102
+        ],
+        "ang_vel": [
+          0.083,
+          0.136,
+          -0.045
+        ],
+        "cmd": [
+          3.0,
+          0.0,
+          0.0
+        ]
+      },
+      "recovered": true
+    },
+    {
+      "scenario_id": "TIP_07",
+      "scenario_category": "Tip control/recovery",
+      "role": "single",
+      "seed": 0,
+      "final_classification": "RECOVERED",
+      "classification": "TRANSIENT_INSTABILITY",
+      "t_onset": 5.02,
+      "t_end": 5.54,
+      "peak_tilt_deg": 22.71,
+      "min_height_m": 0.3426,
+      "peak_ang_rate_rad_s": 4.385,
+      "trigger_signals": [
+        "ang_rate>=3.0",
+        "tilt>=22deg"
+      ],
+      "robot_state": {
+        "t": 5.02,
+        "pos": [
+          15.946,
+          0.014,
+          0.343
+        ],
+        "rpy_deg": [
+          1.07,
+          0.52,
+          0.4
+        ],
+        "terrain_tilt_deg": 1.19,
+        "gravity_tilt_deg": 1.19,
+        "support_slope_deg": 0.0,
+        "lin_vel": [
+          4.558,
+          0.137,
+          0.115
+        ],
+        "ang_vel": [
+          3.139,
+          -0.119,
+          -0.081
+        ],
+        "cmd": [
+          7.5,
+          0.0,
+          0.0
+        ]
+      },
+      "recovered": true
+    },
+    {
+      "scenario_id": "TIP_07",
+      "scenario_category": "Tip control/recovery",
+      "role": "single",
+      "seed": 0,
+      "final_classification": "RECOVERED",
+      "classification": "RECOVERED",
+      "t_onset": 5.02,
+      "t_end": 6.04,
+      "peak_tilt_deg": 22.71,
+      "min_height_m": 0.3426,
+      "peak_ang_rate_rad_s": 4.385,
+      "trigger_signals": [
+        "ang_rate>=3.0",
+        "tilt>=22deg"
+      ],
+      "robot_state": {
+        "t": 6.04,
+        "pos": [
+          20.166,
+          0.044,
+          0.348
+        ],
+        "rpy_deg": [
+          0.86,
+          0.34,
+          -0.08
+        ],
+        "terrain_tilt_deg": 0.92,
+        "gravity_tilt_deg": 0.92,
+        "support_slope_deg": 0.0,
+        "lin_vel": [
+          4.13,
+          -0.052,
+          0.048
+        ],
+        "ang_vel": [
+          -0.374,
+          -0.087,
+          0.162
+        ],
+        "cmd": [
+          7.5,
+          0.0,
+          0.0
+        ]
+      },
+      "recovered": true
+    },
+    {
+      "scenario_id": "TIP_09",
+      "scenario_category": "Tip control/recovery",
+      "role": "single",
+      "seed": 0,
+      "final_classification": "RECOVERED",
+      "classification": "TRANSIENT_INSTABILITY",
+      "t_onset": 4.52,
+      "t_end": 4.76,
+      "peak_tilt_deg": 24.8,
+      "min_height_m": 0.379,
+      "peak_ang_rate_rad_s": 4.275,
+      "trigger_signals": [
+        "ang_rate>=3.0",
+        "tilt>=22deg"
+      ],
+      "robot_state": {
+        "t": 4.52,
+        "pos": [
+          14.323,
+          0.367,
+          0.379
+        ],
+        "rpy_deg": [
+          -0.12,
+          -0.71,
+          1.69
+        ],
+        "terrain_tilt_deg": 0.72,
+        "gravity_tilt_deg": 0.72,
+        "support_slope_deg": 0.0,
+        "lin_vel": [
+          4.496,
+          0.066,
+          -0.074
+        ],
+        "ang_vel": [
+          2.746,
+          1.604,
+          0.4
+        ],
+        "cmd": [
+          4.0,
+          0.0,
+          0.0
+        ]
+      },
+      "recovered": true
+    },
+    {
+      "scenario_id": "TIP_09",
+      "scenario_category": "Tip control/recovery",
+      "role": "single",
+      "seed": 0,
+      "final_classification": "RECOVERED",
+      "classification": "RECOVERED",
+      "t_onset": 4.52,
+      "t_end": 5.26,
+      "peak_tilt_deg": 24.8,
+      "min_height_m": 0.379,
+      "peak_ang_rate_rad_s": 4.275,
+      "trigger_signals": [
+        "ang_rate>=3.0",
+        "tilt>=22deg"
+      ],
+      "robot_state": {
+        "t": 5.26,
+        "pos": [
+          16.903,
+          0.473,
+          0.376
+        ],
+        "rpy_deg": [
+          -4.1,
+          4.0,
+          1.5
+        ],
+        "terrain_tilt_deg": 5.73,
+        "gravity_tilt_deg": 5.73,
+        "support_slope_deg": 0.0,
+        "lin_vel": [
+          2.168,
+          0.018,
+          -0.034
+        ],
+        "ang_vel": [
+          -0.023,
+          -0.263,
+          0.107
+        ],
+        "cmd": [
+          4.0,
+          0.0,
+          0.0
+        ]
+      },
+      "recovered": true
+    },
+    {
+      "scenario_id": "TIP_12",
+      "scenario_category": "Tip control/recovery",
+      "role": "single",
+      "seed": 0,
+      "final_classification": "RECOVERED",
+      "classification": "TRANSIENT_INSTABILITY",
+      "t_onset": 3.54,
+      "t_end": 3.74,
+      "peak_tilt_deg": 6.14,
+      "min_height_m": 0.3911,
+      "peak_ang_rate_rad_s": 3.299,
+      "trigger_signals": [
+        "ang_rate>=3.0"
+      ],
+      "robot_state": {
+        "t": 3.54,
+        "pos": [
+          2.547,
+          3.02,
+          0.391
+        ],
+        "rpy_deg": [
+          2.66,
+          -0.47,
+          84.01
+        ],
+        "terrain_tilt_deg": 2.7,
+        "gravity_tilt_deg": 2.7,
+        "support_slope_deg": 0.0,
+        "lin_vel": [
+          1.819,
+          0.08,
+          -0.031
+        ],
+        "ang_vel": [
+          2.959,
+          1.3,
+          0.671
+        ],
+        "cmd": [
+          4.5,
+          0.0,
+          0.5
+        ]
+      },
+      "recovered": true
+    },
+    {
+      "scenario_id": "TIP_12",
+      "scenario_category": "Tip control/recovery",
+      "role": "single",
+      "seed": 0,
+      "final_classification": "RECOVERED",
+      "classification": "RECOVERED",
+      "t_onset": 3.54,
+      "t_end": 4.24,
+      "peak_tilt_deg": 6.14,
+      "min_height_m": 0.3911,
+      "peak_ang_rate_rad_s": 3.299,
+      "trigger_signals": [
+        "ang_rate>=3.0"
+      ],
+      "robot_state": {
+        "t": 4.24,
+        "pos": [
+          2.449,
+          4.219,
+          0.402
+        ],
+        "rpy_deg": [
+          -1.57,
+          -2.22,
+          102.2
+        ],
+        "terrain_tilt_deg": 2.71,
+        "gravity_tilt_deg": 2.71,
+        "support_slope_deg": 0.0,
+        "lin_vel": [
+          2.098,
+          0.011,
+          -0.066
+        ],
+        "ang_vel": [
+          -0.083,
+          -0.142,
+          0.446
+        ],
+        "cmd": [
+          4.5,
+          0.0,
+          0.5
+        ]
+      },
+      "recovered": true
+    },
+    {
+      "scenario_id": "ACT_13",
+      "scenario_category": "Actuator realism/sustained torque",
+      "role": "single",
+      "seed": 0,
+      "final_classification": "FALL_CONFIRMED",
+      "classification": "FALL_CONFIRMED",
+      "t_onset": 5.4,
+      "t_end": 6.2,
+      "peak_tilt_deg": 50.63,
+      "min_height_m": 0.2418,
+      "peak_ang_rate_rad_s": 4.386,
+      "trigger_signals": [
+        "trunk_critical_impact"
+      ],
+      "robot_state": {
+        "t": 6.2,
+        "pos": [
+          17.745,
+          1.338,
+          0.242
+        ],
+        "rpy_deg": [
+          -47.7,
+          0.68,
+          5.1
+        ],
+        "terrain_tilt_deg": 47.71,
+        "gravity_tilt_deg": 50.63,
+        "support_slope_deg": 25.0,
+        "lin_vel": [
+          3.67,
+          0.853,
+          -0.371
+        ],
+        "ang_vel": [
+          -2.247,
+          0.478,
+          -0.745
+        ],
+        "cmd": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      },
+      "recovered": false
+    },
+    {
+      "scenario_id": "TRQ_19_base",
+      "scenario_category": "Actuator torque stress",
+      "role": "baseline",
+      "seed": 0,
+      "final_classification": "FALL_CONFIRMED",
+      "classification": "FALL_CONFIRMED",
+      "t_onset": 5.4,
+      "t_end": 6.2,
+      "peak_tilt_deg": 50.63,
+      "min_height_m": 0.2418,
+      "peak_ang_rate_rad_s": 4.386,
+      "trigger_signals": [
+        "trunk_critical_impact"
+      ],
+      "robot_state": {
+        "t": 6.2,
+        "pos": [
+          17.745,
+          1.338,
+          0.242
+        ],
+        "rpy_deg": [
+          -47.7,
+          0.68,
+          5.1
+        ],
+        "terrain_tilt_deg": 47.71,
+        "gravity_tilt_deg": 50.63,
+        "support_slope_deg": 25.0,
+        "lin_vel": [
+          3.67,
+          0.853,
+          -0.371
+        ],
+        "ang_vel": [
+          -2.247,
+          0.478,
+          -0.745
+        ],
+        "cmd": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      },
+      "recovered": false
+    },
+    {
+      "scenario_id": "TRQ_19_mod",
+      "scenario_category": "Actuator torque stress",
+      "role": "modified",
+      "seed": 0,
+      "final_classification": "FALL_CONFIRMED",
+      "classification": "FALL_CONFIRMED",
+      "t_onset": 5.4,
+      "t_end": 6.22,
+      "peak_tilt_deg": 41.36,
+      "min_height_m": 0.2493,
+      "peak_ang_rate_rad_s": 4.784,
+      "trigger_signals": [
+        "trunk_critical_impact"
+      ],
+      "robot_state": {
+        "t": 6.22,
+        "pos": [
+          17.783,
+          1.288,
+          0.249
+        ],
+        "rpy_deg": [
+          -40.26,
+          -2.14,
+          10.02
+        ],
+        "terrain_tilt_deg": 40.3,
+        "gravity_tilt_deg": 41.36,
+        "support_slope_deg": 25.0,
+        "lin_vel": [
+          3.583,
+          0.433,
+          -0.605
+        ],
+        "ang_vel": [
+          -4.631,
+          1.199,
+          1.772
+        ],
+        "cmd": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      },
+      "recovered": false
+    },
+    {
+      "scenario_id": "TRQ_20_base",
+      "scenario_category": "Actuator torque stress",
+      "role": "baseline",
+      "seed": 0,
+      "final_classification": "FALL_CONFIRMED",
+      "classification": "FALL_CONFIRMED",
+      "t_onset": 5.4,
+      "t_end": 6.2,
+      "peak_tilt_deg": 50.63,
+      "min_height_m": 0.2418,
+      "peak_ang_rate_rad_s": 4.386,
+      "trigger_signals": [
+        "trunk_critical_impact"
+      ],
+      "robot_state": {
+        "t": 6.2,
+        "pos": [
+          17.745,
+          1.338,
+          0.242
+        ],
+        "rpy_deg": [
+          -47.7,
+          0.68,
+          5.1
+        ],
+        "terrain_tilt_deg": 47.71,
+        "gravity_tilt_deg": 50.63,
+        "support_slope_deg": 25.0,
+        "lin_vel": [
+          3.67,
+          0.853,
+          -0.371
+        ],
+        "ang_vel": [
+          -2.247,
+          0.478,
+          -0.745
+        ],
+        "cmd": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      },
+      "recovered": false
+    },
+    {
+      "scenario_id": "TRQ_20_mod",
+      "scenario_category": "Actuator torque stress",
+      "role": "modified",
+      "seed": 0,
+      "final_classification": "FALL_CONFIRMED",
+      "classification": "FALL_CONFIRMED",
+      "t_onset": 5.4,
+      "t_end": 6.26,
+      "peak_tilt_deg": 50.73,
+      "min_height_m": 0.2367,
+      "peak_ang_rate_rad_s": 6.248,
+      "trigger_signals": [
+        "trunk_critical_impact"
+      ],
+      "robot_state": {
+        "t": 6.26,
+        "pos": [
+          17.989,
+          1.384,
+          0.237
+        ],
+        "rpy_deg": [
+          -49.96,
+          -1.22,
+          7.89
+        ],
+        "terrain_tilt_deg": 49.98,
+        "gravity_tilt_deg": 50.73,
+        "support_slope_deg": 25.0,
+        "lin_vel": [
+          3.912,
+          0.651,
+          -0.244
+        ],
+        "ang_vel": [
+          -6.106,
+          1.326,
+          1.253
+        ],
+        "cmd": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      },
+      "recovered": false
+    },
+    {
+      "scenario_id": "ADV_06",
+      "scenario_category": "Adversarial edge stress",
+      "role": "single",
+      "seed": 0,
+      "final_classification": "RECOVERED",
+      "classification": "TRANSIENT_INSTABILITY",
+      "t_onset": 5.0,
+      "t_end": 5.44,
+      "peak_tilt_deg": 24.3,
+      "min_height_m": 0.4205,
+      "peak_ang_rate_rad_s": 1.391,
+      "trigger_signals": [
+        "tilt>=22deg"
+      ],
+      "robot_state": {
+        "t": 5.0,
+        "pos": [
+          10.156,
+          0.411,
+          0.421
+        ],
+        "rpy_deg": [
+          -20.52,
+          9.32,
+          -3.55
+        ],
+        "terrain_tilt_deg": 22.46,
+        "gravity_tilt_deg": 22.46,
+        "support_slope_deg": 0.0,
+        "lin_vel": [
+          -0.216,
+          0.262,
+          0.229
+        ],
+        "ang_vel": [
+          -0.77,
+          0.283,
+          -0.23
+        ],
+        "cmd": [
+          -1.5,
+          0.0,
+          0.0
+        ]
+      },
+      "recovered": true
+    },
+    {
+      "scenario_id": "ADV_06",
+      "scenario_category": "Adversarial edge stress",
+      "role": "single",
+      "seed": 0,
+      "final_classification": "RECOVERED",
+      "classification": "RECOVERED",
+      "t_onset": 5.0,
+      "t_end": 5.94,
+      "peak_tilt_deg": 24.3,
+      "min_height_m": 0.4205,
+      "peak_ang_rate_rad_s": 1.391,
+      "trigger_signals": [
+        "tilt>=22deg"
+      ],
+      "robot_state": {
+        "t": 5.94,
+        "pos": [
+          9.234,
+          0.417,
+          0.419
+        ],
+        "rpy_deg": [
+          -1.58,
+          2.54,
+          -1.97
+        ],
+        "terrain_tilt_deg": 3.0,
+        "gravity_tilt_deg": 3.0,
+        "support_slope_deg": 0.0,
+        "lin_vel": [
+          -1.472,
+          -0.146,
+          -0.119
+        ],
+        "ang_vel": [
+          0.253,
+          0.098,
+          -0.006
+        ],
+        "cmd": [
+          -1.5,
+          0.0,
+          0.0
+        ]
+      },
+      "recovered": true
+    },
+    {
+      "scenario_id": "ADV_11",
+      "scenario_category": "Adversarial edge stress",
+      "role": "single",
+      "seed": 0,
+      "final_classification": "RECOVERED",
+      "classification": "TRANSIENT_INSTABILITY",
+      "t_onset": 5.2,
+      "t_end": 5.64,
+      "peak_tilt_deg": 26.13,
+      "min_height_m": 0.4097,
+      "peak_ang_rate_rad_s": 1.75,
+      "trigger_signals": [
+        "tilt>=22deg"
+      ],
+      "robot_state": {
+        "t": 5.2,
+        "pos": [
+          -3.776,
+          5.491,
+          0.465
+        ],
+        "rpy_deg": [
+          -20.75,
+          -7.86,
+          132.39
+        ],
+        "terrain_tilt_deg": 22.12,
+        "gravity_tilt_deg": 22.12,
+        "support_slope_deg": 0.0,
+        "lin_vel": [
+          0.327,
+          0.373,
+          -0.154
+        ],
+        "ang_vel": [
+          -0.478,
+          0.102,
+          0.176
+        ],
+        "cmd": [
+          -1.2,
+          -0.8,
+          -1.0
+        ]
+      },
+      "recovered": true
+    },
+    {
+      "scenario_id": "ADV_11",
+      "scenario_category": "Adversarial edge stress",
+      "role": "single",
+      "seed": 0,
+      "final_classification": "RECOVERED",
+      "classification": "RECOVERED",
+      "t_onset": 5.2,
+      "t_end": 6.14,
+      "peak_tilt_deg": 26.13,
+      "min_height_m": 0.4097,
+      "peak_ang_rate_rad_s": 1.75,
+      "trigger_signals": [
+        "tilt>=22deg"
+      ],
+      "robot_state": {
+        "t": 6.14,
+        "pos": [
+          -3.746,
+          5.276,
+          0.44
+        ],
+        "rpy_deg": [
+          -7.03,
+          4.22,
+          89.73
+        ],
+        "terrain_tilt_deg": 8.2,
+        "gravity_tilt_deg": 8.2,
+        "support_slope_deg": 0.0,
+        "lin_vel": [
+          -0.761,
+          -0.166,
+          -0.03
+        ],
+        "ang_vel": [
+          0.084,
+          0.167,
+          -1.137
+        ],
+        "cmd": [
+          -1.2,
+          -0.8,
+          -1.0
+        ]
+      },
+      "recovered": true
+    },
+    {
+      "scenario_id": "BDC_07",
+      "scenario_category": "Body collision",
+      "role": "single",
+      "seed": 0,
+      "final_classification": "RECOVERED",
+      "classification": "TRANSIENT_INSTABILITY",
+      "t_onset": 5.82,
+      "t_end": 5.82,
+      "peak_tilt_deg": 10.53,
+      "min_height_m": 0.4706,
+      "peak_ang_rate_rad_s": 3.277,
+      "trigger_signals": [
+        "ang_rate>=3.0"
+      ],
+      "robot_state": {
+        "t": 5.82,
+        "pos": [
+          7.45,
+          0.049,
+          0.471
+        ],
+        "rpy_deg": [
+          -0.51,
+          -14.48,
+          -0.21
+        ],
+        "terrain_tilt_deg": 14.49,
+        "gravity_tilt_deg": 10.53,
+        "support_slope_deg": 25.0,
+        "lin_vel": [
+          1.995,
+          0.045,
+          -1.025
+        ],
+        "ang_vel": [
+          0.006,
+          3.277,
+          0.202
+        ],
+        "cmd": [
+          2.0,
+          0.0,
+          0.0
+        ]
+      },
+      "recovered": true
+    },
+    {
+      "scenario_id": "BDC_07",
+      "scenario_category": "Body collision",
+      "role": "single",
+      "seed": 0,
+      "final_classification": "RECOVERED",
+      "classification": "RECOVERED",
+      "t_onset": 5.82,
+      "t_end": 6.32,
+      "peak_tilt_deg": 10.53,
+      "min_height_m": 0.4706,
+      "peak_ang_rate_rad_s": 3.277,
+      "trigger_signals": [
+        "ang_rate>=3.0"
+      ],
+      "robot_state": {
+        "t": 6.32,
+        "pos": [
+          8.468,
+          0.053,
+          0.376
+        ],
+        "rpy_deg": [
+          -0.32,
+          -15.34,
+          -0.13
+        ],
+        "terrain_tilt_deg": 15.34,
+        "gravity_tilt_deg": 9.67,
+        "support_slope_deg": 25.0,
+        "lin_vel": [
+          1.532,
+          0.023,
+          -0.42
+        ],
+        "ang_vel": [
+          -0.019,
+          -0.223,
+          0.002
+        ],
+        "cmd": [
+          2.0,
+          0.0,
+          0.0
+        ]
+      },
+      "recovered": true
+    },
+    {
+      "scenario_id": "CMB_06",
+      "scenario_category": "Combined stress gauntlet",
+      "role": "single",
+      "seed": 0,
+      "final_classification": "RECOVERED",
+      "classification": "TRANSIENT_INSTABILITY",
+      "t_onset": 2.38,
+      "t_end": 4.1,
+      "peak_tilt_deg": 2.07,
+      "min_height_m": 0.4387,
+      "peak_ang_rate_rad_s": 3.045,
+      "trigger_signals": [
+        "ang_rate>=3.0"
+      ],
+      "robot_state": {
+        "t": 2.38,
+        "pos": [
+          3.257,
+          0.013,
+          0.439
+        ],
+        "rpy_deg": [
+          -1.77,
+          1.07,
+          5.47
+        ],
+        "terrain_tilt_deg": 2.07,
+        "gravity_tilt_deg": 2.07,
+        "support_slope_deg": 0.0,
+        "lin_vel": [
+          2.06,
+          -0.184,
+          -0.052
+        ],
+        "ang_vel": [
+          1.761,
+          -2.484,
+          0.588
+        ],
+        "cmd": [
+          2.8,
+          0.0,
+          0.0
+        ]
+      },
+      "recovered": true
+    },
+    {
+      "scenario_id": "CMB_06",
+      "scenario_category": "Combined stress gauntlet",
+      "role": "single",
+      "seed": 0,
+      "final_classification": "RECOVERED",
+      "classification": "RECOVERED",
+      "t_onset": 2.38,
+      "t_end": 4.6,
+      "peak_tilt_deg": 2.07,
+      "min_height_m": 0.4387,
+      "peak_ang_rate_rad_s": 3.045,
+      "trigger_signals": [
+        "ang_rate>=3.0"
+      ],
+      "robot_state": {
+        "t": 4.6,
+        "pos": [
+          8.048,
+          0.606,
+          0.403
+        ],
+        "rpy_deg": [
+          -0.01,
+          -2.19,
+          3.35
+        ],
+        "terrain_tilt_deg": 2.19,
+        "gravity_tilt_deg": 2.19,
+        "support_slope_deg": 0.0,
+        "lin_vel": [
+          2.809,
+          0.032,
+          -0.185
+        ],
+        "ang_vel": [
+          -0.192,
+          0.039,
+          0.014
+        ],
+        "cmd": [
+          2.8,
+          0.0,
+          0.0
+        ]
+      },
+      "recovered": true
+    },
+    {
+      "scenario_id": "CMB_06",
+      "scenario_category": "Combined stress gauntlet",
+      "role": "single",
+      "seed": 1,
+      "final_classification": "RECOVERED",
+      "classification": "TRANSIENT_INSTABILITY",
+      "t_onset": 2.38,
+      "t_end": 4.1,
+      "peak_tilt_deg": 2.07,
+      "min_height_m": 0.4387,
+      "peak_ang_rate_rad_s": 3.045,
+      "trigger_signals": [
+        "ang_rate>=3.0"
+      ],
+      "robot_state": {
+        "t": 2.38,
+        "pos": [
+          3.257,
+          0.013,
+          0.439
+        ],
+        "rpy_deg": [
+          -1.77,
+          1.07,
+          5.47
+        ],
+        "terrain_tilt_deg": 2.07,
+        "gravity_tilt_deg": 2.07,
+        "support_slope_deg": 0.0,
+        "lin_vel": [
+          2.06,
+          -0.184,
+          -0.052
+        ],
+        "ang_vel": [
+          1.761,
+          -2.484,
+          0.588
+        ],
+        "cmd": [
+          2.8,
+          0.0,
+          0.0
+        ]
+      },
+      "recovered": true
+    },
+    {
+      "scenario_id": "CMB_06",
+      "scenario_category": "Combined stress gauntlet",
+      "role": "single",
+      "seed": 1,
+      "final_classification": "RECOVERED",
+      "classification": "RECOVERED",
+      "t_onset": 2.38,
+      "t_end": 4.6,
+      "peak_tilt_deg": 2.07,
+      "min_height_m": 0.4387,
+      "peak_ang_rate_rad_s": 3.045,
+      "trigger_signals": [
+        "ang_rate>=3.0"
+      ],
+      "robot_state": {
+        "t": 4.6,
+        "pos": [
+          8.048,
+          0.606,
+          0.403
+        ],
+        "rpy_deg": [
+          -0.01,
+          -2.19,
+          3.35
+        ],
+        "terrain_tilt_deg": 2.19,
+        "gravity_tilt_deg": 2.19,
+        "support_slope_deg": 0.0,
+        "lin_vel": [
+          2.809,
+          0.032,
+          -0.185
+        ],
+        "ang_vel": [
+          -0.192,
+          0.039,
+          0.014
+        ],
+        "cmd": [
+          2.8,
+          0.0,
+          0.0
+        ]
+      },
+      "recovered": true
+    },
+    {
+      "scenario_id": "CMB_06",
+      "scenario_category": "Combined stress gauntlet",
+      "role": "single",
+      "seed": 2,
+      "final_classification": "RECOVERED",
+      "classification": "TRANSIENT_INSTABILITY",
+      "t_onset": 2.38,
+      "t_end": 4.1,
+      "peak_tilt_deg": 2.07,
+      "min_height_m": 0.4387,
+      "peak_ang_rate_rad_s": 3.045,
+      "trigger_signals": [
+        "ang_rate>=3.0"
+      ],
+      "robot_state": {
+        "t": 2.38,
+        "pos": [
+          3.257,
+          0.013,
+          0.439
+        ],
+        "rpy_deg": [
+          -1.77,
+          1.07,
+          5.47
+        ],
+        "terrain_tilt_deg": 2.07,
+        "gravity_tilt_deg": 2.07,
+        "support_slope_deg": 0.0,
+        "lin_vel": [
+          2.06,
+          -0.184,
+          -0.052
+        ],
+        "ang_vel": [
+          1.761,
+          -2.484,
+          0.588
+        ],
+        "cmd": [
+          2.8,
+          0.0,
+          0.0
+        ]
+      },
+      "recovered": true
+    },
+    {
+      "scenario_id": "CMB_06",
+      "scenario_category": "Combined stress gauntlet",
+      "role": "single",
+      "seed": 2,
+      "final_classification": "RECOVERED",
+      "classification": "RECOVERED",
+      "t_onset": 2.38,
+      "t_end": 4.6,
+      "peak_tilt_deg": 2.07,
+      "min_height_m": 0.4387,
+      "peak_ang_rate_rad_s": 3.045,
+      "trigger_signals": [
+        "ang_rate>=3.0"
+      ],
+      "robot_state": {
+        "t": 4.6,
+        "pos": [
+          8.048,
+          0.606,
+          0.403
+        ],
+        "rpy_deg": [
+          -0.01,
+          -2.19,
+          3.35
+        ],
+        "terrain_tilt_deg": 2.19,
+        "gravity_tilt_deg": 2.19,
+        "support_slope_deg": 0.0,
+        "lin_vel": [
+          2.809,
+          0.032,
+          -0.185
+        ],
+        "ang_vel": [
+          -0.192,
+          0.039,
+          0.014
+        ],
+        "cmd": [
+          2.8,
+          0.0,
+          0.0
+        ]
+      },
+      "recovered": true
+    },
+    {
+      "scenario_id": "CMB_11",
+      "scenario_category": "Combined stress gauntlet",
+      "role": "single",
+      "seed": 0,
+      "final_classification": "FALL_CONFIRMED",
+      "classification": "FALL_CONFIRMED",
+      "t_onset": 5.4,
+      "t_end": 6.28,
+      "peak_tilt_deg": 69.63,
+      "min_height_m": 0.1902,
+      "peak_ang_rate_rad_s": 8.794,
+      "trigger_signals": [
+        "trunk_critical_impact"
+      ],
+      "robot_state": {
+        "t": 6.28,
+        "pos": [
+          18.038,
+          1.404,
+          0.19
+        ],
+        "rpy_deg": [
+          -68.72,
+          4.65,
+          4.76
+        ],
+        "terrain_tilt_deg": 68.79,
+        "gravity_tilt_deg": 69.63,
+        "support_slope_deg": 25.0,
+        "lin_vel": [
+          3.933,
+          0.555,
+          0.58
+        ],
+        "ang_vel": [
+          -8.627,
+          1.709,
+          1.669
+        ],
+        "cmd": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      },
+      "recovered": false
+    },
+    {
+      "scenario_id": "CMB_11",
+      "scenario_category": "Combined stress gauntlet",
+      "role": "single",
+      "seed": 1,
+      "final_classification": "FALL_CONFIRMED",
+      "classification": "FALL_CONFIRMED",
+      "t_onset": 5.4,
+      "t_end": 6.28,
+      "peak_tilt_deg": 69.63,
+      "min_height_m": 0.1902,
+      "peak_ang_rate_rad_s": 8.794,
+      "trigger_signals": [
+        "trunk_critical_impact"
+      ],
+      "robot_state": {
+        "t": 6.28,
+        "pos": [
+          18.038,
+          1.404,
+          0.19
+        ],
+        "rpy_deg": [
+          -68.72,
+          4.65,
+          4.76
+        ],
+        "terrain_tilt_deg": 68.79,
+        "gravity_tilt_deg": 69.63,
+        "support_slope_deg": 25.0,
+        "lin_vel": [
+          3.933,
+          0.555,
+          0.58
+        ],
+        "ang_vel": [
+          -8.627,
+          1.709,
+          1.669
+        ],
+        "cmd": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      },
+      "recovered": false
+    },
+    {
+      "scenario_id": "CMB_11",
+      "scenario_category": "Combined stress gauntlet",
+      "role": "single",
+      "seed": 2,
+      "final_classification": "FALL_CONFIRMED",
+      "classification": "FALL_CONFIRMED",
+      "t_onset": 5.4,
+      "t_end": 6.28,
+      "peak_tilt_deg": 69.63,
+      "min_height_m": 0.1902,
+      "peak_ang_rate_rad_s": 8.794,
+      "trigger_signals": [
+        "trunk_critical_impact"
+      ],
+      "robot_state": {
+        "t": 6.28,
+        "pos": [
+          18.038,
+          1.404,
+          0.19
+        ],
+        "rpy_deg": [
+          -68.72,
+          4.65,
+          4.76
+        ],
+        "terrain_tilt_deg": 68.79,
+        "gravity_tilt_deg": 69.63,
+        "support_slope_deg": 25.0,
+        "lin_vel": [
+          3.933,
+          0.555,
+          0.58
+        ],
+        "ang_vel": [
+          -8.627,
+          1.709,
+          1.669
+        ],
+        "cmd": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      },
+      "recovered": false
+    },
+    {
+      "scenario_id": "CMB_17",
+      "scenario_category": "Combined stress gauntlet",
+      "role": "single",
+      "seed": 0,
+      "final_classification": "RECOVERED",
+      "classification": "TRANSIENT_INSTABILITY",
+      "t_onset": 2.66,
+      "t_end": 3.52,
+      "peak_tilt_deg": 4.36,
+      "min_height_m": 0.3922,
+      "peak_ang_rate_rad_s": 3.343,
+      "trigger_signals": [
+        "ang_rate>=3.0"
+      ],
+      "robot_state": {
+        "t": 2.66,
+        "pos": [
+          3.125,
+          -0.047,
+          0.392
+        ],
+        "rpy_deg": [
+          -1.92,
+          3.91,
+          0.37
+        ],
+        "terrain_tilt_deg": 4.36,
+        "gravity_tilt_deg": 4.36,
+        "support_slope_deg": 0.0,
+        "lin_vel": [
+          1.585,
+          -0.012,
+          0.307
+        ],
+        "ang_vel": [
+          2.362,
+          -2.316,
+          0.694
+        ],
+        "cmd": [
+          2.5,
+          0.0,
+          0.0
+        ]
+      },
+      "recovered": true
+    },
+    {
+      "scenario_id": "CMB_17",
+      "scenario_category": "Combined stress gauntlet",
+      "role": "single",
+      "seed": 0,
+      "final_classification": "RECOVERED",
+      "classification": "RECOVERED",
+      "t_onset": 2.66,
+      "t_end": 4.02,
+      "peak_tilt_deg": 4.36,
+      "min_height_m": 0.3922,
+      "peak_ang_rate_rad_s": 3.343,
+      "trigger_signals": [
+        "ang_rate>=3.0"
+      ],
+      "robot_state": {
+        "t": 4.02,
+        "pos": [
+          5.424,
+          -0.01,
+          0.809
+        ],
+        "rpy_deg": [
+          -3.43,
+          -12.27,
+          1.6
+        ],
+        "terrain_tilt_deg": 12.73,
+        "gravity_tilt_deg": 12.73,
+        "support_slope_deg": 0.0,
+        "lin_vel": [
+          1.87,
+          -0.091,
+          0.475
+        ],
+        "ang_vel": [
+          0.619,
+          -0.043,
+          -0.245
+        ],
+        "cmd": [
+          2.5,
+          0.0,
+          0.0
+        ]
+      },
+      "recovered": true
+    },
+    {
+      "scenario_id": "CMB_17",
+      "scenario_category": "Combined stress gauntlet",
+      "role": "single",
+      "seed": 1,
+      "final_classification": "RECOVERED",
+      "classification": "TRANSIENT_INSTABILITY",
+      "t_onset": 2.66,
+      "t_end": 3.52,
+      "peak_tilt_deg": 4.36,
+      "min_height_m": 0.3922,
+      "peak_ang_rate_rad_s": 3.343,
+      "trigger_signals": [
+        "ang_rate>=3.0"
+      ],
+      "robot_state": {
+        "t": 2.66,
+        "pos": [
+          3.125,
+          -0.047,
+          0.392
+        ],
+        "rpy_deg": [
+          -1.92,
+          3.91,
+          0.37
+        ],
+        "terrain_tilt_deg": 4.36,
+        "gravity_tilt_deg": 4.36,
+        "support_slope_deg": 0.0,
+        "lin_vel": [
+          1.585,
+          -0.012,
+          0.307
+        ],
+        "ang_vel": [
+          2.362,
+          -2.316,
+          0.694
+        ],
+        "cmd": [
+          2.5,
+          0.0,
+          0.0
+        ]
+      },
+      "recovered": true
+    },
+    {
+      "scenario_id": "CMB_17",
+      "scenario_category": "Combined stress gauntlet",
+      "role": "single",
+      "seed": 1,
+      "final_classification": "RECOVERED",
+      "classification": "RECOVERED",
+      "t_onset": 2.66,
+      "t_end": 4.02,
+      "peak_tilt_deg": 4.36,
+      "min_height_m": 0.3922,
+      "peak_ang_rate_rad_s": 3.343,
+      "trigger_signals": [
+        "ang_rate>=3.0"
+      ],
+      "robot_state": {
+        "t": 4.02,
+        "pos": [
+          5.424,
+          -0.01,
+          0.809
+        ],
+        "rpy_deg": [
+          -3.43,
+          -12.27,
+          1.6
+        ],
+        "terrain_tilt_deg": 12.73,
+        "gravity_tilt_deg": 12.73,
+        "support_slope_deg": 0.0,
+        "lin_vel": [
+          1.87,
+          -0.091,
+          0.475
+        ],
+        "ang_vel": [
+          0.619,
+          -0.043,
+          -0.245
+        ],
+        "cmd": [
+          2.5,
+          0.0,
+          0.0
+        ]
+      },
+      "recovered": true
+    },
+    {
+      "scenario_id": "CMB_17",
+      "scenario_category": "Combined stress gauntlet",
+      "role": "single",
+      "seed": 2,
+      "final_classification": "RECOVERED",
+      "classification": "TRANSIENT_INSTABILITY",
+      "t_onset": 2.66,
+      "t_end": 3.52,
+      "peak_tilt_deg": 4.36,
+      "min_height_m": 0.3922,
+      "peak_ang_rate_rad_s": 3.343,
+      "trigger_signals": [
+        "ang_rate>=3.0"
+      ],
+      "robot_state": {
+        "t": 2.66,
+        "pos": [
+          3.125,
+          -0.047,
+          0.392
+        ],
+        "rpy_deg": [
+          -1.92,
+          3.91,
+          0.37
+        ],
+        "terrain_tilt_deg": 4.36,
+        "gravity_tilt_deg": 4.36,
+        "support_slope_deg": 0.0,
+        "lin_vel": [
+          1.585,
+          -0.012,
+          0.307
+        ],
+        "ang_vel": [
+          2.362,
+          -2.316,
+          0.694
+        ],
+        "cmd": [
+          2.5,
+          0.0,
+          0.0
+        ]
+      },
+      "recovered": true
+    },
+    {
+      "scenario_id": "CMB_17",
+      "scenario_category": "Combined stress gauntlet",
+      "role": "single",
+      "seed": 2,
+      "final_classification": "RECOVERED",
+      "classification": "RECOVERED",
+      "t_onset": 2.66,
+      "t_end": 4.02,
+      "peak_tilt_deg": 4.36,
+      "min_height_m": 0.3922,
+      "peak_ang_rate_rad_s": 3.343,
+      "trigger_signals": [
+        "ang_rate>=3.0"
+      ],
+      "robot_state": {
+        "t": 4.02,
+        "pos": [
+          5.424,
+          -0.01,
+          0.809
+        ],
+        "rpy_deg": [
+          -3.43,
+          -12.27,
+          1.6
+        ],
+        "terrain_tilt_deg": 12.73,
+        "gravity_tilt_deg": 12.73,
+        "support_slope_deg": 0.0,
+        "lin_vel": [
+          1.87,
+          -0.091,
+          0.475
+        ],
+        "ang_vel": [
+          0.619,
+          -0.043,
+          -0.245
+        ],
+        "cmd": [
+          2.5,
+          0.0,
+          0.0
+        ]
+      },
+      "recovered": true
+    },
+    {
+      "scenario_id": "CMB_18",
+      "scenario_category": "Combined stress gauntlet",
+      "role": "single",
+      "seed": 0,
+      "final_classification": "RECOVERED",
+      "classification": "TRANSIENT_INSTABILITY",
+      "t_onset": 5.06,
+      "t_end": 5.72,
+      "peak_tilt_deg": 10.93,
+      "min_height_m": 0.3302,
+      "peak_ang_rate_rad_s": 4.687,
+      "trigger_signals": [
+        "ang_rate>=3.0"
+      ],
+      "robot_state": {
+        "t": 5.06,
+        "pos": [
+          12.917,
+          0.856,
+          0.339
+        ],
+        "rpy_deg": [
+          2.0,
+          -14.56,
+          3.22
+        ],
+        "terrain_tilt_deg": 14.7,
+        "gravity_tilt_deg": 10.93,
+        "support_slope_deg": 25.0,
+        "lin_vel": [
+          3.127,
+          0.095,
+          -0.96
+        ],
+        "ang_vel": [
+          0.242,
+          3.053,
+          -0.352
+        ],
+        "cmd": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      },
+      "recovered": true
+    },
+    {
+      "scenario_id": "CMB_18",
+      "scenario_category": "Combined stress gauntlet",
+      "role": "single",
+      "seed": 0,
+      "final_classification": "RECOVERED",
+      "classification": "RECOVERED",
+      "t_onset": 5.06,
+      "t_end": 6.22,
+      "peak_tilt_deg": 10.93,
+      "min_height_m": 0.3302,
+      "peak_ang_rate_rad_s": 4.687,
+      "trigger_signals": [
+        "ang_rate>=3.0"
+      ],
+      "robot_state": {
+        "t": 6.22,
+        "pos": [
+          15.649,
+          0.901,
+          0.421
+        ],
+        "rpy_deg": [
+          -0.93,
+          -3.35,
+          1.83
+        ],
+        "terrain_tilt_deg": 3.48,
+        "gravity_tilt_deg": 21.64,
+        "support_slope_deg": 25.0,
+        "lin_vel": [
+          1.511,
+          -0.003,
+          -0.183
+        ],
+        "ang_vel": [
+          0.091,
+          -0.048,
+          -0.006
+        ],
+        "cmd": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      },
+      "recovered": true
+    },
+    {
+      "scenario_id": "CMB_18",
+      "scenario_category": "Combined stress gauntlet",
+      "role": "single",
+      "seed": 1,
+      "final_classification": "RECOVERED",
+      "classification": "NEAR_FALL",
+      "t_onset": 5.08,
+      "t_end": 5.7,
+      "peak_tilt_deg": 25.59,
+      "min_height_m": 0.2951,
+      "peak_ang_rate_rad_s": 3.261,
+      "trigger_signals": [
+        "ang_rate>=3.0",
+        "tilt>=35deg"
+      ],
+      "robot_state": {
+        "t": 5.08,
+        "pos": [
+          13.27,
+          0.804,
+          0.362
+        ],
+        "rpy_deg": [
+          -2.35,
+          -10.69,
+          5.35
+        ],
+        "terrain_tilt_deg": 10.94,
+        "gravity_tilt_deg": 14.2,
+        "support_slope_deg": 25.0,
+        "lin_vel": [
+          3.476,
+          -0.031,
+          -0.583
+        ],
+        "ang_vel": [
+          -1.079,
+          2.82,
+          0.038
+        ],
+        "cmd": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      },
+      "recovered": true
+    },
+    {
+      "scenario_id": "CMB_18",
+      "scenario_category": "Combined stress gauntlet",
+      "role": "single",
+      "seed": 1,
+      "final_classification": "RECOVERED",
+      "classification": "RECOVERED",
+      "t_onset": 5.08,
+      "t_end": 6.2,
+      "peak_tilt_deg": 25.59,
+      "min_height_m": 0.2951,
+      "peak_ang_rate_rad_s": 3.261,
+      "trigger_signals": [
+        "ang_rate>=3.0",
+        "tilt>=35deg"
+      ],
+      "robot_state": {
+        "t": 6.2,
+        "pos": [
+          17.1,
+          1.008,
+          0.382
+        ],
+        "rpy_deg": [
+          -2.95,
+          1.37,
+          10.41
+        ],
+        "terrain_tilt_deg": 3.25,
+        "gravity_tilt_deg": 25.99,
+        "support_slope_deg": 25.0,
+        "lin_vel": [
+          2.533,
+          -0.211,
+          0.293
+        ],
+        "ang_vel": [
+          -0.143,
+          -0.11,
+          0.012
+        ],
+        "cmd": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      },
+      "recovered": true
+    },
+    {
+      "scenario_id": "CMB_18",
+      "scenario_category": "Combined stress gauntlet",
+      "role": "single",
+      "seed": 2,
+      "final_classification": "RECOVERED",
+      "classification": "TRANSIENT_INSTABILITY",
+      "t_onset": 5.08,
+      "t_end": 5.66,
+      "peak_tilt_deg": 12.61,
+      "min_height_m": 0.3341,
+      "peak_ang_rate_rad_s": 3.593,
+      "trigger_signals": [
+        "ang_rate>=3.0"
+      ],
+      "robot_state": {
+        "t": 5.08,
+        "pos": [
+          12.972,
+          0.745,
+          0.334
+        ],
+        "rpy_deg": [
+          2.53,
+          -12.36,
+          1.37
+        ],
+        "terrain_tilt_deg": 12.61,
+        "gravity_tilt_deg": 13.01,
+        "support_slope_deg": 25.0,
+        "lin_vel": [
+          2.901,
+          0.077,
+          -0.578
+        ],
+        "ang_vel": [
+          -0.19,
+          3.199,
+          0.147
+        ],
+        "cmd": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      },
+      "recovered": true
+    },
+    {
+      "scenario_id": "CMB_18",
+      "scenario_category": "Combined stress gauntlet",
+      "role": "single",
+      "seed": 2,
+      "final_classification": "RECOVERED",
+      "classification": "RECOVERED",
+      "t_onset": 5.08,
+      "t_end": 6.16,
+      "peak_tilt_deg": 12.61,
+      "min_height_m": 0.3341,
+      "peak_ang_rate_rad_s": 3.593,
+      "trigger_signals": [
+        "ang_rate>=3.0"
+      ],
+      "robot_state": {
+        "t": 6.16,
+        "pos": [
+          15.621,
+          0.861,
+          0.421
+        ],
+        "rpy_deg": [
+          -2.41,
+          -2.75,
+          0.7
+        ],
+        "terrain_tilt_deg": 3.66,
+        "gravity_tilt_deg": 22.34,
+        "support_slope_deg": 25.0,
+        "lin_vel": [
+          1.839,
+          0.002,
+          -0.097
+        ],
+        "ang_vel": [
+          -0.226,
+          -0.193,
+          -0.085
+        ],
+        "cmd": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      },
+      "recovered": true
+    },
+    {
+      "scenario_id": "CMP_13",
+      "scenario_category": "Compound worst-case",
+      "role": "single",
+      "seed": 0,
+      "final_classification": "RECOVERED",
+      "classification": "TRANSIENT_INSTABILITY",
+      "t_onset": 2.66,
+      "t_end": 2.92,
+      "peak_tilt_deg": 26.98,
+      "min_height_m": 0.2515,
+      "peak_ang_rate_rad_s": 2.057,
+      "trigger_signals": [
+        "tilt>=22deg"
+      ],
+      "robot_state": {
+        "t": 2.66,
+        "pos": [
+          3.537,
+          0.087,
+          0.252
+        ],
+        "rpy_deg": [
+          -7.18,
+          23.3,
+          -2.92
+        ],
+        "terrain_tilt_deg": 24.32,
+        "gravity_tilt_deg": 24.32,
+        "support_slope_deg": 0.0,
+        "lin_vel": [
+          0.099,
+          0.163,
+          0.497
+        ],
+        "ang_vel": [
+          -1.131,
+          1.547,
+          -0.621
+        ],
+        "cmd": [
+          3.5,
+          0.0,
+          0.0
+        ]
+      },
+      "recovered": true
+    },
+    {
+      "scenario_id": "CMP_13",
+      "scenario_category": "Compound worst-case",
+      "role": "single",
+      "seed": 0,
+      "final_classification": "RECOVERED",
+      "classification": "RECOVERED",
+      "t_onset": 2.66,
+      "t_end": 3.42,
+      "peak_tilt_deg": 26.98,
+      "min_height_m": 0.2515,
+      "peak_ang_rate_rad_s": 2.057,
+      "trigger_signals": [
+        "tilt>=22deg"
+      ],
+      "robot_state": {
+        "t": 3.42,
+        "pos": [
+          4.136,
+          0.066,
+          0.426
+        ],
+        "rpy_deg": [
+          -2.96,
+          1.48,
+          0.9
+        ],
+        "terrain_tilt_deg": 3.31,
+        "gravity_tilt_deg": 3.31,
+        "support_slope_deg": 0.0,
+        "lin_vel": [
+          1.138,
+          0.013,
+          0.109
+        ],
+        "ang_vel": [
+          0.256,
+          -0.18,
+          0.161
+        ],
+        "cmd": [
+          3.5,
+          0.0,
+          0.0
+        ]
+      },
+      "recovered": true
+    },
+    {
+      "scenario_id": "CMP_13",
+      "scenario_category": "Compound worst-case",
+      "role": "single",
+      "seed": 1,
+      "final_classification": "RECOVERED",
+      "classification": "TRANSIENT_INSTABILITY",
+      "t_onset": 2.6,
+      "t_end": 3.06,
+      "peak_tilt_deg": 28.33,
+      "min_height_m": 0.2352,
+      "peak_ang_rate_rad_s": 3.346,
+      "trigger_signals": [
+        "ang_rate>=3.0",
+        "tilt>=22deg"
+      ],
+      "robot_state": {
+        "t": 2.6,
+        "pos": [
+          3.496,
+          0.08,
+          0.255
+        ],
+        "rpy_deg": [
+          -0.6,
+          16.1,
+          1.09
+        ],
+        "terrain_tilt_deg": 16.11,
+        "gravity_tilt_deg": 16.11,
+        "support_slope_deg": 0.0,
+        "lin_vel": [
+          1.041,
+          0.145,
+          -0.538
+        ],
+        "ang_vel": [
+          -1.434,
+          2.849,
+          0.381
+        ],
+        "cmd": [
+          3.5,
+          0.0,
+          0.0
+        ]
+      },
+      "recovered": true
+    },
+    {
+      "scenario_id": "CMP_13",
+      "scenario_category": "Compound worst-case",
+      "role": "single",
+      "seed": 1,
+      "final_classification": "RECOVERED",
+      "classification": "RECOVERED",
+      "t_onset": 2.6,
+      "t_end": 3.56,
+      "peak_tilt_deg": 28.33,
+      "min_height_m": 0.2352,
+      "peak_ang_rate_rad_s": 3.346,
+      "trigger_signals": [
+        "ang_rate>=3.0",
+        "tilt>=22deg"
+      ],
+      "robot_state": {
+        "t": 3.56,
+        "pos": [
+          4.15,
+          0.12,
+          0.422
+        ],
+        "rpy_deg": [
+          0.45,
+          2.1,
+          8.6
+        ],
+        "terrain_tilt_deg": 2.15,
+        "gravity_tilt_deg": 2.15,
+        "support_slope_deg": 0.0,
+        "lin_vel": [
+          0.982,
+          -0.041,
+          0.018
+        ],
+        "ang_vel": [
+          0.163,
+          -0.326,
+          -0.162
+        ],
+        "cmd": [
+          3.5,
+          0.0,
+          0.0
+        ]
+      },
+      "recovered": true
+    },
+    {
+      "scenario_id": "CMP_13",
+      "scenario_category": "Compound worst-case",
+      "role": "single",
+      "seed": 2,
+      "final_classification": "RECOVERED",
+      "classification": "TRANSIENT_INSTABILITY",
+      "t_onset": 2.66,
+      "t_end": 3.02,
+      "peak_tilt_deg": 24.43,
+      "min_height_m": 0.2397,
+      "peak_ang_rate_rad_s": 2.223,
+      "trigger_signals": [
+        "tilt>=22deg"
+      ],
+      "robot_state": {
+        "t": 2.66,
+        "pos": [
+          3.538,
+          0.089,
+          0.24
+        ],
+        "rpy_deg": [
+          -3.36,
+          22.95,
+          -0.3
+        ],
+        "terrain_tilt_deg": 23.18,
+        "gravity_tilt_deg": 23.18,
+        "support_slope_deg": 0.0,
+        "lin_vel": [
+          0.111,
+          0.122,
+          0.44
+        ],
+        "ang_vel": [
+          -0.844,
+          1.49,
+          -0.285
+        ],
+        "cmd": [
+          3.5,
+          0.0,
+          0.0
+        ]
+      },
+      "recovered": true
+    },
+    {
+      "scenario_id": "CMP_13",
+      "scenario_category": "Compound worst-case",
+      "role": "single",
+      "seed": 2,
+      "final_classification": "RECOVERED",
+      "classification": "RECOVERED",
+      "t_onset": 2.66,
+      "t_end": 3.52,
+      "peak_tilt_deg": 24.43,
+      "min_height_m": 0.2397,
+      "peak_ang_rate_rad_s": 2.223,
+      "trigger_signals": [
+        "tilt>=22deg"
+      ],
+      "robot_state": {
+        "t": 3.52,
+        "pos": [
+          4.101,
+          0.113,
+          0.423
+        ],
+        "rpy_deg": [
+          -0.5,
+          2.39,
+          7.5
+        ],
+        "terrain_tilt_deg": 2.44,
+        "gravity_tilt_deg": 2.44,
+        "support_slope_deg": 0.0,
+        "lin_vel": [
+          0.898,
+          -0.008,
+          0.105
+        ],
+        "ang_vel": [
+          0.172,
+          -0.085,
+          -0.204
+        ],
+        "cmd": [
+          3.5,
+          0.0,
+          0.0
+        ]
+      },
+      "recovered": true
+    },
+    {
+      "scenario_id": "HRD_05",
+      "scenario_category": "Hard gauntlet / XTerra judging",
+      "role": "single",
+      "seed": 0,
+      "final_classification": "RECOVERED",
+      "classification": "TRANSIENT_INSTABILITY",
+      "t_onset": 8.9,
+      "t_end": 9.06,
+      "peak_tilt_deg": 22.22,
+      "min_height_m": 3.3786,
+      "peak_ang_rate_rad_s": 0.567,
+      "trigger_signals": [
+        "tilt>=22deg"
+      ],
+      "robot_state": {
+        "t": 8.9,
+        "pos": [
+          20.304,
+          0.076,
+          3.413
+        ],
+        "rpy_deg": [
+          -0.65,
+          22.21,
+          0.28
+        ],
+        "terrain_tilt_deg": 22.22,
+        "gravity_tilt_deg": 22.22,
+        "support_slope_deg": 0.0,
+        "lin_vel": [
+          3.513,
+          -0.048,
+          -0.369
+        ],
+        "ang_vel": [
+          0.531,
+          0.061,
+          0.022
+        ],
+        "cmd": [
+          3.0,
+          0.0,
+          0.0
+        ]
+      },
+      "recovered": true
+    },
+    {
+      "scenario_id": "HRD_05",
+      "scenario_category": "Hard gauntlet / XTerra judging",
+      "role": "single",
+      "seed": 0,
+      "final_classification": "RECOVERED",
+      "classification": "RECOVERED",
+      "t_onset": 8.9,
+      "t_end": 9.56,
+      "peak_tilt_deg": 22.22,
+      "min_height_m": 3.3786,
+      "peak_ang_rate_rad_s": 0.567,
+      "trigger_signals": [
+        "tilt>=22deg"
+      ],
+      "robot_state": {
+        "t": 9.56,
+        "pos": [
+          22.185,
+          0.051,
+          2.429
+        ],
+        "rpy_deg": [
+          0.41,
+          6.78,
+          -1.66
+        ],
+        "terrain_tilt_deg": 6.79,
+        "gravity_tilt_deg": 6.79,
+        "support_slope_deg": 0.0,
+        "lin_vel": [
+          2.473,
+          0.036,
+          -0.838
+        ],
+        "ang_vel": [
+          -0.173,
+          -0.166,
+          -0.087
+        ],
+        "cmd": [
+          3.0,
+          0.0,
+          0.0
+        ]
+      },
+      "recovered": true
+    },
+    {
+      "scenario_id": "LAT_13",
+      "scenario_category": "Sensor latency stress",
+      "role": "single",
+      "seed": 0,
+      "final_classification": "RECOVERED",
+      "classification": "NEAR_FALL",
+      "t_onset": 5.08,
+      "t_end": 5.56,
+      "peak_tilt_deg": 22.6,
+      "min_height_m": 0.2907,
+      "peak_ang_rate_rad_s": 3.716,
+      "trigger_signals": [
+        "ang_rate>=3.0",
+        "tilt>=35deg"
+      ],
+      "robot_state": {
+        "t": 5.08,
+        "pos": [
+          12.826,
+          0.804,
+          0.337
+        ],
+        "rpy_deg": [
+          1.52,
+          -12.57,
+          2.71
+        ],
+        "terrain_tilt_deg": 12.66,
+        "gravity_tilt_deg": 12.69,
+        "support_slope_deg": 25.0,
+        "lin_vel": [
+          2.905,
+          0.137,
+          -0.675
+        ],
+        "ang_vel": [
+          -0.568,
+          3.157,
+          -0.099
+        ],
+        "cmd": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      },
+      "recovered": true
+    },
+    {
+      "scenario_id": "LAT_13",
+      "scenario_category": "Sensor latency stress",
+      "role": "single",
+      "seed": 0,
+      "final_classification": "RECOVERED",
+      "classification": "RECOVERED",
+      "t_onset": 5.08,
+      "t_end": 6.06,
+      "peak_tilt_deg": 22.6,
+      "min_height_m": 0.2907,
+      "peak_ang_rate_rad_s": 3.716,
+      "trigger_signals": [
+        "ang_rate>=3.0",
+        "tilt>=35deg"
+      ],
+      "robot_state": {
+        "t": 6.06,
+        "pos": [
+          15.517,
+          0.919,
+          0.422
+        ],
+        "rpy_deg": [
+          -2.01,
+          -1.96,
+          8.75
+        ],
+        "terrain_tilt_deg": 2.81,
+        "gravity_tilt_deg": 22.81,
+        "support_slope_deg": 25.0,
+        "lin_vel": [
+          2.174,
+          -0.126,
+          -0.134
+        ],
+        "ang_vel": [
+          -0.506,
+          -0.056,
+          -0.095
+        ],
+        "cmd": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      },
+      "recovered": true
+    },
+    {
+      "scenario_id": "LAT_13",
+      "scenario_category": "Sensor latency stress",
+      "role": "single",
+      "seed": 1,
+      "final_classification": "RECOVERED",
+      "classification": "NEAR_FALL",
+      "t_onset": 5.08,
+      "t_end": 5.56,
+      "peak_tilt_deg": 22.6,
+      "min_height_m": 0.2907,
+      "peak_ang_rate_rad_s": 3.716,
+      "trigger_signals": [
+        "ang_rate>=3.0",
+        "tilt>=35deg"
+      ],
+      "robot_state": {
+        "t": 5.08,
+        "pos": [
+          12.826,
+          0.804,
+          0.337
+        ],
+        "rpy_deg": [
+          1.52,
+          -12.57,
+          2.71
+        ],
+        "terrain_tilt_deg": 12.66,
+        "gravity_tilt_deg": 12.69,
+        "support_slope_deg": 25.0,
+        "lin_vel": [
+          2.905,
+          0.137,
+          -0.675
+        ],
+        "ang_vel": [
+          -0.568,
+          3.157,
+          -0.099
+        ],
+        "cmd": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      },
+      "recovered": true
+    },
+    {
+      "scenario_id": "LAT_13",
+      "scenario_category": "Sensor latency stress",
+      "role": "single",
+      "seed": 1,
+      "final_classification": "RECOVERED",
+      "classification": "RECOVERED",
+      "t_onset": 5.08,
+      "t_end": 6.06,
+      "peak_tilt_deg": 22.6,
+      "min_height_m": 0.2907,
+      "peak_ang_rate_rad_s": 3.716,
+      "trigger_signals": [
+        "ang_rate>=3.0",
+        "tilt>=35deg"
+      ],
+      "robot_state": {
+        "t": 6.06,
+        "pos": [
+          15.517,
+          0.919,
+          0.422
+        ],
+        "rpy_deg": [
+          -2.01,
+          -1.96,
+          8.75
+        ],
+        "terrain_tilt_deg": 2.81,
+        "gravity_tilt_deg": 22.81,
+        "support_slope_deg": 25.0,
+        "lin_vel": [
+          2.174,
+          -0.126,
+          -0.134
+        ],
+        "ang_vel": [
+          -0.506,
+          -0.056,
+          -0.095
+        ],
+        "cmd": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      },
+      "recovered": true
+    },
+    {
+      "scenario_id": "LAT_13",
+      "scenario_category": "Sensor latency stress",
+      "role": "single",
+      "seed": 2,
+      "final_classification": "RECOVERED",
+      "classification": "NEAR_FALL",
+      "t_onset": 5.08,
+      "t_end": 5.56,
+      "peak_tilt_deg": 22.6,
+      "min_height_m": 0.2907,
+      "peak_ang_rate_rad_s": 3.716,
+      "trigger_signals": [
+        "ang_rate>=3.0",
+        "tilt>=35deg"
+      ],
+      "robot_state": {
+        "t": 5.08,
+        "pos": [
+          12.826,
+          0.804,
+          0.337
+        ],
+        "rpy_deg": [
+          1.52,
+          -12.57,
+          2.71
+        ],
+        "terrain_tilt_deg": 12.66,
+        "gravity_tilt_deg": 12.69,
+        "support_slope_deg": 25.0,
+        "lin_vel": [
+          2.905,
+          0.137,
+          -0.675
+        ],
+        "ang_vel": [
+          -0.568,
+          3.157,
+          -0.099
+        ],
+        "cmd": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      },
+      "recovered": true
+    },
+    {
+      "scenario_id": "LAT_13",
+      "scenario_category": "Sensor latency stress",
+      "role": "single",
+      "seed": 2,
+      "final_classification": "RECOVERED",
+      "classification": "RECOVERED",
+      "t_onset": 5.08,
+      "t_end": 6.06,
+      "peak_tilt_deg": 22.6,
+      "min_height_m": 0.2907,
+      "peak_ang_rate_rad_s": 3.716,
+      "trigger_signals": [
+        "ang_rate>=3.0",
+        "tilt>=35deg"
+      ],
+      "robot_state": {
+        "t": 6.06,
+        "pos": [
+          15.517,
+          0.919,
+          0.422
+        ],
+        "rpy_deg": [
+          -2.01,
+          -1.96,
+          8.75
+        ],
+        "terrain_tilt_deg": 2.81,
+        "gravity_tilt_deg": 22.81,
+        "support_slope_deg": 25.0,
+        "lin_vel": [
+          2.174,
+          -0.126,
+          -0.134
+        ],
+        "ang_vel": [
+          -0.506,
+          -0.056,
+          -0.095
+        ],
+        "cmd": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      },
+      "recovered": true
+    },
+    {
+      "scenario_id": "LAT_14",
+      "scenario_category": "Sensor latency stress",
+      "role": "single",
+      "seed": 0,
+      "final_classification": "RECOVERED",
+      "classification": "TRANSIENT_INSTABILITY",
+      "t_onset": 2.66,
+      "t_end": 4.18,
+      "peak_tilt_deg": 3.56,
+      "min_height_m": 0.4133,
+      "peak_ang_rate_rad_s": 3.333,
+      "trigger_signals": [
+        "ang_rate>=3.0"
+      ],
+      "robot_state": {
+        "t": 2.66,
+        "pos": [
+          3.966,
+          -0.113,
+          0.413
+        ],
+        "rpy_deg": [
+          1.85,
+          3.04,
+          -7.27
+        ],
+        "terrain_tilt_deg": 3.56,
+        "gravity_tilt_deg": 3.56,
+        "support_slope_deg": 0.0,
+        "lin_vel": [
+          2.012,
+          0.256,
+          0.05
+        ],
+        "ang_vel": [
+          1.886,
+          -2.749,
+          0.644
+        ],
+        "cmd": [
+          2.8,
+          0.0,
+          0.0
+        ]
+      },
+      "recovered": true
+    },
+    {
+      "scenario_id": "LAT_14",
+      "scenario_category": "Sensor latency stress",
+      "role": "single",
+      "seed": 0,
+      "final_classification": "RECOVERED",
+      "classification": "RECOVERED",
+      "t_onset": 2.66,
+      "t_end": 4.68,
+      "peak_tilt_deg": 3.56,
+      "min_height_m": 0.4133,
+      "peak_ang_rate_rad_s": 3.333,
+      "trigger_signals": [
+        "ang_rate>=3.0"
+      ],
+      "robot_state": {
+        "t": 4.68,
+        "pos": [
+          8.472,
+          0.18,
+          0.411
+        ],
+        "rpy_deg": [
+          0.47,
+          -2.48,
+          -0.06
+        ],
+        "terrain_tilt_deg": 2.53,
+        "gravity_tilt_deg": 2.53,
+        "support_slope_deg": 0.0,
+        "lin_vel": [
+          2.933,
+          0.052,
+          -0.167
+        ],
+        "ang_vel": [
+          -0.169,
+          0.015,
+          -0.003
+        ],
+        "cmd": [
+          2.8,
+          0.0,
+          0.0
+        ]
+      },
+      "recovered": true
+    },
+    {
+      "scenario_id": "PSH_08",
+      "scenario_category": "Push-induced falls",
+      "role": "single",
+      "seed": 0,
+      "final_classification": "RECOVERED",
+      "classification": "TRANSIENT_INSTABILITY",
+      "t_onset": 4.68,
+      "t_end": 5.18,
+      "peak_tilt_deg": 29.55,
+      "min_height_m": 0.3867,
+      "peak_ang_rate_rad_s": 1.542,
+      "trigger_signals": [
+        "tilt>=22deg"
+      ],
+      "robot_state": {
+        "t": 4.68,
+        "pos": [
+          10.091,
+          0.365,
+          0.419
+        ],
+        "rpy_deg": [
+          -22.34,
+          6.05,
+          -10.09
+        ],
+        "terrain_tilt_deg": 23.1,
+        "gravity_tilt_deg": 23.1,
+        "support_slope_deg": 0.0,
+        "lin_vel": [
+          1.778,
+          0.772,
+          0.379
+        ],
+        "ang_vel": [
+          -0.607,
+          0.697,
+          0.109
+        ],
+        "cmd": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      },
+      "recovered": true
+    },
+    {
+      "scenario_id": "PSH_08",
+      "scenario_category": "Push-induced falls",
+      "role": "single",
+      "seed": 0,
+      "final_classification": "RECOVERED",
+      "classification": "RECOVERED",
+      "t_onset": 4.68,
+      "t_end": 5.68,
+      "peak_tilt_deg": 29.55,
+      "min_height_m": 0.3867,
+      "peak_ang_rate_rad_s": 1.542,
+      "trigger_signals": [
+        "tilt>=22deg"
+      ],
+      "robot_state": {
+        "t": 5.68,
+        "pos": [
+          10.612,
+          0.341,
+          0.436
+        ],
+        "rpy_deg": [
+          0.62,
+          0.21,
+          -2.95
+        ],
+        "terrain_tilt_deg": 0.66,
+        "gravity_tilt_deg": 0.66,
+        "support_slope_deg": 0.0,
+        "lin_vel": [
+          -0.029,
+          -0.0,
+          -0.005
+        ],
+        "ang_vel": [
+          -0.072,
+          -0.015,
+          0.0
+        ],
+        "cmd": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      },
+      "recovered": true
+    },
+    {
+      "scenario_id": "REC_05",
+      "scenario_category": "Recovery/safety",
+      "role": "single",
+      "seed": 0,
+      "final_classification": "RECOVERED",
+      "classification": "TRANSIENT_INSTABILITY",
+      "t_onset": 4.04,
+      "t_end": 4.32,
+      "peak_tilt_deg": 23.81,
+      "min_height_m": 0.3722,
+      "peak_ang_rate_rad_s": 5.065,
+      "trigger_signals": [
+        "ang_rate>=3.0",
+        "tilt>=22deg"
+      ],
+      "robot_state": {
+        "t": 4.04,
+        "pos": [
+          12.743,
+          0.296,
+          0.372
+        ],
+        "rpy_deg": [
+          2.27,
+          1.04,
+          2.65
+        ],
+        "terrain_tilt_deg": 2.49,
+        "gravity_tilt_deg": 2.49,
+        "support_slope_deg": 0.0,
+        "lin_vel": [
+          4.963,
+          0.105,
+          0.24
+        ],
+        "ang_vel": [
+          4.174,
+          0.411,
+          0.327
+        ],
+        "cmd": [
+          4.5,
+          0.0,
+          0.0
+        ]
+      },
+      "recovered": true
+    },
+    {
+      "scenario_id": "REC_05",
+      "scenario_category": "Recovery/safety",
+      "role": "single",
+      "seed": 0,
+      "final_classification": "RECOVERED",
+      "classification": "RECOVERED",
+      "t_onset": 4.04,
+      "t_end": 4.82,
+      "peak_tilt_deg": 23.81,
+      "min_height_m": 0.3722,
+      "peak_ang_rate_rad_s": 5.065,
+      "trigger_signals": [
+        "ang_rate>=3.0",
+        "tilt>=22deg"
+      ],
+      "robot_state": {
+        "t": 4.82,
+        "pos": [
+          15.256,
+          0.286,
+          0.392
+        ],
+        "rpy_deg": [
+          -3.12,
+          -0.09,
+          -1.77
+        ],
+        "terrain_tilt_deg": 3.12,
+        "gravity_tilt_deg": 3.12,
+        "support_slope_deg": 0.0,
+        "lin_vel": [
+          2.149,
+          -0.095,
+          -0.034
+        ],
+        "ang_vel": [
+          0.264,
+          -0.425,
+          -0.011
+        ],
+        "cmd": [
+          4.5,
+          0.0,
+          0.0
+        ]
+      },
+      "recovered": true
+    },
+    {
+      "scenario_id": "REC_06",
+      "scenario_category": "Recovery/safety",
+      "role": "single",
+      "seed": 0,
+      "final_classification": "RECOVERED",
+      "classification": "TRANSIENT_INSTABILITY",
+      "t_onset": 4.02,
+      "t_end": 4.2,
+      "peak_tilt_deg": 14.28,
+      "min_height_m": 0.396,
+      "peak_ang_rate_rad_s": 5.354,
+      "trigger_signals": [
+        "ang_rate>=3.0"
+      ],
+      "robot_state": {
+        "t": 4.02,
+        "pos": [
+          10.822,
+          0.058,
+          0.396
+        ],
+        "rpy_deg": [
+          -1.94,
+          -3.64,
+          1.07
+        ],
+        "terrain_tilt_deg": 4.13,
+        "gravity_tilt_deg": 4.13,
+        "support_slope_deg": 0.0,
+        "lin_vel": [
+          3.988,
+          -0.033,
+          -0.136
+        ],
+        "ang_vel": [
+          -2.999,
+          -2.15,
+          0.068
+        ],
+        "cmd": [
+          3.5,
+          0.0,
+          0.0
+        ]
+      },
+      "recovered": true
+    },
+    {
+      "scenario_id": "REC_06",
+      "scenario_category": "Recovery/safety",
+      "role": "single",
+      "seed": 0,
+      "final_classification": "RECOVERED",
+      "classification": "RECOVERED",
+      "t_onset": 4.02,
+      "t_end": 4.7,
+      "peak_tilt_deg": 14.28,
+      "min_height_m": 0.396,
+      "peak_ang_rate_rad_s": 5.354,
+      "trigger_signals": [
+        "ang_rate>=3.0"
+      ],
+      "robot_state": {
+        "t": 4.7,
+        "pos": [
+          13.326,
+          0.161,
+          0.384
+        ],
+        "rpy_deg": [
+          -0.61,
+          -1.81,
+          1.49
+        ],
+        "terrain_tilt_deg": 1.91,
+        "gravity_tilt_deg": 1.91,
+        "support_slope_deg": 0.0,
+        "lin_vel": [
+          3.816,
+          -0.077,
+          -0.001
+        ],
+        "ang_vel": [
+          -0.121,
+          -0.033,
+          0.025
+        ],
+        "cmd": [
+          3.5,
+          0.0,
+          0.0
+        ]
+      },
+      "recovered": true
+    },
+    {
+      "scenario_id": "REC_08",
+      "scenario_category": "Recovery/safety",
+      "role": "single",
+      "seed": 0,
+      "final_classification": "FALL_CONFIRMED",
+      "classification": "FALL_CONFIRMED",
+      "t_onset": 2.32,
+      "t_end": 2.42,
+      "peak_tilt_deg": 37.13,
+      "min_height_m": 0.2701,
+      "peak_ang_rate_rad_s": 9.077,
+      "trigger_signals": [
+        "trunk_critical_impact"
+      ],
+      "robot_state": {
+        "t": 2.42,
+        "pos": [
+          -0.1,
+          1.633,
+          0.27
+        ],
+        "rpy_deg": [
+          -37.03,
+          -2.91,
+          26.29
+        ],
+        "terrain_tilt_deg": 37.13,
+        "gravity_tilt_deg": 37.13,
+        "support_slope_deg": 0.0,
+        "lin_vel": [
+          2.212,
+          6.529,
+          2.419
+        ],
+        "ang_vel": [
+          -8.742,
+          -2.445,
+          1.441
+        ],
+        "cmd": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      },
+      "recovered": false
+    },
+    {
+      "scenario_id": "RMP_20",
+      "scenario_category": "Ramp all-directional stress",
+      "role": "single",
+      "seed": 0,
+      "final_classification": "RECOVERED",
+      "classification": "TRANSIENT_INSTABILITY",
+      "t_onset": 2.38,
+      "t_end": 3.88,
+      "peak_tilt_deg": 1.02,
+      "min_height_m": 0.4562,
+      "peak_ang_rate_rad_s": 3.263,
+      "trigger_signals": [
+        "ang_rate>=3.0"
+      ],
+      "robot_state": {
+        "t": 2.38,
+        "pos": [
+          3.136,
+          0.024,
+          0.456
+        ],
+        "rpy_deg": [
+          0.03,
+          1.02,
+          1.4
+        ],
+        "terrain_tilt_deg": 1.02,
+        "gravity_tilt_deg": 1.02,
+        "support_slope_deg": 0.0,
+        "lin_vel": [
+          1.763,
+          0.166,
+          -0.224
+        ],
+        "ang_vel": [
+          1.511,
+          -2.893,
+          0.818
+        ],
+        "cmd": [
+          2.8,
+          0.0,
+          0.0
+        ]
+      },
+      "recovered": true
+    },
+    {
+      "scenario_id": "RMP_20",
+      "scenario_category": "Ramp all-directional stress",
+      "role": "single",
+      "seed": 0,
+      "final_classification": "RECOVERED",
+      "classification": "RECOVERED",
+      "t_onset": 2.38,
+      "t_end": 4.38,
+      "peak_tilt_deg": 1.02,
+      "min_height_m": 0.4562,
+      "peak_ang_rate_rad_s": 3.263,
+      "trigger_signals": [
+        "ang_rate>=3.0"
+      ],
+      "robot_state": {
+        "t": 4.38,
+        "pos": [
+          6.397,
+          0.153,
+          0.912
+        ],
+        "rpy_deg": [
+          -0.95,
+          -13.66,
+          0.98
+        ],
+        "terrain_tilt_deg": 13.7,
+        "gravity_tilt_deg": 13.7,
+        "support_slope_deg": 0.0,
+        "lin_vel": [
+          1.596,
+          -0.079,
+          0.384
+        ],
+        "ang_vel": [
+          0.151,
+          0.016,
+          -0.087
+        ],
+        "cmd": [
+          2.8,
+          0.0,
+          0.0
+        ]
+      },
+      "recovered": true
+    },
+    {
+      "scenario_id": "RPO_09",
+      "scenario_category": "Repeated obstacle stress",
+      "role": "single",
+      "seed": 0,
+      "final_classification": "RECOVERED",
+      "classification": "TRANSIENT_INSTABILITY",
+      "t_onset": 2.38,
+      "t_end": 3.76,
+      "peak_tilt_deg": 1.02,
+      "min_height_m": 0.4562,
+      "peak_ang_rate_rad_s": 3.263,
+      "trigger_signals": [
+        "ang_rate>=3.0"
+      ],
+      "robot_state": {
+        "t": 2.38,
+        "pos": [
+          3.136,
+          0.024,
+          0.456
+        ],
+        "rpy_deg": [
+          0.03,
+          1.02,
+          1.4
+        ],
+        "terrain_tilt_deg": 1.02,
+        "gravity_tilt_deg": 1.02,
+        "support_slope_deg": 0.0,
+        "lin_vel": [
+          1.763,
+          0.166,
+          -0.224
+        ],
+        "ang_vel": [
+          1.511,
+          -2.893,
+          0.818
+        ],
+        "cmd": [
+          2.8,
+          0.0,
+          0.0
+        ]
+      },
+      "recovered": true
+    },
+    {
+      "scenario_id": "RPO_09",
+      "scenario_category": "Repeated obstacle stress",
+      "role": "single",
+      "seed": 0,
+      "final_classification": "RECOVERED",
+      "classification": "RECOVERED",
+      "t_onset": 2.38,
+      "t_end": 4.26,
+      "peak_tilt_deg": 1.02,
+      "min_height_m": 0.4562,
+      "peak_ang_rate_rad_s": 3.263,
+      "trigger_signals": [
+        "ang_rate>=3.0"
+      ],
+      "robot_state": {
+        "t": 4.26,
+        "pos": [
+          6.444,
+          0.186,
+          0.774
+        ],
+        "rpy_deg": [
+          -2.01,
+          -10.9,
+          1.19
+        ],
+        "terrain_tilt_deg": 11.08,
+        "gravity_tilt_deg": 11.08,
+        "support_slope_deg": 0.0,
+        "lin_vel": [
+          2.117,
+          -0.049,
+          0.427
+        ],
+        "ang_vel": [
+          -0.167,
+          -0.22,
+          0.117
+        ],
+        "cmd": [
+          2.8,
+          0.0,
+          0.0
+        ]
+      },
+      "recovered": true
+    },
+    {
+      "scenario_id": "TRQ_12",
+      "scenario_category": "Actuator torque stress",
+      "role": "single",
+      "seed": 0,
+      "final_classification": "FALL_CONFIRMED",
+      "classification": "FALL_CONFIRMED",
+      "t_onset": 5.4,
+      "t_end": 6.64,
+      "peak_tilt_deg": 72.7,
+      "min_height_m": 0.1813,
+      "peak_ang_rate_rad_s": 7.073,
+      "trigger_signals": [
+        "hard_tilt>=70deg(72.7deg)"
+      ],
+      "robot_state": {
+        "t": 6.64,
+        "pos": [
+          19.125,
+          1.582,
+          0.181
+        ],
+        "rpy_deg": [
+          -71.08,
+          3.97,
+          1.95
+        ],
+        "terrain_tilt_deg": 71.12,
+        "gravity_tilt_deg": 72.7,
+        "support_slope_deg": 25.0,
+        "lin_vel": [
+          3.442,
+          0.563,
+          0.3
+        ],
+        "ang_vel": [
+          -4.351,
+          -0.648,
+          -0.989
+        ],
+        "cmd": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      },
+      "recovered": false
+    },
+    {
+      "scenario_id": "WFR_28",
+      "scenario_category": "Per-wheel friction stress",
+      "role": "single",
+      "seed": 0,
+      "final_classification": "UNRECOVERABLE",
+      "classification": "UNRECOVERABLE",
+      "t_onset": 3.66,
+      "t_end": 9.98,
+      "peak_tilt_deg": 24.5,
+      "min_height_m": 0.5509,
+      "peak_ang_rate_rad_s": 1.588,
+      "trigger_signals": [
+        "tilt>=22deg"
+      ],
+      "robot_state": {
+        "t": 9.98,
+        "pos": [
+          2.672,
+          0.576,
+          0.584
+        ],
+        "rpy_deg": [
+          -3.28,
+          -21.44,
+          3.46
+        ],
+        "lin_vel": [
+          0.092,
+          0.101,
+          -0.028
+        ],
+        "cmd": [
+          2.0,
+          0.0,
+          0.0
+        ]
+      },
+      "recovered": false
+    },
+    {
+      "scenario_id": "WFR_32",
+      "scenario_category": "Per-wheel friction stress",
+      "role": "single",
+      "seed": 0,
+      "final_classification": "RECOVERED",
+      "classification": "TRANSIENT_INSTABILITY",
+      "t_onset": 3.58,
+      "t_end": 3.6,
+      "peak_tilt_deg": 7.06,
+      "min_height_m": 0.4322,
+      "peak_ang_rate_rad_s": 3.072,
+      "trigger_signals": [
+        "ang_rate>=3.0"
+      ],
+      "robot_state": {
+        "t": 3.58,
+        "pos": [
+          11.739,
+          0.013,
+          0.432
+        ],
+        "rpy_deg": [
+          6.59,
+          2.53,
+          -0.76
+        ],
+        "terrain_tilt_deg": 7.06,
+        "gravity_tilt_deg": 7.06,
+        "support_slope_deg": 0.0,
+        "lin_vel": [
+          4.108,
+          -0.247,
+          0.306
+        ],
+        "ang_vel": [
+          2.898,
+          1.02,
+          -0.446
+        ],
+        "cmd": [
+          -1.5,
+          0.0,
+          0.0
+        ]
+      },
+      "recovered": true
+    },
+    {
+      "scenario_id": "WFR_32",
+      "scenario_category": "Per-wheel friction stress",
+      "role": "single",
+      "seed": 0,
+      "final_classification": "RECOVERED",
+      "classification": "RECOVERED",
+      "t_onset": 3.58,
+      "t_end": 4.1,
+      "peak_tilt_deg": 7.06,
+      "min_height_m": 0.4322,
+      "peak_ang_rate_rad_s": 3.072,
+      "trigger_signals": [
+        "ang_rate>=3.0"
+      ],
+      "robot_state": {
+        "t": 4.1,
+        "pos": [
+          13.34,
+          -0.082,
+          0.447
+        ],
+        "rpy_deg": [
+          4.55,
+          2.75,
+          0.17
+        ],
+        "terrain_tilt_deg": 5.31,
+        "gravity_tilt_deg": 5.31,
+        "support_slope_deg": 0.0,
+        "lin_vel": [
+          1.929,
+          -0.107,
+          -0.016
+        ],
+        "ang_vel": [
+          -0.502,
+          0.103,
+          0.015
+        ],
+        "cmd": [
+          -1.5,
+          0.0,
+          0.0
+        ]
+      },
+      "recovered": true
+    }
+  ]
+}

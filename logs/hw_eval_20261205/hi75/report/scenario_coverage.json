@@ -1,0 +1,388 @@
+{
+  "registered_total": 462,
+  "executed_total": 462,
+  "unexecuted_total": 0,
+  "unexecuted_ids": [],
+  "by_phase": {
+    "A": {
+      "registered": 30,
+      "executed": 30,
+      "PASS": 19,
+      "WARN": 9,
+      "FAIL": 1,
+      "ADVISORY": 1,
+      "SKIPPED": 0
+    },
+    "B": {
+      "registered": 52,
+      "executed": 52,
+      "PASS": 15,
+      "WARN": 35,
+      "FAIL": 1,
+      "ADVISORY": 1,
+      "SKIPPED": 0
+    },
+    "C": {
+      "registered": 102,
+      "executed": 102,
+      "PASS": 48,
+      "WARN": 54,
+      "FAIL": 0,
+      "ADVISORY": 0,
+      "SKIPPED": 0
+    },
+    "D": {
+      "registered": 38,
+      "executed": 38,
+      "PASS": 10,
+      "WARN": 28,
+      "FAIL": 0,
+      "ADVISORY": 0,
+      "SKIPPED": 0
+    },
+    "E": {
+      "registered": 24,
+      "executed": 24,
+      "PASS": 12,
+      "WARN": 12,
+      "FAIL": 0,
+      "ADVISORY": 0,
+      "SKIPPED": 0
+    },
+    "F": {
+      "registered": 41,
+      "executed": 41,
+      "PASS": 5,
+      "WARN": 36,
+      "FAIL": 0,
+      "ADVISORY": 0,
+      "SKIPPED": 0
+    },
+    "G": {
+      "registered": 168,
+      "executed": 168,
+      "PASS": 25,
+      "WARN": 139,
+      "FAIL": 4,
+      "ADVISORY": 0,
+      "SKIPPED": 0
+    },
+    "H": {
+      "registered": 7,
+      "executed": 7,
+      "PASS": 6,
+      "WARN": 0,
+      "FAIL": 0,
+      "ADVISORY": 0,
+      "SKIPPED": 1
+    }
+  },
+  "by_category": {
+    "Submission integrity": {
+      "registered": 10,
+      "executed": 10,
+      "PASS": 10,
+      "WARN": 0,
+      "FAIL": 0,
+      "ADVISORY": 0,
+      "SKIPPED": 0
+    },
+    "Timing/runtime": {
+      "registered": 10,
+      "executed": 10,
+      "PASS": 7,
+      "WARN": 3,
+      "FAIL": 0,
+      "ADVISORY": 0,
+      "SKIPPED": 0
+    },
+    "Command tracking": {
+      "registered": 12,
+      "executed": 12,
+      "PASS": 4,
+      "WARN": 7,
+      "FAIL": 1,
+      "ADVISORY": 0,
+      "SKIPPED": 0
+    },
+    "Reverse/lateral": {
+      "registered": 10,
+      "executed": 10,
+      "PASS": 4,
+      "WARN": 6,
+      "FAIL": 0,
+      "ADVISORY": 0,
+      "SKIPPED": 0
+    },
+    "Yaw/turning": {
+      "registered": 12,
+      "executed": 12,
+      "PASS": 5,
+      "WARN": 7,
+      "FAIL": 0,
+      "ADVISORY": 0,
+      "SKIPPED": 0
+    },
+    "Command transitions": {
+      "registered": 10,
+      "executed": 10,
+      "PASS": 1,
+      "WARN": 9,
+      "FAIL": 0,
+      "ADVISORY": 0,
+      "SKIPPED": 0
+    },
+    "Payload/CG": {
+      "registered": 12,
+      "executed": 12,
+      "PASS": 0,
+      "WARN": 12,
+      "FAIL": 0,
+      "ADVISORY": 0,
+      "SKIPPED": 0
+    },
+    "Friction/traction": {
+      "registered": 12,
+      "executed": 12,
+      "PASS": 7,
+      "WARN": 5,
+      "FAIL": 0,
+      "ADVISORY": 0,
+      "SKIPPED": 0
+    },
+    "Terrain/obstacles": {
+      "registered": 12,
+      "executed": 12,
+      "PASS": 9,
+      "WARN": 3,
+      "FAIL": 0,
+      "ADVISORY": 0,
+      "SKIPPED": 0
+    },
+    "Slopes/ramp/lateral traverse": {
+      "registered": 16,
+      "executed": 16,
+      "PASS": 5,
+      "WARN": 11,
+      "FAIL": 0,
+      "ADVISORY": 0,
+      "SKIPPED": 0
+    },
+    "Tip control/recovery": {
+      "registered": 12,
+      "executed": 12,
+      "PASS": 2,
+      "WARN": 10,
+      "FAIL": 0,
+      "ADVISORY": 0,
+      "SKIPPED": 0
+    },
+    "Disturbances": {
+      "registered": 12,
+      "executed": 12,
+      "PASS": 8,
+      "WARN": 4,
+      "FAIL": 0,
+      "ADVISORY": 0,
+      "SKIPPED": 0
+    },
+    "Actuator realism/sustained torque": {
+      "registered": 14,
+      "executed": 14,
+      "PASS": 6,
+      "WARN": 8,
+      "FAIL": 0,
+      "ADVISORY": 0,
+      "SKIPPED": 0
+    },
+    "PD/dynamics sensitivity": {
+      "registered": 10,
+      "executed": 10,
+      "PASS": 3,
+      "WARN": 7,
+      "FAIL": 0,
+      "ADVISORY": 0,
+      "SKIPPED": 0
+    },
+    "Sensors/history": {
+      "registered": 12,
+      "executed": 12,
+      "PASS": 1,
+      "WARN": 11,
+      "FAIL": 0,
+      "ADVISORY": 0,
+      "SKIPPED": 0
+    },
+    "Action std/checkpoint": {
+      "registered": 8,
+      "executed": 8,
+      "PASS": 1,
+      "WARN": 6,
+      "FAIL": 0,
+      "ADVISORY": 1,
+      "SKIPPED": 0
+    },
+    "Deployment wrappers": {
+      "registered": 10,
+      "executed": 10,
+      "PASS": 2,
+      "WARN": 6,
+      "FAIL": 1,
+      "ADVISORY": 1,
+      "SKIPPED": 0
+    },
+    "Physics/contact sim2sim": {
+      "registered": 10,
+      "executed": 10,
+      "PASS": 1,
+      "WARN": 9,
+      "FAIL": 0,
+      "ADVISORY": 0,
+      "SKIPPED": 0
+    },
+    "Compound worst-case": {
+      "registered": 18,
+      "executed": 18,
+      "PASS": 4,
+      "WARN": 14,
+      "FAIL": 0,
+      "ADVISORY": 0,
+      "SKIPPED": 0
+    },
+    "Recovery/safety": {
+      "registered": 10,
+      "executed": 10,
+      "PASS": 2,
+      "WARN": 8,
+      "FAIL": 0,
+      "ADVISORY": 0,
+      "SKIPPED": 0
+    },
+    "Statistics/endurance": {
+      "registered": 10,
+      "executed": 10,
+      "PASS": 6,
+      "WARN": 3,
+      "FAIL": 0,
+      "ADVISORY": 0,
+      "SKIPPED": 1
+    },
+    "Hard gauntlet / XTerra judging": {
+      "registered": 20,
+      "executed": 20,
+      "PASS": 5,
+      "WARN": 15,
+      "FAIL": 0,
+      "ADVISORY": 0,
+      "SKIPPED": 0
+    },
+    "Obstacle collision avoidance": {
+      "registered": 14,
+      "executed": 14,
+      "PASS": 10,
+      "WARN": 4,
+      "FAIL": 0,
+      "ADVISORY": 0,
+      "SKIPPED": 0
+    },
+    "Foot collision and tripping": {
+      "registered": 10,
+      "executed": 10,
+      "PASS": 6,
+      "WARN": 4,
+      "FAIL": 0,
+      "ADVISORY": 0,
+      "SKIPPED": 0
+    },
+    "Body collision": {
+      "registered": 9,
+      "executed": 9,
+      "PASS": 7,
+      "WARN": 2,
+      "FAIL": 0,
+      "ADVISORY": 0,
+      "SKIPPED": 0
+    },
+    "Push-induced falls": {
+      "registered": 10,
+      "executed": 10,
+      "PASS": 2,
+      "WARN": 8,
+      "FAIL": 0,
+      "ADVISORY": 0,
+      "SKIPPED": 0
+    },
+    "High-speed safety": {
+      "registered": 10,
+      "executed": 10,
+      "PASS": 1,
+      "WARN": 8,
+      "FAIL": 1,
+      "ADVISORY": 0,
+      "SKIPPED": 0
+    },
+    "Repeated obstacle stress": {
+      "registered": 19,
+      "executed": 19,
+      "PASS": 2,
+      "WARN": 17,
+      "FAIL": 0,
+      "ADVISORY": 0,
+      "SKIPPED": 0
+    },
+    "Ramp all-directional stress": {
+      "registered": 22,
+      "executed": 22,
+      "PASS": 4,
+      "WARN": 18,
+      "FAIL": 0,
+      "ADVISORY": 0,
+      "SKIPPED": 0
+    },
+    "Sensor latency stress": {
+      "registered": 16,
+      "executed": 16,
+      "PASS": 2,
+      "WARN": 14,
+      "FAIL": 0,
+      "ADVISORY": 0,
+      "SKIPPED": 0
+    },
+    "Actuator torque stress": {
+      "registered": 20,
+      "executed": 20,
+      "PASS": 10,
+      "WARN": 10,
+      "FAIL": 0,
+      "ADVISORY": 0,
+      "SKIPPED": 0
+    },
+    "Combined stress gauntlet": {
+      "registered": 18,
+      "executed": 18,
+      "PASS": 0,
+      "WARN": 17,
+      "FAIL": 1,
+      "ADVISORY": 0,
+      "SKIPPED": 0
+    },
+    "Adversarial edge stress": {
+      "registered": 20,
+      "executed": 20,
+      "PASS": 0,
+      "WARN": 20,
+      "FAIL": 0,
+      "ADVISORY": 0,
+      "SKIPPED": 0
+    },
+    "Per-wheel friction stress": {
+      "registered": 32,
+      "executed": 32,
+      "PASS": 3,
+      "WARN": 27,
+      "FAIL": 2,
+      "ADVISORY": 0,
+      "SKIPPED": 0
+    }
+  }
+}

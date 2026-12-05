@@ -1,0 +1,57 @@
+{
+ "start": "start",
+ "limits": {
+  "std_max": 0.3,
+  "extra_falls_max": 2,
+  "speed_cell_drop": 0.1,
+  "speed_mean_drop": 0.05,
+  "obstacle_drop": 0.15,
+  "audit_pass_drop": 3,
+  "slope_extra_falls": 0,
+  "thigh_rms_rise": 0.5,
+  "org_cell_drop": 0.15,
+  "org_stall_frac": 0.8
+ },
+ "chosen": "b03_m1199",
+ "rows": {
+  "b3_m1000": {
+   "vetoes": [
+    "falls 82 > start 76 + 2"
+   ],
+   "distance": [
+    6,
+    0.014928054809570313
+   ],
+   "better": false
+  },
+  "b03_m1000": {
+   "vetoes": [
+    "falls 91 > start 76 + 2",
+    "speed 10kg@7.5: -0.147 < -0.1"
+   ],
+   "distance": [
+    15,
+    0.03860573768615723
+   ],
+   "better": false
+  },
+  "b3_m1199": {
+   "vetoes": [
+    "falls 88 > start 76 + 2"
+   ],
+   "distance": [
+    12,
+    0.009119749069213867
+   ],
+   "better": false
+  },
+  "b03_m1199": {
+   "vetoes": [],
+   "distance": [
+    -3,
+    0.03602895736694336
+   ],
+   "better": false
+  }
+ }
+}
