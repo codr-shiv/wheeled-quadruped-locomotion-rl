@@ -162,7 +162,7 @@ class dash_reset:
 
 
 class edge_reset:
-    """Reset event, AFTER dash_reset (stage 4B E75, REPRODUCE_SX_TO_C75.md 4B.1): robots on a box column
+    """Reset event, AFTER dash_reset (optional edge-case stage, optional edge-case lanes): robots on a box column
     with probability box_yaw_p and robots on a slope column with probability slope_yaw_p start at their tile origin
     with a uniform yaw in [-180, 180] deg, zero velocity. env._xt_edge_box marks the box robots turned this episode."""
 
@@ -249,7 +249,7 @@ class Speed6VelocityCommand(DeployRampVelocityCommand):
         es_sel = torch.zeros(n, dtype=torch.bool, device=dev)
         types = getattr(getattr(self._env.scene, "terrain", None), "terrain_types", None)
         tt = types[env_ids] if types is not None else None
-        # Stage 4B (E75, REPRODUCE_SX_TO_C75.md 4B.1): three DISJOINT slices -- fast multi-directional box
+        # Optional edge-case stage (optional edge-case lanes): three DISJOINT slices -- fast multi-directional box
         # sprints, fast slope driving, the nominal lane.
         if eb_share > 0.0 and tt is not None and self.cfg.edge_box_cols:
             on_box = torch.zeros(n, dtype=torch.bool, device=dev)
@@ -301,10 +301,10 @@ class Speed6VelocityCommand(DeployRampVelocityCommand):
                 self.vel_command_b[ids, 0] = lo + torch.rand(ids.numel(), device=dev) * (cap - lo)
                 self.vel_command_w[ids] = self.vel_command_b[ids]
                 self.is_lane_env[ids] = True
-        # Stage L75 (launch lane, user 2026-12-05): robots AT REST get an instant step command lo..cap, exempt from the
+        # Optional launch lane (launch lane, user 2026-12-05): robots AT REST get an instant step command lo..cap, exempt from the
         # ACS ceiling and from the command ramp (_acs_clip / _resample_command below). Training otherwise never shows a
         # command far above the robot's own speed outside an impact, and the policy creeps in that state (10 kg step
-        # command from standstill: 1.2-1.4 m/s for 4-6 s on E75_399, near 1 m/s for good on the Lim-derived policies).
+        # command from standstill: the policy creeps at ~1.3 m/s for seconds). Off in every config of this submission.
         la_sel = torch.zeros(n, dtype=torch.bool, device=dev)
         if la_share > 0.0:
             rest = self.robot.data.root_link_lin_vel_b[env_ids, 0].abs() < float(getattr(self.cfg, "launch_rest_v", 0.5))
@@ -323,7 +323,7 @@ class Speed6VelocityCommand(DeployRampVelocityCommand):
         if ids.numel():
             lo = min(float(self.cfg.lane_lo), cap)
             self.vel_command_b[ids, 0] = lo + torch.rand(ids.numel(), device=dev) * (cap - lo)
-            if eb_share > 0.0 or es_share > 0.0:   # E75 (REPRODUCE_SX_TO_C75.md 4B.1): nominal lane straight (vy = wz = 0);
+            if eb_share > 0.0 or es_share > 0.0:   # edge-case lanes only: nominal lane straight (vy = wz = 0);
                 self.vel_command_b[ids, 1] = 0.0   # every earlier stage keeps the sampled vy / wz (unchanged behaviour)
                 self.vel_command_b[ids, 2] = 0.0
             self.vel_command_w[ids] = self.vel_command_b[ids]
@@ -370,8 +370,8 @@ class Speed6VelocityCommandCfg(DeployRampVelocityCommandCfg):
     edge_box_cols: tuple[int, ...] = ()
     edge_slope_share: float = 0.0          # stage 4B: fast slope driving (edge_slope slice)
     edge_slope_cols: tuple[int, ...] = ()
-    mid_brake_p: float = 0.0               # kept 0.0 (REPRODUCE_SX_TO_C75.md 4B exclusions)
-    launch_share: float = 0.0              # stage L75: share of eligible robots at rest given an instant step command
+    mid_brake_p: float = 0.0               # kept 0.0 (edge-case options, kept 0)
+    launch_share: float = 0.0              # optional launch lane: share of eligible robots at rest given an instant step command
     launch_lo: float = 3.0                 # ... vx ~ U(launch_lo, cap), exempt from ACS and the command ramp
     launch_rest_v: float = 0.5             # ... "at rest" = |body vx| below this [m/s]
 
@@ -640,7 +640,7 @@ class sustained_torque_rms:
 
 
 def launch_log(env, env_ids) -> dict[str, torch.Tensor]:
-    """Curriculum-slot LOGGER (stage L75): share of the fleet currently on a launch-lane command."""
+    """Curriculum-slot LOGGER (optional launch lane): share of the fleet currently on a launch-lane command."""
     c = env.command_manager.get_term("twist")
     m = getattr(c, "is_launch_env", None)
     return {} if m is None else {"share": m.float().mean()}

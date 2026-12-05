@@ -432,11 +432,16 @@ class TestRunnersAndLayout(unittest.TestCase):
         sys.path.insert(0, str(REPO))
         from runners.policy import load_policy
 
-        base = REPO / "baselines" / "best_s2"
-        raw = load_policy(base / "final_weights.pt")
-        ts = load_policy(base / "final_nogov.pt")
+        raw = load_policy(REPO / "submission" / "final_weights.pt")   # the training checkpoint, rebuilt by the runner
+        ts = load_policy(REPO / "final.pt")                             # the shipped TorchScript (wrappers + actor)
         g = torch.Generator().manual_seed(0)
-        x = (torch.rand(16, 360, generator=g) * 2 - 1) * 0.9   # commands inside the trained range: clamp inactive
+        x = (torch.rand(16, 360, generator=g) * 2 - 1) * 0.9
+        # every wrapper inactive: commands inside the trained range (clamp), |vx| <= 1 with |wz| <= 0.5 (lateral
+        # envelope 2.943 / |vx|), a non-zero yaw command (heading hold passes it through, wheel lock off)
+        c = x[:, :18].reshape(16, 6, 3)
+        c[:, :, 0] = c[:, :, 0].abs() * 0.9 + 0.1
+        c[:, :, 2] = torch.where(c[:, :, 2] >= 0, 1.0, -1.0) * (c[:, :, 2].abs() * 0.4 + 0.1)
+        x[:, :18] = c.reshape(16, 18)
         torch.testing.assert_close(raw(x), ts(x), atol=1e-5, rtol=0)
 
     def test_guideline_folders_exist(self):
