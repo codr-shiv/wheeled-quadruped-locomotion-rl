@@ -38,7 +38,7 @@ def apply_speed6(cfg, P: dict, play: bool) -> None:
         for name in om.get("height_cols", ("boxes_c", "boxes_d")):
             gen.sub_terrains[name] = dataclasses.replace(gen.sub_terrains[name],
                                                          box_height_range=tuple(float(x) for x in om["heights"]))
-    # ---- optional edge-case stage (optional edge-case lanes): 3D pyramid slopes <= max_deg (terrain geometry) ----
+    # ---- stage 4B (E75, REPRODUCE_SX_TO_C75.md 4B.1): 3D pyramid slopes <= max_deg (terrain geometry) ----
     sl = S.get("slope_terrain") or {}
     if sl.get("enabled"):
         import math

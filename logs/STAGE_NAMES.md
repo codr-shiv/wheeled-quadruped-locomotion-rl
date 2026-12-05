@@ -17,9 +17,10 @@ binary and keep the run names they were written with (earlier name in the last c
 | 15 | SW2 | logs/speed6/15_SW2 | configs/branches/SW2.yaml | SW2 (branch_speed6_wheel_m5) |
 | 16 | S70 | logs/speed6/16_S70 | configs/branches/SW2.yaml, cap 7.0 | S70 (branch_speed6_wheel_m5_hi7) |
 | 17 | S75 | logs/speed6/17_S75 | configs/branches/SW2.yaml, cap 7.5 | S75 (branch_speed6_wheel_m5_hi75) |
-| 18 | C75 | logs/speed6/18_C75 | configs/branches/SW2.yaml, cap 7.5 + train/branches/launch_conv2.sh (beta 3.0) | C75 (ar_b3_hi75; submission candidate "sub_metA") |
+| 18 | E75 | logs/speed6/18_E75 | configs/branches/E75.yaml, cap 7.5 | E75 (branch_speed6_wheel_m5_hi75_edge_v2; "edge_v2") |
+| 19 | C75 | logs/speed6/19_C75 | configs/branches/E75.yaml, cap 7.5 + train/branches/launch_conv2.sh (beta 3.0, method A) | C75 (C75A) |
 
-C75 was trained from a byte-identical copy of S75's model_300 (sha256 02f40d16...); its logs name that copy's path as
+E75 was trained from a byte-identical copy of S75's model_300 (sha256 02f40d16...); its logs name that copy's path as
 `logs/speed6/17_S75/selected/model_300.pt`. Evaluation folders: logs/speed6/eval/S6_m200, S7_m399, S8_m399, SX_m399,
 S70_m299 (earlier stage1_m200, stage2_m399, stage4_m399, x2_m399, hi7_m299).
 

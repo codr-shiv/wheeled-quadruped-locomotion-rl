@@ -80,7 +80,7 @@ class SelfClearance:
     """Precomputes geom indices/sizes once; ``__call__(pos, quat)`` -> (min gap [B], per-pair gaps [B, P])."""
 
     def __init__(self, geom_names, geom_type, geom_size, device="cpu", extra_pairs: bool = False):
-        """extra_pairs (optional edge-case stage, optional edge-case lanes): also left-right calf-calf, left-right
+        """extra_pairs (stage 4B E75, REPRODUCE_SX_TO_C75.md 4B.1): also left-right calf-calf, left-right
         wheel-calf and same-side front/rear wheel-hip pairs."""
         idx = {n: i for i, n in enumerate(geom_names)}
         self.dev = device

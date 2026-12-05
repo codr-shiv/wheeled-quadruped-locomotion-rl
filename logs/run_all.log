@@ -486,3 +486,56 @@
 2026-12-05 22:50:44 [3 C75] done: logs/speed6/18_C75/selected/model_1000.pt
 2026-12-05 22:50:44 [6 tensorboard] TODO: train/branches/tb_sync_final.py -> logs/tensorboard/curriculum
 2026-12-05 22:50:44 [run_all] finished
+2026-12-06 01:02:56 [run_all] start (dry True, export False)
+2026-12-06 01:02:56 [1 pipeline] done: S4V selected logs/pipeline/S4V/selected/model_3000.pt
+2026-12-06 01:02:56 [2 speed-6] 08_S5A done: logs/speed6/08_S5A/selected/model_399.pt
+2026-12-06 01:02:56 [2 speed-6] 09_S5P done: logs/speed6/09_S5P/selected/model_399.pt
+2026-12-06 01:02:56 [2 speed-6] 10_S6 done: logs/speed6/10_S6/selected/model_200.pt
+2026-12-06 01:02:56 [2 speed-6] 11_S7 done: logs/speed6/11_S7/selected/model_399.pt
+2026-12-06 01:02:56 [2 speed-6] 12_S8 done: logs/speed6/12_S8/selected/model_399.pt
+2026-12-06 01:02:56 [2 speed-6] 13_SX done: logs/speed6/13_SX/selected/model_399.pt
+2026-12-06 01:02:56 [2 speed-6] 14_SW1 done: logs/speed6/14_SW1/selected/model_300.pt
+2026-12-06 01:02:56 [2 speed-6] 15_SW2 done: logs/speed6/15_SW2/selected/model_300.pt
+2026-12-06 01:02:56 [2 speed-6] 16_S70 done: logs/speed6/16_S70/selected/model_299.pt
+2026-12-06 01:02:56 [2 speed-6] 17_S75 done: logs/speed6/17_S75/selected/model_300.pt
+2026-12-06 01:02:56 [2 speed-6] 18_E75 done: logs/speed6/18_E75/selected/model_399.pt
+2026-12-06 01:02:56 [3 C75] done: logs/speed6/19_C75/selected/model_1000.pt
+2026-12-06 01:02:56 [6 tensorboard] TODO: train/branches/tb_sync_final.py -> logs/tensorboard/curriculum
+2026-12-06 01:02:56 [run_all] finished
+2026-12-06 01:04:12 [run_all] start (dry False, export True)
+2026-12-06 01:04:12 [1 pipeline] done: S4V selected logs/pipeline/S4V/selected/model_3000.pt
+2026-12-06 01:04:12 [2 speed-6] 08_S5A done: logs/speed6/08_S5A/selected/model_399.pt
+2026-12-06 01:04:12 [2 speed-6] 09_S5P done: logs/speed6/09_S5P/selected/model_399.pt
+2026-12-06 01:04:12 [2 speed-6] 10_S6 done: logs/speed6/10_S6/selected/model_200.pt
+2026-12-06 01:04:12 [2 speed-6] 11_S7 done: logs/speed6/11_S7/selected/model_399.pt
+2026-12-06 01:04:12 [2 speed-6] 12_S8 done: logs/speed6/12_S8/selected/model_399.pt
+2026-12-06 01:04:12 [2 speed-6] 13_SX done: logs/speed6/13_SX/selected/model_399.pt
+2026-12-06 01:04:12 [2 speed-6] 14_SW1 done: logs/speed6/14_SW1/selected/model_300.pt
+2026-12-06 01:04:12 [2 speed-6] 15_SW2 done: logs/speed6/15_SW2/selected/model_300.pt
+2026-12-06 01:04:12 [2 speed-6] 16_S70 done: logs/speed6/16_S70/selected/model_299.pt
+2026-12-06 01:04:12 [2 speed-6] 17_S75 done: logs/speed6/17_S75/selected/model_300.pt
+2026-12-06 01:04:12 [2 speed-6] 18_E75 done: logs/speed6/18_E75/selected/model_399.pt
+2026-12-06 01:04:12 [3 C75] done: logs/speed6/19_C75/selected/model_1000.pt
+2026-12-06 01:04:12 [4 eval] logs/eval/EVALUATION.md written (step 18 C75 battery)
+2026-12-06 01:04:13 $ /home/team8914/miniconda3/envs/dhav/bin/python scripts/export_deploy.py /home/team8914/interiit/xterra_e75_conv/logs/speed6/19_C75/selected/model_1000.pt --out /home/team8914/interiit/xterra_e75_conv/logs/speed6/19_C75/export --lat-acc 2.943 --vx-max 7.5 --heading-hold 2.0 --wheel-lock --lock-cmd-eps 0.05 --lock-w-eps 8.0
+2026-12-06 01:04:16 $ /home/team8914/miniconda3/envs/dhav/bin/python runners/policy.py final.pt
+2026-12-06 01:04:17 $ /home/team8914/miniconda3/envs/dhav/bin/python scripts/export_final.py --check final.pt
+2026-12-06 01:04:18 [5 export] final.pt = logs/speed6/19_C75/selected/model_1000.pt (sha 6be2a98cb754)
+2026-12-06 01:04:18 $ /home/team8914/miniconda3/envs/dhav/bin/python train/branches/tb_sync_final.py
+2026-12-06 01:05:19 [run_all] finished
+2026-12-06 01:14:25 [run_all] start (dry True, export False)
+2026-12-06 01:14:25 [1 pipeline] done: S4V selected logs/pipeline/S4V/selected/model_3000.pt
+2026-12-06 01:14:25 [2 speed-6] 08_S5A done: logs/speed6/08_S5A/selected/model_399.pt
+2026-12-06 01:14:25 [2 speed-6] 09_S5P done: logs/speed6/09_S5P/selected/model_399.pt
+2026-12-06 01:14:25 [2 speed-6] 10_S6 done: logs/speed6/10_S6/selected/model_200.pt
+2026-12-06 01:14:25 [2 speed-6] 11_S7 done: logs/speed6/11_S7/selected/model_399.pt
+2026-12-06 01:14:25 [2 speed-6] 12_S8 done: logs/speed6/12_S8/selected/model_399.pt
+2026-12-06 01:14:25 [2 speed-6] 13_SX done: logs/speed6/13_SX/selected/model_399.pt
+2026-12-06 01:14:25 [2 speed-6] 14_SW1 done: logs/speed6/14_SW1/selected/model_300.pt
+2026-12-06 01:14:25 [2 speed-6] 15_SW2 done: logs/speed6/15_SW2/selected/model_300.pt
+2026-12-06 01:14:25 [2 speed-6] 16_S70 done: logs/speed6/16_S70/selected/model_299.pt
+2026-12-06 01:14:25 [2 speed-6] 17_S75 done: logs/speed6/17_S75/selected/model_300.pt
+2026-12-06 01:14:25 [2 speed-6] 18_E75 done: logs/speed6/18_E75/selected/model_399.pt
+2026-12-06 01:14:25 [3 C75] done: logs/speed6/19_C75/selected/model_1000.pt
+2026-12-06 01:14:25 [6 tensorboard] TODO: train/branches/tb_sync_final.py -> logs/tensorboard/curriculum
+2026-12-06 01:14:25 [run_all] finished
