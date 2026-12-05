@@ -323,8 +323,9 @@ class Speed6VelocityCommand(DeployRampVelocityCommand):
         if ids.numel():
             lo = min(float(self.cfg.lane_lo), cap)
             self.vel_command_b[ids, 0] = lo + torch.rand(ids.numel(), device=dev) * (cap - lo)
-            self.vel_command_b[ids, 1] = 0.0
-            self.vel_command_b[ids, 2] = 0.0
+            if eb_share > 0.0 or es_share > 0.0:   # E75 (REPRODUCE_SX_TO_C75.md 4B.1): nominal lane straight (vy = wz = 0);
+                self.vel_command_b[ids, 1] = 0.0   # every earlier stage keeps the sampled vy / wz (unchanged behaviour)
+                self.vel_command_b[ids, 2] = 0.0
             self.vel_command_w[ids] = self.vel_command_b[ids]
             self.is_lane_env[ids] = True
 

@@ -530,3 +530,5 @@ checkpoint. Unit xt-robustmaxnew; live TB :6009. Tests 365 passed. ~3 h per roun
   E75.yaml values identical to the config E75 trained with (backup tar). run_all.py CHAIN 18_E75 now fixes model_399
   (was "selection": a from-zero run would have stopped there); test updated; 288 passed. C75B was launched by
   run_all.py (command in logs/run_all.log 22:15). OPEN: all of this is uncommitted on fine_tune_merged (319 paths).
+- 22:3x (user: commit): committed 80448de on fine_tune_merged (not pushed): 431 files; discarded_logs/ git-ignored except READMEs (as logs/_discarded/ was); logs/speed6 stage folders force-added as before. C75B training continues (its log not committed yet).
+- 22:5x reproducibility FIX: speed6_terms._speed_lanes zeroed the nominal lane's vy / wz for every config (E75 doc rule) -> changed the SW2 / S70 / S75 / conv env; now only when the edge lanes are on (E75). Verified vs 055e690: lane / ACS commands bit-identical on 5 seeds; full SW2 env cfg (events, rewards, commands, obs, curriculum, terminations, actions, terrain, actuators) identical except new zero-share fields. C75B (E75 env) unaffected.
