@@ -13,7 +13,8 @@ for f in "$CFG" "$AN" "$WARM" "$CAR"; do [ -f "$f" ] || { echo "missing $f"; exi
 if ls -d logs/him_rsl_rl/mjlab/e2e/dhav1w/*_"$RUN" >/dev/null 2>&1 || pgrep -f -- "--run_name $RUN " >/dev/null; then
   echo "$(date +%T) branch $RUN already exists or is running; not starting it again"; exit 0
 fi
-export OMP_NUM_THREADS=${OMP_NUM_THREADS:-4} PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True
+export OMP_NUM_THREADS=${OMP_NUM_THREADS:-4}
+export PYTORCH_CUDA_ALLOC_CONF="${PYTORCH_CUDA_ALLOC_CONF-expandable_segments:True}"
 export XT_E2E_CONFIG=$CFG XT_CARRY_CURRICULUM=1 XT_E2E_CAP=$CAP XT_E2E_CARRIED=$CAR
 export XT_ANCHOR_BETA=$BETA XT_ANCHOR_CKPT=$AN XT_ANCHOR_CMD_MAX=$CMAX
 if [ -n "${XT_PYTHON:-}" ]; then

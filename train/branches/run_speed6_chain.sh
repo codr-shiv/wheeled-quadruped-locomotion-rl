@@ -1,7 +1,7 @@
 #!/bin/bash
 # Speed-6 curriculum chain on top of S4V (docs/speed6/SPEED6_REBUILD.md; s4v_high_speed.md section 4), one stage after
-# the other, warm starts as in the doc (A2 <- S4V m3000; P <- A2 m399; stage1 <- P m399; stage2 <- stage1 m200;
-# stage3 <- stage2 m200). Every stage: KL anchor 0.3 to S4V m3000 gated at cmd <= 5.5, 400 iterations, seed 42.
+# the other, warm starts as in the doc (S5A <- S4V m3000; S5P <- S5A m399; S6 <- S5P m399; S7 <- S6 m200;
+# stage3 <- S7 m200). Every stage: KL anchor 0.3 to S4V m3000 gated at cmd <= 5.5, 400 iterations, seed 42.
 # Stop cleanly: touch logs/speed6/STOP (checked between stages).
 set -e
 cd "$(dirname "$0")/../.."
@@ -18,9 +18,9 @@ stage() {   # run cfg cap warm
   [ -f "$(ck $1 399)" ] || { echo "$(date '+%F %T') $1 FAILED (no model_399; see $L/$1.train.log)" | tee -a $L/chain.log; exit 4; }
   echo "$(date '+%F %T') done $1" | tee -a $L/chain.log
 }
-stage branch_speed6_A2 configs/branches/speed6_dash_lane.yaml 6.5 $REF
-stage branch_speed6_P configs/branches/speed6_P.yaml 6.5 "$(ck branch_speed6_A2 399)"
-stage branch_speed6_stage1 configs/branches/speed6_stage1.yaml 6.5 "$(ck branch_speed6_P 399)"
-stage branch_speed6_stage2 configs/branches/speed6_stage2.yaml 7.0 "$(ck branch_speed6_stage1 200)"
-stage branch_speed6_stage3 configs/branches/speed6_stage3.yaml 7.0 "$(ck branch_speed6_stage2 200)"
+stage S5A configs/branches/S5A.yaml 6.5 $REF
+stage S5P configs/branches/S5P.yaml 6.5 "$(ck S5A 399)"
+stage S6 configs/branches/S6.yaml 6.5 "$(ck S5P 399)"
+stage S7 configs/branches/S7.yaml 7.0 "$(ck S6 200)"
+stage branch_speed6_stage3 configs/branches/speed6_stage3.yaml 7.0 "$(ck S7 200)"
 echo "$(date '+%F %T') chain complete" | tee -a $L/chain.log

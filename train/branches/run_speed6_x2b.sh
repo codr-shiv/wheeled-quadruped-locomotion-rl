@@ -3,8 +3,8 @@
 # 400 it, cap 7.0, KL anchor 0.3 to x2 model_399 at every command; then lite evals of m200 and m399 (after other evals).
 cd "$(dirname "$0")/../.."
 PY=~/miniconda3/envs/dhav/bin/python; L=logs/speed6; TB=logs/him_rsl_rl/mjlab/e2e/dhav1w
-M=logs/him_rsl_rl/mjlab/e2e/dhav1w/2026-12-02_20-04-52_branch_speed6_x2_anchor399/model_399.pt
-bash train/branches/launch_speedlane.sh branch_speed6_x2b_cont configs/branches/speed6_stage5.yaml $M 0.3 "" 400 7.0 $M > $L/branch_speed6_x2b_cont.train.log 2>&1
+M=logs/him_rsl_rl/mjlab/e2e/dhav1w/2026-12-02_20-04-52_SX/model_399.pt
+bash train/branches/launch_speedlane.sh branch_speed6_x2b_cont configs/branches/SX.yaml $M 0.3 "" 400 7.0 $M > $L/branch_speed6_x2b_cont.train.log 2>&1
 echo "$(date '+%F %T') X2b training done" >> $L/chain.log
 for n in 399 200; do
   ck=$(ls -d $TB/*_branch_speed6_x2b_cont | tail -1)/model_$n.pt; t=x2b_m$n

@@ -11,7 +11,7 @@ ev() {   # ckpt tag
   echo "$(date '+%F %T') eval $2 rc $?" >> $L/eval.log
 }
 ev logs/pipeline/S4V/selected/model_3000.pt S4V_m3000
-for r in A2 P stage1 stage2 stage3; do
+for r in S5A P S6 S7 stage3; do
   for it in 200 399; do
     while :; do
       c=$(ls -d $TB/*_branch_speed6_$r 2>/dev/null | tail -1)/model_$it.pt

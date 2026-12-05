@@ -562,12 +562,15 @@ class self_clearance_margin:
         names = [n.split("/")[-1] for n in self._asset.geom_names]
         types = ["box" if m.geom_type[g] == mujoco.mjtGeom.mjGEOM_BOX else "cylinder" for g in gids]
         sizes = [m.geom_size[g].tolist() for g in gids]
-        self._sc = SelfClearance(names, types, sizes, device=env.device)
+        self._sc = SelfClearance(names, types, sizes, device=env.device,
+                                 extra_pairs=bool(cfg.params.get("extra_pairs", False)))
         env._xt_min_self_gap = torch.zeros(env.num_envs, device=env.device)
 
-    def __call__(self, env, margin: float = 0.02, asset_name: str = "robot", same_side: dict | None = None):
+    def __call__(self, env, margin: float = 0.02, asset_name: str = "robot", same_side: dict | None = None,
+                 extra_pairs: bool = False):
         """same_side (stage S4V, SLOPE_PLAN.md 10.2): {floor, soft, steep} for the same-side front-rear pairs; the
-        other pairs keep `margin`. None = the original term on every pair."""
+        other pairs keep `margin`. None = the original term on every pair. extra_pairs is read once in __init__
+        (stage 4B: extra left-right / wheel-hip pairs)."""
         from xterra_loco.mjlab.tasks.velocity.mdp.self_clearance import floor_penalty, margin_penalty, same_side_mask
         d = self._asset.data
         gmin, gaps = self._sc(d.geom_pos_w, d.geom_quat_w)
@@ -1119,12 +1122,21 @@ class tilt_gravity:
         self._wheels = None
 
     def __call__(self, env, env_ids: torch.Tensor | None, share: float = 0.3, max_deg: float = 25.0,
-                 margin: float = 0.1, asset_cfg: SceneEntityCfg = _ROBOT):
+                 margin: float = 0.1, asset_cfg: SceneEntityCfg = _ROBOT, skip_cols: tuple[int, ...] = (),
+                 low_mu_frac: float = 0.0):
+        """skip_cols (stage 4B): terrain columns with real geometric slopes, never tilted (no double incline).
+        low_mu_frac is kept at 0 in every config (REPRODUCE_SX_TO_C75.md 4B exclusions)."""
+        if float(low_mu_frac) != 0.0:
+            raise ValueError("tilt_gravity: low_mu_frac is not used (stage 4B keeps it 0.0)")
         if env_ids is None:
             env_ids = torch.arange(env.num_envs, device=env.device)
         env_ids = env_ids.to(env.device).long()
         n = len(env_ids)
         on = torch.rand(n, device=env.device) < share
+        if skip_cols:
+            tt = env.scene.terrain.terrain_types[env_ids]
+            for c in skip_cols:
+                on &= tt != int(c)
         theta = torch.where(on, torch.rand(n, device=env.device) * math.radians(max_deg), torch.zeros(n, device=env.device))
         phi = torch.rand(n, device=env.device) * 2 * math.pi
         g = tilt_gravity_vector(theta, phi, self._g0)
@@ -1132,6 +1144,10 @@ class tilt_gravity:
         a = env.scene[asset_cfg.name]
         a.data.gravity_vec_w[env_ids] = g / self._g0
         env._xt_tilt[env_ids] = theta
+        phis = getattr(env, "_xt_tilt_phi", None)
+        if phis is None or phis.shape[0] != env.num_envs:
+            phis = env._xt_tilt_phi = torch.zeros(env.num_envs, device=env.device)
+        phis[env_ids] = phi
         if bool(on.any()):
             from mjlab.envs.mdp.dr._core import _get_entity_indices
             if self._wheels is None:
@@ -1578,7 +1594,9 @@ class loop_latency_reset:
         self._gen.manual_seed(random.randrange(2**31))
 
     def __call__(self, env, env_ids, p_nominal: float = 0.3, obs_prob: float = 0.5,
-                 nominal_lag: tuple[int, int] = (1, 4)):
+                 nominal_lag: tuple[int, int] = (1, 4), exact_obs_20ms: bool = False):
+        """exact_obs_20ms (stage 4B E75, REPRODUCE_SX_TO_C75.md 4B.1): 1 - p_nominal of the robots get exactly
+        one 20 ms policy tick of sensor delay, the rest none; legs keep the nominal 5-20 ms lag, wheels 0."""
         if env_ids is None:
             env_ids = torch.arange(env.num_envs, device=env.device)
         n = len(env_ids)
@@ -1592,8 +1610,13 @@ class loop_latency_reset:
         nominal = (lat <= 20.0 + 1e-6) | ((~is_bnd) & (torch.rand(n, device=dev, generator=g) < p_nominal))
         coin = torch.rand(n, device=dev, generator=g) < obs_prob
         nl = torch.randint(nominal_lag[0], nominal_lag[1] + 1, (n,), device=dev, generator=g)
-        obs_ticks, lag = split_loop_latency(lat, nominal, coin, nl)
-        wheel_lag = torch.where(nominal, torch.zeros_like(lag), lag)
+        if exact_obs_20ms:
+            obs_ticks = (torch.rand(n, device=dev, generator=g) >= float(p_nominal)).long()
+            lag = nl
+            wheel_lag = torch.zeros_like(lag)
+        else:
+            obs_ticks, lag = split_loop_latency(lat, nominal, coin, nl)
+            wheel_lag = torch.where(nominal, torch.zeros_like(lag), lag)
         seen = set()
         for act in env.scene["robot"]._actuators:
             buf = getattr(act, "_delay_buffer", None)

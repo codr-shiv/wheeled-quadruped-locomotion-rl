@@ -28,7 +28,7 @@ run_speed6_chain.sh, eval_speed6.py, eval_speed6_queue.sh}`, `tests/test_speed6.
 | doc | implementation | interpretation |
 |---|---|---|
 | dash_reset p 0.8 on the flat column | reset event after tilt_gravity: robots on the `flat` column (100 x 10 m strip) start 3 m in, yaw U(-0.1, 0.1), level 0, gravity untilted; whole episode marked dash | heading 0 held by the existing heading controller; vy = wz = 0 |
-| vx ~ U(dash_lo, cap), ACS floor dash_lo | `Speed6VelocityCommand._acs_clip`: per-env floor (dash / lane / base 3.44), ceiling max(v, floor) + 1 | dash lo = lane lo in A2 (5.0) and stage 1 (4.0); stage 2-3 dash_lane_lo 5.5 |
+| vx ~ U(dash_lo, cap), ACS floor dash_lo | `Speed6VelocityCommand._acs_clip`: per-env floor (dash / lane / base 3.44), ceiling max(v, floor) + 1 | dash lo = lane lo in S5A (5.0) and stage 1 (4.0); stage 2-3 dash_lane_lo 5.5 |
 | speed lane share / lo | free envs (not standing, world, dash, turn-in-place) with prob `share` get vx ~ U(lo, cap) | y / yaw keep their sampled values (lat-acc envelope still applies) |
 | gated KL anchor <= 5.5 | masked mean over samples with cmd <= 5.5 | anchor ref = S4V m3000 for every stage (doc commands) |
 | payload_critic | critic term `payload` = [d_mass/10, (com-com0)*10] of the trunk, appended (414 -> 418) | nominal from mj_model; 0 until the payload DR first fires (interval 4-6 s, as in S4V) |
@@ -40,11 +40,11 @@ run_speed6_chain.sh, eval_speed6.py, eval_speed6_queue.sh}`, `tests/test_speed6.
 | sustained_torque_rms | EMA (time constant 5 s) of (tau_motor)^2, calves / 2; sum relu(rms - frac x 38.71)/38.71 | EMA reset to tau^2 at episode start |
 | same_side | existing S4V `speed.same_side` floor term | |
 
-Not rebuilt: arm A (dash only; the doc's chain goes straight to A2) and A3 (rejected in the doc).
+Not rebuilt: arm A (dash only; the doc's chain goes straight to S5A) and A3 (rejected in the doc).
 
 ## 4. Chain (`train/branches/run_speed6_chain.sh`, 400 iterations each, 4096 envs, seed 42)
 
-A2 (S4V m3000, cap 6.5) -> P (A2 m399) -> stage1 (P m399) -> stage2 (stage1 m200, cap 7.0) -> stage3 (stage2 m200,
+S5A (S4V m3000, cap 6.5) -> S5P (S5A m399) -> S6 (S5P m399) -> S7 (S6 m200, cap 7.0) -> stage3 (S7 m200,
 cap 7.0). The m200 picks are the doc's (taken on its 72-run screens); kept fixed so the chain is one command.
 
 ## 5. Evaluation (`train/branches/eval_speed6.py`, S4V m3000 through the same procedure as reference)
@@ -57,7 +57,7 @@ screen), speed probe 5.5-7.0 m/s, ww_probe in S4V's env at cap 6.5, torque RMS p
 
 `logs/him_rsl_rl/mjlab/e2e/dhav1w/` holds copies of the 26 S0-S4V run dirs (state.json's `run_dirs`, event files and
 checkpoints). `train/branches/tb_sync_speed6.py` (unit `xt-speed6-tbsync`, every 120 s) runs the pipeline's own
-`train/eval/tb_sync.py` unchanged with its inputs extended: S0-S4V from the copies, then A2, P, stage1, stage2, stage3
+`train/eval/tb_sync.py` unchanged with its inputs extended: S0-S4V from the copies, then S5A, S5P, S6, S7, stage3
 (`Pipeline/stage` 8-12) on the same continuous x axis; speed-6 gates (logs/speed6/eval) become the same `Gate/...`
 curves. Output `logs/tensorboard/pipeline`; served by unit `xt-speed6-tb` on port 6007 (6006 = the main checkout).
 Checked 2026-12-02 15:05: S0-S4V points identical to the main checkout's view (e.g. Train/mean_reward 26105/26105).
@@ -67,44 +67,44 @@ As in the pipeline's view, every stage's curve runs to its last trained iteratio
 ## 7. Chain trimmed to the parts that reached 6.5+ m/s (user 2026-12-02 ~15:15)
 
 "Just run the parts of curriculum that actually matter and achieved speed 6.5+"; "A and A3 are redundant" (never run
-here). Now: A2 -> P -> stage1 for 200 iterations (only its model_200 is used; nothing in training depends on the
-total iteration count) -> stage2 400 iterations (model_399 = the doc's 6.55 m/s). Stage 3 dropped (doc: unfinished,
+here). Now: S5A -> S5P -> S6 for 200 iterations (only its model_200 is used; nothing in training depends on the
+total iteration count) -> S7 400 iterations (model_399 = the doc's 6.55 m/s). Stage 3 dropped (doc: unfinished,
 flat 5.75 / 5.26 m/s). Units: `xt-speed6` (first chain) stops after P via logs/speed6/STOP; `xt-speed6-v2`
-(`run_speed6_chain_v2.sh`, stop file STOP2) waits for it and runs stage1 / stage2; `xt-speed6-eval-v2`
-(`eval_speed6_queue_v2.sh`) evaluates stage1 m200, stage2 m200, stage2 m399. A2 / P evaluations dropped (partial A2
+(`run_speed6_chain_v2.sh`, stop file STOP2) waits for it and runs S6 / S7; `xt-speed6-eval-v2`
+(`eval_speed6_queue_v2.sh`) evaluates S6 m200, S7 m200, S7 m399. S5A / S5P evaluations dropped (partial S5A
 m200 eval in logs/speed6/_dropped/). TensorBoard: S4V cut at its selected model_3000 (user "Yes, cut at 3000").
 
 Reference S4V m3000 through eval_speed6.py (2026-12-02 15:11) reproduces the doc's baseline: 72-run screen 0/72
 (doc 0/72), flat speed 5.31 / 4.99 at 5.5, 4.92 / 4.47 at 6.0, 4.41 / 3.83 at 6.5 (doc 5.31/5.00, 4.93/4.47,
 4.42/3.84); 288 runs 7/288 (= the pipeline's selection), gate 3/144, audit 276/307, slopes 0/72.
 
-## 8. Results of A2 -> P -> stage1 -> stage2 (288 runs, seeds 200-295; flat speed 0 / 10 kg at cmd 6.5)
+## 8. Results of S5A -> S5P -> S6 -> S7 (288 runs, seeds 200-295; flat speed 0 / 10 kg at cmd 6.5)
 
 | checkpoint | falls /288 | 72-run subset | flat 6.5 0 kg / 10 kg | ww contacts | audit |
 |---|---|---|---|---|---|
 | S4V m3000 | 7 | 0 | 4.41 / 3.83 | 20 | 276/307 |
-| stage1 m200 | 33 | 8 | 5.75 / 4.80 | 16 | 280/307 |
-| stage2 m200 | 46 | 10 | 6.36 / 5.70 | 31 | 281/307 |
-| stage2 m399 | 24 | 4 | 6.04 / 5.29 | 7 | 278/307 |
+| S6 m200 | 33 | 8 | 5.75 / 4.80 | 16 | 280/307 |
+| S7 m200 | 46 | 10 | 6.36 / 5.70 | 31 | 281/307 |
+| S7 m399 | 24 | 4 | 6.04 / 5.29 | 7 | 278/307 |
 
 ## 9. Stage 4 appended (user 2026-12-02 ~17:05, updated s4v_high_speed.md)
 
-The friend's updated doc adds stage 4 (warm from stage2 m399; stage 3 = ablation, not on the path) and their code
-arrived (`~/Downloads/xterra_high_speed_challenge-super_speed`, read only). `configs/branches/speed6_stage4.yaml` = our
+The friend's updated doc adds stage 4 (warm from S7 m399; stage 3 = ablation, not on the path) and their code
+arrived (`~/Downloads/xterra_high_speed_challenge-super_speed`, read only). `configs/branches/S8.yaml` = our
 stage 3 config with thigh_drive 0.75 and sustained_torque -3.0 / frac 0.48, matching every value of their
-`speed6_stage4.yaml` (same_side 0.045/0.06/12, 6-term impact_relax hold 1.5 scale 0, lane 0.35 / 4.0, dash 0.8 /
+`S8.yaml` (same_side 0.045/0.06/12, 6-term impact_relax hold 1.5 scale 0, lane 0.35 / 4.0, dash 0.8 /
 5.5, payload_critic, corner_lane 0.6, tall boxes c/d, row mix on all box columns as in their e2e_env_cfg). Unit
-`xt-speed6-s4` (`train/branches/run_speed6_stage4.sh`, stop file STOP4): 400 it, cap 7.0, then evals stage4 m200 /
-m399. TensorBoard: stage 4 = Pipeline/stage 12 (V6S4).
+`xt-speed6-s4` (`train/branches/run_speed6_S8.sh`, stop file STOP4): 400 it, cap 7.0, then evals S8 m200 /
+m399. TensorBoard: stage 4 = Pipeline/stage 12 (S8).
 
 ## 10. Stage 5: robustness on tall obstacles (user 2026-12-02 ~17:25)
 
 "After the training ends, train for 1k more iterations on high obstacles so that exposure to it increases and
 stability also increases, just as we did in stage 1 ... focusing more on robustness while maintaining the speed."
-`configs/branches/speed6_stage5.yaml` = stage 4 unchanged (rewards, dash 0.8 / 5.5-7.0, lane 0.35 / 4.0, payload lane
+`configs/branches/SX.yaml` = stage 4 unchanged (rewards, dash 0.8 / 5.5-7.0, lane 0.35 / 4.0, payload lane
 0.6, same_side, impact_relax, thigh_drive, sustained_torque: the speed recipe stays) + stronger stage-1 obstacle
 exposure: tall boxes [0.07, 0.12] on ALL four box columns (stage 1/4: boxes_c, boxes_d) and row_mix 0.75 (was 0.5) of
-box-column resets on rows 7-9. Warm stage4 model_399, 1000 iterations, cap 7.0, anchor as every stage. Unit
+box-column resets on rows 7-9. Warm S8 model_399, 1000 iterations, cap 7.0, anchor as every stage. Unit
 `xt-speed6-s5` (`run_speed6_stage5.sh`, stop file STOP5): train, then (after stage 4's evals) evaluate m500 / m800 /
 m999. TensorBoard: Pipeline/stage 13 (V6S5). Interpretation: "high length obstacles" read as tall boxes.
 
@@ -116,9 +116,9 @@ without the ww and torque probes). Results (288 runs, seeds 200-295; flat speed 
 | run | what | falls /288 | 6.5 m/s | 7.0 m/s |
 |---|---|---|---|---|
 | X1 stage5 m600 / m700 | evaluation only | 36 / 22 | - | - |
-| X2 `branch_speed6_x2_anchor399` m399 | stage5 config, warm stage4 m399, 400 it, KL anchor 0.3 to stage4 m399 at every command (`XT_ANCHOR_CMD_MAX` empty) | **5** | 6.42 / 5.82 | 6.66 / 5.34 |
-| X2 m200 | same run, iteration 200 | 29 | - | - |
-| X3 `branch_speed6_x3_recover` m299 | stage4 config, warm stage5 m800, 300 it, anchor S4V <= 5.5 | 23 | 6.34 / 3.66 | 3.78 / 3.37 |
+| SX `SX` m399 | stage5 config, warm S8 m399, 400 it, KL anchor 0.3 to S8 m399 at every command (`XT_ANCHOR_CMD_MAX` empty) | **5** | 6.42 / 5.82 | 6.66 / 5.34 |
+| SX m200 | same run, iteration 200 | 29 | - | - |
+| X3 `branch_speed6_x3_recover` m299 | S8 config, warm stage5 m800, 300 it, anchor S4V <= 5.5 | 23 | 6.34 / 3.66 | 3.78 / 3.37 |
 
-X2 m399 = submitted on main (2026-12-02). Reproduce: `bash train/branches/launch_speedlane.sh branch_speed6_x2_anchor399
-configs/branches/speed6_stage5.yaml <stage4 model_399> 0.3 "" 400 7.0 <stage4 model_399>`.
+SX m399 = submitted on main (2026-12-02). Reproduce: `bash train/branches/launch_speedlane.sh SX
+configs/branches/SX.yaml <S8 model_399> 0.3 "" 400 7.0 <S8 model_399>`.
