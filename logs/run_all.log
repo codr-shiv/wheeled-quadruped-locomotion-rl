@@ -1,194 +1,194 @@
 2026-12-03 13:20:20 [4 eval] logs/eval/EVALUATION.md written (std 0.250, falls 6/288)
 2026-12-03 13:23:17 [run_all] start (dry True)
 2026-12-03 13:23:17 [1 pipeline] done: S4V selected logs/pipeline/S4V/selected/model_3000.pt
-2026-12-03 13:23:17 [2 speed-6] 08_A2 done: logs/speed6/08_A2/selected/model_399.pt
-2026-12-03 13:23:17 [2 speed-6] 09_P done: logs/speed6/09_P/selected/model_399.pt
-2026-12-03 13:23:17 [2 speed-6] 10_stage1 done: logs/speed6/10_stage1/selected/model_200.pt
-2026-12-03 13:23:17 [2 speed-6] 11_stage2 done: logs/speed6/11_stage2/selected/model_399.pt
-2026-12-03 13:23:17 [2 speed-6] 12_stage4 done: logs/speed6/12_stage4/selected/model_399.pt
-2026-12-03 13:23:17 [2 speed-6] 13_x2_anchor399 done: logs/speed6/13_x2_anchor399/selected/model_399.pt
-2026-12-03 13:23:17 [3 std] done: logs/speed6/14_x2_std/selected/model_999.pt
+2026-12-03 13:23:17 [2 speed-6] s5a done: logs/speed6/s5a/selected/model_399.pt
+2026-12-03 13:23:17 [2 speed-6] s5p done: logs/speed6/s5p/selected/model_399.pt
+2026-12-03 13:23:17 [2 speed-6] s6 done: logs/speed6/s6/selected/model_200.pt
+2026-12-03 13:23:17 [2 speed-6] s7 done: logs/speed6/s7/selected/model_399.pt
+2026-12-03 13:23:17 [2 speed-6] s8 done: logs/speed6/s8/selected/model_399.pt
+2026-12-03 13:23:17 [2 speed-6] sx done: logs/speed6/sx/selected/model_399.pt
+2026-12-03 13:23:17 [3 std] done: logs/speed6/sx_std/selected/model_999.pt
 2026-12-03 13:23:17 [4 eval] TODO: train/branches/eval_speed6.py on the std-reduced checkpoint -> logs/eval
 2026-12-03 13:23:17 [5 export] TODO
 2026-12-03 13:23:17 [6 tensorboard] TODO: train/branches/tb_sync_final.py -> logs/tensorboard/curriculum
 2026-12-03 13:23:17 [run_all] finished
 2026-12-04 11:07:50 [run_all] start (dry True, stop after -)
 2026-12-04 11:07:50 [1 pipeline] done: S4V selected logs/pipeline/S4V/selected/model_3000.pt
-2026-12-04 11:07:50 [2 speed-6] 08_A2 done: logs/speed6/08_A2/selected/model_399.pt
-2026-12-04 11:07:50 [2 speed-6] 09_P done: logs/speed6/09_P/selected/model_399.pt
-2026-12-04 11:07:50 [2 speed-6] 10_stage1 done: logs/speed6/10_stage1/selected/model_200.pt
-2026-12-04 11:07:50 [2 speed-6] 11_stage2 done: logs/speed6/11_stage2/selected/model_399.pt
-2026-12-04 11:07:50 [2 speed-6] 12_stage4 done: logs/speed6/12_stage4/selected/model_399.pt
-2026-12-04 11:07:50 [2 speed-6] 13_x2_anchor399 done: logs/speed6/13_x2_anchor399/selected/model_399.pt
-2026-12-04 11:07:50 [2 speed-6] TODO 14_wheel_m4: branch_speed6_wheel_m4 cfg configs/branches/speed6_wheel_m4.yaml cap 7.0 500 it, warm 13_x2_anchor399, anchor 13_x2_anchor399 beta 0.2 <= all
-2026-12-04 11:07:50 [2 speed-6] TODO 15_wheel_m5: branch_speed6_wheel_m5 cfg configs/branches/speed6_wheel_m5.yaml cap 6.5 400 it, warm 14_wheel_m4, anchor 14_wheel_m4 beta 0.25 <= all
-2026-12-04 11:07:50 [3 std] TODO: launch_conv2.sh on 15_wheel_m5 ({'dir': '17_conv2', 'run': 'branch_conv2_wheel_m5', 'from': '15_wheel_m5', 'config': 'configs/branches/speed6_wheel_m5.yaml', 'task': 'xTerra-Mjlab-Velocity-Dhav1w-E2E-S4V', 'anneal': 700, 'iters': 1000, 'beta': 0.3, 'perturb': 1.0})
+2026-12-04 11:07:50 [2 speed-6] s5a done: logs/speed6/s5a/selected/model_399.pt
+2026-12-04 11:07:50 [2 speed-6] s5p done: logs/speed6/s5p/selected/model_399.pt
+2026-12-04 11:07:50 [2 speed-6] s6 done: logs/speed6/s6/selected/model_200.pt
+2026-12-04 11:07:50 [2 speed-6] s7 done: logs/speed6/s7/selected/model_399.pt
+2026-12-04 11:07:50 [2 speed-6] s8 done: logs/speed6/s8/selected/model_399.pt
+2026-12-04 11:07:50 [2 speed-6] sx done: logs/speed6/sx/selected/model_399.pt
+2026-12-04 11:07:50 [2 speed-6] TODO sw1: branch_speed6_sw1 cfg configs/branches/speed6_sw1.yaml cap 7.0 500 it, warm sx, anchor sx beta 0.2 <= all
+2026-12-04 11:07:50 [2 speed-6] TODO sw2: branch_speed6_sw2 cfg configs/branches/speed6_sw2.yaml cap 6.5 400 it, warm sw1, anchor sw1 beta 0.25 <= all
+2026-12-04 11:07:50 [3 std] TODO: launch_conv2.sh on sw2 ({'dir': '17_conv2', 'run': 'branch_conv2_sw2', 'from': 'sw2', 'config': 'configs/branches/speed6_sw2.yaml', 'task': 'xTerra-Mjlab-Velocity-Dhav1w-E2E-S4V', 'anneal': 700, 'iters': 1000, 'beta': 0.3, 'perturb': 1.0})
 2026-12-04 11:07:50 [4 eval] TODO: train/branches/eval_speed6.py on the final checkpoint -> logs/eval
 2026-12-04 11:07:50 [5 export] TODO
 2026-12-04 11:07:50 [6 tensorboard] TODO: train/branches/tb_sync_final.py -> logs/tensorboard/curriculum
 2026-12-04 11:07:50 [run_all] finished
 2026-12-04 11:43:20 [run_all] start (dry True, stop after -)
 2026-12-04 11:43:20 [1 pipeline] done: S4V selected logs/pipeline/S4V/selected/model_3000.pt
-2026-12-04 11:43:20 [2 speed-6] 08_A2 done: logs/speed6/08_A2/selected/model_399.pt
-2026-12-04 11:43:20 [2 speed-6] 09_P done: logs/speed6/09_P/selected/model_399.pt
-2026-12-04 11:43:20 [2 speed-6] 10_stage1 done: logs/speed6/10_stage1/selected/model_200.pt
-2026-12-04 11:43:20 [2 speed-6] 11_stage2 done: logs/speed6/11_stage2/selected/model_399.pt
-2026-12-04 11:43:20 [2 speed-6] 12_stage4 done: logs/speed6/12_stage4/selected/model_399.pt
-2026-12-04 11:43:20 [2 speed-6] 13_x2_anchor399 done: logs/speed6/13_x2_anchor399/selected/model_399.pt
-2026-12-04 11:43:20 [2 speed-6] TODO 14_wheel_m4: branch_speed6_wheel_m4 cfg configs/branches/speed6_wheel_m4.yaml cap 7.0 500 it, warm 13_x2_anchor399, anchor 13_x2_anchor399 beta 0.2 <= all
-2026-12-04 11:43:20 [2 speed-6] TODO 15_wheel_m5: branch_speed6_wheel_m5 cfg configs/branches/speed6_wheel_m5.yaml cap 6.5 400 it, warm 14_wheel_m4, anchor 14_wheel_m4 beta 0.25 <= all
-2026-12-04 11:43:20 [2 speed-6] TODO 16_wheel_m5_hi7: branch_speed6_wheel_m5_hi7 cfg configs/branches/speed6_wheel_m5.yaml cap 7.0 300 it, warm 15_wheel_m5, anchor 15_wheel_m5 beta 0.25 <= all
-2026-12-04 11:43:20 [3 std] TODO: launch_conv2.sh on 16_wheel_m5_hi7 ({'dir': '17_conv2', 'run': 'branch_conv2_w35_hi7', 'from': '16_wheel_m5_hi7', 'config': 'configs/branches/speed6_wheel_m5.yaml', 'task': 'xTerra-Mjlab-Velocity-Dhav1w-E2E-S4V', 'anneal': 1000, 'iters': 1200, 'beta': 0.3, 'perturb': 1.0})
+2026-12-04 11:43:20 [2 speed-6] s5a done: logs/speed6/s5a/selected/model_399.pt
+2026-12-04 11:43:20 [2 speed-6] s5p done: logs/speed6/s5p/selected/model_399.pt
+2026-12-04 11:43:20 [2 speed-6] s6 done: logs/speed6/s6/selected/model_200.pt
+2026-12-04 11:43:20 [2 speed-6] s7 done: logs/speed6/s7/selected/model_399.pt
+2026-12-04 11:43:20 [2 speed-6] s8 done: logs/speed6/s8/selected/model_399.pt
+2026-12-04 11:43:20 [2 speed-6] sx done: logs/speed6/sx/selected/model_399.pt
+2026-12-04 11:43:20 [2 speed-6] TODO sw1: branch_speed6_sw1 cfg configs/branches/speed6_sw1.yaml cap 7.0 500 it, warm sx, anchor sx beta 0.2 <= all
+2026-12-04 11:43:20 [2 speed-6] TODO sw2: branch_speed6_sw2 cfg configs/branches/speed6_sw2.yaml cap 6.5 400 it, warm sw1, anchor sw1 beta 0.25 <= all
+2026-12-04 11:43:20 [2 speed-6] TODO s70: branch_speed6_s70 cfg configs/branches/speed6_sw2.yaml cap 7.0 300 it, warm sw2, anchor sw2 beta 0.25 <= all
+2026-12-04 11:43:20 [3 std] TODO: launch_conv2.sh on s70 ({'dir': '17_conv2', 'run': 'branch_conv2_w35_s70', 'from': 's70', 'config': 'configs/branches/speed6_sw2.yaml', 'task': 'xTerra-Mjlab-Velocity-Dhav1w-E2E-S4V', 'anneal': 1000, 'iters': 1200, 'beta': 0.3, 'perturb': 1.0})
 2026-12-04 11:43:20 [4 eval] TODO: train/branches/eval_speed6.py on the final checkpoint -> logs/eval
 2026-12-04 11:43:20 [5 export] TODO
 2026-12-04 11:43:20 [6 tensorboard] TODO: train/branches/tb_sync_final.py -> logs/tensorboard/curriculum
 2026-12-04 11:43:20 [run_all] finished
 2026-12-04 11:43:59 [run_all] start (dry False, stop after chain)
 2026-12-04 11:43:59 [1 pipeline] done: S4V selected logs/pipeline/S4V/selected/model_3000.pt
-2026-12-04 11:43:59 [2 speed-6] 08_A2 done: logs/speed6/08_A2/selected/model_399.pt
-2026-12-04 11:43:59 [2 speed-6] 09_P done: logs/speed6/09_P/selected/model_399.pt
-2026-12-04 11:43:59 [2 speed-6] 10_stage1 done: logs/speed6/10_stage1/selected/model_200.pt
-2026-12-04 11:43:59 [2 speed-6] 11_stage2 done: logs/speed6/11_stage2/selected/model_399.pt
-2026-12-04 11:43:59 [2 speed-6] 12_stage4 done: logs/speed6/12_stage4/selected/model_399.pt
-2026-12-04 11:43:59 [2 speed-6] 13_x2_anchor399 done: logs/speed6/13_x2_anchor399/selected/model_399.pt
-2026-12-04 11:43:59 $ bash train/branches/launch_speedlane.sh branch_speed6_wheel_m4 configs/branches/speed6_wheel_m4.yaml logs/speed6/13_x2_anchor399/selected/model_399.pt 0.2  500 7 logs/speed6/13_x2_anchor399/selected/model_399.pt
+2026-12-04 11:43:59 [2 speed-6] s5a done: logs/speed6/s5a/selected/model_399.pt
+2026-12-04 11:43:59 [2 speed-6] s5p done: logs/speed6/s5p/selected/model_399.pt
+2026-12-04 11:43:59 [2 speed-6] s6 done: logs/speed6/s6/selected/model_200.pt
+2026-12-04 11:43:59 [2 speed-6] s7 done: logs/speed6/s7/selected/model_399.pt
+2026-12-04 11:43:59 [2 speed-6] s8 done: logs/speed6/s8/selected/model_399.pt
+2026-12-04 11:43:59 [2 speed-6] sx done: logs/speed6/sx/selected/model_399.pt
+2026-12-04 11:43:59 $ bash train/branches/launch_speedlane.sh branch_speed6_sw1 configs/branches/speed6_sw1.yaml logs/speed6/sx/selected/model_399.pt 0.2  500 7 logs/speed6/sx/selected/model_399.pt
 2026-12-04 11:53:37 [run_all] start (dry True, stop after -)
 2026-12-04 11:53:37 [1 pipeline] done: S4V selected logs/pipeline/S4V/selected/model_3000.pt
-2026-12-04 11:53:37 [2 speed-6] 08_A2 done: logs/speed6/08_A2/selected/model_399.pt
-2026-12-04 11:53:37 [2 speed-6] 09_P done: logs/speed6/09_P/selected/model_399.pt
-2026-12-04 11:53:37 [2 speed-6] 10_stage1 done: logs/speed6/10_stage1/selected/model_200.pt
-2026-12-04 11:53:37 [2 speed-6] 11_stage2 done: logs/speed6/11_stage2/selected/model_399.pt
-2026-12-04 11:53:37 [2 speed-6] 12_stage4 done: logs/speed6/12_stage4/selected/model_399.pt
-2026-12-04 11:53:37 [2 speed-6] 13_x2_anchor399 done: logs/speed6/13_x2_anchor399/selected/model_399.pt
-2026-12-04 11:53:37 [2 speed-6] TODO 14_wheel_m4: branch_speed6_wheel_m4 cfg configs/branches/speed6_wheel_m4.yaml cap 7.0 500 it, warm 13_x2_anchor399, anchor 13_x2_anchor399 beta 0.2 <= all
-2026-12-04 11:53:37 [2 speed-6] TODO 15_wheel_m5: branch_speed6_wheel_m5 cfg configs/branches/speed6_wheel_m5.yaml cap 6.5 400 it, warm 14_wheel_m4, anchor 14_wheel_m4 beta 0.25 <= all
-2026-12-04 11:53:37 [2 speed-6] TODO 16_wheel_m5_hi7: branch_speed6_wheel_m5_hi7 cfg configs/branches/speed6_wheel_m5.yaml cap 7.0 300 it, warm 15_wheel_m5, anchor 15_wheel_m5 beta 0.25 <= all
-2026-12-04 11:53:37 [3 std] TODO: launch_conv2.sh on 16_wheel_m5_hi7 ({'dir': '17_conv2', 'run': 'branch_conv2_w35_hi7', 'from': '16_wheel_m5_hi7', 'config': 'configs/branches/speed6_wheel_m5.yaml', 'task': 'xTerra-Mjlab-Velocity-Dhav1w-E2E-S4V', 'cap': 7.0, 'anneal': 1000, 'iters': 1200, 'beta': 0.3, 'perturb': 1.0})
+2026-12-04 11:53:37 [2 speed-6] s5a done: logs/speed6/s5a/selected/model_399.pt
+2026-12-04 11:53:37 [2 speed-6] s5p done: logs/speed6/s5p/selected/model_399.pt
+2026-12-04 11:53:37 [2 speed-6] s6 done: logs/speed6/s6/selected/model_200.pt
+2026-12-04 11:53:37 [2 speed-6] s7 done: logs/speed6/s7/selected/model_399.pt
+2026-12-04 11:53:37 [2 speed-6] s8 done: logs/speed6/s8/selected/model_399.pt
+2026-12-04 11:53:37 [2 speed-6] sx done: logs/speed6/sx/selected/model_399.pt
+2026-12-04 11:53:37 [2 speed-6] TODO sw1: branch_speed6_sw1 cfg configs/branches/speed6_sw1.yaml cap 7.0 500 it, warm sx, anchor sx beta 0.2 <= all
+2026-12-04 11:53:37 [2 speed-6] TODO sw2: branch_speed6_sw2 cfg configs/branches/speed6_sw2.yaml cap 6.5 400 it, warm sw1, anchor sw1 beta 0.25 <= all
+2026-12-04 11:53:37 [2 speed-6] TODO s70: branch_speed6_s70 cfg configs/branches/speed6_sw2.yaml cap 7.0 300 it, warm sw2, anchor sw2 beta 0.25 <= all
+2026-12-04 11:53:37 [3 std] TODO: launch_conv2.sh on s70 ({'dir': '17_conv2', 'run': 'branch_conv2_w35_s70', 'from': 's70', 'config': 'configs/branches/speed6_sw2.yaml', 'task': 'xTerra-Mjlab-Velocity-Dhav1w-E2E-S4V', 'cap': 7.0, 'anneal': 1000, 'iters': 1200, 'beta': 0.3, 'perturb': 1.0})
 2026-12-04 11:53:37 [4 eval] TODO: train/branches/eval_speed6.py on the final checkpoint -> logs/eval
 2026-12-04 11:53:37 [5 export] TODO
 2026-12-04 11:53:37 [6 tensorboard] TODO: train/branches/tb_sync_final.py -> logs/tensorboard/curriculum
 2026-12-04 11:53:37 [run_all] finished
-2026-12-04 12:03:06 [2 speed-6] 14_wheel_m4 done: logs/speed6/14_wheel_m4/selected/model_300.pt sha 7302cef06cf7
-2026-12-04 12:03:06 $ bash train/branches/launch_speedlane.sh branch_speed6_wheel_m5 configs/branches/speed6_wheel_m5.yaml logs/speed6/14_wheel_m4/selected/model_300.pt 0.25  400 6.5 logs/speed6/14_wheel_m4/selected/model_300.pt
+2026-12-04 12:03:06 [2 speed-6] sw1 done: logs/speed6/sw1/selected/model_300.pt sha 7302cef06cf7
+2026-12-04 12:03:06 $ bash train/branches/launch_speedlane.sh branch_speed6_sw2 configs/branches/speed6_sw2.yaml logs/speed6/sw1/selected/model_300.pt 0.25  400 6.5 logs/speed6/sw1/selected/model_300.pt
 2026-12-04 12:03:56 [run_all] start (dry True, stop after -)
 2026-12-04 12:03:56 [1 pipeline] done: S4V selected logs/pipeline/S4V/selected/model_3000.pt
-2026-12-04 12:03:56 [2 speed-6] 08_A2 done: logs/speed6/08_A2/selected/model_399.pt
-2026-12-04 12:03:56 [2 speed-6] 09_P done: logs/speed6/09_P/selected/model_399.pt
-2026-12-04 12:03:56 [2 speed-6] 10_stage1 done: logs/speed6/10_stage1/selected/model_200.pt
-2026-12-04 12:03:56 [2 speed-6] 11_stage2 done: logs/speed6/11_stage2/selected/model_399.pt
-2026-12-04 12:03:56 [2 speed-6] 12_stage4 done: logs/speed6/12_stage4/selected/model_399.pt
-2026-12-04 12:03:56 [2 speed-6] 13_x2_anchor399 done: logs/speed6/13_x2_anchor399/selected/model_399.pt
-2026-12-04 12:03:56 [2 speed-6] 14_wheel_m4 done: logs/speed6/14_wheel_m4/selected/model_300.pt
-2026-12-04 12:03:56 [2 speed-6] TODO 15_wheel_m5 (w35): branch_speed6_wheel_m5 cfg configs/branches/speed6_wheel_m5.yaml cap 6.5 400 it, warm 14_wheel_m4, anchor 14_wheel_m4 beta 0.25 <= all
-2026-12-04 12:03:56 [2 speed-6] TODO 16_wheel_m5_hi7 (w35): branch_speed6_wheel_m5_hi7 cfg configs/branches/speed6_wheel_m5.yaml cap 7.0 300 it, warm 15_wheel_m5, anchor 15_wheel_m5 beta 0.25 <= all
-2026-12-04 12:03:56 [3 std] TODO: launch_conv2.sh on 16_wheel_m5_hi7 ({'dir': '17_conv2', 'run': 'branch_conv2_w35_hi7', 'from': '16_wheel_m5_hi7', 'config': 'configs/branches/speed6_wheel_m5.yaml', 'task': 'xTerra-Mjlab-Velocity-Dhav1w-E2E-S4V', 'cap': 7.0, 'anneal': 1000, 'iters': 1200, 'beta': 0.3, 'perturb': 1.0})
+2026-12-04 12:03:56 [2 speed-6] s5a done: logs/speed6/s5a/selected/model_399.pt
+2026-12-04 12:03:56 [2 speed-6] s5p done: logs/speed6/s5p/selected/model_399.pt
+2026-12-04 12:03:56 [2 speed-6] s6 done: logs/speed6/s6/selected/model_200.pt
+2026-12-04 12:03:56 [2 speed-6] s7 done: logs/speed6/s7/selected/model_399.pt
+2026-12-04 12:03:56 [2 speed-6] s8 done: logs/speed6/s8/selected/model_399.pt
+2026-12-04 12:03:56 [2 speed-6] sx done: logs/speed6/sx/selected/model_399.pt
+2026-12-04 12:03:56 [2 speed-6] sw1 done: logs/speed6/sw1/selected/model_300.pt
+2026-12-04 12:03:56 [2 speed-6] TODO sw2 (w35): branch_speed6_sw2 cfg configs/branches/speed6_sw2.yaml cap 6.5 400 it, warm sw1, anchor sw1 beta 0.25 <= all
+2026-12-04 12:03:56 [2 speed-6] TODO s70 (w35): branch_speed6_s70 cfg configs/branches/speed6_sw2.yaml cap 7.0 300 it, warm sw2, anchor sw2 beta 0.25 <= all
+2026-12-04 12:03:56 [3 std] TODO: launch_conv2.sh on s70 ({'dir': '17_conv2', 'run': 'branch_conv2_w35_s70', 'from': 's70', 'config': 'configs/branches/speed6_sw2.yaml', 'task': 'xTerra-Mjlab-Velocity-Dhav1w-E2E-S4V', 'cap': 7.0, 'anneal': 1000, 'iters': 1200, 'beta': 0.3, 'perturb': 1.0})
 2026-12-04 12:03:56 [4 eval] TODO: train/branches/eval_speed6.py on the final checkpoint -> logs/eval
 2026-12-04 12:03:56 [5 export] TODO
 2026-12-04 12:03:56 [6 tensorboard] TODO: train/branches/tb_sync_final.py -> logs/tensorboard/curriculum
 2026-12-04 12:03:56 [run_all] finished
-2026-12-04 12:18:13 [2 speed-6] 15_wheel_m5 done: logs/speed6/15_wheel_m5/selected/model_300.pt sha dc47bc2f1c4c
-2026-12-04 12:18:13 $ bash train/branches/launch_speedlane.sh branch_speed6_wheel_m5_hi7 configs/branches/speed6_wheel_m5.yaml logs/speed6/15_wheel_m5/selected/model_300.pt 0.25  300 7 logs/speed6/15_wheel_m5/selected/model_300.pt
-2026-12-04 12:29:30 [2 speed-6] 16_wheel_m5_hi7 done: logs/speed6/16_wheel_m5_hi7/selected/model_299.pt sha f9f0da2acf3e
+2026-12-04 12:18:13 [2 speed-6] sw2 done: logs/speed6/sw2/selected/model_300.pt sha dc47bc2f1c4c
+2026-12-04 12:18:13 $ bash train/branches/launch_speedlane.sh branch_speed6_s70 configs/branches/speed6_sw2.yaml logs/speed6/sw2/selected/model_300.pt 0.25  300 7 logs/speed6/sw2/selected/model_300.pt
+2026-12-04 12:29:30 [2 speed-6] s70 done: logs/speed6/s70/selected/model_299.pt sha f9f0da2acf3e
 2026-12-04 12:29:30 $ /home/team8914/miniconda3/envs/dhav/bin/python train/branches/tb_sync_final.py
 2026-12-04 12:29:38 [run_all] finished
 2026-12-04 13:06:45 [run_all] start (dry True, stop after -)
 2026-12-04 13:06:45 [1 pipeline] done: S4V selected logs/pipeline/S4V/selected/model_3000.pt
-2026-12-04 13:06:45 [2 speed-6] 08_A2 done: logs/speed6/08_A2/selected/model_399.pt
-2026-12-04 13:06:45 [2 speed-6] 09_P done: logs/speed6/09_P/selected/model_399.pt
-2026-12-04 13:06:45 [2 speed-6] 10_stage1 done: logs/speed6/10_stage1/selected/model_200.pt
-2026-12-04 13:06:45 [2 speed-6] 11_stage2 done: logs/speed6/11_stage2/selected/model_399.pt
-2026-12-04 13:06:45 [2 speed-6] 12_stage4 done: logs/speed6/12_stage4/selected/model_399.pt
-2026-12-04 13:06:45 [2 speed-6] 13_x2_anchor399 done: logs/speed6/13_x2_anchor399/selected/model_399.pt
-2026-12-04 13:06:45 [2 speed-6] 14_wheel_m4 done: logs/speed6/14_wheel_m4/selected/model_300.pt
-2026-12-04 13:06:45 [2 speed-6] 15_wheel_m5 done: logs/speed6/15_wheel_m5/selected/model_300.pt
-2026-12-04 13:06:45 [2 speed-6] 16_wheel_m5_hi7 done: logs/speed6/16_wheel_m5_hi7/selected/model_299.pt
-2026-12-04 13:06:45 [3 fine-tune] TODO: search on 16_wheel_m5_hi7 (bash fine_tune/launch_robustmaxnew.sh, then coordinator.py --config fine_tune/robustmaxnew.yaml final) -> fine_tune/lineage_hi7.json
-2026-12-04 13:06:45 [3 std] TODO: launch_conv2.sh on 17_finetune ({'dir': '18_conv2', 'run': 'branch_conv2_w35_ft', 'from': '17_finetune', 'config': 'configs/branches/speed6_wheel_m5.yaml', 'task': 'xTerra-Mjlab-Velocity-Dhav1w-E2E-S4V', 'cap': 7.0, 'anneal': 1000, 'iters': 1200, 'beta': 0.3, 'perturb': 1.0})
+2026-12-04 13:06:45 [2 speed-6] s5a done: logs/speed6/s5a/selected/model_399.pt
+2026-12-04 13:06:45 [2 speed-6] s5p done: logs/speed6/s5p/selected/model_399.pt
+2026-12-04 13:06:45 [2 speed-6] s6 done: logs/speed6/s6/selected/model_200.pt
+2026-12-04 13:06:45 [2 speed-6] s7 done: logs/speed6/s7/selected/model_399.pt
+2026-12-04 13:06:45 [2 speed-6] s8 done: logs/speed6/s8/selected/model_399.pt
+2026-12-04 13:06:45 [2 speed-6] sx done: logs/speed6/sx/selected/model_399.pt
+2026-12-04 13:06:45 [2 speed-6] sw1 done: logs/speed6/sw1/selected/model_300.pt
+2026-12-04 13:06:45 [2 speed-6] sw2 done: logs/speed6/sw2/selected/model_300.pt
+2026-12-04 13:06:45 [2 speed-6] s70 done: logs/speed6/s70/selected/model_299.pt
+2026-12-04 13:06:45 [3 fine-tune] TODO: search on s70 (bash fine_tune/launch_robustmaxnew.sh, then coordinator.py --config fine_tune/robustmaxnew.yaml final) -> fine_tune/lineage_s70.json
+2026-12-04 13:06:45 [3 std] TODO: launch_conv2.sh on 17_finetune ({'dir': '18_conv2', 'run': 'branch_conv2_w35_ft', 'from': '17_finetune', 'config': 'configs/branches/speed6_sw2.yaml', 'task': 'xTerra-Mjlab-Velocity-Dhav1w-E2E-S4V', 'cap': 7.0, 'anneal': 1000, 'iters': 1200, 'beta': 0.3, 'perturb': 1.0})
 2026-12-04 13:06:45 [4 eval] TODO: train/branches/eval_speed6.py on the final checkpoint -> logs/eval
 2026-12-04 13:06:45 [5 export] TODO
 2026-12-04 13:06:45 [6 tensorboard] TODO: train/branches/tb_sync_final.py -> logs/tensorboard/curriculum
 2026-12-04 13:06:45 [run_all] finished
 2026-12-04 13:42:50 [run_all] start (dry True, stop after -)
 2026-12-04 13:42:50 [1 pipeline] done: S4V selected logs/pipeline/S4V/selected/model_3000.pt
-2026-12-04 13:42:50 [2 speed-6] 08_A2 done: logs/speed6/08_A2/selected/model_399.pt
-2026-12-04 13:42:50 [2 speed-6] 09_P done: logs/speed6/09_P/selected/model_399.pt
-2026-12-04 13:42:50 [2 speed-6] 10_stage1 done: logs/speed6/10_stage1/selected/model_200.pt
-2026-12-04 13:42:50 [2 speed-6] 11_stage2 done: logs/speed6/11_stage2/selected/model_399.pt
-2026-12-04 13:42:50 [2 speed-6] 12_stage4 done: logs/speed6/12_stage4/selected/model_399.pt
-2026-12-04 13:42:50 [2 speed-6] 13_x2_anchor399 done: logs/speed6/13_x2_anchor399/selected/model_399.pt
-2026-12-04 13:42:50 [2 speed-6] 14_wheel_m4 done: logs/speed6/14_wheel_m4/selected/model_300.pt
-2026-12-04 13:42:50 [2 speed-6] 15_wheel_m5 done: logs/speed6/15_wheel_m5/selected/model_300.pt
-2026-12-04 13:42:50 [2 speed-6] 16_wheel_m5_hi7 done: logs/speed6/16_wheel_m5_hi7/selected/model_299.pt
-2026-12-04 13:42:50 [3 fine-tune] TODO: search on 16_wheel_m5_hi7 (bash fine_tune/launch_robustmaxnew.sh, then coordinator.py --config fine_tune/robustmaxnew.yaml final) -> fine_tune/lineage_hi7.json
-2026-12-04 13:42:50 [3 std] TODO: launch_conv2.sh on 17_finetune in hi7's env (no fine-tune winner) (xTerra-Mjlab-Velocity-Dhav1w-E2E-S4V, configs/branches/speed6_wheel_m5.yaml); {'dir': '18_conv2', 'run': 'branch_conv2_w35_ft', 'from': '17_finetune', 'cap': 7.0, 'anneal': 1000, 'iters': 1200, 'beta': 0.3, 'perturb': 1.0, 'select_its': (1000, 1100, 1199)}
+2026-12-04 13:42:50 [2 speed-6] s5a done: logs/speed6/s5a/selected/model_399.pt
+2026-12-04 13:42:50 [2 speed-6] s5p done: logs/speed6/s5p/selected/model_399.pt
+2026-12-04 13:42:50 [2 speed-6] s6 done: logs/speed6/s6/selected/model_200.pt
+2026-12-04 13:42:50 [2 speed-6] s7 done: logs/speed6/s7/selected/model_399.pt
+2026-12-04 13:42:50 [2 speed-6] s8 done: logs/speed6/s8/selected/model_399.pt
+2026-12-04 13:42:50 [2 speed-6] sx done: logs/speed6/sx/selected/model_399.pt
+2026-12-04 13:42:50 [2 speed-6] sw1 done: logs/speed6/sw1/selected/model_300.pt
+2026-12-04 13:42:50 [2 speed-6] sw2 done: logs/speed6/sw2/selected/model_300.pt
+2026-12-04 13:42:50 [2 speed-6] s70 done: logs/speed6/s70/selected/model_299.pt
+2026-12-04 13:42:50 [3 fine-tune] TODO: search on s70 (bash fine_tune/launch_robustmaxnew.sh, then coordinator.py --config fine_tune/robustmaxnew.yaml final) -> fine_tune/lineage_s70.json
+2026-12-04 13:42:50 [3 std] TODO: launch_conv2.sh on 17_finetune in s70's env (no fine-tune winner) (xTerra-Mjlab-Velocity-Dhav1w-E2E-S4V, configs/branches/speed6_sw2.yaml); {'dir': '18_conv2', 'run': 'branch_conv2_w35_ft', 'from': '17_finetune', 'cap': 7.0, 'anneal': 1000, 'iters': 1200, 'beta': 0.3, 'perturb': 1.0, 'select_its': (1000, 1100, 1199)}
 2026-12-04 13:42:50 [4 eval] TODO: train/branches/eval_speed6.py on the final checkpoint -> logs/eval
 2026-12-04 13:42:50 [5 export] TODO
 2026-12-04 13:42:50 [6 tensorboard] TODO: train/branches/tb_sync_final.py -> logs/tensorboard/curriculum
 2026-12-04 13:42:50 [run_all] finished
 2026-12-04 15:34:03 [run_all] start (dry True, stop after -)
 2026-12-04 15:34:03 [1 pipeline] done: S4V selected logs/pipeline/S4V/selected/model_3000.pt
-2026-12-04 15:34:03 [2 speed-6] 08_A2 done: logs/speed6/08_A2/selected/model_399.pt
-2026-12-04 15:34:03 [2 speed-6] 09_P done: logs/speed6/09_P/selected/model_399.pt
-2026-12-04 15:34:03 [2 speed-6] 10_stage1 done: logs/speed6/10_stage1/selected/model_200.pt
-2026-12-04 15:34:03 [2 speed-6] 11_stage2 done: logs/speed6/11_stage2/selected/model_399.pt
-2026-12-04 15:34:03 [2 speed-6] 12_stage4 done: logs/speed6/12_stage4/selected/model_399.pt
-2026-12-04 15:34:03 [2 speed-6] 13_x2_anchor399 done: logs/speed6/13_x2_anchor399/selected/model_399.pt
-2026-12-04 15:34:03 [2 speed-6] 14_wheel_m4 done: logs/speed6/14_wheel_m4/selected/model_300.pt
-2026-12-04 15:34:03 [2 speed-6] 15_wheel_m5 done: logs/speed6/15_wheel_m5/selected/model_300.pt
-2026-12-04 15:34:03 [2 speed-6] 16_wheel_m5_hi7 done: logs/speed6/16_wheel_m5_hi7/selected/model_299.pt
-2026-12-04 15:34:03 [3 fine-tune] TODO: search on 16_wheel_m5_hi7 (bash fine_tune/launch_robustmaxnew.sh, then fine_tune/pbt/coordinator.py --config fine_tune/robustmaxnew.yaml final) -> fine_tune/lineage_hi7.json
+2026-12-04 15:34:03 [2 speed-6] s5a done: logs/speed6/s5a/selected/model_399.pt
+2026-12-04 15:34:03 [2 speed-6] s5p done: logs/speed6/s5p/selected/model_399.pt
+2026-12-04 15:34:03 [2 speed-6] s6 done: logs/speed6/s6/selected/model_200.pt
+2026-12-04 15:34:03 [2 speed-6] s7 done: logs/speed6/s7/selected/model_399.pt
+2026-12-04 15:34:03 [2 speed-6] s8 done: logs/speed6/s8/selected/model_399.pt
+2026-12-04 15:34:03 [2 speed-6] sx done: logs/speed6/sx/selected/model_399.pt
+2026-12-04 15:34:03 [2 speed-6] sw1 done: logs/speed6/sw1/selected/model_300.pt
+2026-12-04 15:34:03 [2 speed-6] sw2 done: logs/speed6/sw2/selected/model_300.pt
+2026-12-04 15:34:03 [2 speed-6] s70 done: logs/speed6/s70/selected/model_299.pt
+2026-12-04 15:34:03 [3 fine-tune] TODO: search on s70 (bash fine_tune/launch_robustmaxnew.sh, then fine_tune/pbt/coordinator.py --config fine_tune/robustmaxnew.yaml final) -> fine_tune/lineage_s70.json
 2026-12-04 15:34:03 [3b speed fine-tune] patch 01 NOT applied yet; ref from 17_finetune
 2026-12-04 15:34:03 [3b speed fine-tune] TODO: search on 17_finetune (bash fine_tune_speed/launch_speedmaxnew.sh, then fine_tune_speed/pbt/coordinator.py --config fine_tune_speed/speedmaxnew.yaml final) -> fine_tune_speed/lineage_speed.json
-2026-12-04 15:34:03 [3 std] TODO: launch_conv2.sh on 18_speedtune in hi7's env (no fine-tune winner) (xTerra-Mjlab-Velocity-Dhav1w-E2E-S4V, configs/branches/speed6_wheel_m5.yaml); {'dir': '19_conv2', 'run': 'branch_conv2_w35_ft', 'from': '18_speedtune', 'cap': 7.0, 'anneal': 1000, 'iters': 1200, 'beta': 0.3, 'perturb': 1.0, 'select_its': (1000, 1100, 1199)}
+2026-12-04 15:34:03 [3 std] TODO: launch_conv2.sh on 18_speedtune in s70's env (no fine-tune winner) (xTerra-Mjlab-Velocity-Dhav1w-E2E-S4V, configs/branches/speed6_sw2.yaml); {'dir': '19_conv2', 'run': 'branch_conv2_w35_ft', 'from': '18_speedtune', 'cap': 7.0, 'anneal': 1000, 'iters': 1200, 'beta': 0.3, 'perturb': 1.0, 'select_its': (1000, 1100, 1199)}
 2026-12-04 15:34:03 [4 eval] TODO: train/branches/eval_speed6.py on the final checkpoint -> logs/eval
 2026-12-04 15:34:03 [5 export] TODO
 2026-12-04 15:34:03 [6 tensorboard] TODO: train/branches/tb_sync_final.py -> logs/tensorboard/curriculum
 2026-12-04 15:34:03 [run_all] finished
 2026-12-04 15:37:14 [run_all] start (dry True, stop after -)
 2026-12-04 15:37:14 [1 pipeline] done: S4V selected logs/pipeline/S4V/selected/model_3000.pt
-2026-12-04 15:37:14 [2 speed-6] 08_A2 done: logs/speed6/08_A2/selected/model_399.pt
-2026-12-04 15:37:14 [2 speed-6] 09_P done: logs/speed6/09_P/selected/model_399.pt
-2026-12-04 15:37:14 [2 speed-6] 10_stage1 done: logs/speed6/10_stage1/selected/model_200.pt
-2026-12-04 15:37:14 [2 speed-6] 11_stage2 done: logs/speed6/11_stage2/selected/model_399.pt
-2026-12-04 15:37:14 [2 speed-6] 12_stage4 done: logs/speed6/12_stage4/selected/model_399.pt
-2026-12-04 15:37:14 [2 speed-6] 13_x2_anchor399 done: logs/speed6/13_x2_anchor399/selected/model_399.pt
-2026-12-04 15:37:14 [2 speed-6] 14_wheel_m4 done: logs/speed6/14_wheel_m4/selected/model_300.pt
-2026-12-04 15:37:14 [2 speed-6] 15_wheel_m5 done: logs/speed6/15_wheel_m5/selected/model_300.pt
-2026-12-04 15:37:14 [2 speed-6] 16_wheel_m5_hi7 done: logs/speed6/16_wheel_m5_hi7/selected/model_299.pt
-2026-12-04 15:37:14 [3 fine-tune] TODO: search on 16_wheel_m5_hi7 (bash fine_tune/launch_robustmaxnew.sh, then fine_tune/pbt/coordinator.py --config fine_tune/robustmaxnew.yaml final) -> fine_tune/lineage_hi7.json
+2026-12-04 15:37:14 [2 speed-6] s5a done: logs/speed6/s5a/selected/model_399.pt
+2026-12-04 15:37:14 [2 speed-6] s5p done: logs/speed6/s5p/selected/model_399.pt
+2026-12-04 15:37:14 [2 speed-6] s6 done: logs/speed6/s6/selected/model_200.pt
+2026-12-04 15:37:14 [2 speed-6] s7 done: logs/speed6/s7/selected/model_399.pt
+2026-12-04 15:37:14 [2 speed-6] s8 done: logs/speed6/s8/selected/model_399.pt
+2026-12-04 15:37:14 [2 speed-6] sx done: logs/speed6/sx/selected/model_399.pt
+2026-12-04 15:37:14 [2 speed-6] sw1 done: logs/speed6/sw1/selected/model_300.pt
+2026-12-04 15:37:14 [2 speed-6] sw2 done: logs/speed6/sw2/selected/model_300.pt
+2026-12-04 15:37:14 [2 speed-6] s70 done: logs/speed6/s70/selected/model_299.pt
+2026-12-04 15:37:14 [3 fine-tune] TODO: search on s70 (bash fine_tune/launch_robustmaxnew.sh, then fine_tune/pbt/coordinator.py --config fine_tune/robustmaxnew.yaml final) -> fine_tune/lineage_s70.json
 2026-12-04 15:37:14 [3b speed fine-tune] patch 01 NOT applied yet; ref from 17_finetune
 2026-12-04 15:37:14 [3b speed fine-tune] TODO: search on 17_finetune (bash fine_tune_speed/launch_speedmaxnew.sh, then fine_tune_speed/pbt/coordinator.py --config fine_tune_speed/speedmaxnew.yaml final) -> fine_tune_speed/lineage_speed.json
-2026-12-04 15:37:14 [3 std] TODO: launch_conv2.sh on 18_speedtune in hi7's env (no fine-tune winner) (xTerra-Mjlab-Velocity-Dhav1w-E2E-S4V, configs/branches/speed6_wheel_m5.yaml); {'dir': '19_conv2', 'run': 'branch_conv2_w35_ft', 'from': '18_speedtune', 'cap': 7.0, 'anneal': 1000, 'iters': 1200, 'beta': 0.3, 'perturb': 1.0, 'select_its': (1000, 1100, 1199)}
+2026-12-04 15:37:14 [3 std] TODO: launch_conv2.sh on 18_speedtune in s70's env (no fine-tune winner) (xTerra-Mjlab-Velocity-Dhav1w-E2E-S4V, configs/branches/speed6_sw2.yaml); {'dir': '19_conv2', 'run': 'branch_conv2_w35_ft', 'from': '18_speedtune', 'cap': 7.0, 'anneal': 1000, 'iters': 1200, 'beta': 0.3, 'perturb': 1.0, 'select_its': (1000, 1100, 1199)}
 2026-12-04 15:37:14 [4 eval] TODO: train/branches/eval_speed6.py on the final checkpoint -> logs/eval
 2026-12-04 15:37:14 [5 export] TODO
 2026-12-04 15:37:14 [6 tensorboard] TODO: train/branches/tb_sync_final.py -> logs/tensorboard/curriculum
 2026-12-04 15:37:14 [run_all] finished
 2026-12-04 23:04:39 [run_all] start (dry True, stop after -, ship 17_finetune)
 2026-12-04 23:04:39 [1 pipeline] done: S4V selected logs/pipeline/S4V/selected/model_3000.pt
-2026-12-04 23:04:39 [2 speed-6] 08_A2 done: logs/speed6/08_A2/selected/model_399.pt
-2026-12-04 23:04:39 [2 speed-6] 09_P done: logs/speed6/09_P/selected/model_399.pt
-2026-12-04 23:04:39 [2 speed-6] 10_stage1 done: logs/speed6/10_stage1/selected/model_200.pt
-2026-12-04 23:04:39 [2 speed-6] 11_stage2 done: logs/speed6/11_stage2/selected/model_399.pt
-2026-12-04 23:04:39 [2 speed-6] 12_stage4 done: logs/speed6/12_stage4/selected/model_399.pt
-2026-12-04 23:04:39 [2 speed-6] 13_x2_anchor399 done: logs/speed6/13_x2_anchor399/selected/model_399.pt
-2026-12-04 23:04:39 [2 speed-6] 14_wheel_m4 done: logs/speed6/14_wheel_m4/selected/model_300.pt
-2026-12-04 23:04:39 [2 speed-6] 15_wheel_m5 done: logs/speed6/15_wheel_m5/selected/model_300.pt
-2026-12-04 23:04:39 [2 speed-6] 16_wheel_m5_hi7 done: logs/speed6/16_wheel_m5_hi7/selected/model_299.pt
-2026-12-04 23:04:39 [3 fine-tune] TODO: collect / replay fine_tune/lineage_hi7.json (winner r01_m1, 1 segments)
+2026-12-04 23:04:39 [2 speed-6] s5a done: logs/speed6/s5a/selected/model_399.pt
+2026-12-04 23:04:39 [2 speed-6] s5p done: logs/speed6/s5p/selected/model_399.pt
+2026-12-04 23:04:39 [2 speed-6] s6 done: logs/speed6/s6/selected/model_200.pt
+2026-12-04 23:04:39 [2 speed-6] s7 done: logs/speed6/s7/selected/model_399.pt
+2026-12-04 23:04:39 [2 speed-6] s8 done: logs/speed6/s8/selected/model_399.pt
+2026-12-04 23:04:39 [2 speed-6] sx done: logs/speed6/sx/selected/model_399.pt
+2026-12-04 23:04:39 [2 speed-6] sw1 done: logs/speed6/sw1/selected/model_300.pt
+2026-12-04 23:04:39 [2 speed-6] sw2 done: logs/speed6/sw2/selected/model_300.pt
+2026-12-04 23:04:39 [2 speed-6] s70 done: logs/speed6/s70/selected/model_299.pt
+2026-12-04 23:04:39 [3 fine-tune] TODO: collect / replay fine_tune/lineage_s70.json (winner r01_m1, 1 segments)
 2026-12-04 23:04:39 [5 export] TODO
 2026-12-04 23:04:39 [6 tensorboard] TODO: train/branches/tb_sync_final.py -> logs/tensorboard/curriculum
 2026-12-04 23:04:39 [run_all] finished
 2026-12-04 23:04:39 [run_all] start (dry False, stop after -, ship 17_finetune)
 2026-12-04 23:04:39 [1 pipeline] done: S4V selected logs/pipeline/S4V/selected/model_3000.pt
-2026-12-04 23:04:39 [2 speed-6] 08_A2 done: logs/speed6/08_A2/selected/model_399.pt
-2026-12-04 23:04:39 [2 speed-6] 09_P done: logs/speed6/09_P/selected/model_399.pt
-2026-12-04 23:04:39 [2 speed-6] 10_stage1 done: logs/speed6/10_stage1/selected/model_200.pt
-2026-12-04 23:04:39 [2 speed-6] 11_stage2 done: logs/speed6/11_stage2/selected/model_399.pt
-2026-12-04 23:04:39 [2 speed-6] 12_stage4 done: logs/speed6/12_stage4/selected/model_399.pt
-2026-12-04 23:04:39 [2 speed-6] 13_x2_anchor399 done: logs/speed6/13_x2_anchor399/selected/model_399.pt
-2026-12-04 23:04:39 [2 speed-6] 14_wheel_m4 done: logs/speed6/14_wheel_m4/selected/model_300.pt
-2026-12-04 23:04:39 [2 speed-6] 15_wheel_m5 done: logs/speed6/15_wheel_m5/selected/model_300.pt
-2026-12-04 23:04:39 [2 speed-6] 16_wheel_m5_hi7 done: logs/speed6/16_wheel_m5_hi7/selected/model_299.pt
+2026-12-04 23:04:39 [2 speed-6] s5a done: logs/speed6/s5a/selected/model_399.pt
+2026-12-04 23:04:39 [2 speed-6] s5p done: logs/speed6/s5p/selected/model_399.pt
+2026-12-04 23:04:39 [2 speed-6] s6 done: logs/speed6/s6/selected/model_200.pt
+2026-12-04 23:04:39 [2 speed-6] s7 done: logs/speed6/s7/selected/model_399.pt
+2026-12-04 23:04:39 [2 speed-6] s8 done: logs/speed6/s8/selected/model_399.pt
+2026-12-04 23:04:39 [2 speed-6] sx done: logs/speed6/sx/selected/model_399.pt
+2026-12-04 23:04:39 [2 speed-6] sw1 done: logs/speed6/sw1/selected/model_300.pt
+2026-12-04 23:04:39 [2 speed-6] sw2 done: logs/speed6/sw2/selected/model_300.pt
+2026-12-04 23:04:39 [2 speed-6] s70 done: logs/speed6/s70/selected/model_299.pt
 2026-12-04 23:04:39 [3 fine-tune] done (search): logs/speed6/17_finetune/selected/model_300.pt sha 1fe648ff677c
 2026-12-04 23:04:39 [4 eval] logs/eval/EVALUATION.md written (std 1.810, falls 10/288)
 2026-12-04 23:04:39 $ /home/team8914/miniconda3/envs/dhav/bin/python scripts/export_deploy.py /home/team8914/interiit/xterra_final_submission/logs/speed6/17_finetune/selected/model_300.pt --out /home/team8914/interiit/xterra_final_submission/logs/speed6/17_finetune/export --lat-acc 2.943 --vx-max 7.0 --heading-hold 2.0 --wheel-lock --lock-cmd-eps 0.05 --lock-w-eps 8.0
@@ -200,74 +200,159 @@
 2026-12-04 23:07:03 [4 eval] logs/eval/EVALUATION.md written (std 1.852, falls 10/288)
 2026-12-04 23:58:16 [run_all] start (dry True, stop after -)
 2026-12-04 23:58:16 [1 pipeline] done: S4V selected logs/pipeline/S4V/selected/model_3000.pt
-2026-12-04 23:58:16 [2 speed-6] 08_A2 done: logs/speed6/08_A2/selected/model_399.pt
-2026-12-04 23:58:16 [2 speed-6] 09_P done: logs/speed6/09_P/selected/model_399.pt
-2026-12-04 23:58:16 [2 speed-6] 10_stage1 done: logs/speed6/10_stage1/selected/model_200.pt
-2026-12-04 23:58:16 [2 speed-6] 11_stage2 done: logs/speed6/11_stage2/selected/model_399.pt
-2026-12-04 23:58:16 [2 speed-6] 12_stage4 done: logs/speed6/12_stage4/selected/model_399.pt
-2026-12-04 23:58:16 [2 speed-6] 13_x2_anchor399 done: logs/speed6/13_x2_anchor399/selected/model_399.pt
-2026-12-04 23:58:16 [2 speed-6] 14_wheel_m4 done: logs/speed6/14_wheel_m4/selected/model_300.pt
-2026-12-04 23:58:16 [2 speed-6] 15_wheel_m5 done: logs/speed6/15_wheel_m5/selected/model_300.pt
-2026-12-04 23:58:16 [2 speed-6] 16_wheel_m5_hi7 done: logs/speed6/16_wheel_m5_hi7/selected/model_299.pt
-2026-12-04 23:58:16 [2 speed-6] TODO 17_wheel_m5_hi75 (w35): branch_speed6_wheel_m5_hi75 cfg configs/branches/speed6_wheel_m5.yaml cap 7.5 500 it, warm 16_wheel_m5_hi7, anchor 16_wheel_m5_hi7 beta 0.25 <= all
-2026-12-04 23:58:16 [3 fine-tune] TODO: search on 17_wheel_m5_hi75 (bash fine_tune/launch_robustmaxnew.sh, then fine_tune/pbt/coordinator.py --config fine_tune/robustmaxnew.yaml final) -> fine_tune/lineage_hi7.json
+2026-12-04 23:58:16 [2 speed-6] s5a done: logs/speed6/s5a/selected/model_399.pt
+2026-12-04 23:58:16 [2 speed-6] s5p done: logs/speed6/s5p/selected/model_399.pt
+2026-12-04 23:58:16 [2 speed-6] s6 done: logs/speed6/s6/selected/model_200.pt
+2026-12-04 23:58:16 [2 speed-6] s7 done: logs/speed6/s7/selected/model_399.pt
+2026-12-04 23:58:16 [2 speed-6] s8 done: logs/speed6/s8/selected/model_399.pt
+2026-12-04 23:58:16 [2 speed-6] sx done: logs/speed6/sx/selected/model_399.pt
+2026-12-04 23:58:16 [2 speed-6] sw1 done: logs/speed6/sw1/selected/model_300.pt
+2026-12-04 23:58:16 [2 speed-6] sw2 done: logs/speed6/sw2/selected/model_300.pt
+2026-12-04 23:58:16 [2 speed-6] s70 done: logs/speed6/s70/selected/model_299.pt
+2026-12-04 23:58:16 [2 speed-6] TODO s75 (w35): branch_speed6_s75 cfg configs/branches/speed6_sw2.yaml cap 7.5 500 it, warm s70, anchor s70 beta 0.25 <= all
+2026-12-04 23:58:16 [3 fine-tune] TODO: search on s75 (bash fine_tune/launch_robustmaxnew.sh, then fine_tune/pbt/coordinator.py --config fine_tune/robustmaxnew.yaml final) -> fine_tune/lineage_s70.json
 2026-12-04 23:58:16 [3b speed fine-tune] patch 01 NOT applied yet; ref from 18_finetune
 2026-12-04 23:58:16 [3b speed fine-tune] TODO: search on 18_finetune (bash fine_tune_speed/launch_speedmaxnew.sh, then fine_tune_speed/pbt/coordinator.py --config fine_tune_speed/speedmaxnew.yaml final) -> fine_tune_speed/lineage_speed.json
-2026-12-04 23:58:16 [3 std] TODO: launch_conv2.sh on 19_speedtune in hi7's env (no fine-tune winner) (xTerra-Mjlab-Velocity-Dhav1w-E2E-S4V, configs/branches/speed6_wheel_m5.yaml); {'dir': '20_conv2', 'run': 'branch_conv2_w35_ft', 'from': '19_speedtune', 'cap': 7.0, 'anneal': 1000, 'iters': 1200, 'beta': 0.3, 'perturb': 1.0, 'select_its': (1000, 1100, 1199)}
+2026-12-04 23:58:16 [3 std] TODO: launch_conv2.sh on 19_speedtune in s70's env (no fine-tune winner) (xTerra-Mjlab-Velocity-Dhav1w-E2E-S4V, configs/branches/speed6_sw2.yaml); {'dir': '20_conv2', 'run': 'branch_conv2_w35_ft', 'from': '19_speedtune', 'cap': 7.0, 'anneal': 1000, 'iters': 1200, 'beta': 0.3, 'perturb': 1.0, 'select_its': (1000, 1100, 1199)}
 2026-12-04 23:58:16 [4 eval] TODO: train/branches/eval_speed6.py on the final checkpoint -> logs/eval
 2026-12-04 23:58:16 [5 export] TODO
 2026-12-04 23:58:16 [6 tensorboard] TODO: train/branches/tb_sync_final.py -> logs/tensorboard/curriculum
 2026-12-04 23:58:16 [run_all] finished
 2026-12-04 23:58:24 [run_all] start (dry True, stop after -)
 2026-12-04 23:58:24 [1 pipeline] done: S4V selected logs/pipeline/S4V/selected/model_3000.pt
-2026-12-04 23:58:24 [2 speed-6] 08_A2 done: logs/speed6/08_A2/selected/model_399.pt
-2026-12-04 23:58:24 [2 speed-6] 09_P done: logs/speed6/09_P/selected/model_399.pt
-2026-12-04 23:58:24 [2 speed-6] 10_stage1 done: logs/speed6/10_stage1/selected/model_200.pt
-2026-12-04 23:58:24 [2 speed-6] 11_stage2 done: logs/speed6/11_stage2/selected/model_399.pt
-2026-12-04 23:58:24 [2 speed-6] 12_stage4 done: logs/speed6/12_stage4/selected/model_399.pt
-2026-12-04 23:58:24 [2 speed-6] 13_x2_anchor399 done: logs/speed6/13_x2_anchor399/selected/model_399.pt
-2026-12-04 23:58:24 [2 speed-6] 14_wheel_m4 done: logs/speed6/14_wheel_m4/selected/model_300.pt
-2026-12-04 23:58:24 [2 speed-6] 15_wheel_m5 done: logs/speed6/15_wheel_m5/selected/model_300.pt
-2026-12-04 23:58:24 [2 speed-6] 16_wheel_m5_hi7 done: logs/speed6/16_wheel_m5_hi7/selected/model_299.pt
-2026-12-04 23:58:24 [2 speed-6] TODO 17_wheel_m5_hi75 (w35): branch_speed6_wheel_m5_hi75 cfg configs/branches/speed6_wheel_m5.yaml cap 7.5 500 it, warm 16_wheel_m5_hi7, anchor 16_wheel_m5_hi7 beta 0.25 <= all
-2026-12-04 23:58:24 [3 fine-tune] TODO: search on 17_wheel_m5_hi75 (bash fine_tune/launch_robustmaxnew.sh, then fine_tune/pbt/coordinator.py --config fine_tune/robustmaxnew.yaml final) -> fine_tune/lineage_hi7.json
+2026-12-04 23:58:24 [2 speed-6] s5a done: logs/speed6/s5a/selected/model_399.pt
+2026-12-04 23:58:24 [2 speed-6] s5p done: logs/speed6/s5p/selected/model_399.pt
+2026-12-04 23:58:24 [2 speed-6] s6 done: logs/speed6/s6/selected/model_200.pt
+2026-12-04 23:58:24 [2 speed-6] s7 done: logs/speed6/s7/selected/model_399.pt
+2026-12-04 23:58:24 [2 speed-6] s8 done: logs/speed6/s8/selected/model_399.pt
+2026-12-04 23:58:24 [2 speed-6] sx done: logs/speed6/sx/selected/model_399.pt
+2026-12-04 23:58:24 [2 speed-6] sw1 done: logs/speed6/sw1/selected/model_300.pt
+2026-12-04 23:58:24 [2 speed-6] sw2 done: logs/speed6/sw2/selected/model_300.pt
+2026-12-04 23:58:24 [2 speed-6] s70 done: logs/speed6/s70/selected/model_299.pt
+2026-12-04 23:58:24 [2 speed-6] TODO s75 (w35): branch_speed6_s75 cfg configs/branches/speed6_sw2.yaml cap 7.5 500 it, warm s70, anchor s70 beta 0.25 <= all
+2026-12-04 23:58:24 [3 fine-tune] TODO: search on s75 (bash fine_tune/launch_robustmaxnew.sh, then fine_tune/pbt/coordinator.py --config fine_tune/robustmaxnew.yaml final) -> fine_tune/lineage_s70.json
 2026-12-04 23:58:24 [3b speed fine-tune] patch 01 NOT applied yet; ref from 18_finetune
 2026-12-04 23:58:24 [3b speed fine-tune] TODO: search on 18_finetune (bash fine_tune_speed/launch_speedmaxnew.sh, then fine_tune_speed/pbt/coordinator.py --config fine_tune_speed/speedmaxnew.yaml final) -> fine_tune_speed/lineage_speed.json
-2026-12-04 23:58:24 [3 std] TODO: launch_conv2.sh on 19_speedtune in hi7's env (no fine-tune winner) (xTerra-Mjlab-Velocity-Dhav1w-E2E-S4V, configs/branches/speed6_wheel_m5.yaml); {'dir': '20_conv2', 'run': 'branch_conv2_w35_ft', 'from': '19_speedtune', 'cap': 7.0, 'anneal': 1000, 'iters': 1200, 'beta': 0.3, 'perturb': 1.0, 'select_its': (1000, 1100, 1199)}
+2026-12-04 23:58:24 [3 std] TODO: launch_conv2.sh on 19_speedtune in s70's env (no fine-tune winner) (xTerra-Mjlab-Velocity-Dhav1w-E2E-S4V, configs/branches/speed6_sw2.yaml); {'dir': '20_conv2', 'run': 'branch_conv2_w35_ft', 'from': '19_speedtune', 'cap': 7.0, 'anneal': 1000, 'iters': 1200, 'beta': 0.3, 'perturb': 1.0, 'select_its': (1000, 1100, 1199)}
 2026-12-04 23:58:24 [4 eval] TODO: train/branches/eval_speed6.py on the final checkpoint -> logs/eval
 2026-12-04 23:58:24 [5 export] TODO
 2026-12-04 23:58:24 [6 tensorboard] TODO: train/branches/tb_sync_final.py -> logs/tensorboard/curriculum
 2026-12-04 23:58:24 [run_all] finished
 2026-12-04 23:59:07 [run_all] start (dry False, stop after chain)
 2026-12-04 23:59:07 [1 pipeline] done: S4V selected logs/pipeline/S4V/selected/model_3000.pt
-2026-12-04 23:59:07 [2 speed-6] 08_A2 done: logs/speed6/08_A2/selected/model_399.pt
-2026-12-04 23:59:07 [2 speed-6] 09_P done: logs/speed6/09_P/selected/model_399.pt
-2026-12-04 23:59:07 [2 speed-6] 10_stage1 done: logs/speed6/10_stage1/selected/model_200.pt
-2026-12-04 23:59:07 [2 speed-6] 11_stage2 done: logs/speed6/11_stage2/selected/model_399.pt
-2026-12-04 23:59:07 [2 speed-6] 12_stage4 done: logs/speed6/12_stage4/selected/model_399.pt
-2026-12-04 23:59:07 [2 speed-6] 13_x2_anchor399 done: logs/speed6/13_x2_anchor399/selected/model_399.pt
-2026-12-04 23:59:07 [2 speed-6] 14_wheel_m4 done: logs/speed6/14_wheel_m4/selected/model_300.pt
-2026-12-04 23:59:07 [2 speed-6] 15_wheel_m5 done: logs/speed6/15_wheel_m5/selected/model_300.pt
-2026-12-04 23:59:07 [2 speed-6] 16_wheel_m5_hi7 done: logs/speed6/16_wheel_m5_hi7/selected/model_299.pt
-2026-12-04 23:59:07 $ bash train/branches/launch_speedlane.sh branch_speed6_wheel_m5_hi75 configs/branches/speed6_wheel_m5.yaml logs/speed6/16_wheel_m5_hi7/selected/model_299.pt 0.25  500 7.5 logs/speed6/16_wheel_m5_hi7/selected/model_299.pt
-2026-12-05 00:20:25 [2 speed-6] 17_wheel_m5_hi75 done: logs/speed6/17_wheel_m5_hi75/selected/model_300.pt sha 02f40d16d3cc
+2026-12-04 23:59:07 [2 speed-6] s5a done: logs/speed6/s5a/selected/model_399.pt
+2026-12-04 23:59:07 [2 speed-6] s5p done: logs/speed6/s5p/selected/model_399.pt
+2026-12-04 23:59:07 [2 speed-6] s6 done: logs/speed6/s6/selected/model_200.pt
+2026-12-04 23:59:07 [2 speed-6] s7 done: logs/speed6/s7/selected/model_399.pt
+2026-12-04 23:59:07 [2 speed-6] s8 done: logs/speed6/s8/selected/model_399.pt
+2026-12-04 23:59:07 [2 speed-6] sx done: logs/speed6/sx/selected/model_399.pt
+2026-12-04 23:59:07 [2 speed-6] sw1 done: logs/speed6/sw1/selected/model_300.pt
+2026-12-04 23:59:07 [2 speed-6] sw2 done: logs/speed6/sw2/selected/model_300.pt
+2026-12-04 23:59:07 [2 speed-6] s70 done: logs/speed6/s70/selected/model_299.pt
+2026-12-04 23:59:07 $ bash train/branches/launch_speedlane.sh branch_speed6_s75 configs/branches/speed6_sw2.yaml logs/speed6/s70/selected/model_299.pt 0.25  500 7.5 logs/speed6/s70/selected/model_299.pt
+2026-12-05 00:20:25 [2 speed-6] s75 done: logs/speed6/s75/selected/model_300.pt sha 02f40d16d3cc
 2026-12-05 00:20:25 $ /home/team8914/miniconda3/envs/dhav/bin/python train/branches/tb_sync_final.py
 2026-12-05 00:21:19 [run_all] finished
 2026-12-05 02:26:12 [run_all] start (dry True, stop after -)
 2026-12-05 02:26:12 [1 pipeline] done: S4V selected logs/pipeline/S4V/selected/model_3000.pt
-2026-12-05 02:26:12 [2 speed-6] 08_A2 done: logs/speed6/08_A2/selected/model_399.pt
-2026-12-05 02:26:12 [2 speed-6] 09_P done: logs/speed6/09_P/selected/model_399.pt
-2026-12-05 02:26:12 [2 speed-6] 10_stage1 done: logs/speed6/10_stage1/selected/model_200.pt
-2026-12-05 02:26:12 [2 speed-6] 11_stage2 done: logs/speed6/11_stage2/selected/model_399.pt
-2026-12-05 02:26:12 [2 speed-6] 12_stage4 done: logs/speed6/12_stage4/selected/model_399.pt
-2026-12-05 02:26:12 [2 speed-6] 13_x2_anchor399 done: logs/speed6/13_x2_anchor399/selected/model_399.pt
-2026-12-05 02:26:12 [2 speed-6] 14_wheel_m4 done: logs/speed6/14_wheel_m4/selected/model_300.pt
-2026-12-05 02:26:12 [2 speed-6] 15_wheel_m5 done: logs/speed6/15_wheel_m5/selected/model_300.pt
-2026-12-05 02:26:12 [2 speed-6] 16_wheel_m5_hi7 done: logs/speed6/16_wheel_m5_hi7/selected/model_299.pt
-2026-12-05 02:26:12 [2 speed-6] 17_wheel_m5_hi75 done: logs/speed6/17_wheel_m5_hi75/selected/model_300.pt
-2026-12-05 02:26:12 [3 fine-tune] TODO: search on 17_wheel_m5_hi75 (bash fine_tune/launch_robustmaxnew.sh, then fine_tune/pbt/coordinator.py --config fine_tune/robustmaxnew.yaml final) -> fine_tune/lineage_hi7.json
-2026-12-05 02:26:12 [3 std] TODO: launch_conv2.sh on 18_finetune in hi7's env (no fine-tune winner) (xTerra-Mjlab-Velocity-Dhav1w-E2E-S4V, configs/branches/speed6_wheel_m5.yaml); {'dir': '19_conv2', 'run': 'branch_conv2_w35_ft', 'from': '18_finetune', 'cap': 7.0, 'anneal': 1000, 'iters': 1200, 'beta': 0.3, 'perturb': 1.0, 'select_its': (1000, 1100, 1199)}
+2026-12-05 02:26:12 [2 speed-6] s5a done: logs/speed6/s5a/selected/model_399.pt
+2026-12-05 02:26:12 [2 speed-6] s5p done: logs/speed6/s5p/selected/model_399.pt
+2026-12-05 02:26:12 [2 speed-6] s6 done: logs/speed6/s6/selected/model_200.pt
+2026-12-05 02:26:12 [2 speed-6] s7 done: logs/speed6/s7/selected/model_399.pt
+2026-12-05 02:26:12 [2 speed-6] s8 done: logs/speed6/s8/selected/model_399.pt
+2026-12-05 02:26:12 [2 speed-6] sx done: logs/speed6/sx/selected/model_399.pt
+2026-12-05 02:26:12 [2 speed-6] sw1 done: logs/speed6/sw1/selected/model_300.pt
+2026-12-05 02:26:12 [2 speed-6] sw2 done: logs/speed6/sw2/selected/model_300.pt
+2026-12-05 02:26:12 [2 speed-6] s70 done: logs/speed6/s70/selected/model_299.pt
+2026-12-05 02:26:12 [2 speed-6] s75 done: logs/speed6/s75/selected/model_300.pt
+2026-12-05 02:26:12 [3 fine-tune] TODO: search on s75 (bash fine_tune/launch_robustmaxnew.sh, then fine_tune/pbt/coordinator.py --config fine_tune/robustmaxnew.yaml final) -> fine_tune/lineage_s70.json
+2026-12-05 02:26:12 [3 std] TODO: launch_conv2.sh on 18_finetune in s70's env (no fine-tune winner) (xTerra-Mjlab-Velocity-Dhav1w-E2E-S4V, configs/branches/speed6_sw2.yaml); {'dir': '19_conv2', 'run': 'branch_conv2_w35_ft', 'from': '18_finetune', 'cap': 7.0, 'anneal': 1000, 'iters': 1200, 'beta': 0.3, 'perturb': 1.0, 'select_its': (1000, 1100, 1199)}
 2026-12-05 02:26:12 [4 eval] TODO: train/branches/eval_speed6.py on the final checkpoint -> logs/eval
 2026-12-05 02:26:12 [5 export] TODO
 2026-12-05 02:26:12 [6 tensorboard] TODO: train/branches/tb_sync_final.py -> logs/tensorboard/curriculum
 2026-12-05 02:26:12 [run_all] finished
+2026-12-06 02:46:01 [run_all] start (dry True, stop after chain)
+2026-12-06 02:46:01 [1 pipeline] done: S4V selected logs/pipeline/S4V/selected/model_3000.pt
+2026-12-06 02:46:01 [2 speed-6] s5a done: logs/speed6/s5a/selected/model_399.pt
+2026-12-06 02:46:01 [2 speed-6] s5p done: logs/speed6/s5p/selected/model_399.pt
+2026-12-06 02:46:01 [2 speed-6] s6 done: logs/speed6/s6/selected/model_200.pt
+2026-12-06 02:46:01 [2 speed-6] s7 done: logs/speed6/s7/selected/model_399.pt
+2026-12-06 02:46:01 [2 speed-6] s8 done: logs/speed6/s8/selected/model_399.pt
+2026-12-06 02:46:01 [2 speed-6] sx done: logs/speed6/sx/selected/model_399.pt
+2026-12-06 02:46:01 [2 speed-6] sw1 done: logs/speed6/sw1/selected/model_300.pt
+2026-12-06 02:46:01 [2 speed-6] sw2 done: logs/speed6/sw2/selected/model_300.pt
+2026-12-06 02:46:01 [2 speed-6] s70 done: logs/speed6/s70/selected/model_299.pt
+2026-12-06 02:46:01 [2 speed-6] s75 done: logs/speed6/s75/selected/model_300.pt
+2026-12-06 02:46:01 [2 speed-6] TODO r75 (w35): branch_speed6_r75 cfg configs/branches/speed6_r75.yaml cap 7.5 400 it, warm s75, anchor s75 beta 0.35 <= all
+2026-12-06 02:46:01 [6 tensorboard] TODO: train/branches/tb_sync_final.py -> logs/tensorboard/curriculum
+2026-12-06 02:46:01 [run_all] finished
+2026-12-06 02:48:30 [run_all] start (dry False, stop after chain)
+2026-12-06 02:48:30 [1 pipeline] done: S4V selected logs/pipeline/S4V/selected/model_3000.pt
+2026-12-06 02:48:30 [2 speed-6] s5a done: logs/speed6/s5a/selected/model_399.pt
+2026-12-06 02:48:30 [2 speed-6] s5p done: logs/speed6/s5p/selected/model_399.pt
+2026-12-06 02:48:30 [2 speed-6] s6 done: logs/speed6/s6/selected/model_200.pt
+2026-12-06 02:48:30 [2 speed-6] s7 done: logs/speed6/s7/selected/model_399.pt
+2026-12-06 02:48:30 [2 speed-6] s8 done: logs/speed6/s8/selected/model_399.pt
+2026-12-06 02:48:30 [2 speed-6] sx done: logs/speed6/sx/selected/model_399.pt
+2026-12-06 02:48:30 [2 speed-6] sw1 done: logs/speed6/sw1/selected/model_300.pt
+2026-12-06 02:48:30 [2 speed-6] sw2 done: logs/speed6/sw2/selected/model_300.pt
+2026-12-06 02:48:30 [2 speed-6] s70 done: logs/speed6/s70/selected/model_299.pt
+2026-12-06 02:48:30 [2 speed-6] s75 done: logs/speed6/s75/selected/model_300.pt
+2026-12-06 02:48:30 $ bash train/branches/launch_speedlane.sh branch_speed6_r75 configs/branches/speed6_r75.yaml logs/speed6/s75/selected/model_300.pt 0.35  400 7.5 logs/speed6/s75/selected/model_300.pt
+2026-12-06 02:55:13 [run_all] start (dry True, stop after -)
+2026-12-06 02:55:13 [1 pipeline] done: S4V selected logs/pipeline/S4V/selected/model_3000.pt
+2026-12-06 02:55:13 [2 speed-6] s5a done: logs/speed6/s5a/selected/model_399.pt
+2026-12-06 02:55:13 [2 speed-6] s5p done: logs/speed6/s5p/selected/model_399.pt
+2026-12-06 02:55:13 [2 speed-6] s6 done: logs/speed6/s6/selected/model_200.pt
+2026-12-06 02:55:13 [2 speed-6] s7 done: logs/speed6/s7/selected/model_399.pt
+2026-12-06 02:55:13 [2 speed-6] s8 done: logs/speed6/s8/selected/model_399.pt
+2026-12-06 02:55:13 [2 speed-6] sx done: logs/speed6/sx/selected/model_399.pt
+2026-12-06 02:55:13 [2 speed-6] sw1 done: logs/speed6/sw1/selected/model_300.pt
+2026-12-06 02:55:13 [2 speed-6] sw2 done: logs/speed6/sw2/selected/model_300.pt
+2026-12-06 02:55:13 [2 speed-6] s70 done: logs/speed6/s70/selected/model_299.pt
+2026-12-06 02:55:13 [2 speed-6] s75 done: logs/speed6/s75/selected/model_300.pt
+2026-12-06 02:55:13 [2 speed-6] TODO r75 (w35): branch_speed6_r75 cfg configs/branches/speed6_r75.yaml cap 7.5 400 it, warm s75, anchor s75 beta 0.35 <= all
+2026-12-06 02:55:13 [3 std] TODO: launch_conv2.sh on r75 in r75's own env (xTerra-Mjlab-Velocity-Dhav1w-E2E-S4V, fine_tune/r75.yaml); {'dir': '19_std', 'run': 'branch_std_r75', 'from': 'r75', 'cap': 7.5, 'config': 'fine_tune/r75.yaml', 'anneal': 1000, 'iters': 1200, 'beta': 3.0, 'perturb': 1.0, 'select_its': (1000,)}
+2026-12-06 02:55:13 [4 eval] TODO: train/branches/eval_speed6.py on the final checkpoint -> logs/eval
+2026-12-06 02:55:13 [5 export] TODO
+2026-12-06 02:55:13 [6 tensorboard] TODO: train/branches/tb_sync_final.py -> logs/tensorboard/curriculum
+2026-12-06 02:55:13 [run_all] finished
+2026-12-06 03:05:54 [2 speed-6] r75 done: logs/speed6/r75/selected/model_399.pt sha 8b8d1025597a
+2026-12-06 03:05:54 $ /home/team8914/miniconda3/envs/dhav/bin/python train/branches/tb_sync_final.py
+2026-12-06 03:07:15 [run_all] finished
+2026-12-06 03:08:23 [run_all] start (dry True, stop after -)
+2026-12-06 03:08:23 [1 pipeline] done: S4V selected logs/pipeline/S4V/selected/model_3000.pt
+2026-12-06 03:08:23 [2 speed-6] s5a done: logs/speed6/s5a/selected/model_399.pt
+2026-12-06 03:08:23 [2 speed-6] s5p done: logs/speed6/s5p/selected/model_399.pt
+2026-12-06 03:08:23 [2 speed-6] s6 done: logs/speed6/s6/selected/model_200.pt
+2026-12-06 03:08:23 [2 speed-6] s7 done: logs/speed6/s7/selected/model_399.pt
+2026-12-06 03:08:23 [2 speed-6] s8 done: logs/speed6/s8/selected/model_399.pt
+2026-12-06 03:08:23 [2 speed-6] sx done: logs/speed6/sx/selected/model_399.pt
+2026-12-06 03:08:23 [2 speed-6] sw1 done: logs/speed6/sw1/selected/model_300.pt
+2026-12-06 03:08:23 [2 speed-6] sw2 done: logs/speed6/sw2/selected/model_300.pt
+2026-12-06 03:08:23 [2 speed-6] s70 done: logs/speed6/s70/selected/model_299.pt
+2026-12-06 03:08:23 [2 speed-6] s75 done: logs/speed6/s75/selected/model_300.pt
+2026-12-06 03:08:23 [2 speed-6] r75 done: logs/speed6/r75/selected/model_399.pt
+2026-12-06 03:08:23 [3 std] TODO: launch_conv2.sh on r75 in r75's own env (xTerra-Mjlab-Velocity-Dhav1w-E2E-S4V, r75/r75.yaml); {'dir': '19_std', 'run': 'branch_std_r75', 'from': 'r75', 'cap': 7.5, 'config': 'r75/r75.yaml', 'anneal': 1000, 'iters': 1200, 'beta': 3.0, 'perturb': 1.0, 'select_its': (1000,)}
+2026-12-06 03:08:23 [4 eval] TODO: train/branches/eval_speed6.py on the final checkpoint -> logs/eval
+2026-12-06 03:08:23 [5 export] TODO
+2026-12-06 03:08:23 [6 tensorboard] TODO: train/branches/tb_sync_final.py -> logs/tensorboard/curriculum
+2026-12-06 03:08:23 [run_all] finished
+2026-12-06 03:11:13 [run_all] start (dry True, stop after -)
+2026-12-06 03:11:13 [1 pipeline] done: S4V selected logs/pipeline/S4V/selected/model_3000.pt
+2026-12-06 03:11:13 [2 speed-6] s5a done: logs/speed6/s5a/selected/model_399.pt
+2026-12-06 03:11:13 [2 speed-6] s5p done: logs/speed6/s5p/selected/model_399.pt
+2026-12-06 03:11:13 [2 speed-6] s6 done: logs/speed6/s6/selected/model_200.pt
+2026-12-06 03:11:13 [2 speed-6] s7 done: logs/speed6/s7/selected/model_399.pt
+2026-12-06 03:11:13 [2 speed-6] s8 done: logs/speed6/s8/selected/model_399.pt
+2026-12-06 03:11:13 [2 speed-6] sx done: logs/speed6/sx/selected/model_399.pt
+2026-12-06 03:11:13 [2 speed-6] sw1 done: logs/speed6/sw1/selected/model_300.pt
+2026-12-06 03:11:13 [2 speed-6] sw2 done: logs/speed6/sw2/selected/model_300.pt
+2026-12-06 03:11:13 [2 speed-6] s70 done: logs/speed6/s70/selected/model_299.pt
+2026-12-06 03:11:13 [2 speed-6] s75 done: logs/speed6/s75/selected/model_300.pt
+2026-12-06 03:11:13 [2 speed-6] r75 done: logs/speed6/r75/selected/model_399.pt
+2026-12-06 03:11:13 [3 std] TODO: launch_conv2.sh on r75 in r75's own env (xTerra-Mjlab-Velocity-Dhav1w-E2E-S4V, r75/r75.yaml); {'dir': '19_std', 'run': 'branch_std_r75', 'from': 'r75', 'cap': 7.5, 'config': 'r75/r75.yaml', 'anneal': 1000, 'iters': 1200, 'beta': 3.0, 'perturb': 1.0, 'select_its': (1000,)}
+2026-12-06 03:11:13 [4 eval] TODO: train/branches/eval_speed6.py on the final checkpoint -> logs/eval
+2026-12-06 03:11:13 [5 export] TODO
+2026-12-06 03:11:13 [6 tensorboard] TODO: train/branches/tb_sync_final.py -> logs/tensorboard/curriculum
+2026-12-06 03:11:13 [run_all] finished

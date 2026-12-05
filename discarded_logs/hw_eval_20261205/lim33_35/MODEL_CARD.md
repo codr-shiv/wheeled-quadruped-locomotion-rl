@@ -1,0 +1,21 @@
+# Model card
+
+- Policy: `s75_edge_v2_300` (`2026-12-05_15-39-51_E75/model_300.pt`, branch `Lim_33-35`): `300` iterations (out of `400`-iter `s75_edge_v2` Stage 4B robustness fine-tune) warm-started and full-command KL-anchored (`XT_ANCHOR_BETA=0.35`, `seed 42`) from `s75_300` (`2026-12-04_16-19-43_S75/model_300.pt`) under `configs/branches/E75.yaml` (`XT_E2E_CAP=7.5`, `wheel_adapt` `mode: mixed`, `[33.0, 35.0] rad/s`, `anneal_iters: 0`, `extra_self_clearance: true`, exact `+20 ms` obs delay `p_nominal: 0.50`, `<= 25°` 3D pyramidal ramps, fast multi-directional `10 cm` obstacle edge lanes).
+- Mean training action `std` in `submission/final_weights.pt` (`distribution.std_param`): **`1.8807`** (`min = 0.9882`, `max = 4.0040`) — **pre-`conv2`** (`std < 0.3` convergence run pending; `final.pt` exports the deterministic mean).
+- Forward command clamp: `-1.5 .. 7.5 m/s`; lateral-acceleration envelope `|wz| <= 2.943 / |vx|`.
+- Architecture: MLP `360 -> 512 -> 256 -> 128 -> 16` (ELU), `runners/policy.py`; `50 Hz`; `6 x 60` history, term-major, oldest first. The critic (training only) had 4 extra payload inputs (`418-d`); the deployed actor inputs and outputs are unchanged.
+- `final.pt` == `submission/final.pt`: TorchScript (`[-1.5, 7.5]` clamp + lateral-acceleration envelope + actor + zero-command wheel lock `cmd_eps = 0.05`, `w_eps = 8.0 rad/s`, `brake_k = 0.0`). Stateless, no governor.
+  - `submission/final.pt` & `final.pt` `sha256`: `1e175277515951ebcd642da77fea16c2a054d2bc3633494dc91e4ac5975aa395`
+  - `submission/final_weights.pt` `sha256`: `c1e82f4daae3c070e2ecd20a7f16cab13134de841d089bcc1998e7a62c6bd92e`
+  - `submission/deploy.yaml` & `deploy.yaml` `sha256` (byte-identical): `4541266edfceb5fc8830dc1dea5dbdf65b6301e5bda2aae13c6116c835b59076`
+- Actuator & wheel parameters (`dhav1w_constants.py` / `dhav1w.xml` / `deploy.yaml`):
+  - Legs: official XTerra `o40` curve (`xterra2026`, braking flipped; hip/thigh `38.71 N.m`, `24.3 rad/s`; calf `77.42 N.m`, `12.15 rad/s`).
+  - Wheels: DC law (`14.0 N.m` stall, `WHEEL_NO_LOAD_SPEED = 38.85 rad/s`, `WHEEL_JOINT_FRICTIONLOSS = 0.2`, `damping = 0.0339`, **`WHEEL_MAX_SPEED = 35.0 rad/s`**, **`WHEEL_ROLL_LIMIT = 3.01 m/s`**); `actions.Vel_*.clip = [-45.0, 45.0]`.
+- Evaluation (`35.0 rad/s` native wheel physics, `xterra2026` legs, compared vs parent `s75_300`):
+  - `Terrain.py` broad (`72` runs, `0 ms`, `cruise55`, `stopgo`, `steer4`, `seeds 200-223`, `10 kg` 4-corner COM + friction DR): **`3 / 72` falls** (`cruise55`: `1/24 @ 1.42 m/s`, `stopgo`: `1/24 @ 1.54 m/s`, `steer4`: `1/24 @ 2.68 m/s`; by corner: `-x-y 0/18`, `-x+y 0/18`, `+x-y 2/18`, `+x+y 1/18`) vs parent `s75_300` `3/72`.
+  - `Terrain.py` broad with **`+20 ms` obs delay** (`XT_OBS_DELAY_TICKS=1 --base sweep`, `72` runs, `seeds 200-223`): **`17 / 72` falls** (over `2x` fewer than parent `s75_300` `35/72`; `cruise55`: `6/24 @ 1.35 m/s`, `stopgo`: `3/24 @ 1.59 m/s`, `steer4`: `8/24 @ 2.95 m/s`; by corner: `-x-y 0/18`, `-x+y 0/18`, `+x-y 8/18`, `+x+y 9/18`).
+  - Flat `speed_probe` (`--actuator-model xterra2026`, `5.5 / 6.0 / 6.5 / 7.0 / 7.5 m/s`, `0` falls):
+    - `0 kg`: **`5.97 / 6.39 / 6.84 / 7.03 / 7.05 m/s`** (vs `s75_300` `6.89 m/s` max)
+    - `10 kg`: **`5.74 / 5.87 / 6.01 / 5.70 / 5.02 m/s`** (vs `s75_300` `5.77 m/s` max)
+  - GPU `selfcol_probe.py` (`xTerra-Mjlab-Velocity-Dhav1w-E2E-S4V`, `XT_E2E_CONFIG=configs/branches/SW2.yaml`, `XT_E2E_CAP=7.5`, `486,400` robot-steps): **`25` first self-contacts (`0.05 / 1k` steps)** (`4` fell within `1 s`, **`6` total falls**) vs parent `s75_300` **`76` (`0.16 / 1k` steps)** (`19` fell within `1 s`, `22` total falls).
+- Not hardware-validated (simulation only).

@@ -1,7 +1,7 @@
 # Running the robustness fine-tune ("robusthope") on another GPU
 
 The robustness fine-tune is step 18 of `train/run_all.py`: a population search (5 members per round, up to 6 rounds)
-over reward-group scales, starting from **hi75_300** (step 17). Each member trains 500 PPO iterations on the GPU, then
+over reward-group scales, starting from **s75_300** (step 17). Each member trains 500 PPO iterations on the GPU, then
 is judged on the CPU. The main search runs on the team PC with `fine_tune/robustmaxnew.yaml`. A second GPU runs an
 **independent** search with `fine_tune/robustmaxnew_gpu2.yaml`:
 
@@ -32,11 +32,11 @@ conda activate dhav
 pip install -r requirements.txt            # first time only
 ```
 
-The start model is in the repository: `logs/speed6/17_wheel_m5_hi75/selected/model_300.pt`. Check it and the
+The start model is in the repository: `logs/speed6/s75/selected/model_300.pt`. Check it and the
 environment before anything trains:
 
 ```bash
-sha256sum logs/speed6/17_wheel_m5_hi75/selected/model_300.pt
+sha256sum logs/speed6/s75/selected/model_300.pt
 # expected: 02f40d16d3cc564e8fdccd54ec0dd5d3ec5d514768eb94240a00205d32dda133 (= ref.sha256 in the config)
 OMP_NUM_THREADS=1 python -m pytest -q tests/      # all must pass
 nvidia-smi                                         # the GPU you will use must be idle
@@ -65,7 +65,7 @@ python fine_tune/pbt/coordinator.py --config fine_tune/robustmaxnew_gpu2.yaml in
 CUDA_VISIBLE_DEVICES=1 TB_PORT=6012 bash fine_tune/launch_robustmaxnew_gpu2.sh
 ```
 
-The launcher starts the user service `xt-robustmaxnew2` (and `xt-robustmaxnew2-tb`). It first evaluates hi75 (about
+The launcher starts the user service `xt-robustmaxnew2` (and `xt-robustmaxnew2-tb`). It first evaluates s75 (about
 20 min), then runs rounds. `PY=/path/to/dhav/bin/python` selects the interpreter if `python` on the PATH is not the
 dhav env.
 
@@ -95,7 +95,7 @@ Live training curves: TensorBoard at http://localhost:6009 (or the `TB_PORT` you
   - when a round with accepted members brings no gain;
   - when every member is rejected in two rounds **and** the rejected members stopped improving.
 
-  Then run the acceptance step, which re-tests each round's best and hi75 on never-used seeds:
+  Then run the acceptance step, which re-tests each round's best and s75 on never-used seeds:
   ```bash
   python fine_tune/pbt/coordinator.py --config fine_tune/robustmaxnew_gpu2.yaml final
   cat logs/robustmaxnew2/hub/final/decision.json

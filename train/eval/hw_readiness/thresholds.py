@@ -6,8 +6,8 @@ Every threshold carries:
   - provisional: True whenever no official company hardware spec exists
   - old_value / old_location / rationale / requires_hw_validation
 
-No banned robot/motor literals are duplicated here; physical constants are imported
-from xterra_loco.mjlab.assets.dhav1w.dhav1w_constants.
+No banned robot/motor literals are duplicated here; physical constants are imported from
+xterra_loco.mjlab.assets.dhav1w.dhav1w_constants.
 """
 from __future__ import annotations
 
@@ -17,9 +17,14 @@ from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import Any
 
+import sys
+
 import yaml
 
-from xterra_loco.mjlab.assets.dhav1w import dhav1w_constants as _C
+REPO = Path(__file__).resolve().parents[3]
+if str(REPO) not in sys.path:
+    sys.path.insert(0, str(REPO))   # this repo's xterra_loco, not the env's editable install (another worktree)
+from xterra_loco.mjlab.assets.dhav1w import dhav1w_constants as _C  # noqa: E402
 
 THRESHOLD_CONFIG_VERSION = "2.2.0-xterra-selfcol-refined"
 

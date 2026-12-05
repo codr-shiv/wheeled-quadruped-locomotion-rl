@@ -1,0 +1,44 @@
+# speedmax: CDCL + PBT fine-tune of the speed-6 policy, speed first, every robustness measure a veto
+# (docs/speed6/SPEEDMAX_METHOD.md; user 2026-12-02). Read by fine_tune/pbt/*.py only (mode: speedmax).
+mode: speedmax
+task: xTerra-Mjlab-Velocity-Dhav1w-E2E-PBT     # REF's env (XT_E2E_CONFIG = a per-segment copy of ref.config) + scales
+experiment: mjlab/dhav1w/speedmax              # runs in logs/him_rsl_rl/mjlab/speedmax/dhav1w/<date>_sm_rRR_mM
+run_prefix: sm
+num_envs: 4096
+iters_arg: 501                                 # -> model_500.pt
+ref:                                           # THE STARTING MODEL: set by the user before `coordinator.py ref`
+  label: sx model_399                          # user 2026-12-03 "sx model_399" (the submission on main, c48ebb5)
+  ckpt: /home/team8914/interiit/xterra_speed6/logs/him_rsl_rl/mjlab/e2e/dhav1w/2026-12-02_20-04-52_branch_speed6_sx/model_399.pt
+  sha256: 47f9ff6c7cbf6a5545dbca1bb6217d5311360fd77a9926eab7f4d7b7676cdbd4   # = logs/speed6/keep/sx_model_399.pt
+  config: configs/branches/speed6_sx.yaml  # the config REF was trained with (sx / stage 5); segments copy it
+  carried: logs/pipeline/S4V/carried_ranges.json   # DR ranges every speed-6 stage used (launch_speedlane.sh)
+  cap: 7.0                                     # forward cap of the speed-6 stages; exports clamp here
+  gpu_repeats: 2                               # REF's GPU probes run twice: bound = the max (GPU nondeterminism)
+anchor_beta: 0.3                               # KL anchor to REF at every command (XT_ANCHOR_CMD_MAX scrubbed)
+seed_base: 1000                                # segment seed = seed_base * round + member index
+decision_seed: 42
+rounds_max: 8
+early_stop: {from_round: 4, window: 3, min_gain: 1.0}   # F unit = 0.05 m/s: stop if the best gained < 0.05 m/s in 3 rounds
+exploit_margin: 2.0                            # 0.1 m/s: backjump / bottom replacement
+members: [m0, m1, m2, m3, m4]
+initial_scales:                                # user 2026-12-02 (SPEEDMAX_METHOD.md "Groups")
+  m0: {}
+  m1: {G5: 1.5}
+  m2: {G1: 2.0}
+  m3: {G3: 2.0}
+  m4: {G4: 0.5}
+manual_gate: false                             # automatic selection every round; reported every round
+limits:
+  fall_cap: 6                                  # user: "the fall can be maximum 6/288" (288-run screen, seeds 200-295)
+  torque_max: 26.5                             # user 2026-12-03 "26.5 instead of 26.12": worst 5 s motor-side RMS (sx: 27.24)
+  yaw_tol: 0.03                                # turn yaw error may exceed REF's by at most 0.03 rad/s
+fresh: {seed0_base: 800, seeds: 96}            # round r: seeds 800 + 100 (r-1) .. +95, x 3 schedules = 288 runs
+final: {seed0: [600, 700, 1700], seeds: 96}    # 864 never-used runs (fresh rounds use 800-1595)
+v2:
+  rules: fine_tune/speedmax_rules.yaml         # learned rules for this REF (starts empty; R1 off, user 2026-12-02)
+  freeze_forces: true                          # force ranges frozen at ref.carried (no force ADR), as search v2
+eval_workers: 14                               # user 2026-12-03 "shift to 14 workers" (Terrain.py / slopes; audit 3, probes 4)
+gpu: {max_other_apps: 1}                       # <= 2 GPU trainings in total
+hub: {root: logs/speedmax/hub}
+unit: xt-speedmax                              # systemd user unit of the search loop
+launcher: fine_tune/launch_speedmax.sh         # used by resume.py after a reboot

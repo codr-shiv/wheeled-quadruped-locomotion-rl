@@ -15,8 +15,9 @@ keep it factual and in sync with the code.
 conda activate dhav                                   # python 3.12, mjlab 1.5.3, rsl_rl, torch
 OMP_NUM_THREADS=1 python -m pytest -q tests/          # full CPU test suite
 OMP_NUM_THREADS=1 python -m pytest -q tests/test_xt_curve.py::<name>   # one test
-python runners/policy.py final.pt && python scripts/export_final.py --check final.pt   # final.pt loads, 360 -> 16
+python runners/policy.py final.pt && python scripts/export_final.py --check final.pt   # final.pt loads, 360 -> 16 (once exported)
 python train/run_all.py --dry                         # training plan / which steps are done
+OMP_NUM_THREADS=1 python -m pytest -q r75/tests/           # step 18 r75 (robustness stage) tests
 python train/branches/tb_sync_final.py                # rebuild logs/tensorboard/curriculum (one continuous run)
 ```
 
@@ -33,38 +34,51 @@ Evaluation commands (Terrain.py broad screen, deploy audit, MuJoCo viewer) are i
   `train/branches/launch_speedlane.sh` / `launch_conv2.sh` (values in `configs/branches/speed6_*.yaml`). Each stage
   warm-starts from the previous stage's *selected* checkpoint; resume skips finished steps.
 - `scripts/mjlab/train.py` — the PPO launcher everything calls. `scripts/export_final.py` builds the TorchScript
-  `final.pt` (zero-command wheel lock + heading hold (gain 2.0) + command clamp (vx -1.5..7.0, vy ±1.0, wz ±1.5 m/s, rad/s) + lateral-acceleration envelope + actor). `scripts/rewrap_final.py` rewraps an existing final.pt without re-exporting.
+  `final.pt` (zero-command wheel lock + heading hold (gain 2.0) + command clamp (vx -1.5..7.5, vy ±1.0, wz ±1.5 m/s, rad/s) + lateral-acceleration envelope + actor).
 - `runners/` — deployment-side loader and 50 Hz inference loop; must load `final.pt` with no repo dependencies.
-- `logs/` — per-stage run artefacts (`pipeline/`, `speed6/`), the continuous TensorBoard run, and `eval/EVALUATION.md`.
-- `submission/` — copies of the shipped policy; must match root `final.pt` / `deploy.yaml`.
+- `logs/` — ONLY the S0 → r75 training run: per-stage artefacts (`pipeline/S0..S4V`, `speed6/s5a..s75, r75` + `speed6/eval/`),
+  the continuous TensorBoard run (`tensorboard/curriculum`, S0 it 0 → r75, stage 18 = steps 19912-20311), `run_all.log`. Everything else
+  (side / failed runs, tests off the path) goes to `discarded_logs/`; unused code and old exports to
+  `discarded_files/` (each with a README). Move, never delete.
+- `submission/` — copies of the shipped policy; must match root `final.pt` / `deploy.yaml` (both absent until step 18 is
+  exported; the shipped-policy tests skip meanwhile).
 - `third_party/xterra_ultimate_test/` — vendored Terrain.py stress test; only the 2026-12-04 wheel patch (35 rad/s, listed in its `PINNED_COMMIT`) is allowed.
-- `delete.md` — files verified unused (not deleted); update it rather than deleting code.
+- `delete.md` — files verified unused, moved to `discarded_files/code/<same path>`; update it rather than deleting code.
+- Stage names (2026-12-06, user): S0 … S4V, s5a, s5p, s6, s7, s8, sx, sw1, sw2, s70, s75 (formerly A2, P, stage1, stage2,
+  stage4, X2, wheel_m4, wheel_m5, hi7, hi75). Use only the new names in folders, run names, configs
+  (`configs/branches/speed6_<stage>.yaml`; sw2 / s70 / s75 share `speed6_sw2.yaml`) and text. `.pt` / tfevents payloads
+  keep training-time strings (not rewritten, so recorded sha256s stay valid). PBT members `m0..m4` are unrelated.
 
 ## Invariants (enforced by tests)
 
 - Leg motors follow the official XTerra curve (tau = min(38.71, 53.34 − 0.9759w − 0.04997w²), w ≤ 24.3 rad/s; knee
   2·tau(2w)); `deploy.yaml` always carries the new-curve numbers. Wheels: DC law, 14 N·m, 38.85 rad/s no-load,
   35 rad/s actual (3.01 m/s), damping 0.0339 (organisers 2026-12-03). The old 45 / 40 rad/s (3.44 m/s) wheels exist only
-  as `XT_WHEEL_ERA=w40` for rebuilding S0 → X2; the wheel action clip stays ±45 rad/s (policy I/O contract).
+  as `XT_WHEEL_ERA=w40` for rebuilding S0 → sx; the wheel action clip stays ±45 rad/s (policy I/O contract).
 - PD gains, efforts, armature, stance, action scales and the collision model are fixed
   (`tests/test_constants_consistency.py`, `tests/test_motor_law_everywhere.py`).
 - Never lower the stance for stability.
 
-## Wheels 33–35 rad/s (organisers, 2026-12-03) and the training path after X2
+## Wheels 33–35 rad/s (organisers, 2026-12-03) and the training path after sx
 
 - `dhav1w_constants.py` / the MJCF carry the new wheels: `WHEEL_NO_LOAD_SPEED = 38.85`, `WHEEL_MAX_SPEED = 35.0`,
   `WHEEL_ROLL_LIMIT = 3.01`, damping 0.0339. `XT_WHEEL_ERA=w40` (45 / 40 / 3.44, damping 0.03388889) is set by
-  `train/run_all.py` only for the pipeline S0–S4V and steps 08–13 (A2 … X2), which were trained on those wheels;
+  `train/run_all.py` only for the pipeline S0–S4V and steps 08–13 (s5a … sx), which were trained on those wheels;
   every later step and every evaluation uses the default w35. Nothing else may carry the old values.
-- Path after X2 (`train/run_all.py`, values in `CHAIN` / `FT` / `STD`): 14 wheel_m4 (35 → [33, 35] rad/s over 300 it,
-  mixed damping / v_nl plant), 15 wheel_m5 (cap 6.5), 16 hi7 (cap 7.0), 17 hi75 (cap 7.5, model_300) —
-  docs/speed6/REPRODUCE_X2_TO_HI7.md; 18 robustness fine-tune (`fine_tune/robustmaxnew.yaml`, PBT on hi75); 19
-  action-std convergence (conv2 in the start model's own env, checkpoint by `train/branches/select_std.py`). The search
-  runs once; its winner lineage (`fine_tune/lineage_hi7.json`) is what `--from-zero` replays. The speed fine-tune
-  (former `fine_tune_speed/`) was removed 2026-12-05 (user). The first fine-tune on hi7 is in
-  `logs/_discarded/finetune_20261204/`.
-- A running search hashes its code (`fine_tune/pbt/common.py` CODE_FILES + its config): never edit those files while
-  it runs.
+- Path after sx (`train/run_all.py`, values in `CHAIN` / `STD`): 14 sw1 (35 → [33, 35] rad/s over 300 it,
+  mixed damping / v_nl plant), 15 sw2 (cap 6.5), 16 s70 (cap 7.0), 17 s75 (cap 7.5, model_300) —
+  docs/speed6/REPRODUCE_SX_TO_S70.md; **18 r75 = the robustness stage** (user 2026-12-06; not a PBT / CDCL fine-tune; a CHAIN step: s75's env + E75's
+  latency / clearance / ramps + gap lane, downhill braking, slippery wheels, moving-only edge-box lane; warm + KL anchor
+  0.35 = s75_300, cap 7.5, 400 it); 19 action-std reduction (method A: conv2 beta 3.0, 1000 + 200 it, in r75's env,
+  gated by `r75/eval_r75.py select --with-std`). All r75 code, config, evaluator and its tests are in
+  `r75/` (README there; tests: `pytest tests/ r75/tests/`); the env changes it needs live in the training
+  package (lanes default off, earlier stages unchanged). Plan / evidence: docs/handover/e2e_live/ROBUST_NO_SPEED_LOSS_PLAN.md.
+  The PBT fine-tunes (robustmaxnew / speedmax) and their tests are in `discarded_files/code/` (`delete.md`).
+- State on this branch (2026-12-06 ~03:00): r75 training launched 02:48 by `run_all.py --stop-after chain`
+  (run `branch_speed6_r75`, log `logs/speed6/r75/train.log`; collected to `logs/speed6/r75/`,
+  model_399 provisionally until `eval_r75.py select`). Reference s75_300 battery in `logs/speed6/r75/eval/s75_300`
+  (PROVENANCE.json). No `final.pt` is shipped: the former root export (r01/m1, fine-tune of s70) is in
+  `discarded_files/r01m1_on_s70_export/`; the std-reduction candidates on s75 are `discarded_files/sub_metA|sub_metB/`.
 - Evaluation on the reduced wheels: `XT_EVAL_WHEEL_WMAX=34 XT_EVAL_WHEEL_MODE=damping|vnl` (`train/eval/wheel_eval_hook.py`,
   also wraps `MjSpec.compile` for payload scenes); the fine-tune evaluators set it themselves.
 - Every script puts this repo first on `sys.path` (the dhav env's editable `xterra_loco` points at another worktree);

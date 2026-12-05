@@ -1,19 +1,19 @@
-"""Evaluation battery, vetoes and choice for the action-std reduction METHOD TEST on S75_300 (ACTION_REDUCTION_PLAN.md;
+"""Evaluation battery, vetoes and choice for the action-std reduction METHOD TEST on s75_300 (ACTION_REDUCTION_PLAN.md;
 ported from branch `actionreduction`, 2026-12-05: + organiser starter evaluator step commands, + "strictly better than
 the start first" choice, heading hold 2.0 in the export as this repo's EXPORT_FLAGS, up to 12 workers).
 
 usage:
   eval_actionreduction.py eval <tag> <ckpt.pt> [--workers 8]
-      export (S75's submission flags: cap 7.5, lateral 2.943, wheel lock 0.05 / 8.0 / 0) -> Terrain.py broad screen
+      export (s75's submission flags: cap 7.5, lateral 2.943, wheel lock 0.05 / 8.0 / 0) -> Terrain.py broad screen
       (cruise55 / stopgo / steer4, 96 seeds from 200 = 288 runs) + fresh (96 seeds from 300 = 288 runs) -> flat speed
       probe (5.5-7.5 m/s, 0 / 10 kg) -> deploy_audit -> slope battery (15 / 20 / 25 deg) -> 24 s torque RMS
       (6.5 / 7.0 / 7.5 m/s, 0 / 10 kg) -> organiser starter evaluator (scripts/eval_policy_dhav1w.py: flat, forward STEP
       commands 3.0-7.5 m/s from standstill, 0 / 10 kg, 12 s, first 4 s discarded). Steps run one after another (never two audits at once) and are skipped when
-      their output exists, so a killed eval resumes. Output: logs/actionreduction/eval/<tag>/metrics.json.
+      their output exists, so a killed eval resumes. Output: discarded_logs/actionreduction_on_s75_20261205/eval/<tag>/metrics.json.
   eval_actionreduction.py select --start start --cands <tag> [<tag> ...]
       vetoes (LIMITS) of each candidate vs the start model; among the passers one that is strictly better than the
       start (no more falls, no lower mean speed in the probe and the organiser sweep, better in one) first -- most falls
-      removed, then fastest -- else the passer closest to the start (fewest extra falls, then smallest mean |speed change|). Output: logs/actionreduction/eval/selection.json, prints CHOSEN <tag|none>.
+      removed, then fastest -- else the passer closest to the start (fewest extra falls, then smallest mean |speed change|). Output: discarded_logs/actionreduction_on_s75_20261205/eval/selection.json, prints CHOSEN <tag|none>.
 """
 from __future__ import annotations
 

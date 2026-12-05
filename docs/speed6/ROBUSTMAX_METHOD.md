@@ -5,7 +5,7 @@ robustmax_method". Goal (user): speed may drop a little, down to a stable 6.5 m/
 within that limit, maximise robustness. If two directions gain the same robustness, the faster one ranks higher.
 
 ## 1. Starting point (REF) and where it runs
-- REF = the best speed-6 checkpoint (at the time: stage 4 / stage 5; since then X2 `branch_speed6_x2_anchor399` m399,
+- REF = the best speed-6 checkpoint (at the time: stage 4 / stage 5; since then sx `branch_speed6_sx` m399,
   5/288 falls, flat 6.42 / 6.66 m/s at cmd 6.5 / 7.0), replacing S4V model_3000.
 - Training env = the speed-6 stage config (dash episodes, speed lane, payload critic, tall boxes, stage-4 rewards).
 - Folder `xterra_speed6`, branch `speed6_rebuild`. Port the PBT code (`fine_tune/pbt/` + its tests, uncommitted in the
@@ -22,7 +22,7 @@ Actor unchanged (360 -> 16, same export). Critic 418 inputs (payload_critic): th
 
 ## 4. KL anchor
 To the new REF, beta 0.3, at every command (no `XT_ANCHOR_CMD_MAX` gating), so the sprint is protected too.
-(X2 used exactly this and gave 5/288.)
+(sx used exactly this and gave 5/288.)
 
 ## 5. Members, seeds, budget (unchanged from search v2)
 5 members/round, 501-iteration segments, max 8 rounds. 288 runs per member: search screen seeds from 500, fresh check
@@ -62,7 +62,7 @@ and replay.
 5. Show the round-1 plan, then launch (ask first).
 
 ## Open decisions
-- 6.5 m/s floor: no checkpoint passed it at the time (stage4 m200 6.42; X2 m399 6.42 at cmd 6.5 / 6.66 at cmd 7.0 ->
+- 6.5 m/s floor: no checkpoint passed it at the time (s8 m200 6.42; sx m399 6.42 at cmd 6.5 / 6.66 at cmd 7.0 ->
   passes the cmd-7.0 gate as written). Otherwise set the floor at REF's own speed or let early rounds win back speed.
 - R1: re-approve or drop.
 - Fixed terms: confirm `sustained_torque` and `thigh_drive` fixed, nothing else moved out of G3/G4.

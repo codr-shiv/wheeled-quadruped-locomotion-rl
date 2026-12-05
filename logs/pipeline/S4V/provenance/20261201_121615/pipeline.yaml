@@ -185,7 +185,7 @@ stages:
   - {name: S4, task: xTerra-Mjlab-Velocity-Dhav1w-E2E-S4, iterations: 3000, min: 1500, warm: S3, anchor: true,
      exit: adr_complete_500}
   # User 2026-11-30: S5 (latency), S6 and the G / I runs are set aside (state archived in
-  # logs/pipeline/_superseded_20261130_s5_s6_GI/; their code and config blocks stay). The vertical CG bound stage
+  # discarded_logs/pipeline_superseded_20261130_s5_s6_GI/; their code and config blocks stay). The vertical CG bound stage
   # S4Z was tried and removed (19:2x). S4S (slopes) follows S4 (SLOPE_PLAN.md); S4V (speed) is added after it.
   - {name: S4S, task: xTerra-Mjlab-Velocity-Dhav1w-E2E-S4S, iterations: 2000, min: 1000, warm: S4, anchor: true,
      exit: gates_flat_2}

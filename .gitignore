@@ -12,7 +12,7 @@ logs/*
 !logs/gates/
 !logs/eval/
 !logs/README.md
-# submission logs: the speed-6 chain + X2 + its action-std reduction, the continuous TensorBoard run, the runner log
+# submission logs: the speed-6 chain + sx + its action-std reduction, the continuous TensorBoard run, the runner log
 !logs/tensorboard/
 !logs/run_all.log
 logs/_tb_pipe/

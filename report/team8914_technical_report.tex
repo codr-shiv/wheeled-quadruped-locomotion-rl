@@ -2,7 +2,7 @@
 %%  Team 8914 -- xTerra High-Speed Locomotion Challenge
 %%  Inter IIT Tech Meet 15.0 -- End-term technical report
 %%  IEEE conference (double-column) format
-%%  Updated 2026-12-03 (night): final.pt = X2 + action-std reduction + heading hold;
+%%  Updated 2026-12-03 (night): final.pt = sx + action-std reduction + heading hold;
 %%  Phase 7 (33-35 rad/s wheels) as run; timeline from all 422 commits on 79 branches.
 %% =====================================================================
 \documentclass[conference]{IEEEtran}
@@ -124,8 +124,8 @@ Our leaderboard entries went from the starter checkpoint (0.51\,m/s) to a
 rolling baseline (2.59\,m/s), a stride roll policy (6.01\,m/s, fell on an
 out-of-range command), a CG-aware policy (5.41\,m/s, no fall) and a
 deployability-first policy (5.86\,m/s, no fall, no self-collision).
-Late in the project we reached X2 (6.66\,m/s at a 7.0\,m/s command, 5/288 falls)
-and then the shipped policy: X2 after the action-std reduction (mean std
+Late in the project we reached sx (6.66\,m/s at a 7.0\,m/s command, 5/288 falls)
+and then the shipped policy: sx after the action-std reduction (mean std
 0.25, the organisers' guideline is $<0.3$) with the heading hold inside
 \texttt{final.pt}. It reaches \textbf{6.62\,m/s} with diagonal-pair strokes
 and no flight (Table~\ref{tab:final}).
@@ -152,8 +152,8 @@ Recovery after 250\,N push                 & no fall (1--5\,m/s) & no fall (stan
 Mean action std                            & \multicolumn{2}{c}{\textbf{0.25}} \\
 \bottomrule
 \multicolumn{3}{@{}p{0.97\columnwidth}@{}}{\scriptsize $^{a}$Best of commands 5.5--7.0\,m/s (0\,kg at 7.0, 10\,kg at 6.5).
-$^{b}$The stress test always carries the 10\,kg payload at a corner; seeds 200--295 (X2 before the std reduction: 5/288).
-$^{c}$Never-used seeds, measured before the heading hold was added (X2: 8/864).}
+$^{b}$The stress test always carries the 10\,kg payload at a corner; seeds 200--295 (sx before the std reduction: 5/288).
+$^{c}$Never-used seeds, measured before the heading hold was added (sx: 8/864).}
 \end{tabular}
 \end{table}
 
@@ -301,11 +301,11 @@ Details and verdicts are in Section~\ref{sec:exp}.
 \begin{itemize}
 \item Reward-group fine-tuning of S4V gave 5.60\,m/s with 1/144 falls.
 \item Six speed stages added dash episodes, a 7\,m/s cap, tall boxes, a
-  thigh-drive reward and a torque limit. The last, \textbf{X2}, reached
+  thigh-drive reward and a torque limit. The last, \textbf{sx}, reached
   6.66\,m/s with 5/288 falls.
-\item A speed-first fine-tune of X2 found no candidate that passed every
-  robustness veto, so X2 was kept.
-\item We reduced X2's action std from 1.71 to 0.25 and moved the heading
+\item A speed-first fine-tune of sx found no candidate that passed every
+  robustness veto, so sx was kept.
+\item We reduced sx's action std from 1.71 to 0.25 and moved the heading
   hold inside \texttt{final.pt}. This is the shipped policy
   (Table~\ref{tab:final}).
 \item For hardware we prepared a 31-scene test bench, a ramp course and a
@@ -316,16 +316,16 @@ Details and verdicts are in Section~\ref{sec:exp}.
 \begin{itemize}
 \item xTerra reported that the wheels actually top out at 33--35\,rad/s,
   which lowers $v_{\text{roll}}$ from 3.44 to 2.92\,m/s \eqref{eq:vroll}.
-  On these wheels X2 slows to 5.07\,m/s (3.65\,m/s with 10\,kg).
+  On these wheels sx slows to 5.07\,m/s (3.65\,m/s with 10\,kg).
 \item Our first adaptation lowered the wheel speed gradually but anchored
-  the policy to X2 only below 2.8\,m/s. It learned to stroke in place and
+  the policy to sx only below 2.8\,m/s. It learned to stroke in place and
   barely moved.
 \item Anchoring at every command fixed the stalls and kept robustness close
-  to X2 (1--6/144 falls vs 4/144), but brought no clear speed gain.
+  to sx (1--6/144 falls vs 4/144), but brought no clear speed gain.
 \item Switching the wheel speed in one step failed with stalls on rough
   ground. A full re-run of the speed stages at 34\,rad/s finished training
   and awaits evaluation.
-\item No wheel-adapted policy has beaten X2 yet.
+\item No wheel-adapted policy has beaten sx yet.
   \todo{final wheel-adapted checkpoint and numbers}
 \end{itemize}
 
@@ -506,7 +506,7 @@ All three were dropped.
 \item A strong torque limit (weight $-10$ above 38\,\%) capped speed at
   5.75\,m/s; we kept a milder one ($-3$ above 48\,\%).
 \item Tall boxes alone lost robustness over time (22--36/288). Anchoring to
-  the stage-4 winner at all speeds restored it: X2 had 5/288 falls.
+  the stage-4 winner at all speeds restored it: sx had 5/288 falls.
 \end{itemize}
 
 \subsection{Reward-group fine-tuning}
@@ -520,7 +520,7 @@ rounds found nothing better.
 \label{sec:exp-std}
 The organisers require a mean action std below 0.3. A first attempt with a
 weak anchor gave 82/288 falls. The working method (Section~\ref{sec:finetuning})
-took X2 from 1.71 to 0.25 with almost no loss of speed.
+took sx from 1.71 to 0.25 with almost no loss of speed.
 
 \subsection{Ideas from research papers}
 \label{sec:exp-papers}
@@ -641,7 +641,7 @@ The critic (training only) receives the payload mass and CG shift.
 At top speed the CG offset reaches \textbf{8.0\,cm} (\textbf{10.3\,cm} with
 10\,kg), so the fast gait uses zone~2, while the CG stays \textbf{at least
 14.7\,cm inside} the support polygon. Under a push with the 10\,kg corner
-payload it peaks at 7.5\,cm. (Measured on X2.)
+payload it peaks at 7.5\,cm. (Measured on sx.)
 
 % =====================================================================
 \section{Sim-to-Real Transferability}
@@ -664,7 +664,7 @@ the shipped policy unless stated.
   test.
 \item Torque is penalised above 75\,\% of peak and, averaged over 5\,s,
   above 48\,\% of peak.
-\item The policy passes 279 of 307 audit checks (X2 on 33--35\,rad/s
+\item The policy passes 279 of 307 audit checks (sx on 33--35\,rad/s
   wheels: 272).
 \end{itemize}
 
@@ -709,7 +709,7 @@ the shipped policy unless stated.
 \item Privileged critic inputs are dropped at export.
 \item Checkpoints are compared on 288 stress-test runs with 10\,kg at each
   corner and Wilson confidence intervals. The shipped policy falls 7 times
-  in 288 runs (X2: 5) and 22 times in 864 fresh runs (X2: 8).
+  in 288 runs (sx: 5) and 22 times in 864 fresh runs (sx: 8).
 \end{itemize}
 
 \subsection{Remaining gaps}
@@ -801,7 +801,7 @@ $\pi_{\text{ref}}$ and a penalty keeps it close:
 \end{equation}
 with $\beta=0.1$, or 0.3 from S4V on. Without it a stage drifts to a riskier
 optimum. In the speed stages the anchor to S4V applies only to commands up to
-5.5\,m/s, while X2 is anchored to stage~4 at all speeds. In the std reduction $\sigma_{\text{ref}}$
+5.5\,m/s, while sx is anchored to stage~4 at all speeds. In the std reduction $\sigma_{\text{ref}}$
 is replaced by the current std.
 
 \begin{table}[!tb]
@@ -965,7 +965,7 @@ policy.
 \item \textbf{The speed stages} add dash episodes and a speed lane, payload
   inputs to the critic, tall boxes with the stumble reflex, a 7\,m/s cap with
   the thigh-drive reward and torque limit, and finally tall boxes on every
-  column (X2).
+  column (sx).
 \item \textbf{The std reduction} lowers the action std from 1.71 to 0.25.
 \end{itemize}
 
@@ -989,17 +989,17 @@ S4S & pyramid slopes                            & 2 / 1   & 1.0 & 15 & 4.19 \\
 S4T & tilted-gravity slopes $\le25^\circ$, standing hold & 2 / 1 & 1.5 & 16 & 4.19 \\
 S4V & speed: cap 6.5, command scheduling        & 4 / 0.5 & 3.0 & 7 & 6.5 \\
 \midrule
-A2      & dash episodes, speed lane            & 0.4 & 0.4 & --$^{b}$ & 6.5 \\
+s5a      & dash episodes, speed lane            & 0.4 & 0.4 & --$^{b}$ & 6.5 \\
 P       & payload inputs to the critic         & 0.4 & 0.4 & --$^{b}$ & 6.5 \\
 Stage 1 & tall boxes, reflex, impact relaxation & 0.4 & 0.2 & 33 & 6.5 \\
 Stage 2 & sprint: thigh drive, torque limit    & 0.4 & 0.4 & 24 & 7.0 \\
 Stage 4 & impact relaxation on all sprint terms & 0.4 & 0.4 & 22 & 7.0 \\
-X2      & tall boxes everywhere, anchor to stage 4 & 0.4 & 0.4 & 5 & 7.0 \\
+sx      & tall boxes everywhere, anchor to stage 4 & 0.4 & 0.4 & 5 & 7.0 \\
 Std     & action std 1.71 $\rightarrow$ 0.25   & 1.0 & 1.0 & \textbf{7} & 7.0 \\
 \bottomrule
 \multicolumn{6}{@{}p{0.97\columnwidth}@{}}{\scriptsize $^{a}$Falls in 288 runs. S0--S2 were
 screened with the 10\,kg payload always at the hardest corner, later stages with all four corners, so counts are not
-comparable across the first line. $^{b}$Only a 72-run screen: 18/72 (A2) and 17/72 (P).
+comparable across the first line. $^{b}$Only a 72-run screen: 18/72 (s5a) and 17/72 (P).
 Speed stages: one fixed length each, no minimum. Std: 7/288 with the heading hold (6/288 without).}
 \end{tabular}
 \end{table}
@@ -1046,12 +1046,12 @@ never on training reward.
 groups of S4V. Halving the posture group cut falls from 6/144 to 1/144;
 later rounds gave nothing better.
 
-\textbf{Speed-first fine-tuning.} We ranked X2 variants by flat speed and
+\textbf{Speed-first fine-tuning.} We ranked sx variants by flat speed and
 vetoed any loss in robustness (more than 6/288 falls, more than 26.5\,N\,m
 RMS torque, or worse slopes, audit or wheel contacts). No candidate passed
-every veto, so X2 was kept.
+every veto, so sx was kept.
 
-\textbf{Action-std reduction.} Over 1,000 iterations the std of X2 was
+\textbf{Action-std reduction.} Over 1,000 iterations the std of sx was
 annealed to 0.25 and then held. Two changes made this work: the anchor is
 scaled by the current std, so it keeps pace with PPO's pull, and the removed
 exploration noise is added back as an action perturbation in the
@@ -1061,12 +1061,12 @@ from 5 to 7 in 288, but fresh-seed falls rose from 8 to 22 in 864.
 \textbf{Wheel adaptation.} A wheel's top speed is where the motor torque
 balances friction and damping, $14(1-\omega/45)=0.2+b\,\omega$, so a top speed
 $W$ needs damping $b(W)=\big(14(1-W/45)-0.2\big)/W$. We tried four ways to
-move X2 from 40 to 33--35\,rad/s:
+move sx from 40 to 33--35\,rad/s:
 \begin{enumerate}
 \item Lowering $W$ gradually with the anchor only below 2.8\,m/s: the policy
   learned to stroke in place and cruised at 0.10\,m/s.
 \item The same with the anchor at every command and 20\,\% instant command
-  steps: no stalls and robustness close to X2 (1--6/144 falls vs 4/144), but
+  steps: no stalls and robustness close to sx (1--6/144 falls vs 4/144), but
   no clear speed gain.
 \item Switching $W$ in one step with a critic warm-up and a decaying anchor:
   stalls on rough ground (0.46\,m/s).

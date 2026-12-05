@@ -1,5 +1,5 @@
-# Wheel-limit adaptation (damping): speed6_stage5 + 40 -> [33, 35] rad/s anneal & gate shift (rebuilt from s4v_high_speed.md; docs/speed6/SPEED6_REBUILD.md).
-# = speed6_stage4.yaml + more tall-obstacle exposure (user 2026-12-02 ~17:25: 1k more iterations on high obstacles, as in stage 1, robustness while keeping the speed): tall boxes on all 4 box columns, row_mix 0.75
+# Wheel-limit adaptation (damping): speed6_sx + 40 -> [33, 35] rad/s anneal & gate shift (rebuilt from s4v_high_speed.md; docs/speed6/SPEED6_REBUILD.md).
+# = speed6_s8.yaml + more tall-obstacle exposure (user 2026-12-02 ~17:25: 1k more iterations on high obstacles, as in stage 1, robustness while keeping the speed): tall boxes on all 4 box columns, row_mix 0.75
 # End-to-end training pipeline: ONE run from iteration 0 to final.pt (train/run_pipeline.py).
 #
 # Every stage setting lives here; the env (xterra_loco/.../config/dhav1w/e2e_env_cfg.py) and the orchestrator read
@@ -187,7 +187,7 @@ stages:
   - {name: S4, task: xTerra-Mjlab-Velocity-Dhav1w-E2E-S4, iterations: 3000, min: 1500, warm: S3, anchor: true,
      exit: adr_complete_500}
   # User 2026-11-30: S5 (latency), S6 and the G / I runs are set aside (state archived in
-  # logs/pipeline/_superseded_20261130_s5_s6_GI/; their code and config blocks stay). The vertical CG bound stage
+  # discarded_logs/pipeline_superseded_20261130_s5_s6_GI/; their code and config blocks stay). The vertical CG bound stage
   # S4Z was tried and removed (19:2x). S4S (slopes) follows S4 (SLOPE_PLAN.md); S4V (speed) is added after it.
   - {name: S4S, task: xTerra-Mjlab-Velocity-Dhav1w-E2E-S4S, iterations: 2000, min: 1000, warm: S4, anchor: true,
      exit: gates_flat_2}

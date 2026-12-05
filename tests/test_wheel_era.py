@@ -1,4 +1,4 @@
-"""XT_WHEEL_ERA: w35 (default, shipped) vs w40 (the plant S0 -> X2 were trained on); run_all sets it per step."""
+"""XT_WHEEL_ERA: w35 (default, shipped) vs w40 (the plant S0 -> sx were trained on); run_all sets it per step."""
 import os
 import subprocess
 import sys
@@ -46,7 +46,7 @@ class TestWheelEra(unittest.TestCase):
         self.assertEqual(R.wheel_env("pipeline")["XT_WHEEL_ERA"], "w40")
         for t in R.W40_STEPS:
             self.assertEqual(R.wheel_env(t)["XT_WHEEL_ERA"], "w40")
-        for t in ("14_wheel_m4", "15_wheel_m5", "16_wheel_m5_hi7", "17_wheel_m5_hi75", R.STD["dir"]):
+        for t in ("sw1", "sw2", "s70", "s75", R.STD["dir"]):
             self.assertEqual(R.wheel_env(t)["XT_WHEEL_ERA"], "w35")
         self.assertEqual([c[0] for c in R.CHAIN][:6], list(R.W40_STEPS))
 
