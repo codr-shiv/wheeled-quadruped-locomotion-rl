@@ -1,0 +1,195 @@
+%% =====================================================================
+%%  robusthope (robustness fine-tune, step 17) -- drop-in blocks for
+%%  team8914_technical_report.tex. Each block says where it goes.
+%%  Source of every number / rule: fine_tune/robustmaxnew.yaml,
+%%  fine_tune/pbt/{robustmaxnew,pbt_rm_new,eval_robustmaxnew,coordinator,
+%%  common}.py, logs/robustmaxnew/hub/reports/round_0{1,2}.md
+%% =====================================================================
+
+
+%% ---------------------------------------------------------------------
+%% BLOCK 0 -- PREAMBLE: add after \usepackage{tikz}
+%% ---------------------------------------------------------------------
+\usetikzlibrary{arrows.meta,positioning,shapes.geometric,fit,calc}
+\tikzset{
+  rh/.style={draw,rounded corners=2pt,align=center,font=\scriptsize,
+             minimum height=0.55cm,text width=3.2cm,inner sep=2pt},
+  rhd/.style={draw,diamond,aspect=2.4,align=center,font=\scriptsize,inner sep=1pt},
+  rha/.style={-{Stealth[length=4pt]},semithick},
+}
+
+
+%% ---------------------------------------------------------------------
+%% BLOCK 1 -- Section VII: REPLACE the paragraph
+%%   "\textbf{Robustness fine-tune (step 17).} \pend{} A population search ..."
+%% ---------------------------------------------------------------------
+\subsection{Robustness fine-tune: robusthope (step 17)}
+\label{sec:VII-rh}
+
+\textbf{Idea.} hi7 is fast but falls in 19 of 288 stress-test runs. Instead of hand-tuning rewards, a
+population-based search (PBT) rescales whole reward groups and keeps the training that moves fastest towards
+\emph{robustness}, with speed only as a tie-break. Five members train in parallel lineages; after every round
+each member is judged on independent tests, the best is exploited and the rest are nudged.
+
+\textbf{Search space.} Five multiplicative scales $s_{G1..G5}$ on the shaping groups of Table~\ref{tab:IV}:
+G1 body stability and CG, G2 posture, G3 gait and obstacles, G4 effort and smoothness, G5 \term{thigh_drive}.
+Tracking and constraint terms are never scaled. Clips: G1--G4 $\in[0.25,4]$, G5 $\in[0.5,2.5]$. Round 1 starts
+from $\{\}$, $\{G1{:}1.4\}$, $\{G3{:}1.4\}$, $\{G2{:}1.3,G5{:}1.25\}$, $\{G4{:}0.8,G1{:}1.2\}$.
+
+\textbf{Segment.} Each member trains 500 PPO iterations from its parent (round 1: hi7) with a KL anchor
+\eqref{eq:6} to hi7 at every command ($\beta=0.15$), cap 7.0, wheels U(33, 35) rad/s weighted toward 35
+(PDF $\propto W-33$, mean 34.3), half damping / half no-load plant, and the force randomisation frozen at hi7's
+ranges. Seeds are $1000\,r+i$.
+
+\textbf{Pre-check (which checkpoint).} model\_300 and model\_500 of each member are compared on
+(1) falls in the four 250 N push tests (standing with 10 kg, moving at 1, 3, 5 m/s; a missing result counts as a
+fall), (2) Terrain.py falls on 144 runs (seeds 200--223 and 3000--3023), (3) push recoveries slower than 2 s
+without a fall, (4) speed. Only the winner gets the full evaluation, and it is also the checkpoint the next round
+continues from, so the search never continues a model it did not judge.
+
+\textbf{Full evaluation} (34 rad/s, cap 7.0): 288-run screen (seeds 200--295), 288 fresh runs on seeds never
+used before (800 + 100 $(r-1)$), the 307-check deployment audit, slopes 15--33\ensuremath{^\circ}, sustained
+torque, flat speed at 33 / 34 / 35 rad/s, and two GPU probes (same-side wheel contacts, self-contacts; 1024
+robots). Each probe of hi7 is repeated twice and its bound is the maximum, so GPU noise cannot veto hi7.
+
+\textbf{Robustness index.} Every member is scored against hi7 (REF) on the same seeds:
+\begin{align}
+R_{\text{fall}} &= 2\Delta F + \Delta F_{\text{fast}} + 0.25\,\Delta U + \Delta W_{\text{fall}},\\
+R_{\text{mgn}} &= \tfrac{g-g_{\text{ref}}}{0.005} + \tfrac{\tau_{\text{ref}}-\tau}{0.5}
+  + 0.25\,\Delta A + \tfrac{2\,(S_{\text{ref}}-S)}{\max(10,\,0.1S_{\text{ref}})},\\
+R &= R_{\text{fall}} + R_{\text{mgn}},
+\end{align}
+where $\Delta F$ is REF minus member falls (screen + fresh), $F_{\text{fast}}$ falls after a trip above 4.5 m/s,
+$U$ unrecovered trips, $W_{\text{fall}}$ falls after a same-side wheel contact, $g$ the smallest self-clearance (m),
+$\tau$ the worst 5 s thigh torque (N\textperiodcentered{}m), $A$ audit checks passed and $S$ self-contacts. The speed score is
+\begin{equation}
+F_{\text{speed}}=\frac{1}{0.05}\sum_{c\in\{6,6.5,7\}}\Big[\tfrac{0.7}{3}\Delta v_{10}(c)+\tfrac{0.3}{3}\Delta v_{0}(c)\Big]
+\end{equation}
+in units of 0.05 m/s ($\Delta v$: member minus REF at command $c$, 10 kg and 0 kg).
+
+\textbf{Vetoes (hard bounds).} A member is rejected if any holds: screen falls $>5/288$ or fresh $>6/288$;
+scenario or corner falls above REF + 2; trips/min $>1.15\times$ REF; unrecovered trips $>$ REF + 8; a lost
+critical audit check (push recovery, nose-dive, yaw tracking, zero-command drift); audit $<$ REF $-3$; any audit
+fall or self-contact; any slope fall or self-contact, or fewer slope targets; torque $>26.5$
+N\textperiodcentered{}m; yaw error $>$ REF + 0.03; wheel-contact falls $>$ REF; self-contacts $>1.25\times$ REF;
+10 kg / 0 kg speed below REF $-0.10$ (34 rad/s) or $-0.15$ (33 rad/s).
+
+\textbf{Ranking.} Members that pass every veto are ranked lexicographically: all members within $\epsilon_R=2.5$ of
+the best $R$ tie on robustness and are ordered by $F_{\text{speed}}$; the rest follow by $R$.
+
+\textbf{Penalised surrogate.} Vetoed members still carry information. Each gets a continuous excess
+\begin{multline}
+P_{\text{pen}} = 2(F_{\text{scr}}-5)_+ + 2(F_{\text{fr}}-F^{\text{ref}}_{\text{fr}}-2)_+ + 2(\tau-26.5)_+
+ + (A_{\text{floor}}-A)_+\\ + 5(\text{audit/slope falls and self-contacts}) + 2\,\text{speed deficit}/0.05 .
+\end{multline}
+Two ridge regressions on all finished segments, $R-P_{\text{pen}}$ and $F_{\text{speed}}-0.5P_{\text{pen}}$
+on the features $[1,\log s_{G1..G5},R_{\text{parent}}]$, give a direction for every group once 6 points exist
+(the speed gradient is used where the robustness gradient is flat, $|\partial R|<0.15$).
+
+\textbf{Next round.} The top member continues unchanged. Every vetoed or bottom member is replaced by a nudge of the
+top member: each scale is multiplied by 0.8 or 1.25 (0.9 / 1.1 for groups named in learned rules); the direction
+follows the surrogate with probability \emph{trust} (start 0.6, $\pm$0.1 per round depending on whether model nudges
+beat random ones, within 0.5--0.9), else a coin. A member whose $R$ fell more than 2 below its parent backjumps to
+the parent with new scales. \textbf{Soft recovery:} if every member is vetoed, the parent of the next round is the
+member with the lowest $P_{\text{pen}}$ (no audit/slope safety failure, $P_{\text{pen}}\le4$ or positive surrogate);
+only if none qualifies does the round restart from REF. Learned ``nogood'' rules block scale combinations that
+already failed, so no combination is trained twice from the same parent.
+
+\textbf{Stopping.} After 6 rounds; when the best score stalls for 2 rounds (from round 3); or when every member is
+vetoed in two rounds. The final acceptance re-runs every round's best on 864 never-used runs (seeds 600, 700,
+1700) against REF.
+
+\textbf{Reproducibility.} The coordinator hashes its code and configuration at start and every worker checks the
+hash before training; any change mid-search stops it, and the two deliberate changes (12 evaluation workers, a
+parent-lookup fix) are recorded with old and new hashes. The winner's lineage (parent, scales, seed and the
+checkpoint passed on, per segment) is stored in \term{fine_tune/lineage_hi7.json}; \term{run_all.py} collects it, or
+replays it segment by segment when run from zero.
+
+\begin{figure*}[!tb]
+\centering
+\begin{tikzpicture}[node distance=4mm and 6mm]
+\node[rh,fill=gray!10] (ref) {REF = hi7\_299\\evaluate once (2 GPU probe repeats)};
+\node[rh,right=of ref] (pop) {round $r$: 5 members\\scales $s_{G1..G5}$, parent};
+\node[rh,right=of pop] (train) {train 500 it each (GPU)\\KL anchor 0.15 to hi7\\wheels U(33,35), cap 7};
+\node[rh,right=of train] (pre) {pre-check model\_300 vs 500\\push falls $\rightarrow$ falls/144\\$\rightarrow$ slow recovery $\rightarrow$ speed};
+\node[rh,below=of pre] (full) {full evaluation of the pick (CPU, overlapped)\\288 screen + 288 fresh, audit, slopes,\\torque, speed 33/34/35, GPU probes};
+\node[rh,left=of full] (score) {score vs REF\\$R=R_{\text{fall}}+R_{\text{mgn}}$, $F_{\text{speed}}$\\vetoes, $P_{\text{pen}}$};
+\node[rhd,left=of score] (any) {any member\\passes all?};
+\node[rh,below=7mm of any,xshift=-18mm] (rank) {rank: $R$ (tie band 2.5)\\then $F_{\text{speed}}$\\top continues, others nudged};
+\node[rh,below=7mm of any,xshift=18mm] (soft) {soft recovery\\parent = lowest $P_{\text{pen}}$\\(else restart from REF)};
+\node[rh,right=of soft,xshift=6mm] (sur) {ridge surrogate on all segments\\direction per group, trust\\nogood rules, backjump};
+\node[rhd,right=of sur] (stop) {stop?\\6 rounds / stall /\\all vetoed twice};
+\node[rh,below=of stop,fill=gray!10] (fin) {final: 864 new runs\\$\rightarrow$ winner lineage\\$\rightarrow$ step 18};
+\draw[rha] (ref) -- (pop); \draw[rha] (pop) -- (train); \draw[rha] (train) -- (pre);
+\draw[rha] (pre) -- (full); \draw[rha] (full) -- (score); \draw[rha] (score) -- (any);
+\draw[rha] (any) -- node[left,font=\scriptsize]{yes} (rank);
+\draw[rha] (any) -- node[right,font=\scriptsize]{no} (soft);
+\draw[rha] (rank) |- ($(sur.south)+(0,-3mm)$) -- (sur.south);
+\draw[rha] (soft) -- (sur); \draw[rha] (sur) -- (stop);
+\draw[rha] (stop) -- node[right,font=\scriptsize]{yes} (fin);
+\draw[rha] (stop.north) |- node[pos=0.25,right,font=\scriptsize]{no: $r{+}1$} ($(pop.south)+(0,-2mm)$) -- (pop.south);
+\end{tikzpicture}
+\caption{robusthope, the robustness fine-tune (step 17). One GPU trains the members one after another while the CPU
+evaluates the previous member. Every decision uses evaluation results, never training reward.}
+\label{fig:rh}
+\end{figure*}
+
+\textbf{Outcome.} The search ran two rounds (Table~\ref{tab:rh}). Round 1 roughly halved hi7's falls in three
+members but every member broke the 5/288 cap, and two broke the 26.5 N\textperiodcentered{}m torque bound; soft
+recovery chose r01/m1 ($G1\times1.4$) as the parent of round 2. Round 2 pushed falls lower (r02/m1: 9 in 576 runs)
+but at the cost of 10 kg speed or torque. With every member vetoed twice the search stopped itself. r01/m1 model\_300
+was taken as the step-17 result: it is the only member better than hi7 on falls, speed, clearance and self-contacts
+that keeps torque, slopes, pushes and the critical audit checks within bounds.
+
+
+%% ---------------------------------------------------------------------
+%% BLOCK 2 -- Section X (Experiments): add after "\subsection{Reward-group fine-tuning}"
+%% ---------------------------------------------------------------------
+\subsection{robusthope rounds}
+\begin{table*}[!tb]
+\centering
+\caption{robusthope rounds on 34 rad/s wheels. Falls: 288-run screen / 288 fresh seeds. Speed: 10 kg at
+commands 6.0 / 6.5 / 7.0 m/s. $R$, $F$: robustness and speed scores against hi7. Bold: shipped.}
+\label{tab:rh}
+\scriptsize
+\setlength{\tabcolsep}{3pt}
+\begin{tabularx}{\textwidth}{@{}llllllll>{\raggedright\arraybackslash}X@{}}
+\toprule
+\textbf{Model} & \textbf{Scales} & \textbf{Falls} & \textbf{Audit} & \textbf{Torque} & \textbf{10 kg speed} & \textbf{$R$} & \textbf{$F$} & \textbf{Vetoed for} \\
+\midrule
+hi7 (REF) & -- & 19 / 12 & 267 & 25.93 & 5.56 / 5.43 / 4.46 & 0 & 0 & -- \\
+\textbf{r01/m1} & G1 1.4 & \textbf{10 / 12} & 270 & \textbf{25.94} & \textbf{5.66 / 5.73 / 5.33} & +30.4 & +6.8 & fall cap, unrecovered trips \\
+r01/m2 & G3 1.4 & 9 / 8 & 271 & 28.15 & 5.73 / 5.68 / 4.82 & +35.5 & +5.1 & torque, turning, fall cap \\
+r01/m3 & G2 1.3, G5 1.25 & 12 / 12 & 275 & 26.43 & 5.11 / 4.37 / 4.08 & +31.6 & $-$8.4 & steer falls, 10 kg speed \\
+r01/m0 & -- & 12 / 18 & 274 & 29.02 & 5.41 / 5.31 / 4.91 & +1.8 & +2.7 & torque, 5 m/s push recovery \\
+r01/m4 & G4 0.8, G1 1.2 & 15 / 15 & 271 & 27.38 & -- & $-$1.3 & +0.4 & torque, trips \\
+r02/m0 & G1 1.12, G2--G5 1.25 & 8 / 9 & 270 & 27.26 & 5.64 / 5.64 / 4.88 & +34.5 & +4.4 & torque, slope self-contact \\
+r02/m1 & G1 1.75, G2 0.8 & 8 / 1 & 268 & 26.81 & 5.52 / 4.84 / 4.57 & +66.9 & $-$1.6 & torque, slope fall, 10 kg speed \\
+r02/m2 & G1 1.12, G3 0.8 & 6 / 7 & 267 & 25.82 & 5.46 / 4.80 / 4.31 & +72.2 & $-$3.4 & fall cap, 10 kg speed \\
+r02/m3 & G1 1.75, G2 0.8, G4 0.8 & 24 / 18 & 272 & 27.44 & 5.78 / 5.85 / 5.33 & $-$49.5 & +8.7 & falls, torque, turning \\
+r02/m4 & G1 1.75, G3--G5 0.8 & 5 / 5 & 265 & 24.87 & 5.35 / 4.80 / 4.31 & +81.0 & $-$6.1 & audit checks, slope, speed \\
+\bottomrule
+\end{tabularx}
+\end{table*}
+
+\begin{itemize}
+\item Members that gained robustness after 500 iterations lost 10 kg speed at commands of 6.5 m/s and more; the
+pre-check picked model\_500 in all of round 2. Lighter effort penalties (G4 0.8) gave the fastest model and the
+most falls.
+\item The two-round stop rule is meant for a stuck search; here falls were still falling (31 $\rightarrow$ 22
+$\rightarrow$ 9--13 per 576 runs). A rule based on the trend of $P_{\text{pen}}$ would have continued.
+\item Two evaluation bugs were found and fixed during the search: a non-atomic scene file that crashed some audit
+scenarios when several evaluations ran at once, and a parent lookup that failed at round 2.
+\end{itemize}
+
+
+%% ---------------------------------------------------------------------
+%% BLOCK 3 -- Table I footnote / Section XIII Phase 7 / Section XIV (one-liners)
+%% ---------------------------------------------------------------------
+% Phase 7, replace "Robustness fine-tune, speed fine-tune, ..." with:
+\item The robustness fine-tune (robusthope, Section~\ref{sec:VII-rh}, Fig.~\ref{fig:rh}) ran two rounds. r01/m1
+($G1\times1.4$) halved hi7's stress-test falls (10/288) and raised 10 kg speed at 7.0 m/s from 4.46 to 5.33 m/s
+with torque inside 26.5 N\textperiodcentered{}m.
+% Limitations, add:
+\item The robustness fine-tune stopped after two rounds without a member inside every bound; the 5/288 fall cap
+was not met on the 33--35 rad/s wheels.

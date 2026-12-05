@@ -1,5 +1,5 @@
-# Wheel-limit adaptation (damping): speed6_stage5 + 40 -> [33, 35] rad/s anneal & gate shift (rebuilt from s4v_high_speed.md; docs/speed6/SPEED6_REBUILD.md).
-# = speed6_stage4.yaml + more tall-obstacle exposure (user 2026-12-02 ~17:25: 1k more iterations on high obstacles, as in stage 1, robustness while keeping the speed): tall boxes on all 4 box columns, row_mix 0.75
+# Wheel-limit adaptation (damping): SX + 40 -> [33, 35] rad/s anneal & gate shift (rebuilt from s4v_high_speed.md; docs/speed6/SPEED6_REBUILD.md).
+# = S8.yaml + more tall-obstacle exposure (user 2026-12-02 ~17:25: 1k more iterations on high obstacles, as in stage 1, robustness while keeping the speed): tall boxes on all 4 box columns, row_mix 0.75
 # End-to-end training pipeline: ONE run from iteration 0 to final.pt (train/run_pipeline.py).
 #
 # Every stage setting lives here; the env (xterra_loco/.../config/dhav1w/e2e_env_cfg.py) and the orchestrator read

@@ -9,17 +9,17 @@ organisers' starter tools. Dynamic imports were checked by hand (`terrain_broad.
 
 ## 1. Launchers of experiments that are not on the submitted path, or superseded by `train/run_all.py`
 
-The speed-6 chain and X2 were first launched by the `run_speed6_*` scripts; `train/run_all.py` now runs exactly the
+The speed-6 chain and SX were first launched by the `run_speed6_*` scripts; `train/run_all.py` now runs exactly the
 same `launch_speedlane.sh` / `launch_conv2.sh` commands (`launch_speedlane.sh` and `launch_conv2.sh` are kept and used).
 
 | file | what it was |
 |---|---|
-| `train/branches/run_speed6_chain.sh` | first speed-6 chain launcher (A2, P, stage1-3), superseded |
-| `train/branches/run_speed6_chain_v2.sh` | trimmed chain launcher (stage1 201 it, stage2), superseded |
-| `train/branches/run_speed6_stage4.sh` | stage 4 launcher + evaluations, superseded |
-| `train/branches/run_speed6_stage5.sh` | stage 5 (not on the path: X2 starts from stage 4) |
-| `train/branches/run_speed6_exp3x.sh` | X1-X3 experiments (X2 is reproduced by `run_all.py`; X1, X3 not on the path) |
-| `train/branches/run_speed6_x2b.sh` | X2 continuation experiment (not on the path) |
+| `train/branches/run_speed6_chain.sh` | first speed-6 chain launcher (S5A, S5P, S6, S7, stage3), superseded |
+| `train/branches/run_speed6_chain_v2.sh` | trimmed chain launcher (S6 201 it, S7), superseded |
+| `train/branches/run_speed6_S8.sh` | stage 4 launcher + evaluations, superseded |
+| `train/branches/run_speed6_stage5.sh` | stage 5 (not on the path: SX starts from stage 4) |
+| `train/branches/run_speed6_exp3x.sh` | X1-X3 experiments (SX is reproduced by `run_all.py`; X1, X3 not on the path) |
+| `train/branches/run_speed6_x2b.sh` | SX continuation experiment (not on the path) |
 | `train/branches/eval_speed6_queue.sh` | evaluation queue of the first chain |
 | `train/branches/eval_speed6_queue_v2.sh` | evaluation queue of the trimmed chain |
 | `train/branches/eval_export_speed6.py` | evaluation of an external export (friend's submission) |
@@ -68,19 +68,21 @@ same `launch_speedlane.sh` / `launch_conv2.sh` commands (`launch_speedlane.sh` a
 |---|---|
 | `watch.sh` | viewer shortcut for old stage results (Stage 1 / 2 checkpoints that are not in this branch) |
 
-## 4. Off the X2 -> m4 -> m5 -> hi7 -> fine-tune path (added 2026-12-04, REPRODUCE_X2_TO_HI7)
+## 4. Off the S0 -> S75 path (updated 2026-12-05: the curriculum ends at S75)
 
-The robustmaxnew fine-tune suite (`fine_tune/robustmaxnew*.yaml`, `fine_tune/pbt/`, `configs/branches/speed6_robusthope.yaml`,
-`tests/test_robustmaxnew.py`, `docs/speed6/robustmaxnew.md`) is step 17 of the path (user 2026-12-04) and is NOT listed.
-
-`train/run_all.py` reproduces S0 -> hi7 (-> conv2) without any of these.
+Moved, not deleted (user 2026-12-05): the robustness fine-tune suite (former `fine_tune/`), its tests
+(`tests/test_pbt_*.py`, `test_robustmaxnew.py`, `test_speedmax.py`, `test_run_all_std.py`), `configs/branches/speed6_robusthope.yaml`,
+`train/branches/select_std.py`, `finetune_running_instruction.md` and its docs -> `discarded/finetune_after_hi75_20261205/`;
+the fine-tune logs -> `logs/_discarded/finetune_20261204/` (S70), `finetune_hi75_r1_cmd70_20261205/`,
+`finetune_hi75_20261205/` (S75). `train/run_all.py` reproduces S0 -> S75 without any of these.
 
 | file | what it was |
 |---|---|
 | `configs/branches/speed6_wheel_m2.yaml` | failed m2 run (0.057 m/s crawl); kept only as a `tests/test_wheel_limit_train.py` fixture |
 | `logs/pipeline/_superseded_20261130_s5_s6_GI/` | superseded S6_G / S6_I branch artefacts (not on the path) |
-| `logs/robustmaxnew/_discarded/` | fine-tune round 1 stopped 2026-12-04 15:10 for the new pre-check (not on the path; step 17 uses only the winner's lineage) |
-| `fine_tune/speedmax.yaml` (checkpoint in `xterra_speed6`), `fine_tune/xt-pbt-resume.service` / `xt-speedmax-resume.service` (other worktrees' folders), `watch.sh` (`xterra_high_speed_challenge`) | refer to files OUTSIDE this folder; off the path (`tests/test_self_contained.py` keeps the path itself clean) |
+| `train/branches/launch_conv2.sh` | action-std reduction launcher (used for SX's std run; the std step is off the path for now) |
+| E2E-PBT task (`xterra_loco/.../e2e_env_cfg.py` PBT hooks, `__init__.py` task `xTerra-Mjlab-Velocity-Dhav1w-E2E-PBT`) | the fine-tune's training task; inert unless trained; left in place (training-stack file) |
+| `watch.sh` (`xterra_high_speed_challenge`) | refers to files OUTSIDE this folder; off the path (`tests/test_self_contained.py` keeps the path itself clean) |
 
 ## Checked and kept on purpose (not certain they are unused)
 
@@ -95,3 +97,4 @@ The robustmaxnew fine-tune suite (`fine_tune/robustmaxnew*.yaml`, `fine_tune/pbt
 - `xterra_loco/mjlab/tasks/velocity/config/dhav1w/phase1_*_env_cfg.py`, `xterra_loco/mjlab/terrains/*`: imported when
   the task registry is loaded (every training imports it).
 - Every file under `tests/`: run by `pytest tests/`.
+| `xterra_loco/.../speed6_terms.py` launch lane (`launch_*`, `launch_log`) + `speed6_cfg.py` `speed6.launch` | stage L75 (dropped 2026-12-05); inert unless a config enables `speed6.launch`; its config / eval / tests are in `discarded/l75_launch_lane_20261205/` |

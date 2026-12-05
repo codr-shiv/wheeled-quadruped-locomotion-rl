@@ -118,6 +118,48 @@ class HeadingHoldPolicy(torch.nn.Module):
         return self.inner(out)
 
 
+class CommandRampPolicy(torch.nn.Module):
+    """Command slew-rate limit inside final.pt (user 2026-12-05, quick fix for the 10 kg step-command stall: an
+    instantaneous 0 -> 4..7 m/s step with 10 kg leaves the Lim-derived policies near 1 m/s, the same command ramped
+    over 2 s reaches 4.8-5.9 m/s; training ramps commands over ramp_time_s = 1 s for 80 % of the robots). The newest
+    (vx, vy) the policy sees moves toward the user's newest (vx, vy) by at most acc * dt per 50 Hz tick; every history
+    frame's (vx, vy) slots are rewritten from a ring of the wrapper's own past outputs, so the history is consistent.
+    wz is untouched (heading hold / lateral envelope act on it). Episode starts (backfilled first observation, as in
+    HeadingHoldPolicy) reset the ramp to rest (0), so a command that is already high at the first tick is ramped too.
+    State: 6-frame (vx, vy) ring."""
+
+    def __init__(self, inner: torch.nn.Module, acc: float = 3.0, dt: float = 0.02):
+        super().__init__()
+        self.inner = inner
+        self.step = float(acc) * float(dt)
+        self.register_buffer("ring", torch.zeros(1, 6, 2))   # oldest..newest effective (vx, vy)
+
+    def forward(self, obs: torch.Tensor) -> torch.Tensor:
+        if obs.size(1) != 360:
+            return self.inner(obs)
+        B = obs.size(0)
+        av = obs[:, 18:36].reshape(B, 6, 3)
+        gv = obs[:, 36:54].reshape(B, 6, 3)
+        jv = obs[:, 150:246].reshape(B, 6, 16)
+        same = ((av == av[:, :1]).all(dim=2).all(dim=1)
+                & (gv == gv[:, :1]).all(dim=2).all(dim=1)
+                & (jv == jv[:, :1]).all(dim=2).all(dim=1))
+        user = obs[:, 15:17]
+        if self.ring.size(0) != B:
+            self.ring = torch.zeros(B, 6, 2, dtype=obs.dtype, device=obs.device)
+            same = torch.ones(B, dtype=torch.bool, device=obs.device)
+        # an episode starts at rest: the ramp starts from 0, not from the user's (possibly already high) command
+        ring = torch.where(same.view(B, 1, 1), torch.zeros_like(self.ring), self.ring)
+        prev = ring[:, -1, :]
+        eff = prev + torch.clamp(user - prev, -self.step, self.step)
+        self.ring = torch.cat([ring[:, 1:, :], eff.unsqueeze(1)], dim=1)
+        out = obs.clone()
+        c = out[:, :18].reshape(B, 6, 3)
+        c = torch.cat([self.ring, c[:, :, 2:3]], dim=2)
+        out[:, :18] = c.reshape(B, 18)
+        return self.inner(out)
+
+
 class WheelLockPolicy(torch.nn.Module):
     """Zero-command wheel lock (user decision 2026-12-01, SLOPE_ROOT_CAUSE.md 16): every trained policy since S1 outputs
     a constant forward wheel target (~+3 rad/s) at zero command and creeps 0.06-0.14 m/s. Stateless rule on the newest
@@ -193,6 +235,8 @@ def main() -> int:
     ap.add_argument("--lock-brake-k", type=float, default=0.0,
                     help="locked wheel target = -k * wheel speed (0 = plain zero target)")
     ap.add_argument("--vx-min", type=float, default=None, help="reverse clamp (default: trained -1.5)")
+    ap.add_argument("--cmd-ramp", type=float, default=0.0,
+                    help="command slew-rate limit [m/s^2] on (vx, vy) inside final.pt (CommandRampPolicy; 0 = off)")
     ap.add_argument("--heading-hold", type=float, default=0.0,
                     help="heading-hold gain k inside final.pt (HeadingHoldPolicy; 0 = off; reference 2.0)")
     a = ap.parse_args()
@@ -236,6 +280,16 @@ def main() -> int:
                                                    "backfilled (episode-start) observation"}
     else:
         dep.pop("heading_hold", None); dep.pop("stateful_wrapper", None)
+    if a.cmd_ramp > 0:
+        wrapped = torch.jit.script(CommandRampPolicy(wrapped, acc=a.cmd_ramp))
+        dep["command_ramp"] = {"in_policy": True, "acc_m_s2": a.cmd_ramp, "axes": ["vx", "vy"],
+                               "rule": "newest (vx, vy) moves toward the user's by <= acc * 0.02 per tick; history "
+                                       "frames from the wrapper's own past outputs; reset to 0 on a backfilled observation"}
+        dep.setdefault("stateful_wrapper", {})["command_ramp"] = "6-frame (vx, vy) ring; reset on a backfilled observation"
+    else:
+        dep.pop("command_ramp", None)
+        if isinstance(dep.get("stateful_wrapper"), dict):
+            dep["stateful_wrapper"].pop("command_ramp", None)
     if a.wheel_lock:
         ci, wv, wa, sc = wheel_lock_indices(dep)
         clamped = wrapped

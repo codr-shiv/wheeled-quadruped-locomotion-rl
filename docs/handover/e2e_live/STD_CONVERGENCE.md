@@ -121,13 +121,13 @@ identical, but the training logs would not show convergence; it would misreprese
   chosen) like `s6_fixed`.
 
 ## 7. Final recipe (2026-12-04, step 18 of train/run_all.py; user: "prepare it")
-Evidence: v1 (above) 82/288 vs 9/288; conv2 on X2 (`14_x2_std`, 700 + 300, X2's own config) 6/288 vs 5/288, speed
-within ~0.05 m/s at cmd 6.0-7.0 x 0/10 kg; conv2_m1199 (other PC, 1000 + 200, on m5_300) 5/288 vs 11/288, audit 284 vs 283.
+Evidence: v1 (above) 82/288 vs 9/288; conv2 on SX (`14_x2_std`, 700 + 300, SX's own config) 6/288 vs 5/288, speed
+within ~0.05 m/s at cmd 6.0-7.0 x 0/10 kg; conv2_m1199 (other PC, 1000 + 200, on SW2_300) 5/288 vs 11/288, audit 284 vs 283.
 - **Recipe** = conv2: `XT_ANCHOR_SCALE=current`, beta 0.3 (anchor = the start model), `XT_ACT_PERTURB=1.0`,
   `XT_ENTROPY_COEF=0`, `XT_STD_TIMING=after`, `XT_STD_ANNEAL=0.25,1000`, 1200 iterations, cap 7.0. std < 0.3 from ~it 910.
 - **Env = the start model's own** (`run_all.std_env()`): the fine-tune winner's last-segment config
   (`logs/speed6/17_finetune/train_env.yaml`, task E2E-PBT: fine_tune scales, frozen forces, wheel-band bias 2.0);
-  hi7's env (`speed6_wheel_m5.yaml`, E2E-S4V) only if nothing beat hi7. (Before: S4V + m5 config for any start.)
+  S70's env (`SW2.yaml`, E2E-S4V) only if nothing beat S70. (Before: S4V + SW2 config for any start.)
 - **Checkpoint** = `train/branches/select_std.py`: start, model_1000, model_1100, model_1199 (all std 0.25) through the
   fine-tune's evaluator (cap 7.0; 288 screen + 288 fresh on seeds 2000+, audit + slopes, W 34/33/35 speed, torque at
   5.5/6.5/7.0), each passing `robustmaxnew.vetoes(candidate, start, limits)`; among passers `rank_members` (R first,

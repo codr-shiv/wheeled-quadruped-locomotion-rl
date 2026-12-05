@@ -1,0 +1,29 @@
+#!/bin/bash
+# Speed-6 stage 4 (user 2026-12-02 ~17:05: "the curriculum got updated ... append the new stages"; friend's updated
+# s4v_high_speed.md + configs/branches/S8.yaml): warm from S7 model_399, 400 iterations, cap 7.0,
+# KL anchor 0.3 to S4V m3000 gated <= 5.5, seed 42. Stage 3 is the doc's ablation (not on the path to stage 4): not run.
+# Then evaluates S8 model_200 and model_399 with train/branches/eval_speed6.py. Clean stop: logs/speed6/STOP4.
+set -e
+cd "$(dirname "$0")/../.."
+PY=/home/team8914/miniconda3/envs/dhav/bin/python
+REF=logs/pipeline/S4V/selected/model_3000.pt
+L=logs/speed6; TB=logs/him_rsl_rl/mjlab/e2e/dhav1w
+ck() { ls -d $TB/*_"$1" 2>/dev/null | tail -1 | sed "s|$|/model_$2.pt|"; }
+RUN=S8; WARM=$(ck S7 399)
+[ -f $L/STOP4 ] && exit 0
+[ -f "$WARM" ] || { echo "$(date '+%F %T') missing warm start $WARM for $RUN" | tee -a $L/chain.log; exit 3; }
+if [ ! -f "$(ck $RUN 399)" ]; then
+  echo "$(date '+%F %T') start $RUN cfg configs/branches/S8.yaml cap 7.0 iters 400 warm $WARM" | tee -a $L/chain.log
+  bash train/branches/launch_speedlane.sh $RUN configs/branches/S8.yaml $REF 0.3 5.5 400 7.0 $WARM > $L/$RUN.train.log 2>&1 || true
+  [ -f "$(ck $RUN 399)" ] || { echo "$(date '+%F %T') $RUN FAILED (no model_399; see $L/$RUN.train.log)" | tee -a $L/chain.log; exit 4; }
+  echo "$(date '+%F %T') done $RUN" | tee -a $L/chain.log
+fi
+for it in 200 399; do
+  T=S8_m$it
+  [ -f $L/eval/$T/summary.json ] && continue
+  [ -f $L/STOP4 ] && exit 0
+  echo "$(date '+%F %T') eval $T <- $(ck $RUN $it)" >> $L/eval.log
+  $PY train/branches/eval_speed6.py "$(ck $RUN $it)" $T > $L/eval/$T.log 2>&1
+  echo "$(date '+%F %T') eval $T rc $?" >> $L/eval.log
+done
+echo "$(date '+%F %T') stage 4 complete" | tee -a $L/chain.log

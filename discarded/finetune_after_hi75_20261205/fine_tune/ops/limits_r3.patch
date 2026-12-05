@@ -1,0 +1,104 @@
+diff -ru a/fine_tune/pbt/robustmaxnew.py b/fine_tune/pbt/robustmaxnew.py
+--- a/fine_tune/pbt/robustmaxnew.py	2026-12-05 10:59:14.798216287 +0530
++++ b/fine_tune/pbt/robustmaxnew.py	2026-12-05 10:59:14.806904777 +0530
+@@ -36,6 +36,13 @@
+     return float(ref["torque"]["nm"]) if str(t).strip().lower() == "ref" else float(t)
+ 
+ 
++def speed_tol(L: dict, w: int, kg: float) -> float:
++    """Speed tolerance vs REF at wheel speed w (34 / 33 rad/s) and payload kg. limits.speed_{w}_tol (0 kg, and 10 kg
++    unless set) and optional limits.speed_{w}_tol_10kg (user 2026-12-05: the 10 kg tolerance after round 3)."""
++    base = float(L.get(f"speed_{w}_tol", 0.10 if w == 34 else 0.15))
++    return float(L.get(f"speed_{w}_tol_10kg", base)) if kg >= 10.0 else base
++
++
+ def mean_payload_speed(probe: dict, kg: float, cmds=None) -> float:
+     cmds = cmds or hi_cmds(probe)
+     return sum(_probe_val(probe, c, kg) for c in cmds) / len(cmds)
+@@ -142,8 +149,8 @@
+     if sc_m > sc_lim:
+         v.append(f"C total selfcol {sc_m} > {sc_lim}")
+ 
+-    tol34 = float(L.get("speed_34_tol", 0.10))
+     for kg in (0.0, 10.0):
++        tol34 = speed_tol(L, 34, kg)
+         cm = hi_cmds(m["probe"], ref["probe"])
+         mv = mean_payload_speed(m["probe"], kg, cm)
+         rv = mean_payload_speed(ref["probe"], kg, cm)
+@@ -153,8 +160,8 @@
+     if p33 and rp33:
+         if m.get("probe33_falls", 0) > 0:
+             v.append(f"V3 W33 probe falls {m['probe33_falls']} > 0")
+-        tol33 = float(L.get("speed_33_tol", 0.15))
+         for kg in (0.0, 10.0):
++            tol33 = speed_tol(L, 33, kg)
+             cm = hi_cmds(p33, rp33)
+             mv = mean_payload_speed(p33, kg, cm)
+             rv = mean_payload_speed(rp33, kg, cm)
+@@ -172,8 +179,7 @@
+     a, ra = m["audit"], ref["audit"]
+     audit_floor = ra["audit_pass"] - int(L.get("audit_pass_drop_max", 3))
+     sl = m["slope"]
+-    tol34 = float(L.get("speed_34_tol", 0.10))
+-    sp_def = sum(max(0.0, (mean_payload_speed(ref["probe"], kg) - tol34) - mean_payload_speed(m["probe"], kg))
++    sp_def = sum(max(0.0, (mean_payload_speed(ref["probe"], kg) - speed_tol(L, 34, kg)) - mean_payload_speed(m["probe"], kg))
+                  for kg in (0.0, 10.0))
+     return (2.0 * max(0, sc["falls"] - int(L["fall_cap"]))
+             + 2.0 * fresh_ex
+diff -ru a/fine_tune/robustmaxnew.yaml b/fine_tune/robustmaxnew.yaml
+--- a/fine_tune/robustmaxnew.yaml	2026-12-05 10:59:14.801695025 +0530
++++ b/fine_tune/robustmaxnew.yaml	2026-12-05 10:59:26.905632940 +0530
+@@ -30,9 +30,12 @@
+   m4: {G4: 0.8, G1: 1.2}
+ manual_gate: false
+ limits:
+-  fall_cap: 5
+-  fresh_cap: 6
+-  torque_max: 26.5             # user 2026-12-04: hi7 measures 25.93 N*m (< 26.5), so keep the hardware bound ("ref" also allowed)
++  # user 2026-12-05, applied after round 3 (fine_tune/ops/boundary_limits_r3.py): falls <= 12 / 12 (about a third of
++  # hi75's 38 / 33), torque not worse than hi75 (hi75 itself is 26.5-28.5 N*m at cmd 6.5-7.5, so 26.5 failed every model),
++  # 10 kg speed tolerance 0.30 at 34 rad/s and 0.35 at 33 rad/s (0 kg tolerances unchanged). Rounds 1-3: 5 / 6 / 26.5 / 0.10.
++  fall_cap: 12
++  fresh_cap: 12
++  torque_max: ref
+   yaw_tol: 0.03
+   audit_pass_drop_max: 3
+   trips_ratio: 1.15
+@@ -40,6 +43,8 @@
+   selfcol_ratio: 1.25
+   speed_34_tol: 0.10
+   speed_33_tol: 0.15
++  speed_34_tol_10kg: 0.30
++  speed_33_tol_10kg: 0.35
+   tie_band: 2.5
+ fresh: {seed0_base: 800, seeds: 96}
+ final: {seed0: [600, 700, 1700], seeds: 96}
+diff -ru a/tests/test_robustmaxnew.py b/tests/test_robustmaxnew.py
+--- a/tests/test_robustmaxnew.py	2026-12-05 10:59:14.805379581 +0530
++++ b/tests/test_robustmaxnew.py	2026-12-05 10:59:26.905743618 +0530
+@@ -102,9 +102,24 @@
+         C = K.load_cfg(REPO / "fine_tune/robustmaxnew.yaml")
+         self.assertEqual(C["ref"]["ckpt"], "logs/speed6/17_wheel_m5_hi75/selected/model_300.pt")
+         self.assertEqual(float(C["ref"]["cap"]), 7.5)
+-        self.assertEqual(float(C["limits"]["torque_max"]), 26.5)
++        L = C["limits"]   # user 2026-12-05, after round 3: falls 12 / 12, torque <= REF, 10 kg tolerance 0.30 / 0.35
++        self.assertEqual((L["fall_cap"], L["fresh_cap"], L["torque_max"]), (12, 12, "ref"))
++        self.assertEqual((L["speed_34_tol"], L["speed_34_tol_10kg"], L["speed_33_tol"], L["speed_33_tol_10kg"]),
++                         (0.10, 0.30, 0.15, 0.35))
+         self.assertIn("XT_WHEEL_ERA", K.EXTRA_SCRUB)
+ 
++    def test_speed_tolerance_per_payload(self):   # user 2026-12-05: 10 kg tolerance separate from 0 kg
++        self.assertEqual(rm.speed_tol(LIM, 34, 10.0), 0.10)   # no _10kg key: the 0 kg tolerance applies to both
++        lim = {**LIM, "speed_34_tol_10kg": 0.30, "speed_33_tol_10kg": 0.35}
++        self.assertEqual((rm.speed_tol(lim, 34, 0.0), rm.speed_tol(lim, 34, 10.0)), (0.10, 0.30))
++        self.assertEqual((rm.speed_tol(lim, 33, 0.0), rm.speed_tol(lim, 33, 10.0)), (0.15, 0.35))
++        ref = _make_metrics()
++        slow10 = _make_metrics(v34=(ref["probe"]["6@0kg"], ref["probe"]["6@10kg"] - 0.2))
++        slow10["probe"]["6.5@10kg"] = ref["probe"]["6.5@10kg"] - 0.2
++        self.assertTrue(any("W34 10kg" in v for v in rm.vetoes(slow10, ref, LIM)))
++        self.assertFalse(any("W34 10kg" in v for v in rm.vetoes(slow10, ref, lim)))
++        self.assertLess(rm.penalty(slow10, ref, lim), rm.penalty(slow10, ref, LIM))
++
+     def test_aligned_vetoes_torque_and_w33(self):
+         ref = _make_metrics()
+         bad_tq = _make_metrics(torque=26.7)
