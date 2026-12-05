@@ -1,25 +1,21 @@
 # Model card
 
-- Policy: `hi75_300` (`2026-12-04_16-19-43_branch_speed6_wheel_m5_hi75/model_300.pt`, branch `Lim_33-35`): `300` iterations (out of `500`-iter `hi75` sweep) warm-started and full-command KL-anchored (`XT_ANCHOR_BETA=0.25`, `seed 42`) from `hi7_299` (`branch_speed6_wheel_m5_hi7/model_299.pt`) under `configs/branches/speed6_wheel_m5.yaml` (`XT_E2E_CAP=7.5`, `wheel_adapt` `mode: mixed`, `[33.0, 35.0] rad/s`, `anneal_iters: 0`).
-- Mean training action `std` in `submission/final_weights.pt` (`distribution.std_param`): **`1.8917`** (`min = 0.9785`, `max = 4.0040`) — **pre-`conv2`** (`std < 0.3` convergence run pending; `final.pt` exports the deterministic mean).
+- Policy: `hi75_edge_v2_300` (`2026-12-05_15-39-51_branch_speed6_wheel_m5_hi75_edge_v2/model_300.pt`, branch `Lim_33-35`): `300` iterations (out of `400`-iter `hi75_edge_v2` Stage 4B robustness fine-tune) warm-started and full-command KL-anchored (`XT_ANCHOR_BETA=0.35`, `seed 42`) from `hi75_300` (`2026-12-04_16-19-43_branch_speed6_wheel_m5_hi75/model_300.pt`) under `configs/branches/speed6_wheel_m5_edge_v2.yaml` (`XT_E2E_CAP=7.5`, `wheel_adapt` `mode: mixed`, `[33.0, 35.0] rad/s`, `anneal_iters: 0`, `extra_self_clearance: true`, exact `+20 ms` obs delay `p_nominal: 0.50`, `<= 25°` 3D pyramidal ramps, fast multi-directional `10 cm` obstacle edge lanes).
+- Mean training action `std` in `submission/final_weights.pt` (`distribution.std_param`): **`1.8807`** (`min = 0.9882`, `max = 4.0040`) — **pre-`conv2`** (`std < 0.3` convergence run pending; `final.pt` exports the deterministic mean).
 - Forward command clamp: `-1.5 .. 7.5 m/s`; lateral-acceleration envelope `|wz| <= 2.943 / |vx|`.
 - Architecture: MLP `360 -> 512 -> 256 -> 128 -> 16` (ELU), `runners/policy.py`; `50 Hz`; `6 x 60` history, term-major, oldest first. The critic (training only) had 4 extra payload inputs (`418-d`); the deployed actor inputs and outputs are unchanged.
 - `final.pt` == `submission/final.pt`: TorchScript (`[-1.5, 7.5]` clamp + lateral-acceleration envelope + actor + zero-command wheel lock `cmd_eps = 0.05`, `w_eps = 8.0 rad/s`, `brake_k = 0.0`). Stateless, no governor.
-  - `submission/final.pt` & `final.pt` `sha256`: `282d60460a421422ed9817f585f1db5af859da17c57ed7082f25bc7cce1fdfe3`
-  - `submission/final_weights.pt` `sha256`: `3cbd1f240330734e2d391015b6227bebd3ba976faa4569c1845c8d244322c31f`
-  - `submission/deploy.yaml` & `deploy.yaml` `sha256` (byte-identical): `ef5e632465686c4f7b6c667012ca29e9ae22c23394281159cbc06fb17c05f08e`
+  - `submission/final.pt` & `final.pt` `sha256`: `1e175277515951ebcd642da77fea16c2a054d2bc3633494dc91e4ac5975aa395`
+  - `submission/final_weights.pt` `sha256`: `c1e82f4daae3c070e2ecd20a7f16cab13134de841d089bcc1998e7a62c6bd92e`
+  - `submission/deploy.yaml` & `deploy.yaml` `sha256` (byte-identical): `4541266edfceb5fc8830dc1dea5dbdf65b6301e5bda2aae13c6116c835b59076`
 - Actuator & wheel parameters (`dhav1w_constants.py` / `dhav1w.xml` / `deploy.yaml`):
   - Legs: official XTerra `o40` curve (`xterra2026`, braking flipped; hip/thigh `38.71 N.m`, `24.3 rad/s`; calf `77.42 N.m`, `12.15 rad/s`).
   - Wheels: DC law (`14.0 N.m` stall, `WHEEL_NO_LOAD_SPEED = 38.85 rad/s`, `WHEEL_JOINT_FRICTIONLOSS = 0.2`, `damping = 0.0339`, **`WHEEL_MAX_SPEED = 35.0 rad/s`**, **`WHEEL_ROLL_LIMIT = 3.01 m/s`**); `actions.Vel_*.clip = [-45.0, 45.0]`.
-- Evaluation (`35.0 rad/s` native wheel physics, outputs under `logs/speed6/eval_w35/hi75_300/`):
-  - `Terrain.py` broad (`72` runs, `cruise55`, `stopgo`, `steer4`, `seeds 200-223`, `10 kg` 4-corner COM + friction DR): **`3 / 72` falls (`4.17%`, Wilson CI `[1.43%, 11.55%]`)**; `cruise55`: `2/24` falls at **`3.04 m/s`**; `steer4`: `1/24` falls at **`3.91 m/s`**; `stopgo`: `0/24` falls at **`2.17 m/s`**; by corner: `-x-y 0/18`, `-x+y 0/18`, `+x-y 0/18`, `+x+y 3/18`.
-  - Flat `speed_probe` (`--actuator-model xterra2026`, `5.5 / 6.0 / 6.5 / 7.0 / 7.5 m/s`):
-    - `0 kg`: **`5.81 / 6.29 / 6.65 / 6.86 / 6.89 m/s`**
-    - `10 kg`: **`5.59 / 5.70 / 5.77 / 5.76 / 5.22 m/s`**
-  - Sustained `24 s` `torque_rms_probe` (`6.5 / 7.0 / 7.5 m/s`):
-    - `0 kg`: `vx = 6.66 / 6.89 / 6.95 m/s` (`t_100m = 17.6 / 17.2 / 17.1 s`), worst-leg thigh RMS / 5 s max **`25.6/27.6`**, **`27.2/29.4`**, **`27.5/29.9 N.m`** (exceeds `26.5 N.m` thermal target).
-    - `10 kg`: `vx = 5.78 / 6.04 / 5.72 m/s` (`t_100m = 19.8 / 19.4 / 20.3 s`), thigh **`24.4/26.5`**, **`25.3/28.1`**, **`24.5/28.3 N.m`**.
-  - `deploy_audit.py --actuator-model xterra2026`: **`273 / 307`** checks pass (**`0` falls**, **`0` self-contacts**, `min clear = 0.0251 m`, **`top_speed_0kg = 7.12 m/s`**, `top_speed_10kg = 5.59 m/s`).
-  - `deploy_audit.py --slopes --only slope15 slope20 slope25 --actuator-model xterra2026`: **`0 / 72` falls**, **`289 / 300`** checks pass (`63` knee/base touch ticks on `slope25_down_4.19_10kg`, `min clear = 0.0111 m`).
-  - GPU ADR `selfcol_probe.py` (`486,400` robot-steps): **`40` first self-contacts (`0.08 / 1k` steps)** (`16` same-side wheel-wheel, `17` calf-hip, `5` thigh-trunk, `2` other; `8` fell within `1 s`, `11` total falls).
+- Evaluation (`35.0 rad/s` native wheel physics, `xterra2026` legs, compared vs parent `hi75_300`):
+  - `Terrain.py` broad (`72` runs, `0 ms`, `cruise55`, `stopgo`, `steer4`, `seeds 200-223`, `10 kg` 4-corner COM + friction DR): **`3 / 72` falls** (`cruise55`: `1/24 @ 1.42 m/s`, `stopgo`: `1/24 @ 1.54 m/s`, `steer4`: `1/24 @ 2.68 m/s`; by corner: `-x-y 0/18`, `-x+y 0/18`, `+x-y 2/18`, `+x+y 1/18`) vs parent `hi75_300` `3/72`.
+  - `Terrain.py` broad with **`+20 ms` obs delay** (`XT_OBS_DELAY_TICKS=1 --base sweep`, `72` runs, `seeds 200-223`): **`17 / 72` falls** (over `2x` fewer than parent `hi75_300` `35/72`; `cruise55`: `6/24 @ 1.35 m/s`, `stopgo`: `3/24 @ 1.59 m/s`, `steer4`: `8/24 @ 2.95 m/s`; by corner: `-x-y 0/18`, `-x+y 0/18`, `+x-y 8/18`, `+x+y 9/18`).
+  - Flat `speed_probe` (`--actuator-model xterra2026`, `5.5 / 6.0 / 6.5 / 7.0 / 7.5 m/s`, `0` falls):
+    - `0 kg`: **`5.97 / 6.39 / 6.84 / 7.03 / 7.05 m/s`** (vs `hi75_300` `6.89 m/s` max)
+    - `10 kg`: **`5.74 / 5.87 / 6.01 / 5.70 / 5.02 m/s`** (vs `hi75_300` `5.77 m/s` max)
+  - GPU `selfcol_probe.py` (`xTerra-Mjlab-Velocity-Dhav1w-E2E-S4V`, `XT_E2E_CONFIG=configs/branches/speed6_wheel_m5.yaml`, `XT_E2E_CAP=7.5`, `486,400` robot-steps): **`25` first self-contacts (`0.05 / 1k` steps)** (`4` fell within `1 s`, **`6` total falls**) vs parent `hi75_300` **`76` (`0.16 / 1k` steps)** (`19` fell within `1 s`, `22` total falls).
 - Not hardware-validated (simulation only).

@@ -79,7 +79,7 @@ def _disk_point(c, n, R, t, p):
 class SelfClearance:
     """Precomputes geom indices/sizes once; ``__call__(pos, quat)`` -> (min gap [B], per-pair gaps [B, P])."""
 
-    def __init__(self, geom_names, geom_type, geom_size, device="cpu"):
+    def __init__(self, geom_names, geom_type, geom_size, device="cpu", extra_pairs: bool = False):
         idx = {n: i for i, n in enumerate(geom_names)}
         self.dev = device
 
@@ -117,6 +117,17 @@ class SelfClearance:
                     self.pairs.append(("cap_cap", f"{front}_{a}", f"{rear}_{b}"))
         for l, r in (("FL", "FR"), ("RL", "RR")):
             self.pairs.append(("disk_disk", f"{l}_wheel_collision", f"{r}_wheel_collision"))
+            if extra_pairs:
+                for a in ("calf_collision1", "calf_collision2", "calf_collision3"):
+                    for b in ("calf_collision1", "calf_collision2", "calf_collision3"):
+                        self.pairs.append(("cap_cap", f"{l}_{a}", f"{r}_{b}"))
+                for cf in ("calf_collision2", "calf_collision3"):
+                    self.pairs.append(("disk_cap", f"{l}_wheel_collision", f"{r}_{cf}"))
+                    self.pairs.append(("disk_cap", f"{r}_wheel_collision", f"{l}_{cf}"))
+        if extra_pairs:
+            for front, rear in (("FL", "RL"), ("FR", "RR")):
+                self.pairs.append(("disk_cap", f"{front}_wheel_collision", f"{rear}_hip_collision"))
+                self.pairs.append(("disk_cap", f"{rear}_wheel_collision", f"{front}_hip_collision"))
         self.names = [f"{a}~{b}" for _, a, b in self.pairs]
         self._s = torch.linspace(-1.0, 1.0, N_SAMPLES)
         self._theta = torch.linspace(0, 2 * torch.pi, 25)[:-1]

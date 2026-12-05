@@ -127,7 +127,7 @@ class dash_reset:
         env._xt_dash = torch.zeros(env.num_envs, dtype=torch.bool, device=env.device)
 
     def __call__(self, env, env_ids: torch.Tensor | None, p: float = 0.8, back: float = 3.0, yaw: float = 0.1,
-                 column: str = "flat"):
+                 column: str = "flat", tilt_keep_p: float = 0.0):
         from mjlab.utils.lab_api.math import quat_from_euler_xyz, quat_mul
         if env_ids is None:
             env_ids = torch.arange(env.num_envs, device=env.device)
@@ -152,13 +152,56 @@ class dash_reset:
         st[:, 3:7] = quat_mul(st[:, 3:7], q)
         st[:, 7:] = 0.0
         a.write_root_state_to_sim(st, env_ids=ids)
-        if getattr(env, "_xt_tilt", None) is not None:   # undo tilt_gravity for dash robots (doc: skip tilt)
+        if getattr(env, "_xt_tilt", None) is not None:   # undo tilt_gravity for dash robots (keep optional slice)
             import warp as wp
-            g = wp.to_torch(env.sim.wp_model.opt.gravity)
-            if g.shape[0] == env.num_envs:
-                g[ids] = torch.tensor([0.0, 0.0, -self._g0], device=g.device)
-            a.data.gravity_vec_w[ids] = torch.tensor([0.0, 0.0, -1.0], device=env.device)
-            env._xt_tilt[ids] = 0.0
+            keep = torch.rand(ids.numel(), device=env.device) < float(tilt_keep_p) if float(tilt_keep_p) > 0.0 else torch.zeros(ids.numel(), dtype=torch.bool, device=env.device)
+            clr = ids[~keep]
+            if clr.numel():
+                g = wp.to_torch(env.sim.wp_model.opt.gravity)
+                if g.shape[0] == env.num_envs:
+                    g[clr] = torch.tensor([0.0, 0.0, -self._g0], device=g.device)
+                a.data.gravity_vec_w[clr] = torch.tensor([0.0, 0.0, -1.0], device=env.device)
+                env._xt_tilt[clr] = 0.0
+
+
+class edge_reset:
+    """Reset event AFTER tilt_gravity and dash_reset: randomizes spawn yaw on a slice of box and slope tiles
+    (keeping env_origins position on the safe center/top platform) so impacts and 3D ramp crests hit all angles."""
+
+    def __init__(self, cfg, env: "ManagerBasedRlEnv"):
+        names = list(env.scene.terrain.cfg.terrain_generator.sub_terrains)
+        self._box_cols = tuple(names.index(n) for n in cfg.params.get("box_cols", ()) if n in names)
+        self._slope_cols = tuple(names.index(n) for n in cfg.params.get("slope_cols", ()) if n in names)
+        env._xt_edge_box = torch.zeros(env.num_envs, dtype=torch.bool, device=env.device)
+
+    def __call__(self, env, env_ids: torch.Tensor | None, box_cols: tuple = (), slope_cols: tuple = (),
+                 box_yaw_p: float = 0.35, slope_yaw_p: float = 0.70):
+        from mjlab.utils.lab_api.math import quat_from_euler_xyz, quat_mul
+        if env_ids is None:
+            env_ids = torch.arange(env.num_envs, device=env.device)
+        env_ids = env_ids.to(env.device).long()
+        env._xt_edge_box[env_ids] = False
+        t = env.scene.terrain
+        tt = t.terrain_types[env_ids]
+        on_box = torch.zeros(env_ids.numel(), dtype=torch.bool, device=env.device)
+        for c in self._box_cols:
+            on_box |= tt == int(c)
+        on_slope = torch.zeros(env_ids.numel(), dtype=torch.bool, device=env.device)
+        for c in self._slope_cols:
+            on_slope |= tt == int(c)
+        sel_box = on_box & (torch.rand(env_ids.numel(), device=env.device) < float(box_yaw_p))
+        sel_slope = on_slope & (torch.rand(env_ids.numel(), device=env.device) < float(slope_yaw_p))
+        env._xt_edge_box[env_ids[sel_box]] = True
+        rot_mask = sel_box | sel_slope
+        ids = env_ids[rot_mask]
+        if ids.numel():
+            a = env.scene["robot"]
+            d = a.data.default_root_state[ids].clone()
+            pos = t.env_origins[ids] + d[:, :3]
+            yaw = (torch.rand(ids.numel(), device=env.device) * 2 - 1) * math.pi
+            z = torch.zeros_like(yaw)
+            q = quat_mul(quat_from_euler_xyz(z, z, yaw), d[:, 3:7])
+            a.write_root_state_to_sim(torch.cat([pos, q, torch.zeros(ids.numel(), 6, device=env.device)], dim=-1), ids)
 
 
 # --------------------------------------------------------------------------- #
@@ -169,6 +212,33 @@ class Speed6VelocityCommand(DeployRampVelocityCommand):
         super().__init__(cfg, env)
         self.is_lane_env = torch.zeros(self.num_envs, dtype=torch.bool, device=self.device)
         self.is_dash_env = torch.zeros(self.num_envs, dtype=torch.bool, device=self.device)
+
+    def _slope_standing(self, env_ids: torch.Tensor) -> None:
+        super()._slope_standing(env_ids)
+        mb = float(getattr(self.cfg, "mid_brake_p", 0.0))
+        if mb <= 0.0 or env_ids.numel() == 0:
+            return
+        mid = self._env.episode_length_buf[env_ids] > 1
+        if not bool(mid.any()):
+            return
+        t = getattr(self._env.scene, "terrain", None)
+        tilt = getattr(self._env, "_xt_tilt", None)
+        on_slope = torch.zeros(env_ids.numel(), dtype=torch.bool, device=self.device)
+        if tilt is not None:
+            on_slope |= tilt[env_ids] > 0.07
+        if t is not None and getattr(t, "terrain_types", None) is not None and self.cfg.edge_slope_cols:
+            tt = t.terrain_types[env_ids]
+            for c in self.cfg.edge_slope_cols:
+                on_slope |= tt == int(c)
+        dash = getattr(self._env, "_xt_dash", None)
+        is_dash = dash[env_ids] if dash is not None else torch.zeros_like(on_slope)
+        elig = mid & (on_slope | is_dash) & ~self.is_world_env[env_ids]
+        sel = elig & (torch.rand(env_ids.numel(), device=self.device) < mb)
+        if bool(sel.any()):
+            ids = env_ids[sel]
+            self.is_standing_env[ids] = True
+            self.vel_command_b[ids, :3] = 0.0
+            self.vel_command_w[ids, :3] = 0.0
 
     def _speed_lanes(self, env_ids: torch.Tensor) -> None:
         cap = float(self.cfg.ranges.lin_vel_x[1])
@@ -190,13 +260,78 @@ class Speed6VelocityCommand(DeployRampVelocityCommand):
             self.is_probe_env[ids] = False
             self.is_world_env[ids] = False
             self.vel_command_w[ids] = self.vel_command_b[ids]
-        share = float(self.cfg.lane_share)
-        if share <= 0.0:
-            return
         c = self.vel_command_b[env_ids]
         turn = (c[:, 0].abs() < 1e-6) & (c[:, 1].abs() < 1e-6) & (c[:, 2].abs() > 0)
         free = ~dash & ~self.is_standing_env[env_ids] & ~self.is_world_env[env_ids] & ~turn
-        sel = free & (torch.rand(n, device=self.device) < share)
+
+        # Multi-directional high-speed obstacle edge lane (boxes columns only)
+        eb_share = float(getattr(self.cfg, "edge_box_share", 0.0))
+        eb_sel = torch.zeros(n, dtype=torch.bool, device=self.device)
+        if eb_share > 0.0 and self.cfg.edge_box_cols:
+            t = getattr(self._env.scene, "terrain", None)
+            on_box = torch.zeros(n, dtype=torch.bool, device=self.device)
+            if t is not None and getattr(t, "terrain_types", None) is not None:
+                tt = t.terrain_types[env_ids]
+                for col in self.cfg.edge_box_cols:
+                    on_box |= tt == int(col)
+            on_box = on_box & (torch.rand(n, device=self.device) < eb_share)
+            eb_sel = free & on_box
+            eb_ids = env_ids[eb_sel]
+            if eb_ids.numel():
+                m = eb_ids.numel()
+                modes = torch.randint(0, 4, (m,), device=self.device)
+                sign_y = torch.where(torch.rand(m, device=self.device) < 0.5, 1.0, -1.0)
+                sign_z = torch.where(torch.rand(m, device=self.device) < 0.5, 1.0, -1.0)
+                lo_d = min(4.5, cap)
+                lo_c = min(3.5, cap)
+                lo_s = min(float(self.cfg.dash_lo), cap)
+                lat_max = float(getattr(self.cfg, "lat_acc_max", 2.943))
+                # All 4 modes drive fast over boxes (no slow-vx crawl signal):
+                # 0: diagonal sprint; 1: high-speed turn; 2: compound vx+vy+wz (RPO_24); 3: straight sprint
+                vx_0 = lo_d + torch.rand(m, device=self.device) * (cap - lo_d)
+                vy_0 = sign_y * (0.4 + torch.rand(m, device=self.device) * 0.5)
+                vx_1 = min(4.0, cap) + torch.rand(m, device=self.device) * max(min(6.5, cap) - min(4.0, cap), 0.1)
+                wz_lim = (lat_max / vx_1.clamp_min(1.0)).clamp(min=0.35, max=1.5)
+                wz_1 = sign_z * (0.35 + torch.rand(m, device=self.device) * (wz_lim - 0.35).clamp_min(0.05))
+                vx_2 = lo_c + torch.rand(m, device=self.device) * (cap - lo_c)
+                vy_2 = sign_y * (0.3 + torch.rand(m, device=self.device) * 0.4)
+                wz_2_lim = (lat_max / vx_2.clamp_min(1.0)).clamp(min=0.30, max=1.0)
+                wz_2 = sign_z * (0.3 + torch.rand(m, device=self.device) * (wz_2_lim - 0.3).clamp_min(0.05))
+                vx_3 = lo_s + torch.rand(m, device=self.device) * (cap - lo_s)
+                vx = torch.where(modes == 0, vx_0, torch.where(modes == 1, vx_1, torch.where(modes == 2, vx_2, vx_3)))
+                vy = torch.where(modes == 0, vy_0, torch.where(modes == 2, vy_2, torch.zeros_like(vx)))
+                wz = torch.where(modes == 1, wz_1, torch.where(modes == 2, wz_2, torch.zeros_like(vx)))
+                self.vel_command_b[eb_ids, 0] = vx
+                self.vel_command_b[eb_ids, 1] = vy
+                self.vel_command_b[eb_ids, 2] = wz
+                self.vel_command_w[eb_ids] = self.vel_command_b[eb_ids]
+                self.is_lane_env[eb_ids] = True
+
+        # High-speed slope / downhill lane
+        es_share = float(getattr(self.cfg, "edge_slope_share", 0.0))
+        es_sel = torch.zeros(n, dtype=torch.bool, device=self.device)
+        if es_share > 0.0:
+            t = getattr(self._env.scene, "terrain", None)
+            on_sl = torch.zeros(n, dtype=torch.bool, device=self.device)
+            tilt = getattr(self._env, "_xt_tilt", None)
+            if tilt is not None:
+                on_sl |= tilt[env_ids] > 0.07
+            if t is not None and getattr(t, "terrain_types", None) is not None and self.cfg.edge_slope_cols:
+                tt = t.terrain_types[env_ids]
+                for col in self.cfg.edge_slope_cols:
+                    on_sl |= tt == int(col)
+            es_sel = free & ~eb_sel & on_sl & (torch.rand(n, device=self.device) < es_share)
+            es_ids = env_ids[es_sel]
+            if es_ids.numel():
+                lo = min(float(self.cfg.lane_lo), cap)
+                self.vel_command_b[es_ids, 0] = lo + torch.rand(es_ids.numel(), device=self.device) * (cap - lo)
+                self.vel_command_w[es_ids] = self.vel_command_b[es_ids]
+                self.is_lane_env[es_ids] = True
+
+        share = float(self.cfg.lane_share)
+        if share <= 0.0:
+            return
+        sel = free & ~eb_sel & ~es_sel & (torch.rand(n, device=self.device) < share)
         ids = env_ids[sel]
         if ids.numel():
             lo = min(float(self.cfg.lane_lo), cap)
@@ -229,28 +364,40 @@ class Speed6VelocityCommandCfg(DeployRampVelocityCommandCfg):
     lane_lo: float = 5.0
     dash_lo: float = 5.0
     acs_floor_end: float | None = None
+    edge_box_share: float = 0.0
+    edge_box_cols: tuple[int, ...] = ()
+    edge_slope_share: float = 0.0
+    edge_slope_cols: tuple[int, ...] = ()
+    mid_brake_p: float = 0.0
 
     def build(self, env):
         return Speed6VelocityCommand(self, env)
 
 
 def upgrade_to_speed6_command_cfg(env_cfg, lane_share: float, lane_lo: float, dash_lo: float,
-                                  acs_floor_end: float | None = None) -> None:
+                                  acs_floor_end: float | None = None,
+                                  edge_box_share: float = 0.0, edge_box_cols: tuple[int, ...] = (),
+                                  edge_slope_share: float = 0.0, edge_slope_cols: tuple[int, ...] = (),
+                                  mid_brake_p: float = 0.0) -> None:
     old = env_cfg.commands["twist"]
     assert isinstance(old, DeployRampVelocityCommandCfg), type(old)
     fields = {f.name: getattr(old, f.name) for f in dataclasses.fields(old)}
-    env_cfg.commands["twist"] = Speed6VelocityCommandCfg(**fields, lane_share=float(lane_share),
-                                                         lane_lo=float(lane_lo), dash_lo=float(dash_lo),
-                                                         acs_floor_end=acs_floor_end)
+    env_cfg.commands["twist"] = Speed6VelocityCommandCfg(
+        **fields, lane_share=float(lane_share), lane_lo=float(lane_lo), dash_lo=float(dash_lo),
+        acs_floor_end=acs_floor_end, edge_box_share=float(edge_box_share), edge_box_cols=tuple(edge_box_cols),
+        edge_slope_share=float(edge_slope_share), edge_slope_cols=tuple(edge_slope_cols),
+        mid_brake_p=float(mid_brake_p),
+    )
 
 
 # --------------------------------------------------------------------------- #
 # Doc 2.A.5: tall-box exposure.
 # --------------------------------------------------------------------------- #
 def terrain_levels_box_mix(env: "ManagerBasedRlEnv", env_ids: torch.Tensor, command_name: str,
-                           frac: float = 0.5, row_lo: int = 7, cols: tuple = ()) -> dict:
+                           frac: float = 0.5, row_lo: int = 7, cols: tuple = (),
+                           slope_cols: tuple = (), slope_frac: float = 0.0, slope_row_lo: int = 6) -> dict:
     """mjlab terrain_levels_vel on each robot's TRUE curriculum level (env._xt_box_curr_level), then a share `frac`
-    of the box-column robots is placed on a uniform row in row_lo..num_rows-1 for this episode."""
+    of the box-column robots is placed on a uniform row in row_lo..num_rows-1 (and optionally slope columns)."""
     from mjlab.tasks.velocity.mdp.curriculums import terrain_levels_vel
     t = env.scene.terrain
     cur = getattr(env, "_xt_box_curr_level", None)
@@ -262,6 +409,8 @@ def terrain_levels_box_mix(env: "ManagerBasedRlEnv", env_ids: torch.Tensor, comm
     env._xt_box_curr_level = cur
     rows = int(t.cfg.terrain_generator.num_rows)
     lv, _ = mix_box_rows(t.terrain_levels[env_ids], t.terrain_types[env_ids], cols, frac, row_lo, rows)
+    if slope_cols and float(slope_frac) > 0.0:
+        lv, _ = mix_box_rows(lv, t.terrain_types[env_ids], slope_cols, float(slope_frac), int(slope_row_lo), rows)
     t.terrain_levels[env_ids] = lv
     t.env_origins[env_ids] = t.terrain_origins[t.terrain_levels[env_ids], t.terrain_types[env_ids]]
     return out

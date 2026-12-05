@@ -562,10 +562,12 @@ class self_clearance_margin:
         names = [n.split("/")[-1] for n in self._asset.geom_names]
         types = ["box" if m.geom_type[g] == mujoco.mjtGeom.mjGEOM_BOX else "cylinder" for g in gids]
         sizes = [m.geom_size[g].tolist() for g in gids]
-        self._sc = SelfClearance(names, types, sizes, device=env.device)
+        extra_pairs = bool(cfg.params.get("extra_pairs", False))
+        self._sc = SelfClearance(names, types, sizes, device=env.device, extra_pairs=extra_pairs)
         env._xt_min_self_gap = torch.zeros(env.num_envs, device=env.device)
 
-    def __call__(self, env, margin: float = 0.02, asset_name: str = "robot", same_side: dict | None = None):
+    def __call__(self, env, margin: float = 0.02, asset_name: str = "robot", same_side: dict | None = None,
+                 extra_pairs: bool = False):
         """same_side (stage S4V, SLOPE_PLAN.md 10.2): {floor, soft, steep} for the same-side front-rear pairs; the
         other pairs keep `margin`. None = the original term on every pair."""
         from xterra_loco.mjlab.tasks.velocity.mdp.self_clearance import floor_penalty, margin_penalty, same_side_mask
@@ -916,9 +918,10 @@ def slope_tile_tan(env: "ManagerBasedRlEnv") -> torch.Tensor:
 
 @requires_model_fields("geom_friction")
 def slope_friction(env: "ManagerBasedRlEnv", env_ids: torch.Tensor | None, ranges, margin: float = 0.1,
-                   asset_cfg: SceneEntityCfg = _ROBOT, **kw) -> None:
+                   low_mu_frac: float = 0.0, asset_cfg: SceneEntityCfg = _ROBOT, **kw) -> None:
     """Per-wheel friction (mjlab geom_friction, unchanged sampling), then on slope tiles raised to at least
-    tan(tile slope) + margin (SLOPE_PLAN.md 6.3): no robot gets a slope its tyres cannot hold."""
+    tan(tile slope) + margin (SLOPE_PLAN.md 6.3). When ``low_mu_frac > 0``, that fraction keeps raw sampled low
+    friction (e.g. rear/per-wheel slip on 25 deg downhill) instead of clamping above tan(slope)."""
     from mjlab.envs.mdp.dr._core import _get_entity_indices
     from mjlab.envs.mdp.dr.geom import geom_friction
     geom_friction(env, env_ids, ranges=ranges, asset_cfg=asset_cfg, **kw)
@@ -930,6 +933,9 @@ def slope_friction(env: "ManagerBasedRlEnv", env_ids: torch.Tensor | None, range
     if tilt is not None:
         floor = torch.maximum(floor, torch.tan(tilt[env_ids]))
     on = floor > 0
+    if float(low_mu_frac) > 0.0 and bool(on.any()):
+        keep = torch.rand(len(env_ids), device=env.device) >= float(low_mu_frac)
+        on = on & keep
     if not bool(on.any()):
         return
     ids = env_ids[on]
@@ -1116,15 +1122,21 @@ class tilt_gravity:
             sim._model_bridge.clear_cache()
         self._g = wp.to_torch(sim.wp_model.opt.gravity)
         env._xt_tilt = torch.zeros(env.num_envs, device=env.device)
+        env._xt_tilt_phi = torch.zeros(env.num_envs, device=env.device)
         self._wheels = None
 
     def __call__(self, env, env_ids: torch.Tensor | None, share: float = 0.3, max_deg: float = 25.0,
-                 margin: float = 0.1, asset_cfg: SceneEntityCfg = _ROBOT):
+                 margin: float = 0.1, skip_cols: tuple[int, ...] = (), low_mu_frac: float = 0.0,
+                 asset_cfg: SceneEntityCfg = _ROBOT):
         if env_ids is None:
             env_ids = torch.arange(env.num_envs, device=env.device)
         env_ids = env_ids.to(env.device).long()
         n = len(env_ids)
         on = torch.rand(n, device=env.device) < share
+        if skip_cols:
+            tt = env.scene.terrain.terrain_types[env_ids]
+            for c in skip_cols:
+                on &= tt != int(c)
         theta = torch.where(on, torch.rand(n, device=env.device) * math.radians(max_deg), torch.zeros(n, device=env.device))
         phi = torch.rand(n, device=env.device) * 2 * math.pi
         g = tilt_gravity_vector(theta, phi, self._g0)
@@ -1132,16 +1144,21 @@ class tilt_gravity:
         a = env.scene[asset_cfg.name]
         a.data.gravity_vec_w[env_ids] = g / self._g0
         env._xt_tilt[env_ids] = theta
-        if bool(on.any()):
+        env._xt_tilt_phi[env_ids] = phi
+        if float(low_mu_frac) > 0.0:
+            on_hi = on & (torch.rand(n, device=env.device) >= float(low_mu_frac))
+        else:
+            on_hi = on
+        if bool(on_hi.any()):
             from mjlab.envs.mdp.dr._core import _get_entity_indices
             if self._wheels is None:
                 wcfg = SceneEntityCfg(asset_cfg.name, geom_names=tuple(f"{l}_wheel_collision" for l in ("FL", "FR", "RL", "RR")))
                 wcfg.resolve(env.scene)
                 self._wheels = _get_entity_indices(a.indexing, wcfg, "geom", False).long()
-            ids = env_ids[on]
+            ids = env_ids[on_hi]
             f = env.sim.model.geom_friction
             eg, gg = torch.meshgrid(ids, self._wheels, indexing="ij")
-            f[eg, gg, 0] = torch.maximum(f[eg, gg, 0], (torch.tan(theta[on]) + margin)[:, None])
+            f[eg, gg, 0] = torch.maximum(f[eg, gg, 0], (torch.tan(theta[on_hi]) + margin)[:, None])
 
 
 def stand_hold(env: "ManagerBasedRlEnv", command_name: str = "twist", cmd_thr: float = 0.1, yaw_coef: float = 0.5,
@@ -1578,22 +1595,27 @@ class loop_latency_reset:
         self._gen.manual_seed(random.randrange(2**31))
 
     def __call__(self, env, env_ids, p_nominal: float = 0.3, obs_prob: float = 0.5,
-                 nominal_lag: tuple[int, int] = (1, 4)):
+                 nominal_lag: tuple[int, int] = (1, 4), exact_obs_20ms: bool = False):
         if env_ids is None:
             env_ids = torch.arange(env.num_envs, device=env.device)
         n = len(env_ids)
         if n == 0:
             return
         dev, g = env.device, self._gen
-        lat_all = getattr(env, "_xt_adr_latency_ms", None)
-        lat = lat_all[env_ids] if lat_all is not None else torch.full((n,), 20.0, device=dev)
-        bnd = getattr(env, "_xt_adr_bnd_dim", None)
-        is_bnd = bnd[env_ids] >= 0 if bnd is not None else torch.zeros(n, dtype=torch.bool, device=dev)
-        nominal = (lat <= 20.0 + 1e-6) | ((~is_bnd) & (torch.rand(n, device=dev, generator=g) < p_nominal))
-        coin = torch.rand(n, device=dev, generator=g) < obs_prob
         nl = torch.randint(nominal_lag[0], nominal_lag[1] + 1, (n,), device=dev, generator=g)
-        obs_ticks, lag = split_loop_latency(lat, nominal, coin, nl)
-        wheel_lag = torch.where(nominal, torch.zeros_like(lag), lag)
+        if exact_obs_20ms:
+            obs_ticks = (torch.rand(n, device=dev, generator=g) >= float(p_nominal)).long()
+            lag = nl
+            wheel_lag = torch.zeros_like(lag)
+        else:
+            lat_all = getattr(env, "_xt_adr_latency_ms", None)
+            lat = lat_all[env_ids] if lat_all is not None else torch.full((n,), 20.0, device=dev)
+            bnd = getattr(env, "_xt_adr_bnd_dim", None)
+            is_bnd = bnd[env_ids] >= 0 if bnd is not None else torch.zeros(n, dtype=torch.bool, device=dev)
+            nominal = (lat <= 20.0 + 1e-6) | ((~is_bnd) & (torch.rand(n, device=dev, generator=g) < p_nominal))
+            coin = torch.rand(n, device=dev, generator=g) < obs_prob
+            obs_ticks, lag = split_loop_latency(lat, nominal, coin, nl)
+            wheel_lag = torch.where(nominal, torch.zeros_like(lag), lag)
         seen = set()
         for act in env.scene["robot"]._actuators:
             buf = getattr(act, "_delay_buffer", None)

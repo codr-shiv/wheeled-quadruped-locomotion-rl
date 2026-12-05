@@ -1,4 +1,4 @@
-# Agent Reproduction Curriculum: `X2 model_399` → `hi7` → `hi75` → `conv2`
+# Agent Reproduction Curriculum: `X2 model_399` → `hi7` → `hi75` → `hi75_edge_v2` → `conv2`
 
 > **Naming Note:** User shorthand `hi17` refers to **`hi7`** (`branch_speed6_wheel_m5_hi7`, `model_299.pt`); **`hi75`** refers to `branch_speed6_wheel_m5_hi75` (`cap = 7.5 m/s`, selected checkpoint **`hi75_300`** = `model_300.pt`).
 > Note on historical vs. sequential lineage: in the repo's actual run log, `m4`, `m5`, and `hi7` trained prior to commit `0913daa` (`40.0 / 45.0 / 3.44` wheel constants with `eval_wheel_limit.py` / `wheel_eval_hook.py`), and `conv2_m1199` forked from `m5_300` at `cap = 6.5 m/s` (`logs/speed6/eval_w35/post_conv2/export_backup/`). Commit `0913daa` then baked the `35.0 rad/s` wheel constants directly into `dhav1w_constants.py` and `dhav1w.xml`, and Stage 4 (`hi75`) trained directly on top of `hi7_299` under those native `35.0 rad/s` constants. Both the sequential `X2 -> m4 -> m5 -> hi7 -> hi75 -> conv2` flow and the exact `hi7 -> hi75` transition diff are documented below.
@@ -18,7 +18,8 @@ X2 model_399  (anchor checkpoint, cap 7.0 m/s, mean_std = 1.7089, xterra2026 leg
                           ├── Stage 3: hi7 (300 iters, same as m5 except cap 7.0, beta=0.25) ──► hi7_299
                           │     └── Stage 4: hi75 (500 iters, native 35.0 rad/s [0913daa], speed6_wheel_m5.yaml, cap 7.5, beta=0.25) ──► hi75_300 (CURRENT SUBMISSION)
                           │           ├── [REJECTED] hi8 (500 iters from hi75_300, cap 8.0) ──► Eliminated (hi8_300: 15/288 falls, cruise 1.89 m/s, +0.05 peak only)
-                          │           └── Stage 5: conv2 on hi75_300 (1200 iters, cap 7.5, std 1.89->0.25) ──► model_1199.pt [NEXT]
+                          │           └── Stage 4B: hi75_edge_v2 (400 iters from hi75_300, speed6_wheel_m5_edge_v2.yaml, exact 20 ms obs delay + 3D slopes <=25 deg + extra self-clearance + fast multi-dir 10 cm boxes, cap 7.5, beta=0.35) ──► model_{100..399}.pt [EVAL IN PROGRESS]
+                          │                 └── Stage 5: conv2 on selected hi75_edge_v2 winner (1200 iters, cap 7.5, std -> 0.25) ──► model_1199.pt [NEXT]
                           └── [Reference conv2_m1199 path]: m5_300 ─► conv2 (cap 6.5, 1200 iters, std 1.76->0.25) ─► conv2_m1199
 ```
 
@@ -349,9 +350,144 @@ A subsequent `500`-iteration `cap = 8.0` test from `hi75_300` (`branch_speed6_wh
 
 ---
 
-### Stage 5: `conv2` Action-Std Convergence (`hi75_300` → `model_1199.pt`)
+### Stage 4B (`hi75_edge_v2`): Pre-`conv2` Edge-Case Robustness Stage (`hi75_300` → `hi75_edge_v2`)
 
-**Goal:** Collapse the stochastic training action `std` from `1.8917` down to **`0.2500`** (`< 0.3` rule threshold) over `1000` geometric anneal iterations plus `200` hold iterations (`1200` total → `model_1199.pt`) **without** mean-policy drift or stability regression, running under the `35.0 rad/s` (`38.85` no-load, `3.01 m/s` roll limit, `0.0339` damping) constants (`0913daa`) and [speed6_wheel_m5.yaml](file:///home/robotiucs/x_constrained_test/configs/branches/speed6_wheel_m5.yaml).
+**Goal:** Harden `hi75_300` before `conv2` on the four remaining deployment edge-case failure clusters—**without** sacrificing flat speed, obstacle `cruise55` speed, or nominal stability:
+1. **Self-collisions (`RMP_23`, `RPO_23`, `BDC_08`, `HSS_03`):** left–right `calf <-> calf`, left–right `wheel <-> calf`, and same-side `wheel <-> hip`.
+2. **Exact `+20 ms` observation delay (`RPO_23`, `CMB_07`):** `+1` control tick (`20 ms`) proprioception delay on top of the nominal `5–20 ms` (`1–4` substeps) leg actuator lag.
+3. **High-speed multi-directional `10 cm` box impacts (`RPO_24`, `BDC_08`):** diagonal, turning, compound `vx+vy+wz`, and straight sprints over `[0.07, 0.12] m` boxes at random spawn yaws.
+4. **`<= 25°` 3D ramps & steep downhill clearance (`RMP_23`, `RMP_26`, `slope25_down_4.19_10kg` `63` knee/base touches on `hi75_300`):** pyramidal slopes across all headings.
+
+> [!IMPORTANT]
+> **Explicit Exclusions (Do Not Add):** Keep `low_mu_frac = 0.0`, `mid_brake_p = 0.0`, `dash_tilt_keep_p = 0.0`, `lock_brake_k = 0.0`, exact `20 ms` obs delay only (`exact_obs_20ms: true` — do **not** add `>= 25–40 ms` / extra wheel lag), and strictly **fast** multi-directional commands (`vx >= 3.5 m/s`) on `edge_box` (no slow `vx` band that induces obstacle stalling).
+
+#### 4B.1 Exact Code Changes on Top of `hi75` (`b8b36c7`)
+To reproduce `hi75_edge_v2` from a `hi75` codebase (`b8b36c7`), apply the following 5 code edits and 1 config file:
+
+1. **`xterra_loco/mjlab/tasks/velocity/mdp/self_clearance.py` & `deploy_terms.py` (`extra_pairs`):**
+   - Extend `SelfClearance.__init__(self, geom_names, geom_type, geom_size, device="cpu", extra_pairs: bool = False)` and forward `extra_pairs = bool(cfg.params.get("extra_pairs", False))` from `self_clearance_margin.__init__` / `__call__`:
+     - Cross left–right calves (`("FL", "FR")`, `("RL", "RR")`): `cap_cap` for all `9` pairs of `(calf_collision1..3) x (calf_collision1..3)`.
+     - Cross left–right wheel–calf: `disk_cap` between `{l}_wheel_collision` and `{r}_calf_collision{2,3}` (both directions).
+     - Same-side front–rear wheel–hip (`("FL", "RL")`, `("FR", "RR")`): `disk_cap` between `{front}_wheel_collision ~ {rear}_hip_collision` and `{rear}_wheel_collision ~ {front}_hip_collision`.
+2. **`xterra_loco/mjlab/tasks/velocity/mdp/deploy_terms.py` (`exact_obs_20ms` & `tilt_gravity.skip_cols`):**
+   - Add `exact_obs_20ms: bool = False` to `loop_latency_reset.__call__(..., p_nominal=0.3, obs_prob=0.5, nominal_lag=(1, 4), exact_obs_20ms=False)`:
+     - When `exact_obs_20ms=True`: set `obs_ticks = (torch.rand(n, device=dev, generator=g) >= float(p_nominal)).long()` (so `1 - p_nominal = 50%` of envs get `+1` tick = `20 ms` obs delay, `50%` get `0` obs delay), keep leg lag at `nl = torch.randint(1, 5, (n,))` (`5–20 ms`, nominal band), and set `wheel_lag = torch.zeros_like(lag)` (`0 ms` wheel lag, matching nominal `dhav1w` and `XT_OBS_DELAY_TICKS=1` headless sweep).
+     - Store `_xt_obs_delay_ticks` and `_xt_act_lag` on `env` for `loop_latency_log`.
+   - Add `skip_cols: tuple[int, ...] = ()` and `low_mu_frac: float = 0.0` (kept `0.0`) to `tilt_gravity.__call__`, and record `env._xt_tilt_phi = phi`, masking `on &= tt != int(c)` for geometric `slope_*` columns so robots on 3D `HfPyramidSlopedTerrainCfg` tiles are not double-tilted by gravity.
+3. **`xterra_loco/mjlab/tasks/velocity/mdp/speed6_terms.py` (`edge_reset`, `_speed_lanes`, `terrain_levels_box_mix`):**
+   - **`edge_reset` (reset event registered after `dash_reset`):** tracks `box_cols` and `slope_cols`; independently draws `sel_box = on_box & (rand < box_yaw_p)` and `sel_slope = on_slope & (rand < slope_yaw_p)`, sets `env._xt_edge_box`, and for selected envs samples full `yaw = (rand * 2 - 1) * pi` (`[-180°, +180°]`) composed with `default_root_state[:, 3:7]` at `env_origins + default_root_state[:, :3]` with zero initial velocity.
+   - **`Speed6VelocityCommandCfg` & `upgrade_to_speed6_command_cfg`:** add fields `edge_box_share: float = 0.0`, `edge_box_cols: tuple[int, ...] = ()`, `edge_slope_share: float = 0.0`, `edge_slope_cols: tuple[int, ...] = ()`, `mid_brake_p: float = 0.0` (kept `0.0`).
+   - **`Speed6VelocityCommand._speed_lanes`:** compute `free = ~dash & ~self.is_standing_env[env_ids] & ~self.is_world_env[env_ids] & ~turn`, then sample three **disjoint** slices (`is_lane_env` set to `True` on each):
+     1. **`eb_sel` (`free & on_box` with prob `edge_box_share = 0.15` across `boxes_a..d`):** draw `modes = randint(0, 4)`, `sign_y`, `sign_z in {-1, +1}`, `lat_max = getattr(self.cfg, "lat_acc_max", 2.943)`:
+        - Mode `0` (diagonal sprint): `vx in [min(4.5, cap), cap]`, `vy = sign_y * [0.4, 0.9]`, `wz = 0`.
+        - Mode `1` (high-speed turn): `vx in [min(4.0, cap), min(6.5, cap)]`, `vy = 0`, `wz = sign_z * [0.35, clamp(lat_max / vx, 0.35, 1.5)]`.
+        - Mode `2` (compound `vx + vy + wz` for `RPO_24`/`BDC_08`): `vx in [min(3.5, cap), cap]`, `vy = sign_y * [0.3, 0.7]`, `wz = sign_z * [0.3, clamp(lat_max / vx, 0.30, 1.0)]`.
+        - Mode `3` (straight sprint): `vx in [min(dash_lo=5.5, cap), cap]`, `vy = 0`, `wz = 0`.
+     2. **`es_sel` (`free & ~eb_sel & on_sl` where `tilt > 0.07` or `terrain_types in edge_slope_cols`, prob `edge_slope_share = 0.45`):** `vx in [min(lane_lo=4.5, cap), cap]`, keeping `vel_command_b` `vy/wz` unchanged (`vx` pushed to high-speed downhill/uphill band).
+     3. **Nominal lane `sel` (`free & ~eb_sel & ~es_sel`, prob `lane_share = 0.45`):** `vx in [min(lane_lo, cap), cap]`, `vy = 0`, `wz = 0`.
+   - **`terrain_levels_box_mix(..., slope_cols=(), slope_frac=0.0, slope_row_lo=6)`:** also calls `mix_box_rows` on `slope_cols` (`slope_frac = 0.50`, `slope_row_lo = 6`) so `50%` of slope-column episodes sample rows `6..9` (`~16°..25°`).
+4. **`xterra_loco/mjlab/tasks/velocity/config/dhav1w/speed6_cfg.py` (`apply_speed6`):**
+   - **3D `slope_terrain`:** update existing sub-terrain proportions from `slope_terrain.shares` and add `HfPyramidSlopedTerrainCfg` entries `"slope_up"` (`inverted=True`, `proportion=0.03`) and `"slope_down"` (`inverted=False`, `proportion=0.07`) with `slope_range=(0.0, tan(25°))`, `platform_width=2.0`, `horizontal_scale=0.2`. Pass `slope_cols` into `tilt_gravity.params["skip_cols"]` and `terrain_levels_box_mix`.
+   - **`edge_reset` & `upgrade_to_speed6_command_cfg`:** register `edge_reset` after `dash_reset`; wire `edge.box_share`, `edge.slope_share`, `box_cols`, `slope_cols`, and `mid_brake_p=0.0`.
+   - **`latency`:** wrap actor `_DELAY_TERMS` (`base_ang_vel`, `projected_gravity`, `joint_pos`, `joint_vel`) with `adr.obs_delayed`; set robot actuators to `delay_min_lag=0 if is_wheel else 1`, `delay_max_lag=dt.LAG_CAPACITY` (`8`), `delay_hold_prob=1.0`, `delay_update_period=0`; add `"loop_latency_ms": {"nominal": 20.0, "lim_lo": 20.0, "lim_hi": max(25.0, hi_ms), "delta": 5.0, "fixed": True, "init_lo": lo_ms, "init_hi": hi_ms}` into **both** `xt_adr_sample` and `xt_adr` sharing the same `dims` dict; add `loop_latency` reset event (`p_nominal=0.50`, `obs_prob=1.0`, `exact_obs_20ms=True`) and `loop_latency_log` curriculum logger.
+   - **`extra_self_clearance`:** set `extra_pairs: True` on `cfg.rewards["self_clearance"].params`.
+5. **`train/branches/launch_speedlane.sh`:**
+   - Change `export OMP_NUM_THREADS=8 PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True` to:
+     ```bash
+     export OMP_NUM_THREADS=8
+     export PYTORCH_CUDA_ALLOC_CONF="${PYTORCH_CUDA_ALLOC_CONF-expandable_segments:True}"
+     ```
+     (so passing `PYTORCH_CUDA_ALLOC_CONF=""` disables expandable segments cleanly on hosts with kernel/userland NVML mismatch).
+6. **Config file [speed6_wheel_m5_edge_v2.yaml](file:///home/robotiucs/x_constrained_test/configs/branches/speed6_wheel_m5_edge_v2.yaml):**
+   Exact diff on top of [speed6_wheel_m5.yaml](file:///home/robotiucs/x_constrained_test/configs/branches/speed6_wheel_m5.yaml) (all `wheel_adapt`, `dash`, `lane`, `obstacle_mix`, `stumble`, `impact_relax`, `thigh_drive`, `sustained_torque`, `progress_weight`, `stroke_weight`, `drag_scale`, `x_track_k`, and reward weights remain **identical**):
+   ```yaml
+   # Append under speed6:
+     extra_self_clearance: true
+     latency: {enabled: true, min_ms: 20.0, max_ms: 20.0, p_nominal: 0.50, obs_prob: 1.0, exact_obs_20ms: true}
+     slope_terrain:
+       enabled: true
+       max_deg: 25.0
+       platform_m: 2.0
+       horizontal_scale: 0.2
+       shares: {flat: 0.12, random_rough: 0.10, boxes_a: 0.17, boxes_b: 0.17, boxes_c: 0.17, boxes_d: 0.17}
+       slope_up_share: 0.03
+       slope_down_share: 0.07
+       row_mix: 0.50
+       row_lo: 6
+       low_mu_frac: 0.0
+     edge:
+       enabled: true
+       box_yaw_p: 0.15
+       box_share: 0.15
+       slope_yaw_p: 0.70
+       slope_share: 0.45
+       dash_tilt_keep_p: 0.0
+       mid_brake_p: 0.0
+   ```
+
+#### 4B.2 Pre-Launch Verification & Launch (`beta = 0.35`, `400` iters, `cap = 7.5`, `seed = 42`)
+1. **Unit tests:**
+   ```bash
+   PYTHONPATH="" OMP_NUM_THREADS=1 /home/robotiucs/miniconda3/envs/dhav/bin/python -m pytest -q tests/
+   # Expected: 328 passed, 2 skipped (includes tests/test_edge_stage.py::TestEdgeStage::test_edge_v2_yaml_and_exact_obs_20ms)
+   ```
+2. **64-env 5-step GPU smoke check:**
+   ```bash
+   XT_E2E_CONFIG=configs/branches/speed6_wheel_m5_edge_v2.yaml PYTHONPATH="" PYTORCH_CUDA_ALLOC_CONF="" \
+     /home/robotiucs/miniconda3/envs/dhav/bin/python -c '
+   import torch
+   from mjlab.envs import ManagerBasedRlEnv
+   from xterra_loco.mjlab.tasks.velocity.config.dhav1w.e2e_env_cfg import e2e_env_cfg
+   from xterra_loco.mjlab.tasks.velocity.mdp import deploy_terms as dt
+   cfg = e2e_env_cfg("S4V", play=False); cfg.scene.num_envs = 64
+   env = ManagerBasedRlEnv(cfg, device="cuda:0"); obs, _ = env.reset()
+   act = torch.zeros((64, env.action_manager.total_action_dim), device="cuda:0")
+   for _ in range(5):
+       obs, rew, *_ = env.step(act)
+   print("actor:", tuple(obs["actor"].shape), "critic:", tuple(obs["critic"].shape),
+         "lat:", dt.loop_latency_log(env, torch.arange(64, device="cuda:0")))
+   env.close()
+   '
+   # Verified: actor (64, 360), critic (64, 418), 0 NaNs, obs_delay_share ~0.50, total_ms_mean ~22.5-24.6 ms
+   ```
+3. **Training launch (`0:36:46` on `NVIDIA RTX A4000`, `6.32 s/iter`, `400` iters → `model_0, 100, 200, 300, 399.pt`):**
+   ```bash
+   HI75=logs/him_rsl_rl/mjlab/e2e/dhav1w/2026-12-04_16-19-43_branch_speed6_wheel_m5_hi75/model_300.pt
+   PYTHONPATH="" PYTORCH_CUDA_ALLOC_CONF="" bash train/branches/launch_speedlane.sh \
+     branch_speed6_wheel_m5_hi75_edge_v2 \
+     configs/branches/speed6_wheel_m5_edge_v2.yaml \
+     "$HI75" 0.35 "" 400 7.5 "$HI75" 42
+   ```
+
+**Training Output:** `logs/him_rsl_rl/mjlab/e2e/dhav1w/2026-12-05_15-39-51_branch_speed6_wheel_m5_hi75_edge_v2/model_{100,200,300,399}.pt`
+
+#### 4B.3 Evaluated Checkpoints (`selfcol_probe`, `speed_probe`, `Terrain.py` `0 ms` & `+20 ms`)
+All checkpoints exported via:
+```bash
+scripts/export_deploy.py <ckpt> --out <dir> --vx-max 7.5 --lat-acc 2.943 \
+  --wheel-lock --lock-cmd-eps 0.05 --lock-w-eps 8.0 --lock-brake-k 0.0
+```
+
+| Checkpoint | `Terrain.py` `0 ms` `72` runs (`cruise55 / stopgo / steer4`) | `Terrain.py` `+20 ms` obs `72` runs (`cruise55 / stopgo / steer4`) | GPU `selfcol` (`S4V`, `CAP=7.5`, `speed6_wheel_m5.yaml`) | `speed_probe` `0 kg` (`5.5..7.5` m/s) | `speed_probe` `10 kg` (`5.5..7.5` m/s) |
+|---|---|---|---|---|---|
+| `hi75_300` (Parent) | **`3/72`** (`3.04 / 2.17 / 3.91`; `-x-y 0/18, -x+y 0/18, +x-y 0/18, +x+y 3/18`) | `35/72` (`cruise 2.87`; `-x-y 6/18, -x+y 4/18, +x-y 13/18, +x+y 12/18`) | `76` SC (`0.16/1k`), `19` fell `<1s`, `22` all falls | `5.81 / 6.29 / 6.65 / 6.86 / 6.89` | `5.59 / 5.70 / 5.77 / 5.76 / 5.22` |
+| `edge_v2_100` | `13/72` (`7/24@2.68 / 5/24@2.14 / 1/24@3.91`; `-x-y 1/18, -x+y 1/18, +x-y 6/18, +x+y 5/18`) | `27/72` (`15/24@2.45 / 6/24@2.00 / 6/24@3.86`; `-x-y 5/18, -x+y 3/18, +x-y 9/18, +x+y 10/18`) | `38` SC (`0.08/1k`), `11` fell `<1s`, `18` all falls | `5.85 / 6.48 / 6.82 / 6.92 / 6.91` | `5.63 / 5.80 / 6.07 / 5.98 / 5.43` |
+| `edge_v2_200` | `18/72` (`6/24@2.37 / 4/24@1.90 / 8/24@3.56`; `-x-y 0/18, -x+y 1/18, +x-y 9/18, +x+y 8/18`) | `40/72` (`15/24@2.21 / 12/24@1.90 / 13/24@3.58`; `-x-y 6/18, -x+y 3/18, +x-y 14/18, +x+y 17/18`) | `82` SC (`0.17/1k`), `9` fell `<1s`, `11` all falls | `6.23 / 6.79 / 7.14 / 7.19 / 7.18` | `5.81 / 5.97 / 6.00 / 5.83 / 5.07` |
+| **`edge_v2_300`** | **`3/72`** (`1/24@1.42 / 1/24@1.54 / 1/24@2.68`; `-x-y 0/18, -x+y 0/18, +x-y 2/18, +x+y 1/18`) | **`17/72`** (`6/24@1.35 / 3/24@1.59 / 8/24@2.95`; `-x-y 0/18, -x+y 0/18, +x-y 8/18, +x+y 9/18`) | **`25` SC (`0.05/1k`), `4` fell `<1s`, `6` all falls** | `5.97 / 6.39 / 6.84 / 7.03 / 7.05` | `5.74 / 5.87 / 6.01 / 5.70 / 5.02` |
+| `edge_v2_399` | `8/72` (`3/24@2.37 / 0/24@1.70 / 5/24@3.24`; `-x-y 0/18, -x+y 0/18, +x-y 4/18, +x+y 4/18`) | `26/72` (`10/24@2.19 / 7/24@1.74 / 9/24@3.22`; `-x-y 4/18, -x+y 3/18, +x-y 8/18, +x+y 11/18`) | `63` SC (`0.13/1k`), `8` fell `<1s`, `9` all falls | `5.86 / 6.38 / 6.96 / 7.19 / 7.25` | `5.64 / 5.73 / 5.84 / 5.79 / 5.11` |
+
+*(Evaluation ended after the `+20 ms` `terrain72` sweep per user decision; `deploy_audit`, `--slopes`, and `torque_rms_probe` were not run.)*
+
+**Observations through `+20 ms` (`edge_v2_300` vs `edge_v2_399` vs `hi75_300`):**
+- **`edge_v2_300`** delivers huge robustness and flat-speed gains: **`25` GPU self-contacts** (vs `76` on `hi75_300`, falls `22 -> 6`), **`17/72` falls at `+20 ms`** (over `2x` fewer than `hi75_300` `35/72`, `0/36` falls on rear-heavy `-x±y`), matches `hi75_300` **`3/72` at `0 ms`**, and raises flat speed (`0 kg` `7.05` vs `6.89 m/s`, `10 kg` `6.01` vs `5.77 m/s`). However, it slows down aggressively on `Terrain.py` obstacles (`cruise55 = 1.42 m/s` at `0 ms` / `1.35 m/s` at `+20 ms`, `steer4 = 2.68 m/s` vs `hi75_300`'s `3.04` / `3.91 m/s`).
+- **`edge_v2_399`** keeps higher obstacle speed (`cruise55 = 2.37 m/s` at `0 ms`, `2.19 m/s` at `+20 ms`, `steer4 = 3.24 m/s`) and highest `0 kg` peak speed (`7.25 m/s`), still beats `hi75_300` at `+20 ms` (`26/72` vs `35/72`) and on self-collisions (`63` vs `76`, falls `9` vs `22`), but has `8/72` falls at `0 ms` (vs `3/72` on `hi75_300`).
+- `submission/final.pt`, root `final.pt`, `submission/deploy.yaml`, root `deploy.yaml`, `submission/final_weights.pt`, `submission/agent.yaml`, and `submission/MODEL_CARD.md` have been updated to **`edge_v2_300`** (`logs/speed6/eval_w35/hi75_edge_v2_300/export/`) ready for submission on `main`.
+
+---
+
+### Stage 5: `conv2` Action-Std Convergence (`hi75_edge_v2` / `hi75_300` → `model_1199.pt`)
+
+**Goal:** Collapse the stochastic training action `std` down to **`0.2500`** (`< 0.3` rule threshold) over `1000` geometric anneal iterations plus `200` hold iterations (`1200` total → `model_1199.pt`) **without** mean-policy drift or stability regression, running under the `35.0 rad/s` (`38.85` no-load, `3.01 m/s` roll limit, `0.0339` damping) constants (`0913daa`) and [speed6_wheel_m5.yaml](file:///home/robotiucs/x_constrained_test/configs/branches/speed6_wheel_m5.yaml) (or `speed6_wheel_m5_edge_v2.yaml` if preserving edge hooks during `conv2`).
 
 #### 5.1 Required `conv2` Mechanisms in [anchored_ppo.py](file:///home/robotiucs/x_constrained_test/xterra_loco/mjlab/rl/anchored_ppo.py)
 Launched via [launch_conv2.sh](file:///home/robotiucs/x_constrained_test/train/branches/launch_conv2.sh):
@@ -392,17 +528,17 @@ Run via [launch_conv2.sh](file:///home/robotiucs/x_constrained_test/train/branch
 
 ## 6. Post-Training Export, MuJoCo Viewer & PS Verification (`35.0 rad/s` Limits)
 
-1. **Export `hi75_300` (or its post-`conv2` `model_1199.pt`) to TorchScript (`final.pt`):**
-   Use `--vx-max 7.5` (for `hi75`) or `--vx-max 6.5` (for `conv2_m1199`):
+1. **Export selected checkpoint (`edge_v2_300` / `hi75_300`, or post-`conv2` `model_1199.pt`) to TorchScript (`final.pt`):**
+   Use `--vx-max 7.5` (for `hi75_edge_v2` / `hi75`) or `--vx-max 6.5` (for `conv2_m1199`):
    ```bash
    PY=/home/robotiucs/miniconda3/envs/dhav/bin/python
-   CKPT=logs/him_rsl_rl/mjlab/e2e/dhav1w/2026-12-04_16-19-43_branch_speed6_wheel_m5_hi75/model_300.pt
-   OUT=logs/speed6/eval_w35/hi75_300
+   CKPT=logs/him_rsl_rl/mjlab/e2e/dhav1w/2026-12-05_15-39-51_branch_speed6_wheel_m5_hi75_edge_v2/model_300.pt
+   OUT=logs/speed6/eval_w35/hi75_edge_v2_300
    $PY scripts/export_deploy.py "$CKPT" --out "$OUT/export" \
      --vx-max 7.5 --lat-acc 2.943 \
      --wheel-lock --lock-cmd-eps 0.05 --lock-w-eps 8.0 --lock-brake-k 0.0
    ```
-   *(Current `submission/` + root export holds `hi75_300`: `final.pt` `sha256 = 282d6046...`, `deploy.yaml` `sha256 = ef5e6324...`, `final_weights.pt` `std_mean = 1.8917` pre-`conv2`; run Stage 5 `conv2` before final freeze to bring `std_param` mean `< 0.3`.)*
+   *(Current `submission/` + root export holds **`hi75_edge_v2_300`**: `final.pt` `sha256 = 1e175277...`, `deploy.yaml` `sha256 = 4541266e...`, `final_weights.pt` `sha256 = c1e82f4d...`, `std_mean = 1.8807` pre-`conv2`; run Stage 5 `conv2` before final freeze to bring `std_param` mean `< 0.3`.)*
 2. **Interactive MuJoCo viewer (`hi75_300`):**
    ```bash
    # Ramps & obstacles (unloaded flat = --gamma 0.0, 10 kg obstacle course = --gamma 1.0):
@@ -414,7 +550,7 @@ Run via [launch_conv2.sh](file:///home/robotiucs/x_constrained_test/train/branch
      --model submission/final.pt --gamma 1.0
    ```
 3. **Run the verification suite & PS packaging checks sequentially (`OMP_NUM_THREADS=1`):**
-   - **Unit & consistency tests**: `PYTHONPATH="" OMP_NUM_THREADS=1 $PY -m pytest -q tests/` (`325 passed, 2 skipped, 3 subtests passed` on `Lim_33-35`).
+   - **Unit & consistency tests**: `PYTHONPATH="" OMP_NUM_THREADS=1 $PY -m pytest -q tests/` (`328 passed, 2 skipped, 3 subtests passed` with `test_edge_stage.py`).
    - **Export & YAML verification**: Confirm `final.pt == submission/final.pt`, `deploy.yaml == submission/deploy.yaml` (`velocity_limit: 38.85` on wheels, `24.3`/`12.15` on legs, `lin_vel_x: [-1.5, 7.5]` for `hi75`), and run:
      `$PY runners/policy.py final.pt`, `$PY runners/policy.py submission/final.pt`, `$PY scripts/export_final.py --check final.pt`, and `$PY scripts/export_final.py --check submission/final.pt`.
    - **Organisers' starter sanity check**: `PY=$PY scripts/eval_hs_dhav1w.sh submission/final.pt`
