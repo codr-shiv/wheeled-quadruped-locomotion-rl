@@ -22,7 +22,7 @@ clamp to the trained range (vx -1.5..7.5 m/s, vy +-1.0 m/s, wz +-1.5 rad/s), lat
 | `logs/` | `pipeline/<S0..S4V>/` and `speed6/<08_S5A..18_C75>/`: every training run of the path (TensorBoard events, resolved params, console log, the checkpoint the next stage started from), gates and evaluations; `tensorboard/curriculum/`: **one continuous TensorBoard run from S0 iteration 0 to C75 model_1000 (iteration 20 912)**; `eval/`: speed, CoT, push recovery, payload of `final.pt`; `STAGE_NAMES.md`; `run_all.log` |
 | `submission/` | `final.pt`, `deploy.yaml` (copies of the root files), `final_weights.pt` (the training checkpoint), `agent.yaml`, `MODEL_CARD.md` |
 | `report/`, `presentation/` | technical report (source) and novelty presentation |
-| `docs/` | curriculum design notes for S0-S4V and S5A-S75 |
+| `docs/` | curriculum design notes for S0-S4V and S5A-S75; `docs/handover/`: the design notes the configs and code cite (slopes, speed, self-collision, std convergence, training guide) |
 | `tests/` | `pytest tests/` (constants, motor law, environment, pipeline, export, runner) |
 | `third_party/xterra_ultimate_test/` | the team's Terrain.py stress test, vendored (commit 6f3d298) with one recorded patch: the 35 rad/s wheels (`PINNED_COMMIT`) |
 
