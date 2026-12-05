@@ -11,6 +11,9 @@ clamp to the trained range (vx -1.5..7.5 m/s, vy +-1.0 m/s, wz +-1.5 rad/s), lat
 (|wz| <= 2.943 / |vx|) and the actor (MLP 360-512-256-128-16, ELU). Results: `logs/eval/EVALUATION.md`; card:
 `submission/MODEL_CARD.md`.
 
+The separately exported GPU 3 robustness member m1 / model_300 is available with its own deployment metadata at
+[`submission/seedha_chalan_master/`](submission/seedha_chalan_master/). Its README includes a MuJoCo test command.
+
 ## Repository layout (endterm guidelines, section 2)
 
 | path | contents |
