@@ -1,6 +1,6 @@
 """End-to-end pipeline tasks ``xTerra-Mjlab-Velocity-Dhav1w-E2E-S0 .. S6`` (one run from iteration 0 to final.pt).
 
-Every stage is the SAME task family with the SAME reward set as baselines/best_s2 (s2_v1), plus, from S1 on, the fall
+Every stage is the SAME task family with the SAME reward set as the earlier s2_v1 baseline, plus, from S1 on, the fall
 penalty (S0 learns to stand and roll without it), on the official XTerra leg curve with flipped braking from
 iteration 0. Stages only open difficulty:
 

@@ -42,7 +42,7 @@ documented paths):
    significantly worse, and falls at 40 ms are not higher.
 7. `final`:
    - fresh seeds 300-395 and 400-495;
-   - the S5 winner vs the accepted S6 step, with `baselines/best_s2` (raw and governed) as the bar;
+   - the S5 winner vs the accepted S6 step, with the earlier best_s2 baseline (not in this repository) as the bar;
    - export to `./final.pt`, `./deploy.yaml` and `submission/`.
 
 S0 has a pilot check at iteration 1000: if the command ranges are not widening or the episode length is not rising,

@@ -51,7 +51,7 @@ class TestHeadingHold(unittest.TestCase):
         m = torch.jit.load(str(REPO / "final.pt"))
         c = m.inner.inner
         self.assertEqual(c.lo[:3].tolist(), [-1.5, -1.0, -1.5])
-        self.assertEqual(c.hi[:3].tolist(), [7.0, 1.0, 1.5])
+        self.assertEqual(c.hi[:3].tolist(), [7.5, 1.0, 1.5])   # C75 trained to the 7.5 m/s cap
         self.assertEqual(float(m.inner.k), 2.0)
 
 

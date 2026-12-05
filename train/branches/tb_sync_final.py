@@ -1,4 +1,4 @@
-"""ONE continuous TensorBoard run from S0 iteration 0 through SX -> SW1_300 -> SW2_300 -> S70_299 -> S75_300 -> E75 -> C75
+"""ONE continuous TensorBoard run from S0 iteration 0 through SX -> SW1_300 -> SW2_300 -> S70_299 -> S75_300 -> C75_1000
 (logs/tensorboard/curriculum). The pipeline's own train/eval/tb_sync.py does all the work (same curves, same warm-up
 rule, same Gate/... curves, same custom-scalars layout); only its inputs are set here:
   * S0 .. S4V: the pipeline's runs (logs/pipeline/state.json -> logs/pipeline/<stage>/runs/<run>), each cut at its
@@ -6,12 +6,12 @@ rule, same Gate/... curves, same custom-scalars layout); only its inputs are set
     the next stage started from; the iterations each stage trained after it are not on the path;
   * the speed-6 & wheel-limit chain, each cut at the checkpoint the next stage started from: S5A (m399) -> S5P (m399) ->
     S6 (m200) -> S7 (m399) -> S8 (m399) -> SX (m399) -> SW1 (SW1_300, wheel 35 -> 33-35 rad/s) ->
-    SW2 (SW2_300, held [33, 35] rad/s polish) -> S70 (S70_299, cap 7.0) -> S75 (S75_300, cap 7.5) -> E75 (edge-case stage on S75_300, cap 7.5; model_399)
-    -> C75 (action-std convergence of E75_399); a stage enters once its checkpoint is selected (logs/speed6/<NN>/selected);
+    SW2 (SW2_300, held [33, 35] rad/s polish) -> S70 (S70_299, cap 7.0) -> S75 (S75_300, cap 7.5) -> C75 (action-std convergence of S75_300, method A; model_1000 =
+    final.pt); a stage enters once its checkpoint is selected (logs/speed6/<NN>/selected);
   * Gate/... points: pipeline gates (S0-S4V) and the evaluation gate of each path checkpoint (logs/speed6/eval/...,
     logs/speed6/<NN>/eval), plus flat speed at cmd 6.0 / 6.5 / 7.0 from the evaluations' speedprobe_hi.json;
 Pipeline/stage: S0..S4 = 0..4, S4S 5, S4T 6, S4V 7, S5A 8, S5P 9, S6 10, S7 11, S8 12, SX 13,
-SW1 14, SW2 15, S70 16, S75 17, E75 18, C75 19.
+SW1 14, SW2 15, S70 16, S75 17, C75 18.
 x axis = cumulative iteration. usage: tb_sync_final.py [--loop 120]   (rebuilds from scratch when run without --loop)
 """
 from __future__ import annotations
@@ -37,8 +37,7 @@ CHAIN = (("S5A", "08_S5A", 399, "S5A"), ("S5P", "09_S5P", 399, "S5P"), ("S6", "1
          ("S7", "11_S7", 399, "S7"), ("S8", "12_S8", 399, "S8"),
          ("SX", "13_SX", 399, "SX"), ("SW1", "14_SW1", None, "SW1"),
          ("SW2", "15_SW2", None, "SW2"), ("S70", "16_S70", None, "S70"),
-         ("S75", "17_S75", None, "S75"), ("E75", "18_E75", None, "E75"),
-         ("C75", "19_C75", None, "C75"))
+         ("S75", "17_S75", None, "S75"), ("C75", "18_C75", None, "C75"))
 
 
 def _selected(folder: str) -> int | None:
@@ -56,7 +55,7 @@ T.PIPE = VPIPE
 T.OUT = REPO / "logs" / "tensorboard" / "curriculum"
 T.CURSOR = T.OUT / "_cursor.json"
 T.HINT["Pipeline/stage"] = ("stage index (S0..S4 = 0..4, S4S 5, S4T 6, S4V 7; speed-6: S5A 8, S5P 9, S6 10, S7 11, "
-                            "S8 12, SX 13; SW1 14, SW2 15, S70 16, S75 17, E75 18, C75 19)")
+                            "S8 12, SX 13; SW1 14, SW2 15, S70 16, S75 17, C75 18)")
 T.IMPORTANT = tuple(T.IMPORTANT) + ("Curriculum/wheel_limit/frac", "Curriculum/wheel_limit/w_lo",
                                     "Curriculum/wheel_limit/w_hi")
 
