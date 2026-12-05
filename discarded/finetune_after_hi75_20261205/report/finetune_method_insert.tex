@@ -1,0 +1,201 @@
+%% needs \usepackage{algorithm,algorithmic} in the preamble
+%% ---------------------------------------------------------------------
+%% Replacement for the "Robustness fine-tune (step 17)" paragraph in Sec. VII.
+%% Source of truth: fine_tune/robustmaxnew.yaml, fine_tune/pbt/{coordinator,worker,eval_robustmaxnew,
+%% robustmaxnew,pbt_rm_new,pbt_sm,pbt_v2}.py, e2e_env_cfg.py (REWARD_GROUPS). Numbers below are the code's.
+%% ---------------------------------------------------------------------
+
+\subsection{Robustness fine-tune: CDCL-guided population search}
+\label{sec:VII-pbt}
+
+\textbf{Idea.} After the speed curriculum, the remaining weakness is robustness: falls on rough terrain, payload
+and pushes, self-contacts and motor heating. More training of the same reward makes the policy faster but not
+safer. We therefore search over the \emph{weights} of the reward, not over network parameters. The search combines
+population-based training (PBT)~\cite{jaderberg2017pbt} with the memory of conflict-driven clause learning
+(CDCL), the method of modern SAT solvers~\cite{marques1999grasp}. From PBT it takes a population that trains in
+parallel, copies its best member and perturbs it. From CDCL it takes three ideas. It learns from failures:
+rejected members still train a model of which direction helps. It never repeats a failed assignment (tabu). It
+\emph{backjumps} to an earlier good state when a branch gets worse. Every candidate is judged on independent
+deployment tests, never on training reward.
+
+\textbf{Start model and anchor.} The reference REF is hi75 (model\_300, trained to a 7.5\,m/s command cap). Every
+member warm-starts from a checkpoint in the search, never from scratch. It keeps the carried terrain and
+domain-randomisation curriculum, with the disturbance forces frozen at their final ranges. It trains with the KL
+anchor \eqref{eq:6} to REF at every command ($\beta = 0.15$). The anchor keeps a member near the deployed gait
+while the reward weights change, so a member cannot buy robustness by abandoning speed.
+
+\textbf{Reward groups.} The reward terms are split into three buckets. A check when the environment is built makes
+sure each term is in exactly one.
+\begin{itemize}
+\item \emph{Searched groups}, each with one multiplicative scale $s_g$:
+  G1 attitude and centre of gravity (vertical and roll/pitch rates, flat orientation, upright, nose-down rate, ride
+  attitude rate, CG circle and CG rate), $s\in[0.25,4]$;
+  G2 joint pose and stance (joint position, hip deviation, left/right mirror, stand still), $[0.25,4]$;
+  G3 gait and reflexes (feet air time and its variance, diagonal-pair gait, stroke headroom, stumble reflex),
+  $[0.25,4]$;
+  G4 effort and smoothness (joint torques, joint and wheel accelerations, joint power, action rate, leg
+  smoothness, contact forces), $[0.25,4]$;
+  G5 thigh drive, the speed lever, $[0.5,2.5]$.
+\item \emph{Anchor terms} are never scaled: velocity and yaw tracking and stand-hold.
+\item \emph{Fixed terms} are safety terms and are never scaled: base height, CG outside the support polygon,
+  joint limits, soft torque limit, undesired contacts, self-clearance, fall penalty and sustained torque.
+\end{itemize}
+The search can change the balance between posture, gait, effort and speed. It can never weaken a safety
+constraint or the command tracking.
+
+\textbf{Population and rounds.} Five members train in each round, one after another on one GPU (4096 robots, 500
+PPO iterations, about 26\,min each). Round 1 starts from REF with fixed probes: m0 \{\} (a control with unchanged
+weights), m1 $\{\mathrm{G1}{\times}1.4\}$, m2 $\{\mathrm{G3}{\times}1.4\}$, m3
+$\{\mathrm{G2}{\times}1.3,\mathrm{G5}{\times}1.25\}$ and m4 $\{\mathrm{G4}{\times}0.8,\mathrm{G1}{\times}1.2\}$.
+While one member trains, the members already trained are evaluated on 12 CPU workers. A round takes about 3\,h.
+There are at most 6 rounds. Every segment is recorded with its parent, scales, seed, checkpoint hash and code
+hash, so any lineage can be replayed. A member refuses to train if the code hash differs from the one recorded
+when the search started.
+
+\textbf{Evaluation of one member.} All tests run on 34\,rad/s wheels, the middle of the organisers' 33--35\,rad/s
+band, with speed also checked at 33 and 35\,rad/s.
+\begin{enumerate}
+\item \emph{Pre-check (which checkpoint).} model\_300 and model\_500 are compared on 250\,N push tests (standing
+  with 10\,kg, and moving at 1, 3 and 5\,m/s), then on falls in 144 stress-test runs on two seed sets, then on slow
+  push recoveries, then on speed. The member continues from the checkpoint that wins.
+\item \emph{Full battery.} 288 Terrain.py runs on the screen seeds and 288 on fresh seeds, which change every
+  round, so that no member is tuned to one seed set. The deploy audit (307 checks). Slopes up to
+  25\textdegree. Sustained 5\,s RMS torque at 5.5--7.5\,m/s with 0 and 10\,kg. Speed probes at command 6.0, 6.5, 7.0
+  and 7.5\,m/s with 0 and 10\,kg. On the GPU, self-contacts and wheel--wheel contacts for 1024 robots over 1000
+  steps.
+\end{enumerate}
+
+\textbf{Score.} Every metric is paired with REF on the same seeds. The robustness index is
+\begin{equation}
+R = \underbrace{2\Delta_{\mathrm{falls}} + \Delta_{\mathrm{fast\,trip\,falls}}
+    + 0.25\,\Delta_{\mathrm{unrecovered}} + \Delta_{\mathrm{ww\,falls}}}_{R_{\mathrm{fall}}}
+  + \underbrace{\frac{\Delta g_{\min}}{5\,\mathrm{mm}} + \frac{\Delta\tau}{0.5\,\mathrm{N\,m}}
+    + 0.25\,\Delta_{\mathrm{audit}} + 2\frac{\Delta_{\mathrm{selfcol}}}{\max(10,\,0.1\,n^{\mathrm{REF}}_{\mathrm{selfcol}})}}_{R_{\mathrm{margin}}},
+\end{equation}
+where each $\Delta$ has the sign that makes a safer member score higher: fewer falls, a larger self-clearance gap
+$g_{\min}$, lower peak sustained torque $\tau$, more audit passes and fewer self-contacts. Falls are summed over
+the screen and fresh seeds. The speed score $F_{\mathrm{speed}}$ is the speed gain over REF in units of 0.05\,m/s.
+It weights 10\,kg by 70\% and 0\,kg by 30\%, spread evenly over the scored commands.
+
+\textbf{Vetoes (hard limits).} A member is rejected if any of the following holds:
+\begin{itemize}
+\item any audit or slope fall or self-contact, a self-clearance gap below 15\,mm, or a lost critical audit check;
+\item more than 3 audit checks below REF, or turn yaw error more than 0.03 above REF;
+\item more than 5/288 screen falls, or more than $\min(6,\,\mathrm{REF}_{\mathrm{fresh}}{+}2)$ fresh falls;
+\item more than REF$+2$ falls in any one scenario;
+\item trips per minute above $1.15\times$ REF, or more than REF$+8$ unrecovered trips;
+\item sustained torque above 26.5\,N\textperiodcentered{}m;
+\item more wheel--wheel contacts than REF beyond Poisson noise, more falls after one than REF, or more than
+  $1.25\times$ REF self-contacts;
+\item mean speed more than 0.10\,m/s below REF (34\,rad/s), or more than 0.15\,m/s below REF (33\,rad/s);
+\item any fall at 33\,rad/s.
+\end{itemize}
+Robustness is not allowed to cost speed, and speed is not allowed to cost safety.
+
+\textbf{Ranking.} Members that pass every limit are ranked lexicographically. Those within a noise band of
+$\varepsilon_R = 2.5$ of the best $R$ tie on robustness and are ordered by $F_{\mathrm{speed}}$. The rest are
+ordered by $R$.
+
+\textbf{Next round: exploit, explore, backjump.} Each member gets one action.
+\begin{itemize}
+\item \emph{Rank 1} continues on its own scales.
+\item \emph{Rejected} members, and the bottom member if it is at least 2.0 in $R$ behind the best and has had one
+  round of grace, are replaced. They copy the best member (\emph{exploit}) and get perturbed scales
+  (\emph{explore}).
+\item A member that scores more than 2.0 below its own parent \emph{backjumps} to the parent with new scales. Its
+  failed scales become tabu.
+\item Other members continue.
+\end{itemize}
+Exploration nudges every group up or down by a factor of 1.25 or 0.8, or 1.1 or 0.9 for a group that appears in a
+learned rule, clipped to the group's range. If every member was rejected, the search does not restart blindly.
+\emph{Soft recovery} continues from the least-penalised member that has no audit or slope safety failure and a
+penalty $P_{\mathrm{pen}}\le 4$. Only when no such member exists does it restart from REF.
+
+\textbf{Direction model (learning from failures).} The direction of each nudge comes either from a coin flip or
+from a ridge-regression surrogate. The surrogate is fitted on every finished segment, rejected ones included. Its
+features are $[1,\ \log s_{\mathrm{G1}},\dots,\log s_{\mathrm{G5}},\ R_{\mathrm{parent}}]$. Its two targets are
+$R - P_{\mathrm{pen}}$ and $F_{\mathrm{speed}} - 0.5P_{\mathrm{pen}}$. $P_{\mathrm{pen}}\ge0$ is a smooth penalty
+for how far a member is past each limit: excess falls, torque, lost audit checks, safety failures and speed
+deficit. A rejected member therefore still says \emph{how far} it missed and in which direction. The model becomes
+active after 6 points. Each group then follows the sign of the robustness gradient, or of the speed gradient when
+the robustness gradient is flat ($|\partial R|<0.15$), with probability \emph{trust}; otherwise its direction is
+random. Trust starts at 0.6 and moves by 0.1 per round within $[0.5, 0.9]$, up when the model's nudges agree with
+its gradient more often than the random ones.
+
+\textbf{Conflict memory.} An archive keeps every segment. A proposal is blocked if the same scales were already
+trained from the same parent, if it is a failed segment's scales, or if it is already planned this round. It is
+also blocked if it violates a learned \emph{nogood rule}: a conjunction of scale bounds that held, over a minimum
+number of iterations, when a member failed. For example, the earlier S4V search learned
+$s_{\mathrm{G2}}\le0.5\wedge s_{\mathrm{G1}}\le1.0$. Rules are reviewed by hand before they are used and are
+reset for each new REF, so the hi75 search starts with none. A blocked proposal falls back to the next of the
+$2^5$ direction patterns, ranked by the model's predicted $R$ and then predicted speed. When every pattern is
+blocked, the member restarts from REF.
+
+\begin{algorithm}[!tb]
+\caption{CDCL-guided population search over reward-group scales}
+\label{alg:pbt}
+\begin{algorithmic}[1]
+\STATE Archive $\mathcal{A}\gets\{\mathrm{REF}\}$; rules $\mathcal{N}\gets\emptyset$; trust $t\gets0.6$
+\STATE Round 1: members $m_0..m_4$ start from REF with fixed probe scales
+\FOR{round $r=1..6$}
+  \FOR{each member $m$ (GPU, sequential)}
+    \STATE warm-start from parent; train 500 it.\ with scales $s_m$, KL anchor to REF
+    \STATE pre-check model\_300 vs model\_500 (push, 144 runs, recoveries, speed)
+    \STATE full battery on CPU (overlaps next member's training); store in $\mathcal{A}$
+  \ENDFOR
+  \STATE vetoes, $R$, $F_{\mathrm{speed}}$, $P_{\mathrm{pen}}$ for every member (paired vs REF)
+  \STATE fit ridge surrogate on all of $\mathcal{A}$ (rejected included); update $t$
+  \STATE rank passing members: $R$ within $\varepsilon_R$, then $F_{\mathrm{speed}}$
+  \FOR{each member $m$}
+    \IF{rank 1 \OR (passing \AND not bottom)} \STATE continue
+    \ELSIF{$R_m < R_{\mathrm{parent}} - 2$} \STATE backjump to parent, $s_m$ tabu, nudge
+    \ELSE \STATE exploit best (or soft-recovery parent, or REF) and nudge
+    \ENDIF
+    \STATE nudge: per group, direction = sign of surrogate gradient w.p.\ $t$ else random;
+           factor 1.25/0.8; reject if repeated, tabu or blocked by $\mathcal{N}$; else next of $2^5$ patterns
+  \ENDFOR
+  \IF{stop rule} \STATE \textbf{break} \ENDIF
+\ENDFOR
+\STATE acceptance: each round's best + REF on $3\times96$ unseen seeds; winner must pass every veto
+\end{algorithmic}
+\end{algorithm}
+
+\textbf{Stopping and acceptance.} The search stops after 6 rounds, or from round 3 on when the best $R$ has not
+improved by 0.5 over two rounds. It also stops when every member has been rejected in two rounds \emph{and} the
+best penalised score $\max(R - P_{\mathrm{pen}})$ did not improve between them, so a search that is still
+approaching the limits keeps going. Each round's best and REF are then re-tested on 3$\times$96 never-used seeds.
+A winner must still pass every limit there. If none passes, no model is shipped and the candidates are reported.
+
+\textbf{Result.} The best member was the round-1 control m0, with every scale at 1.0. It is hi75 trained 500 more
+iterations on its own reward under the anchor. Its gain therefore comes from the anchored continuation, not from
+re-weighting. The pre-check chose model\_500 over model\_300: no push-test failures for either, then 5 against 32
+falls in 144 stress-test runs. Table~\ref{tab:ft} compares it with hi75 on 34\,rad/s wheels, scored up to the
+7.0\,m/s command.
+
+\begin{table}[!tb]
+\centering
+\caption{Robustness fine-tune: round-1 m0 (model\_500) against its start model hi75 (34\,rad/s wheels).}
+\label{tab:ft}
+\begin{tabular}{lcc}
+\hline
+ & hi75 & m0, model\_500 \\
+\hline
+Falls, screen (288 runs) & 38 & \textbf{13} \\
+Falls, fresh seeds (288 runs) & 30 & \textbf{18} \\
+Falls, pre-check (144 runs) & -- & 5 \\
+Push tests, 250\,N (4) & -- & all recovered \\
+Slopes $\le25^\circ$, falls / 72 & 0 & 0 \\
+Self-contacts (1024 robots) & 173 & \textbf{130} \\
+Deploy audit (of 307) & \textbf{275} & 270 \\
+Sustained torque (N\textperiodcentered{}m) & 28.5 & \textbf{27.2} \\
+Speed 0\,kg at 6.0 / 6.5 / 7.0\,m/s & 6.28 / 6.51 / 6.66 & \textbf{6.29 / 6.63 / 6.73} \\
+Speed 10\,kg at 6.0 / 6.5 / 7.0\,m/s & \textbf{5.79 / 5.88 / 5.58} & 5.77 / 5.66 / 4.46 \\
+\hline
+\end{tabular}
+\end{table}
+
+m0 roughly halved the falls on both seed sets and cut self-contacts by a quarter. It kept or slightly raised the
+no-load speed. The costs were 10\,kg speed at 7.0\,m/s (4.46 against 5.58\,m/s), five audit checks and three falls
+after wheel--wheel contacts. It does not meet every limit: 13 screen falls against a cap of 5, 27.2 against
+26.5\,N\textperiodcentered{}m, and audit 270 against the floor of 272. By the search's own rule it is therefore a
+candidate, not an accepted winner.

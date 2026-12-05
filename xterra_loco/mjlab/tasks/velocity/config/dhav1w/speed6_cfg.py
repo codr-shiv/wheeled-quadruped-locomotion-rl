@@ -38,6 +38,41 @@ def apply_speed6(cfg, P: dict, play: bool) -> None:
         for name in om.get("height_cols", ("boxes_c", "boxes_d")):
             gen.sub_terrains[name] = dataclasses.replace(gen.sub_terrains[name],
                                                          box_height_range=tuple(float(x) for x in om["heights"]))
+    # ---- stage 4B (E75, REPRODUCE_SX_TO_C75.md 4B.1): 3D pyramid slopes <= max_deg (terrain geometry) ----
+    sl = S.get("slope_terrain") or {}
+    if sl.get("enabled"):
+        import math
+        from mjlab.terrains import HfPyramidSlopedTerrainCfg
+        if float(sl.get("low_mu_frac", 0.0)) != 0.0:
+            raise ValueError("slope_terrain.low_mu_frac is not used (stage 4B keeps it 0.0)")
+        for name, share in (sl.get("shares") or {}).items():
+            gen.sub_terrains[name] = dataclasses.replace(gen.sub_terrains[name], proportion=float(share))
+        tan = math.tan(math.radians(float(sl.get("max_deg", 25.0))))
+        for name, inv, key in (("slope_up", True, "slope_up_share"), ("slope_down", False, "slope_down_share")):
+            gen.sub_terrains[name] = HfPyramidSlopedTerrainCfg(
+                proportion=float(sl[key]), slope_range=(0.0, tan), platform_width=float(sl.get("platform_m", 2.0)),
+                inverted=inv, horizontal_scale=float(sl.get("horizontal_scale", 0.2)))
+    slope_cols = tuple(i for i, n in enumerate(gen.sub_terrains) if n.startswith("slope"))
+    box_cols = tuple(i for i, n in enumerate(gen.sub_terrains) if n in BOX_COLS)
+    # ---- stage 4B: exact 20 ms sensor delay (actor sensor terms delayed; actuator lag buffers set per episode) ----
+    la = S.get("latency") or {}
+    if la.get("enabled"):
+        from xterra_loco.mjlab.tasks.velocity.config.dhav1w.e2e_env_cfg import _DELAY_TERMS
+        from xterra_loco.mjlab.tasks.velocity.mdp import adr
+        for name in _DELAY_TERMS:
+            t = cfg.observations["actor"].terms[name]
+            cfg.observations["actor"].terms[name] = dataclasses.replace(t, func=adr.obs_delayed(t.func, name))
+        robot = cfg.scene.entities["robot"]
+        acts = []
+        for a in robot.articulation.actuators:
+            is_wheel = any("wheel" in e for e in a.target_names_expr)
+            acts.append(dataclasses.replace(a, delay_min_lag=0 if is_wheel else 1, delay_max_lag=dt.LAG_CAPACITY,
+                                            delay_hold_prob=1.0, delay_update_period=0))
+        robot.articulation = dataclasses.replace(robot.articulation, actuators=tuple(acts))
+    # ---- stage 4B: extra self-clearance pairs (left-right calves / wheel-calf, same-side wheel-hip) ----
+    if S.get("extra_self_clearance") and "self_clearance" in cfg.rewards:
+        sc = cfg.rewards["self_clearance"]
+        cfg.rewards["self_clearance"] = dataclasses.replace(sc, params={**sc.params, "extra_pairs": True})
     wa = S.get("wheel_adapt") or {}
     if wa.get("enabled"):
         w_cap = float(C.WHEEL_MAX_SPEED)
@@ -56,10 +91,15 @@ def apply_speed6(cfg, P: dict, play: bool) -> None:
     if om.get("enabled") and float(om.get("row_mix", 0.0)) > 0 and "terrain_levels" in cfg.curriculum:
         cols = tuple(names.index(n) for n in om.get("mix_cols", BOX_COLS))
         cl = cfg.curriculum["terrain_levels"]
-        cfg.curriculum["terrain_levels"] = CurriculumTermCfg(
-            func=s6.terrain_levels_box_mix,
-            params={"command_name": cl.params.get("command_name", "twist"), "frac": float(om["row_mix"]),
-                    "row_lo": int(om.get("row_lo", 7)), "cols": cols})
+        mix = {"command_name": cl.params.get("command_name", "twist"), "frac": float(om["row_mix"]),
+               "row_lo": int(om.get("row_lo", 7)), "cols": cols}
+        if sl.get("enabled") and float(sl.get("row_mix", 0.0)) > 0:   # stage 4B: steep slope rows
+            mix.update(slope_cols=slope_cols, slope_frac=float(sl["row_mix"]), slope_row_lo=int(sl.get("row_lo", 6)))
+        cfg.curriculum["terrain_levels"] = CurriculumTermCfg(func=s6.terrain_levels_box_mix, params=mix)
+    if slope_cols and "tilt_gravity" in cfg.events:   # geometric slopes are never also tilted by gravity
+        tg = cfg.events["tilt_gravity"]
+        cfg.events["tilt_gravity"] = dataclasses.replace(
+            tg, params={**tg.params, "skip_cols": slope_cols, "low_mu_frac": float(sl.get("low_mu_frac", 0.0))})
     # ---- corner payload share ----
     if S.get("corner_lane") is not None:
         bi = cfg.events["base_inertia"]
@@ -73,13 +113,44 @@ def apply_speed6(cfg, P: dict, play: bool) -> None:
     lane = S.get("lane") or {}
     lane_lo = float(lane.get("lo", 5.0))
     dash_lo = float(S["dash_lane_lo"]) if S.get("dash_lane_lo") is not None else float(d.get("lo", lane_lo))
+    ed = (S.get("edge") or {}) if (S.get("edge") or {}).get("enabled") else {}
+    ln = (S.get("launch") or {}) if (S.get("launch") or {}).get("enabled") else {}
+    for k in ("dash_tilt_keep_p", "mid_brake_p"):
+        if float(ed.get(k, 0.0)) != 0.0:
+            raise ValueError(f"edge.{k} is not used (stage 4B keeps it 0.0)")
     s6.upgrade_to_speed6_command_cfg(cfg, lane_share=float(lane.get("share", 0.0)), lane_lo=lane_lo,
-                                     dash_lo=dash_lo, acs_floor_end=v0_end if wa_shift else None)
+                                     dash_lo=dash_lo, acs_floor_end=v0_end if wa_shift else None,
+                                     edge_box_share=float(ed.get("box_share", 0.0)), edge_box_cols=box_cols,
+                                     edge_slope_share=float(ed.get("slope_share", 0.0)), edge_slope_cols=slope_cols,
+                                     mid_brake_p=float(ed.get("mid_brake_p", 0.0)),
+                                     launch_share=float(ln.get("share", 0.0)), launch_lo=float(ln.get("lo", 3.0)),
+                                     launch_rest_v=float(ln.get("rest_v", 0.5)))
+    if ln:   # stage L75: launch-lane share in the training log
+        cfg.curriculum["launch"] = CurriculumTermCfg(func=s6.launch_log, params={})
     if float(d.get("p", 0.0)) > 0:
         cfg.events["dash_reset"] = EventTermCfg(   # appended: runs after reset_base and tilt_gravity
             func=s6.dash_reset, mode="reset",
             params={"p": float(d["p"]), "back": float(d.get("back", 3.0)), "yaw": float(d.get("yaw", 0.1)),
                     "column": d.get("column", "flat")})
+    if ed:   # stage 4B: random spawn yaw on box / slope tiles (after dash_reset)
+        cfg.events["edge_reset"] = EventTermCfg(
+            func=s6.edge_reset, mode="reset",
+            params={"box_cols": box_cols, "slope_cols": slope_cols, "box_yaw_p": float(ed.get("box_yaw_p", 0.0)),
+                    "slope_yaw_p": float(ed.get("slope_yaw_p", 0.0))})
+    if la.get("enabled"):   # stage 4B: loop latency fixed at 20 ms, sampled with the ADR dims, split per episode
+        lo_ms, hi_ms = float(la.get("min_ms", 20.0)), float(la.get("max_ms", 20.0))
+        dim = {"nominal": 20.0, "lim_lo": 20.0, "lim_hi": max(25.0, hi_ms), "delta": 5.0, "fixed": True,
+               "init_lo": lo_ms, "init_hi": hi_ms}
+        seen = set()
+        for key, store in (("xt_adr_sample", cfg.events), ("xt_adr", cfg.curriculum)):
+            if key in store and id(store[key].params["dims"]) not in seen:
+                seen.add(id(store[key].params["dims"]))
+                store[key].params["dims"]["loop_latency_ms"] = dict(dim)
+        cfg.events["loop_latency"] = EventTermCfg(
+            func=dt.loop_latency_reset, mode="reset",
+            params={"p_nominal": float(la.get("p_nominal", 0.5)), "obs_prob": float(la.get("obs_prob", 1.0)),
+                    "exact_obs_20ms": bool(la.get("exact_obs_20ms", False))})
+        cfg.curriculum["loop_latency"] = CurriculumTermCfg(func=dt.loop_latency_log, params={})
     # ---- doc 2.B: rewards ----
     R = cfg.rewards
     st = S.get("stumble") or {}

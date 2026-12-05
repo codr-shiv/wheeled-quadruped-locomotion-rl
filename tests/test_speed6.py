@@ -15,7 +15,7 @@ REPO = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO))
 from xterra_loco.mjlab.tasks.velocity.mdp import speed6_terms as s6  # noqa: E402
 
-STAGES = ("speed6_dash_lane", "speed6_P", "speed6_stage1", "speed6_stage2", "speed6_stage3", "speed6_stage4", "speed6_stage5")
+STAGES = ("S5A", "S5P", "S6", "S7", "speed6_stage3", "S8", "SX")
 
 
 def build(cfg_path: Path, stage: str = "S4V", play: bool = False):
@@ -42,7 +42,7 @@ class TestConfigs(unittest.TestCase):
             self.assertEqual(keep(head), keep(base), name)
             y = yaml.safe_load(txt)
             self.assertTrue(y["speed6"]["enabled"], name)
-            self.assertEqual(y["speed"]["same_side"]["enabled"], name in ("speed6_stage1", "speed6_stage2", "speed6_stage3", "speed6_stage4", "speed6_stage5"))
+            self.assertEqual(y["speed"]["same_side"]["enabled"], name in ("S6", "S7", "speed6_stage3", "S8", "SX"))
 
 
 class TestEnv(unittest.TestCase):
@@ -61,7 +61,7 @@ class TestEnv(unittest.TestCase):
         self.assertEqual(b.rewards["stumble_reflex"].params["frames"], 3)
 
     def test_a2(self):
-        e = self.st["speed6_dash_lane"]
+        e = self.st["S5A"]
         tw = e.commands["twist"]
         self.assertIsInstance(tw, s6.Speed6VelocityCommandCfg)
         self.assertEqual((tw.lane_share, tw.lane_lo, tw.dash_lo), (0.15, 5.0, 5.0))
@@ -69,10 +69,10 @@ class TestEnv(unittest.TestCase):
         self.assertEqual(list(e.events)[-1], "dash_reset")
         self.assertNotIn("payload", e.observations["critic"].terms)
         self.assertEqual(set(e.rewards), set(self.base.rewards))   # rewards identical to S4V
-        self.assertIn("payload", self.st["speed6_P"].observations["critic"].terms)
+        self.assertIn("payload", self.st["S5P"].observations["critic"].terms)
 
     def test_stage1(self):
-        e = self.st["speed6_stage1"]
+        e = self.st["S6"]
         g = e.scene.terrain.terrain_generator
         self.assertEqual(tuple(g.sub_terrains["boxes_c"].box_height_range), (0.07, 0.12))
         self.assertEqual(tuple(g.sub_terrains["boxes_a"].box_height_range), (0.025, 0.12))
@@ -90,7 +90,7 @@ class TestEnv(unittest.TestCase):
         self.assertEqual(e.commands["twist"].dash_lo, 4.0)
 
     def test_stage2_stage3(self):
-        e2, e3 = self.st["speed6_stage2"], self.st["speed6_stage3"]
+        e2, e3 = self.st["S7"], self.st["speed6_stage3"]
         self.assertEqual(e2.commands["twist"].dash_lo, 5.5)
         self.assertEqual(e2.commands["twist"].lane_lo, 4.0)
         self.assertAlmostEqual(e2.rewards["thigh_drive"].weight, 0.75)
@@ -104,7 +104,7 @@ class TestEnv(unittest.TestCase):
         self.assertEqual(e3.rewards["self_clearance"].params["same_side"]["floor"], 0.045)
 
     def test_stage4(self):
-        e3, e4 = self.st["speed6_stage3"], self.st["speed6_stage4"]
+        e3, e4 = self.st["speed6_stage3"], self.st["S8"]
         self.assertAlmostEqual(e4.rewards["sustained_torque"].weight, -3.0)
         self.assertEqual(e4.rewards["sustained_torque"].params["frac"], 0.48)
         self.assertAlmostEqual(e4.rewards["thigh_drive"].weight, 0.75)
@@ -115,7 +115,7 @@ class TestEnv(unittest.TestCase):
         self.assertEqual(e4.commands["twist"].dash_lo, 5.5)
 
     def test_stage5(self):
-        e4, e5 = self.st["speed6_stage4"], self.st["speed6_stage5"]
+        e4, e5 = self.st["S8"], self.st["SX"]
         g = e5.scene.terrain.terrain_generator
         for c in ("boxes_a", "boxes_b", "boxes_c", "boxes_d"):
             self.assertEqual(tuple(g.sub_terrains[c].box_height_range), (0.07, 0.12), c)
@@ -128,7 +128,7 @@ class TestEnv(unittest.TestCase):
         self.assertEqual(e5.events["base_inertia"].params["corner_frac"], 0.6)
 
     def test_play_keeps_critic_payload(self):
-        e = build(REPO / "configs/branches/speed6_P.yaml", play=True)
+        e = build(REPO / "configs/branches/S5P.yaml", play=True)
         self.assertIn("payload", e.observations["critic"].terms)
 
 

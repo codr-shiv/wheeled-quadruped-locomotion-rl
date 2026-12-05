@@ -70,8 +70,8 @@ WHEEL_SATURATION_EFFORT = EFFORT_WHEEL
 #   WHEEL_MAX_SPEED -- the speed the wheel actually reaches; sets the forward
 #     ceiling (x DHAV1W_WHEEL_RADIUS 0.086 m = 3.01 m/s).
 # Wheel era (XT_WHEEL_ERA), so `train/run_all.py --from-zero` rebuilds every stage on the wheels it was trained on:
-#   "w35" (default): organisers' 2026-12-03 limit, 35.0 rad/s actual / 38.85 no-load (3.01 m/s) -- m4 onward;
-#   "w40": the plant S0 -> X2 were trained on, 40 rad/s actual / 45 no-load (3.44 m/s, damping 0.03388889).
+#   "w35" (default): organisers' 2026-12-03 limit, 35.0 rad/s actual / 38.85 no-load (3.01 m/s) -- SW1 onward;
+#   "w40": the plant S0 -> SX were trained on, 40 rad/s actual / 45 no-load (3.44 m/s, damping 0.03388889).
 # The plain literals below are the shipped (w35) values: deploy.yaml, the MJCF and every parser of this file
 # (xterra_loco/actuator_curves.py reads plain assignments only) see them; the w40 override is for training only.
 WHEEL_NO_LOAD_SPEED = 38.85

@@ -4,35 +4,44 @@
     $PY train/run_all.py              # resume: every finished step is skipped (its output exists)
     $PY train/run_all.py --dry        # print the plan and which steps are done
     $PY train/run_all.py --from-zero  # move every earlier output to logs/_previous_<ts>/ first, then run everything
-    $PY train/run_all.py --stop-after chain   # run / collect up to the end of the speed-6 chain, then TensorBoard
-    $PY train/run_all.py --skip-std   # final.pt = wheel34's selected checkpoint, no std reduction (final.pt of 2026-12-03)
+    $PY train/run_all.py --export     # + evaluate the last step (C75) and export it to final.pt (user's call)
+
+Stage names (user 2026-12-05): S0 .. S4V, S5A, S5P, S6, S7, S8, SX, SW1, SW2, S70, S75, E75, C75 (logs/STAGE_NAMES.md maps
+them to the earlier names). The curriculum is S0 -> ... -> S75 -> E75 -> C75 (a launch-lane stage L75 on E75_399 was tried on 2026-12-05 and
+dropped: discarded/l75_launch_lane_20261205/, discarded_logs/L75_*). The robustness fine-tunes on S70 / S75 and
+the earlier action-std tests on S75 are off the path: code in discarded/finetune_after_hi75_20261205/, logs in
+discarded_logs/ (kept, not deleted).
 
 Steps (each one's output is the next one's input; nothing is picked by hand):
   1. E2E pipeline S0 -> S1 -> S2 -> S3 -> S4 -> S4S -> S4T -> S4V   (train/run_pipeline.py run, configs/pipeline.yaml)
      -> logs/pipeline/<stage>/{runs,gates,selected}; S4V's selected checkpoint = model_3000
-  2. speed-6 chain on S4V's selected checkpoint (train/branches/launch_speedlane.sh, configs/branches/speed6_*.yaml,
+  2. speed-6 chain on S4V's selected checkpoint (train/branches/launch_speedlane.sh, configs/branches/<STAGE>.yaml,
      seed 42, task E2E-S4V, domain-randomisation ranges = S4V's carried ranges; docs/speed6/SPEED6_REBUILD.md):
-       08 A2 (dash lane, cap 6.5, 400 it) -> 09 P (cap 6.5, 400) -> 10 stage1 (cap 6.5, 201; model_200 used) ->
-       11 stage2 (cap 7.0, 400) -> 12 stage4 (cap 7.0, 400); KL anchor 0.3 to S4V's selected, commands <= 5.5 m/s;
-       13 X2 (stage5 config, cap 7.0, 400 it, warm start + KL anchor 0.3 = stage4 model_399, every command)
-       14 wheel_m4 (Lim_33-35: actual max wheel speed 33-35 rad/s): X2's env + configs/branches/speed6_wheel_m4.yaml
+       08 S5A (dash lane, cap 6.5, 400 it) -> 09 S5P (cap 6.5, 400) -> 10 S6 (cap 6.5, 201; model_200 used) ->
+       11 S7 (cap 7.0, 400) -> 12 S8 (cap 7.0, 400); KL anchor 0.3 to S4V's selected, commands <= 5.5 m/s;
+       13 SX (SX.yaml, cap 7.0, 400 it, warm start + KL anchor 0.3 = S8 model_399, every command)
+       14 SW1 (Lim_33-35: actual max wheel speed 33-35 rad/s): SX's env + configs/branches/SW1.yaml
           (mixed damping / v_nl; 35 -> [33, 35] rad/s over 300 it, held 200; gates shifted to 2.924 / 2.45),
-          500 it, cap 7.0, warm start + KL anchor 0.2 = X2 model_399, every command; m4_300 (`model_300.pt`) used next.
-       15 wheel_m5 (Lim_33-35 speed polish): m4_300's env + configs/branches/speed6_wheel_m5.yaml (held [33, 35] rad/s,
+          500 it, cap 7.0, warm start + KL anchor 0.2 = SX model_399, every command; SW1_300 (`model_300.pt`) used next.
+       15 SW2 (Lim_33-35 speed polish): SW1_300's env + configs/branches/SW2.yaml (held [33, 35] rad/s,
           anneal_iters 0, boosted wide/progress/thigh_drive/stroke_headroom), 400 it, cap 6.5, warm start + KL
-          anchor 0.25 = m4_300, every command; m5_300 (`model_300.pt`) used next.
-       16 wheel_m5_hi7 (cap extension, docs/speed6/REPRODUCE_X2_TO_HI7.md): m5's config with cap 7.0, 300 it,
-          warm start + KL anchor 0.25 = m5_300, every command; hi7_299 (`model_299.pt`) used next.
-       17 wheel_m5_hi75 (same doc, stage 4): hi7's setup at cap 7.5, 500 it, warm start + KL anchor 0.25 = hi7_299;
-          hi75_300 (`model_300.pt`) used next. (Steps 18-19: robustness fine-tune, std reduction.)
-  3. conv2 action-std reduction on hi7_299 (std -> 0.25 over 1000 it, held to 1200; anchor 0.3, cap 7.0)
-     -> `logs/speed6/17_conv2` (`launch_conv2.sh`). The doc's Stage 4 "Finetune" is an empty placeholder.
+          anchor 0.25 = SW1_300, every command; SW2_300 (`model_300.pt`) used next.
+       16 S70 (cap extension, docs/speed6/REPRODUCE_SX_TO_S75.md): SW2's config with cap 7.0, 300 it,
+          warm start + KL anchor 0.25 = SW2_300, every command; S70_299 (`model_299.pt`) used next.
+       17 S75 (same doc, stage 4): S70's setup at cap 7.5, 500 it, warm start + KL anchor 0.25 = S70_299;
+          S75_300 (`model_300.pt`) used next.
+       18 E75 (edge-case stage, docs/speed6/REPRODUCE_SX_TO_C75.md 4B): configs/branches/E75.yaml (exact +20 ms sensor
+          delay on half the robots, extra self-clearance pairs, 3D pyramid slopes <= 25 deg, fast multi-directional
+          box / slope lanes), 400 it, cap 7.5, warm start + KL anchor 0.35 = S75_300, every command; model_399 (the
+          final checkpoint, user 2026-12-05) used next.
      Every training step -> logs/speed6/<NN_stage>/{runs (tfevents, params), selected (checkpoint used next), train.log}
-  4. evaluation of the final checkpoint on 34 rad/s wheels (`XT_EVAL_WHEEL_WMAX=34.0`, `XT_EVAL_WHEEL_MODE=damping`):
-     `train/branches/eval_speed6.py` + `train/branches/eval_wheel_limit.py`.
-  5. export: scripts/export_deploy.py (clamp vx -1.5..7.0 / vy 1 / wz 1.5, lateral envelope 2.943, heading hold k 2.0, zero-command wheel lock) -> final.pt +
+  3. C75: action-std convergence of E75's selected checkpoint (model_399) (train/branches/launch_conv2.sh, AnchoredPPO: std
+     -> 0.25 over 1000 it, held to 1200, KL anchor 0.3 at the current std, exploration noise moved into the env,
+     entropy 0; E75's env); the checkpoint used is recorded in logs/speed6/19_C75/selection.json.
+  4. only with --export: evaluation of the last step on 34 rad/s wheels (`XT_EVAL_WHEEL_WMAX=34.0`,
+     `XT_EVAL_WHEEL_MODE=damping`, `train/branches/eval_speed6.py`) -> logs/eval/EVALUATION.md, then export: scripts/export_deploy.py (clamp vx -1.5..7.0 / vy 1 / wz 1.5, lateral envelope 2.943, heading hold k 2.0, zero-command wheel lock) -> final.pt +
      deploy.yaml at the root and in submission/; runners/policy.py + scripts/export_final.py --check
-  6. one continuous TensorBoard run S0 -> fine-tuning: train/branches/tb_sync_final.py -> logs/tensorboard/curriculum
+  5. one continuous TensorBoard run S0 -> C75: train/branches/tb_sync_final.py -> logs/tensorboard/curriculum
 Every step appends to logs/run_all.log. Reproducible = the same procedure from this one command, not bit-identical
 (GPU nondeterminism). Leg motor = the posted o40 curve (`xterra2026`) everywhere; nothing is committed or pushed.
 """
@@ -59,7 +68,7 @@ CARRIED = "logs/pipeline/S4V/carried_ranges.json"
 #  anchor cmd max, anchor beta)
 # Wheel plant per step (XT_WHEEL_ERA, dhav1w_constants.WHEEL_ERAS): the pipeline and 08..13 were trained on the
 # 40 rad/s wheels (before commit 0913daa); the wheel-limit steps from 14 on use the organisers' 35 rad/s wheels.
-W40_STEPS = ("08_A2", "09_P", "10_stage1", "11_stage2", "12_stage4", "13_x2_anchor399")
+W40_STEPS = ("08_S5A", "09_S5P", "10_S6", "11_S7", "12_S8", "13_SX")
 
 
 def wheel_env(tag: str) -> dict:
@@ -67,41 +76,44 @@ def wheel_env(tag: str) -> dict:
 
 
 CHAIN = (
-    ("08_A2", "branch_speed6_A2", "configs/branches/speed6_dash_lane.yaml", 6.5, 400, 399, "S4V", "S4V", "5.5", 0.3),
-    ("09_P", "branch_speed6_P", "configs/branches/speed6_P.yaml", 6.5, 400, 399, "08_A2", "S4V", "5.5", 0.3),
-    ("10_stage1", "branch_speed6_stage1", "configs/branches/speed6_stage1.yaml", 6.5, 201, 200, "09_P", "S4V", "5.5", 0.3),
-    ("11_stage2", "branch_speed6_stage2", "configs/branches/speed6_stage2.yaml", 7.0, 400, 399, "10_stage1", "S4V", "5.5", 0.3),
-    ("12_stage4", "branch_speed6_stage4", "configs/branches/speed6_stage4.yaml", 7.0, 400, 399, "11_stage2", "S4V", "5.5", 0.3),
-    ("13_x2_anchor399", "branch_speed6_x2_anchor399", "configs/branches/speed6_stage5.yaml", 7.0, 400, 399, "12_stage4",
-     "12_stage4", "", 0.3),
-    ("14_wheel_m4", "branch_speed6_wheel_m4", "configs/branches/speed6_wheel_m4.yaml", 7.0, 500, 300, "13_x2_anchor399",
-     "13_x2_anchor399", "", 0.2),
-    ("15_wheel_m5", "branch_speed6_wheel_m5", "configs/branches/speed6_wheel_m5.yaml", 6.5, 400, 300, "14_wheel_m4",
-     "14_wheel_m4", "", 0.25),
-    ("16_wheel_m5_hi7", "branch_speed6_wheel_m5_hi7", "configs/branches/speed6_wheel_m5.yaml", 7.0, 300, 299,
-     "15_wheel_m5", "15_wheel_m5", "", 0.25),
-    # 17 hi75 (user 2026-12-04 ~23:55; docs/speed6/REPRODUCE_X2_TO_HI7.md stage 4): hi7's setup at cap 7.5, 500 it,
-    # warm start + KL anchor 0.25 = hi7_299 at every command, seed 42; hi75_300 (model_300.pt) used next.
-    ("17_wheel_m5_hi75", "branch_speed6_wheel_m5_hi75", "configs/branches/speed6_wheel_m5.yaml", 7.5, 500, 300,
-     "16_wheel_m5_hi7", "16_wheel_m5_hi7", "", 0.25),
+    ("08_S5A", "S5A", "configs/branches/S5A.yaml", 6.5, 400, 399, "S4V", "S4V", "5.5", 0.3),
+    ("09_S5P", "S5P", "configs/branches/S5P.yaml", 6.5, 400, 399, "08_S5A", "S4V", "5.5", 0.3),
+    ("10_S6", "S6", "configs/branches/S6.yaml", 6.5, 201, 200, "09_S5P", "S4V", "5.5", 0.3),
+    ("11_S7", "S7", "configs/branches/S7.yaml", 7.0, 400, 399, "10_S6", "S4V", "5.5", 0.3),
+    ("12_S8", "S8", "configs/branches/S8.yaml", 7.0, 400, 399, "11_S7", "S4V", "5.5", 0.3),
+    ("13_SX", "SX", "configs/branches/SX.yaml", 7.0, 400, 399, "12_S8",
+     "12_S8", "", 0.3),
+    ("14_SW1", "SW1", "configs/branches/SW1.yaml", 7.0, 500, 300, "13_SX",
+     "13_SX", "", 0.2),
+    ("15_SW2", "SW2", "configs/branches/SW2.yaml", 6.5, 400, 300, "14_SW1",
+     "14_SW1", "", 0.25),
+    ("16_S70", "S70", "configs/branches/SW2.yaml", 7.0, 300, 299,
+     "15_SW2", "15_SW2", "", 0.25),
+    # 17 S75 (user 2026-12-04 ~23:55; docs/speed6/REPRODUCE_SX_TO_S75.md stage 4): S70's setup at cap 7.5, 500 it,
+    # warm start + KL anchor 0.25 = S70_299 at every command, seed 42; S75_300 (model_300.pt) used next.
+    ("17_S75", "S75", "configs/branches/SW2.yaml", 7.5, 500, 300,
+     "16_S70", "16_S70", "", 0.25),
+    # 18 E75 (user 2026-12-05, docs/speed6/REPRODUCE_SX_TO_C75.md 4B): edge-case stage on S75_300, cap 7.5, 400 it,
+    # warm start + KL anchor 0.35 = S75_300 at every command, seed 42; model_399 used next (the final checkpoint, user
+    # 2026-12-05; recorded in logs/speed6/18_E75/selection.json).
+    ("18_E75", "E75", "configs/branches/E75.yaml", 7.5, 400, 399, "17_S75", "17_S75", "", 0.35),
 )
 WHEEL_W = "34.0"
-# 18 fine-tune (user 2026-12-04; was step 17 before hi75): robustmaxnew CDCL + PBT search on hi7_299 (fine_tune/robustmaxnew.yaml, cap 7.0),
-# run ONCE (bash fine_tune/launch_robustmaxnew.sh, then coordinator.py final); its winner's lineage (every segment's
-# scales, seed, parent, checkpoint passed on) is recorded in FT["lineage"] and is what this step reproduces: from the
-# search's own runs when they are on disk, else by replaying the segments in order (fine_tune/pbt/replay.py).
-FT = {"dir": "18_finetune", "tag": "3 fine-tune", "from": "17_wheel_m5_hi75", "suite": "fine_tune",
-      "config": "fine_tune/robustmaxnew.yaml", "hub": "logs/robustmaxnew/hub", "lineage": "fine_tune/lineage_hi7.json",
-      "replay_hub": "logs/robustmaxnew/replay_hi7", "launcher": "fine_tune/launch_robustmaxnew.sh",
-      "ref_config": "configs/branches/speed6_robusthope.yaml"}
-# 19 action-std convergence (plan: docs/handover/e2e_live/STD_CONVERGENCE.md section 7): conv2 (anchor at the current
-# std, beta 0.3; exploration noise moved into the env, k 1.0; entropy 0; std set after the update), 1000-it anneal to
-# 0.25 + 200 held, in the start model's OWN env (std_env()); the checkpoint = train/branches/select_std.py's choice
-# among SELECT_ITS (all std 0.25) vs the start model under the fine-tune's bounds; none passes -> stop, ship nothing.
-STD = {"dir": "19_conv2", "run": "branch_conv2_w35_ft", "from": "18_finetune", "cap": 7.0,
-       "anneal": 1000, "iters": 1200, "beta": 0.3, "perturb": 1.0, "select_its": (1000, 1100, 1199)}
-HI7_ENV = ("configs/branches/speed6_wheel_m5.yaml", "xTerra-Mjlab-Velocity-Dhav1w-E2E-S4V")   # hi7's own env
-EXPORT_FLAGS = ["--lat-acc", "2.943", "--vx-max", "7.0", "--heading-hold", "2.0"]   # user 2026-12-04: heading hold k 2.0; clamp 7.0 m/s (trained to 7.0)
+EXPORT_FLAGS = ["--lat-acc", "2.943", "--vx-max", "7.5", "--heading-hold", "2.0"]   # heading hold k 2.0 (user 2026-12-04); clamp 7.5 m/s = S75's trained cap (user 2026-12-05)
+# 19 C75 action-std convergence (user 2026-12-05; organisers: mean action std in training < 0.3): conv2 on E75's selected
+# checkpoint (model_399) in E75's own env (AnchoredPPO, anchor at the current std, exploration noise moved into the env,
+# std 0.25 over 1000 it, held to 1200, entropy 0, seed 42; train/branches/launch_conv2.sh). Two arms, trained one
+# after the other (user 2026-12-05), method B first: the two methods of final_submission's sub_metB / sub_metA,
+# C75B = method B (anchor beta 0.3, passed every check of our battery on S75), C75A = method A (beta 3.0). logs/speed6/19_C75/selection.json {"run": <arm>, "selected": N}; until then --export has nothing to ship.
+STD = {"dir": "19_C75", "arms": {"C75B": 0.3, "C75A": 3.0}, "from": "18_E75", "anneal": 1000, "iters": 1200,
+       "perturb": 1.0, "cap": 7.5, "config": "configs/branches/E75.yaml",
+       "task": "xTerra-Mjlab-Velocity-Dhav1w-E2E-S4V"}
+
+
+def selected_from(tag: str) -> int | None:
+    """The checkpoint a selection step recorded (logs/speed6/<tag>/selection.json {"selected": n}), else None."""
+    f = SP6 / tag / "selection.json"
+    return int(json.load(open(f))["selected"]) if f.exists() else None
 
 
 def log(msg: str) -> None:
@@ -216,7 +228,8 @@ def step_chain(dry: bool) -> None:
             continue
         if dry:
             log(f"[2 speed-6] TODO {tag} ({wheel_env(tag)['XT_WHEEL_ERA']}): {run} cfg {cfg} cap {cap} {iters} it, warm {warm}, anchor {anchor} "
-                f"beta {beta} <= {cmax or 'all'}" + (" (checkpoint by WHEEL34_RULE)" if used is None else ""))
+                f"beta {beta} <= {cmax or 'all'}" + (" (checkpoint by WHEEL34_RULE)" if used is None else "")
+                + (" (checkpoint from its selection.json)" if used == "selection" else ""))
             continue
         w, a = ckpt_of(warm), ckpt_of(anchor)
         if w is None or a is None:
@@ -228,185 +241,19 @@ def step_chain(dry: bool) -> None:
                 f"{cap:g}", w.relative_to(REPO)], lf, wheel_env(tag))
         if used is None:
             used = select_wheel34(run)
+        if used == "selection":
+            used = selected_from(tag)
+            if used is None:
+                log(f"[2 speed-6] {tag} trained; waiting for its checkpoint selection "
+                    f"(logs/speed6/{tag}/selection.json): the chain stops here")
+                return
         if not sorted(TB.glob(f"*_{run}/model_{used}.pt")):
             raise SystemExit(f"[2 speed-6] {tag} FAILED: no model_{used}.pt (see {lf})")
         p = collect(run, SP6 / tag, used, lf)
         log(f"[2 speed-6] {tag} done: {p.relative_to(REPO)} sha {sha(p)[:12]}")
 
 
-def _ft_record_lineage(spec: dict) -> dict | None:
-    """After a search: the final acceptance's winner -> its lineage JSON (spec["lineage"], kept in git). None = no
-    decision yet. A winner of None (nothing beat REF) is recorded as an empty lineage: the step passes its start on."""
-    dec = REPO / spec["hub"] / "final" / "decision.json"
-    if not dec.exists():
-        return None
-    d = json.load(open(dec))
-    out = REPO / spec["lineage"]
-    if d.get("winner"):
-        rr, m = d["winner"].split("_")
-        sh([PY, f"{spec['suite']}/pbt/coordinator.py", "--config", spec["config"], "lineage", m, "--round",
-            str(int(rr[1:]))])
-        src = REPO / spec["hub"] / ".." / f"lineage_{m}_r{int(rr[1:]):02d}.json"
-        L = json.load(open(src))
-        L["winner"] = d["winner"]
-    else:
-        meta = json.load(open(REPO / spec["hub"] / "ref" / "ref_meta.json"))
-        L = {"winner": None, "segments": [], "ref": {"path": meta["source"], "sha256": meta["sha256"], "cap": meta["cap"]}}
-    L["decision"] = str(dec.relative_to(REPO))
-    json.dump(L, open(out, "w"), indent=1)
-    log(f"[{spec['tag']}] lineage recorded: {out.relative_to(REPO)} (winner {L['winner']}, {len(L['segments'])} segments)")
-    return L
-
-
-def _ft_replay(spec: dict, L: dict) -> Path:
-    """--from-zero: replay the recorded segments on today's start model (not bit-identical: GPU nondeterminism)."""
-    H = REPO / spec["replay_hub"]
-    start = ckpt_of(spec["from"])
-    R = H / "ref"
-    if not (R / "ref_meta.json").exists():
-        R.mkdir(parents=True, exist_ok=True)
-        shutil.copy2(start, R / "model_REF.pt")
-        shutil.copytree(start.parent / "params", R / "params", dirs_exist_ok=True)
-        shutil.copy2(REPO / CARRIED, R / "carried_ranges.json")
-        json.dump({"source": str(start.relative_to(REPO)), "sha256": sha(start), "cap": float(L["ref"]["cap"]),
-                   "selected_iter": int(start.stem.split("_")[1]), "config": spec["ref_config"],
-                   "label": f"{spec['from']} (replay)"}, open(R / "ref_meta.json", "w"), indent=1)
-    Lr = {**L, "ref": {**L["ref"], "sha256": sha(R / "model_REF.pt")}}
-    lf = H / "lineage.json"
-    json.dump(Lr, open(lf, "w"), indent=1)
-    rc = sh([PY, f"{spec['suite']}/pbt/replay.py", lf, "--config", spec["config"], "--hub", H],
-            SP6 / f"{spec['dir']}_replay.log", wheel_env(spec["dir"]))
-    if rc != 0:
-        raise SystemExit(f"[{spec['tag']}] replay FAILED (rc {rc}, see {SP6 / (spec['dir'] + '_replay.log')})")
-    return H
-
-
-def step_search(spec: dict, dry: bool) -> Path | None:
-    """Steps 17 / 18: collect a fine-tune search's winner into logs/speed6/<dir>/{runs/NN_rRR_mM, selected,
-    lineage.json, train_env.yaml, hub.json}: from the search's own runs, or (--from-zero) by replaying its lineage."""
-    D, tag = SP6 / spec["dir"], spec["tag"]
-    if ckpt_of(spec["dir"]):
-        log(f"[{tag}] done: {ckpt_of(spec['dir']).relative_to(REPO)}")
-        return ckpt_of(spec["dir"])
-    lin = REPO / spec["lineage"]
-    L = json.load(open(lin)) if lin.exists() else (None if dry else _ft_record_lineage(spec))
-    if L is None:
-        msg = (f"[{tag}] TODO: search on {spec['from']} (bash {spec['launcher']}, then "
-               f"{spec['suite']}/pbt/coordinator.py --config {spec['config']} final) -> {spec['lineage']}")
-        if dry:
-            log(msg)
-            return None
-        raise SystemExit(msg + ": the search has not finished")
-    if dry:
-        log(f"[{tag}] TODO: collect / replay {spec['lineage']} (winner {L.get('winner')}, {len(L['segments'])} segments)")
-        return None
-    start = ckpt_of(spec["from"])
-    search_hub = REPO / spec["hub"]
-    same_ref = (search_hub / "ref" / "ref_meta.json").exists() and \
-        json.load(open(search_hub / "ref" / "ref_meta.json"))["sha256"] == sha(start)
-    H = search_hub if same_ref else (_ft_replay(spec, L) if L["segments"] else None)
-    (D / "selected").mkdir(parents=True, exist_ok=True)
-    if not L["segments"]:   # nothing beat the start model: it is passed on
-        shutil.copy2(start, D / "selected" / start.name)
-        shutil.copytree(start.parent / "params", D / "selected" / "params", dirs_exist_ok=True)
-    for i, s in enumerate(L["segments"], 1):
-        M = H / "rounds" / f"r{int(s['round']):02d}" / s["member"]
-        dn = json.load(open(M / "done.json"))
-        r = D / "runs" / f"{i:02d}_r{int(s['round']):02d}_{s['member']}"
-        r.mkdir(parents=True, exist_ok=True)
-        for ev in (M / "out").glob("events.out.tfevents.*"):
-            shutil.copy2(ev, r / ev.name)
-        shutil.copytree(M / "out" / "params", r / "params", dirs_exist_ok=True)
-        used = int(s["used"]["iter"])
-        json.dump({"round": s["round"], "member": s["member"], "scales": s["scales"], "seed": s["seed"],
-                   "cut": used, "run_dir": dn.get("run_dir")}, open(r / "segment.json", "w"), indent=1)
-        if i == len(L["segments"]):
-            src = M / "out" / f"model_{used}.pt"
-            src = src if src.exists() else Path(dn["run_dir"]) / f"model_{used}.pt"
-            shutil.copy2(src, D / "selected" / src.name)
-            shutil.copytree(M / "out" / "params", D / "selected" / "params", dirs_exist_ok=True)
-    shutil.copy2(lin, D / "lineage.json")
-    if L["segments"]:   # the next step trains in the winner's OWN env: its last segment's config
-        last = L["segments"][-1]
-        shutil.copy2(H / "rounds" / f"r{int(last['round']):02d}" / last["member"] / "work" / "pipeline.yaml",
-                     D / "train_env.yaml")
-    json.dump({"hub": str((H or search_hub).relative_to(REPO)), "config": spec["config"]}, open(D / "hub.json", "w"))
-    if L["segments"] and H is search_hub:   # the winner's own search evaluation (screen, fresh, audit, speed, torque)
-        last = L["segments"][-1]
-        Mw = H / "rounds" / f"r{int(last['round']):02d}" / last["member"]
-        shutil.copytree(Mw / "eval", D / "eval", dirs_exist_ok=True,
-                        ignore=shutil.ignore_patterns("export", "*.partial.jsonl", "*.pt"))
-        for f in ("metrics.json", "fresh.json"):
-            if (Mw / f).exists():
-                shutil.copy2(Mw / f, D / "eval" / f)
-    p = ckpt_of(spec["dir"])
-    log(f"[{tag}] done ({'search' if H is search_hub else 'replay' if H else 'no winner'}): "
-        f"{p.relative_to(REPO)} sha {sha(p)[:12]}")
-    return p
-
-
-def step_finetune(dry: bool) -> Path | None:
-    return step_search(FT, dry)
-
-
-def std_env() -> tuple[str, str, str]:
-    """(config, task, why) the std step trains in = its start model's own training env: the fine-tune winner's
-    last-segment config (task E2E-PBT: fine_tune scales, frozen forces, wheel-band bias), else hi7's."""
-    for spec in (FT,):   # the fine-tune winner's env = the start model's own env
-        te = SP6 / spec["dir"] / "train_env.yaml"
-        if te.exists():
-            return str(te.relative_to(REPO)), "xTerra-Mjlab-Velocity-Dhav1w-E2E-PBT", f"{spec['dir']} winner's env"
-    return HI7_ENV[0], HI7_ENV[1], "hi7's env (no fine-tune winner)"
-
-
-def step_std(dry: bool) -> Path | None:
-    D, last = SP6 / STD["dir"], STD["iters"] - 1
-    if ckpt_of(STD["dir"]):
-        log(f"[3 std] done: {ckpt_of(STD['dir']).relative_to(REPO)}")
-        return ckpt_of(STD["dir"])
-    cfg, task, why = std_env()
-    if dry:
-        log(f"[3 std] TODO: launch_conv2.sh on {STD['from']} in {why} ({task}, {cfg}); {STD}")
-        return None
-    x2 = ckpt_of(STD["from"])
-    lf = SP6 / f"{STD['run']}.train.log"
-    if not sorted(TB.glob(f"*_{STD['run']}/model_{last}.pt")):
-        sh(["bash", "train/branches/launch_conv2.sh", STD["run"], x2.relative_to(REPO), cfg, task,
-            f"{STD['cap']:g}", CARRIED, STD["anneal"], STD["iters"], STD["beta"], STD["perturb"]], lf,
-           wheel_env(STD["dir"]))
-    if not sorted(TB.glob(f"*_{STD['run']}/model_{last}.pt")):
-        raise SystemExit(f"[3 std] FAILED: no model_{last}.pt (see {lf})")
-    run_dir = sorted(TB.glob(f"*_{STD['run']}"))[-1]
-    src = json.load(open(SP6 / STD["from"] / "hub.json"))   # the start model's search: its REF bundle + bounds
-    hub = REPO / src["hub"]
-    sel = subprocess.run([PY, "train/branches/select_std.py", "--start", str(x2), "--run-dir", str(run_dir),
-                          "--its", *[str(i) for i in STD["select_its"]], "--out", str(D / "eval"), "--hub", str(hub),
-                          "--config", src["config"]], cwd=REPO, capture_output=True, text=True,
-                         env={**os.environ, **wheel_env(STD["dir"])})
-    (D / "eval").mkdir(parents=True, exist_ok=True)
-    (D / "eval" / "select.log").write_text(sel.stdout + sel.stderr)
-    chosen = [ln.split()[1] for ln in sel.stdout.splitlines() if ln.startswith("CHOSEN ")]
-    if not chosen or chosen[-1] == "none":
-        raise SystemExit(f"[3 std] no checkpoint passed the bounds vs {STD['from']} (see {D / 'eval' / 'selection.json'}): "
-                         "nothing shipped; fallback recipe (anneal 1500, beta 0.5) needs the user's go")
-    p = collect(STD["run"], D, int(chosen[-1]), lf)
-    log(f"[3 std] done: {p.relative_to(REPO)} sha {sha(p)[:12]}")
-    return p
-
-
-def mean_std_last(run_dir: Path) -> float | None:
-    from tensorboard.backend.event_processing.event_accumulator import EventAccumulator
-
-    vals = []
-    for f in sorted(run_dir.glob("events.out.tfevents.*")):
-        ea = EventAccumulator(str(f), size_guidance={"scalars": 0})
-        ea.Reload()
-        if "Policy/mean_std" in ea.Tags().get("scalars", []):
-            vals += [(e.step, e.value) for e in ea.Scalars("Policy/mean_std")]
-    return max(vals)[1] if vals else None
-
-
-def write_evaluation(ck: Path, ev: Path, desc: str = "hi75 -> robustness fine-tune -> action-std reduction") -> None:
+def write_evaluation(ck: Path, ev: Path, desc: str = "the last step of the curriculum") -> None:
     """logs/eval/EVALUATION.md (guidelines section 2: speed, CoT, push recovery, payload) from the evaluation files:
     an eval_speed6.py folder (S4V gate audit + speedprobe_hi.json + terrain288.json) or an eval_wheel34.py folder
     (audit/ + speed_34_damping.json + terrain288.json)."""
@@ -464,29 +311,19 @@ def write_evaluation(ck: Path, ev: Path, desc: str = "hi75 -> robustness fine-tu
     log(f"[4 eval] logs/eval/EVALUATION.md written (std {std:.3f}, falls {falls}/288)")
 
 
-def step_eval_wheel34(ck: Path | None, dry: bool) -> None:
-    """--skip-std: evaluate m5_300 at 34 rad/s via eval_wheel_limit.py."""
-    if dry or ck is None:
-        log("[4 eval] TODO: train/branches/eval_wheel_limit.py --wmax 34.0 --seeds 96 on selected checkpoint")
-        return
-    ev = SP6 / "eval_wheel" / "wheel_m5_final"
-    if not (ev / "summary.json").exists():
-        sh([PY, "train/branches/eval_wheel_limit.py", ck, "wheel_m5_final", "--wmax", WHEEL_W, "--seeds", "96"],
-           SP6 / "eval_wheel" / "wheel_m5_final.log")
-
-
 def step_eval(ck: Path | None, dry: bool) -> None:
     if dry or ck is None:
         log("[4 eval] TODO: train/branches/eval_speed6.py on the final checkpoint -> logs/eval")
         return
-    ev = SP6 / "eval" / "wheel_m5_std"
+    name = f"{CHAIN[-1][0]}_m{int(ck.stem.split('_')[1])}"
+    ev = SP6 / "eval" / name
     if not (ev / "summary.json").exists():
-        sh([PY, "train/branches/eval_speed6.py", ck, "wheel_m5_std"], SP6 / "eval" / "wheel_m5_std.log",
+        sh([PY, "train/branches/eval_speed6.py", ck, name], SP6 / "eval" / f"{name}.log",
            {"XT_EVAL_WHEEL_WMAX": WHEEL_W, "XT_EVAL_WHEEL_MODE": "damping"})
-    write_evaluation(ck, ev, "X2 -> m4_300 -> m5_300 -> conv2")
+    write_evaluation(ck, ev)
 
 
-def step_export(ck: Path | None, dry: bool, folder: str = STD["dir"]) -> None:
+def step_export(ck: Path | None, dry: bool, folder: str = CHAIN[-1][0]) -> None:
     if dry or ck is None:
         log("[5 export] TODO")
         return
@@ -505,6 +342,69 @@ def step_export(ck: Path | None, dry: bool, folder: str = STD["dir"]) -> None:
     log(f"[5 export] final.pt = {ck.relative_to(REPO)} (sha {sha(REPO / 'final.pt')[:12]})")
 
 
+def step_std(dry: bool) -> Path | None:
+    """Step 19 C75: the conv2 arms on E75's selected checkpoint, trained one after the other (B, then A), then the arm +
+    checkpoint recorded in logs/speed6/19_C75/selection.json is collected into logs/speed6/19_C75."""
+    if ckpt_of(STD["dir"]):
+        log(f"[3 C75] done: {ckpt_of(STD['dir']).relative_to(REPO)}")
+        return ckpt_of(STD["dir"])
+    start = ckpt_of(STD["from"])
+    if start is None:
+        log(f"[3 C75] waiting for {STD['from']}'s selected checkpoint")
+        return None
+    if dry:
+        for run, beta in STD["arms"].items():
+            log(f"[3 C75] TODO {run}: launch_conv2.sh beta {beta} on {start.relative_to(REPO)}")
+        return None
+    for run, beta in STD["arms"].items():
+        if sorted(TB.glob(f"*_{run}/model_{STD['iters'] - 1}.pt")):
+            continue
+        sh(["bash", "train/branches/launch_conv2.sh", run, start.relative_to(REPO), STD["config"], STD["task"],
+            f"{STD['cap']:g}", CARRIED, STD["anneal"], STD["iters"], beta, STD["perturb"]], SP6 / f"{run}.train.log",
+           wheel_env(STD["dir"]))
+    f = SP6 / STD["dir"] / "selection.json"
+    if not f.exists():
+        log("[3 C75] trained; waiting for the arm / checkpoint selection (logs/speed6/19_C75/selection.json)")
+        return None
+    sel = json.load(open(f))
+    run, used = sel["run"], int(sel["selected"])
+    lf = SP6 / f"{run}.train.log"
+    if not sorted(TB.glob(f"*_{run}/model_{used}.pt")):
+        raise SystemExit(f"[3 C75] FAILED: no {run} model_{used}.pt (see {lf})")
+    p = collect(run, SP6 / STD["dir"], used, lf)
+    log(f"[3 C75] done: {run} {p.relative_to(REPO)} sha {sha(p)[:12]}")
+    return p
+
+
+def write_evaluation_std(ck: Path) -> None:
+    """logs/eval/EVALUATION.md for C75 from its battery (eval_actionreduction.py metrics in logs/speed6/19_C75/eval:
+    C75_metrics.json and start_metrics.json = E75's selected checkpoint, same seeds)."""
+    E = SP6 / STD["dir"] / "eval"
+    c = json.load(open(E / "C75_metrics.json"))
+    s = json.load(open(E / "start_metrics.json"))
+    out = REPO / "logs" / "eval"
+    out.mkdir(parents=True, exist_ok=True)
+    row = lambda name, f: f"| {name} | {f(c)} | {f(s)} |"   # noqa: E731
+    L = ["# Evaluation of final.pt (simulation, official leg curve `xterra2026`, 35 rad/s wheels)", "",
+         f"Checkpoint `{ck.relative_to(REPO)}` (step 19 C75: action-std convergence of E75_399, "
+         f"arm {json.load(open(SP6 / STD['dir'] / 'selection.json'))['run']}). Battery: `train/branches/eval_actionreduction.py`, "
+         f"same seeds for both columns. Files: `{E.relative_to(REPO)}`.", "",
+         "| measure | final.pt | E75 (before std reduction) |", "|---|---|---|",
+         row("mean action std (organisers: < 0.3)", lambda m: f"{m['std']:.3f}"),
+         row("Terrain.py falls, screen + fresh (288 + 288)", lambda m: f"{m['falls_screen']} + {m['falls_fresh']}"),
+         row("deploy audit (pass / total)", lambda m: f"{m['audit_pass']} / {m['audit_total']}"),
+         row("slope falls (15 / 20 / 25 deg)", lambda m: f"{m['slope_falls']} / {m['slope_runs']}"),
+         row("worst 5 s thigh RMS torque N*m", lambda m: f"{m['thigh_win5s_max']:.2f}"), "",
+         "## Speed (flat, m/s): ramped speed probe and organiser starter evaluator (step command from standstill)", "",
+         "| cell | final.pt | E75 |", "|---|---|---|"]
+    for k in s["speed"]:
+        L.append(f"| probe {k} | {c['speed'].get(k)} | {s['speed'][k]:.2f} |")
+    for k in s.get("org", {}):
+        L.append(f"| organiser {k} | {c['org'].get(k)} | {s['org'][k]:.2f} |")
+    (out / "EVALUATION.md").write_text("\n".join(L) + "\n")
+    log("[4 eval] logs/eval/EVALUATION.md written (step 19 C75 battery)")
+
+
 def step_tensorboard(dry: bool) -> None:
     if dry:
         log("[6 tensorboard] TODO: train/branches/tb_sync_final.py -> logs/tensorboard/curriculum")
@@ -515,7 +415,7 @@ def step_tensorboard(dry: bool) -> None:
 def from_zero() -> None:
     ts = time.strftime("%Y%m%d_%H%M%S")
     dst = REPO / "logs" / f"_previous_{ts}"
-    for p in ("pipeline", "speed6", "eval", "tensorboard", "him_rsl_rl", "robustmaxnew"):
+    for p in ("pipeline", "speed6", "eval", "tensorboard", "him_rsl_rl"):
         if (REPO / "logs" / p).exists():
             dst.mkdir(parents=True, exist_ok=True)
             shutil.move(str(REPO / "logs" / p), str(dst / p))
@@ -527,44 +427,21 @@ def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--dry", action="store_true")
     ap.add_argument("--from-zero", action="store_true")
-    ap.add_argument("--stop-after", choices=("chain", "finetune", "std", "eval", "export"), default=None,
-                    help="stop after this step (then rebuild TensorBoard); e.g. collect a chain step only")
-    ap.add_argument("--ship", choices=("18_finetune",), default=None,
-                    help="ship that step's selected checkpoint (no later step): its search evaluation -> logs/eval, "
-                         "export -> final.pt (user 2026-12-04: final.pt = step 17's r01/m1 model_300, before std)")
-    ap.add_argument("--skip-std", action="store_true",
-                    help="ship the last chain step's selected checkpoint (wheel34) without the std reduction: "
-                         "evaluate it (eval_wheel34.py) and export it (how final.pt of 2026-12-03 was built)")
+    ap.add_argument("--export", action="store_true",
+                    help="evaluate and export the last step (C75 once selected) to final.pt")
     a = ap.parse_args()
     if a.from_zero and not a.dry:
         from_zero()
-    log(f"[run_all] start (dry {a.dry}, stop after {a.stop_after or '-'}{', ship ' + a.ship if a.ship else ''})")
+    log(f"[run_all] start (dry {a.dry}, export {a.export})")
     step_pipeline(a.dry)
     step_chain(a.dry)
-    if a.ship:   # ship a fine-tune step's checkpoint directly (its own search evaluation; no std step)
-        ck = step_finetune(a.dry)
-        if not a.dry and ck is not None:
-            ev = SP6 / a.ship / "eval"
-            if not (ev / "terrain288.json").exists():
-                raise SystemExit(f"[4 eval] {ev}: no search evaluation of the shipped checkpoint")
-            write_evaluation(ck, ev, desc=f"{a.ship} winner ({json.load(open(SP6 / a.ship / 'lineage.json')).get('winner')}"
-                                          f"), no action-std reduction yet")
-        step_export(ck, a.dry, a.ship)
-        step_tensorboard(a.dry)
-        log("[run_all] finished")
-        return 0
-    if a.skip_std and a.stop_after != "chain":
-        ck = ckpt_of(CHAIN[-1][0]) if not a.dry else None
-        step_eval_wheel34(ck, a.dry)
-        if a.stop_after != "eval":
-            step_export(ck, a.dry, CHAIN[-1][0])
-    elif a.stop_after != "chain":
-        ft = step_finetune(a.dry)
-        ck = step_std(a.dry) if (ft or a.dry) and a.stop_after != "finetune" else None
-        if a.stop_after not in ("std", "finetune"):
-            step_eval(ck, a.dry)
-            if a.stop_after != "eval":
-                step_export(ck, a.dry)
+    ck19 = step_std(a.dry)
+    if a.export:
+        if ck19 is not None:   # C75 selected: its own battery is the evaluation
+            write_evaluation_std(ck19)
+            step_export(ck19, a.dry, STD["dir"])
+        else:
+            log("[5 export] nothing to export: C75 has no selected checkpoint yet")
     step_tensorboard(a.dry)
     log("[run_all] finished")
     return 0
