@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
-"""XTerra DHAV-1W Sim Safety & Hardware Readiness Qualification CLI (315 scenarios, Gates G1-G12).
+"""XTerra DHAV-1W Sim Safety & Hardware Readiness Qualification CLI (475 scenarios, Gates G1-G12).
 
-Follows the complete 315-scenario safety & hardware readiness test plan across Phases A-H
+Follows the complete 475-scenario safety & hardware readiness test plan across Phases A-H
 and Priorities P0-P3, reusing the repository's compatible evaluation scripts and
 calibrating FallDetector, ContactMonitor, and ThresholdConfig against robot geometry
 and the official xterra2026 actuator curve.
 
 Examples:
-  # List all 315 scenarios with phase, priority, and category
+    # List all 475 scenarios with phase, priority, and category
   python train/eval/hw_readiness_eval.py --list
 
   # Dry-run artifact & contract verification (no MuJoCo rollouts)
@@ -16,7 +16,7 @@ Examples:
   # Fast smoke run on Phase A + P0 critical gates + boundary search
   python train/eval/hw_readiness_eval.py --policy submission/final.pt --priorities P0 --fast --boundary-search --workers 8 --out analysis/hw_readiness_p0_smoke
 
-  # Full 315-scenario qualification run on exact submission artifacts
+    # Full 475-scenario qualification run on exact submission artifacts
   python train/eval/hw_readiness_eval.py \\
     --policy submission/final.pt \\
     --deploy submission/deploy.yaml \\

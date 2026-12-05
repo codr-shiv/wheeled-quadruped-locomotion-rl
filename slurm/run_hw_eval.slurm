@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Slurm CPU launcher for the 315-scenario XTerra DHAV-1W Hardware Readiness Evaluation Suite.
+# Slurm CPU launcher for the 475-scenario XTerra DHAV-1W Hardware Readiness Evaluation Suite.
 # Runs on CPU partition (no GPU queue wait required for MuJoCo sim2sim + CPU inference timing).
 #
 # Usage:

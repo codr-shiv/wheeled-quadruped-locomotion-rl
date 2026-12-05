@@ -52,12 +52,12 @@ EXPECTED_CATEGORY_COUNTS: dict[str, int] = {
     "Body collision": 9,
     "Push-induced falls": 10,
     "High-speed safety": 10,
-    "Repeated obstacle stress": 19,
-    "Ramp all-directional stress": 22,
+    "Repeated obstacle stress": 24,
+    "Ramp all-directional stress": 26,
     "Sensor latency stress": 16,
     "Actuator torque stress": 20,
     "Combined stress gauntlet": 18,
-    "Adversarial edge stress": 20,
+    "Adversarial edge stress": 24,
     "Per-wheel friction stress": 32,
 }
 
@@ -1102,6 +1102,21 @@ def build_all_scenarios(
             duration=11.0, window=(2.0, 11.0), cmd_kind="steps",
             cmd_params={"segs": [(0.5, (2.0, 0.7, 0.0)), (3.2, (2.0, -0.7, 0.0))]},
             terrain="obs_seq:0.50:6:0.10:0.18:3.0:2.5", payload=P10_CORNER)
+    add_sim("RPO_20", "10cm obstacles at max speed (nominal flat)", cat, "G", "P0",
+            duration=11.0, window=(2.0, 11.0), cmd_kind="ramp", cmd_params={"vx": vx_max},
+            terrain="obs_seq:0.75:6:0.10")
+    add_sim("RPO_21", "10cm obstacles at max speed (low friction mu=0.45)", cat, "G", "P0",
+            duration=11.0, window=(2.0, 11.0), cmd_kind="ramp", cmd_params={"vx": vx_max},
+            terrain="obs_seq:0.75:6:0.10", mu=0.45)
+    add_sim("RPO_22", "10cm obstacles at max speed (10kg corner payload)", cat, "G", "P0",
+            duration=11.0, window=(2.0, 11.0), cmd_kind="ramp", cmd_params={"vx": vx_max},
+            terrain="obs_seq:0.75:6:0.10", payload=P10_CORNER)
+    add_sim("RPO_23", "10cm obstacles at max speed (20ms obs delay)", cat, "G", "P0",
+            duration=11.0, window=(2.0, 11.0), cmd_kind="ramp", cmd_params={"vx": vx_max},
+            terrain="obs_seq:0.75:6:0.10", obs_delay_ms=20.0)
+    add_sim("RPO_24", "10cm obstacles at max speed + lateral & yaw", cat, "G", "P1",
+            duration=11.0, window=(2.0, 11.0), cmd_kind="ramp", cmd_params={"vx": vx_max, "vy": 0.4, "wz": 0.4},
+            terrain="obs_seq:0.75:6:0.10")
 
     # =========================================================================
     # 29. Ramp all-directional stress (22) — Phase D/G, P0/P1
@@ -1177,6 +1192,18 @@ def build_all_scenarios(
             duration=12.0, window=(2.0, 12.0), cmd_kind="steps",
             cmd_params={"segs": [(0.5, (2.2, 0.4, 0)), (4.5, (2.0, -0.5, 0)), (8.5, (2.0, 0.5, 0))]},
             terrain="ramp:20:6:5:3", payload=P10_CORNER)
+    add_sim("RMP_23", "25-deg downhill maximum forward speed", cat, "G", "P0",
+            duration=10.0, window=(3.0, 10.0), cmd_kind="ramp", cmd_params={"vx": vx_max, "t_ramp": 2.0},
+            slope=(25.0, 180.0), payload=P10_CTR)
+    add_sim("RMP_24", "30-deg uphill climb (10kg center payload)", cat, "G", "P0",
+            duration=10.0, window=(3.0, 10.0), cmd_kind="ramp", cmd_params={"vx": 3.0},
+            slope=(30.0, 0.0), payload=P10_CTR)
+    add_sim("RMP_25", "3D 25deg ramp on low friction (mu=0.50)", cat, "G", "P0",
+            duration=13.0, window=(2.0, 13.0), cmd_kind="ramp", cmd_params={"vx": 3.0},
+            terrain="ramp:25:6:4:4", mu=0.50, payload=P10_CORNER)
+    add_sim("RMP_26", "3D 25deg ramp at high speed (vx=5.5 m/s)", cat, "G", "P1",
+            duration=12.0, window=(2.0, 12.0), cmd_kind="ramp", cmd_params={"vx": 5.5},
+            terrain="ramp:25:6:4:4")
 
     # =========================================================================
     # 30. Sensor latency stress (16) — Phase F/G, P0/P1
@@ -1452,6 +1479,19 @@ def build_all_scenarios(
     add_sim("ADV_20", "recovery on 20deg slope after 220N lateral push", cat, "G", "P1",
             duration=10.0, window=(3.0, 10.0), cmd_kind="ramp", cmd_params={"vx": 2.5},
             slope=(20.0, 0.0), payload=P10_CORNER, forces=[{"t": 4.2, "dur": 0.12, "body": "base", "force": (0.0, 220.0, 0.0)}])
+    add_sim("ADV_21", "max-speed emergency brake to zero on low friction (mu=0.35)", cat, "G", "P0",
+            duration=10.0, window=(2.0, 10.0), cmd_kind="steps",
+            cmd_params={"segs": [(0.0, (vx_max, 0.0, 0.0)), (4.5, (0.0, 0.0, 0.0))]},
+            mu=0.35)
+    add_sim("ADV_22", "max-speed 10cm obstacles + 40ms obs delay", cat, "G", "P0",
+            duration=11.0, window=(2.0, 11.0), cmd_kind="ramp", cmd_params={"vx": vx_max},
+            terrain="obs_seq:0.75:6:0.10", obs_delay_ms=40.0)
+    add_sim("ADV_23", "asymmetric wheel friction at high speed (vx=6.0)", cat, "G", "P0",
+            duration=9.0, window=(2.0, 9.0), cmd_kind="ramp", cmd_params={"vx": 6.0},
+            mu=(0.20, 0.90, 0.90, 0.20))
+    add_sim("ADV_24", "75% torque derating + 12kg corner payload on 20deg uphill", cat, "G", "P0",
+            duration=10.0, window=(3.0, 10.0), cmd_kind="ramp", cmd_params={"vx": 2.5},
+            slope=(20.0, 0.0), payload=P12_CORNER, torque_profile={"kind": "constant", "scale": 0.75})
 
     # =========================================================================
     # PER-WHEEL FRICTION & TERRAIN-DEPENDENT TRACTION STRESS (WFR_01..32)
@@ -1543,6 +1583,6 @@ def build_all_scenarios(
         ids.add(e.scenario_id)
         counts[e.category] = counts.get(e.category, 0) + 1
     assert counts == EXPECTED_CATEGORY_COUNTS, f"Category count mismatch: {counts} != {EXPECTED_CATEGORY_COUNTS}"
-    assert len(entries) == 462, f"Expected 462 scenarios, got {len(entries)}"
+    assert len(entries) == 475, f"Expected 475 scenarios, got {len(entries)}"
     return entries
 

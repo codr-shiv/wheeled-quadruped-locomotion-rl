@@ -215,12 +215,15 @@ def test_contact_severity_discriminates_harmless_vs_impact():
 def test_scenario_registry_expanded_no_masking():
     deploy_cfg = load_yaml_permissive(DEPLOY_YAML) if DEPLOY_YAML.is_file() else {"commands": {"ranges": {"lin_vel_x": [-1.5, 5.5]}}}
     entries = build_all_scenarios(deploy_cfg, actuator_model="xterra2026")
-    assert len(entries) == 462
-    assert sum(EXPECTED_CATEGORY_COUNTS.values()) == 462
+    assert len(entries) == 475
+    assert sum(EXPECTED_CATEGORY_COUNTS.values()) == 475
     assert len(EXPECTED_CATEGORY_COUNTS) == 34
     by_id = {e.scenario_id: e for e in entries}
-    assert len(by_id) == 462
-    for critical_id in ("SLP_05", "SLP_06", "TIP_08", "CMP_09", "RPO_17", "RMP_16", "LAT_13", "TRQ_04", "CMB_01", "ADV_01"):
+    assert len(by_id) == 475
+    for critical_id in (
+        "SLP_05", "SLP_06", "TIP_08", "CMP_09", "RPO_17", "RPO_20", "RPO_23",
+        "RMP_16", "RMP_23", "RMP_26", "LAT_13", "TRQ_04", "CMB_01", "ADV_01", "ADV_21", "ADV_23",
+    ):
         assert by_id[critical_id].sim_spec is not None
         assert by_id[critical_id].sim_spec.advisory_only is False
 
@@ -254,12 +257,12 @@ def test_gates_verdicts_and_mutually_exclusive_totals(tmp_path: Path):
         "STD_01": _mock_rec("STD_01", "WARN", "P1"),
         "HRD_01": _mock_rec("HRD_01", "WARN", "P0"),
     }
-    gates, dec_partial, _ = evaluate_gates(r_map, len(r_map), 315, fast_mode=False, continuous_torque_nm=None, thresholds=cfg)
+    gates, dec_partial, _ = evaluate_gates(r_map, len(r_map), 475, fast_mode=False, continuous_torque_nm=None, thresholds=cfg)
     assert dec_partial == "INCOMPLETE"
     assert gates["G3_StdDiagnostic"]["failed"] == 0 and gates["G3_StdDiagnostic"]["warned"] == 1
 
     # Full pass with caveat -> CONDITIONAL_PASS
-    gates2, dec_cond, _ = evaluate_gates(r_map, 315, 315, fast_mode=False, continuous_torque_nm=None, thresholds=cfg)
+    gates2, dec_cond, _ = evaluate_gates(r_map, 475, 475, fast_mode=False, continuous_torque_nm=None, thresholds=cfg)
     assert dec_cond == "CONDITIONAL_PASS"
 
     # Full pass without warnings/fast/no-thermal -> SAFETY_PASS
@@ -298,7 +301,7 @@ def test_gates_verdicts_and_mutually_exclusive_totals(tmp_path: Path):
         }
     ]
     r_fail["HRD_01"] = fail_rec
-    _, dec_fail, _ = evaluate_gates(r_fail, 4, 315, fast_mode=False, continuous_torque_nm=None, thresholds=cfg)
+    _, dec_fail, _ = evaluate_gates(r_fail, 4, 475, fast_mode=False, continuous_torque_nm=None, thresholds=cfg)
     assert dec_fail == "SAFETY_FAIL"
 
     # Verify all 10 output files & mutually exclusive totals
