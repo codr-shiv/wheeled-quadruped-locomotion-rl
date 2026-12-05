@@ -9,11 +9,11 @@ usage:
       probe (5.5-7.5 m/s, 0 / 10 kg) -> deploy_audit -> slope battery (15 / 20 / 25 deg) -> 24 s torque RMS
       (6.5 / 7.0 / 7.5 m/s, 0 / 10 kg) -> organiser starter evaluator (scripts/eval_policy_dhav1w.py: flat, forward STEP
       commands 3.0-7.5 m/s from standstill, 0 / 10 kg, 12 s, first 4 s discarded). Steps run one after another (never two audits at once) and are skipped when
-      their output exists, so a killed eval resumes. Output: logs/actionreduction/eval/<tag>/metrics.json.
-  eval_actionreduction.py select --start start --cands <tag> [<tag> ...]
+      their output exists, so a killed eval resumes. Output: logs/speed6/18_C75/eval/<tag>/metrics.json.
+  eval_actionreduction.py select --start S75_300 --cands <tag> [<tag> ...]
       vetoes (LIMITS) of each candidate vs the start model; among the passers one that is strictly better than the
       start (no more falls, no lower mean speed in the probe and the organiser sweep, better in one) first -- most falls
-      removed, then fastest -- else the passer closest to the start (fewest extra falls, then smallest mean |speed change|). Output: logs/actionreduction/eval/selection.json, prints CHOSEN <tag|none>.
+      removed, then fastest -- else the passer closest to the start (fewest extra falls, then smallest mean |speed change|). Output: logs/speed6/18_C75/eval/selection.json, prints CHOSEN <tag|none>.
 """
 from __future__ import annotations
 
@@ -27,7 +27,7 @@ from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO))   # this repo's code first, never the env's editable xterra_loco install
-EVAL_DIR = REPO / "logs" / "actionreduction" / "eval"
+EVAL_DIR = REPO / "logs" / "speed6" / "18_C75" / "eval"   # step 18 C75 (final.pt) and S75_300, same seeds
 
 LIMITS = {
     "std_max": 0.3,              # organisers: mean action std < 0.3
@@ -267,7 +267,7 @@ def main() -> int:
     e.add_argument("ckpt", type=Path)
     e.add_argument("--workers", type=int, default=8)
     s = sub.add_parser("select")
-    s.add_argument("--start", default="start")
+    s.add_argument("--start", default="S75_300")
     s.add_argument("--cands", nargs="+", required=True)
     a = ap.parse_args()
     if a.cmd == "eval":

@@ -12,7 +12,7 @@ logs/*
 !logs/gates/
 !logs/eval/
 !logs/README.md
-# submission logs: the speed-6 chain S5A .. S75, E75, C75, the continuous TensorBoard run, the runner log
+# submission logs: the speed-6 chain S5A .. S75, C75, the continuous TensorBoard run, the runner log
 !logs/tensorboard/
 !logs/run_all.log
 logs/_tb_pipe/
@@ -64,7 +64,3 @@ logs/pipeline/_superseded_20261201_*/*/train.log
 logs/pipeline/_superseded_20261201_*/*/gates/*/export/
 logs/pipeline/_superseded_20261201_*/*/selection/exp_*/
 logs/pipeline/_superseded_20261201_*/20*_e2e_*/
-# runs off the path (2026-12-05): kept on disk, not in git (as logs/_discarded/ before); only their READMEs are tracked
-discarded_logs/**
-!discarded_logs/**/
-!discarded_logs/**/README.md
