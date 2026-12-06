@@ -4,16 +4,16 @@
 > method B (conv2, KL anchor beta 0.3 to FT1_300 scaled by the current std, std geometric 1.815 -> 0.25 over 1000
 > iterations then held to 1199, removed policy noise put into the environment, entropy 0; FT1's environment, cap 7.0,
 > seed 42; `docs/convergence/ACTION_STD_CONVERGENCE.md` section 9). **Mean action std 0.25** (every dimension).
-> Checkpoint `logs/convergence/C75/selected/model_1100.pt` (sha256 4a175c2c...) = `submission/final_weights.pt`,
+> Checkpoint `logs/convergence/C75/selected/model_1100.pt` (sha256 4a175c2c...); `submission/final_weights.pt` = its weights,
 > exported with clamp vx -1.5..7.0, lateral envelope 2.943, heading hold 2.0, wheel lock; `final.pt` ==
-> `submission/final.pt`, sha256 `a175da88c6933933c29d07d90001fca61caf30909ab979622c871069d65a1e5a` (TorchScript debug
+> `submission/final.pt`, sha256 `6d7166b4ccb10ba62ea52913a6ae1caa319d28188937090dbbc39316a1b6cc99` (TorchScript debug
 > source ranges removed, `xterra_loco/deploy/torchscript.py`; weights, code and outputs identical to the export). Chosen among model_1000 /
 > 1100 / 1199 by the evaluation battery's vetoes against FT1_300 (`logs/convergence/C75/eval/selection.json`): the only
 > candidate passing every veto and strictly better than FT1_300 (Terrain.py 30 vs 36 falls of 576, audit 277 vs 275);
 > model_1000 and model_1199 fail the 10 kg step to 5 m/s (4.40 / 4.27 vs 4.56 m/s). Results: `logs/eval/EVALUATION.md`.
 > The FT1 description below is the start model.
 
-- **Policy:** step 19 **C75**, `logs/convergence/C75/selected/model_1100.pt` = `submission/final_weights.pt`. Its start:
+- **Policy:** step 19 **C75**, `logs/convergence/C75/selected/model_1100.pt` (its weights: `submission/final_weights.pt`). Its start:
   step 18 **FT1**, `model_300.pt` of run `logs/finetune/FT1/runs/2026-12-05_20-26-42_FT1` =
   `logs/finetune/FT1/selected/model_300.pt` (described below).
 - **Lineage:** S0 -> S1 -> S2 -> S3 -> S4 -> S4S -> S4T -> S4V (model_3000) -> S5A -> S5P -> S6 (model_200) -> S7 -> S8 ->
@@ -33,9 +33,9 @@
   heading hold (gain 2.0, wz limit 1.5; yaw integrated from the gyro, only while moving with a zero yaw command) ->
   command clamp vx -1.5..7.0 m/s (the trained range), vy +-1.0 m/s, wz +-1.5 rad/s + lateral-acceleration envelope
   |wz| <= 2.943 / |vx| -> actor. Exported by `train/run_all.py --export` (`scripts/export_deploy.py`).
-  - `final.pt` == `submission/final.pt`, sha256 `a175da88c6933933c29d07d90001fca61caf30909ab979622c871069d65a1e5a`
-  - `submission/final_weights.pt` (C75 model_1100) sha256 `4a175c2cb8be810eb2e499e0d23d047f7d1d1411ce924731944003a63a601c70`
-  - `deploy.yaml` == `submission/deploy.yaml`, sha256 `e9b17b8d5e825aa227a7c0d3a9e903ceb24f8739e92d3c990c60fcfd9567f52c`
+  - `final.pt` == `submission/final.pt`, sha256 `6d7166b4ccb10ba62ea52913a6ae1caa319d28188937090dbbc39316a1b6cc99`
+  - `submission/final_weights.pt` (weights only: actor + critic of C75 model_1100) sha256 `c8c4e789844d7869383a8ea7dbaf74b3679fabdbc150065ac3c460b35a7699e0`
+  - `deploy.yaml` == `submission/deploy.yaml`, sha256 `429766caf708c419bd85a08f69b2499b489cac39aa4ebfdcdf433b2953d3adfe`
 - **Actuators** (`dhav1w_constants.py`, `dhav1w.xml`, `deploy.yaml`): legs = the official XTerra curve (hip / thigh
   38.71 N.m, 24.3 rad/s; calf 77.42 N.m, 12.15 rad/s; braking flipped). Wheels: DC law, 14 N.m stall, 38.85 rad/s
   no-load, friction loss 0.2, damping 0.0339 -> 35 rad/s actual top speed (3.01 m/s rolling limit); wheel action clip

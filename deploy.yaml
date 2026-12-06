@@ -1,3 +1,4 @@
+# deploy.yaml of final.pt = logs/convergence/C75/selected/model_1100.pt (written by train/run_all.py --export)
 schema_version: 2
 joint_names:
 - FL_hip_joint

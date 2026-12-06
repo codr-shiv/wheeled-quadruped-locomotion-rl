@@ -241,6 +241,25 @@ def step_chain(dry: bool) -> None:
         log(f"[2 speed-6] {tag} done: {p.relative_to(REPO)} sha {sha(p)[:12]}")
 
 
+def write_submission(ck: Path, out: Path) -> None:
+    """final.pt + deploy.yaml at the root and in submission/, with submission/final_weights.pt and agent.yaml: all five
+    written together from one checkpoint (starter contract: "all from the same run"). final_weights.pt holds the
+    weights only (actor + critic + iteration, no optimizer / curriculum state); the yamls name their checkpoint."""
+    import torch
+
+    src = rel(ck)
+    head = f"# {{}} of final.pt = {src} (written by train/run_all.py --export)\n"
+    dep = head.format("deploy.yaml") + (out / "deploy.yaml").read_text()
+    for d in (REPO, REPO / "submission"):
+        shutil.copy2(out / "final.pt", d / "final.pt")
+        (d / "deploy.yaml").write_text(dep)
+    c = torch.load(ck, map_location="cpu", weights_only=False)
+    torch.save({"actor_state_dict": c["actor_state_dict"], "critic_state_dict": c["critic_state_dict"],
+                "iter": c.get("iter"), "source": src}, REPO / "submission" / "final_weights.pt")
+    agent = (ck.parent / "params" / "agent.yaml").read_text()
+    (REPO / "submission" / "agent.yaml").write_text(head.format("PPO / runner config (agent.yaml)") + agent)
+
+
 def step_export(ck: Path | None, dry: bool, folder: str, cap: float) -> None:
     if dry or ck is None:
         log("[5 export] TODO")
@@ -250,12 +269,7 @@ def step_export(ck: Path | None, dry: bool, folder: str, cap: float) -> None:
                            text=True).stdout.split()
     if sh([PY, "scripts/export_deploy.py", ck, "--out", out, *export_flags(cap), *flags]):
         raise SystemExit("[5 export] FAILED")
-    for f in ("final.pt", "deploy.yaml"):
-        shutil.copy2(out / f, REPO / f)
-    for f in ("final.pt", "deploy.yaml"):
-        shutil.copy2(out / f, REPO / "submission" / f)
-    shutil.copy2(ck, REPO / "submission" / "final_weights.pt")             # the training checkpoint (actor + critic)
-    shutil.copy2(ck.parent / "params" / "agent.yaml", REPO / "submission" / "agent.yaml")   # its PPO / runner config
+    write_submission(ck, out)
     sh([PY, "runners/policy.py", "final.pt"])
     sh([PY, "scripts/export_final.py", "--check", "final.pt"])
     log(f"[5 export] final.pt = {ck.relative_to(REPO)} (sha {sha(REPO / 'final.pt')[:12]})")

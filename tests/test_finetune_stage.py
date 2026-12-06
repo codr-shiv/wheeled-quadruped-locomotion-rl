@@ -15,6 +15,7 @@ import unittest
 from pathlib import Path
 
 import yaml
+import torch
 
 REPO = Path(__file__).resolve().parents[1]
 FT1 = REPO / "logs/finetune/FT1"
@@ -64,9 +65,12 @@ class TestFT1Config(unittest.TestCase):
         ins = json.load(open(GPU3 / "instruction.json"))
         self.assertEqual(ins["parent"]["sha256"], sha256(S75))          # FT1 started from S75_300
         self.assertTrue(sha256(FT1 / "selected/model_300.pt").startswith("c0d8c0eff1c52357"))
-        shipped = sha256(REPO / "submission/final_weights.pt")      # FT1, or C75 (its convergence) once exported
-        c75 = [sha256(p) for p in REPO.glob("logs/convergence/C75/*/model_*.pt")]
-        self.assertIn(shipped, [sha256(FT1 / "selected/model_300.pt")] + c75)
+        shipped = torch.load(REPO / "submission/final_weights.pt", map_location="cpu", weights_only=False)
+        src = REPO / shipped["source"]                               # weights only, written by run_all.write_submission
+        self.assertIn(src.parent.parent.name, ("FT1", "C75"))
+        full = torch.load(src, map_location="cpu", weights_only=False)
+        for k in ("actor_state_dict", "critic_state_dict"):
+            self.assertTrue(all(torch.equal(shipped[k][n], full[k][n]) for n in full[k]), k)
         m = json.load(open(GPU3 / "metrics.json"))
         self.assertEqual(Path(m["ckpt"]).name, "model_300.pt")         # the search's Stage A choice
 

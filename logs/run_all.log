@@ -96,3 +96,7 @@
 2026-12-06 18:19:21 [5 export] final.pt = logs/convergence/C75/selected/model_1100.pt (sha c4ea14d6ab53)
 2026-12-06 18:19:21 $ <env>/bin/python train/branches/tb_sync_final.py
 2026-12-06 18:20:36 [run_all] finished
+2026-12-06 20:13:45 $ /home/team8914/miniconda3/envs/dhav/bin/python scripts/export_deploy.py /home/team8914/interiit/final_ultimate/logs/convergence/C75/selected/model_1100.pt --out /home/team8914/interiit/final_ultimate/logs/convergence/C75/export --lat-acc 2.943 --vx-max 7 --heading-hold 2.0 --wheel-lock --lock-cmd-eps 0.05 --lock-w-eps 8.0
+2026-12-06 20:13:54 $ /home/team8914/miniconda3/envs/dhav/bin/python runners/policy.py final.pt
+2026-12-06 20:13:56 $ /home/team8914/miniconda3/envs/dhav/bin/python scripts/export_final.py --check final.pt
+2026-12-06 20:13:58 [5 export] final.pt = logs/convergence/C75/selected/model_1100.pt (sha 6d7166b4ccb1)

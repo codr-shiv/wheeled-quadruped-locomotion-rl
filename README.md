@@ -30,12 +30,13 @@ The heading hold's state resets on its own at an episode-start observation (`run
 | file | what it is |
 |---|---|
 | `final.pt`, `deploy.yaml` | the deployable policy and its interface description |
-| `submission/final.pt`, `submission/deploy.yaml` | identical copies (sha256 of `final.pt` starts `a175da88`) |
-| `submission/final_weights.pt` | the training checkpoint (actor + critic) = `logs/convergence/C75/selected/model_1100.pt` |
+| `submission/final.pt`, `submission/deploy.yaml` | identical copies (sha256 of `final.pt` starts `6d7166b4`) |
+| `submission/final_weights.pt` | the weights only (actor + critic) of `logs/convergence/C75/selected/model_1100.pt` |
 | `submission/agent.yaml`, `submission/MODEL_CARD.md` | its PPO / runner config and the model card |
 
-All five files in `submission/` come from the same run (C75, `logs/convergence/C75/selected/`) and are committed
-together with `final.pt` / `deploy.yaml` at the root.
+All five files in `submission/` come from the same run (C75, `logs/convergence/C75/selected/`), are written together
+by `train/run_all.py --export` (`write_submission`) and were last changed in one commit, with `final.pt` /
+`deploy.yaml` at the root.
 
 ## Submission checklist (endterm guidelines and the starter repository's contract)
 
