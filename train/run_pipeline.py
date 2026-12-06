@@ -455,7 +455,7 @@ def screen_tool(P: dict, sweep: bool = False, stage: str = "final") -> tuple[Pat
 def terrain_ref_dir(P: dict) -> Path:
     """the team's Terrain.py (our own stress test, not an organiser script), vendored in this repository at gates.terrain_dir (an unmodified copy of commit
     gates.terrain_ref, see third_party/xterra_ultimate_test/README.md). Nothing outside the repository is read: the
-    shared ~/interiit/xterra_ultimate_test worktree was switched to another branch at 2026-11-29 19:11 and lost
+    shared xterra_ultimate_test worktree outside the repository was switched to another branch at 2026-11-29 19:11 and lost
     Terrain.py, and the later git-archive extract lived in the git-ignored .cache/."""
     d = REPO / str(P["gates"]["terrain_dir"])
     if not (d / "scripts" / "Terrain.py").exists():

@@ -139,8 +139,10 @@ def sh(cmd: list, out: Path | None = None, env: dict | None = None) -> int:
     log("$ " + " ".join(str(c) for c in cmd))
     f = open(out, "a") if out else None
     try:
+        # XT_PYTHON: the launchers (train/branches/launch_*.sh) run training with this interpreter, the same one
+        # run_all.py runs with, so an inactive conda env cannot hand them another python.
         return subprocess.call([str(c) for c in cmd], cwd=REPO, stdout=f, stderr=subprocess.STDOUT if f else None,
-                               env={**os.environ, **(env or {})})
+                               env={**os.environ, "XT_PYTHON": os.environ.get("XT_PYTHON", PY), **(env or {})})
     finally:
         if f:
             f.close()

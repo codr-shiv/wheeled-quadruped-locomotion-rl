@@ -29,7 +29,7 @@
   - S1 resumed from model_900 at 17:20.
 
 ## 5. Terrain.py vanished at 19:11 (S1 gate 4500 logged "falls 0/0 → IMPROVED")
-- **Cause:** someone switched the shared worktree `~/interiit/xterra_ultimate_test` from `ultimate_test` to
+- **Cause:** someone switched the shared `xterra_ultimate_test` worktree from `ultimate_test` to
   `constrained_test`. `Terrain.py` and `_ps_dr.py` disappeared, the Terrain screen raised `ModuleNotFoundError` in
   every worker, `summarize_terrain` returned 0 runs, and `improved()` took 0 falls as the best ever. Selection
   (fewest falls) would have picked it.

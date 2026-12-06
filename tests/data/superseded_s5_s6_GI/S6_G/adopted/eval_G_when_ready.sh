@@ -3,7 +3,7 @@
 # 5.5, 5 CPU workers so it can overlap another evaluation within ~10 sim workers) plus a flat speed probe at 6.0.
 set -e
 cd "$(dirname "$0")/../.."
-PY=/home/team8914/miniconda3/envs/dhav/bin/python
+PY=python
 RUN=${1:-branch_s6_G_acs}; TAG=$RUN
 while true; do
   CK=$(ls logs/him_rsl_rl/mjlab/e2e/dhav1w/*_"$RUN"/model_999.pt 2>/dev/null | head -1)

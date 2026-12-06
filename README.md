@@ -79,12 +79,11 @@ The first runs the CPU test suite. The second should print `[OK] final.pt: obs 3
 
 - Every script puts this repository first on `sys.path`. An editable `xterra_loco` install that points at another
   checkout cannot shadow this one; `tests/test_self_contained.py` checks this.
-- The `train/branches/launch_*.sh` launchers pick their Python from `$XT_PYTHON`. If it is unset, they fall back to
-  a fixed conda path from the team's machines, then to `python` on `PATH`. On a new machine, set it:
-
-```bash
-export XT_PYTHON=$(which python)
-```
+- The `train/branches/launch_*.sh` launchers run training with `$XT_PYTHON`, or with `python` on `PATH` if it is
+  unset. `train/run_all.py` sets `XT_PYTHON` to its own interpreter, so running `run_all.py` with the `dhav` env's
+  Python is enough. To run a launcher by hand, activate the env first.
+- No file outside `logs/` names a path of one machine; `tests/test_self_contained.py` checks this, and that
+  `final.pt` carries no TorchScript debug info (which would hold the exporting machine's source paths).
 
 ## Reproducing final.pt
 

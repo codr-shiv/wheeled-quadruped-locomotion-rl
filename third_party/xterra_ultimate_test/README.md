@@ -11,7 +11,7 @@ included, on the headless, broad and latency-sweep runners). `_rc_input.py` / `r
 Restore any file with `git show 6f3d298:<path>`.
 
 - Why here: the run and its tests must not read files outside this repository. Before 2026-11-29 22:40 the tools
-  read `~/interiit/xterra_ultimate_test` (a shared worktree that was switched to another branch at 19:11 and lost
+  read a shared `xterra_ultimate_test` worktree outside the repository (it that was switched to another branch at 19:11 and lost
   Terrain.py) and then a `git archive` extract in the git-ignored `.cache/terrain_ref/`.
 - Used by `train/run_pipeline.py` (`gates.terrain_dir`) and every `train/eval/terrain_*.py` tool (default of
   `XT_ULTIMATE_TEST`). Our patches (headless viewer, scripted keys, actuator law, sensitivity knobs) are applied at

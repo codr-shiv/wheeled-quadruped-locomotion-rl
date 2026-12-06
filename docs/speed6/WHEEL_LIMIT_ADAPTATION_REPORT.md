@@ -2,7 +2,7 @@
 
 **Branch:** `speedmaxfinetune` (built on `4e2450f`, anchored to `c48ebb5` `submission/final_weights.pt`)  
 **Winner Checkpoint (pre-`conv2`):** `SW1_300` (`logs/him_rsl_rl/mjlab/e2e/dhav1w/2026-12-03_18-48-32_SW1/model_300.pt`)  
-**Exported Policy:** [logs/speed6/eval_wheel/SW1_300/export/final.pt](file:///home/robotiucs/x_constrained_test/logs/speed6/eval_wheel/SW1_300/export/final.pt)
+**Exported Policy:** [logs/speed6/eval_wheel/SW1_300/export/final.pt](../../logs/speed6/eval_wheel/SW1_300/export/final.pt)
 
 ---
 
@@ -29,14 +29,14 @@ Before starting the wheel-limit adaptation on `speedmaxfinetune`, the upstream `
 | Item | Verified Artifact / Metric |
 |---|---|
 | Git commit (submission) | `c48ebb5` — *Submission: final.pt = speed-6 SX model_399 (stage5 tall boxes, anchored to S8 m399)* |
-| Extracted checkpoint | [logs/speed6/keep/x2_anchor399_model_399.pt](file:///home/robotiucs/x_constrained_test/logs/speed6/keep/x2_anchor399_model_399.pt) (`sha256: 47f9ff6c7cbf6a5545dbca1bb6217d5311360fd77a9926eab7f4d7b7676cdbd4`, `418`-d payload-aware critic, `mean_std = 1.7089`) |
-| Deployed params snapshot | [logs/speed6/keep/params/deploy.yaml](file:///home/robotiucs/x_constrained_test/logs/speed6/keep/params/deploy.yaml), [logs/speed6/keep/params/agent.yaml](file:///home/robotiucs/x_constrained_test/logs/speed6/keep/params/agent.yaml) |
+| Extracted checkpoint | [logs/speed6/keep/x2_anchor399_model_399.pt](../../logs/speed6/keep/x2_anchor399_model_399.pt) (`sha256: 47f9ff6c7cbf6a5545dbca1bb6217d5311360fd77a9926eab7f4d7b7676cdbd4`, `418`-d payload-aware critic, `mean_std = 1.7089`) |
+| Deployed params snapshot | [logs/speed6/keep/params/deploy.yaml](../../logs/speed6/keep/params/deploy.yaml), [logs/speed6/keep/params/agent.yaml](../../logs/speed6/keep/params/agent.yaml) |
 | Upstream `40 rad/s` benchmark (from `c48ebb5` commit message) | `5/288` broad falls, `0/72` slopes, `276/307` audit checks, flat `6.42 / 5.82 m/s` at `6.5` (`0 / 10 kg`), `6.66` at `7.0` |
-| HW-readiness audit commit | `4e2450f` on `speedmaxfinetune` ([FAILING_CASES_REPORT.md](file:///home/robotiucs/x_constrained_test/logs/eval/hw_readiness_main/FAILING_CASES_REPORT.md) + stitched video) |
+| HW-readiness audit commit | `4e2450f` on `speedmaxfinetune` ([FAILING_CASES_REPORT.md](../../logs/eval/hw_readiness_main/FAILING_CASES_REPORT.md) + stitched video) |
 
 ### 2.2 New Wheel Physics Requirement (`33–35 rad/s`)
 
-From [dhav1w_constants.py](file:///home/robotiucs/x_constrained_test/xterra_loco/mjlab/assets/dhav1w/dhav1w_constants.py):
+From [dhav1w_constants.py](../../xterra_loco/mjlab/assets/dhav1w/dhav1w_constants.py):
 - Wheel radius: `R = 0.086 m`
 - Original training wheel constants: `WHEEL_NO_LOAD_SPEED = 45.0 rad/s`, `WHEEL_MAX_SPEED = 40.0 rad/s` (`v_roll = 3.44 m/s`), `WHEEL_SATURATION_EFFORT = 14.0 N·m`, `WHEEL_JOINT_FRICTIONLOSS = 0.2 N·m`
 - Leg `o40` actuator curve (`xterra2026`): `XT_PLATEAU = 38.71 N·m`, `XT_C0 = 53.34`, `XT_C1 = 0.9759`, `XT_C2 = 0.04997`, `XT_ZERO_SPEED = 24.3 rad/s`, `KNEE_REDUCTION = 2.0`
@@ -56,7 +56,7 @@ From [dhav1w_constants.py](file:///home/robotiucs/x_constrained_test/xterra_loco
 
 To model a reduced continuous wheel speed `W_max` consistently across both **passive viscous damping** (`damping` mode) and **motor no-load velocity drop** (`vnl` / `mixed` mode), we solve the exact steady-state torque balance `tau_motor(W_max) = frictionloss + b * W_max`:
 
-- **Visco-damping equivalence** (`wheel_damping_for_wmax` in [speed6_terms.py](file:///home/robotiucs/x_constrained_test/xterra_loco/mjlab/tasks/velocity/mdp/speed6_terms.py)):
+- **Visco-damping equivalence** (`wheel_damping_for_wmax` in [speed6_terms.py](../../xterra_loco/mjlab/tasks/velocity/mdp/speed6_terms.py)):
   $$b_w(W_{\max}) = \frac{\tau_{\text{sat}}\left(1 - \frac{W_{\max}}{v_{\text{nl}}}\right) - f_{\text{loss}}}{W_{\max}}$$
 - **Reduced no-load motor speed equivalence** (`wheel_vnl_for_wmax`):
   $$v_{\text{nl}}(W_{\max}) = \frac{W_{\max}}{1 - \frac{f_{\text{loss}} + b_{\text{nom}} W_{\max}}{\tau_{\text{sat}}}}$$
@@ -72,7 +72,7 @@ Direct MuJoCo verification confirmed exact free-spin equilibrium (`0.000 rad/s` 
 
 ### 3.2 Environment Curriculum, Ordering, & Lockstep Gate Shift
 
-Modified / added training code in [speed6_terms.py](file:///home/robotiucs/x_constrained_test/xterra_loco/mjlab/tasks/velocity/mdp/speed6_terms.py) and [speed6_cfg.py](file:///home/robotiucs/x_constrained_test/xterra_loco/mjlab/tasks/velocity/config/dhav1w/speed6_cfg.py):
+Modified / added training code in [speed6_terms.py](../../xterra_loco/mjlab/tasks/velocity/mdp/speed6_terms.py) and [speed6_cfg.py](../../xterra_loco/mjlab/tasks/velocity/config/dhav1w/speed6_cfg.py):
 
 - **`wheel_band_at_step`**: Linearly anneals `[w_lo, w_hi]` and progress scalar `frac in [0, 1]` from `w_start = 40.0` down to `[33.0, 35.0] rad/s` over `anneal_iters * steps_per_iter` environment steps, then holds `[33.0, 35.0]` for remaining iterations.
 - **`wheel_max_speed_reset` (Event ordering & ADR preservation)**:
@@ -89,29 +89,29 @@ Modified / added training code in [speed6_terms.py](file:///home/robotiucs/x_con
 ### 3.3 Verification Before Launching Training
 
 1. **Unit & consistency tests**:
-   - Initially ran `pytest` across [tests/test_wheel_limit_train.py](file:///home/robotiucs/x_constrained_test/tests/test_wheel_limit_train.py), [tests/test_constants_consistency.py](file:///home/robotiucs/x_constrained_test/tests/test_constants_consistency.py), [tests/test_speed6.py](file:///home/robotiucs/x_constrained_test/tests/test_speed6.py), and [tests/test_motor_law_everywhere.py](file:///home/robotiucs/x_constrained_test/tests/test_motor_law_everywhere.py): **`32 passed, 3 subtests passed`** (`5.17 s` / `5.21 s`).
-   - Re-ran [tests/test_wheel_limit_train.py](file:///home/robotiucs/x_constrained_test/tests/test_wheel_limit_train.py) (`4 passed`) after updating `anneal_iters: 350 -> 300` in [SW1.yaml](file:///home/robotiucs/x_constrained_test/configs/branches/SW1.yaml).
+   - Initially ran `pytest` across [tests/test_wheel_limit_train.py](../../tests/test_wheel_limit_train.py), [tests/test_constants_consistency.py](../../tests/test_constants_consistency.py), [tests/test_speed6.py](../../tests/test_speed6.py), and [tests/test_motor_law_everywhere.py](../../tests/test_motor_law_everywhere.py): **`32 passed, 3 subtests passed`** (`5.17 s` / `5.21 s`).
+   - Re-ran [tests/test_wheel_limit_train.py](../../tests/test_wheel_limit_train.py) (`4 passed`) after updating `anneal_iters: 350 -> 300` in [SW1.yaml](../../configs/branches/SW1.yaml).
 2. **CUDA GPU smoke test**: Built a `32`-env `xTerra-Mjlab-Velocity-Dhav1w-E2E-S4V` env with `SW1.yaml` on `cuda:0`, stepped at `step = 0` and `step = 350 * 24`, verified `env._xt_wheel_frac` (`0.0 -> 1.0`), mixed `dof_damping` / `velocity_limit_motor` ranges, finite rewards, and clean teardown.
 
 ---
 
 ## 4. Evaluator Tooling & Hook Bug Fix
 
-### 4.1 Critical `MjSpec.compile()` Discovery in [wheel_eval_hook.py](file:///home/robotiucs/x_constrained_test/train/eval/wheel_eval_hook.py)
+### 4.1 Critical `MjSpec.compile()` Discovery in [wheel_eval_hook.py](../../train/eval/wheel_eval_hook.py)
 
 During the initial `34 rad/s` `speed_probe` run on `SX_base`, the `10 kg` payload runs were still spinning wheels at `~38 rad/s`. Root cause: `10 kg` payload scenes are constructed dynamically via `mujoco.MjSpec.compile()`, whereas the initial hook only patched `mujoco.MjModel.from_xml_path` and `from_xml_string`.
 
-Fix applied in [train/eval/wheel_eval_hook.py](file:///home/robotiucs/x_constrained_test/train/eval/wheel_eval_hook.py):
+Fix applied in [train/eval/wheel_eval_hook.py](../../train/eval/wheel_eval_hook.py):
 - Opt-in activation via `XT_EVAL_WHEEL_WMAX` + `XT_EVAL_WHEEL_MODE` (`damping` | `vnl`).
 - Patches **all three** MuJoCo entrypoints (`MjModel.from_xml_path`, `MjModel.from_xml_string`, and `MjSpec.compile`) when `mode == "damping"`, setting `bw = (14.0 * (1 - w_max/45.0) - 0.2) / w_max` on every `*_wheel_joint`.
 - Patches `_actuator.ActuatorModel.__init__` (updating `v_nl` and `v_corner`) when `mode == "vnl"`.
 
 ### 4.2 Evaluation Scripts Wired
 
-- [train/branches/eval_wheel_limit.py](file:///home/robotiucs/x_constrained_test/train/branches/eval_wheel_limit.py): Exports `model_*.pt` with standard `--wheel-lock --lock-cmd-eps 0.05 --lock-w-eps 8.0 --lock-brake-k 0.0` (or accepts pre-exported `final.pt`), then runs `speed_probe.py` (`5.5, 6.0, 6.5, 7.0 m/s` at `0 & 10 kg`) and `terrain_broad.py` (`--seeds 24` = `72` runs, or `--seeds 96` = `288` runs) under `XT_EVAL_WHEEL_WMAX`.
-- [train/eval/speed_probe.py](file:///home/robotiucs/x_constrained_test/train/eval/speed_probe.py): Added `_install_wheel_eval()` per worker plus `wheel_rad_s_p95` and `wheel_rad_s_max` telemetry per wheel (`FL/FR/RL/RR`).
-- [train/eval/terrain_broad.py](file:///home/robotiucs/x_constrained_test/train/eval/terrain_broad.py), [train/eval/terrain_view_xt2026.py](file:///home/robotiucs/x_constrained_test/train/eval/terrain_view_xt2026.py), [train/eval/terrain_ramps.py](file:///home/robotiucs/x_constrained_test/train/eval/terrain_ramps.py): Wired `_install_wheel_eval()`.
-- [train/branches/launch_speedlane.sh](file:///home/robotiucs/x_constrained_test/train/branches/launch_speedlane.sh): Replaced hardcoded `/home/team8914/...` interpreter with `PY_BIN=${XT_PYTHON:-/home/robotiucs/miniconda3/envs/dhav/bin/python}`.
+- [train/branches/eval_wheel_limit.py](../../train/branches/eval_wheel_limit.py): Exports `model_*.pt` with standard `--wheel-lock --lock-cmd-eps 0.05 --lock-w-eps 8.0 --lock-brake-k 0.0` (or accepts pre-exported `final.pt`), then runs `speed_probe.py` (`5.5, 6.0, 6.5, 7.0 m/s` at `0 & 10 kg`) and `terrain_broad.py` (`--seeds 24` = `72` runs, or `--seeds 96` = `288` runs) under `XT_EVAL_WHEEL_WMAX`.
+- [train/eval/speed_probe.py](../../train/eval/speed_probe.py): Added `_install_wheel_eval()` per worker plus `wheel_rad_s_p95` and `wheel_rad_s_max` telemetry per wheel (`FL/FR/RL/RR`).
+- [train/eval/terrain_broad.py](../../train/eval/terrain_broad.py), [train/eval/terrain_view_xt2026.py](../../train/eval/terrain_view_xt2026.py), [train/eval/terrain_ramps.py](../../train/eval/terrain_ramps.py): Wired `_install_wheel_eval()`.
+- [train/branches/launch_speedlane.sh](../../train/branches/launch_speedlane.sh): Replaced a hardcoded absolute interpreter path with `PY_BIN=${XT_PYTHON:-python}`.
 
 ---
 
@@ -126,7 +126,7 @@ bash train/branches/launch_speedlane.sh branch_speed6_wheel_m2 \
   logs/speed6/keep/x2_anchor399_model_399.pt
 ```
 
-- Config: [configs/branches/speed6_wheel_m2.yaml](file:///home/robotiucs/x_constrained_test/configs/branches/speed6_wheel_m2.yaml) (`mode: damping`, `anneal_iters: 350`, `40.0 -> [33.0, 35.0]`, `v0_end: 2.924`, `v_lo_end: 2.45`, `v_wheel_target_end: 2.45`).
+- Config: [configs/branches/speed6_wheel_m2.yaml](../../configs/branches/speed6_wheel_m2.yaml) (`mode: damping`, `anneal_iters: 350`, `40.0 -> [33.0, 35.0]`, `v0_end: 2.924`, `v_lo_end: 2.45`, `v_wheel_target_end: 2.45`).
 - Run directory: `logs/him_rsl_rl/mjlab/e2e/dhav1w/2026-12-03_17-26-23_branch_speed6_wheel_m2/` (`17:26:37` -> `18:09:18`, ~`42.7 min`).
 
 ### 5.2 Measured `m2` Checkpoint Progression (`34 rad/s` `damping`)
@@ -142,7 +142,7 @@ bash train/branches/launch_speedlane.sh branch_speed6_wheel_m2 \
 
 ### 5.3 Root-Cause Diagnosis
 
-1. **Un-anchored high-command obstacle collapse (`XT_ANCHOR_CMD_MAX=2.8`)**: Setting `XT_ANCHOR_CMD_MAX=2.8` masked out the KL anchor against `SX` on all commands `> 2.8 m/s` ([anchored_ppo.py](file:///home/robotiucs/x_constrained_test/xterra_loco/mjlab/rl/anchored_ppo.py)). Faced with `7–12 cm` boxes and `corner_lane=0.6` (`10 kg`), the policy discovered it could evade falls by refusing step commands `>= 4.0 m/s` and crawling at `0.06 m/s` (`0/72` falls on `Terrain.py` only because it stayed motionless; `stopgo` still launched when command dropped to `1.5`).
+1. **Un-anchored high-command obstacle collapse (`XT_ANCHOR_CMD_MAX=2.8`)**: Setting `XT_ANCHOR_CMD_MAX=2.8` masked out the KL anchor against `SX` on all commands `> 2.8 m/s` ([anchored_ppo.py](../../xterra_loco/mjlab/rl/anchored_ppo.py)). Faced with `7–12 cm` boxes and `corner_lane=0.6` (`10 kg`), the policy discovered it could evade falls by refusing step commands `>= 4.0 m/s` and crawling at `0.06 m/s` (`0/72` falls on `Terrain.py` only because it stayed motionless; `stopgo` still launched when command dropped to `1.5`).
 2. **Damping-only spin exploitation (`w_max = 40.80 rad/s` on `m2_499`)**: Keeping `velocity_limit_motor = 45.0` allowed unloaded wheels during `10 kg` transient leg kicks at `cmd 6.5–7.0` to overshoot `38.89–40.80 rad/s`.
 3. **`10 kg` speed collapse & heavy crouch past `cmd 6.0`** (`h = 0.318 m`, rolling off to `4.64 / 4.38 m/s`).
 
@@ -161,7 +161,7 @@ bash train/branches/launch_speedlane.sh SW1 \
 
 Changes applied before launch:
 1. **`XT_ANCHOR_CMD_MAX=""` (full-command KL anchor, `beta = 0.20` to `SX model_399`)**: Disables command masking in `AnchoredPPO` so `cmd > 2.8` stays anchored against collapsing into an obstacle crawl while preserving enough KL slack (`0.20` vs `SX`'s `0.30`) to shift the rolling-to-gallop crossover from `3.44 -> 2.924 m/s`.
-2. **`mode: mixed`** in [configs/branches/SW1.yaml](file:///home/robotiucs/x_constrained_test/configs/branches/SW1.yaml): `50%` viscous damping / `50%` lowered `velocity_limit_motor`, cutting off unloaded high-spin exploitation and hardening against whichever `W_max` law an evaluator implements.
+2. **`mode: mixed`** in [configs/branches/SW1.yaml](../../configs/branches/SW1.yaml): `50%` viscous damping / `50%` lowered `velocity_limit_motor`, cutting off unloaded high-spin exploitation and hardening against whichever `W_max` law an evaluator implements.
 3. **`anneal_iters: 300`**: Linear anneal `0 -> 300`, holding `[33, 35] rad/s` across `300–500` so `SW1_300`, `SW1_400`, and `SW1_499` provide `0`, `100`, and `200` settled post-anneal checkpoints.
 
 Training run (`logs/him_rsl_rl/mjlab/e2e/dhav1w/2026-12-03_18-48-32_SW1/`) completed `500` iterations in **`41m 09s`** (`18:48:47` -> `19:30:22`), with `fall_penalty: 0.0000`, `off_grid: 1.3750`, `track_lin_vel_x_progress: 0.3805`, `mean value loss: 0.4078`, `mean action std: 1.58` at iteration `499`.
@@ -224,20 +224,20 @@ Training run (`logs/him_rsl_rl/mjlab/e2e/dhav1w/2026-12-03_18-48-32_SW1/`) compl
 ## 7. Complete File Inventory (`speedmaxfinetune` Working Tree)
 
 ### Modified Files
-- [xterra_loco/mjlab/tasks/velocity/mdp/speed6_terms.py](file:///home/robotiucs/x_constrained_test/xterra_loco/mjlab/tasks/velocity/mdp/speed6_terms.py): `wheel_damping_for_wmax`, `wheel_vnl_for_wmax`, `wheel_band_at_step`, `wheel_max_speed_reset`, `wheel_gate_shift`, `Speed6VelocityCommand.acs_floor_end`, `impact_speed_relax(..., relax_v_gate_end)`.
-- [xterra_loco/mjlab/tasks/velocity/config/dhav1w/speed6_cfg.py](file:///home/robotiucs/x_constrained_test/xterra_loco/mjlab/tasks/velocity/config/dhav1w/speed6_cfg.py): `speed6.wheel_adapt` event + `wheel_gate_shift` + `acs_floor_end` + `relax_v_gate_end` wiring.
-- [train/branches/launch_speedlane.sh](file:///home/robotiucs/x_constrained_test/train/branches/launch_speedlane.sh): Portable `XT_PYTHON` binary resolution.
-- [train/eval/speed_probe.py](file:///home/robotiucs/x_constrained_test/train/eval/speed_probe.py): `_install_wheel_eval()` + `wheel_rad_s_p95` / `wheel_rad_s_max`.
-- [train/eval/terrain_broad.py](file:///home/robotiucs/x_constrained_test/train/eval/terrain_broad.py): `_install_wheel_eval()` per worker job.
-- [train/eval/terrain_view_xt2026.py](file:///home/robotiucs/x_constrained_test/train/eval/terrain_view_xt2026.py): `_install_wheel_eval()` before viewer launch.
-- [train/eval/terrain_ramps.py](file:///home/robotiucs/x_constrained_test/train/eval/terrain_ramps.py): `_install_wheel_eval()` before ramp/obstacle viewer launch.
+- [xterra_loco/mjlab/tasks/velocity/mdp/speed6_terms.py](../../xterra_loco/mjlab/tasks/velocity/mdp/speed6_terms.py): `wheel_damping_for_wmax`, `wheel_vnl_for_wmax`, `wheel_band_at_step`, `wheel_max_speed_reset`, `wheel_gate_shift`, `Speed6VelocityCommand.acs_floor_end`, `impact_speed_relax(..., relax_v_gate_end)`.
+- [xterra_loco/mjlab/tasks/velocity/config/dhav1w/speed6_cfg.py](../../xterra_loco/mjlab/tasks/velocity/config/dhav1w/speed6_cfg.py): `speed6.wheel_adapt` event + `wheel_gate_shift` + `acs_floor_end` + `relax_v_gate_end` wiring.
+- [train/branches/launch_speedlane.sh](../../train/branches/launch_speedlane.sh): Portable `XT_PYTHON` binary resolution.
+- [train/eval/speed_probe.py](../../train/eval/speed_probe.py): `_install_wheel_eval()` + `wheel_rad_s_p95` / `wheel_rad_s_max`.
+- [train/eval/terrain_broad.py](../../train/eval/terrain_broad.py): `_install_wheel_eval()` per worker job.
+- [train/eval/terrain_view_xt2026.py](../../train/eval/terrain_view_xt2026.py): `_install_wheel_eval()` before viewer launch.
+- [train/eval/terrain_ramps.py](../../train/eval/terrain_ramps.py): `_install_wheel_eval()` before ramp/obstacle viewer launch.
 
 ### New Files
-- [configs/branches/speed6_wheel_m2.yaml](file:///home/robotiucs/x_constrained_test/configs/branches/speed6_wheel_m2.yaml): `damping`-mode wheel adaptation (`350`-iter anneal).
-- [configs/branches/SW1.yaml](file:///home/robotiucs/x_constrained_test/configs/branches/SW1.yaml): `mixed`-mode wheel adaptation (`300`-iter anneal, `200`-iter hold).
-- [train/eval/wheel_eval_hook.py](file:///home/robotiucs/x_constrained_test/train/eval/wheel_eval_hook.py): Opt-in `XT_EVAL_WHEEL_WMAX` / `XT_EVAL_WHEEL_MODE` monkey-patcher (`from_xml_path`, `from_xml_string`, `MjSpec.compile`, `ActuatorModel.__init__`).
-- [train/branches/eval_wheel_limit.py](file:///home/robotiucs/x_constrained_test/train/branches/eval_wheel_limit.py): End-to-end `34 rad/s` evaluator (`export` + `speed_probe` + `terrain_broad`).
-- [tests/test_wheel_limit_train.py](file:///home/robotiucs/x_constrained_test/tests/test_wheel_limit_train.py): Unit tests for equilibrium math, anneal schedule, config/event ordering, and `wheel_gate_shift` interpolation.
+- [configs/branches/speed6_wheel_m2.yaml](../../configs/branches/speed6_wheel_m2.yaml): `damping`-mode wheel adaptation (`350`-iter anneal).
+- [configs/branches/SW1.yaml](../../configs/branches/SW1.yaml): `mixed`-mode wheel adaptation (`300`-iter anneal, `200`-iter hold).
+- [train/eval/wheel_eval_hook.py](../../train/eval/wheel_eval_hook.py): Opt-in `XT_EVAL_WHEEL_WMAX` / `XT_EVAL_WHEEL_MODE` monkey-patcher (`from_xml_path`, `from_xml_string`, `MjSpec.compile`, `ActuatorModel.__init__`).
+- [train/branches/eval_wheel_limit.py](../../train/branches/eval_wheel_limit.py): End-to-end `34 rad/s` evaluator (`export` + `speed_probe` + `terrain_broad`).
+- [tests/test_wheel_limit_train.py](../../tests/test_wheel_limit_train.py): Unit tests for equilibrium math, anneal schedule, config/event ordering, and `wheel_gate_shift` interpolation.
 
 ---
 
@@ -248,13 +248,13 @@ Training run (`logs/him_rsl_rl/mjlab/e2e/dhav1w/2026-12-03_18-48-32_SW1/`) compl
 - **Ramps + Obstacles (`10/15/20/25°` ramps, `330` obstacle geoms)**:
   ```bash
   XT_ACT_LAW=xterra2026 XT_EVAL_WHEEL_WMAX=34.0 XT_EVAL_WHEEL_MODE=damping \
-    /home/robotiucs/miniconda3/envs/dhav/bin/python train/eval/terrain_ramps.py \
+    python train/eval/terrain_ramps.py \
     --model logs/speed6/eval_wheel/SW1_300/export/final.pt --gamma 1.0
   ```
 - **Standard Obstacle Course (`terrain_view_xt2026.py`)**:
   ```bash
   XT_EVAL_WHEEL_WMAX=34.0 XT_EVAL_WHEEL_MODE=damping \
-    /home/robotiucs/miniconda3/envs/dhav/bin/python train/eval/terrain_view_xt2026.py \
+    python train/eval/terrain_view_xt2026.py \
     --model logs/speed6/eval_wheel/SW1_300/export/final.pt --gamma 1.0
   ```
   *(Set `XT_EVAL_WHEEL_MODE=vnl` to verify lowered-`v_nl` mode instead of viscous damping, or `--gamma 0.0` for unloaded flat ground.)*

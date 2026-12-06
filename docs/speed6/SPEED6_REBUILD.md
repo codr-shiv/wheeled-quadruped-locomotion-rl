@@ -5,7 +5,7 @@ S4V, with the test and eval scripts left identical to S4V's so the result stays 
 
 ## 1. Folder
 
-`/home/team8914/interiit/xterra_speed6` = git worktree, branch `speed6_rebuild`, cut from `scratch_run` commit `7f6b93a`
+`xterra_speed6` = a separate git worktree, branch `speed6_rebuild`, cut from `scratch_run` commit `7f6b93a`
 (S4V accepted and exported; no PBT work). `logs/pipeline/{S0..S4V,final,pipeline.log,state.json}` copied from the main
 checkout. Nothing is committed.
 

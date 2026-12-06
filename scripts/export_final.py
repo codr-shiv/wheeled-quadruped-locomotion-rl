@@ -33,10 +33,25 @@ from __future__ import annotations
 import argparse
 import shutil
 import sys
+import zipfile
 from pathlib import Path
 
 import torch
 import torch.nn as nn
+
+
+def save_portable(module: torch.jit.ScriptModule, path: str | Path) -> None:
+    """Save TorchScript without its debug info. The ``*.debug_pkl`` records hold the absolute source paths of the
+    machine that exported it (the repository checkout and the Python env), and nothing at load or run time needs them:
+    the saved module computes exactly the same outputs without them."""
+    path = Path(path)
+    module.save(str(path))
+    tmp = path.with_name(path.name + ".tmp")
+    with zipfile.ZipFile(path) as zi, zipfile.ZipFile(tmp, "w", zipfile.ZIP_STORED) as zo:
+        for info in zi.infolist():
+            if not info.filename.endswith(".debug_pkl"):
+                zo.writestr(info, zi.read(info.filename))
+    tmp.replace(path)
 
 _ACT = {"elu": nn.ELU, "relu": nn.ReLU, "tanh": nn.Tanh,
         "selu": nn.SELU, "crelu": nn.ReLU, "lrelu": nn.LeakyReLU}
@@ -146,7 +161,7 @@ def main() -> int:
     print(f"[INFO] scripted output matches eager to {err:.1e}")
 
     a.out.parent.mkdir(parents=True, exist_ok=True)
-    ts.save(str(a.out))
+    save_portable(ts, a.out)
     print(f"[INFO] wrote {a.out}")
 
     weights = a.out.parent / "final_weights.pt"

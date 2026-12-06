@@ -1,4 +1,4 @@
-> Copy of the specification this repository implements for E75 and C75 (REPRODUCE_X2_TO_HI7(3).md, other PC, 2026-12-05), with the stage names of 2026-12-05 (stage names: logs/README.md). Paths under /home/robotiucs/ are the other PC's.
+> Copy of the specification this repository implements for E75 and C75 (REPRODUCE_X2_TO_HI7(3).md, other PC, 2026-12-05), with the stage names of 2026-12-05 (stage names: logs/README.md).
 >
 > **Not on the current training path (2026-12-06):** the submitted path is S0 -> ... -> S75 -> FT1
 > (`docs/finetune/FT1.md`); E75 and C75 logs are in `discarded_logs/` and git commit dcaa12d. The code and
@@ -52,13 +52,13 @@ An agent reproducing this from `SX` must have the `SX`-era pipeline/checkpoint *
    - `WHEEL_NO_LOAD_SPEED = 38.85` (from `14.0 * (1 - 35.0 / 38.85) = 0.2 + 0.0339 * 35.0`)
    - `WHEEL_SATURATION_EFFORT = 14.0`
    - `WHEEL_JOINT_FRICTIONLOSS = 0.2`
-   - `WHEEL_JOINT_DAMPING = 0.0339` (`0.033925` computed; matches `damping="0.0339"` in [dhav1w.xml](file:///home/robotiucs/x_constrained_test/xterra_loco/mjlab/assets/dhav1w/xmls/dhav1w.xml))
+   - `WHEEL_JOINT_DAMPING = 0.0339` (`0.033925` computed; matches `damping="0.0339"` in [dhav1w.xml](../../xterra_loco/mjlab/assets/dhav1w/xmls/dhav1w.xml))
    - `DHAV1W_WHEEL_RADIUS = 0.086`
    - `WHEEL_ROLL_LIMIT = 3.01` (`35.0 * 0.086`)
 3. **Base Checkpoint (`SX model_399`)**:
-   - Stored at [x2_anchor399_model_399.pt](file:///home/robotiucs/x_constrained_test/logs/speed6/keep/x2_anchor399_model_399.pt) (`418`-d payload-privileged critic, `360 -> 512 -> 256 -> 128 -> 16` ELU actor, `mean_std = 1.7089`). *(Note: historically `SW1`/`SW2`/`S70` started training before commit `0913daa` switched `dhav1w_constants.py` from `40.0/45.0` to `35.0/38.85`, while `conv2_m1199` ran after `0913daa`; under this updated plan, all `35.0 / 38.85 / 3.01 / 0.0339` constants apply everywhere from Stage 1 onward.)*
+   - Stored at [x2_anchor399_model_399.pt](../../logs/speed6/keep/x2_anchor399_model_399.pt) (`418`-d payload-privileged critic, `360 -> 512 -> 256 -> 128 -> 16` ELU actor, `mean_std = 1.7089`). *(Note: historically `SW1`/`SW2`/`S70` started training before commit `0913daa` switched `dhav1w_constants.py` from `40.0/45.0` to `35.0/38.85`, while `conv2_m1199` ran after `0913daa`; under this updated plan, all `35.0 / 38.85 / 3.01 / 0.0339` constants apply everywhere from Stage 1 onward.)*
 4. **Carried ADR Ranges & Stale-Constant Note**:
-   - File [carried_ranges.json](file:///home/robotiucs/x_constrained_test/logs/pipeline/S4V/carried_ranges.json) must exist (`XT_CARRY_CURRICULUM=1`) with:
+   - File [carried_ranges.json](../../logs/pipeline/S4V/carried_ranges.json) must exist (`XT_CARRY_CURRICULUM=1`) with:
      ```json
      {
        "kp_scale": [0.75, 1.05],
@@ -76,7 +76,7 @@ An agent reproducing this from `SX` must have the `SX`-era pipeline/checkpoint *
        "pull_force": [0.0, 12.0]
      }
      ```
-5. **Launcher script**: [launch_speedlane.sh](file:///home/robotiucs/x_constrained_test/train/branches/launch_speedlane.sh) invoking `scripts/mjlab/train.py` with `XT_E2E_CONFIG`, `XT_CARRY_CURRICULUM=1`, `XT_E2E_CAP`, `XT_E2E_CARRIED`, `XT_ANCHOR_BETA`, `XT_ANCHOR_CKPT`, `XT_ANCHOR_CMD_MAX`, and `--warm_start`.
+5. **Launcher script**: [launch_speedlane.sh](../../train/branches/launch_speedlane.sh) invoking `scripts/mjlab/train.py` with `XT_E2E_CONFIG`, `XT_CARRY_CURRICULUM=1`, `XT_E2E_CAP`, `XT_E2E_CARRIED`, `XT_ANCHOR_BETA`, `XT_ANCHOR_CKPT`, `XT_ANCHOR_CMD_MAX`, and `--warm_start`.
 
 > [!NOTE]
 > All unit/consistency checks (`test_constants_consistency.py`, `test_wheel_limit_train.py`, `test_deploy_terms.py`) assert `WHEEL_MAX_SPEED = 35.0`, `WHEEL_NO_LOAD_SPEED = 38.85`, `WHEEL_ROLL_LIMIT = 3.01`, `WHEEL_JOINT_DAMPING = 0.0339`, and `deploy.yaml` = `38.85` (wheel) / `24.3` (hip/thigh) / `12.15` (calf).
@@ -85,7 +85,7 @@ An agent reproducing this from `SX` must have the `SX`-era pipeline/checkpoint *
 
 ## 3. Code Changes Required on Top of `SX`
 
-If starting from a repo snapshot that only has `SX`, implement (or cherry-pick from commits `a3e6a35` and `46c4d61`) the following exact mechanisms in [speed6_terms.py](file:///home/robotiucs/x_constrained_test/xterra_loco/mjlab/tasks/velocity/mdp/speed6_terms.py) and [speed6_cfg.py](file:///home/robotiucs/x_constrained_test/xterra_loco/mjlab/tasks/velocity/config/dhav1w/speed6_cfg.py):
+If starting from a repo snapshot that only has `SX`, implement (or cherry-pick from commits `a3e6a35` and `46c4d61`) the following exact mechanisms in [speed6_terms.py](../../xterra_loco/mjlab/tasks/velocity/mdp/speed6_terms.py) and [speed6_cfg.py](../../xterra_loco/mjlab/tasks/velocity/config/dhav1w/speed6_cfg.py):
 
 ### 3.1 Exact Wheel-Limit Equilibrium Math (`speed6_terms.py`)
 Steady-state free spin satisfies `tau_sat * (1 - W_max / v_nl) = frictionloss + b * W_max`:
@@ -162,7 +162,7 @@ If evaluating checkpoints under reduced wheel speed without permanently modifyin
 
 **Goal:** Adapt `SX` from its old higher-speed prior to the **`[33.0, 35.0] rad/s` (`35.0 rad/s` max, `3.01 -> 2.924 m/s` gate)** wheel regime under `mode: mixed`, preserving obstacle clearance, slopes, and `10 kg` stability.
 
-**Config ([SW1.yaml](file:///home/robotiucs/x_constrained_test/configs/branches/SW1.yaml)):** Built from `configs/branches/S8.yaml` with `reward.wide_x_kernel: {std: 2.0, weight: 3.0}` and this `speed6` block (`w_start: 35.0` per `0913daa`):
+**Config ([SW1.yaml](../../configs/branches/SW1.yaml)):** Built from `configs/branches/S8.yaml` with `reward.wide_x_kernel: {std: 2.0, weight: 3.0}` and this `speed6` block (`w_start: 35.0` per `0913daa`):
 
 ```yaml
 speed6:
@@ -206,7 +206,7 @@ bash train/branches/launch_speedlane.sh SW1 \
 
 **Goal:** Recover speed lost above `5.5 m/s` under the tighter wheel limit by holding `[33, 35] rad/s` from step `0`, increasing high-speed lane/wide-kernel/progress/thigh-drive rewards, reducing leg drag (`0.8x`), and relaxing `sustained_torque` fraction slightly (`0.48 -> 0.56` of `38.71 N·m = 21.68 N·m`).
 
-**Config ([SW2.yaml](file:///home/robotiucs/x_constrained_test/configs/branches/SW2.yaml)):** Exact delta relative to `SW1.yaml`:
+**Config ([SW2.yaml](../../configs/branches/SW2.yaml)):** Exact delta relative to `SW1.yaml`:
 - `reward.wide_x_kernel`: `{std: 2.5, weight: 5.0}` *(was `std: 2.0, weight: 3.0`)*
 - `speed6` block changes:
   ```yaml
@@ -272,14 +272,14 @@ bash train/branches/launch_speedlane.sh S70 \
 If reproducing directly on top of an existing `S70` setup (before commit `0913daa`) or starting fresh from `S70_299`, verify **every** prerequisite below:
 
 1. **Native `35.0 rad/s` constants & XML (`0913daa`) must already be applied:**
-   - [dhav1w_constants.py](file:///home/robotiucs/x_constrained_test/xterra_loco/mjlab/assets/dhav1w/dhav1w_constants.py) and [dhav1w.xml](file:///home/robotiucs/x_constrained_test/xterra_loco/mjlab/assets/dhav1w/xmls/dhav1w.xml):
+   - [dhav1w_constants.py](../../xterra_loco/mjlab/assets/dhav1w/dhav1w_constants.py) and [dhav1w.xml](../../xterra_loco/mjlab/assets/dhav1w/xmls/dhav1w.xml):
      - `WHEEL_MAX_SPEED = 35.0`, `WHEEL_NO_LOAD_SPEED = 38.85` (wheel `velocity_limit: 38.85` instead of `45.0`), `WHEEL_ROLL_LIMIT = 3.01`, `WHEEL_JOINT_DAMPING = 0.0339` (`damping="0.0339"`).
      - Verify with `PYTHONPATH="" OMP_NUM_THREADS=1 python -m pytest -q tests/test_constants_consistency.py tests/test_wheel_limit_train.py` before launching.
    - `configs/branches/SW2.yaml` (`sha256`: `dad4e20f325e3eb37a27d982532b0dd17474ea0690a1d9ed1327059b9bbdad70`) has `w_start: 35.0`, `anneal_iters: 0` (so `[33.0, 35.0] rad/s` and `v0_end = 2.924 m/s` gates apply from step `0`), `dash_lane_lo: 5.5`, `lane.lo: 4.5`. *(Do not modify any reward weights or ADR ranges between `S70` and `S75`.)*
 2. **Inputs & Carried ADR:**
    - Parent checkpoint (used for **both** `--warm_start` and `XT_ANCHOR_CKPT`):
      `logs/him_rsl_rl/mjlab/e2e/dhav1w/2026-12-04_02-17-42_S70/model_299.pt` (`S70_299`).
-   - Carried ADR ranges: [carried_ranges.json](file:///home/robotiucs/x_constrained_test/logs/pipeline/S4V/carried_ranges.json) (`XT_CARRY_CURRICULUM=1`).
+   - Carried ADR ranges: [carried_ranges.json](../../logs/pipeline/S4V/carried_ranges.json) (`XT_CARRY_CURRICULUM=1`).
 3. **Exact `S70 -> S75` Parameter Diff (`params/env.yaml` and `params/agent.yaml`):**
    - `env.yaml`:
      - Wheel `velocity_limit`: `45.0 -> 38.85`
@@ -304,7 +304,7 @@ bash train/branches/launch_speedlane.sh S75 \
 After training finishes (`model_499.pt`), evaluate **all five** saved checkpoints (`100`, `200`, `300`, `400`, `499`) sequentially under native `35.0 rad/s` physics (`--actuator-model xterra2026` / `XT_ACT_LAW=xterra2026`, `OMP_NUM_THREADS=1`):
 
 ```bash
-PY=/home/robotiucs/miniconda3/envs/dhav/bin/python
+PY=python
 RUN=logs/him_rsl_rl/mjlab/e2e/dhav1w/2026-12-04_16-19-43_S75
 
 for IT in 100 200 300 400 499; do
@@ -413,8 +413,8 @@ To reproduce `E75` from a `S75` codebase (`b8b36c7`), apply the following 5 code
      export PYTORCH_CUDA_ALLOC_CONF="${PYTORCH_CUDA_ALLOC_CONF-expandable_segments:True}"
      ```
      (so passing `PYTORCH_CUDA_ALLOC_CONF=""` disables expandable segments cleanly on hosts with kernel/userland NVML mismatch).
-6. **Config file [E75.yaml](file:///home/robotiucs/x_constrained_test/configs/branches/E75.yaml):**
-   Exact diff on top of [SW2.yaml](file:///home/robotiucs/x_constrained_test/configs/branches/SW2.yaml) (all `wheel_adapt`, `dash`, `lane`, `obstacle_mix`, `stumble`, `impact_relax`, `thigh_drive`, `sustained_torque`, `progress_weight`, `stroke_weight`, `drag_scale`, `x_track_k`, and reward weights remain **identical**):
+6. **Config file [E75.yaml](../../configs/branches/E75.yaml):**
+   Exact diff on top of [SW2.yaml](../../configs/branches/SW2.yaml) (all `wheel_adapt`, `dash`, `lane`, `obstacle_mix`, `stumble`, `impact_relax`, `thigh_drive`, `sustained_torque`, `progress_weight`, `stroke_weight`, `drag_scale`, `x_track_k`, and reward weights remain **identical**):
    ```yaml
    # Append under speed6:
      extra_self_clearance: true
@@ -443,13 +443,13 @@ To reproduce `E75` from a `S75` codebase (`b8b36c7`), apply the following 5 code
 #### 4B.2 Pre-Launch Verification & Launch (`beta = 0.35`, `400` iters, `cap = 7.5`, `seed = 42`)
 1. **Unit tests:**
    ```bash
-   PYTHONPATH="" OMP_NUM_THREADS=1 /home/robotiucs/miniconda3/envs/dhav/bin/python -m pytest -q tests/
+   PYTHONPATH="" OMP_NUM_THREADS=1 python -m pytest -q tests/
    # Expected: 328 passed, 2 skipped (includes tests/test_edge_stage.py::TestEdgeStage::test_e75_yaml_and_exact_obs_20ms)
    ```
 2. **64-env 5-step GPU smoke check:**
    ```bash
    XT_E2E_CONFIG=configs/branches/E75.yaml PYTHONPATH="" PYTORCH_CUDA_ALLOC_CONF="" \
-     /home/robotiucs/miniconda3/envs/dhav/bin/python -c '
+     python -c '
    import torch
    from mjlab.envs import ManagerBasedRlEnv
    from xterra_loco.mjlab.tasks.velocity.config.dhav1w.e2e_env_cfg import e2e_env_cfg
@@ -497,10 +497,10 @@ scripts/export_deploy.py <ckpt> --out <dir> --vx-max 7.5 --lat-acc 2.943 \
 
 ### Stage 5: `conv2` Action-Std Convergence (`E75` / `S75_300` → `model_1199.pt`)
 
-**Goal:** Collapse the stochastic training action `std` down to **`0.2500`** (`< 0.3` rule threshold) over `1000` geometric anneal iterations plus `200` hold iterations (`1200` total → `model_1199.pt`) **without** mean-policy drift or stability regression, running under the `35.0 rad/s` (`38.85` no-load, `3.01 m/s` roll limit, `0.0339` damping) constants (`0913daa`) and [SW2.yaml](file:///home/robotiucs/x_constrained_test/configs/branches/SW2.yaml) (or `E75.yaml` if preserving edge hooks during `conv2`).
+**Goal:** Collapse the stochastic training action `std` down to **`0.2500`** (`< 0.3` rule threshold) over `1000` geometric anneal iterations plus `200` hold iterations (`1200` total → `model_1199.pt`) **without** mean-policy drift or stability regression, running under the `35.0 rad/s` (`38.85` no-load, `3.01 m/s` roll limit, `0.0339` damping) constants (`0913daa`) and [SW2.yaml](../../configs/branches/SW2.yaml) (or `E75.yaml` if preserving edge hooks during `conv2`).
 
-#### 5.1 Required `conv2` Mechanisms in [anchored_ppo.py](file:///home/robotiucs/x_constrained_test/xterra_loco/mjlab/rl/anchored_ppo.py)
-Launched via [launch_conv2.sh](file:///home/robotiucs/x_constrained_test/train/branches/launch_conv2.sh):
+#### 5.1 Required `conv2` Mechanisms in [anchored_ppo.py](../../xterra_loco/mjlab/rl/anchored_ppo.py)
+Launched via [launch_conv2.sh](../../train/branches/launch_conv2.sh):
 1. **`XT_STD_ANNEAL="0.25,1000"`**: Sets `std_param` once per iteration to `s0 * (0.25 / s0) ** min(k / 1000, 1)` and sets `requires_grad_(False)` (freezes `std` across `1000..1199`).
 2. **`XT_ANCHOR_SCALE="current"`** (with `XT_ANCHOR_BETA="0.3"` and `XT_ANCHOR_CKPT=<candidate_ckpt>`): Normalizes `(mu - mu_ref)` by the actor's **current** `std` instead of the reference `std`. *(Using `"ref"` becomes ~`40x` too weak once `std` reaches `0.25`, causing policy drift and `82/288` falls.)*
 3. **`XT_STD_TIMING="after"`**: Applies `_std_schedule_step()` at the *end* of `update()`, so rollout `k` uses the exact `std` scheduled at the end of update `k - 1`.
@@ -508,7 +508,7 @@ Launched via [launch_conv2.sh](file:///home/robotiucs/x_constrained_test/train/b
 5. **`XT_ENTROPY_COEF="0.0"`**: Disables PPO entropy bonus while `std` is frozen (`desired_kl: 0.01`, `max_iterations: 1200`, `seed: 42`).
 
 #### 5.2 Launch Command
-Run via [launch_conv2.sh](file:///home/robotiucs/x_constrained_test/train/branches/launch_conv2.sh) (`~98 min` on `cuda:0` for `1200` iters):
+Run via [launch_conv2.sh](../../train/branches/launch_conv2.sh) (`~98 min` on `cuda:0` for `1200` iters):
 - **Continuing sequentially from Stage 4 (`S75_300` at `cap = 7.5`) — next step for converged `S75`:**
   ```bash
   S75=logs/him_rsl_rl/mjlab/e2e/dhav1w/2026-12-04_16-19-43_S75/model_300.pt
@@ -541,7 +541,7 @@ Run via [launch_conv2.sh](file:///home/robotiucs/x_constrained_test/train/branch
 1. **Export `S75_300` (or its post-`conv2` `model_1199.pt`) to TorchScript (`final.pt`):**
    Use `--vx-max 7.5` (for `S75`) or `--vx-max 6.5` (for `conv2_m1199`):
    ```bash
-   PY=/home/robotiucs/miniconda3/envs/dhav/bin/python
+   PY=python
    CKPT=logs/him_rsl_rl/mjlab/e2e/dhav1w/2026-12-04_16-19-43_S75/model_300.pt
    OUT=logs/speed6/eval_w35/S75_300
    $PY scripts/export_deploy.py "$CKPT" --out "$OUT/export" \
@@ -552,11 +552,11 @@ Run via [launch_conv2.sh](file:///home/robotiucs/x_constrained_test/train/branch
 2. **Interactive MuJoCo viewer (`S75_300`):**
    ```bash
    # Ramps & obstacles (unloaded flat = --gamma 0.0, 10 kg obstacle course = --gamma 1.0):
-   XT_ACT_LAW=xterra2026 /home/robotiucs/miniconda3/envs/dhav/bin/python train/eval/terrain_ramps.py \
+   XT_ACT_LAW=xterra2026 python train/eval/terrain_ramps.py \
      --model submission/final.pt --gamma 1.0
 
    # Standard Terrain.py viewer:
-   XT_ACT_LAW=xterra2026 /home/robotiucs/miniconda3/envs/dhav/bin/python train/eval/terrain_view_xt2026.py \
+   XT_ACT_LAW=xterra2026 python train/eval/terrain_view_xt2026.py \
      --model submission/final.pt --gamma 1.0
    ```
 3. **Run the verification suite & PS packaging checks sequentially (`OMP_NUM_THREADS=1`):**

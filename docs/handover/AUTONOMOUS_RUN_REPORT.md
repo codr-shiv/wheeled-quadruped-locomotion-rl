@@ -388,10 +388,10 @@ Gate 1500 (6 / 144, μ 0.4 yaw 0.115) was IMPROVED vs gate 1000, so the line nev
 - selection on the evaluation (96 seeds).
 
 **Watch (official curve):**
-`cd /home/team8914/interiit/xterra_high_speed_challenge && /home/team8914/miniconda3/envs/dhav/bin/python outputs/runc/terrain_view_xt2026.py --model /home/team8914/interiit/xterra_high_speed_challenge/outputs/runc/best_s1/export/final.pt --gamma 1.0`
+`python outputs/runc/terrain_view_xt2026.py --model outputs/runc/best_s1/export/final.pt --gamma 1.0`
 
 **Terrain.py:**
-`cd ~/interiit/xterra_ultimate_test && /home/team8914/miniconda3/envs/dhav/bin/python scripts/Terrain.py --model /home/team8914/interiit/xterra_high_speed_challenge/outputs/runc/best_s1/export/final.pt --gamma 1.0`
+`cd third_party/xterra_ultimate_test && python scripts/Terrain.py --model ../../outputs/runc/best_s1/export/final.pt --gamma 1.0`
 
 ## Stage 2: DR on the official curve (`Deploy-HwDR`, tag `s2_v1`), launched 07:58
 
@@ -496,10 +496,10 @@ Stage 2 peaked at 600–1100 (screens: 600: 2 / 72, 700: 0, 900: 0, 1100: 1). Tr
 - Standing drift at zero command passes (0.032).
 
 **Watch:**
-`cd /home/team8914/interiit/xterra_high_speed_challenge && /home/team8914/miniconda3/envs/dhav/bin/python outputs/runc/terrain_view_xt2026.py --model /home/team8914/interiit/xterra_high_speed_challenge/outputs/runc/best_s2/export/final.pt --gamma 1.0`
+`python outputs/runc/terrain_view_xt2026.py --model outputs/runc/best_s2/export/final.pt --gamma 1.0`
 
 **Terrain.py:**
-`cd ~/interiit/xterra_ultimate_test && /home/team8914/miniconda3/envs/dhav/bin/python scripts/Terrain.py --model /home/team8914/interiit/xterra_high_speed_challenge/outputs/runc/best_s2/export/final.pt --gamma 1.0`
+`cd third_party/xterra_ultimate_test && python scripts/Terrain.py --model ../../outputs/runc/best_s2/export/final.pt --gamma 1.0`
 
 ## Stage 3: forces in any direction at any point (`Deploy-HwForces`, tag `s3_v1`), launched 09:44
 

@@ -23,7 +23,8 @@
   heading hold (gain 2.0, wz limit 1.5; yaw integrated from the gyro, only while moving with a zero yaw command) ->
   command clamp vx -1.5..7.0 m/s (FT1's and C75's trained range), vy +-1.0 m/s, wz +-1.5 rad/s + lateral-acceleration envelope
   |wz| <= 2.943 / |vx| -> actor. Exported by `train/run_all.py --export` (`scripts/export_deploy.py`).
-  - `final.pt` == `submission/final.pt`, sha256 `644f8cd889e63d2902cb78349575265764525d17981dba927365a736a4313438`
+  - `final.pt` == `submission/final.pt`, sha256 `4b486e3a29e7a701d7b5120aeec33ccc4a95a1861cf35ce3aa92359af8eae0b9`
+    (saved without TorchScript debug info, which held the exporting machine's source paths; same outputs)
   - `submission/final_weights.pt` sha256 `09c14ae46d69df689589f2f1cf6d23f6447c89120d8707807df43ffb006b2c8d`
   - `deploy.yaml` == `submission/deploy.yaml`, sha256 `e9b17b8d5e825aa227a7c0d3a9e903ceb24f8739e92d3c990c60fcfd9567f52c`
 - **Actuators** (`dhav1w_constants.py`, `dhav1w.xml`, `deploy.yaml`): legs = the official XTerra curve (hip / thigh

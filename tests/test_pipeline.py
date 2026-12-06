@@ -445,5 +445,7 @@ class TestRunnersAndLayout(unittest.TestCase):
         torch.testing.assert_close(raw(x), ts(x), atol=1e-5, rtol=0)
 
     def test_guideline_folders_exist(self):
-        for p in ("runners", "train", "configs", "logs", "report", "presentation", "README.md"):
+        # endterm guidelines section 2 (the novelty presentation is given in person, not stored here)
+        for p in ("final.pt", "runners", "train", "configs", "logs", "report/team8914_technical_report.pdf",
+                  "README.md"):
             self.assertTrue((REPO / p).exists(), p)

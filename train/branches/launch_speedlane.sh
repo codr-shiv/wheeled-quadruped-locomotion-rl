@@ -17,15 +17,7 @@ export OMP_NUM_THREADS=${OMP_NUM_THREADS:-4}
 export PYTORCH_CUDA_ALLOC_CONF="${PYTORCH_CUDA_ALLOC_CONF-expandable_segments:True}"
 export XT_E2E_CONFIG=$CFG XT_CARRY_CURRICULUM=1 XT_E2E_CAP=$CAP XT_E2E_CARRIED=$CAR
 export XT_ANCHOR_BETA=$BETA XT_ANCHOR_CKPT=$AN XT_ANCHOR_CMD_MAX=$CMAX
-if [ -n "${XT_PYTHON:-}" ]; then
-  PY_BIN=$XT_PYTHON
-elif [ -x /home/team8914/miniconda3/envs/dhav/bin/python ]; then
-  PY_BIN=/home/team8914/miniconda3/envs/dhav/bin/python
-elif [ -x /home/robotiucs/miniconda3/envs/dhav/bin/python ]; then
-  PY_BIN=/home/robotiucs/miniconda3/envs/dhav/bin/python
-else
-  PY_BIN=$(command -v python)
-fi
+PY_BIN=${XT_PYTHON:-$(command -v python)}   # the dhav env's python: activate the env, or set XT_PYTHON
 exec "$PY_BIN" scripts/mjlab/train.py --task xTerra-Mjlab-Velocity-Dhav1w-E2E-S4V \
   --num_envs 4096 --device cuda:0 --max_iterations $IT --experiment_name mjlab/dhav1w/e2e --run_name "$RUN" \
   --logger tensorboard --headless --seed $SEED --warm_start $WARM

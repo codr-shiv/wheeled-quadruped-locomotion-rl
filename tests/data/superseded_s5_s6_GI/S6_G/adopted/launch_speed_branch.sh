@@ -22,6 +22,6 @@ START=${XT_BRANCH_START:-$R/logs/pipeline/S4/selected/model_1500.pt}   # warm st
 export OMP_NUM_THREADS=8 PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True
 export XT_E2E_CONFIG=$CFG XT_CARRY_CURRICULUM=1 XT_ANCHOR_BETA=$BETA XT_ANCHOR_CKPT=$ANC
 export XT_E2E_CAP=$CAP XT_E2E_CARRIED=$R/logs/pipeline/S5/carried_ranges.json
-exec /home/team8914/miniconda3/envs/dhav/bin/python scripts/mjlab/train.py --task xTerra-Mjlab-Velocity-Dhav1w-E2E-S6 \
+exec python scripts/mjlab/train.py --task xTerra-Mjlab-Velocity-Dhav1w-E2E-S6 \
   --num_envs 4096 --device cuda:0 --max_iterations $IT --experiment_name mjlab/dhav1w/e2e --run_name "$RUN" \
   --logger tensorboard --headless --seed 42 --warm_start $START

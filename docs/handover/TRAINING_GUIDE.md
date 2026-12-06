@@ -425,54 +425,54 @@ These are **not learned**. They live in the exported TorchScript and keep the 36
 
 ## 13. Reproducing: commands
 
-Python: `/home/team8914/miniconda3/envs/dhav/bin/python` (written `$PY` below). Repository: `/home/team8914/interiit/xterra_high_speed_challenge`.
+Python: the `dhav` env's `python` (written `$PY` below). Run every command from the repository root.
 
 Run the tests (about 90, all pass):
 
 ```bash
-cd /home/team8914/interiit/xterra_high_speed_challenge && /home/team8914/miniconda3/envs/dhav/bin/python -m pytest -q tests/
+python -m pytest -q tests/
 ```
 
 **Train a stage** (example: Stage 4 phase 1, from best_s2). Use a systemd unit with a watchdog:
 
 ```bash
-cd /home/team8914/interiit/xterra_high_speed_challenge && B=$PWD/outputs/runc/best_s2 && systemd-run --user --unit=xt-train -p KillMode=process -E TAG=s4_example -E TASK=xTerra-Mjlab-Velocity-Dhav1w-Deploy-HwSpeed -E WARM=$B/model_700.pt -E XT_SOFT_LAW=plant -E XT_CORNER_LANE=0.3 -E XT_ANCHOR_BETA=0.1 -E XT_ANCHOR_CKPT=$B/model_700.pt -E XT_STAGE2_RANGES=$PWD/outputs/runc/stage2_final_ranges.json -E XT_STAGE3_RANGES=$PWD/outputs/runc/stage3_final_ranges.json -E XT_SPEED_FIXED_CAP=5.5 -E XT_SPEED_PREF=0.1 -E XT_WIDE_KX=2.0,3.0 -E MAX_ITER=1001 /bin/bash $PWD/outputs/runc/run_stage_watchdog.sh
+B=$PWD/outputs/runc/best_s2 && systemd-run --user --unit=xt-train -p KillMode=process -E TAG=s4_example -E TASK=xTerra-Mjlab-Velocity-Dhav1w-Deploy-HwSpeed -E WARM=$B/model_700.pt -E XT_SOFT_LAW=plant -E XT_CORNER_LANE=0.3 -E XT_ANCHOR_BETA=0.1 -E XT_ANCHOR_CKPT=$B/model_700.pt -E XT_STAGE2_RANGES=$PWD/outputs/runc/stage2_final_ranges.json -E XT_STAGE3_RANGES=$PWD/outputs/runc/stage3_final_ranges.json -E XT_SPEED_FIXED_CAP=5.5 -E XT_SPEED_PREF=0.1 -E XT_WIDE_KX=2.0,3.0 -E MAX_ITER=1001 /bin/bash $PWD/outputs/runc/run_stage_watchdog.sh
 ```
 
 Monitor with screens every 100 iterations and gates every 500:
 
 ```bash
-cd /home/team8914/interiit/xterra_high_speed_challenge && systemd-run --user --unit=xt-train-mon -p CPUWeight=20 -p MemoryMax=10G -E TAG=s4_example -E W=8 -E BEST=outputs/runc/best_s2 -E "SCEN=cruise55 stopgo steer4" -E "CMDS=5.0 5.5 5.75 6.0" /bin/bash $PWD/outputs/runc/stage_monitor4.sh
+systemd-run --user --unit=xt-train-mon -p CPUWeight=20 -p MemoryMax=10G -E TAG=s4_example -E W=8 -E BEST=outputs/runc/best_s2 -E "SCEN=cruise55 stopgo steer4" -E "CMDS=5.0 5.5 5.75 6.0" /bin/bash $PWD/outputs/runc/stage_monitor4.sh
 ```
 
 Export with clamp and governor:
 
 ```bash
-cd /home/team8914/interiit/xterra_high_speed_challenge && /home/team8914/miniconda3/envs/dhav/bin/python scripts/export_deploy.py <checkpoint.pt> --out <dir> --vx-max 6.0 --lat-acc 2.943 --slowdown 3.0,0.6,1.5,1.5
+python scripts/export_deploy.py <checkpoint.pt> --out <dir> --vx-max 6.0 --lat-acc 2.943 --slowdown 3.0,0.6,1.5,1.5
 ```
 
 Audit on the official curve:
 
 ```bash
-cd /home/team8914/interiit/xterra_high_speed_challenge && /home/team8914/miniconda3/envs/dhav/bin/python scripts/deploy_audit.py --policy <dir>/final.pt --workers 6 --actuator-model xterra2026 --out <audit_dir>
+python scripts/deploy_audit.py --policy <dir>/final.pt --workers 6 --actuator-model xterra2026 --out <audit_dir>
 ```
 
 Fresh-seed Terrain.py check (288 runs):
 
 ```bash
-cd /home/team8914/interiit/xterra_high_speed_challenge && XT_ACT_LAW=xterra2026 OMP_NUM_THREADS=1 /home/team8914/miniconda3/envs/dhav/bin/python outputs/runc/terrain_headless.py --models <dir>/final.pt --scen cruise55 stopgo steer4 --seeds 96 --seed0 300 --workers 12 --out <out>.json
+XT_ACT_LAW=xterra2026 OMP_NUM_THREADS=1 python outputs/runc/terrain_headless.py --models <dir>/final.pt --scen cruise55 stopgo steer4 --seeds 96 --seed0 300 --workers 12 --out <out>.json
 ```
 
 Clamp sweep (deployable top speed):
 
 ```bash
-cd /home/team8914/interiit/xterra_high_speed_challenge && bash outputs/runc/clamp_sweep.sh <checkpoint.pt> <outdir>
+bash outputs/runc/clamp_sweep.sh <checkpoint.pt> <outdir>
 ```
 
 Watch a policy in Terrain.py on the official curve:
 
 ```bash
-cd /home/team8914/interiit/xterra_high_speed_challenge && ./watch.sh <dir>/final.pt 1.0
+./watch.sh <dir>/final.pt 1.0
 ```
 
 **Diagnostic tools** (all in `outputs/runc/`):
@@ -1939,7 +1939,7 @@ For the agent continuing on another PC. Read all of it before touching anything.
     - Its fall column misses falls in the last 0.5 s, so the **`terrain_headless.py` summary fall counts are the authoritative ones.**
   - `speed_probe.py POLICY.pt --cmds ... --payloads 0 10 [--actuator-model xterra2026]`: per joint, speed as a fraction of no-load and torque saturation, plus wheel contact and stride frequency, on flat ground through the audit rollout.
   - `compare_audit.py`, `trend.py` (training-log term trends), `gate_watch_s.sh` (gate template), `run_s_watchdog.sh` (auto-resume template), `xt2026_compare.sh`.
-  - Hard-coded paths: `/home/robotics/xterra_high_speed_challenge`, `/home/robotics/miniconda3/envs/dhav/bin/python`. Fix them for the new PC.
+  - Hard-coded paths: the repository checkout and the env's Python were written as absolute paths of the old PC. Fix them for the new PC.
   - Each tool gives every worker its own scene file (`*_hl<pid>.xml`, `*_sp<pid>.xml`), because parallel workers rewriting `scene_flat.xml` / `scene_terrain_gamma.xml` corrupt each other. **Do not run two audits that share `scene_flat.xml` at the same time.** `deploy_audit.py` itself still has that race; give it its own time slot.
 - **Baselines** (metrics only): `handover/baselines/`. The Terrain logs (83 MB) are not included: every run is deterministic per seed, so regenerate them with the same `--seed0 200 --seeds 24`.
 
@@ -2488,10 +2488,10 @@ Gate 1500 (6 / 144, μ 0.4 yaw 0.115) was IMPROVED vs gate 1000, so the line nev
 - selection on the evaluation (96 seeds).
 
 **Watch (official curve):**
-`cd /home/team8914/interiit/xterra_high_speed_challenge && /home/team8914/miniconda3/envs/dhav/bin/python outputs/runc/terrain_view_xt2026.py --model /home/team8914/interiit/xterra_high_speed_challenge/outputs/runc/best_s1/export/final.pt --gamma 1.0`
+`python outputs/runc/terrain_view_xt2026.py --model outputs/runc/best_s1/export/final.pt --gamma 1.0`
 
 **Terrain.py:**
-`cd ~/interiit/xterra_ultimate_test && /home/team8914/miniconda3/envs/dhav/bin/python scripts/Terrain.py --model /home/team8914/interiit/xterra_high_speed_challenge/outputs/runc/best_s1/export/final.pt --gamma 1.0`
+`cd third_party/xterra_ultimate_test && python scripts/Terrain.py --model ../../outputs/runc/best_s1/export/final.pt --gamma 1.0`
 
 ### Stage 2: DR on the official curve (`Deploy-HwDR`, tag `s2_v1`), launched 07:58
 
@@ -2596,10 +2596,10 @@ Stage 2 peaked at 600–1100 (screens: 600: 2 / 72, 700: 0, 900: 0, 1100: 1). Tr
 - Standing drift at zero command passes (0.032).
 
 **Watch:**
-`cd /home/team8914/interiit/xterra_high_speed_challenge && /home/team8914/miniconda3/envs/dhav/bin/python outputs/runc/terrain_view_xt2026.py --model /home/team8914/interiit/xterra_high_speed_challenge/outputs/runc/best_s2/export/final.pt --gamma 1.0`
+`python outputs/runc/terrain_view_xt2026.py --model outputs/runc/best_s2/export/final.pt --gamma 1.0`
 
 **Terrain.py:**
-`cd ~/interiit/xterra_ultimate_test && /home/team8914/miniconda3/envs/dhav/bin/python scripts/Terrain.py --model /home/team8914/interiit/xterra_high_speed_challenge/outputs/runc/best_s2/export/final.pt --gamma 1.0`
+`cd third_party/xterra_ultimate_test && python scripts/Terrain.py --model ../../outputs/runc/best_s2/export/final.pt --gamma 1.0`
 
 ### Stage 3: forces in any direction at any point (`Deploy-HwForces`, tag `s3_v1`), launched 09:44
 

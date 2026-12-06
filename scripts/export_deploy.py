@@ -305,7 +305,8 @@ def main() -> int:
                              "rule": "newest frame: all |cmd| < cmd_eps and all |wheel speed| < eps -> wheel actions 0"}
     else:
         dep.pop("wheel_lock", None)
-    wrapped.save(str(a.out / "final.pt"))
+    from export_final import save_portable   # scripts/ is on sys.path: this script's own folder
+    save_portable(wrapped, a.out / "final.pt")
     dep["twist_command"] = {k: list(v) for k, v in TRAINED.items()}
     dep["command_clamp"] = {"in_policy": True, **{k: list(v) for k, v in TRAINED.items()},
                             **({"lat_acc_max": float(a.lat_acc)} if a.lat_acc > 0 else {})}
