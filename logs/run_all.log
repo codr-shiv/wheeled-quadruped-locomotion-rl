@@ -539,3 +539,41 @@
 2026-12-06 01:14:25 [3 C75] done: logs/speed6/19_C75/selected/model_1000.pt
 2026-12-06 01:14:25 [6 tensorboard] TODO: train/branches/tb_sync_final.py -> logs/tensorboard/curriculum
 2026-12-06 01:14:25 [run_all] finished
+2026-12-06 12:38:27 [3 fine-tune] FT1 done: logs/finetune/FT1/selected/model_300.pt
+2026-12-06 12:38:27 $ ~/miniconda3/envs/dhav/bin/python scripts/export_deploy.py ~/interiit/xterra_final_submission/logs/finetune/FT1/selected/model_300.pt --out ~/interiit/xterra_final_submission/logs/finetune/FT1/export --lat-acc 2.943 --vx-max 7 --heading-hold 2.0 --wheel-lock --lock-cmd-eps 0.05 --lock-w-eps 8.0
+2026-12-06 12:38:32 $ ~/miniconda3/envs/dhav/bin/python runners/policy.py final.pt
+2026-12-06 12:38:33 $ ~/miniconda3/envs/dhav/bin/python scripts/export_final.py --check final.pt
+2026-12-06 12:38:34 [5 export] final.pt = logs/finetune/FT1/selected/model_300.pt (sha d8ca3ebeeb05)
+2026-12-06 12:43:35 [run_all] start (dry True, export False)
+2026-12-06 12:43:35 [1 pipeline] done: S4V selected logs/pipeline/S4V/selected/model_3000.pt
+2026-12-06 12:43:35 [2 speed-6] 08_S5A done: logs/speed6/08_S5A/selected/model_399.pt
+2026-12-06 12:43:35 [2 speed-6] 09_S5P done: logs/speed6/09_S5P/selected/model_399.pt
+2026-12-06 12:43:35 [2 speed-6] 10_S6 done: logs/speed6/10_S6/selected/model_200.pt
+2026-12-06 12:43:35 [2 speed-6] 11_S7 done: logs/speed6/11_S7/selected/model_399.pt
+2026-12-06 12:43:35 [2 speed-6] 12_S8 done: logs/speed6/12_S8/selected/model_399.pt
+2026-12-06 12:43:35 [2 speed-6] 13_SX done: logs/speed6/13_SX/selected/model_399.pt
+2026-12-06 12:43:35 [2 speed-6] 14_SW1 done: logs/speed6/14_SW1/selected/model_300.pt
+2026-12-06 12:43:35 [2 speed-6] 15_SW2 done: logs/speed6/15_SW2/selected/model_300.pt
+2026-12-06 12:43:35 [2 speed-6] 16_S70 done: logs/speed6/16_S70/selected/model_299.pt
+2026-12-06 12:43:35 [2 speed-6] 17_S75 done: logs/speed6/17_S75/selected/model_300.pt
+2026-12-06 12:43:35 [3 fine-tune] FT1 done: logs/finetune/FT1/selected/model_300.pt
+2026-12-06 12:43:35 [6 tensorboard] TODO: train/branches/tb_sync_final.py -> logs/tensorboard/curriculum
+2026-12-06 12:43:35 [run_all] finished
+2026-12-06 12:43:40 [run_all] start (dry True, export True)
+2026-12-06 12:43:40 [1 pipeline] done: S4V selected logs/pipeline/S4V/selected/model_3000.pt
+2026-12-06 12:43:40 [2 speed-6] 08_S5A done: logs/speed6/08_S5A/selected/model_399.pt
+2026-12-06 12:43:40 [2 speed-6] 09_S5P done: logs/speed6/09_S5P/selected/model_399.pt
+2026-12-06 12:43:40 [2 speed-6] 10_S6 done: logs/speed6/10_S6/selected/model_200.pt
+2026-12-06 12:43:40 [2 speed-6] 11_S7 done: logs/speed6/11_S7/selected/model_399.pt
+2026-12-06 12:43:40 [2 speed-6] 12_S8 done: logs/speed6/12_S8/selected/model_399.pt
+2026-12-06 12:43:40 [2 speed-6] 13_SX done: logs/speed6/13_SX/selected/model_399.pt
+2026-12-06 12:43:40 [2 speed-6] 14_SW1 done: logs/speed6/14_SW1/selected/model_300.pt
+2026-12-06 12:43:40 [2 speed-6] 15_SW2 done: logs/speed6/15_SW2/selected/model_300.pt
+2026-12-06 12:43:40 [2 speed-6] 16_S70 done: logs/speed6/16_S70/selected/model_299.pt
+2026-12-06 12:43:40 [2 speed-6] 17_S75 done: logs/speed6/17_S75/selected/model_300.pt
+2026-12-06 12:43:40 [3 fine-tune] FT1 done: logs/finetune/FT1/selected/model_300.pt
+2026-12-06 12:43:40 [4 eval] TODO: train/branches/eval_ft.py FT1 FT1_m300 logs/finetune/FT1/selected/model_300.pt --cap 7
+2026-12-06 12:43:40 [4 eval] TODO: train/branches/eval_ft.py FT1 S75_300 logs/speed6/17_S75/selected/model_300.pt --cap 7
+2026-12-06 12:43:40 [5 export] TODO
+2026-12-06 12:43:40 [6 tensorboard] TODO: train/branches/tb_sync_final.py -> logs/tensorboard/curriculum
+2026-12-06 12:43:40 [run_all] finished

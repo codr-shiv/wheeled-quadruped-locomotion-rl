@@ -1,11 +1,17 @@
-> Copy of the specification this repository implements for E75 and C75 (REPRODUCE_X2_TO_HI7(3).md, other PC, 2026-12-05), with the stage names of 2026-12-05 (logs/STAGE_NAMES.md). Paths under ~/ are the other PC's.
+> Copy of the specification this repository implements for E75 and C75 (REPRODUCE_X2_TO_HI7(3).md, other PC, 2026-12-05), with the stage names of 2026-12-05 (stage names: logs/README.md). Paths under ~/ are the other PC's.
 >
-> **As implemented in this repository** (`train/run_all.py` steps 18 and 19; the "[EVAL IN PROGRESS]" / "[NEXT]" marks
-> below are the spec's own state at the time of writing): **E75** = Stage 4B, `configs/branches/E75.yaml`, 400 it from
+> **Not on the current training path (2026-12-06):** the submitted path is S0 -> ... -> S75 -> FT1
+> (`docs/finetune/FT1.md`); E75 and C75 logs are in `discarded_logs/` and git commit dcaa12d. The code and
+> `configs/branches/E75.yaml` stay so the runs below can be repeated; the convergence runs (methods A and B, C75A /
+> C75B) are documented end to end in `docs/convergence/ACTION_STD_CONVERGENCE.md`.
+>
+> **As implemented then** (`train/run_all.py` steps 18 and 19 at commit dcaa12d; the "[EVAL IN PROGRESS]" / "[NEXT]"
+> marks below are the spec's own state at the time of writing): **E75** = Stage 4B, `configs/branches/E75.yaml`, 400 it from
 > S75_300 (warm start + KL anchor 0.35 at every command, cap 7.5, seed 42); **E75_399** (`model_399.pt`) carried
 > forward. **C75** = Stage 5 conv2 on E75_399 in E75's environment (`E75.yaml`, cap 7.5), method A: KL anchor beta 3.0
 > to E75_399 scaled by the current std, std 1.86 -> 0.25 geometric over 1000 it, held to 1200, `XT_ACT_PERTURB=1.0`,
-> entropy 0, seed 42; **model_1000** (std 0.250) = `final.pt`. Results: `logs/eval/EVALUATION.md`.
+> entropy 0, seed 42; **model_1000** (std 0.250) was `final.pt` from 2026-12-06 01:04 to 12:38. Results: git
+> `dcaa12d:logs/eval/EVALUATION.md`.
 
 # Agent Reproduction Curriculum: `SX model_399` → `S70` → `S75` → `E75` → `conv2`
 

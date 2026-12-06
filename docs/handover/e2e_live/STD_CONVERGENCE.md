@@ -1,5 +1,8 @@
 # Action std < 0.3: why the convergence branch failed and how to train to it (2026-11-30 ~15:30)
 
+> The runs this design led to (methods A and B on S75_300 and on E75_399), with commands, trajectories and results:
+> `docs/convergence/ACTION_STD_CONVERGENCE.md`.
+
 The organisers' guideline (Discord, 2026-11-30): the **mean action std in training must go under 0.3**. Ours is 1.58
 (S4/S5 winner = final.pt; per dimension hip ~1.1, thigh ~0.9, calf ~0.95, wheel ~3.3). It must be the LAST training
 step before `final` (any later PPO with entropy 0.01 re-inflates it). User 15:25: "it will be done in the end, so find

@@ -27,7 +27,7 @@ from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO))   # this repo's code first, never the env's editable xterra_loco install
-EVAL_DIR = REPO / "logs" / "speed6" / "19_C75" / "eval"   # step 19 C75 (final.pt) and E75_399, same seeds
+EVAL_DIR = REPO / "logs" / "speed6" / "19_C75" / "eval"   # default: where C75 / E75_399 were evaluated (--eval-dir overrides)
 
 LIMITS = {
     "std_max": 0.3,              # organisers: mean action std < 0.3
@@ -260,7 +260,9 @@ def fmt(m: dict) -> str:
 
 
 def main() -> int:
+    global EVAL_DIR
     ap = argparse.ArgumentParser()
+    ap.add_argument("--eval-dir", type=Path, help=f"battery folder (default {EVAL_DIR.relative_to(REPO)})")
     sub = ap.add_subparsers(dest="cmd", required=True)
     e = sub.add_parser("eval")
     e.add_argument("tag")
@@ -270,6 +272,8 @@ def main() -> int:
     s.add_argument("--start", default="E75_399")
     s.add_argument("--cands", nargs="+", required=True)
     a = ap.parse_args()
+    if a.eval_dir is not None:
+        EVAL_DIR = a.eval_dir.resolve()
     if a.cmd == "eval":
         if a.workers > 12:
             raise SystemExit("compute cap: <= 12 CPU sim workers (team PC: <= ~14 sim workers in total)")
