@@ -1,0 +1,138 @@
+[INFO] Reading deploy descriptor: /DATA2/b24cm1068/VINAMRA_RL/xt_final_submission_7ms/logs/robustmaxnew7/hub/rounds/r01/m4/eval/stage_a/last/export/deploy.yaml
+[INFO] Reading deploy descriptor: /DATA2/b24cm1068/VINAMRA_RL/xt_final_submission_7ms/logs/robustmaxnew7/hub/rounds/r01/m4/eval/stage_a/last/export/deploy.yaml
+[INFO] Reading deploy descriptor: /DATA2/b24cm1068/VINAMRA_RL/xt_final_submission_7ms/logs/robustmaxnew7/hub/rounds/r01/m4/eval/stage_a/last/export/deploy.yaml
+[INFO] Reading deploy descriptor: /DATA2/b24cm1068/VINAMRA_RL/xt_final_submission_7ms/logs/robustmaxnew7/hub/rounds/r01/m4/eval/stage_a/last/export/deploy.yaml
+[WARN] Could not parse /DATA2/b24cm1068/VINAMRA_RL/xt_final_submission_7ms/logs/robustmaxnew7/hub/rounds/r01/m4/eval/stage_a/last/export/params/env.yaml for legacy obs detection: while constructing a Python object
+cannot find 'OriginType' in the module 'mjlab.viewer.viewer_config'
+  in "/DATA2/b24cm1068/VINAMRA_RL/xt_final_submission_7ms/logs/robustmaxnew7/hub/rounds/r01/m4/eval/stage_a/last/export/params/env.yaml", line 1768, column 16
+[INFO] Actuator model: DC motor torque-speed curve (deploy.yaml+xterra2026); per-joint JOINT-side parameters:
+         hip/thigh x8         tau_lim= 38.7 N.m  sat= 38.7  v_nl= 24.30 rad/s  v_corner= 48.60  [xterra2026]
+         calf x4              tau_lim= 77.4 N.m  sat= 77.4  v_nl= 12.15 rad/s  v_corner= 24.30  [xterra2026]
+         wheel x4             tau_lim= 14.0 N.m  sat= 14.0  v_nl= 38.85 rad/s  v_corner= 77.70  [deploy.yaml]
+[INFO] Raw action clip: ±100 (training wrapper contract)
+[INFO] final_unclamped: policy history layout: term_major_oldest_first
+/DATA2/b24cm1068/VINAMRA_RL/xt_final_submission_7ms/scripts/sim2sim_mujoco_dhav1w.py:698: UserWarning: 'torch.load' received a zip file that looks like a TorchScript archive dispatching to 'torch.jit.load' (call 'torch.jit.load' directly to silence this warning)
+  ckpt = torch.load(policy_path, map_location="cpu", weights_only=False)
+[INFO] Loaded TorchScript policy: /DATA2/b24cm1068/VINAMRA_RL/xt_final_submission_7ms/logs/robustmaxnew7/hub/rounds/r01/m4/eval/stage_a/last/export/final_unclamped.pt
+[WARN] height minimum -0.3 m is below the trained 0 m; the lowest height commands extrapolate.
+[INFO] 6-D command policy: pose command (height, pitch, roll) = (+0.00 m from nominal → 0.44 m absolute, 0.00 rad, 0.00 rad) — held constant across the battery.
+[WARN] Could not parse /DATA2/b24cm1068/VINAMRA_RL/xt_final_submission_7ms/logs/robustmaxnew7/hub/rounds/r01/m4/eval/stage_a/last/export/params/env.yaml for legacy obs detection: while constructing a Python object
+cannot find 'OriginType' in the module 'mjlab.viewer.viewer_config'
+  in "/DATA2/b24cm1068/VINAMRA_RL/xt_final_submission_7ms/logs/robustmaxnew7/hub/rounds/r01/m4/eval/stage_a/last/export/params/env.yaml", line 1768, column 16
+[INFO] Actuator model: DC motor torque-speed curve (deploy.yaml+xterra2026); per-joint JOINT-side parameters:
+         hip/thigh x8         tau_lim= 38.7 N.m  sat= 38.7  v_nl= 24.30 rad/s  v_corner= 48.60  [xterra2026]
+         calf x4              tau_lim= 77.4 N.m  sat= 77.4  v_nl= 12.15 rad/s  v_corner= 24.30  [xterra2026]
+         wheel x4             tau_lim= 14.0 N.m  sat= 14.0  v_nl= 38.85 rad/s  v_corner= 77.70  [deploy.yaml]
+[INFO] Raw action clip: ±100 (training wrapper contract)
+[INFO] final_unclamped: policy history layout: term_major_oldest_first
+/DATA2/b24cm1068/VINAMRA_RL/xt_final_submission_7ms/scripts/sim2sim_mujoco_dhav1w.py:698: UserWarning: 'torch.load' received a zip file that looks like a TorchScript archive dispatching to 'torch.jit.load' (call 'torch.jit.load' directly to silence this warning)
+  ckpt = torch.load(policy_path, map_location="cpu", weights_only=False)
+[INFO] Loaded TorchScript policy: /DATA2/b24cm1068/VINAMRA_RL/xt_final_submission_7ms/logs/robustmaxnew7/hub/rounds/r01/m4/eval/stage_a/last/export/final_unclamped.pt
+[WARN] height minimum -0.3 m is below the trained 0 m; the lowest height commands extrapolate.
+[INFO] 6-D command policy: pose command (height, pitch, roll) = (+0.00 m from nominal → 0.44 m absolute, 0.00 rad, 0.00 rad) — held constant across the battery.
+[WARN] Could not parse /DATA2/b24cm1068/VINAMRA_RL/xt_final_submission_7ms/logs/robustmaxnew7/hub/rounds/r01/m4/eval/stage_a/last/export/params/env.yaml for legacy obs detection: while constructing a Python object
+cannot find 'OriginType' in the module 'mjlab.viewer.viewer_config'
+  in "/DATA2/b24cm1068/VINAMRA_RL/xt_final_submission_7ms/logs/robustmaxnew7/hub/rounds/r01/m4/eval/stage_a/last/export/params/env.yaml", line 1768, column 16
+[INFO] Actuator model: DC motor torque-speed curve (deploy.yaml+xterra2026); per-joint JOINT-side parameters:
+         hip/thigh x8         tau_lim= 38.7 N.m  sat= 38.7  v_nl= 24.30 rad/s  v_corner= 48.60  [xterra2026]
+         calf x4              tau_lim= 77.4 N.m  sat= 77.4  v_nl= 12.15 rad/s  v_corner= 24.30  [xterra2026]
+         wheel x4             tau_lim= 14.0 N.m  sat= 14.0  v_nl= 38.85 rad/s  v_corner= 77.70  [deploy.yaml]
+[INFO] Raw action clip: ±100 (training wrapper contract)
+[INFO] final_unclamped: policy history layout: term_major_oldest_first
+/DATA2/b24cm1068/VINAMRA_RL/xt_final_submission_7ms/scripts/sim2sim_mujoco_dhav1w.py:698: UserWarning: 'torch.load' received a zip file that looks like a TorchScript archive dispatching to 'torch.jit.load' (call 'torch.jit.load' directly to silence this warning)
+  ckpt = torch.load(policy_path, map_location="cpu", weights_only=False)
+[INFO] Loaded TorchScript policy: /DATA2/b24cm1068/VINAMRA_RL/xt_final_submission_7ms/logs/robustmaxnew7/hub/rounds/r01/m4/eval/stage_a/last/export/final_unclamped.pt
+[WARN] height minimum -0.3 m is below the trained 0 m; the lowest height commands extrapolate.
+[INFO] 6-D command policy: pose command (height, pitch, roll) = (+0.00 m from nominal → 0.44 m absolute, 0.00 rad, 0.00 rad) — held constant across the battery.
+[WARN] Could not parse /DATA2/b24cm1068/VINAMRA_RL/xt_final_submission_7ms/logs/robustmaxnew7/hub/rounds/r01/m4/eval/stage_a/last/export/params/env.yaml for legacy obs detection: while constructing a Python object
+cannot find 'OriginType' in the module 'mjlab.viewer.viewer_config'
+  in "/DATA2/b24cm1068/VINAMRA_RL/xt_final_submission_7ms/logs/robustmaxnew7/hub/rounds/r01/m4/eval/stage_a/last/export/params/env.yaml", line 1768, column 16
+[INFO] Actuator model: DC motor torque-speed curve (deploy.yaml+xterra2026); per-joint JOINT-side parameters:
+         hip/thigh x8         tau_lim= 38.7 N.m  sat= 38.7  v_nl= 24.30 rad/s  v_corner= 48.60  [xterra2026]
+         calf x4              tau_lim= 77.4 N.m  sat= 77.4  v_nl= 12.15 rad/s  v_corner= 24.30  [xterra2026]
+         wheel x4             tau_lim= 14.0 N.m  sat= 14.0  v_nl= 38.85 rad/s  v_corner= 77.70  [deploy.yaml]
+[INFO] Raw action clip: ±100 (training wrapper contract)
+[INFO] final_unclamped: policy history layout: term_major_oldest_first
+/DATA2/b24cm1068/VINAMRA_RL/xt_final_submission_7ms/scripts/sim2sim_mujoco_dhav1w.py:698: UserWarning: 'torch.load' received a zip file that looks like a TorchScript archive dispatching to 'torch.jit.load' (call 'torch.jit.load' directly to silence this warning)
+  ckpt = torch.load(policy_path, map_location="cpu", weights_only=False)
+[INFO] Loaded TorchScript policy: /DATA2/b24cm1068/VINAMRA_RL/xt_final_submission_7ms/logs/robustmaxnew7/hub/rounds/r01/m4/eval/stage_a/last/export/final_unclamped.pt
+[WARN] height minimum -0.3 m is below the trained 0 m; the lowest height commands extrapolate.
+[INFO] 6-D command policy: pose command (height, pitch, roll) = (+0.00 m from nominal → 0.44 m absolute, 0.00 rad, 0.00 rad) — held constant across the battery.
+/DATA2/b24cm1068/VINAMRA_RL/xt_final_submission_7ms/train/eval/speed_probe.py:55: RuntimeWarning: invalid value encountered in divide
+  tr = np.where(avail > 1e-6, np.abs(tau) / avail, 0.0)
+[INFO] Reading deploy descriptor: /DATA2/b24cm1068/VINAMRA_RL/xt_final_submission_7ms/logs/robustmaxnew7/hub/rounds/r01/m4/eval/stage_a/last/export/deploy.yaml
+/DATA2/b24cm1068/VINAMRA_RL/xt_final_submission_7ms/train/eval/speed_probe.py:55: RuntimeWarning: invalid value encountered in divide
+  tr = np.where(avail > 1e-6, np.abs(tau) / avail, 0.0)
+[INFO] Reading deploy descriptor: /DATA2/b24cm1068/VINAMRA_RL/xt_final_submission_7ms/logs/robustmaxnew7/hub/rounds/r01/m4/eval/stage_a/last/export/deploy.yaml
+/DATA2/b24cm1068/VINAMRA_RL/xt_final_submission_7ms/train/eval/speed_probe.py:55: RuntimeWarning: invalid value encountered in divide
+  tr = np.where(avail > 1e-6, np.abs(tau) / avail, 0.0)
+/DATA2/b24cm1068/VINAMRA_RL/xt_final_submission_7ms/train/eval/speed_probe.py:55: RuntimeWarning: invalid value encountered in divide
+  tr = np.where(avail > 1e-6, np.abs(tau) / avail, 0.0)
+[INFO] Reading deploy descriptor: /DATA2/b24cm1068/VINAMRA_RL/xt_final_submission_7ms/logs/robustmaxnew7/hub/rounds/r01/m4/eval/stage_a/last/export/deploy.yaml
+[INFO] Reading deploy descriptor: /DATA2/b24cm1068/VINAMRA_RL/xt_final_submission_7ms/logs/robustmaxnew7/hub/rounds/r01/m4/eval/stage_a/last/export/deploy.yaml
+[WARN] Could not parse /DATA2/b24cm1068/VINAMRA_RL/xt_final_submission_7ms/logs/robustmaxnew7/hub/rounds/r01/m4/eval/stage_a/last/export/params/env.yaml for legacy obs detection: while constructing a Python object
+cannot find 'OriginType' in the module 'mjlab.viewer.viewer_config'
+  in "/DATA2/b24cm1068/VINAMRA_RL/xt_final_submission_7ms/logs/robustmaxnew7/hub/rounds/r01/m4/eval/stage_a/last/export/params/env.yaml", line 1768, column 16
+[INFO] Actuator model: DC motor torque-speed curve (deploy.yaml+xterra2026); per-joint JOINT-side parameters:
+         hip/thigh x8         tau_lim= 38.7 N.m  sat= 38.7  v_nl= 24.30 rad/s  v_corner= 48.60  [xterra2026]
+         calf x4              tau_lim= 77.4 N.m  sat= 77.4  v_nl= 12.15 rad/s  v_corner= 24.30  [xterra2026]
+         wheel x4             tau_lim= 14.0 N.m  sat= 14.0  v_nl= 38.85 rad/s  v_corner= 77.70  [deploy.yaml]
+[INFO] Raw action clip: ±100 (training wrapper contract)
+[INFO] final_unclamped: policy history layout: term_major_oldest_first
+[INFO] Loaded TorchScript policy: /DATA2/b24cm1068/VINAMRA_RL/xt_final_submission_7ms/logs/robustmaxnew7/hub/rounds/r01/m4/eval/stage_a/last/export/final_unclamped.pt
+[WARN] height minimum -0.3 m is below the trained 0 m; the lowest height commands extrapolate.
+[INFO] 6-D command policy: pose command (height, pitch, roll) = (+0.00 m from nominal → 0.44 m absolute, 0.00 rad, 0.00 rad) — held constant across the battery.
+[WARN] Could not parse /DATA2/b24cm1068/VINAMRA_RL/xt_final_submission_7ms/logs/robustmaxnew7/hub/rounds/r01/m4/eval/stage_a/last/export/params/env.yaml for legacy obs detection: while constructing a Python object
+cannot find 'OriginType' in the module 'mjlab.viewer.viewer_config'
+  in "/DATA2/b24cm1068/VINAMRA_RL/xt_final_submission_7ms/logs/robustmaxnew7/hub/rounds/r01/m4/eval/stage_a/last/export/params/env.yaml", line 1768, column 16
+[INFO] Actuator model: DC motor torque-speed curve (deploy.yaml+xterra2026); per-joint JOINT-side parameters:
+         hip/thigh x8         tau_lim= 38.7 N.m  sat= 38.7  v_nl= 24.30 rad/s  v_corner= 48.60  [xterra2026]
+         calf x4              tau_lim= 77.4 N.m  sat= 77.4  v_nl= 12.15 rad/s  v_corner= 24.30  [xterra2026]
+         wheel x4             tau_lim= 14.0 N.m  sat= 14.0  v_nl= 38.85 rad/s  v_corner= 77.70  [deploy.yaml]
+[INFO] Raw action clip: ±100 (training wrapper contract)
+[INFO] final_unclamped: policy history layout: term_major_oldest_first
+[INFO] Loaded TorchScript policy: /DATA2/b24cm1068/VINAMRA_RL/xt_final_submission_7ms/logs/robustmaxnew7/hub/rounds/r01/m4/eval/stage_a/last/export/final_unclamped.pt
+[WARN] height minimum -0.3 m is below the trained 0 m; the lowest height commands extrapolate.
+[INFO] 6-D command policy: pose command (height, pitch, roll) = (+0.00 m from nominal → 0.44 m absolute, 0.00 rad, 0.00 rad) — held constant across the battery.
+[WARN] Could not parse /DATA2/b24cm1068/VINAMRA_RL/xt_final_submission_7ms/logs/robustmaxnew7/hub/rounds/r01/m4/eval/stage_a/last/export/params/env.yaml for legacy obs detection: while constructing a Python object
+cannot find 'OriginType' in the module 'mjlab.viewer.viewer_config'
+  in "/DATA2/b24cm1068/VINAMRA_RL/xt_final_submission_7ms/logs/robustmaxnew7/hub/rounds/r01/m4/eval/stage_a/last/export/params/env.yaml", line 1768, column 16
+[INFO] Actuator model: DC motor torque-speed curve (deploy.yaml+xterra2026); per-joint JOINT-side parameters:
+         hip/thigh x8         tau_lim= 38.7 N.m  sat= 38.7  v_nl= 24.30 rad/s  v_corner= 48.60  [xterra2026]
+         calf x4              tau_lim= 77.4 N.m  sat= 77.4  v_nl= 12.15 rad/s  v_corner= 24.30  [xterra2026]
+         wheel x4             tau_lim= 14.0 N.m  sat= 14.0  v_nl= 38.85 rad/s  v_corner= 77.70  [deploy.yaml]
+[INFO] Raw action clip: ±100 (training wrapper contract)
+[INFO] final_unclamped: policy history layout: term_major_oldest_first
+[WARN] Could not parse /DATA2/b24cm1068/VINAMRA_RL/xt_final_submission_7ms/logs/robustmaxnew7/hub/rounds/r01/m4/eval/stage_a/last/export/params/env.yaml for legacy obs detection: while constructing a Python object
+cannot find 'OriginType' in the module 'mjlab.viewer.viewer_config'
+  in "/DATA2/b24cm1068/VINAMRA_RL/xt_final_submission_7ms/logs/robustmaxnew7/hub/rounds/r01/m4/eval/stage_a/last/export/params/env.yaml", line 1768, column 16
+[INFO] Actuator model: DC motor torque-speed curve (deploy.yaml+xterra2026); per-joint JOINT-side parameters:
+         hip/thigh x8         tau_lim= 38.7 N.m  sat= 38.7  v_nl= 24.30 rad/s  v_corner= 48.60  [xterra2026]
+         calf x4              tau_lim= 77.4 N.m  sat= 77.4  v_nl= 12.15 rad/s  v_corner= 24.30  [xterra2026]
+         wheel x4             tau_lim= 14.0 N.m  sat= 14.0  v_nl= 38.85 rad/s  v_corner= 77.70  [deploy.yaml]
+[INFO] Raw action clip: ±100 (training wrapper contract)
+[INFO] final_unclamped: policy history layout: term_major_oldest_first
+[INFO] Loaded TorchScript policy: /DATA2/b24cm1068/VINAMRA_RL/xt_final_submission_7ms/logs/robustmaxnew7/hub/rounds/r01/m4/eval/stage_a/last/export/final_unclamped.pt
+[WARN] height minimum -0.3 m is below the trained 0 m; the lowest height commands extrapolate.
+[INFO] 6-D command policy: pose command (height, pitch, roll) = (+0.00 m from nominal → 0.44 m absolute, 0.00 rad, 0.00 rad) — held constant across the battery.
+[INFO] Loaded TorchScript policy: /DATA2/b24cm1068/VINAMRA_RL/xt_final_submission_7ms/logs/robustmaxnew7/hub/rounds/r01/m4/eval/stage_a/last/export/final_unclamped.pt
+[WARN] height minimum -0.3 m is below the trained 0 m; the lowest height commands extrapolate.
+[INFO] 6-D command policy: pose command (height, pitch, roll) = (+0.00 m from nominal → 0.44 m absolute, 0.00 rad, 0.00 rad) — held constant across the battery.
+ cmd  kg    vx     h |               hip               |              thigh              |              calf               |              wheel              | stride thighA calfA contact
+                      spd95  >75%  tq95   sat     W |  spd95  >75%  tq95   sat     W |  spd95  >75%  tq95   sat     W |  spd95  >75%  tq95   sat     W
+ 5.5   0  5.62 0.411 |   0.10  0.00  0.52  0.00    16 |   0.43  0.00  1.00  0.06    64 |   0.97  0.34  1.00  0.18   290 |   0.89  0.91  1.00  1.00   288 |  3.74  0.40  0.31 0.32/0.29/0.28/0.27
+ 6.0   0  5.87 0.412 |   0.10  0.00  0.53  0.00    19 |   0.44  0.00  1.00  0.10    73 |   1.02  0.39  1.00  0.22   311 |   0.89  0.89  1.00  1.00   288 |  3.88  0.42  0.31 0.26/0.26/0.24/0.20
+ 6.5   0  6.11 0.412 |   0.11  0.00  0.54  0.00    23 |   0.46  0.00  1.00  0.12    81 |   1.03  0.44  1.00  0.28   319 |   0.89  0.87  1.00  1.00   289 |  3.88  0.43  0.33 0.24/0.24/0.22/0.21
+ 7.0   0  6.20 0.412 |   0.13  0.00  0.54  0.00    25 |   0.47  0.00  1.00  0.14    90 |   1.05  0.46  1.00  0.31   337 |   0.89  0.86  1.00  1.00   290 |  3.88  0.45  0.33 0.24/0.25/0.21/0.21
+ 5.5  10  5.38 0.349 |   0.09  0.00  0.74  0.00    13 |   0.47  0.00  1.00  0.11   101 |   0.97  0.31  1.00  0.18   280 |   0.89  0.80  1.00  1.00   306 |  3.74  0.46  0.25 0.43/0.44/0.41/0.41
+ 6.0  10  5.34 0.349 |   0.09  0.00  0.71  0.00    13 |   0.48  0.00  1.00  0.11   101 |   1.04  0.31  1.00  0.17   287 |   0.89  0.79  1.00  1.00   308 |  3.88  0.46  0.27 0.42/0.42/0.42/0.39
+ 6.5  10  4.58 0.345 |   0.05  0.00  0.59  0.00     5 |   0.33  0.00  0.76  0.00    81 |   0.82  0.07  0.61  0.01   169 |   0.90  0.80  1.00  1.00   304 |  3.74  0.37  0.13 0.52/0.54/0.51/0.53
+ 7.0  10  4.15 0.342 |   0.04  0.00  0.56  0.00     4 |   0.26  0.00  0.59  0.00    66 |   0.63  0.00  0.55  0.00   114 |   0.93  0.83  1.00  1.00   296 |  3.45  0.30  0.09 0.60/0.62/0.56/0.56
+cmd 5.5 0kg per-leg FL/FR/RL/RR: calf spd95 0.91/0.91/1.08/1.10  thigh spd95 0.44/0.44/0.31/0.31  calf sat 0.04/0.02/0.34/0.34  thigh sat 0.13/0.13/0.00/0.00  wheel rad/s 33/33/32/32
+cmd 6.0 0kg per-leg FL/FR/RL/RR: calf spd95 0.91/0.91/1.43/1.22  thigh spd95 0.47/0.47/0.31/0.32  calf sat 0.05/0.07/0.39/0.36  thigh sat 0.15/0.18/0.05/0.00  wheel rad/s 33/33/32/32
+cmd 6.5 0kg per-leg FL/FR/RL/RR: calf spd95 0.96/0.93/1.33/1.20  thigh spd95 0.49/0.50/0.33/0.35  calf sat 0.13/0.12/0.46/0.42  thigh sat 0.20/0.17/0.06/0.05  wheel rad/s 33/33/32/32
+cmd 7.0 0kg per-leg FL/FR/RL/RR: calf spd95 0.96/0.96/1.26/1.30  thigh spd95 0.50/0.51/0.35/0.35  calf sat 0.16/0.14/0.47/0.47  thigh sat 0.20/0.19/0.07/0.08  wheel rad/s 33/33/32/32
+cmd 5.5 10kg per-leg FL/FR/RL/RR: calf spd95 0.78/0.78/1.01/1.09  thigh spd95 0.48/0.49/0.35/0.35  calf sat 0.01/0.01/0.36/0.34  thigh sat 0.17/0.15/0.06/0.05  wheel rad/s 33/33/31/31
+cmd 6.0 10kg per-leg FL/FR/RL/RR: calf spd95 0.83/0.80/1.15/1.12  thigh spd95 0.49/0.50/0.35/0.35  calf sat 0.02/0.01/0.36/0.29  thigh sat 0.15/0.14/0.08/0.08  wheel rad/s 33/33/31/31
+cmd 6.5 10kg per-leg FL/FR/RL/RR: calf spd95 0.46/0.43/0.88/0.89  thigh spd95 0.34/0.34/0.29/0.30  calf sat 0.00/0.00/0.01/0.01  thigh sat 0.00/0.00/0.00/0.00  wheel rad/s 33/33/31/31
+cmd 7.0 10kg per-leg FL/FR/RL/RR: calf spd95 0.35/0.35/0.68/0.69  thigh spd95 0.26/0.26/0.26/0.27  calf sat 0.00/0.00/0.00/0.00  thigh sat 0.00/0.00/0.00/0.00  wheel rad/s 33/34/30/31

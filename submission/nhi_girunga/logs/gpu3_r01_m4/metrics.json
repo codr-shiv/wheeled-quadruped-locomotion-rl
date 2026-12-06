@@ -1,0 +1,1661 @@
+{
+ "ckpt": "/DATA2/b24cm1068/VINAMRA_RL/xt_final_submission_7ms/logs/robustmaxnew7/hub/rounds/r01/m4/out/model_500.pt",
+ "selected_tag": "last",
+ "policy": "/DATA2/b24cm1068/VINAMRA_RL/xt_final_submission_7ms/logs/robustmaxnew7/hub/rounds/r01/m4/eval/S4V/gates/500/export/final.pt",
+ "policy_unclamped": "/DATA2/b24cm1068/VINAMRA_RL/xt_final_submission_7ms/logs/robustmaxnew7/hub/rounds/r01/m4/eval/S4V/gates/500/export/final_unclamped.pt",
+ "health": "ok",
+ "wmax": 34.0,
+ "screen": {
+  "runs": 288,
+  "falls": 1,
+  "seed0": 200,
+  "falls_scen": {
+   "cruise55": 0,
+   "steer4": 1,
+   "stopgo": 0
+  },
+  "falls_corner": {
+   "front-right": 1
+  },
+  "falls_gate144": 1,
+  "falls_sub72": 1,
+  "trips": 831,
+  "trips_per_min": 2.8928661317784647,
+  "fast_trips": 193,
+  "fast_trip_falls": 1,
+  "unrecovered": 99,
+  "fall_time_median": 19.80699999999919
+ },
+ "probe": {
+  "3@0kg": 3.2976555824279785,
+  "5.5@0kg": 5.621801853179932,
+  "6@0kg": 5.866944789886475,
+  "6.5@0kg": 6.112081050872803,
+  "7@0kg": 6.199930667877197,
+  "3@10kg": 3.112841844558716,
+  "5.5@10kg": 5.3842549324035645,
+  "6@10kg": 5.33727502822876,
+  "6.5@10kg": 4.577785968780518,
+  "7@10kg": 4.1492204666137695
+ },
+ "probe33": {
+  "6@0kg": 5.860980987548828,
+  "6.5@0kg": 6.054933547973633,
+  "7@0kg": 6.090794563293457,
+  "6@10kg": 5.090157508850098,
+  "6.5@10kg": 4.284775257110596,
+  "7@10kg": 3.9432809352874756
+ },
+ "probe33_falls": 0,
+ "probe35": {
+  "6@0kg": 5.888119220733643,
+  "6.5@0kg": 6.1089677810668945,
+  "7@0kg": 6.280574321746826,
+  "6@10kg": 5.493168830871582,
+  "6.5@10kg": 5.1636834144592285,
+  "7@10kg": 4.401846885681152
+ },
+ "torque": {
+  "nm": 26.00631425732101,
+  "joint": "thigh",
+  "v_cmd": 7.0,
+  "kg": 0.0
+ },
+ "audit": {
+  "audit_pass": 271,
+  "audit_total": 307,
+  "checks": {
+   "stand_10kg|no fall (70 deg tilt)": true,
+   "stand_10kg|no self-contact": true,
+   "stand_10kg|self-clearance gap": true,
+   "stand_10kg|no knee/base ground touch": true,
+   "stand_10kg|height near stance": true,
+   "stand_10kg|no large height changes": true,
+   "stand_10kg|calm body (orthogonal velocity)": true,
+   "stand_10kg|level body (tilt RMS)": true,
+   "stand_10kg|hips near 0": true,
+   "stand_10kg|front wheels ahead of COM": true,
+   "stand_10kg|front wheels not behind hips": true,
+   "stand_10kg|joint speed <= 75% no-load: violation fraction": true,
+   "stand_10kg|torque <= 75% available (derating): violation fraction": true,
+   "stand_10kg|smooth targets (rate): violation fraction": true,
+   "stand_10kg|smooth joints (acceleration): violation fraction": true,
+   "stand_10kg|no large contact forces: violation fraction": true,
+   "stand_10kg|no drift at zero command (speed)": true,
+   "stand_10kg|no yaw drift at zero command": true,
+   "stand_10kg|stance matches default_joint_pos": true,
+   "stand_push_corner10kg|no fall (70 deg tilt)": true,
+   "stand_push_corner10kg|no self-contact": true,
+   "stand_push_corner10kg|self-clearance gap": true,
+   "stand_push_corner10kg|no knee/base ground touch": true,
+   "stand_push_corner10kg|height near stance": true,
+   "stand_push_corner10kg|recovers from 250 N push": true,
+   "onset_step_2mps|no fall (70 deg tilt)": true,
+   "onset_step_2mps|no self-contact": true,
+   "onset_step_2mps|self-clearance gap": true,
+   "onset_step_2mps|no knee/base ground touch": true,
+   "onset_step_2mps|height near stance": true,
+   "onset_step_2mps|no large height changes": true,
+   "onset_step_2mps|calm body (orthogonal velocity)": true,
+   "onset_step_2mps|level body (tilt RMS)": true,
+   "onset_step_2mps|hips near 0": true,
+   "onset_step_2mps|front wheels ahead of COM": true,
+   "onset_step_2mps|front wheels not behind hips": true,
+   "onset_step_2mps|joint speed <= 75% no-load: violation fraction": true,
+   "onset_step_2mps|torque <= 75% available (derating): violation fraction": true,
+   "onset_step_2mps|smooth targets (rate): violation fraction": true,
+   "onset_step_2mps|smooth joints (acceleration): violation fraction": true,
+   "onset_step_2mps|no large contact forces: violation fraction": true,
+   "onset_step_2mps|tracks vx": true,
+   "onset_step_2mps|no drift on idle axis vy": true,
+   "onset_step_2mps|no drift on idle axis wz": true,
+   "onset_step_2mps|no nosedive (accel)": true,
+   "onset_step_2mps|no wheel lift at command step (accel)": false,
+   "onset_step_2mps|no nosedive (brake)": true,
+   "onset_step_2mps|no wheel lift at command step (brake)": false,
+   "fwd_1mps|no fall (70 deg tilt)": true,
+   "fwd_1mps|no self-contact": true,
+   "fwd_1mps|self-clearance gap": true,
+   "fwd_1mps|no knee/base ground touch": true,
+   "fwd_1mps|height near stance": true,
+   "fwd_1mps|no large height changes": true,
+   "fwd_1mps|calm body (orthogonal velocity)": true,
+   "fwd_1mps|level body (tilt RMS)": true,
+   "fwd_1mps|hips near 0": true,
+   "fwd_1mps|front wheels ahead of COM": true,
+   "fwd_1mps|front wheels not behind hips": true,
+   "fwd_1mps|joint speed <= 75% no-load: violation fraction": true,
+   "fwd_1mps|torque <= 75% available (derating): violation fraction": true,
+   "fwd_1mps|smooth targets (rate): violation fraction": true,
+   "fwd_1mps|smooth joints (acceleration): violation fraction": true,
+   "fwd_1mps|no large contact forces: violation fraction": true,
+   "fwd_1mps|legs quiet when wheels suffice (wheel lift)": true,
+   "fwd_1mps|tracks vx": true,
+   "fwd_1mps|no drift on idle axis vy": true,
+   "fwd_1mps|no drift on idle axis wz": true,
+   "fwd_2mps|no fall (70 deg tilt)": true,
+   "fwd_2mps|no self-contact": true,
+   "fwd_2mps|self-clearance gap": true,
+   "fwd_2mps|no knee/base ground touch": true,
+   "fwd_2mps|height near stance": true,
+   "fwd_2mps|no large height changes": true,
+   "fwd_2mps|calm body (orthogonal velocity)": true,
+   "fwd_2mps|level body (tilt RMS)": true,
+   "fwd_2mps|hips near 0": true,
+   "fwd_2mps|front wheels ahead of COM": true,
+   "fwd_2mps|front wheels not behind hips": true,
+   "fwd_2mps|joint speed <= 75% no-load: violation fraction": true,
+   "fwd_2mps|torque <= 75% available (derating): violation fraction": true,
+   "fwd_2mps|smooth targets (rate): violation fraction": true,
+   "fwd_2mps|smooth joints (acceleration): violation fraction": true,
+   "fwd_2mps|no large contact forces: violation fraction": true,
+   "fwd_2mps|legs quiet when wheels suffice (wheel lift)": true,
+   "fwd_2mps|tracks vx": true,
+   "fwd_2mps|no drift on idle axis vy": true,
+   "fwd_2mps|no drift on idle axis wz": true,
+   "fwd_3mps|no fall (70 deg tilt)": true,
+   "fwd_3mps|no self-contact": true,
+   "fwd_3mps|self-clearance gap": true,
+   "fwd_3mps|no knee/base ground touch": true,
+   "fwd_3mps|height near stance": true,
+   "fwd_3mps|no large height changes": true,
+   "fwd_3mps|calm body (orthogonal velocity)": true,
+   "fwd_3mps|level body (tilt RMS)": true,
+   "fwd_3mps|hips near 0": true,
+   "fwd_3mps|front wheels ahead of COM": true,
+   "fwd_3mps|front wheels not behind hips": true,
+   "fwd_3mps|joint speed <= 75% no-load: violation fraction": true,
+   "fwd_3mps|torque <= 75% available (derating): violation fraction": true,
+   "fwd_3mps|smooth targets (rate): violation fraction": false,
+   "fwd_3mps|smooth joints (acceleration): violation fraction": true,
+   "fwd_3mps|no large contact forces: violation fraction": true,
+   "fwd_3mps|legs quiet when wheels suffice (wheel lift)": false,
+   "fwd_3mps|tracks vx": true,
+   "fwd_3mps|no drift on idle axis vy": true,
+   "fwd_3mps|no drift on idle axis wz": true,
+   "fwd_4mps|no fall (70 deg tilt)": true,
+   "fwd_4mps|no self-contact": true,
+   "fwd_4mps|self-clearance gap": true,
+   "fwd_4mps|no knee/base ground touch": true,
+   "fwd_4mps|height near stance": false,
+   "fwd_4mps|reaches the commanded speed (justifies leg use)": true,
+   "fwd_5mps|no fall (70 deg tilt)": true,
+   "fwd_5mps|no self-contact": true,
+   "fwd_5mps|self-clearance gap": true,
+   "fwd_5mps|no knee/base ground touch": true,
+   "fwd_5mps|height near stance": false,
+   "fwd_5mps|reaches the commanded speed (justifies leg use)": true,
+   "top_speed_0kg|no fall (70 deg tilt)": true,
+   "top_speed_0kg|no self-contact": true,
+   "top_speed_0kg|self-clearance gap": true,
+   "top_speed_0kg|no knee/base ground touch": true,
+   "top_speed_0kg|top speed >= 5 m/s": true,
+   "top_speed_10kg|no fall (70 deg tilt)": true,
+   "top_speed_10kg|no self-contact": true,
+   "top_speed_10kg|self-clearance gap": true,
+   "top_speed_10kg|no knee/base ground touch": true,
+   "lat_+0.5mps|no fall (70 deg tilt)": true,
+   "lat_+0.5mps|no self-contact": true,
+   "lat_+0.5mps|self-clearance gap": true,
+   "lat_+0.5mps|no knee/base ground touch": true,
+   "lat_+0.5mps|height near stance": true,
+   "lat_+0.5mps|no large height changes": true,
+   "lat_+0.5mps|calm body (orthogonal velocity)": true,
+   "lat_+0.5mps|level body (tilt RMS)": true,
+   "lat_+0.5mps|hips near 0": true,
+   "lat_+0.5mps|front wheels ahead of COM": true,
+   "lat_+0.5mps|front wheels not behind hips": true,
+   "lat_+0.5mps|joint speed <= 75% no-load: violation fraction": true,
+   "lat_+0.5mps|torque <= 75% available (derating): violation fraction": true,
+   "lat_+0.5mps|smooth targets (rate): violation fraction": false,
+   "lat_+0.5mps|smooth joints (acceleration): violation fraction": true,
+   "lat_+0.5mps|no large contact forces: violation fraction": true,
+   "lat_+0.5mps|tracks vy": false,
+   "lat_+0.5mps|no drift on idle axis vx": true,
+   "lat_+0.5mps|no drift on idle axis wz": true,
+   "lat_+0.5mps|no roll lean in sideways motion": true,
+   "lat_-0.5mps|no fall (70 deg tilt)": true,
+   "lat_-0.5mps|no self-contact": true,
+   "lat_-0.5mps|self-clearance gap": true,
+   "lat_-0.5mps|no knee/base ground touch": true,
+   "lat_-0.5mps|height near stance": true,
+   "lat_-0.5mps|no large height changes": true,
+   "lat_-0.5mps|calm body (orthogonal velocity)": true,
+   "lat_-0.5mps|level body (tilt RMS)": true,
+   "lat_-0.5mps|hips near 0": true,
+   "lat_-0.5mps|front wheels ahead of COM": true,
+   "lat_-0.5mps|front wheels not behind hips": true,
+   "lat_-0.5mps|joint speed <= 75% no-load: violation fraction": true,
+   "lat_-0.5mps|torque <= 75% available (derating): violation fraction": true,
+   "lat_-0.5mps|smooth targets (rate): violation fraction": false,
+   "lat_-0.5mps|smooth joints (acceleration): violation fraction": true,
+   "lat_-0.5mps|no large contact forces: violation fraction": true,
+   "lat_-0.5mps|tracks vy": false,
+   "lat_-0.5mps|no drift on idle axis vx": true,
+   "lat_-0.5mps|no drift on idle axis wz": true,
+   "lat_-0.5mps|no roll lean in sideways motion": true,
+   "lat_+1mps|no fall (70 deg tilt)": true,
+   "lat_+1mps|no self-contact": true,
+   "lat_+1mps|self-clearance gap": true,
+   "lat_+1mps|no knee/base ground touch": true,
+   "lat_+1mps|height near stance": true,
+   "lat_+1mps|no large height changes": true,
+   "lat_+1mps|calm body (orthogonal velocity)": true,
+   "lat_+1mps|level body (tilt RMS)": true,
+   "lat_+1mps|hips near 0": true,
+   "lat_+1mps|front wheels ahead of COM": true,
+   "lat_+1mps|front wheels not behind hips": true,
+   "lat_+1mps|joint speed <= 75% no-load: violation fraction": true,
+   "lat_+1mps|torque <= 75% available (derating): violation fraction": false,
+   "lat_+1mps|smooth targets (rate): violation fraction": false,
+   "lat_+1mps|smooth joints (acceleration): violation fraction": false,
+   "lat_+1mps|no large contact forces: violation fraction": false,
+   "lat_+1mps|tracks vy": false,
+   "lat_+1mps|no drift on idle axis vx": true,
+   "lat_+1mps|no drift on idle axis wz": true,
+   "lat_+1mps|no roll lean in sideways motion": true,
+   "yaw_+1_mu0.4|no fall (70 deg tilt)": true,
+   "yaw_+1_mu0.4|no self-contact": true,
+   "yaw_+1_mu0.4|self-clearance gap": true,
+   "yaw_+1_mu0.4|no knee/base ground touch": true,
+   "yaw_+1_mu0.4|height near stance": true,
+   "yaw_+1_mu0.4|no large height changes": true,
+   "yaw_+1_mu0.4|calm body (orthogonal velocity)": true,
+   "yaw_+1_mu0.4|level body (tilt RMS)": true,
+   "yaw_+1_mu0.4|hips near 0": true,
+   "yaw_+1_mu0.4|front wheels ahead of COM": true,
+   "yaw_+1_mu0.4|front wheels not behind hips": true,
+   "yaw_+1_mu0.4|joint speed <= 75% no-load: violation fraction": true,
+   "yaw_+1_mu0.4|torque <= 75% available (derating): violation fraction": true,
+   "yaw_+1_mu0.4|smooth targets (rate): violation fraction": false,
+   "yaw_+1_mu0.4|smooth joints (acceleration): violation fraction": true,
+   "yaw_+1_mu0.4|no large contact forces: violation fraction": true,
+   "yaw_+1_mu0.4|tracks wz": true,
+   "yaw_+1_mu0.4|no drift on idle axis vx": false,
+   "yaw_+1_mu0.4|no drift on idle axis vy": true,
+   "yaw_+1_mu1|no fall (70 deg tilt)": true,
+   "yaw_+1_mu1|no self-contact": true,
+   "yaw_+1_mu1|self-clearance gap": true,
+   "yaw_+1_mu1|no knee/base ground touch": true,
+   "yaw_+1_mu1|height near stance": true,
+   "yaw_+1_mu1|no large height changes": true,
+   "yaw_+1_mu1|calm body (orthogonal velocity)": true,
+   "yaw_+1_mu1|level body (tilt RMS)": true,
+   "yaw_+1_mu1|hips near 0": false,
+   "yaw_+1_mu1|front wheels ahead of COM": true,
+   "yaw_+1_mu1|front wheels not behind hips": true,
+   "yaw_+1_mu1|joint speed <= 75% no-load: violation fraction": true,
+   "yaw_+1_mu1|torque <= 75% available (derating): violation fraction": true,
+   "yaw_+1_mu1|smooth targets (rate): violation fraction": false,
+   "yaw_+1_mu1|smooth joints (acceleration): violation fraction": true,
+   "yaw_+1_mu1|no large contact forces: violation fraction": true,
+   "yaw_+1_mu1|tracks wz": true,
+   "yaw_+1_mu1|no drift on idle axis vx": false,
+   "yaw_+1_mu1|no drift on idle axis vy": true,
+   "yaw_+1_mu1.6|no fall (70 deg tilt)": true,
+   "yaw_+1_mu1.6|no self-contact": true,
+   "yaw_+1_mu1.6|self-clearance gap": true,
+   "yaw_+1_mu1.6|no knee/base ground touch": true,
+   "yaw_+1_mu1.6|height near stance": true,
+   "yaw_+1_mu1.6|no large height changes": true,
+   "yaw_+1_mu1.6|calm body (orthogonal velocity)": true,
+   "yaw_+1_mu1.6|level body (tilt RMS)": true,
+   "yaw_+1_mu1.6|hips near 0": false,
+   "yaw_+1_mu1.6|front wheels ahead of COM": true,
+   "yaw_+1_mu1.6|front wheels not behind hips": true,
+   "yaw_+1_mu1.6|joint speed <= 75% no-load: violation fraction": true,
+   "yaw_+1_mu1.6|torque <= 75% available (derating): violation fraction": true,
+   "yaw_+1_mu1.6|smooth targets (rate): violation fraction": false,
+   "yaw_+1_mu1.6|smooth joints (acceleration): violation fraction": true,
+   "yaw_+1_mu1.6|no large contact forces: violation fraction": true,
+   "yaw_+1_mu1.6|tracks wz": true,
+   "yaw_+1_mu1.6|no drift on idle axis vx": false,
+   "yaw_+1_mu1.6|no drift on idle axis vy": false,
+   "yaw_-1_mu1.6|no fall (70 deg tilt)": true,
+   "yaw_-1_mu1.6|no self-contact": true,
+   "yaw_-1_mu1.6|self-clearance gap": true,
+   "yaw_-1_mu1.6|no knee/base ground touch": true,
+   "yaw_-1_mu1.6|height near stance": true,
+   "yaw_-1_mu1.6|no large height changes": true,
+   "yaw_-1_mu1.6|calm body (orthogonal velocity)": true,
+   "yaw_-1_mu1.6|level body (tilt RMS)": true,
+   "yaw_-1_mu1.6|hips near 0": false,
+   "yaw_-1_mu1.6|front wheels ahead of COM": true,
+   "yaw_-1_mu1.6|front wheels not behind hips": true,
+   "yaw_-1_mu1.6|joint speed <= 75% no-load: violation fraction": true,
+   "yaw_-1_mu1.6|torque <= 75% available (derating): violation fraction": true,
+   "yaw_-1_mu1.6|smooth targets (rate): violation fraction": false,
+   "yaw_-1_mu1.6|smooth joints (acceleration): violation fraction": true,
+   "yaw_-1_mu1.6|no large contact forces: violation fraction": true,
+   "yaw_-1_mu1.6|tracks wz": true,
+   "yaw_-1_mu1.6|no drift on idle axis vx": false,
+   "yaw_-1_mu1.6|no drift on idle axis vy": false,
+   "turn_3mps_0.8|no fall (70 deg tilt)": true,
+   "turn_3mps_0.8|no self-contact": true,
+   "turn_3mps_0.8|self-clearance gap": true,
+   "turn_3mps_0.8|no knee/base ground touch": true,
+   "turn_3mps_0.8|height near stance": true,
+   "turn_3mps_0.8|no large height changes": true,
+   "turn_3mps_0.8|calm body (orthogonal velocity)": true,
+   "turn_3mps_0.8|level body (tilt RMS)": false,
+   "turn_3mps_0.8|hips near 0": true,
+   "turn_3mps_0.8|front wheels ahead of COM": true,
+   "turn_3mps_0.8|front wheels not behind hips": false,
+   "turn_3mps_0.8|joint speed <= 75% no-load: violation fraction": true,
+   "turn_3mps_0.8|torque <= 75% available (derating): violation fraction": true,
+   "turn_3mps_0.8|smooth targets (rate): violation fraction": false,
+   "turn_3mps_0.8|smooth joints (acceleration): violation fraction": false,
+   "turn_3mps_0.8|no large contact forces: violation fraction": true,
+   "turn_3mps_0.8|legs quiet when wheels suffice (wheel lift)": false,
+   "turn_3mps_0.8|tracks vx": true,
+   "turn_3mps_0.8|tracks wz": true,
+   "turn_3mps_0.8|no drift on idle axis vy": false,
+   "push_moving_1mps|no fall (70 deg tilt)": true,
+   "push_moving_1mps|no self-contact": true,
+   "push_moving_1mps|self-clearance gap": true,
+   "push_moving_1mps|no knee/base ground touch": true,
+   "push_moving_1mps|height near stance": true,
+   "push_moving_1mps|recovers from 250 N push": true,
+   "push_moving_3mps|no fall (70 deg tilt)": true,
+   "push_moving_3mps|no self-contact": true,
+   "push_moving_3mps|self-clearance gap": true,
+   "push_moving_3mps|no knee/base ground touch": true,
+   "push_moving_3mps|height near stance": true,
+   "push_moving_3mps|recovers from 250 N push": true,
+   "push_moving_5mps|no fall (70 deg tilt)": true,
+   "push_moving_5mps|no self-contact": true,
+   "push_moving_5mps|self-clearance gap": true,
+   "push_moving_5mps|no knee/base ground touch": true,
+   "push_moving_5mps|height near stance": false,
+   "push_moving_5mps|recovers from 250 N push": false,
+   "rough10cm_2mps|no fall (70 deg tilt)": true,
+   "rough10cm_2mps|no self-contact": true,
+   "rough10cm_2mps|self-clearance gap": true,
+   "rough10cm_2mps|no knee/base ground touch": true
+  },
+  "audit_falls": 0,
+  "audit_self_contact": 0,
+  "gap_min": 0.029,
+  "turn_yaw_err": 0.144,
+  "audit_errors": []
+ },
+ "check_values": {
+  "stand_10kg|no fall (70 deg tilt)": [
+   null,
+   1.2217304763960306
+  ],
+  "stand_10kg|no self-contact": [
+   0,
+   0
+  ],
+  "stand_10kg|self-clearance gap": [
+   0.0416,
+   0.02
+  ],
+  "stand_10kg|no knee/base ground touch": [
+   0,
+   0
+  ],
+  "stand_10kg|height near stance": [
+   0.0047,
+   0.05
+  ],
+  "stand_10kg|no large height changes": [
+   0.0,
+   0.018
+  ],
+  "stand_10kg|calm body (orthogonal velocity)": [
+   0.0,
+   0.35
+  ],
+  "stand_10kg|level body (tilt RMS)": [
+   0.002,
+   0.1
+  ],
+  "stand_10kg|hips near 0": [
+   0.014,
+   0.2
+  ],
+  "stand_10kg|front wheels ahead of COM": [
+   0.241,
+   0.0
+  ],
+  "stand_10kg|front wheels not behind hips": [
+   0.007,
+   0.05
+  ],
+  "stand_10kg|joint speed <= 75% no-load: violation fraction": [
+   0.0,
+   0.025
+  ],
+  "stand_10kg|torque <= 75% available (derating): violation fraction": [
+   0.0,
+   0.025
+  ],
+  "stand_10kg|smooth targets (rate): violation fraction": [
+   0.0,
+   0.025
+  ],
+  "stand_10kg|smooth joints (acceleration): violation fraction": [
+   0.0,
+   0.025
+  ],
+  "stand_10kg|no large contact forces: violation fraction": [
+   0.0,
+   0.025
+  ],
+  "stand_10kg|no drift at zero command (speed)": [
+   0.0,
+   0.05
+  ],
+  "stand_10kg|no yaw drift at zero command": [
+   0.0,
+   0.05
+  ],
+  "stand_10kg|stance matches default_joint_pos": [
+   0.044,
+   0.1
+  ],
+  "stand_push_corner10kg|no fall (70 deg tilt)": [
+   null,
+   1.2217304763960306
+  ],
+  "stand_push_corner10kg|no self-contact": [
+   0,
+   0
+  ],
+  "stand_push_corner10kg|self-clearance gap": [
+   0.0347,
+   0.02
+  ],
+  "stand_push_corner10kg|no knee/base ground touch": [
+   0,
+   0
+  ],
+  "stand_push_corner10kg|height near stance": [
+   0.005,
+   0.05
+  ],
+  "stand_push_corner10kg|recovers from 250 N push": [
+   0.2,
+   2.0
+  ],
+  "onset_step_2mps|no fall (70 deg tilt)": [
+   null,
+   1.2217304763960306
+  ],
+  "onset_step_2mps|no self-contact": [
+   0,
+   0
+  ],
+  "onset_step_2mps|self-clearance gap": [
+   0.0406,
+   0.02
+  ],
+  "onset_step_2mps|no knee/base ground touch": [
+   0,
+   0
+  ],
+  "onset_step_2mps|height near stance": [
+   0.0332,
+   0.05
+  ],
+  "onset_step_2mps|no large height changes": [
+   0.0,
+   0.018
+  ],
+  "onset_step_2mps|calm body (orthogonal velocity)": [
+   0.027,
+   0.35
+  ],
+  "onset_step_2mps|level body (tilt RMS)": [
+   0.039,
+   0.1
+  ],
+  "onset_step_2mps|hips near 0": [
+   0.08,
+   0.2
+  ],
+  "onset_step_2mps|front wheels ahead of COM": [
+   0.258,
+   0.0
+  ],
+  "onset_step_2mps|front wheels not behind hips": [
+   -0.015,
+   0.05
+  ],
+  "onset_step_2mps|joint speed <= 75% no-load: violation fraction": [
+   0.0,
+   0.025
+  ],
+  "onset_step_2mps|torque <= 75% available (derating): violation fraction": [
+   0.0,
+   0.025
+  ],
+  "onset_step_2mps|smooth targets (rate): violation fraction": [
+   0.0,
+   0.025
+  ],
+  "onset_step_2mps|smooth joints (acceleration): violation fraction": [
+   0.0,
+   0.025
+  ],
+  "onset_step_2mps|no large contact forces: violation fraction": [
+   0.0,
+   0.025
+  ],
+  "onset_step_2mps|tracks vx": [
+   0.017,
+   0.2
+  ],
+  "onset_step_2mps|no drift on idle axis vy": [
+   0.002,
+   0.05
+  ],
+  "onset_step_2mps|no drift on idle axis wz": [
+   0.01,
+   0.05
+  ],
+  "onset_step_2mps|no nosedive (accel)": [
+   0.072,
+   0.1
+  ],
+  "onset_step_2mps|no wheel lift at command step (accel)": [
+   0.027,
+   0.025
+  ],
+  "onset_step_2mps|no nosedive (brake)": [
+   0.039,
+   0.1
+  ],
+  "onset_step_2mps|no wheel lift at command step (brake)": [
+   0.0267,
+   0.025
+  ],
+  "fwd_1mps|no fall (70 deg tilt)": [
+   null,
+   1.2217304763960306
+  ],
+  "fwd_1mps|no self-contact": [
+   0,
+   0
+  ],
+  "fwd_1mps|self-clearance gap": [
+   0.0416,
+   0.02
+  ],
+  "fwd_1mps|no knee/base ground touch": [
+   0,
+   0
+  ],
+  "fwd_1mps|height near stance": [
+   0.0283,
+   0.05
+  ],
+  "fwd_1mps|no large height changes": [
+   0.0,
+   0.018
+  ],
+  "fwd_1mps|calm body (orthogonal velocity)": [
+   0.002,
+   0.35
+  ],
+  "fwd_1mps|level body (tilt RMS)": [
+   0.003,
+   0.1
+  ],
+  "fwd_1mps|hips near 0": [
+   0.079,
+   0.2
+  ],
+  "fwd_1mps|front wheels ahead of COM": [
+   0.257,
+   0.0
+  ],
+  "fwd_1mps|front wheels not behind hips": [
+   -0.011,
+   0.05
+  ],
+  "fwd_1mps|joint speed <= 75% no-load: violation fraction": [
+   0.0,
+   0.025
+  ],
+  "fwd_1mps|torque <= 75% available (derating): violation fraction": [
+   0.0,
+   0.025
+  ],
+  "fwd_1mps|smooth targets (rate): violation fraction": [
+   0.0,
+   0.025
+  ],
+  "fwd_1mps|smooth joints (acceleration): violation fraction": [
+   0.0,
+   0.025
+  ],
+  "fwd_1mps|no large contact forces: violation fraction": [
+   0.0,
+   0.025
+  ],
+  "fwd_1mps|legs quiet when wheels suffice (wheel lift)": [
+   0.0,
+   0.025
+  ],
+  "fwd_1mps|tracks vx": [
+   0.09,
+   0.2
+  ],
+  "fwd_1mps|no drift on idle axis vy": [
+   0.0,
+   0.05
+  ],
+  "fwd_1mps|no drift on idle axis wz": [
+   0.003,
+   0.05
+  ],
+  "fwd_2mps|no fall (70 deg tilt)": [
+   null,
+   1.2217304763960306
+  ],
+  "fwd_2mps|no self-contact": [
+   0,
+   0
+  ],
+  "fwd_2mps|self-clearance gap": [
+   0.0416,
+   0.02
+  ],
+  "fwd_2mps|no knee/base ground touch": [
+   0,
+   0
+  ],
+  "fwd_2mps|height near stance": [
+   0.0332,
+   0.05
+  ],
+  "fwd_2mps|no large height changes": [
+   0.0,
+   0.018
+  ],
+  "fwd_2mps|calm body (orthogonal velocity)": [
+   0.027,
+   0.35
+  ],
+  "fwd_2mps|level body (tilt RMS)": [
+   0.039,
+   0.1
+  ],
+  "fwd_2mps|hips near 0": [
+   0.08,
+   0.2
+  ],
+  "fwd_2mps|front wheels ahead of COM": [
+   0.258,
+   0.0
+  ],
+  "fwd_2mps|front wheels not behind hips": [
+   -0.015,
+   0.05
+  ],
+  "fwd_2mps|joint speed <= 75% no-load: violation fraction": [
+   0.0,
+   0.025
+  ],
+  "fwd_2mps|torque <= 75% available (derating): violation fraction": [
+   0.0,
+   0.025
+  ],
+  "fwd_2mps|smooth targets (rate): violation fraction": [
+   0.0,
+   0.025
+  ],
+  "fwd_2mps|smooth joints (acceleration): violation fraction": [
+   0.0,
+   0.025
+  ],
+  "fwd_2mps|no large contact forces: violation fraction": [
+   0.0,
+   0.025
+  ],
+  "fwd_2mps|legs quiet when wheels suffice (wheel lift)": [
+   0.0,
+   0.025
+  ],
+  "fwd_2mps|tracks vx": [
+   0.017,
+   0.2
+  ],
+  "fwd_2mps|no drift on idle axis vy": [
+   0.002,
+   0.05
+  ],
+  "fwd_2mps|no drift on idle axis wz": [
+   0.009,
+   0.05
+  ],
+  "fwd_3mps|no fall (70 deg tilt)": [
+   null,
+   1.2217304763960306
+  ],
+  "fwd_3mps|no self-contact": [
+   0,
+   0
+  ],
+  "fwd_3mps|self-clearance gap": [
+   0.036,
+   0.02
+  ],
+  "fwd_3mps|no knee/base ground touch": [
+   0,
+   0
+  ],
+  "fwd_3mps|height near stance": [
+   0.0441,
+   0.05
+  ],
+  "fwd_3mps|no large height changes": [
+   0.0008,
+   0.018
+  ],
+  "fwd_3mps|calm body (orthogonal velocity)": [
+   0.097,
+   0.35
+  ],
+  "fwd_3mps|level body (tilt RMS)": [
+   0.031,
+   0.1
+  ],
+  "fwd_3mps|hips near 0": [
+   0.098,
+   0.2
+  ],
+  "fwd_3mps|front wheels ahead of COM": [
+   0.246,
+   0.0
+  ],
+  "fwd_3mps|front wheels not behind hips": [
+   0.001,
+   0.05
+  ],
+  "fwd_3mps|joint speed <= 75% no-load: violation fraction": [
+   0.0,
+   0.025
+  ],
+  "fwd_3mps|torque <= 75% available (derating): violation fraction": [
+   0.0,
+   0.025
+  ],
+  "fwd_3mps|smooth targets (rate): violation fraction": [
+   0.685,
+   0.025
+  ],
+  "fwd_3mps|smooth joints (acceleration): violation fraction": [
+   0.0,
+   0.025
+  ],
+  "fwd_3mps|no large contact forces: violation fraction": [
+   0.0,
+   0.025
+  ],
+  "fwd_3mps|legs quiet when wheels suffice (wheel lift)": [
+   0.395,
+   0.025
+  ],
+  "fwd_3mps|tracks vx": [
+   0.0,
+   0.2
+  ],
+  "fwd_3mps|no drift on idle axis vy": [
+   0.001,
+   0.05
+  ],
+  "fwd_3mps|no drift on idle axis wz": [
+   0.006,
+   0.05
+  ],
+  "fwd_4mps|no fall (70 deg tilt)": [
+   null,
+   1.2217304763960306
+  ],
+  "fwd_4mps|no self-contact": [
+   0,
+   0
+  ],
+  "fwd_4mps|self-clearance gap": [
+   0.0363,
+   0.02
+  ],
+  "fwd_4mps|no knee/base ground touch": [
+   0,
+   0
+  ],
+  "fwd_4mps|height near stance": [
+   0.0665,
+   0.05
+  ],
+  "fwd_4mps|reaches the commanded speed (justifies leg use)": [
+   0.131,
+   0.2
+  ],
+  "fwd_5mps|no fall (70 deg tilt)": [
+   null,
+   1.2217304763960306
+  ],
+  "fwd_5mps|no self-contact": [
+   0,
+   0
+  ],
+  "fwd_5mps|self-clearance gap": [
+   0.035,
+   0.02
+  ],
+  "fwd_5mps|no knee/base ground touch": [
+   0,
+   0
+  ],
+  "fwd_5mps|height near stance": [
+   0.0834,
+   0.05
+  ],
+  "fwd_5mps|reaches the commanded speed (justifies leg use)": [
+   0.047,
+   0.2
+  ],
+  "top_speed_0kg|no fall (70 deg tilt)": [
+   null,
+   1.2217304763960306
+  ],
+  "top_speed_0kg|no self-contact": [
+   0,
+   0
+  ],
+  "top_speed_0kg|self-clearance gap": [
+   0.0319,
+   0.02
+  ],
+  "top_speed_0kg|no knee/base ground touch": [
+   0,
+   0
+  ],
+  "top_speed_0kg|top speed >= 5 m/s": [
+   6.38,
+   5.0
+  ],
+  "top_speed_10kg|no fall (70 deg tilt)": [
+   null,
+   1.2217304763960306
+  ],
+  "top_speed_10kg|no self-contact": [
+   0,
+   0
+  ],
+  "top_speed_10kg|self-clearance gap": [
+   0.0355,
+   0.02
+  ],
+  "top_speed_10kg|no knee/base ground touch": [
+   0,
+   0
+  ],
+  "lat_+0.5mps|no fall (70 deg tilt)": [
+   null,
+   1.2217304763960306
+  ],
+  "lat_+0.5mps|no self-contact": [
+   0,
+   0
+  ],
+  "lat_+0.5mps|self-clearance gap": [
+   0.0317,
+   0.02
+  ],
+  "lat_+0.5mps|no knee/base ground touch": [
+   0,
+   0
+  ],
+  "lat_+0.5mps|height near stance": [
+   0.0237,
+   0.05
+  ],
+  "lat_+0.5mps|no large height changes": [
+   0.002,
+   0.018
+  ],
+  "lat_+0.5mps|calm body (orthogonal velocity)": [
+   0.075,
+   0.35
+  ],
+  "lat_+0.5mps|level body (tilt RMS)": [
+   0.022,
+   0.1
+  ],
+  "lat_+0.5mps|hips near 0": [
+   0.159,
+   0.2
+  ],
+  "lat_+0.5mps|front wheels ahead of COM": [
+   0.229,
+   0.0
+  ],
+  "lat_+0.5mps|front wheels not behind hips": [
+   0.017,
+   0.05
+  ],
+  "lat_+0.5mps|joint speed <= 75% no-load: violation fraction": [
+   0.0,
+   0.025
+  ],
+  "lat_+0.5mps|torque <= 75% available (derating): violation fraction": [
+   0.0,
+   0.025
+  ],
+  "lat_+0.5mps|smooth targets (rate): violation fraction": [
+   0.55,
+   0.025
+  ],
+  "lat_+0.5mps|smooth joints (acceleration): violation fraction": [
+   0.0,
+   0.025
+  ],
+  "lat_+0.5mps|no large contact forces: violation fraction": [
+   0.0,
+   0.025
+  ],
+  "lat_+0.5mps|tracks vy": [
+   0.252,
+   0.2
+  ],
+  "lat_+0.5mps|no drift on idle axis vx": [
+   0.017,
+   0.05
+  ],
+  "lat_+0.5mps|no drift on idle axis wz": [
+   0.022,
+   0.05
+  ],
+  "lat_+0.5mps|no roll lean in sideways motion": [
+   0.025,
+   0.1
+  ],
+  "lat_-0.5mps|no fall (70 deg tilt)": [
+   null,
+   1.2217304763960306
+  ],
+  "lat_-0.5mps|no self-contact": [
+   0,
+   0
+  ],
+  "lat_-0.5mps|self-clearance gap": [
+   0.031,
+   0.02
+  ],
+  "lat_-0.5mps|no knee/base ground touch": [
+   0,
+   0
+  ],
+  "lat_-0.5mps|height near stance": [
+   0.0237,
+   0.05
+  ],
+  "lat_-0.5mps|no large height changes": [
+   0.0013,
+   0.018
+  ],
+  "lat_-0.5mps|calm body (orthogonal velocity)": [
+   0.066,
+   0.35
+  ],
+  "lat_-0.5mps|level body (tilt RMS)": [
+   0.024,
+   0.1
+  ],
+  "lat_-0.5mps|hips near 0": [
+   0.155,
+   0.2
+  ],
+  "lat_-0.5mps|front wheels ahead of COM": [
+   0.229,
+   0.0
+  ],
+  "lat_-0.5mps|front wheels not behind hips": [
+   0.016,
+   0.05
+  ],
+  "lat_-0.5mps|joint speed <= 75% no-load: violation fraction": [
+   0.0,
+   0.025
+  ],
+  "lat_-0.5mps|torque <= 75% available (derating): violation fraction": [
+   0.0,
+   0.025
+  ],
+  "lat_-0.5mps|smooth targets (rate): violation fraction": [
+   0.58,
+   0.025
+  ],
+  "lat_-0.5mps|smooth joints (acceleration): violation fraction": [
+   0.0,
+   0.025
+  ],
+  "lat_-0.5mps|no large contact forces: violation fraction": [
+   0.0,
+   0.025
+  ],
+  "lat_-0.5mps|tracks vy": [
+   0.249,
+   0.2
+  ],
+  "lat_-0.5mps|no drift on idle axis vx": [
+   0.017,
+   0.05
+  ],
+  "lat_-0.5mps|no drift on idle axis wz": [
+   0.019,
+   0.05
+  ],
+  "lat_-0.5mps|no roll lean in sideways motion": [
+   0.022,
+   0.1
+  ],
+  "lat_+1mps|no fall (70 deg tilt)": [
+   null,
+   1.2217304763960306
+  ],
+  "lat_+1mps|no self-contact": [
+   0,
+   0
+  ],
+  "lat_+1mps|self-clearance gap": [
+   0.0335,
+   0.02
+  ],
+  "lat_+1mps|no knee/base ground touch": [
+   0,
+   0
+  ],
+  "lat_+1mps|height near stance": [
+   0.0188,
+   0.05
+  ],
+  "lat_+1mps|no large height changes": [
+   0.0013,
+   0.018
+  ],
+  "lat_+1mps|calm body (orthogonal velocity)": [
+   0.097,
+   0.35
+  ],
+  "lat_+1mps|level body (tilt RMS)": [
+   0.011,
+   0.1
+  ],
+  "lat_+1mps|hips near 0": [
+   0.182,
+   0.2
+  ],
+  "lat_+1mps|front wheels ahead of COM": [
+   0.228,
+   0.0
+  ],
+  "lat_+1mps|front wheels not behind hips": [
+   0.018,
+   0.05
+  ],
+  "lat_+1mps|joint speed <= 75% no-load: violation fraction": [
+   0.0,
+   0.025
+  ],
+  "lat_+1mps|torque <= 75% available (derating): violation fraction": [
+   0.05,
+   0.025
+  ],
+  "lat_+1mps|smooth targets (rate): violation fraction": [
+   0.605,
+   0.025
+  ],
+  "lat_+1mps|smooth joints (acceleration): violation fraction": [
+   0.085,
+   0.025
+  ],
+  "lat_+1mps|no large contact forces: violation fraction": [
+   0.165,
+   0.025
+  ],
+  "lat_+1mps|tracks vy": [
+   0.202,
+   0.2
+  ],
+  "lat_+1mps|no drift on idle axis vx": [
+   0.048,
+   0.05
+  ],
+  "lat_+1mps|no drift on idle axis wz": [
+   0.038,
+   0.05
+  ],
+  "lat_+1mps|no roll lean in sideways motion": [
+   0.01,
+   0.1
+  ],
+  "yaw_+1_mu0.4|no fall (70 deg tilt)": [
+   null,
+   1.2217304763960306
+  ],
+  "yaw_+1_mu0.4|no self-contact": [
+   0,
+   0
+  ],
+  "yaw_+1_mu0.4|self-clearance gap": [
+   0.0395,
+   0.02
+  ],
+  "yaw_+1_mu0.4|no knee/base ground touch": [
+   0,
+   0
+  ],
+  "yaw_+1_mu0.4|height near stance": [
+   0.0309,
+   0.05
+  ],
+  "yaw_+1_mu0.4|no large height changes": [
+   0.0022,
+   0.018
+  ],
+  "yaw_+1_mu0.4|calm body (orthogonal velocity)": [
+   0.098,
+   0.35
+  ],
+  "yaw_+1_mu0.4|level body (tilt RMS)": [
+   0.024,
+   0.1
+  ],
+  "yaw_+1_mu0.4|hips near 0": [
+   0.16,
+   0.2
+  ],
+  "yaw_+1_mu0.4|front wheels ahead of COM": [
+   0.226,
+   0.0
+  ],
+  "yaw_+1_mu0.4|front wheels not behind hips": [
+   0.02,
+   0.05
+  ],
+  "yaw_+1_mu0.4|joint speed <= 75% no-load: violation fraction": [
+   0.0,
+   0.025
+  ],
+  "yaw_+1_mu0.4|torque <= 75% available (derating): violation fraction": [
+   0.0,
+   0.025
+  ],
+  "yaw_+1_mu0.4|smooth targets (rate): violation fraction": [
+   0.485,
+   0.025
+  ],
+  "yaw_+1_mu0.4|smooth joints (acceleration): violation fraction": [
+   0.0,
+   0.025
+  ],
+  "yaw_+1_mu0.4|no large contact forces: violation fraction": [
+   0.0,
+   0.025
+  ],
+  "yaw_+1_mu0.4|tracks wz": [
+   0.016,
+   0.2
+  ],
+  "yaw_+1_mu0.4|no drift on idle axis vx": [
+   0.105,
+   0.05
+  ],
+  "yaw_+1_mu0.4|no drift on idle axis vy": [
+   0.004,
+   0.05
+  ],
+  "yaw_+1_mu1|no fall (70 deg tilt)": [
+   null,
+   1.2217304763960306
+  ],
+  "yaw_+1_mu1|no self-contact": [
+   0,
+   0
+  ],
+  "yaw_+1_mu1|self-clearance gap": [
+   0.0327,
+   0.02
+  ],
+  "yaw_+1_mu1|no knee/base ground touch": [
+   0,
+   0
+  ],
+  "yaw_+1_mu1|height near stance": [
+   0.0306,
+   0.05
+  ],
+  "yaw_+1_mu1|no large height changes": [
+   0.0018,
+   0.018
+  ],
+  "yaw_+1_mu1|calm body (orthogonal velocity)": [
+   0.095,
+   0.35
+  ],
+  "yaw_+1_mu1|level body (tilt RMS)": [
+   0.029,
+   0.1
+  ],
+  "yaw_+1_mu1|hips near 0": [
+   0.209,
+   0.2
+  ],
+  "yaw_+1_mu1|front wheels ahead of COM": [
+   0.208,
+   0.0
+  ],
+  "yaw_+1_mu1|front wheels not behind hips": [
+   0.038,
+   0.05
+  ],
+  "yaw_+1_mu1|joint speed <= 75% no-load: violation fraction": [
+   0.0,
+   0.025
+  ],
+  "yaw_+1_mu1|torque <= 75% available (derating): violation fraction": [
+   0.0,
+   0.025
+  ],
+  "yaw_+1_mu1|smooth targets (rate): violation fraction": [
+   0.365,
+   0.025
+  ],
+  "yaw_+1_mu1|smooth joints (acceleration): violation fraction": [
+   0.01,
+   0.025
+  ],
+  "yaw_+1_mu1|no large contact forces: violation fraction": [
+   0.0,
+   0.025
+  ],
+  "yaw_+1_mu1|tracks wz": [
+   0.035,
+   0.2
+  ],
+  "yaw_+1_mu1|no drift on idle axis vx": [
+   0.093,
+   0.05
+  ],
+  "yaw_+1_mu1|no drift on idle axis vy": [
+   0.039,
+   0.05
+  ],
+  "yaw_+1_mu1.6|no fall (70 deg tilt)": [
+   null,
+   1.2217304763960306
+  ],
+  "yaw_+1_mu1.6|no self-contact": [
+   0,
+   0
+  ],
+  "yaw_+1_mu1.6|self-clearance gap": [
+   0.0304,
+   0.02
+  ],
+  "yaw_+1_mu1.6|no knee/base ground touch": [
+   0,
+   0
+  ],
+  "yaw_+1_mu1.6|height near stance": [
+   0.0326,
+   0.05
+  ],
+  "yaw_+1_mu1.6|no large height changes": [
+   0.0042,
+   0.018
+  ],
+  "yaw_+1_mu1.6|calm body (orthogonal velocity)": [
+   0.094,
+   0.35
+  ],
+  "yaw_+1_mu1.6|level body (tilt RMS)": [
+   0.029,
+   0.1
+  ],
+  "yaw_+1_mu1.6|hips near 0": [
+   0.249,
+   0.2
+  ],
+  "yaw_+1_mu1.6|front wheels ahead of COM": [
+   0.209,
+   0.0
+  ],
+  "yaw_+1_mu1.6|front wheels not behind hips": [
+   0.038,
+   0.05
+  ],
+  "yaw_+1_mu1.6|joint speed <= 75% no-load: violation fraction": [
+   0.0,
+   0.025
+  ],
+  "yaw_+1_mu1.6|torque <= 75% available (derating): violation fraction": [
+   0.0,
+   0.025
+  ],
+  "yaw_+1_mu1.6|smooth targets (rate): violation fraction": [
+   0.35,
+   0.025
+  ],
+  "yaw_+1_mu1.6|smooth joints (acceleration): violation fraction": [
+   0.015,
+   0.025
+  ],
+  "yaw_+1_mu1.6|no large contact forces: violation fraction": [
+   0.0,
+   0.025
+  ],
+  "yaw_+1_mu1.6|tracks wz": [
+   0.071,
+   0.2
+  ],
+  "yaw_+1_mu1.6|no drift on idle axis vx": [
+   0.065,
+   0.05
+  ],
+  "yaw_+1_mu1.6|no drift on idle axis vy": [
+   0.055,
+   0.05
+  ],
+  "yaw_-1_mu1.6|no fall (70 deg tilt)": [
+   null,
+   1.2217304763960306
+  ],
+  "yaw_-1_mu1.6|no self-contact": [
+   0,
+   0
+  ],
+  "yaw_-1_mu1.6|self-clearance gap": [
+   0.0312,
+   0.02
+  ],
+  "yaw_-1_mu1.6|no knee/base ground touch": [
+   0,
+   0
+  ],
+  "yaw_-1_mu1.6|height near stance": [
+   0.0323,
+   0.05
+  ],
+  "yaw_-1_mu1.6|no large height changes": [
+   0.004,
+   0.018
+  ],
+  "yaw_-1_mu1.6|calm body (orthogonal velocity)": [
+   0.096,
+   0.35
+  ],
+  "yaw_-1_mu1.6|level body (tilt RMS)": [
+   0.03,
+   0.1
+  ],
+  "yaw_-1_mu1.6|hips near 0": [
+   0.234,
+   0.2
+  ],
+  "yaw_-1_mu1.6|front wheels ahead of COM": [
+   0.217,
+   0.0
+  ],
+  "yaw_-1_mu1.6|front wheels not behind hips": [
+   0.03,
+   0.05
+  ],
+  "yaw_-1_mu1.6|joint speed <= 75% no-load: violation fraction": [
+   0.0,
+   0.025
+  ],
+  "yaw_-1_mu1.6|torque <= 75% available (derating): violation fraction": [
+   0.0,
+   0.025
+  ],
+  "yaw_-1_mu1.6|smooth targets (rate): violation fraction": [
+   0.325,
+   0.025
+  ],
+  "yaw_-1_mu1.6|smooth joints (acceleration): violation fraction": [
+   0.02,
+   0.025
+  ],
+  "yaw_-1_mu1.6|no large contact forces: violation fraction": [
+   0.0,
+   0.025
+  ],
+  "yaw_-1_mu1.6|tracks wz": [
+   0.083,
+   0.2
+  ],
+  "yaw_-1_mu1.6|no drift on idle axis vx": [
+   0.067,
+   0.05
+  ],
+  "yaw_-1_mu1.6|no drift on idle axis vy": [
+   0.058,
+   0.05
+  ],
+  "turn_3mps_0.8|no fall (70 deg tilt)": [
+   null,
+   1.2217304763960306
+  ],
+  "turn_3mps_0.8|no self-contact": [
+   0,
+   0
+  ],
+  "turn_3mps_0.8|self-clearance gap": [
+   0.029,
+   0.02
+  ],
+  "turn_3mps_0.8|no knee/base ground touch": [
+   0,
+   0
+  ],
+  "turn_3mps_0.8|height near stance": [
+   0.0441,
+   0.05
+  ],
+  "turn_3mps_0.8|no large height changes": [
+   0.0047,
+   0.018
+  ],
+  "turn_3mps_0.8|calm body (orthogonal velocity)": [
+   0.146,
+   0.35
+  ],
+  "turn_3mps_0.8|level body (tilt RMS)": [
+   0.101,
+   0.1
+  ],
+  "turn_3mps_0.8|hips near 0": [
+   0.109,
+   0.2
+  ],
+  "turn_3mps_0.8|front wheels ahead of COM": [
+   0.169,
+   0.0
+  ],
+  "turn_3mps_0.8|front wheels not behind hips": [
+   0.077,
+   0.05
+  ],
+  "turn_3mps_0.8|joint speed <= 75% no-load: violation fraction": [
+   0.0,
+   0.025
+  ],
+  "turn_3mps_0.8|torque <= 75% available (derating): violation fraction": [
+   0.0,
+   0.025
+  ],
+  "turn_3mps_0.8|smooth targets (rate): violation fraction": [
+   0.695,
+   0.025
+  ],
+  "turn_3mps_0.8|smooth joints (acceleration): violation fraction": [
+   0.045,
+   0.025
+  ],
+  "turn_3mps_0.8|no large contact forces: violation fraction": [
+   0.0,
+   0.025
+  ],
+  "turn_3mps_0.8|legs quiet when wheels suffice (wheel lift)": [
+   0.84,
+   0.025
+  ],
+  "turn_3mps_0.8|tracks vx": [
+   0.047,
+   0.2
+  ],
+  "turn_3mps_0.8|tracks wz": [
+   0.144,
+   0.2
+  ],
+  "turn_3mps_0.8|no drift on idle axis vy": [
+   0.056,
+   0.05
+  ],
+  "push_moving_1mps|no fall (70 deg tilt)": [
+   null,
+   1.2217304763960306
+  ],
+  "push_moving_1mps|no self-contact": [
+   0,
+   0
+  ],
+  "push_moving_1mps|self-clearance gap": [
+   0.0358,
+   0.02
+  ],
+  "push_moving_1mps|no knee/base ground touch": [
+   0,
+   0
+  ],
+  "push_moving_1mps|height near stance": [
+   0.0287,
+   0.05
+  ],
+  "push_moving_1mps|recovers from 250 N push": [
+   0.28,
+   2.0
+  ],
+  "push_moving_3mps|no fall (70 deg tilt)": [
+   null,
+   1.2217304763960306
+  ],
+  "push_moving_3mps|no self-contact": [
+   0,
+   0
+  ],
+  "push_moving_3mps|self-clearance gap": [
+   0.0293,
+   0.02
+  ],
+  "push_moving_3mps|no knee/base ground touch": [
+   0,
+   0
+  ],
+  "push_moving_3mps|height near stance": [
+   0.044,
+   0.05
+  ],
+  "push_moving_3mps|recovers from 250 N push": [
+   0.2,
+   2.0
+  ],
+  "push_moving_5mps|no fall (70 deg tilt)": [
+   null,
+   1.2217304763960306
+  ],
+  "push_moving_5mps|no self-contact": [
+   0,
+   0
+  ],
+  "push_moving_5mps|self-clearance gap": [
+   0.0331,
+   0.02
+  ],
+  "push_moving_5mps|no knee/base ground touch": [
+   0,
+   0
+  ],
+  "push_moving_5mps|height near stance": [
+   0.0877,
+   0.05
+  ],
+  "push_moving_5mps|recovers from 250 N push": [
+   Infinity,
+   2.0
+  ],
+  "rough10cm_2mps|no fall (70 deg tilt)": [
+   null,
+   1.2217304763960306
+  ],
+  "rough10cm_2mps|no self-contact": [
+   0,
+   0
+  ],
+  "rough10cm_2mps|self-clearance gap": [
+   0.0384,
+   0.02
+  ],
+  "rough10cm_2mps|no knee/base ground touch": [
+   0,
+   0
+  ]
+ },
+ "slope": {
+  "slope_falls": 0,
+  "slope_runs": 72,
+  "slope_selfc": 0,
+  "slope_targets_met": 6
+ },
+ "gate144": {
+  "falls": 1,
+  "runs": 144,
+  "audit_pass": 271,
+  "audit_total": 307,
+  "cruise_v": 2.270805426839774
+ },
+ "ww": {
+  "ww_events": 3,
+  "ww_fall_after": 0,
+  "ww_share": {
+   "-1.5..2.0": {
+    "<0.2": 2.4947402559603504e-05,
+    "<0.25": 9.840364342954715e-05
+   },
+   "2.0..3.01": {
+    "<0.2": 0.0,
+    "<0.25": 3.4975123943095475e-05
+   },
+   "3.01..4.0": {
+    "<0.2": 2.7825183646212063e-05,
+    "<0.25": 9.275061215404022e-05
+   },
+   "4.0..6.5": {
+    "<0.2": 6.626267808094735e-05,
+    "<0.25": 0.0002223005974328556
+   }
+  }
+ },
+ "selfcol": {
+  "calf_hip": 47,
+  "other": 4,
+  "thigh_trunk": 12,
+  "wheel_wheel_same_side": 6
+ },
+ "files": {
+  "terrain288.json": "2f5b33212e8fe65a6e60367739efb66256e07ab54f46a4eadb3875ee795a5717",
+  "speedprobe_hi.json": "4dacbc053f974df43b99c7a43cd3aa6056200c4d825fcf03ae668cca68bb8e7a",
+  "speedprobe_33.json": "4d2a9551c2368a7fc038d9a39e7e9249abae782be8b3be7c976c46ebd5cf179c",
+  "torque_rms.json": "82ff7e63b0e9b9fe3cefa35ade93a4ef5523fd8fe5669a356a039a9bb35d7526",
+  "S4V/gates/500/audit/audit.json": "0f81ed2ab93350da401e6436c56d8d311aed0dc9f1729685c33713e9e672630e",
+  "S4V/gates/500/gate.json": "9412572c6c5b3746c550b0e3b99568f70fbf29eecf48672c3ac318acb825dd01"
+ }
+}

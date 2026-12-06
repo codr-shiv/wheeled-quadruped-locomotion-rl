@@ -1,0 +1,24 @@
+{
+ "round": 1,
+ "member": "m4",
+ "slot": "local1",
+ "iters_arg": 501,
+ "seed": 3004,
+ "scales": {
+  "G4": 0.8,
+  "G1": 1.2
+ },
+ "action": "start",
+ "why": "",
+ "nudges": [],
+ "parent": {
+  "kind": "REF",
+  "path": "ref/model_REF.pt",
+  "sha256": "02f40d16d3cc564e8fdccd54ec0dd5d3ec5d514768eb94240a00205d32dda133"
+ },
+ "env": {
+  "freeze_forces": true
+ },
+ "code_hash": "72bc30efeb047181acbbc17306ef6fa9362cbca3a60d79c0178acf08fee6c31a",
+ "written_at": "2026-12-05 12:59:58"
+}

@@ -1,0 +1,24 @@
+{
+ "runs": 288,
+ "falls": 1,
+ "seed0": 800,
+ "falls_scen": {
+  "cruise55": 0,
+  "steer4": 0,
+  "stopgo": 1
+ },
+ "falls_corner": {
+  "front-left": 1
+ },
+ "falls_gate144": 1,
+ "falls_sub72": 0,
+ "trips": 805,
+ "trips_per_min": 2.801442296175788,
+ "fast_trips": 191,
+ "fast_trip_falls": 1,
+ "unrecovered": 88,
+ "fall_time_median": 25.423999999986098,
+ "policy": "/DATA2/b24cm1068/VINAMRA_RL/xt_final_submission_7ms/logs/robustmaxnew7/hub/rounds/r01/m4/eval/S4V/gates/500/export/final.pt",
+ "seeds": 96,
+ "terrain_sha256": "32ad582bbfb143868ad7d2861a50576dba51fc7f52cc35cef8759c9990565332"
+}
