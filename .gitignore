@@ -8,16 +8,21 @@ dist/
 # The guideline folders logs/pipeline (curated per-stage params, console logs, tfevents, selected
 # checkpoints), logs/gates and logs/eval ARE tracked (endterm guidelines section 2).
 logs/*
+!logs/tensorboard_curves.pdf
 !logs/pipeline/
 !logs/gates/
 !logs/eval/
 !logs/README.md
-# submission logs: the speed-6 chain S5A .. S75, C75, the continuous TensorBoard run, the runner log
+# submission logs: the speed-6 chain S5A .. S75, the fine-tune stages FT1.., the continuous TensorBoard run, the runner log
+!logs/speed6/
+!logs/finetune/
 !logs/tensorboard/
 !logs/run_all.log
 logs/_tb_pipe/
 logs/speed6/**/export/
 logs/speed6/**/*.partial.jsonl
+# FT exports duplicate final.pt / deploy.yaml at the root and in submission/
+logs/finetune/*/export/
 # bulky duplicates inside the tracked logs/pipeline (kept on disk, not in git): raw console logs (each stage keeps a
 # gzipped copy in runs/<run>/console.log.gz), per-gate / per-selection exports (re-creatable from the checkpoint),
 # the orchestrator's state backups and per-stage training-run copies of checkpoints other than the selected one.
@@ -64,3 +69,12 @@ logs/pipeline/_superseded_20261201_*/*/train.log
 logs/pipeline/_superseded_20261201_*/*/gates/*/export/
 logs/pipeline/_superseded_20261201_*/*/selection/exp_*/
 logs/pipeline/_superseded_20261201_*/20*_e2e_*/
+discarded_logs/
+# the convergence stage C75 (logs/convergence/C75/{runs, selected, train.log, eval}): tracked like logs/finetune;
+# its export duplicates final.pt, its raw console log is copied to C75/train.log
+!logs/convergence/
+logs/convergence/*/export*/
+logs/convergence/*/eval/*/export/
+logs/convergence/*.train.log
+logs/convergence/**/*.partial.jsonl
+

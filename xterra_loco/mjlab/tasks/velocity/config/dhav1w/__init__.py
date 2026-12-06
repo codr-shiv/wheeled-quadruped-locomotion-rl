@@ -65,7 +65,7 @@ register_mjlab_task(
     runner_cls=Dhav1wSymmetryRunner,
 )
 
-# Speed stage: >= 5 m/s with the professor's CG guard (DEPLOYABILITY_RESEARCH.md section 11).
+# Speed stage: >= 5 m/s with the CG guard (DEPLOYABILITY_RESEARCH.md section 11).
 register_mjlab_task(
     task_id="xTerra-Mjlab-Velocity-Dhav1w-Deploy-Speed",
     env_cfg=dhav1w_deploy_speed_env_cfg(),
@@ -170,6 +170,17 @@ for _st in _E2E_STAGES + _E2E_EXTRA:
         rl_cfg=dhav1w_phase1_ppo_runner_cfg(),
         runner_cls=Dhav1wSymmetryRunner,
     )
+
+# Fine-tune stages FT1.. (docs/finetune/FT1.md): S4V's environment with the config's fine_tune.scales applied.
+from .e2e_env_cfg import pbt_env_cfg as _pbt_env_cfg  # noqa: E402
+
+register_mjlab_task(
+    task_id="xTerra-Mjlab-Velocity-Dhav1w-E2E-PBT",
+    env_cfg=_pbt_env_cfg(),
+    play_env_cfg=_pbt_env_cfg(play=True),
+    rl_cfg=dhav1w_phase1_ppo_runner_cfg(),
+    runner_cls=Dhav1wSymmetryRunner,
+)
 
 register_mjlab_task(
     task_id="xTerra-Mjlab-Velocity-HighSpeed-Dhav1w-Phase1",

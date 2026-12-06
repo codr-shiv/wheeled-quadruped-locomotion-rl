@@ -46,16 +46,14 @@ class TestWheelEra(unittest.TestCase):
         self.assertEqual(R.wheel_env("pipeline")["XT_WHEEL_ERA"], "w40")
         for t in R.W40_STEPS:
             self.assertEqual(R.wheel_env(t)["XT_WHEEL_ERA"], "w40")
-        for t in ("14_SW1", "15_SW2", "16_S70", "17_S75"):
+        for t in ("14_SW1", "15_SW2", "16_S70", "17_S75", "FT1"):
             self.assertEqual(R.wheel_env(t)["XT_WHEEL_ERA"], "w35")
         self.assertEqual([c[0] for c in R.CHAIN][:6], list(R.W40_STEPS))
-        self.assertEqual(R.CHAIN[-1][0], "17_S75")                    # the chain ends at S75, then step 18 C75
-        self.assertFalse(hasattr(R, "FT"))
-        self.assertEqual(R.wheel_env(R.STD["dir"])["XT_WHEEL_ERA"], "w35")
-        self.assertEqual((R.STD["dir"], R.STD["run"], R.STD["from"], R.STD["beta"], R.STD["used"], R.STD["anneal"],
-                          R.STD["iters"], R.STD["perturb"], R.STD["cap"], R.STD["config"]),
-                         ("18_C75", "C75", "17_S75", 3.0, 1000, 1000, 1200, 1.0, 7.5, "configs/branches/SW2.yaml"))
-        self.assertIn("7.5", R.EXPORT_FLAGS)
+        self.assertEqual(R.CHAIN[-1][0], "17_S75")                    # the chain ends at S75, then step 3 = FT stages
+        self.assertEqual(R.CHAIN[-1][1:], ("S75", "configs/branches/SW2.yaml", 7.5, 500, 300, "16_S70", "16_S70", "", 0.25))
+        self.assertEqual(R.FT, (("FT1", "FT1", "configs/branches/FT1.yaml", 7.0, 501, 300, "17_S75", "17_S75", 0.15, 3001),))
+        self.assertFalse(hasattr(R, "STD"))
+        self.assertIn("7", R.export_flags(R.FT[-1][3]))
 
 
 if __name__ == "__main__":

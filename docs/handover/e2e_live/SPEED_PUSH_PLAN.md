@@ -2,7 +2,7 @@
 
 ## Where we are
 - `final.pt` = S5@4.19 (S4 checkpoint 1500): flat top speed 4.25 / 4.31 m/s (0 / 10 kg), obstacle cruise 3.89 m/s,
-  16/576 fresh-seed falls (best_s2 26/576). It stays the fallback whatever happens below.
+  16/576 fresh-seed falls (the earlier baseline 26/576). It stays the fallback whatever happens below.
 - S6's only real step, S6_4.44 (cap 4.44, 500 iterations), reached 4.57 / 4.54 m/s flat and 4.18 m/s obstacle cruise,
   but was REJECTED: same-side front-rear wheel self-contacts 15 vs the S5 winner's 4 (selfcol probe, 972,800 robot-steps).
 
@@ -76,7 +76,7 @@
    S5 winner 17 vs S6_4.44 26 first wheel-wheel contacts = within noise (s6_accepts -> 'ok').
 4. But S6_4.44 is less stable: 288-run selection 42/288 vs the S5 winner 9/288 (S6's falls check uses the 72-run gate,
    15/72 vs 5/72, too coarse). Terrain.py cruise (12 seeds): S6_4.44 3 wheel-wheel contacts, 2 falls; S5 winner none.
-5. Hip-calf self-contact (< 1 mm, knee flexion) in nearly every Terrain.py cruise run for best_s2 (11/12), final.pt
+5. Hip-calf self-contact (< 1 mm, knee flexion) in nearly every Terrain.py cruise run for the earlier baseline (11/12), final.pt
    (12/12) and S6_4.44 (9/12 first contacts); no falls; audit (flat) never sees it. Report item, not a speed blocker.
 
 ## Revised plan

@@ -1,0 +1,27 @@
+{
+ "runs": 288,
+ "falls": 13,
+ "seed0": 800,
+ "falls_scen": {
+  "cruise55": 8,
+  "steer4": 3,
+  "stopgo": 2
+ },
+ "falls_corner": {
+  "front-left": 4,
+  "front-right": 7,
+  "rear-left": 1,
+  "rear-right": 1
+ },
+ "falls_gate144": 5,
+ "falls_sub72": 3,
+ "trips": 732,
+ "trips_per_min": 2.607783795248122,
+ "fast_trips": 353,
+ "fast_trip_falls": 10,
+ "unrecovered": 116,
+ "fall_time_median": 24.542499999988152,
+ "policy": "logs/robustmaxnew7/hub/rounds/r01/m1/eval/S4V/gates/300/export/final.pt",
+ "seeds": 96,
+ "terrain_sha256": "6a87ce7c515ef9d3cfb69e3a9755f35dda9084265ba6fe97b675bf479abc3b79"
+}

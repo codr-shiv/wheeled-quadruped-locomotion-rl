@@ -1,11 +1,11 @@
 [INFO] actor 360 -> 512 -> 256 -> 128 -> 16  elu
 [INFO] scripted output matches eager to 0.0e+00
-[INFO] wrote /home/team8914/interiit/xterra_high_speed_challenge/logs/pipeline/S0/gates/3000/export/final_unclamped.pt
-[INFO] wrote /home/team8914/interiit/xterra_high_speed_challenge/logs/pipeline/S0/gates/3000/export/final_weights.pt
+[INFO] wrote logs/pipeline/S0/gates/3000/export/final_unclamped.pt
+[INFO] wrote logs/pipeline/S0/gates/3000/export/final_weights.pt
 [INFO] copied deploy.yaml
 [INFO] copied agent.yaml
 
 Commit submission/ and push. Verify with:
-  python scripts/export_final.py --check /home/team8914/interiit/xterra_high_speed_challenge/logs/pipeline/S0/gates/3000/export/final_unclamped.pt
+  python scripts/export_final.py --check logs/pipeline/S0/gates/3000/export/final_unclamped.pt
 [export] forward clamp 3.4399999999999995 m/s (checkpoint curriculum cap: 3.4399999999999995)
-[OK] clamped policy -> /home/team8914/interiit/xterra_high_speed_challenge/logs/pipeline/S0/gates/3000/export/final.pt  (trained range {'lin_vel_x': (-1.5, 3.4399999999999995), 'lin_vel_y': (-1.0, 1.0), 'ang_vel_z': (-1.5, 1.5)})
+[OK] clamped policy -> logs/pipeline/S0/gates/3000/export/final.pt  (trained range {'lin_vel_x': (-1.5, 3.4399999999999995), 'lin_vel_y': (-1.0, 1.0), 'ang_vel_z': (-1.5, 1.5)})

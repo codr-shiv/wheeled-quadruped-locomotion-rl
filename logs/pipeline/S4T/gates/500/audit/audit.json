@@ -1,5 +1,5 @@
 {
- "policy": "/home/team8914/interiit/xterra_high_speed_challenge/logs/pipeline/S4T/gates/500/export/final.pt",
+ "policy": "logs/pipeline/S4T/gates/500/export/final.pt",
  "results": {
   "stand_10kg": {
    "fell": false,

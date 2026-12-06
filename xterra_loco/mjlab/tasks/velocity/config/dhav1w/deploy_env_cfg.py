@@ -372,7 +372,7 @@ def dhav1w_deploy_speed_env_cfg(play: bool = False) -> ManagerBasedRlEnvCfg:
     """``xTerra-Mjlab-Velocity-Dhav1w-Deploy-Speed``: the obstacle stage plus
     * forward command range widened to 5.5 m/s by the same curriculum, 20 % at-cap lane;
     * leg-pose penalty scaled 1 -> 0.2 between 3.0 m/s and the 3.01 m/s wheel limit;
-    * the professor's CG guard (7 cm circle quadratic -1, offset rate -1 per m/s,
+    * the CG guard (7 cm circle quadratic -1, offset rate -1 per m/s,
       outside the wheel rectangle -10 per 5 cm)."""
     cfg = dhav1w_deploy_obstacle_env_cfg(play=play)
     if "command_levels" in cfg.curriculum:

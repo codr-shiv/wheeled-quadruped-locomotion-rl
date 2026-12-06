@@ -1,0 +1,23 @@
+{
+ "round": 1,
+ "member": "m1",
+ "health": "ok",
+ "started": "2026-12-05 20:26:35",
+ "ended": "2026-12-05 21:17:44",
+ "host": "local1",
+ "path": "rounds/r01/m1/out/model_500.pt",
+ "sha256": "fc50905bcbb1daf4672d8a637f66a91718ecc36d23b8ef3abd375f1b49dfeba2",
+ "ww_events": 7,
+ "scales_seen": [
+  "{\"G1\": 1.4}"
+ ],
+ "scales_ok": true,
+ "forces_frozen_seen": [
+  "[XT_PBT_FORCES] frozen {\"kick_force\": [0.0, 20.0], \"pull_force\": [0.0, 12.0], \"push_offset\": [0.0, 0.2], \"push_vertical\": [0.0, 0.0]}"
+ ],
+ "forces_ok": true,
+ "warm_start_ok": true,
+ "anchor_ok": true,
+ "run_dir": "logs/him_rsl_rl/mjlab/robustmaxnew7/dhav1w/2026-12-05_20-26-42_rm7_r01_m1",
+ "s_per_it": 4.74
+}

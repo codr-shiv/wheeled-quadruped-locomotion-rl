@@ -29,14 +29,12 @@ TEAM_PATCH = {
 
 class TestConfig(unittest.TestCase):
     def test_budget_and_stage_chain(self):
-        P = rp.load_cfg()   # user 2026-11-30: S0..S4 + S4S slopes (S5 / S6 set aside), final off
+        P = rp.load_cfg()   # user 2026-11-30: S0..S4 + S4S slopes (S5 / S6 set aside)
         self.assertEqual(sum(int(s["iterations"]) for s in P["stages"]), P["total_iterations"])
         names = [s["name"] for s in P["stages"]]
         self.assertEqual(names, ["S0", "S1", "S2", "S3", "S4", "S4S", "S4T", "S4V"])
         self.assertEqual(stage(P, "S4S")["warm"], "S4")
-        self.assertTrue(P["final"]["enabled"])   # 2026-12-01: final from the accepted S4V winner (S4T as fallback)
-        self.assertEqual(P["final"]["candidates"], ["S4V"])
-        self.assertEqual(P["final"]["fallback"], {"S4V": "S4T"})
+        self.assertNotIn("final", P)   # the pipeline ends at S4V; final.pt comes from train/run_all.py --export
         for s in P["stages"]:
             self.assertLessEqual(int(s["min"]), int(s["iterations"]))
             if s["warm"]:
@@ -134,29 +132,6 @@ class TestOrchestratorRules(unittest.TestCase):
         self.assertTrue(rp.gave_up_speed(P, "S2", g[1000]))
         self.assertFalse(rp.gave_up_speed(P, "S2", g[500]))
         self.assertFalse(rp.gave_up_speed(P, "S2", g[1500]))
-
-    def test_final_variants_clamps(self):
-        P = {"final": {"vx_clamps": [3.01, 3.8]}}
-        v = rp.final_variants(P, {"S5": 4.1899999999999995, "S6": 5.19})
-        self.assertEqual(sorted(v), ["S5@3.01", "S5@3.80", "S5@4.19", "S6@3.01", "S6@3.80", "S6@4.19", "S6@5.19"])
-        self.assertEqual(v["S6@4.19"], ("S6", 4.19))
-        self.assertEqual(sorted(rp.final_variants(P, {"S5": 3.6})), ["S5@3.01", "S5@3.60"])   # never above the cap
-        self.assertEqual(rp.final_variants({}, {"S5": None}), {"S5@cap": ("S5", None)})
-        self.assertEqual(sorted(rp.final_variants(legacy(rp.load_cfg()), {"S5": 4.19})), ["S5@3.01", "S5@3.80", "S5@4.19"])
-
-    def test_final_pick_fastest_meeting_bar(self):
-        r = lambda f, v: {"falls": f, "runs": 576, "cruise_v": v}  # noqa: E731
-        variants = {"S5@3.01": 0, "S5@4.19": 0, "S6@4.19": 0, "S6@5.19": 0}
-        res = {"best_s2_nogov": r(62, 3.52), "S5@3.01": r(40, 3.30), "S5@4.19": r(90, 3.60),
-               "S6@4.19": r(60, 3.62), "S6@5.19": r(120, 3.90)}
-        self.assertEqual(rp.final_pick(res, variants), ("S6@4.19", "meets the bar"))
-        res["S6@4.19"] = r(70, 3.62)
-        self.assertEqual(rp.final_pick(res, variants)[0], "S5@3.01")
-        res = {"best_s2_nogov": r(10, 3.5), "S5@3.01": r(40, 3.3), "S5@4.19": r(90, 3.6), "S6@4.19": r(40, 3.5),
-               "S6@5.19": r(0, 0.0) | {"runs": 0}}
-        k, why = rp.final_pick(res, variants)
-        self.assertEqual(k, "S6@4.19")                       # fewest falls, then fastest; 0-run variant ignored
-        self.assertIn("BAR NOT MET", why)
 
     def test_terrain_ref_pinned(self):
         P = legacy(rp.load_cfg())
@@ -445,5 +420,5 @@ class TestRunnersAndLayout(unittest.TestCase):
         torch.testing.assert_close(raw(x), ts(x), atol=1e-5, rtol=0)
 
     def test_guideline_folders_exist(self):
-        for p in ("runners", "train", "configs", "logs", "report", "presentation", "README.md"):
+        for p in ("runners", "train", "configs", "logs", "report", "README.md"):   # endterm guidelines section 2 (no presentation folder)
             self.assertTrue((REPO / p).exists(), p)

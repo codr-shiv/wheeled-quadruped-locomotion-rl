@@ -84,7 +84,7 @@ THIGH_ZERO_SPEED = _C.XT_ZERO_SPEED   # official hip / thigh curve: zero torque 
 def thigh_drive_value(dq_thigh: torch.Tensor, cap: float) -> torch.Tensor:
     """mean over thighs of min(|dq| / w0_thigh, cap). Speed-push branch I (2026-11-30, SPEED_RESEARCH.md): G and H
     plateau at ~5.0 m/s with the rear knee at its zero-torque speed, a short fast stride (3.6-3.9 Hz, thigh amplitude
-    0.22-0.26 rad) and thighs at ~30 % of their speed; best_s2 reaches 5.87 m/s with a long thigh-led stroke (3.2 Hz,
+    0.22-0.26 rad) and thighs at ~30 % of their speed; the earlier baseline reached 5.87 m/s with a long thigh-led stroke (3.2 Hz,
     0.35 rad, thigh p95 0.54). A positive, bounded incentive for thigh swing speed asks for a thigh-led stroke without
     taking thrust away from the knee (knee penalties B / B2 removed thrust and the policy stopped stroking)."""
     return torch.clamp(dq_thigh.abs() / THIGH_ZERO_SPEED, max=cap).mean(dim=-1)
@@ -459,7 +459,7 @@ def command_levels_tracking(
             st["last_step"] = -1  # step counter restarts at 0 after a resume
         env._xt_deploy_ranges_src = st
         raise_to_floor(cfg.ranges, st, x_band_floor)
-    # Axes held at their maxima (E2E S1+: vy +-1, yaw +-1.5 as in best_s2's lineage from run A on). Applied after any
+    # Axes held at their maxima (E2E S1+: vy +-1, yaw +-1.5 as in the earlier lineage from run A on). Applied after any
     # restored state too, so a carried-over curriculum that never widened yaw cannot keep it narrow.
     for a in fixed_axes:
         if tuple(getattr(cfg.ranges, a)) != tuple(maxima[a]):
@@ -723,7 +723,7 @@ def polygon_margin_t(poly: torch.Tensor, p: torch.Tensor) -> torch.Tensor:
 
 
 def cg_guard_terms(com_xy, wheel_xy, prev_off, dt, r_circle, out_scale):
-    """Professor's CG rule. wheel_xy [B, 4, 2] in FL, FR, RL, RR order. Returns
+    """CG rule. wheel_xy [B, 4, 2] in FL, FR, RL, RR order. Returns
     (quadratic outside-circle, offset rate, outside-rectangle, offset)."""
     poly = wheel_xy[:, [0, 1, 3, 2]]
     off = torch.linalg.norm(com_xy - wheel_xy.mean(dim=1), dim=-1)
@@ -763,7 +763,7 @@ def sim_gravity(env: "ManagerBasedRlEnv") -> torch.Tensor:
 
 
 class cg_guard:
-    """Professor's CG constraint (2026-11-24) on the COM ground projection against the
+    """CG constraint (2026-11-24) on the COM ground projection against the
     4-wheel rectangle. ``component``: 'quad' (outside a ``r_circle`` circle around the
     rectangle centre, quadratic), 'rate' (linear in the offset rate), 'outside' (linear in
     the distance outside the rectangle, per ``out_scale``)."""
@@ -1125,7 +1125,7 @@ class tilt_gravity:
                  margin: float = 0.1, asset_cfg: SceneEntityCfg = _ROBOT, skip_cols: tuple[int, ...] = (),
                  low_mu_frac: float = 0.0):
         """skip_cols (stage 4B): terrain columns with real geometric slopes, never tilted (no double incline).
-        low_mu_frac is kept at 0 in every config (edge-case options, kept 0)."""
+        low_mu_frac is kept at 0 in every config (REPRODUCE_SX_TO_C75.md 4B exclusions)."""
         if float(low_mu_frac) != 0.0:
             raise ValueError("tilt_gravity: low_mu_frac is not used (stage 4B keeps it 0.0)")
         if env_ids is None:
@@ -1595,7 +1595,7 @@ class loop_latency_reset:
 
     def __call__(self, env, env_ids, p_nominal: float = 0.3, obs_prob: float = 0.5,
                  nominal_lag: tuple[int, int] = (1, 4), exact_obs_20ms: bool = False):
-        """exact_obs_20ms (optional edge-case stage, optional edge-case lanes): 1 - p_nominal of the robots get exactly
+        """exact_obs_20ms (stage 4B E75, REPRODUCE_SX_TO_C75.md 4B.1): 1 - p_nominal of the robots get exactly
         one 20 ms policy tick of sensor delay, the rest none; legs keep the nominal 5-20 ms lag, wheels 0."""
         if env_ids is None:
             env_ids = torch.arange(env.num_envs, device=env.device)

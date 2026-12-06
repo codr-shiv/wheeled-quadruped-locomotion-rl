@@ -388,10 +388,10 @@ Gate 1500 (6 / 144, μ 0.4 yaw 0.115) was IMPROVED vs gate 1000, so the line nev
 - selection on the evaluation (96 seeds).
 
 **Watch (official curve):**
-`cd /home/team8914/interiit/xterra_high_speed_challenge && /home/team8914/miniconda3/envs/dhav/bin/python outputs/runc/terrain_view_xt2026.py --model /home/team8914/interiit/xterra_high_speed_challenge/outputs/runc/best_s1/export/final.pt --gamma 1.0`
+`cd <repo> && python outputs/runc/terrain_view_xt2026.py --model <repo>/outputs/runc/best_s1/export/final.pt --gamma 1.0`
 
 **Terrain.py:**
-`cd ~/interiit/xterra_ultimate_test && /home/team8914/miniconda3/envs/dhav/bin/python scripts/Terrain.py --model /home/team8914/interiit/xterra_high_speed_challenge/outputs/runc/best_s1/export/final.pt --gamma 1.0`
+`cd <xterra_ultimate_test checkout> && python scripts/Terrain.py --model <repo>/outputs/runc/best_s1/export/final.pt --gamma 1.0`
 
 ## Stage 2: DR on the official curve (`Deploy-HwDR`, tag `s2_v1`), launched 07:58
 
@@ -473,7 +473,7 @@ Stage 2 peaked at 600–1100 (screens: 600: 2 / 72, 700: 0, 900: 0, 1100: 1). Tr
 
 **Selection:** iterations 600, 700, 900 and 1100 on 96 seeds (200–295, official curve). The Stage 1 result scored 11 / 288 on the same seeds.
 
-### Stage 2 ACCEPTED (09:36). Result: s2 iteration 700 (`outputs/runc/best_s2/`)
+### Stage 2 ACCEPTED (09:36). Result: s2 iteration 700 (`<earlier baseline>/`)
 
 **Selection on 96 seeds** (200–295, 288 runs each, official curve):
 
@@ -496,10 +496,10 @@ Stage 2 peaked at 600–1100 (screens: 600: 2 / 72, 700: 0, 900: 0, 1100: 1). Tr
 - Standing drift at zero command passes (0.032).
 
 **Watch:**
-`cd /home/team8914/interiit/xterra_high_speed_challenge && /home/team8914/miniconda3/envs/dhav/bin/python outputs/runc/terrain_view_xt2026.py --model /home/team8914/interiit/xterra_high_speed_challenge/outputs/runc/best_s2/export/final.pt --gamma 1.0`
+`cd <repo> && python outputs/runc/terrain_view_xt2026.py --model <repo>/<earlier baseline>/export/final.pt --gamma 1.0`
 
 **Terrain.py:**
-`cd ~/interiit/xterra_ultimate_test && /home/team8914/miniconda3/envs/dhav/bin/python scripts/Terrain.py --model /home/team8914/interiit/xterra_high_speed_challenge/outputs/runc/best_s2/export/final.pt --gamma 1.0`
+`cd <xterra_ultimate_test checkout> && python scripts/Terrain.py --model <repo>/<earlier baseline>/export/final.pt --gamma 1.0`
 
 ## Stage 3: forces in any direction at any point (`Deploy-HwForces`, tag `s3_v1`), launched 09:44
 
@@ -662,7 +662,7 @@ Clamp lifted to 8 m/s; official curve; flat ground; no governor. Policies traine
 
 ### Sim-to-real gap sensitivity sweep, complete (11:52)
 
-Stage 2 result; Terrain.py gamma 1; official curve; 16 seeds × 3 schedules = 48 runs per condition; Wilson 95 % CI. `outputs/runc/sens_report.py outputs/runc/exp/sens/best_s2`.
+Stage 2 result; Terrain.py gamma 1; official curve; 16 seeds × 3 schedules = 48 runs per condition; Wilson 95 % CI. `outputs/runc/sens_report.py outputs/runc/exp/sens/<earlier baseline>`.
 
 | PDF gap | condition | falls / 48 | 95 % CI | cruise speed (m/s) | verdict |
 |---|---|---|---|---|---|
@@ -715,7 +715,7 @@ Only loop latency has a cliff. Stage 5 trains 0–40 ms.
 
 **User's observation.** The robot appears to vibrate fore and aft in Terrain.py's viewer but not in `sim2sim_mujoco_dhav1w.py --viewer`.
 
-**Measured** (best_s2 export, official curve unless noted):
+**Measured** (the earlier baseline export, official curve unless noted):
 - **Same physics in both programs.** Flat ground:
 
   | program | command | speed | body speed ripple | base height | pitch |
@@ -741,7 +741,7 @@ Rendered from the same sim2sim run: `outputs/runc/videos/sim2sim_side.mp4` (side
 
 `outputs/runc/clamp_sweep.sh`: flat, full throttle, official curve, export clamp C.
 
-| clamp | best_s2, 0 / 10 kg (m/s) | s4 v4 400, 0 / 10 kg (m/s) |
+| clamp | The earlier baseline, 0 / 10 kg (m/s) | s4 v4 400, 0 / 10 kg (m/s) |
 |---|---|---|
 | 5.50 | 5.36 / 5.23 | 5.60 / 5.40 |
 | 5.75 | 5.61 / 5.34 | **5.78 / 5.56** |
@@ -833,7 +833,7 @@ Selection maximises the clamp subject to robustness no worse than the Stage 2 re
   - then joint_acc −0.15, action_rate −0.14, ang-vel-z tracking −0.16, cg_rate −0.10, smoothness −0.10, diagonal_pair −0.10, torques −0.07.
 - Full matrix (both checkpoints, commands 5.5–6.5, 0 / 10 kg, plus training conditions): `outputs/runc/exp/rbd/matrix3`, table via `rbd_table.py`.
 
-**Finding 3: on the Terrain.py obstacle course the policy, not the cap, limits speed** (best_s2, cruise55, 24 seeds; `outputs/runc/terrain_speed_budget.py`).
+**Finding 3: on the Terrain.py obstacle course the policy, not the cap, limits speed** (the earlier baseline, cruise55, 24 seeds; `outputs/runc/terrain_speed_budget.py`).
 
 | condition | at speed | governor-capped | slow, governor open | mean speed |
 |---|---|---|---|---|
@@ -849,22 +849,22 @@ Selection maximises the clamp subject to robustness no worse than the Stage 2 re
 
 **Stroke vs roll, flat** (`outputs/runc/exp/rbd/matrix3`, `rbd_table.py`). Training reward per second, stroke minus roll; mean policy, nominal DR.
 
-| command | best_s2, 0 kg | best_s2, 10 kg | v4 400, 0 kg | v4 400, 10 kg |
+| command | The earlier baseline, 0 kg | The earlier baseline, 10 kg | v4 400, 0 kg | v4 400, 10 kg |
 |---|---|---|---|---|
 | 5.5 | +4.41 | +3.19 | +3.61 | +2.92 |
 | 6.0 | +3.44 | +0.76 | +2.70 | +0.34 |
 | 6.25 | +1.60 | **−0.24** | +2.52 | **−0.22** |
 | 6.5 | +0.29 | **−0.67** | +1.23 | **−0.65** |
 
-- **Training conditions** (full DR, training payloads, training terrain): +0.07 / −0.41 (best_s2) and −0.00 / −0.13 (v4) at commands 6.0 / 6.5.
+- **Training conditions** (full DR, training payloads, training terrain): +0.07 / −0.41 (the earlier baseline) and −0.00 / −0.13 (v4) at commands 6.0 / 6.5.
 - The stroke's advantage shrinks to zero or below exactly where commands are out of reach (10 kg, ≥ 6 m/s, training terrain). That is where v4–v7 learned to give up.
 
 **Box tiles, command 5.5** (`outputs/runc/exp/rbd/box`, forced speed via the policy's command input):
 
 | | forced 3.4 m/s (roll) | forced 4.2–4.3 m/s | own choice |
 |---|---|---|---|
-| best_s2, 0 kg | 9.48 | **9.29** | 10.94 (4.71 m/s) |
-| best_s2, 10 kg | 9.28 | **8.92** | 9.59 (3.86 m/s) |
+| The earlier baseline, 0 kg | 9.48 | **9.29** | 10.94 (4.71 m/s) |
+| The earlier baseline, 10 kg | 9.28 | **8.92** | 9.59 (3.86 m/s) |
 | v4 400, 10 kg | 9.26 | **8.83** | 9.51 (3.74 m/s) |
 
 **Root cause: the forward reward has a valley.** Going from the roll speed (~3.4 m/s) to ~4.3 m/s *lowers* the training reward on boxes and under training conditions.
@@ -879,7 +879,7 @@ Selection maximises the clamp subject to robustness no worse than the Stage 2 re
 
 **Failure cost of speed** (terminations per robot-minute, mostly self-collision, in the box / training cells):
 - 0.00–0.18 at every speed, with no consistent rise with speed.
-- Exception: best_s2 on boxes with 0 kg, 0.02 at 3.4–4.3 m/s → 0.18 at 4.7 m/s.
+- Exception: The earlier baseline on boxes with 0 kg, 0.02 at 3.4–4.3 m/s → 0.18 at 4.7 m/s.
 - A real but small risk that the gates must watch (self-collision on boxes).
 
 **Candidate fixes, validated offline** (`outputs/runc/rbd_rescore.py`): the measured behaviours re-scored under each candidate. Requirements:
@@ -897,23 +897,23 @@ Selection maximises the clamp subject to robustness no worse than the Stage 2 re
 | **wide x kernel σ 2.0, weight 3, only for commands > 3.44 m/s** | **pass (min +0.52)** | **pass** | bounded (≤ +3 / s); zero change below the wheel limit; at the command it adds a constant, so the optimum at reachable commands is unchanged |
 
 **Proposed plan (not started; for the user's review).**
-1. **Fix 10 (reward).** Add the gated wide kernel (σ 2.0, weight 3, commands > 3.44 m/s). This is the only change from the best_s2 setup. Rationale:
+1. **Fix 10 (reward).** Add the gated wide kernel (σ 2.0, weight 3, commands > 3.44 m/s). This is the only change from the earlier baseline setup. Rationale:
    - It gives a gradient across the valley;
    - it keeps the narrow kernel's precision at the command;
    - the speed-scaled tracking (Spot / Hound practice) and the progress term (Extreme Parkour) are unchanged.
 2. **Fix 5 revised.**
    - Boxes stay 70 % of training (they always were).
-   - The cap no longer rises on a flat / rough-only statistic: it rises only after a gate that includes the obstacle-course metrics. Obstacle-course speed, at-speed share, self-collisions on boxes and the box-tile reward test are required no worse than best_s2.
+   - The cap no longer rises on a flat / rough-only statistic: it rises only after a gate that includes the obstacle-course metrics. Obstacle-course speed, at-speed share, self-collisions on boxes and the box-tile reward test are required no worse than the earlier baseline.
    - Per-terrain tracking error is logged in training, so the box error is visible every iteration.
 3. **Fix 6 revised.**
    - The reference robots were only needed for a promotion statistic that no longer drives the cap.
-   - Reference fraction back to Stage 2's 0.1, so the training distribution is exactly the one that produced best_s2.
+   - Reference fraction back to Stage 2's 0.1, so the training distribution is exactly the one that produced the earlier baseline.
    - The 10 kg cases are judged in the gates (speed probe, clamp sweep, Terrain gamma 1).
-4. **Slow increase.** Warm start and anchor = best_s2 (β 0.1). Rules for every phase:
+4. **Slow increase.** Warm start and anchor = the earlier baseline (β 0.1). Rules for every phase:
    - At least 500 iterations per phase, with a full gate.
    - DEGRADED → revert to the phase start; STALLED twice → stop.
    - Phases:
-     - **phase 1:** cap 5.5 (best_s2's own), reward fix only. Target: obstacle-course speed up (best_s2 3.89 m/s, at-speed share 30 %), 10 kg flat speed at 5.5 no lower, robustness no worse.
+     - **phase 1:** cap 5.5 (the earlier baseline's own), reward fix only. Target: obstacle-course speed up (the earlier baseline 3.89 m/s, at-speed share 30 %), 10 kg flat speed at 5.5 no lower, robustness no worse.
      - **phase 2:** cap 5.75.
      - **phase 3:** cap 6.0.
    - Stop at the last phase that passes; deploy clamp = that cap.
@@ -929,15 +929,15 @@ Selection maximises the clamp subject to robustness no worse than the Stage 2 re
 - Built-env sanity (`outputs/runc/check_fix10.py`): the term pays 0 at commands ≤ 3.44 m/s and ≤ 1 above; the logger returns finite values on every terrain group.
 
 **Run settings:**
-- Warm start and anchor: best_s2 (`model_700`, β 0.1).
-- Cap fixed at **5.5** (unchanged from best_s2). Reference fraction 0.1 (as Stage 2).
+- Warm start and anchor: The earlier baseline (`model_700`, β 0.1).
+- Cap fixed at **5.5** (unchanged from the earlier baseline). Reference fraction 0.1 (as Stage 2).
 - Corner lane 0.3; plant soft limit; no high-speed lane.
 - Stage 2 DR frozen; forces nominal.
 - MAX_ITER 1501.
 
-**Monitor:** `stage_monitor4.sh`. Screens every 100 iterations, full gate at 500 / 1000 / 1500. Each screen adds the obstacle-course speed budget; best_s2 reference: mean 3.89 m/s, at speed 29.8 %.
+**Monitor:** `stage_monitor4.sh`. Screens every 100 iterations, full gate at 500 / 1000 / 1500. Each screen adds the obstacle-course speed budget; the earlier baseline reference: mean 3.89 m/s, at speed 29.8 %.
 
-**Phase 1 pass criteria vs best_s2.** Better: obstacle-course speed or at-speed share. Not worse:
+**Phase 1 pass criteria vs the earlier baseline.** Better: obstacle-course speed or at-speed share. Not worse:
 - falls;
 - yaw incl. turn-while-moving;
 - nosedive;
@@ -947,7 +947,7 @@ Selection maximises the clamp subject to robustness no worse than the Stage 2 re
 
 ### Phase 1 gate 500 (~16:55): speed up, falls up → DEGRADED, stopped at iteration ~700
 
-**Better than best_s2:**
+**Better than the earlier baseline:**
 - obstacle cruise 3.76 → **4.02 m/s** (+7 %); at-speed share 30 → 34 %;
 - steer 3.81 → 3.87 m/s; stop-go 2.47 → 2.67 m/s;
 - 10 kg top speed 5.15 → 5.27 m/s;
@@ -970,7 +970,7 @@ Note: `full9` at a 5.5 clamp is an exact replay of `cruise55`, so one fall is co
 - This is Stage 1's "risk pays" finding again: falling costs only ≈ 2 s of discounted reward (γ = 0.99).
 
 **Next.**
-- Fresh-seed check (seeds 300–395, never used for selection; 288 runs per model) of best_s2, p1 300, p1 500 and p1 600: `outputs/runc/exp/fresh96_p1`.
+- Fresh-seed check (seeds 300–395, never used for selection; 288 runs per model) of the earlier baseline, p1 300, p1 500 and p1 600: `outputs/runc/exp/fresh96_p1`.
 - Then propose a fix for review. No new training.
 
 ## Speed ≥ 6 m/s without losing stability: physics analysis, research, plan (user request, ~17:00)
@@ -984,7 +984,7 @@ Note: `full9` at a 5.5 clamp is an exact replay of `cruise55`, so one fall is co
    - thigh 5–8.6 rad/s (21–35 % of the official curve's 24.3 rad/s, full 38.7 N·m plateau);
    - calf 0.3–4.7 rad/s (≤ 38 % of 12.15 rad/s).
    The thigh is the efficient stroke actuator: ~0.355 m of hub travel per rad, vs 0.16–0.19 for the calf.
-3. **What the current gait actually does** (`outputs/runc/stroke_phase.py`; best_s2, flat, 5.82 m/s, 0 kg):
+3. **What the current gait actually does** (`outputs/runc/stroke_phase.py`; the earlier baseline, flat, 5.82 m/s, 0 kg):
    - **Rear calves above 90 % of the zero-torque speed in 17–25 % of samples, both on the ground and lifted.** Front calves 0 %.
    - Rear calves put ~90 W per leg into the *lifted* recovery swing (thighs ~5 W).
    - Thighs peak at only 7–11.5 rad/s.
@@ -1030,19 +1030,19 @@ Each part answers one measured cause. Parts are added one at a time, each A/B-ga
 | # | change | measured cause it answers | evidence / precedent | validation before / at the gate |
 |---|---|---|---|---|
 | A | **Keep fix 10** (gated wide x kernel) | speed valley → give-up | offline re-score passes every cell; Hound σ = 1 and higher weights at speed | phase 1: obstacle speed +7 %, 10 kg top speed +0.12 m/s |
-| B | **Fall / self-collision rate as a constraint** (Lagrangian multiplier on the termination cost, target = best_s2's measured training termination rate), instead of a fixed penalty | falls priced at ~2 s of reward, so every speed gain buys risk; fixed penalty 60 (fix 3) was the wrong size and degraded yaw | Kim et al. probabilistic constraints; Lee et al. CMDP evaluation; CaT | multiplier and rate logged every iteration; gate: falls ≤ best on fresh seeds |
+| B | **Fall / self-collision rate as a constraint** (Lagrangian multiplier on the termination cost, target = the earlier baseline's measured training termination rate), instead of a fixed penalty | falls priced at ~2 s of reward, so every speed gain buys risk; fixed penalty 60 (fix 3) was the wrong size and degraded yaw | Kim et al. probabilistic constraints; Lee et al. CMDP evaluation; CaT | multiplier and rate logged every iteration; gate: falls ≤ best on fresh seeds |
 | C | **Contact-supporting gait term**: pay a diagonal pair *in contact* (others free), instead of exactly one pair in contact and the other airborne | at speed the gait has 0–2 wheels down; failure risk 23 % with 0 wheels, ≤ 2 % with 3 | Hound kept its diagonal term for load sharing (keep that); dropping the airborne requirement removes the reward for lost support | before training: re-score recorded rollouts; at the gate: contact histogram, box failure-vs-contact, speed probe |
 | D | **Knee speed headroom as a soft constraint** (rear knee near 90 % of the zero-torque speed), only if A + C do not move the stroke onto the thigh | rear knees in the wall region 17–25 % of samples, thighs at ≤ 47 % of their speed | Hound (motor operating region; balanced load); CaT soft constraint on joint velocity | stroke_phase per gate: rear-knee wall share ↓, thigh share ↑, speed ↑ |
 | E | **Cap in steps** 5.5 → 5.75 → 6.0 → 6.25, each only after a passing gate | unreachable commands teach give-up (v5–v7) | Margolis adaptive curriculum; Hound's gradual widening | per-phase gate vs the current best |
 
 **Order.**
-1. A + B first (phase 1b, cap 5.5). This is the fix for the phase 1 degradation, from best_s2.
+1. A + B first (phase 1b, cap 5.5). This is the fix for the phase 1 degradation, from the earlier baseline.
 2. Then C (A/B against 1b).
 3. Then the cap steps (E).
 4. D only if the stroke_phase gates show the knee still pinned.
 
 **Every gate:**
-- fresh-seed falls with Wilson CIs against best_s2;
+- fresh-seed falls with Wilson CIs against the earlier baseline;
 - obstacle speed budget;
 - yaw incl. turns;
 - nosedive;
@@ -1056,15 +1056,15 @@ Each part answers one measured cause. Parts are added one at a time, each A/B-ga
 | | with shove | without shove | cruise speed without shove |
 |---|---|---|---|
 | phase 1 (iteration 500) | 7 / 144 | **2 / 144** | **4.04 m/s** |
-| best_s2 | 1 / 144 | 2 / 144 | 3.72 m/s |
+| The earlier baseline | 1 / 144 | 2 / 144 | 3.72 m/s |
 
-**Phase 1's extra falls are entirely shove-at-speed falls.** Without shoves it falls as rarely as best_s2 and is 8.6 % faster on the obstacle course.
+**Phase 1's extra falls are entirely shove-at-speed falls.** Without shoves it falls as rarely as the earlier baseline and is 8.6 % faster on the obstacle course.
 
 **Our sim reproduces the weakness** (`shove_test.py`, training rough tiles at every difficulty, command 5.5, 10 kg corner, failure within 2 s):
 
 | | speed | failure | failure by wheels on the ground (0 / 1 / 2 / 3) | robots with no wheel down |
 |---|---|---|---|---|
-| best_s2 | 3.49 m/s | 24–27 % | 41–48 / 26–28 / 21–24 / 0–3 % | 105 / 1024 |
+| The earlier baseline | 3.49 m/s | 24–27 % | 41–48 / 26–28 / 21–24 / 0–3 % | 105 / 1024 |
 | phase 1 | 4.10 m/s | 42–43 % | 68–70 / 38–41 / 33–36 / 0 % | 208 / 1024 |
 
 - Whether the robot is airborne is the strongest predictor of failure, for both policies.
@@ -1074,19 +1074,19 @@ Each part answers one measured cause. Parts are added one at a time, each A/B-ga
 
 | | fall share | self-collision share |
 |---|---|---|
-| best_s2's run (s2_v1) | 1.0–1.3 % | 19–21 % |
+| The earlier baseline's run (s2_v1) | 1.0–1.3 % | 19–21 % |
 | phase 1 | **1.7–2.2 %** | **23–24 %** |
 | v6 (no fix 10) | 1.0–1.3 % | 15–16 % |
 
-The online statistic moves with the Terrain.py falls. It is a valid target for plan B: constraint target ≈ best_s2's 1.2 % fall share and 20 % self-collision share.
+The online statistic moves with the Terrain.py falls. It is a valid target for plan B: constraint target ≈ the earlier baseline's 1.2 % fall share and 20 % self-collision share.
 
-**Validation protocol for plans B / C before any long run** (no Terrain.py needed): rough-tile failure rate at command 5.5 with 10 kg must be ≤ best_s2's ~25 %, at a speed above 3.5 m/s. Then the Terrain.py gates as usual.
+**Validation protocol for plans B / C before any long run** (no Terrain.py needed): rough-tile failure rate at command 5.5 with 10 kg must be ≤ the earlier baseline's ~25 %, at a speed above 3.5 m/s. Then the Terrain.py gates as usual.
 
 ### Fresh-seed check (seeds 300–395, 288 runs per model, never used for selection)
 
 | model | falls | 95 % CI | cruise | steer | stop-go |
 |---|---|---|---|---|---|
-| best_s2 | 3 / 288 (1.0 %) | 0.4–3.0 % | 3.66 | 3.80 | 2.44 m/s |
+| The earlier baseline | 3 / 288 (1.0 %) | 0.4–3.0 % | 3.66 | 3.80 | 2.44 m/s |
 | phase 1 (iteration 500) | **13 / 288 (4.5 %)** | 2.7–7.6 % | **4.01** | 3.87 | 2.68 m/s |
 
 Phase 1's degradation is confirmed on fresh seeds (+9.6 % cruise). Phase 1 iterations 300 / 600: pending.
@@ -1096,26 +1096,26 @@ Phase 1's degradation is confirmed on fresh seeds (+9.6 % cruise). Phase 1 itera
 - **Plan B** (`deploy_terms.lagrangian_termination_cost` + `lagrange_log`; `XT_LAGRANGE=0.0144,0.20,1.0,100,0.01`):
   - Falls (fell_over / base_contact / bad_root_state) and self-collisions are constraints: events per 4096-robot step ≤ target.
   - Each event costs λ reward units; λ takes a dual-ascent step every 24 steps on an EMA of the measured rate.
-  - Targets come from best_s2's own run s2_v1 (iterations 300–1000): falls 0.0125 / step with a 1.15 × allowance (its own window-to-window spread 0.0103–0.0130), giving 0.0144; self-collisions 0.20.
+  - Targets come from the earlier baseline's own run s2_v1 (iterations 300–1000): falls 0.0125 / step with a 1.15 × allowance (its own window-to-window spread 0.0103–0.0130), giving 0.0144; self-collisions 0.20.
 - **Settings chosen by Monte Carlo** of the update under Poisson count noise (~0.3 falls per update):
-  - α 0.05 / η 2 / no allowance ratchets λ to ~43 even at exactly best_s2's rate;
+  - α 0.05 / η 2 / no allowance ratchets λ to ~43 even at exactly the earlier baseline's rate;
   - α 0.01 / η 1 / 1.15 allowance keeps λ ≈ 1 at best's rate and prices ≥ 1.3 × (phase 1 was ~1.6 ×).
-- **Built-env check** (`outputs/runc/check_planb.py`, best_s2, stochastic, 4096 robots, 1200 steps): real terminations counted, λ_fall 1.4, λ_sc 0; the logger works.
+- **Built-env check** (`outputs/runc/check_planb.py`, the earlier baseline, stochastic, 4096 robots, 1200 steps): real terminations counted, λ_fall 1.4, λ_sc 0; the logger works.
 - **Tests:** 90 pass, including the dual-ascent update.
-- **Everything else as phase 1:** warm start + anchor best_s2, cap 5.5, fix 10, reference 0.1, per-terrain log.
+- **Everything else as phase 1:** warm start + anchor the earlier baseline, cap 5.5, fix 10, reference 0.1, per-terrain log.
 - **Monitor:** `stage_monitor4.sh` via `mon_after_fresh.sh` (starts when the fresh-seed unit ends). `full9` dropped: at the 5.5 clamp it duplicates `cruise55`.
 - **Early training:** iteration 59, λ_fall 0.35, fall rate 0.0149 / step (target 0.0144), self-collisions 0.151 (target 0.20).
-- **Gate 500 pass criteria vs best_s2:**
+- **Gate 500 pass criteria vs the earlier baseline:**
   - fresh-seed falls not significantly worse;
   - obstacle speed above 3.66 m/s;
   - yaw, turn and nosedive no worse;
-  - rough-tile shove test ≤ best_s2's ~25 %.
+  - rough-tile shove test ≤ the earlier baseline's ~25 %.
 
 ### Fresh seeds, phase 1 iterations 300 / 600, and what the sim test really measures (~18:15)
 
 | model | fresh-seed falls (288) | 95 % CI | cruise | stop-go |
 |---|---|---|---|---|
-| best_s2 | 3 (1.0 %) | 0.4–3.0 % | 3.66 | 2.44 m/s |
+| The earlier baseline | 3 (1.0 %) | 0.4–3.0 % | 3.66 | 2.44 m/s |
 | phase 1, iteration 300 | **1 (0.3 %)** | 0.1–1.9 % | **4.03** | **2.74 m/s** |
 | phase 1, iteration 500 | 13 (4.5 %) | 2.7–7.6 % | 4.01 | 2.68 m/s |
 | phase 1, iteration 600 | 7 (2.4 %) | 1.2–4.9 % | 4.05 | 2.73 m/s |
@@ -1124,19 +1124,19 @@ Phase 1's degradation is confirmed on fresh seeds (+9.6 % cruise). Phase 1 itera
 
 | | speed | fell over | self-collision | bad root state |
 |---|---|---|---|---|
-| best_s2 | 3.48 m/s | 17 % | 1.9 % | 6.5 % |
+| The earlier baseline | 3.48 m/s | 17 % | 1.9 % | 6.5 % |
 | phase 1, iteration 300 | 4.41 m/s | **12 %** | **29.5 %** | 2.4 % |
 | phase 1, iteration 500 | 4.10 m/s | 22 % | 19 % | 0.6 % |
 
 - **The sim's fell-over rate ranks the three exactly as Terrain.py's falls do** (12 < 17 < 22 % ↔ 0.3 < 1.0 < 4.5 %). The pooled "failure" rate proposed earlier is NOT a valid proxy: it mixes in self-collisions, which Terrain.py does not detect. Corrected protocol: fell-over and self-collision reported separately.
 - **New finding: fix 10's faster striding multiplies leg-to-leg self-collisions on rough ground** (1.9 % → 19–30 %).
-  - Audit agreement: phase 1 iteration 300 fails one self-clearance check (turn at 3 m/s, gap 0.017 < 0.02 m); best_s2 passes 22 / 22.
+  - Audit agreement: phase 1 iteration 300 fails one self-clearance check (turn at 3 m/s, gap 0.017 < 0.02 m); the earlier baseline passes 22 / 22.
   - The organiser gate requires no self-collision, so **phase 1 iteration 300 is not accepted** despite its falls and speed.
 - **Training-level self-collision rates** stayed near best's own run (0.20–0.24 vs 0.19–0.21 per step). The fleet-wide statistic hides the rough-row increase, so phase 1b's self-collision constraint (target 0.20) may be too coarse to stop it. Phase 1b gates will run the split rough-tile test. If self-collisions rise there, the next fix targets them specifically, e.g. a constraint per terrain level or a clearance constraint at speed.
 
 ### Phase 1b: DEGRADED (training collapse), stopped at ~iteration 750 (~18:50)
 
-**Gate 500 vs best_s2.**
+**Gate 500 vs the earlier baseline.**
 - Better: cruise 3.97 vs 3.76 m/s; stop-go 2.60 vs 2.47 m/s.
 - Same: falls 3 vs 1 / 144 (screens 2 / 2 / 4 / 2 of 72).
 - Worse:
@@ -1161,14 +1161,14 @@ Phase 1 (no plan B), same iterations: value loss 0.50–0.55, std 1.55–1.61, r
 - With noisy advantages, PPO's entropy term wins and the policy's action std grows (1.58 → 2.24).
 - More noise in the stochastic training rollouts means more falls and self-collisions there, so λ rises further. The constraint measures the noisy rollouts it is itself inflating.
 - The fixed termination penalty of fix 3 (Stage 1) also degraded. Two independent results now say: **pricing terminations through the shared reward critic is unstable in this setup.**
-- The mean (deterministic) policy at 500 was still near best_s2 on Terrain.py; the trend was the problem.
+- The mean (deterministic) policy at 500 was still near the earlier baseline on Terrain.py; the trend was the problem.
 
 **What a correct version needs (research):**
 - PPO-Lagrangian proper (Ray et al. 2019, Safety Gym) and Kim et al. 2023 use a **separate cost critic**. Reward and cost advantages are estimated and normalised separately, so rare costs cannot corrupt the reward value function.
 - The constraint should not be allowed to feed back into exploration: action std held at the warm start's (~1.47) during the fine-tune, or the rate measured on the mean policy.
 - This is a substantial change to the PPO update (`anchored_ppo.py`). It needs its own offline checks before any run.
 
-**State.** Nothing running. The best remains best_s2. Phase 1 iteration 300 (0.3 % fresh-seed falls, +10 % cruise) is rejected for self-collisions.
+**State.** Nothing running. The best remains the earlier baseline. Phase 1 iteration 300 (0.3 % fresh-seed falls, +10 % cruise) is rejected for self-collisions.
 
 ## Re-evaluation of every Stage 4 change (user request, ~19:30)
 
@@ -1191,26 +1191,26 @@ Phase 1 (no plan B), same iterations: value loss 0.50–0.55, std 1.55–1.61, r
 | New **fix 11**: minimum front-wheel gap | candidate | below |
 
 **The only blocker left on phase 1 iteration 300 is self-collision** (`outputs/runc/selfcol_probe.py`, `wheel_gap_probe.py`; command 5.5, 10 kg corner payload).
-- 6.4× more self-collision terminations than best_s2 (807 vs 128 on rough; 929 vs 178 on flat), so not a rough-ground effect.
+- 6.4× more self-collision terminations than the earlier baseline (807 vs 128 on rough; 929 vs 178 on flat), so not a rough-ground effect.
 - They are mostly **front-wheel against front-wheel crossover steps.** At contact the front wheels sit at y = +0.044 / −0.048 m in the body frame (nominal ±0.198), the front legs nearly straight (knee −1.24 vs −1.76) and turned inward ~0.2 rad, rear hips spread ±0.4 rad: a sideways catch step.
-- best_s2's few events are mostly a front thigh against the trunk.
+- The earlier baseline's few events are mostly a front thigh against the trunk.
 
 Front-wheel gap distribution (flat, 5.5 m/s command, training pushes on):
 
 | | gap < 0.30 m | gap < 0.25 m | gap < 0.15 m |
 |---|---|---|---|
-| best_s2 | 1.9 % | 0.8 % | 0.07 % |
+| The earlier baseline | 1.9 % | 0.8 % | 0.07 % |
 | phase 1, iteration 300 | 3.8 % | 2.1 % | 0.37 % |
 
 **Fix 11** (`deploy_terms.front_wheel_gap`, `XT_WHEEL_GAP="0.30,10"`):
 - cost = relu(0.30 − gap) / 0.30, weight −10.
 - Precedent: Humanoid-Gym's feet-distance term (Gu et al. 2024, arXiv 2404.05695).
 - Acts from 0.30 m, 13 cm before contact; the existing self_clearance term only acts within 2 cm.
-- Offline cost on the measured behaviour: best_s2 0.02–0.035 / s (≈ 0.2 % of its reward, i.e. it leaves accepted behaviour alone); phase 1 0.05–0.09 / s on average and 1.5–2.3 / s while the wheels close in, comparable to the largest stroke penalties.
+- Offline cost on the measured behaviour: The earlier baseline 0.02–0.035 / s (≈ 0.2 % of its reward, i.e. it leaves accepted behaviour alone); phase 1 0.05–0.09 / s on average and 1.5–2.3 / s while the wheels close in, comparable to the largest stroke penalties.
 - **Risk:** the crossover is a balance reaction. Forbidding it may move the failure to a fall. That cannot be checked offline; it is judged on fresh-seed falls at the gate.
 
 **Is the speed limit the hardware?** No, not at 6 m/s on flat ground:
-- best_s2 already reaches 5.82–5.87 m/s at a 6.0 clamp with 0 kg; v4 reached 5.91 and Stage 1's policy 6.01. With 10 kg it reaches 5.0–5.5.
+- The earlier baseline already reaches 5.82–5.87 m/s at a 6.0 clamp with 0 kg; v4 reached 5.91 and Stage 1's policy 6.01. With 10 kg it reaches 5.0–5.5.
 - Kinematics leave thigh headroom (≤ 47 % of its speed range used).
 - What has limited every attempt is training-side: the reward valley (fixed by fix 10), then stability side effects of going faster (shove-at-speed falls, crossover self-collisions).
 
@@ -1220,7 +1220,7 @@ Front-wheel gap distribution (flat, 5.5 m/s command, training pushes on):
 - **A Terrain.py gamma-1 obstacle-course average** (blind, 10 cm obstacles, 250 N shoves, 10 kg) is ~3.7–4.0 m/s today. A realistic gain is +10 %, not 6.
 
 **Plan.**
-1. **Phase 1c:** fix 10 + fix 11, from best_s2, cap 5.5, anchor 0.1, nothing else. Gates at 300 and 500:
+1. **Phase 1c:** fix 10 + fix 11, from the earlier baseline, cap 5.5, anchor 0.1, nothing else. Gates at 300 and 500:
    - fresh-seed falls (288 runs, CI);
    - self-collision probe and front-gap histogram;
    - audit (self-clearance); yaw / turn / nosedive;
@@ -1229,7 +1229,7 @@ Front-wheel gap distribution (flat, 5.5 m/s command, training pushes on):
 
 ### Phase 1c launched (user approved, ~19:45): `s4_p1c` = fix 10 + fix 11
 
-- **Settings:** best_s2 warm start + anchor 0.1; cap 5.5; `XT_WIDE_KX=2.0,3.0`; `XT_WHEEL_GAP=0.30,10`; reference 0.1; corner lane 0.3; MAX_ITER 1001.
+- **Settings:** the earlier baseline warm start + anchor 0.1; cap 5.5; `XT_WIDE_KX=2.0,3.0`; `XT_WHEEL_GAP=0.30,10`; reference 0.1; corner lane 0.3; MAX_ITER 1001.
 - **Monitor:** `stage_monitor4.sh` (24-seed screens every 100 iterations, gate 500 / 1000).
 - **Sim probes at 300 / 500** (`p1c_probes.sh` → `outputs/runc/exp/p1c`): self-collision by body, front-wheel gap.
 - **At the gates:** fresh-seed falls (288 runs) for the candidate checkpoint.
@@ -1242,7 +1242,7 @@ Front-wheel gap distribution (flat, 5.5 m/s command, training pushes on):
 
 | | gap < 0.30 m | gap < 0.25 m | gap < 0.15 m | self-collision events, flat / rough |
 |---|---|---|---|---|
-| best_s2 | 1.9 % | 0.86 % | 0.07 % | 178 / 128 |
+| The earlier baseline | 1.9 % | 0.86 % | 0.07 % | 178 / 128 |
 | phase 1, iteration 300 | 3.8 % | 2.1 % | 0.37 % | 929 / 807 |
 | **phase 1c, iteration 300** | **1.65 %** | 1.1 % | **0.37 %** | **1079 / 733** |
 
@@ -1267,7 +1267,7 @@ Training self-collisions per 4096-robot step:
 | 400–499 | 0.276 | 0.21 |
 | 500–599 | 0.333 | 0.25 |
 
-best_s2's own run: ~0.20. Falls in phase 1c were lower than phase 1 (0.011–0.016 vs 0.015–0.023).
+The earlier baseline's own run: ~0.20. Falls in phase 1c were lower than phase 1 (0.011–0.016 vs 0.015–0.023).
 
 **Why fix 11 cannot work:**
 - The front-hip pinch lasts ~0.1 s; the gap cost acts in its last 4–5 steps and integrates to < 1 reward unit per event.
@@ -1280,32 +1280,32 @@ best_s2's own run: ~0.20. Falls in phase 1c were lower than phase 1 (0.011–0.0
 
 Measurement only, no training (`outputs/runc/final_analysis.sh` → `outputs/runc/exp/final_analysis`).
 
-**1. Checkpoint-to-checkpoint noise in best_s2's own run.** Fresh seeds 300–395, 288 runs each, same env, no speed change:
+**1. Checkpoint-to-checkpoint noise in the earlier baseline's own run.** Fresh seeds 300–395, 288 runs each, same env, no speed change:
 
 | checkpoint | falls | 95 % CI | cruise | stop-go |
 |---|---|---|---|---|
 | s2_v1 600 | 10 (3.5 %) | 1.9–6.3 % | 3.44 | 2.39 m/s |
-| **s2_v1 700 = best_s2** | **3 (1.0 %)** | 0.4–3.0 % | 3.66 | 2.44 m/s |
+| **s2_v1 700 = the earlier baseline** | **3 (1.0 %)** | 0.4–3.0 % | 3.66 | 2.44 m/s |
 | s2_v1 800 | 8 (2.8 %) | 1.4–5.4 % | 3.39 | 2.34 m/s |
 | s2_v1 900 | 7 (2.4 %) | 1.2–4.9 % | 3.44 | 2.34 m/s |
 | phase 1 (fix 10) 300 | 1 (0.3 %) | 0.1–1.9 % | **4.03** | **2.74 m/s** |
 | phase 1 (fix 10) 500 | 13 (4.5 %) | 2.7–7.6 % | 4.01 | 2.68 m/s |
 | phase 1 (fix 10) 600 | 7 (2.4 %) | 1.2–4.9 % | 4.05 | 2.73 m/s |
 
-- **best_s2 is the low end of its own run's noise band** (its neighbours: 2.4–3.5 %). It was selected because it showed 0 falls on seeds 200–247.
-- Every Stage 4 gate compared new checkpoints with best_s2 *on those same seeds*: a comparison biased toward best_s2.
+- **The earlier baseline is the low end of its own run's noise band** (its neighbours: 2.4–3.5 %). It was selected because it showed 0 falls on seeds 200–247.
+- Every Stage 4 gate compared new checkpoints with the earlier baseline *on those same seeds*: a comparison biased toward the earlier baseline.
 - **Fix 10's checkpoints fall in the same band** (0.3–4.5 % vs 1.0–3.5 %), while being **+10–17 % faster on obstacles and +12–17 % in stop-go, at every checkpoint.**
 - The speed gain is systematic; the fall rate is the checkpoint lottery that already existed in Stage 2.
 
 **2. Real Terrain.py self-contacts** (24 one-minute cruise55 runs each, any robot-on-robot contact):
-- best_s2: 3 / 24 runs, 0 falls. p1 300: 3 / 24 runs, 2 falls.
+- The earlier baseline: 3 / 24 runs, 0 falls. p1 300: 3 / 24 runs, 2 falls.
 - Both are mostly hip against calf of the same leg, at 1–4 m/s.
 - **Equal rates.** The front-wheel pinch seen in the training sim (flat, top speed) did not occur in Terrain.py.
-- Note: p1 300's 2 falls in these runs (cruise only) vs best_s2's 0. Pooled over all p1 300 Terrain runs: 3 / 312 vs best_s2's 3 / 312.
+- Note: p1 300's 2 falls in these runs (cruise only) vs the earlier baseline's 0. Pooled over all p1 300 Terrain runs: 3 / 312 vs the earlier baseline's 3 / 312.
 
 **3. Top speed of p1 300 at each export clamp** (flat, full throttle, official curve; `exp/clamp/p1_300`):
 
-| clamp | p1 300, 0 / 10 kg | best_s2, 0 / 10 kg |
+| clamp | p1 300, 0 / 10 kg | The earlier baseline, 0 / 10 kg |
 |---|---|---|
 | 5.5 | 5.34 / 5.22 | 5.36 / 5.23 |
 | 5.75 | 5.61 / 5.39 | 5.61 / 5.34 |
@@ -1313,39 +1313,39 @@ Measurement only, no training (`outputs/runc/final_analysis.sh` → `outputs/run
 | 6.25 | 5.65 / 5.46 | slows |
 | 6.5 | 5.28 / 4.80 | slows |
 
-**p1 300 holds a 6.0 m/s command with 10 kg; best_s2 does not.** This is fix 10 doing what it was designed for (no give-up at high commands).
+**p1 300 holds a 6.0 m/s command with 10 kg; the earlier baseline does not.** This is fix 10 doing what it was designed for (no give-up at high commands).
 
 **Consequences.**
 - Fix 10 is a real speed gain with no measurable stability cost. The phase 1 / 1b / 1c "degradations" were mostly the same noise judged against a lucky, seed-matched reference.
 - Fixes 11 (gap) and plan B (removed) were answers to problems my method exaggerated.
 - **Selection protocol from now on:** fresh seeds only (≥ 288 runs), Wilson CIs, a second independent seed set to confirm, real Terrain.py self-contacts, audit. Never compare on the seeds a reference was selected on.
 
-**Validation running** (`validate_c60.sh`, second fresh set 400–495, never used): p1 300 with clamp 6.0 vs best_s2 at clamp 6.0 and at its deployed 5.5, at full throttle (6.0 m/s), stop-go and steer. Also the audit at clamp 6.0 and Terrain.py self-contacts at 6.0.
+**Validation running** (`validate_c60.sh`, second fresh set 400–495, never used): p1 300 with clamp 6.0 vs the earlier baseline at clamp 6.0 and at its deployed 5.5, at full throttle (6.0 m/s), stop-go and steer. Also the audit at clamp 6.0 and Terrain.py self-contacts at 6.0.
 
-### Validation: phase 1 iteration 300 (clamp 6.0) vs best_s2 (~21:20)
+### Validation: phase 1 iteration 300 (clamp 6.0) vs the earlier baseline (~21:20)
 
 **Second fresh seed set 400–495** (288 runs each; `outputs/runc/exp/validate_c60`):
 
 | model | falls | 95 % CI | full throttle (obstacles) | steer | stop-go | trips / run |
 |---|---|---|---|---|---|---|
-| best_s2, clamp 5.5 (deployed today) | 4 (1.4 %) | 0.5–3.5 % | 3.70 | 3.80 | 2.44 | 4.4 |
-| best_s2, clamp 6.0 | 6 (2.1 %) | 1.0–4.5 % | **3.20** (gives up with 10 kg) | 3.80 | 2.44 | 2.3 |
+| The earlier baseline, clamp 5.5 (deployed today) | 4 (1.4 %) | 0.5–3.5 % | 3.70 | 3.80 | 2.44 | 4.4 |
+| The earlier baseline, clamp 6.0 | 6 (2.1 %) | 1.0–4.5 % | **3.20** (gives up with 10 kg) | 3.80 | 2.44 | 2.3 |
 | p1 300, clamp 6.0 | 6 (2.1 %) | 1.0–4.5 % | 3.69 | 3.79 | **2.70** | 2.6 |
 
-**Pooled over both fresh sets** (seeds 300–395 at 5.5, 400–495 at 6.0 / 5.5): best_s2 7 / 576 (1.2 %), p1 300 7 / 576 (1.2 %). **Identical.**
+**Pooled over both fresh sets** (seeds 300–395 at 5.5, 400–495 at 6.0 / 5.5): The earlier baseline 7 / 576 (1.2 %), p1 300 7 / 576 (1.2 %). **Identical.**
 
 **Flat top speed** (audit, clamp 6.0): 0 kg 5.36 → **5.71 m/s**; 10 kg 5.15 → **5.53 m/s** (+7 %). Clamp sweep: holds a 6.0 command with 0 and 10 kg; slows above 6.0.
 
 **Obstacles:**
 - At a 5.5 command p1 300 cruises 4.03 vs 3.66 (+10 %).
-- At a 6.0 command it cruises 3.69, the same as best_s2 at 5.5. On obstacles, commanding 6.0 gains nothing over 5.5.
+- At a 6.0 command it cruises 3.69, the same as the earlier baseline at 5.5. On obstacles, commanding 6.0 gains nothing over 5.5.
 
 **Audit (277 / 307 vs 283 / 307, the same losses at clamp 5.5 and 6.0):**
 - lost: smooth targets at 3 m/s (0.27 violation); "legs quiet when wheels suffice" at 3 m/s (wheel lift 0.14); self-clearance in the 3 m/s turn (1.7 vs 2.0 cm); joint speed and contact force in that turn; derating at lateral 1 m/s; joint acceleration at yaw μ 1.6.
 - leg power at top speed +22 %.
 - better: yaw μ 0.4 / 1, vx / vy tracking, push recovery at 3 m/s.
 
-**Terrain.py self-contacts at full throttle:** 3 / 24 runs vs best_s2's 1 / 24 (not significant at this n).
+**Terrain.py self-contacts at full throttle:** 3 / 24 runs vs the earlier baseline's 1 / 24 (not significant at this n).
 
 **Verdict.**
 - Speed is up: flat 5.7 / 5.5 m/s at 0 / 10 kg with a 6.0 clamp; obstacle cruise +10 % at a 5.5 command; stop-go +11 %.
@@ -1356,7 +1356,7 @@ Measurement only, no training (`outputs/runc/final_analysis.sh` → `outputs/run
 ## Stage 5 (user decision, ~21:40): 40 ms ACTUATOR latency fine-tune from phase 1 iteration 300
 
 **Why latency before more speed** (user asked to double-check):
-1. Latency is a hardware necessity with a cliff (loop-delay sweep on best_s2: 60 ms → 45 / 48 falls). The remaining speed gap is 5.7 → 6.0 m/s (+5 %).
+1. Latency is a hardware necessity with a cliff (loop-delay sweep on the earlier baseline: 60 ms → 45 / 48 falls). The remaining speed gap is 5.7 → 6.0 m/s (+5 %).
 2. There is no validated way to 6.0 yet. The limit is the rear knee at its zero-torque speed in the current gait.
 3. One variable per step: the latency stage changes only the delay distribution, with speed settings frozen. A later speed attempt keeps latency in training.
 4. A faster stride is more delay-sensitive (40 ms ≈ 15 % of a 3.6 Hz stride), so the robustness must be trained on the gait that ships.
@@ -1386,11 +1386,11 @@ Measurement only, no training (`outputs/runc/final_analysis.sh` → `outputs/run
 - at the step's delay: falls ≤ phase1_300's;
 - clamp 6.0 still holds with 0 / 10 kg.
 
-**Baseline latency curve in Terrain.py** (actuator 0 / 20 / 40 / 60 ms, phase1_300 at clamp 6.0 and best_s2): `outputs/runc/exp/latency` (running).
+**Baseline latency curve in Terrain.py** (actuator 0 / 20 / 40 / 60 ms, phase1_300 at clamp 6.0 and the earlier baseline): `outputs/runc/exp/latency` (running).
 
 ### Stage 5 baseline: actuator-latency curves in Terrain.py (seeds 300–347 × 3 schedules, 144 runs per cell)
 
-| actuator delay | phase1_300 (clamp 6.0) falls | cruise / steer / stop-go | best_s2 falls | cruise / steer / stop-go |
+| actuator delay | phase1_300 (clamp 6.0) falls | cruise / steer / stop-go | The earlier baseline falls | cruise / steer / stop-go |
 |---|---|---|---|---|
 | 0 ms | 5 (3.5 %) [1.5–7.9] | 4.01 / 3.78 / 2.72 | 3 (2.1 %) [0.7–5.9] | 3.69 / 3.81 / 2.47 |
 | 20 ms | 13 (9.0 %) [5.4–14.8] | 3.71 / 3.75 / 2.65 | 4 (2.8 %) [1.1–6.9] | 3.57 / 3.79 / 2.49 |
@@ -1398,6 +1398,6 @@ Measurement only, no training (`outputs/runc/final_analysis.sh` → `outputs/run
 | 60 ms | 136 (94 %) | 2.62 / 2.72 / 2.41 | 123 (85 %) | 2.68 / 2.78 / 2.29 |
 
 - **The faster gait is more sensitive to actuator delay** (predicted: 40 ms ≈ 15 % of a stride). Phase1_300's speed advantage shrinks under delay (cruise +4 % at 20 ms, +1 % at 40 ms).
-- **Stage 5's target for every step:** at 40 ms, beat *both* baselines (≤ best_s2's 15 %, aiming well below). At 0 ms, keep phase1_300's speed with no more falls.
+- **Stage 5's target for every step:** at 40 ms, beat *both* baselines (≤ the earlier baseline's 15 %, aiming well below). At 0 ms, keep phase1_300's speed with no more falls.
 - Training-sim vs Terrain.py gap: at 40 ms the training sim shows almost no falls for phase1_300. Gates are Terrain.py only.
 - Logger note: `actuator_lag/lag_ms_*` are in seconds (0.025 = 25 ms).

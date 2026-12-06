@@ -1,11 +1,13 @@
 # Speed-6 curriculum, rebuilt from `s4v_high_speed.md` (2026-12-02)
 
+> Today these stages run through `train/run_all.py` + `train/branches/launch_speedlane.sh` (stage names: `logs/README.md`). The original chain runners named below (`run_speed6_chain.sh`, `tb_sync_speed6.py`, `run_speed6_S8.sh`, `run_speed6_exp3x.sh`, `eval_speed6_queue.sh`, `eval_speed6_lite.py`) are not in this repository.
+
 User 2026-12-02: "Rebuild from doc" (the friend's code was never pushed), in a separate folder holding the logs up to
 S4V, with the test and eval scripts left identical to S4V's so the result stays comparable and reproducible.
 
 ## 1. Folder
 
-`/home/team8914/interiit/xterra_speed6` = git worktree, branch `speed6_rebuild`, cut from `scratch_run` commit `7f6b93a`
+`<speed6 worktree>` = git worktree, branch `speed6_rebuild`, cut from `scratch_run` commit `7f6b93a`
 (S4V accepted and exported; no PBT work). `logs/pipeline/{S0..S4V,final,pipeline.log,state.json}` copied from the main
 checkout. Nothing is committed.
 
@@ -90,7 +92,7 @@ Reference S4V m3000 through eval_speed6.py (2026-12-02 15:11) reproduces the doc
 ## 9. Stage 4 appended (user 2026-12-02 ~17:05, updated s4v_high_speed.md)
 
 The friend's updated doc adds stage 4 (warm from S7 m399; stage 3 = ablation, not on the path) and their code
-arrived (`~/Downloads/xterra_high_speed_challenge-super_speed`, read only). `configs/branches/S8.yaml` = our
+arrived (a read-only download of the `super_speed` branch). `configs/branches/S8.yaml` = our
 stage 3 config with thigh_drive 0.75 and sustained_torque -3.0 / frac 0.48, matching every value of their
 `S8.yaml` (same_side 0.045/0.06/12, 6-term impact_relax hold 1.5 scale 0, lane 0.35 / 4.0, dash 0.8 /
 5.5, payload_critic, corner_lane 0.6, tall boxes c/d, row mix on all box columns as in their e2e_env_cfg). Unit

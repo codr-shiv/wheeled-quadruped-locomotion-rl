@@ -1,3 +1,4 @@
+# PPO / runner config (agent.yaml) of final.pt = logs/convergence/C75/selected/model_1100.pt (written by train/run_all.py --export)
 seed: 42
 num_steps_per_env: 24
 max_iterations: 1200

@@ -115,8 +115,8 @@ def limits_np(w, ratio, scale=1.0, braking: str | None = None, dc_brake=None):
     """(lo, hi) joint torque limits at speed w.
 
     braking "flipped" (default, = XT_BRAKING): |tau| <= scale * tau(|w|) in every quadrant.
-    braking "dc": motoring side on the curve, braking side = ``dc_brake`` (lo, hi) arrays (best_s2's old law),
-    kept only so the test tools can compare against the law best_s2 was trained on.
+    braking "dc": motoring side on the curve, braking side = ``dc_brake`` (lo, hi) arrays (the earlier DC law),
+    kept only so the test tools can compare against the earlier DC law.
     """
     import numpy as np
 

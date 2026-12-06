@@ -1,6 +1,6 @@
 [
  {
-  "model": "/home/team8914/interiit/xterra_high_speed_challenge/logs/pipeline/S0/gates/3000/export/final.pt",
+  "model": "logs/pipeline/S0/gates/3000/export/final.pt",
   "scen": "cruise55",
   "seed": 200,
   "fell": null,
@@ -17,7 +17,7 @@
   "tail": []
  },
  {
-  "model": "/home/team8914/interiit/xterra_high_speed_challenge/logs/pipeline/S0/gates/3000/export/final.pt",
+  "model": "logs/pipeline/S0/gates/3000/export/final.pt",
   "scen": "cruise55",
   "seed": 201,
   "fell": 52.88450000007049,
@@ -1438,7 +1438,7 @@
   ]
  },
  {
-  "model": "/home/team8914/interiit/xterra_high_speed_challenge/logs/pipeline/S0/gates/3000/export/final.pt",
+  "model": "logs/pipeline/S0/gates/3000/export/final.pt",
   "scen": "cruise55",
   "seed": 202,
   "fell": 8.253999999998596,
@@ -2858,7 +2858,7 @@
   ]
  },
  {
-  "model": "/home/team8914/interiit/xterra_high_speed_challenge/logs/pipeline/S0/gates/3000/export/final.pt",
+  "model": "logs/pipeline/S0/gates/3000/export/final.pt",
   "scen": "cruise55",
   "seed": 203,
   "fell": 11.594000000002678,
@@ -4278,7 +4278,7 @@
   ]
  },
  {
-  "model": "/home/team8914/interiit/xterra_high_speed_challenge/logs/pipeline/S0/gates/3000/export/final.pt",
+  "model": "logs/pipeline/S0/gates/3000/export/final.pt",
   "scen": "cruise55",
   "seed": 204,
   "fell": 26.8384999999828,
@@ -5698,7 +5698,7 @@
   ]
  },
  {
-  "model": "/home/team8914/interiit/xterra_high_speed_challenge/logs/pipeline/S0/gates/3000/export/final.pt",
+  "model": "logs/pipeline/S0/gates/3000/export/final.pt",
   "scen": "cruise55",
   "seed": 205,
   "fell": 21.692999999994793,
@@ -7118,7 +7118,7 @@
   ]
  },
  {
-  "model": "/home/team8914/interiit/xterra_high_speed_challenge/logs/pipeline/S0/gates/3000/export/final.pt",
+  "model": "logs/pipeline/S0/gates/3000/export/final.pt",
   "scen": "cruise55",
   "seed": 206,
   "fell": 50.684500000059984,
@@ -8539,7 +8539,7 @@
   ]
  },
  {
-  "model": "/home/team8914/interiit/xterra_high_speed_challenge/logs/pipeline/S0/gates/3000/export/final.pt",
+  "model": "logs/pipeline/S0/gates/3000/export/final.pt",
   "scen": "cruise55",
   "seed": 207,
   "fell": null,
@@ -8558,7 +8558,7 @@
   "tail": []
  },
  {
-  "model": "/home/team8914/interiit/xterra_high_speed_challenge/logs/pipeline/S0/gates/3000/export/final.pt",
+  "model": "logs/pipeline/S0/gates/3000/export/final.pt",
   "scen": "cruise55",
   "seed": 208,
   "fell": 21.3034999999957,
@@ -9978,7 +9978,7 @@
   ]
  },
  {
-  "model": "/home/team8914/interiit/xterra_high_speed_challenge/logs/pipeline/S0/gates/3000/export/final.pt",
+  "model": "logs/pipeline/S0/gates/3000/export/final.pt",
   "scen": "cruise55",
   "seed": 209,
   "fell": 5.062499999999914,
@@ -11398,7 +11398,7 @@
   ]
  },
  {
-  "model": "/home/team8914/interiit/xterra_high_speed_challenge/logs/pipeline/S0/gates/3000/export/final.pt",
+  "model": "logs/pipeline/S0/gates/3000/export/final.pt",
   "scen": "cruise55",
   "seed": 210,
   "fell": null,
@@ -11417,7 +11417,7 @@
   "tail": []
  },
  {
-  "model": "/home/team8914/interiit/xterra_high_speed_challenge/logs/pipeline/S0/gates/3000/export/final.pt",
+  "model": "logs/pipeline/S0/gates/3000/export/final.pt",
   "scen": "cruise55",
   "seed": 211,
   "fell": 13.614000000005147,
@@ -12837,7 +12837,7 @@
   ]
  },
  {
-  "model": "/home/team8914/interiit/xterra_high_speed_challenge/logs/pipeline/S0/gates/3000/export/final.pt",
+  "model": "logs/pipeline/S0/gates/3000/export/final.pt",
   "scen": "cruise55",
   "seed": 212,
   "fell": 33.92449999997996,
@@ -14257,7 +14257,7 @@
   ]
  },
  {
-  "model": "/home/team8914/interiit/xterra_high_speed_challenge/logs/pipeline/S0/gates/3000/export/final.pt",
+  "model": "logs/pipeline/S0/gates/3000/export/final.pt",
   "scen": "cruise55",
   "seed": 213,
   "fell": 44.724500000031526,
@@ -15677,7 +15677,7 @@
   ]
  },
  {
-  "model": "/home/team8914/interiit/xterra_high_speed_challenge/logs/pipeline/S0/gates/3000/export/final.pt",
+  "model": "logs/pipeline/S0/gates/3000/export/final.pt",
   "scen": "cruise55",
   "seed": 214,
   "fell": null,
@@ -15696,7 +15696,7 @@
   "tail": []
  },
  {
-  "model": "/home/team8914/interiit/xterra_high_speed_challenge/logs/pipeline/S0/gates/3000/export/final.pt",
+  "model": "logs/pipeline/S0/gates/3000/export/final.pt",
   "scen": "cruise55",
   "seed": 215,
   "fell": 53.704500000074404,
@@ -17116,7 +17116,7 @@
   ]
  },
  {
-  "model": "/home/team8914/interiit/xterra_high_speed_challenge/logs/pipeline/S0/gates/3000/export/final.pt",
+  "model": "logs/pipeline/S0/gates/3000/export/final.pt",
   "scen": "cruise55",
   "seed": 216,
   "fell": 14.334000000006027,
@@ -18536,7 +18536,7 @@
   ]
  },
  {
-  "model": "/home/team8914/interiit/xterra_high_speed_challenge/logs/pipeline/S0/gates/3000/export/final.pt",
+  "model": "logs/pipeline/S0/gates/3000/export/final.pt",
   "scen": "cruise55",
   "seed": 217,
   "fell": 53.88450000007526,
@@ -19957,7 +19957,7 @@
   ]
  },
  {
-  "model": "/home/team8914/interiit/xterra_high_speed_challenge/logs/pipeline/S0/gates/3000/export/final.pt",
+  "model": "logs/pipeline/S0/gates/3000/export/final.pt",
   "scen": "cruise55",
   "seed": 218,
   "fell": null,
@@ -19976,7 +19976,7 @@
   "tail": []
  },
  {
-  "model": "/home/team8914/interiit/xterra_high_speed_challenge/logs/pipeline/S0/gates/3000/export/final.pt",
+  "model": "logs/pipeline/S0/gates/3000/export/final.pt",
   "scen": "cruise55",
   "seed": 219,
   "fell": null,
@@ -19995,7 +19995,7 @@
   "tail": []
  },
  {
-  "model": "/home/team8914/interiit/xterra_high_speed_challenge/logs/pipeline/S0/gates/3000/export/final.pt",
+  "model": "logs/pipeline/S0/gates/3000/export/final.pt",
   "scen": "cruise55",
   "seed": 220,
   "fell": 35.32449999998664,
@@ -21415,7 +21415,7 @@
   ]
  },
  {
-  "model": "/home/team8914/interiit/xterra_high_speed_challenge/logs/pipeline/S0/gates/3000/export/final.pt",
+  "model": "logs/pipeline/S0/gates/3000/export/final.pt",
   "scen": "cruise55",
   "seed": 221,
   "fell": null,
@@ -21434,7 +21434,7 @@
   "tail": []
  },
  {
-  "model": "/home/team8914/interiit/xterra_high_speed_challenge/logs/pipeline/S0/gates/3000/export/final.pt",
+  "model": "logs/pipeline/S0/gates/3000/export/final.pt",
   "scen": "cruise55",
   "seed": 222,
   "fell": 51.124500000062085,
@@ -22855,7 +22855,7 @@
   ]
  },
  {
-  "model": "/home/team8914/interiit/xterra_high_speed_challenge/logs/pipeline/S0/gates/3000/export/final.pt",
+  "model": "logs/pipeline/S0/gates/3000/export/final.pt",
   "scen": "cruise55",
   "seed": 223,
   "fell": 11.934000000003094,
@@ -24275,7 +24275,7 @@
   ]
  },
  {
-  "model": "/home/team8914/interiit/xterra_high_speed_challenge/logs/pipeline/S0/gates/3000/export/final.pt",
+  "model": "logs/pipeline/S0/gates/3000/export/final.pt",
   "scen": "stopgo",
   "seed": 200,
   "fell": null,
@@ -24294,7 +24294,7 @@
   "tail": []
  },
  {
-  "model": "/home/team8914/interiit/xterra_high_speed_challenge/logs/pipeline/S0/gates/3000/export/final.pt",
+  "model": "logs/pipeline/S0/gates/3000/export/final.pt",
   "scen": "stopgo",
   "seed": 201,
   "fell": null,
@@ -24313,7 +24313,7 @@
   "tail": []
  },
  {
-  "model": "/home/team8914/interiit/xterra_high_speed_challenge/logs/pipeline/S0/gates/3000/export/final.pt",
+  "model": "logs/pipeline/S0/gates/3000/export/final.pt",
   "scen": "stopgo",
   "seed": 202,
   "fell": 8.253999999998596,
@@ -25733,7 +25733,7 @@
   ]
  },
  {
-  "model": "/home/team8914/interiit/xterra_high_speed_challenge/logs/pipeline/S0/gates/3000/export/final.pt",
+  "model": "logs/pipeline/S0/gates/3000/export/final.pt",
   "scen": "stopgo",
   "seed": 203,
   "fell": 54.724500000079274,
@@ -27153,7 +27153,7 @@
   ]
  },
  {
-  "model": "/home/team8914/interiit/xterra_high_speed_challenge/logs/pipeline/S0/gates/3000/export/final.pt",
+  "model": "logs/pipeline/S0/gates/3000/export/final.pt",
   "scen": "stopgo",
   "seed": 204,
   "fell": null,
@@ -27172,7 +27172,7 @@
   "tail": []
  },
  {
-  "model": "/home/team8914/interiit/xterra_high_speed_challenge/logs/pipeline/S0/gates/3000/export/final.pt",
+  "model": "logs/pipeline/S0/gates/3000/export/final.pt",
   "scen": "stopgo",
   "seed": 205,
   "fell": null,
@@ -27189,7 +27189,7 @@
   "tail": []
  },
  {
-  "model": "/home/team8914/interiit/xterra_high_speed_challenge/logs/pipeline/S0/gates/3000/export/final.pt",
+  "model": "logs/pipeline/S0/gates/3000/export/final.pt",
   "scen": "stopgo",
   "seed": 206,
   "fell": 37.044499999994855,
@@ -28610,7 +28610,7 @@
   ]
  },
  {
-  "model": "/home/team8914/interiit/xterra_high_speed_challenge/logs/pipeline/S0/gates/3000/export/final.pt",
+  "model": "logs/pipeline/S0/gates/3000/export/final.pt",
   "scen": "stopgo",
   "seed": 207,
   "fell": null,
@@ -28629,7 +28629,7 @@
   "tail": []
  },
  {
-  "model": "/home/team8914/interiit/xterra_high_speed_challenge/logs/pipeline/S0/gates/3000/export/final.pt",
+  "model": "logs/pipeline/S0/gates/3000/export/final.pt",
   "scen": "stopgo",
   "seed": 208,
   "fell": 37.50449999999705,
@@ -30049,7 +30049,7 @@
   ]
  },
  {
-  "model": "/home/team8914/interiit/xterra_high_speed_challenge/logs/pipeline/S0/gates/3000/export/final.pt",
+  "model": "logs/pipeline/S0/gates/3000/export/final.pt",
   "scen": "stopgo",
   "seed": 209,
   "fell": 5.062499999999914,
@@ -31469,7 +31469,7 @@
   ]
  },
  {
-  "model": "/home/team8914/interiit/xterra_high_speed_challenge/logs/pipeline/S0/gates/3000/export/final.pt",
+  "model": "logs/pipeline/S0/gates/3000/export/final.pt",
   "scen": "stopgo",
   "seed": 210,
   "fell": null,
@@ -31486,7 +31486,7 @@
   "tail": []
  },
  {
-  "model": "/home/team8914/interiit/xterra_high_speed_challenge/logs/pipeline/S0/gates/3000/export/final.pt",
+  "model": "logs/pipeline/S0/gates/3000/export/final.pt",
   "scen": "stopgo",
   "seed": 211,
   "fell": null,
@@ -31505,7 +31505,7 @@
   "tail": []
  },
  {
-  "model": "/home/team8914/interiit/xterra_high_speed_challenge/logs/pipeline/S0/gates/3000/export/final.pt",
+  "model": "logs/pipeline/S0/gates/3000/export/final.pt",
   "scen": "stopgo",
   "seed": 212,
   "fell": null,
@@ -31524,7 +31524,7 @@
   "tail": []
  },
  {
-  "model": "/home/team8914/interiit/xterra_high_speed_challenge/logs/pipeline/S0/gates/3000/export/final.pt",
+  "model": "logs/pipeline/S0/gates/3000/export/final.pt",
   "scen": "stopgo",
   "seed": 213,
   "fell": null,
@@ -31541,7 +31541,7 @@
   "tail": []
  },
  {
-  "model": "/home/team8914/interiit/xterra_high_speed_challenge/logs/pipeline/S0/gates/3000/export/final.pt",
+  "model": "logs/pipeline/S0/gates/3000/export/final.pt",
   "scen": "stopgo",
   "seed": 214,
   "fell": null,
@@ -31558,7 +31558,7 @@
   "tail": []
  },
  {
-  "model": "/home/team8914/interiit/xterra_high_speed_challenge/logs/pipeline/S0/gates/3000/export/final.pt",
+  "model": "logs/pipeline/S0/gates/3000/export/final.pt",
   "scen": "stopgo",
   "seed": 215,
   "fell": 36.48449999999218,
@@ -32978,7 +32978,7 @@
   ]
  },
  {
-  "model": "/home/team8914/interiit/xterra_high_speed_challenge/logs/pipeline/S0/gates/3000/export/final.pt",
+  "model": "logs/pipeline/S0/gates/3000/export/final.pt",
   "scen": "stopgo",
   "seed": 216,
   "fell": null,
@@ -32997,7 +32997,7 @@
   "tail": []
  },
  {
-  "model": "/home/team8914/interiit/xterra_high_speed_challenge/logs/pipeline/S0/gates/3000/export/final.pt",
+  "model": "logs/pipeline/S0/gates/3000/export/final.pt",
   "scen": "stopgo",
   "seed": 217,
   "fell": null,
@@ -33014,7 +33014,7 @@
   "tail": []
  },
  {
-  "model": "/home/team8914/interiit/xterra_high_speed_challenge/logs/pipeline/S0/gates/3000/export/final.pt",
+  "model": "logs/pipeline/S0/gates/3000/export/final.pt",
   "scen": "stopgo",
   "seed": 218,
   "fell": null,
@@ -33031,7 +33031,7 @@
   "tail": []
  },
  {
-  "model": "/home/team8914/interiit/xterra_high_speed_challenge/logs/pipeline/S0/gates/3000/export/final.pt",
+  "model": "logs/pipeline/S0/gates/3000/export/final.pt",
   "scen": "stopgo",
   "seed": 219,
   "fell": null,
@@ -33048,7 +33048,7 @@
   "tail": []
  },
  {
-  "model": "/home/team8914/interiit/xterra_high_speed_challenge/logs/pipeline/S0/gates/3000/export/final.pt",
+  "model": "logs/pipeline/S0/gates/3000/export/final.pt",
   "scen": "stopgo",
   "seed": 220,
   "fell": null,
@@ -33067,7 +33067,7 @@
   "tail": []
  },
  {
-  "model": "/home/team8914/interiit/xterra_high_speed_challenge/logs/pipeline/S0/gates/3000/export/final.pt",
+  "model": "logs/pipeline/S0/gates/3000/export/final.pt",
   "scen": "stopgo",
   "seed": 221,
   "fell": null,
@@ -33086,7 +33086,7 @@
   "tail": []
  },
  {
-  "model": "/home/team8914/interiit/xterra_high_speed_challenge/logs/pipeline/S0/gates/3000/export/final.pt",
+  "model": "logs/pipeline/S0/gates/3000/export/final.pt",
   "scen": "stopgo",
   "seed": 222,
   "fell": 37.32449999999619,
@@ -34506,7 +34506,7 @@
   ]
  },
  {
-  "model": "/home/team8914/interiit/xterra_high_speed_challenge/logs/pipeline/S0/gates/3000/export/final.pt",
+  "model": "logs/pipeline/S0/gates/3000/export/final.pt",
   "scen": "stopgo",
   "seed": 223,
   "fell": null,
@@ -34525,7 +34525,7 @@
   "tail": []
  },
  {
-  "model": "/home/team8914/interiit/xterra_high_speed_challenge/logs/pipeline/S0/gates/3000/export/final.pt",
+  "model": "logs/pipeline/S0/gates/3000/export/final.pt",
   "scen": "steer4",
   "seed": 200,
   "fell": 25.567499999985763,
@@ -35945,7 +35945,7 @@
   ]
  },
  {
-  "model": "/home/team8914/interiit/xterra_high_speed_challenge/logs/pipeline/S0/gates/3000/export/final.pt",
+  "model": "logs/pipeline/S0/gates/3000/export/final.pt",
   "scen": "steer4",
   "seed": 201,
   "fell": 36.80449999999371,
@@ -37365,7 +37365,7 @@
   ]
  },
  {
-  "model": "/home/team8914/interiit/xterra_high_speed_challenge/logs/pipeline/S0/gates/3000/export/final.pt",
+  "model": "logs/pipeline/S0/gates/3000/export/final.pt",
   "scen": "steer4",
   "seed": 202,
   "fell": 39.86450000000832,
@@ -38783,7 +38783,7 @@
   ]
  },
  {
-  "model": "/home/team8914/interiit/xterra_high_speed_challenge/logs/pipeline/S0/gates/3000/export/final.pt",
+  "model": "logs/pipeline/S0/gates/3000/export/final.pt",
   "scen": "steer4",
   "seed": 203,
   "fell": 55.164500000081375,
@@ -40203,7 +40203,7 @@
   ]
  },
  {
-  "model": "/home/team8914/interiit/xterra_high_speed_challenge/logs/pipeline/S0/gates/3000/export/final.pt",
+  "model": "logs/pipeline/S0/gates/3000/export/final.pt",
   "scen": "steer4",
   "seed": 204,
   "fell": 32.964499999975374,
@@ -41624,7 +41624,7 @@
   ]
  },
  {
-  "model": "/home/team8914/interiit/xterra_high_speed_challenge/logs/pipeline/S0/gates/3000/export/final.pt",
+  "model": "logs/pipeline/S0/gates/3000/export/final.pt",
   "scen": "steer4",
   "seed": 205,
   "fell": 39.264500000005455,
@@ -43042,7 +43042,7 @@
   ]
  },
  {
-  "model": "/home/team8914/interiit/xterra_high_speed_challenge/logs/pipeline/S0/gates/3000/export/final.pt",
+  "model": "logs/pipeline/S0/gates/3000/export/final.pt",
   "scen": "steer4",
   "seed": 206,
   "fell": null,
@@ -43061,7 +43061,7 @@
   "tail": []
  },
  {
-  "model": "/home/team8914/interiit/xterra_high_speed_challenge/logs/pipeline/S0/gates/3000/export/final.pt",
+  "model": "logs/pipeline/S0/gates/3000/export/final.pt",
   "scen": "steer4",
   "seed": 207,
   "fell": 47.40450000004432,
@@ -44482,7 +44482,7 @@
   ]
  },
  {
-  "model": "/home/team8914/interiit/xterra_high_speed_challenge/logs/pipeline/S0/gates/3000/export/final.pt",
+  "model": "logs/pipeline/S0/gates/3000/export/final.pt",
   "scen": "steer4",
   "seed": 208,
   "fell": null,
@@ -44499,7 +44499,7 @@
   "tail": []
  },
  {
-  "model": "/home/team8914/interiit/xterra_high_speed_challenge/logs/pipeline/S0/gates/3000/export/final.pt",
+  "model": "logs/pipeline/S0/gates/3000/export/final.pt",
   "scen": "steer4",
   "seed": 209,
   "fell": 5.062499999999914,
@@ -45919,7 +45919,7 @@
   ]
  },
  {
-  "model": "/home/team8914/interiit/xterra_high_speed_challenge/logs/pipeline/S0/gates/3000/export/final.pt",
+  "model": "logs/pipeline/S0/gates/3000/export/final.pt",
   "scen": "steer4",
   "seed": 210,
   "fell": null,
@@ -45936,7 +45936,7 @@
   "tail": []
  },
  {
-  "model": "/home/team8914/interiit/xterra_high_speed_challenge/logs/pipeline/S0/gates/3000/export/final.pt",
+  "model": "logs/pipeline/S0/gates/3000/export/final.pt",
   "scen": "steer4",
   "seed": 211,
   "fell": null,
@@ -45955,7 +45955,7 @@
   "tail": []
  },
  {
-  "model": "/home/team8914/interiit/xterra_high_speed_challenge/logs/pipeline/S0/gates/3000/export/final.pt",
+  "model": "logs/pipeline/S0/gates/3000/export/final.pt",
   "scen": "steer4",
   "seed": 212,
   "fell": null,
@@ -45972,7 +45972,7 @@
   "tail": []
  },
  {
-  "model": "/home/team8914/interiit/xterra_high_speed_challenge/logs/pipeline/S0/gates/3000/export/final.pt",
+  "model": "logs/pipeline/S0/gates/3000/export/final.pt",
   "scen": "steer4",
   "seed": 213,
   "fell": null,
@@ -45989,7 +45989,7 @@
   "tail": []
  },
  {
-  "model": "/home/team8914/interiit/xterra_high_speed_challenge/logs/pipeline/S0/gates/3000/export/final.pt",
+  "model": "logs/pipeline/S0/gates/3000/export/final.pt",
   "scen": "steer4",
   "seed": 214,
   "fell": null,
@@ -46006,7 +46006,7 @@
   "tail": []
  },
  {
-  "model": "/home/team8914/interiit/xterra_high_speed_challenge/logs/pipeline/S0/gates/3000/export/final.pt",
+  "model": "logs/pipeline/S0/gates/3000/export/final.pt",
   "scen": "steer4",
   "seed": 215,
   "fell": 52.8445000000703,
@@ -47426,7 +47426,7 @@
   ]
  },
  {
-  "model": "/home/team8914/interiit/xterra_high_speed_challenge/logs/pipeline/S0/gates/3000/export/final.pt",
+  "model": "logs/pipeline/S0/gates/3000/export/final.pt",
   "scen": "steer4",
   "seed": 216,
   "fell": null,
@@ -47445,7 +47445,7 @@
   "tail": []
  },
  {
-  "model": "/home/team8914/interiit/xterra_high_speed_challenge/logs/pipeline/S0/gates/3000/export/final.pt",
+  "model": "logs/pipeline/S0/gates/3000/export/final.pt",
   "scen": "steer4",
   "seed": 217,
   "fell": null,
@@ -47464,7 +47464,7 @@
   "tail": []
  },
  {
-  "model": "/home/team8914/interiit/xterra_high_speed_challenge/logs/pipeline/S0/gates/3000/export/final.pt",
+  "model": "logs/pipeline/S0/gates/3000/export/final.pt",
   "scen": "steer4",
   "seed": 218,
   "fell": 6.066999999999357,
@@ -48884,7 +48884,7 @@
   ]
  },
  {
-  "model": "/home/team8914/interiit/xterra_high_speed_challenge/logs/pipeline/S0/gates/3000/export/final.pt",
+  "model": "logs/pipeline/S0/gates/3000/export/final.pt",
   "scen": "steer4",
   "seed": 219,
   "fell": null,
@@ -48903,7 +48903,7 @@
   "tail": []
  },
  {
-  "model": "/home/team8914/interiit/xterra_high_speed_challenge/logs/pipeline/S0/gates/3000/export/final.pt",
+  "model": "logs/pipeline/S0/gates/3000/export/final.pt",
   "scen": "steer4",
   "seed": 220,
   "fell": 40.08450000000937,
@@ -50323,7 +50323,7 @@
   ]
  },
  {
-  "model": "/home/team8914/interiit/xterra_high_speed_challenge/logs/pipeline/S0/gates/3000/export/final.pt",
+  "model": "logs/pipeline/S0/gates/3000/export/final.pt",
   "scen": "steer4",
   "seed": 221,
   "fell": null,
@@ -50342,7 +50342,7 @@
   "tail": []
  },
  {
-  "model": "/home/team8914/interiit/xterra_high_speed_challenge/logs/pipeline/S0/gates/3000/export/final.pt",
+  "model": "logs/pipeline/S0/gates/3000/export/final.pt",
   "scen": "steer4",
   "seed": 222,
   "fell": null,
@@ -50362,7 +50362,7 @@
   "tail": []
  },
  {
-  "model": "/home/team8914/interiit/xterra_high_speed_challenge/logs/pipeline/S0/gates/3000/export/final.pt",
+  "model": "logs/pipeline/S0/gates/3000/export/final.pt",
   "scen": "steer4",
   "seed": 223,
   "fell": 29.79049999997592,

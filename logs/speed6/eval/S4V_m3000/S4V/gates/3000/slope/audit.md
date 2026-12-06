@@ -1,4 +1,4 @@
-# Deployability audit: `/home/team8914/interiit/xterra_speed6/logs/speed6/eval/S4V_m3000/S4V/gates/3000/export/final.pt`
+# Deployability audit: `logs/speed6/eval/S4V_m3000/S4V/gates/3000/export/final.pt`
 
 **Gate: FAIL**, 295/300 checks pass. Top speed: .
 

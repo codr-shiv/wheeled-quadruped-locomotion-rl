@@ -1,0 +1,35 @@
+{
+ "cmd": [
+  "<env>/bin/python",
+  "scripts/mjlab/train.py",
+  "--task",
+  "xTerra-Mjlab-Velocity-Dhav1w-E2E-PBT",
+  "--num_envs",
+  "4096",
+  "--device",
+  "cuda:0",
+  "--max_iterations",
+  "501",
+  "--experiment_name",
+  "mjlab/dhav1w/robustmaxnew7",
+  "--run_name",
+  "rm7_r01_m1",
+  "--logger",
+  "tensorboard",
+  "--headless",
+  "--seed",
+  "3001",
+  "--warm_start",
+  "logs/robustmaxnew7/hub/ref/model_REF.pt"
+ ],
+ "env": {
+  "XT_E2E_CONFIG": "logs/robustmaxnew7/hub/rounds/r01/m1/work/pipeline.yaml",
+  "XT_E2E_CAP": "7.0",
+  "XT_E2E_CARRIED": "logs/robustmaxnew7/hub/ref/carried_ranges.json",
+  "XT_CARRY_CURRICULUM": "1",
+  "XT_ANCHOR_BETA": "0.15",
+  "XT_ANCHOR_CKPT": "logs/robustmaxnew7/hub/ref/model_REF.pt",
+  "OMP_NUM_THREADS": "4",
+  "PYTORCH_CUDA_ALLOC_CONF": "expandable_segments:True"
+ }
+}

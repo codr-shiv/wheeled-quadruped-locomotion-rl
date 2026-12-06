@@ -1,4 +1,4 @@
-# Deployability audit: `/home/team8914/interiit/xterra_speed6/logs/speed6/eval/S6_m200/S4V/gates/200/export/final.pt`
+# Deployability audit: `logs/speed6/eval/S6_m200/S4V/gates/200/export/final.pt`
 
 **Gate: FAIL**, 280/307 checks pass. Top speed: top_speed_0kg 6.02 m/s, top_speed_10kg 4.96 m/s.
 

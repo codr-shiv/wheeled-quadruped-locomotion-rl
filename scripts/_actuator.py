@@ -52,7 +52,7 @@ _FALLBACK_DC = {
 # Official XTerra leg-actuator curve (o40, G = 10; organisers' torque-sensor sweep, P50 fit, posted 2026-11-27), the
 # same implementation the training actuator uses (xterra_loco/actuator_curves.py):
 #   "xterra2026"         motoring = the curve, braking = the curve flipped (Review Meet 1). = the TRAINING law.
-#   "xterra2026_dcbrake" motoring = the curve, braking = the DC law's limit: the law best_s2 was trained on,
+#   "xterra2026_dcbrake" motoring = the curve, braking = the DC law's limit: the law the earlier baseline was trained on,
 #                        kept only to compare against that baseline.
 XT2026_LAWS = ("xterra2026", "xterra2026_dcbrake")
 xt2026_motoring = _xtc.motoring_np
@@ -66,7 +66,7 @@ def add_actuator_args(parser: argparse.ArgumentParser) -> None:
              "else the flat effort cap. 'ideal' forces the flat cap, which is "
              "what runs before 2026-07-23 used -- pass it to reproduce them. 'xterra2026' "
              "uses the organisers' measured leg curve with flipped braking (= training); 'xterra2026_dcbrake' keeps "
-             "the DC braking limit (best_s2's training law).")
+             "the DC braking limit (the earlier baseline's training law).")
     parser.add_argument(
         "--actuator-report", action="store_true",
         help="Print the resolved per-joint torque-speed parameters and exit "

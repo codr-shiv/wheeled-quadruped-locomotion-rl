@@ -6,7 +6,7 @@
 # xterra_loco/mjlab/assets/dhav1w/dhav1w_constants.py.
 #
 # Sources for every value: docs/DEPLOYABILITY_RESEARCH.md, docs/handover/TRAINING_GUIDE.md,
-# docs/handover/AUTONOMOUS_RUN_REPORT.md (the earlier lineage that produced baselines/best_s2).
+# docs/handover/AUTONOMOUS_RUN_REPORT.md (the earlier lineage that produced baselines/earlier_baseline).
 
 seed: 42
 num_envs: 4096
@@ -37,7 +37,7 @@ command:
   # top-band error over 3 windows, demote > 0.30, never below the wheel limit). From S2 on, the cap is frozen at the
   # value S1 reached (XT_E2E_CAP, set by the orchestrator).
   speed_cap: 5.5
-  # From S1 on, vy and yaw are held at their full ranges (vy +-max_y, yaw +-max_yaw), as best_s2's lineage did from
+  # From S1 on, vy and yaw are held at their full ranges (vy +-max_y, yaw +-max_yaw), as earlier_baseline's lineage did from
   # run A on; only forward speed keeps a curriculum. In S0 the legged_gym rule did not widen yaw past +-1.0 (yaw
   # tracking ~0.58 of its weight on obstacle terrain vs the 0.8 bar), so it would never have trained 1.0-1.5 rad/s.
   fixed_axes_from: S1
@@ -207,7 +207,7 @@ final:
   # Off until the speed stages exist again (user 2026-11-30): `run` ends after the last stage.
   enabled: false
   # Forward clamps evaluated at `final` below each candidate's trained cap (plus the other candidate's cap), on the
-  # fresh seeds; the fastest variant whose fall rate is <= best_s2 raw's ships (run_pipeline.final_pick).
+  # fresh seeds; the fastest variant whose fall rate is <= earlier_baseline raw's ships (run_pipeline.final_pick).
   # A safety net: falls at gamma 1 are mainly caused by the 10 kg corner payload (docs/handover/e2e_live/
   # S1_FALLS_DIAGNOSIS.md, correction 21:15), so a lower clamp ships only if it is measurably safer on fresh seeds.
   vx_clamps: [3.44, 3.8]

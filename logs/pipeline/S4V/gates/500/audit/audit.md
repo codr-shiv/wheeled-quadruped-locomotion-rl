@@ -1,4 +1,4 @@
-# Deployability audit: `/home/team8914/interiit/xterra_high_speed_challenge/logs/pipeline/S4V/gates/500/export/final.pt`
+# Deployability audit: `logs/pipeline/S4V/gates/500/export/final.pt`
 
 **Gate: FAIL**, 280/307 checks pass. Top speed: top_speed_0kg 4.04 m/s, top_speed_10kg 3.27 m/s.
 

@@ -1,4 +1,4 @@
-# Deployability audit: `/home/team8914/interiit/xterra_high_speed_challenge/logs/pipeline/S4V/gates/2500/export/final.pt`
+# Deployability audit: `logs/pipeline/S4V/gates/2500/export/final.pt`
 
 **Gate: FAIL**, 288/296 checks pass. Top speed: .
 
@@ -17,7 +17,7 @@
 
 ## Scenario errors
 
-- slope15_up_3_0kg: ValueError: ParseXML: empty file '/home/team8914/interiit/xterra_high_speed_challenge/xterra_loco/mjlab/assets/dhav1w/xmls/scene_flat.xml'
+- slope15_up_3_0kg: ValueError: ParseXML: empty file 'xterra_loco/mjlab/assets/dhav1w/xmls/scene_flat.xml'
 
 ## Per-scenario summary
 

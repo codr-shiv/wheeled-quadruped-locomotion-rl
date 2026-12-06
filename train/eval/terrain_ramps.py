@@ -13,6 +13,9 @@ underneath the surface (hidden); only near a ramp's foot can one stick out. Use 
 Motor law: like Terrain.py, the organisers' DC default; XT_ACT_LAW=xterra2026 swaps in the training law (as in
 train/eval/terrain_headless.py).
 
+Transmitter (Terrain.py --rc): full right stick forward = --rc-vx-max (default 7.0 m/s, the trained cap; the vendored
+_rc_input default is 6.0), set in process.
+
 usage (from the repo root; every Terrain.py option passes through):
   python train/eval/terrain_ramps.py --model logs/pipeline/S4V/gates/3000/export/final.pt --gamma 1.0
   python train/eval/terrain_ramps.py --model <final.pt> --angles 10 15 20 25 --ramp-len 8 --plateau 6 --start 12
@@ -72,17 +75,52 @@ def ramp_course(angles: list[float], ramp_len: float, plateau: float, start: flo
     return g, {"x_start": start, "x_end": x, "top_m": sum(ramp_len * math.sin(math.radians(a)) for a in angles)}
 
 
-def main() -> None:
-    ap = argparse.ArgumentParser(add_help=False)
-    ap.add_argument("--angles", type=float, nargs="*", default=[10.0, 15.0, 20.0, 25.0])
-    ap.add_argument("--ramp-len", type=float, default=8.0, help="length of each incline along its surface (m)")
-    ap.add_argument("--plateau", type=float, default=6.0, help="flat length between inclines (m)")
-    ap.add_argument("--start", type=float, default=12.0, help="x of the first ramp's foot (spawn at x ~ 0)")
-    ap.add_argument("--ramp-width", type=float, default=12.0)
-    ap.add_argument("--no-obstacles", action="store_true", help="drop Terrain.py's obstacles (clean ramps)")
-    mine, rest = ap.parse_known_args()
+RC_VX_MAX = 7.0   # full right stick forward = the trained / exported forward cap (final.pt clamps vx to 7.0)
 
-    # model paths are given relative to where the user runs this; resolve them before changing directory
+
+def set_rc_vx_max(vx_max: float) -> None:
+    """Full-stick forward command of the FlySky transmitter (Terrain.py --rc). The vendored _rc_input.LIMITS has
+    vx +-6 m/s; this raises the forward end in process (reverse unchanged), so nothing in third_party is edited.
+    RCInput copies LIMITS when Terrain.py creates it, after this runs."""
+    import _rc_input   # Terrain.py's scripts folder is on sys.path; the same module object Terrain.py imports
+    _rc_input.LIMITS["vx"] = (_rc_input.LIMITS["vx"][0], float(vx_max))
+
+
+def add_ramp_args(ap: argparse.ArgumentParser, prefix: str = "") -> None:
+    ap.add_argument(f"--{prefix}angles", type=float, nargs="*", default=[10.0, 15.0, 20.0, 25.0],
+                    help="incline angles in degrees, climbed in this order, then descended in reverse")
+    ap.add_argument(f"--{prefix}ramp-len" if not prefix else f"--{prefix}len", type=float, default=8.0,
+                    help="length of each incline along its surface (m)")
+    ap.add_argument(f"--{prefix}plateau", type=float, default=6.0, help="flat length between inclines (m)")
+    ap.add_argument(f"--{prefix}start", type=float, default=12.0, help="x of the first ramp's foot (spawn at x ~ 0)")
+    ap.add_argument(f"--{prefix}ramp-width" if not prefix else f"--{prefix}width", type=float, default=12.0)
+    ap.add_argument("--no-obstacles", action="store_true", help="drop Terrain.py's obstacles (clean ramps)")
+
+
+def install_ramps(TR, angles, ramp_len, plateau, start, width, no_obstacles) -> None:
+    """Wrap Terrain.py's scene builder: after it writes its scene XML, insert the ramp course into the worldbody."""
+    orig = TR.build_gamma_scene
+
+    def build_with_ramps(*a, **k):
+        path = Path(orig(*a, **k))
+        xml = path.read_text()
+        if no_obstacles:
+            # mocap obstacle bodies are one line each (_as_mocap_body): drop every line holding a tr_obs_ geom
+            xml = "\n".join(ln for ln in xml.splitlines() if "tr_obs_" not in ln) + "\n"
+        geoms, info = ramp_course(angles, ramp_len, plateau, start, width)
+        xml = xml.replace("  </worldbody>", "\n".join(geoms) + "\n  </worldbody>", 1)
+        path.write_text(xml)
+        print(f"  Ramps       : {' / '.join(f'{x:g}' for x in angles)} deg up then down, "
+              f"x {info['x_start']:.0f} -> {info['x_end']:.0f} m, top {info['top_m']:.2f} m, "
+              f"width {width:g} m" + (" (obstacles removed)" if no_obstacles else ""))
+        return path
+
+    TR.build_gamma_scene = build_with_ramps
+
+
+def resolve_model_args(rest: list[str]) -> list[str]:
+    """Model paths are given relative to where the user runs this; resolve them before changing directory."""
+    rest = list(rest)
     for j, tok in enumerate(rest):
         if tok in ("--model", "-m") and j + 1 < len(rest):
             rest[j + 1] = str(Path(rest[j + 1]).resolve())
@@ -90,6 +128,21 @@ def main() -> None:
             rest[j] = "--model=" + str(Path(tok.split("=", 1)[1]).resolve())
         elif tok.endswith(".pt") and not tok.startswith("-") and (j == 0 or rest[j - 1] not in ("--model", "-m")):
             rest[j] = str(Path(tok).resolve())
+    return rest
+
+
+def main() -> None:
+    ap = argparse.ArgumentParser(add_help=False, allow_abbrev=False)   # a bare --rc must stay Terrain.py's
+    ap.add_argument("--angles", type=float, nargs="*", default=[10.0, 15.0, 20.0, 25.0])
+    ap.add_argument("--ramp-len", type=float, default=8.0, help="length of each incline along its surface (m)")
+    ap.add_argument("--plateau", type=float, default=6.0, help="flat length between inclines (m)")
+    ap.add_argument("--start", type=float, default=12.0, help="x of the first ramp's foot (spawn at x ~ 0)")
+    ap.add_argument("--ramp-width", type=float, default=12.0)
+    ap.add_argument("--no-obstacles", action="store_true", help="drop Terrain.py's obstacles (clean ramps)")
+    ap.add_argument("--rc-vx-max", type=float, default=RC_VX_MAX,
+                    help=f"transmitter full-stick forward speed, m/s (default {RC_VX_MAX:g}; vendored default 6)")
+    mine, rest = ap.parse_known_args()
+    rest = resolve_model_args(rest)
     os.chdir(VENDOR)                      # Terrain.py's own paths are relative to the evaluator root
     sys.path.insert(0, str(VENDOR / "scripts"))
     spec = importlib.util.spec_from_file_location("Terrain", str(VENDOR / "scripts" / "Terrain.py"))
@@ -107,23 +160,8 @@ def main() -> None:
             b = _lb(*a, **k); b.actuator_args.actuator_model = law; return b
         TR.pdr.load_policy_bundle = _load
 
-    orig = TR.build_gamma_scene
-
-    def build_with_ramps(*a, **k):
-        path = Path(orig(*a, **k))
-        xml = path.read_text()
-        if mine.no_obstacles:
-            # mocap obstacle bodies are one line each (_as_mocap_body): drop every line holding a tr_obs_ geom
-            xml = "\n".join(ln for ln in xml.splitlines() if "tr_obs_" not in ln) + "\n"
-        geoms, info = ramp_course(mine.angles, mine.ramp_len, mine.plateau, mine.start, mine.ramp_width)
-        xml = xml.replace("  </worldbody>", "\n".join(geoms) + "\n  </worldbody>", 1)
-        path.write_text(xml)
-        print(f"  Ramps       : {' / '.join(f'{x:g}' for x in mine.angles)} deg up then down, "
-              f"x {info['x_start']:.0f} -> {info['x_end']:.0f} m, top {info['top_m']:.2f} m, "
-              f"width {mine.ramp_width:g} m" + (" (obstacles removed)" if mine.no_obstacles else ""))
-        return path
-
-    TR.build_gamma_scene = build_with_ramps
+    install_ramps(TR, mine.angles, mine.ramp_len, mine.plateau, mine.start, mine.ramp_width, mine.no_obstacles)
+    set_rc_vx_max(mine.rc_vx_max)
     sys.path.insert(0, str(REPO / "train" / "eval"))
     from wheel_eval_hook import install_from_env as _install_wheel_eval  # noqa: E402
     _install_wheel_eval()

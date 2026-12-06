@@ -25,6 +25,7 @@ import torch
 import yaml
 
 from xterra_loco.mjlab.assets.dhav1w.dhav1w_constants import WHEEL_NO_LOAD_SPEED, WHEEL_ROLL_LIMIT  # noqa: E402
+from xterra_loco.deploy.torchscript import save_portable  # noqa: E402
 
 TRAINED = {"lin_vel_x": (-1.5, WHEEL_ROLL_LIMIT), "lin_vel_y": (-1.0, 1.0), "ang_vel_z": (-1.5, 1.5)}
 ONE_STEP, HISTORY = 60, 6
@@ -305,7 +306,7 @@ def main() -> int:
                              "rule": "newest frame: all |cmd| < cmd_eps and all |wheel speed| < eps -> wheel actions 0"}
     else:
         dep.pop("wheel_lock", None)
-    wrapped.save(str(a.out / "final.pt"))
+    save_portable(wrapped, a.out / "final.pt")   # no machine paths in the archive (xterra_loco/deploy/torchscript.py)
     dep["twist_command"] = {k: list(v) for k, v in TRAINED.items()}
     dep["command_clamp"] = {"in_policy": True, **{k: list(v) for k, v in TRAINED.items()},
                             **({"lat_acc_max": float(a.lat_acc)} if a.lat_acc > 0 else {})}

@@ -1,0 +1,10 @@
+{
+ "m300": {
+  "ckpt": "logs/robustmaxnew7/hub/rounds/r01/m1/out/model_300.pt",
+  "gpu": "logs/robustmaxnew7/hub/rounds/r01/m1/eval_m300/gpu.json"
+ },
+ "last": {
+  "ckpt": "logs/robustmaxnew7/hub/rounds/r01/m1/out/model_500.pt",
+  "gpu": "logs/robustmaxnew7/hub/rounds/r01/m1/eval/gpu.json"
+ }
+}

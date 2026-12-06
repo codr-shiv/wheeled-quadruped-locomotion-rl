@@ -11,8 +11,8 @@ import torch
 REPO = Path(__file__).resolve().parents[1]
 S5_WINNER = REPO / "logs/pipeline/S4/selected/model_1500.pt"
 # the offline branch configs of the adopted S6 phases (provenance, run_pipeline.adopt; 2026-11-30 16:16)
-G_CFG = "logs/pipeline/_superseded_20261130_s5_s6_GI/S6_G/adopted/s6_G_acs.yaml"
-I_CFG = "logs/pipeline/_superseded_20261130_s5_s6_GI/S6_I/adopted/s6_I_thigh.yaml"
+G_CFG = "tests/data/superseded_s5_s6_GI/S6_G/adopted/s6_G_acs.yaml"
+I_CFG = "tests/data/superseded_s5_s6_GI/S6_I/adopted/s6_I_thigh.yaml"
 
 
 def _fake_cmd(vx_body, cmd_x, delta, floor):
@@ -58,7 +58,7 @@ class TestBranchConfigs(unittest.TestCase):
         tw = self._s6(G_CFG).commands["twist"]
         self.assertEqual((tw.acs_delta, round(tw.acs_floor, 2)), (1.0, 3.01))
         self.assertEqual((tw.rel_atcap_envs, tw.atcap_band_frac), (0.2, 0.1))   # at-cap lane already in S6
-        # (branch F, anchored to best_s2, was rejected by the user 2026-11-30 13:55: not reproducible)
+        # (branch F, anchored to an earlier baseline, was rejected by the user 2026-11-30 13:55: not reproducible)
 
     def test_cap_55_reaches_s6(self):
         old = os.environ.get("XT_E2E_CAP")
@@ -73,7 +73,7 @@ class TestBranchConfigs(unittest.TestCase):
                 os.environ["XT_E2E_CAP"] = old
 
     def test_launcher_syntax(self):
-        subprocess.run(["bash", "-n", str(REPO / "logs/pipeline/_superseded_20261130_s5_s6_GI/S6_G/adopted/launch_speed_branch.sh")], check=True)
+        subprocess.run(["bash", "-n", str(REPO / "tests/data/superseded_s5_s6_GI/S6_G/adopted/launch_speed_branch.sh")], check=True)
 
 
 if __name__ == "__main__":
