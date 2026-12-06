@@ -203,7 +203,7 @@ class TestAdoptCheckReal(unittest.TestCase):
         import subprocess
         env = {**os.environ, "OMP_NUM_THREADS": "1", "XT_E2E_CONFIG": str(REPO / "configs/pipeline.yaml"),
                "XT_E2E_PHASE": phase, "XT_CARRY_CURRICULUM": "1", "XT_E2E_CAP": "5.5",
-               "XT_E2E_CARRIED": str(REPO / "logs/pipeline/_superseded_20261130_s5_s6_GI/S5/carried_ranges.json"),
+               "XT_E2E_CARRIED": str(REPO / "discarded_logs/pipeline_superseded_20261130_s5_s6_GI/S5/carried_ranges.json"),
                "XT_ANCHOR_BETA": "0.1", "XT_ANCHOR_CKPT": str(S5_WINNER)}   # agent.yaml records the AnchoredPPO class
         r = subprocess.run([rp.PY, str(REPO / "train/adopt_check.py"), "xTerra-Mjlab-Velocity-Dhav1w-E2E-S6", str(REAL_I),
                             "42", "mjlab/dhav1w/e2e"], cwd=REPO, env=env, capture_output=True, text=True, timeout=300)

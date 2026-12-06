@@ -21,8 +21,9 @@ USES = re.compile(r"^\s*(from|import)\s+(xterra_loco|_actuator|_rewards|_scene_b
 ENTRY = re.compile(r"^(scripts|train)/")
 # on the submitted path: must not name another worktree / download folder / machine
 ON_PATH = ("train/run_all.py", "train/run_pipeline.py", "train/branches/launch_speedlane.sh",
-           "train/branches/launch_conv2.sh", "train/branches/tb_sync_final.py", "scripts/mjlab/train.py",
-           "scripts/export_deploy.py", "scripts/export_final.py", "configs/pipeline.yaml")
+           "train/branches/launch_finetune.sh", "train/branches/tb_sync_final.py", "train/branches/tb_from_console.py",
+           "train/branches/eval_ft.py", "train/branches/evaluation_from_search.py", "scripts/mjlab/train.py", "scripts/export_deploy.py", "scripts/export_final.py",
+           "configs/pipeline.yaml", "configs/branches/FT1.yaml")
 FOREIGN = re.compile(r"/home/\w+/interiit/(?!xterra_final_submission)|Downloads/|x_constrained_test")
 
 

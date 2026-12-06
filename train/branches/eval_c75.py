@@ -1,4 +1,5 @@
-"""Evaluation battery of final.pt (step 19 C75) and of its start E75_399, same seeds.
+"""Evaluation battery of C75 (method A convergence of E75_399; not on the current path, docs/convergence/
+ACTION_STD_CONVERGENCE.md) and of its start E75_399, same seeds.
 
 train/branches/eval_actionreduction.py's battery (export with the submission's flags; Terrain.py broad screen 288 runs
 from seed 200 + 288 fresh runs from seed 300, 10 kg at a corner, random per-wheel friction; flat speed probe 5.5-7.5

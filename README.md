@@ -5,14 +5,12 @@ input (6 x 60 history of joint states and IMU, the provided layout, `deploy.yaml
 targets, 4 wheel velocity targets). `final.pt` is trained end to end from iteration 0 by one command
 (`python train/run_all.py`).
 
-**final.pt** = step 19 **C75** model_1000: the action-std convergence (method A) of E75, the edge-case stage on S75. Mean action std **0.250** (organisers' guideline < 0.3). TorchScript of: zero-command
-wheel lock, heading hold (gain 2.0, yaw integrated from the gyro, only while moving with a zero yaw command), command
-clamp to the trained range (vx -1.5..7.5 m/s, vy +-1.0 m/s, wz +-1.5 rad/s), lateral-acceleration envelope
-(|wz| <= 2.943 / |vx|) and the actor (MLP 360-512-256-128-16, ELU). Results: `logs/eval/EVALUATION.md`; card:
-`submission/MODEL_CARD.md`.
-
-The separately exported GPU 3 robustness member m1 / model_300 is available with its own deployment metadata at
-[`submission/seedha_chalan_master/`](submission/seedha_chalan_master/). Its README includes a MuJoCo test command.
+**final.pt** = step 18 **FT1** model_300: the robustness fine-tune of S75_300 (GPU3 search, round 1, member m1:
+reward group G1 attitude / CG x1.4, frozen forces, cap 7.0; [docs/finetune/FT1.md](docs/finetune/FT1.md)). Mean action
+std 1.82 (no action-std convergence after FT1; organisers' guideline < 0.3). TorchScript of: zero-command wheel lock,
+heading hold (gain 2.0, yaw integrated from the gyro, only while moving with a zero yaw command), command clamp to the
+trained range (vx -1.5..7.0 m/s, vy +-1.0 m/s, wz +-1.5 rad/s), lateral-acceleration envelope (|wz| <= 2.943 / |vx|)
+and the actor (MLP 360-512-256-128-16, ELU). Card: `submission/MODEL_CARD.md`; logs and stage names: [logs/README.md](logs/README.md).
 
 ## Repository layout (endterm guidelines, section 2)
 
@@ -20,11 +18,11 @@ The separately exported GPU 3 robustness member m1 / model_300 is available with
 |---|---|
 | `final.pt` | the policy (TorchScript), loadable by `runners/` |
 | `runners/` | `policy.py` (architecture and loader), `run_policy.py` (50 Hz inference loop, observation builder from `deploy.yaml`) |
-| `train/`, `configs/` | `train/run_all.py` (the whole curriculum, one command), `train/run_pipeline.py` (stages S0-S4V), `train/branches/launch_speedlane.sh` (stages S5A-E75), `train/branches/launch_conv2.sh` (C75), `scripts/mjlab/train.py` (PPO); environment, reward, curriculum and domain-randomisation code in `xterra_loco/`; every value in `configs/pipeline.yaml` and `configs/branches/<STAGE>.yaml`; seeds in the configs and `train/run_all.py` (42) |
-| `logs/` | `pipeline/<S0..S4V>/` and `speed6/<08_S5A..19_C75>/`: every training run of the path (TensorBoard events, resolved params, console log, the checkpoint the next stage started from), gates and evaluations; `tensorboard/curriculum/`: **one continuous TensorBoard run from S0 iteration 0 to C75 model_1000 (iteration 21 312)**; `eval/`: speed, CoT, push recovery, payload of `final.pt`; `STAGE_NAMES.md`; `run_all.log` |
+| `train/`, `configs/` | `train/run_all.py` (the whole curriculum, one command), `train/run_pipeline.py` (stages S0-S4V), `train/branches/launch_speedlane.sh` (stages S5A-S75), `train/branches/launch_finetune.sh` (FT1), `scripts/mjlab/train.py` (PPO); environment, reward, curriculum and domain-randomisation code in `xterra_loco/`; every value in `configs/pipeline.yaml` and `configs/branches/<STAGE>.yaml`; seeds in the configs and `train/run_all.py` (42; FT1 3001) |
+| `logs/` | `pipeline/<S0..S4V>/`, `speed6/<08_S5A..17_S75>/` and `finetune/FT1/`: every training run of the path (TensorBoard events, resolved params, console log, the checkpoint the next stage started from), gates and evaluations; `tensorboard/curriculum/`: **one continuous TensorBoard run from S0 iteration 0 to FT1 model_300 (iteration 20 212)**; `eval/`: speed, CoT, push recovery, payload of `final.pt`; `run_all.log`; **`README.md`: old -> new stage names and where every log is**. Runs off the path: `discarded_logs/` (not tracked) |
 | `submission/` | `final.pt`, `deploy.yaml` (copies of the root files), `final_weights.pt` (the training checkpoint), `agent.yaml`, `MODEL_CARD.md` |
 | `report/`, `presentation/` | technical report (source) and novelty presentation |
-| `docs/` | curriculum design notes for S0-S4V and S5A-C75; `docs/handover/`: the design notes the configs and code cite (slopes, speed, self-collision, std convergence, training guide) |
+| `docs/` | curriculum design notes for S0-S4V and S5A-S75, `docs/finetune/` for FT1, `docs/convergence/ACTION_STD_CONVERGENCE.md` (action-std convergence methods A and B, end to end); `docs/handover/`: the design notes the configs and code cite (slopes, speed, self-collision, std convergence, training guide) |
 | `tests/` | `pytest tests/` (constants, motor law, environment, pipeline, export, runner) |
 | `third_party/xterra_ultimate_test/` | the team's Terrain.py stress test, vendored (commit 6f3d298) with one recorded patch: the 35 rad/s wheels (`PINNED_COMMIT`) |
 
@@ -47,7 +45,7 @@ python train/run_all.py --export       # + logs/eval/EVALUATION.md and the expor
 
 The curriculum. Each step warm-starts from the previous step's checkpoint (actor + critic; command and
 domain-randomisation curriculum and terrain levels carried; optimizer and iteration counter reset); from S5A on each
-stage also has a KL anchor to an earlier checkpoint. Stage names: `logs/STAGE_NAMES.md`.
+stage also has a KL anchor to an earlier checkpoint. Stage names (old -> new) and log locations: `logs/README.md`.
 
 | # | stage | iterations trained | checkpoint used next | what it adds |
 |---|---|---|---|---|
@@ -62,8 +60,7 @@ stage also has a KL anchor to an earlier checkpoint. Stage names: `logs/STAGE_NA
 | 15 | SW2 | 400 | 300 | [33, 35] rad/s from step 0, speed / thermal polish, cap 6.5, KL anchor 0.25 to SW1 |
 | 16 | S70 | 300 | 299 | the SW2 setup at cap 7.0 ([docs/speed6/REPRODUCE_SX_TO_S75.md](docs/speed6/REPRODUCE_SX_TO_S75.md)) |
 | 17 | S75 | 500 | 300 | the S70 setup at cap 7.5, KL anchor 0.25 to S70 (same doc) |
-| 18 | E75 | 400 | 399 | edge-case stage on S75_300: exact +20 ms sensor delay on half the robots, extra self-clearance pairs, 3D pyramid slopes <= 25 deg, fast multi-directional box / slope lanes with random spawn yaw; cap 7.5, KL anchor 0.35 to S75_300 ([docs/speed6/REPRODUCE_SX_TO_C75.md](docs/speed6/REPRODUCE_SX_TO_C75.md)) |
-| 19 | C75 | 1200 | 1000 = final.pt | action-std convergence of E75_399 (method A): std 1.86 -> 0.25 geometric over 1000 it (held to 1200), KL anchor beta 3.0 to E75_399 scaled by the current std, the exploration noise taken from the policy injected into the environment, entropy 0; E75's environment |
+| 18 | FT1 | 501 | 300 = final.pt | robustness fine-tune of S75_300 (GPU3 search round 1, member m1): reward group G1 (attitude / CG) x1.4, force ranges frozen at S4V's, wheels weighted toward 35 rad/s, cap 7.0, KL anchor 0.15 to S75_300 at every command, seed 3001 ([docs/finetune/FT1.md](docs/finetune/FT1.md)) |
 
 Stages S0-SX train on the earlier 40 rad/s wheels (`XT_WHEEL_ERA=w40`, set by `run_all.py`), SW1 onwards on the
 organisers' 33-35 rad/s wheels. Stages 8-13: [docs/speed6/SPEED6_REBUILD.md](docs/speed6/SPEED6_REBUILD.md).
@@ -88,26 +85,26 @@ not bit-identical (GPU nondeterminism).
 ```bash
 python runners/policy.py final.pt && python scripts/export_final.py --check final.pt      # loads, 360 -> 16
 # the battery behind logs/eval/EVALUATION.md (Terrain.py screen + fresh seeds + +20 ms delayed screen, speed probe,
-# deploy audit with CoT and pushes, slopes, 24 s torque RMS, organiser starter evaluator); writes logs/speed6/19_C75/eval/<tag>/
-python train/branches/eval_c75.py C75_m1000 logs/speed6/19_C75/selected/model_1000.pt --workers 12
-python train/branches/eval_c75.py E75_399 logs/speed6/18_E75/selected/model_399.pt --workers 12
-python train/run_all.py --export                                                        # rewrites EVALUATION.md + final.pt
+# deploy audit with CoT and pushes, slopes, 24 s torque RMS, organiser starter evaluator); writes logs/finetune/FT1/eval/<tag>/
+python train/branches/eval_ft.py FT1 FT1_m300 logs/finetune/FT1/selected/model_300.pt --cap 7.0 --workers 12
+python train/branches/eval_ft.py FT1 S75_300 logs/speed6/17_S75/selected/model_300.pt --cap 7.0 --workers 12
+python train/run_all.py --export                                                        # runs both, writes EVALUATION.md + final.pt
 XT_ACT_LAW=xterra2026 python train/eval/terrain_view_xt2026.py --model $PWD/final.pt --gamma 1.0   # watch it (MuJoCo GUI)
 ```
 
-Results of `final.pt` (simulation, 35 rad/s wheels; details and the E75_399 comparison in `logs/eval/EVALUATION.md`):
+Results of `final.pt` (simulation; GPU3's search evaluation of FT1 model_300, wheels capped at 34 rad/s). Speed, CoT,
+push recovery, lateral / yaw tracking and payload per corner: `logs/eval/EVALUATION.md` (written by
+`python train/branches/evaluation_from_search.py` from `logs/finetune/FT1/gpu3_r01_m1/`; `run_all.py --export`
+replaces it with the full battery above):
 
 | measure | value |
 |---|---|
-| mean action std | 0.250 |
-| flat speed, command 6.5 / 7.0 / 7.5 m/s, 0 kg (speed probe) | 6.80 / 6.94 / 7.03 m/s |
-| flat speed, command 6.5 / 7.0 / 7.5 m/s, 10 kg | 6.10 / 5.98 / 5.04 m/s |
-| organiser starter evaluator, step from standstill: 0 kg at 7.0 m/s / 10 kg at 6.5 m/s | 6.94 / 5.52 m/s |
-| mechanical CoT at 3 / 5 m/s | 0.319 / 0.390 |
-| 250 N pushes and kicks (standing with 10 kg, moving at 1 / 3 / 5 m/s) | no falls |
-| Terrain.py broad screen, 10 kg at a corner, random wheel friction (288 + 288 runs) | 35 + 25 falls (123/288 with +20 ms delay) |
+| mean action std | 1.82 |
+| flat speed, command 6.0 / 6.5 / 7.0 m/s, 0 kg (speed probe) | 6.04 / 6.41 / 6.60 m/s |
+| flat speed, command 6.0 / 6.5 / 7.0 m/s, 10 kg | 5.70 / 5.77 / 5.04 m/s |
+| Terrain.py broad screen, 10 kg at a corner, random wheel friction (288 + 288 fresh runs) | 13 + 13 falls |
 | slope battery 15-25 deg | 0 / 72 falls |
-| deploy audit | 279 / 307 checks |
+| deploy audit | 276 / 307 checks, 0 falls, 0 self-contacts |
 
 ## Novelty: the centre-of-gravity bound on the stroking gait
 

@@ -11,8 +11,8 @@ import torch
 REPO = Path(__file__).resolve().parents[1]
 S5_WINNER = REPO / "logs/pipeline/S4/selected/model_1500.pt"
 # the offline branch configs of the adopted S6 phases (provenance, run_pipeline.adopt; 2026-11-30 16:16)
-G_CFG = "logs/pipeline/_superseded_20261130_s5_s6_GI/S6_G/adopted/s6_G_acs.yaml"
-I_CFG = "logs/pipeline/_superseded_20261130_s5_s6_GI/S6_I/adopted/s6_I_thigh.yaml"
+G_CFG = "tests/data/superseded_s5_s6_GI/S6_G/adopted/s6_G_acs.yaml"
+I_CFG = "tests/data/superseded_s5_s6_GI/S6_I/adopted/s6_I_thigh.yaml"
 
 
 def _fake_cmd(vx_body, cmd_x, delta, floor):
@@ -73,7 +73,7 @@ class TestBranchConfigs(unittest.TestCase):
                 os.environ["XT_E2E_CAP"] = old
 
     def test_launcher_syntax(self):
-        subprocess.run(["bash", "-n", str(REPO / "logs/pipeline/_superseded_20261130_s5_s6_GI/S6_G/adopted/launch_speed_branch.sh")], check=True)
+        subprocess.run(["bash", "-n", str(REPO / "tests/data/superseded_s5_s6_GI/S6_G/adopted/launch_speed_branch.sh")], check=True)
 
 
 if __name__ == "__main__":
