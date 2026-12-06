@@ -32,7 +32,7 @@ python runners/policy.py final.pt && python scripts/export_final.py --check fina
 python train/branches/eval_ft.py FT1 FT1_m300 logs/finetune/FT1/selected/model_300.pt --cap 7.0 --workers 12   # full eval battery
 XT_ACT_LAW=xterra2026 python train/eval/terrain_view_xt2026.py --model $PWD/final.pt --gamma 1.0     # watch it (MuJoCo GUI)
 
-tensorboard --logdir logs/tensorboard   # one continuous run, S0 iteration 0 -> FT1 model_300
+tensorboard --logdir logs/tensorboard   # one continuous run, S0 iteration 0 -> FT1 model_300 -> C75
 python train/branches/tb_sync_final.py  # rebuild that TensorBoard run after new logs
 ```
 
@@ -43,7 +43,10 @@ Training is reproducible as "same procedure from one command", not bit-identical
 **Curriculum pipeline**: `train/run_all.py` runs the whole thing — `train/run_pipeline.py` for the foundational
 stages S0 through S4V, then `train/branches/launch_speedlane.sh` for the speed-lane stages S5A through S75, then
 `train/branches/launch_finetune.sh` for the fine-tune stages FT1, FT2, ... (task E2E-PBT, reward-group scales from the
-config's `fine_tune` block; FT1 produces `final.pt`, see `docs/finetune/FT1.md`). Every
+config's `fine_tune` block; see `docs/finetune/FT1.md`), then `train/branches/launch_conv2.sh` for the action-std
+convergence stage C75 (method B on FT1_300, checkpoint chosen automatically by the eval battery + vetoes; it becomes
+`final.pt` via `--export`; `docs/convergence/ACTION_STD_CONVERGENCE.md` section 9). Until C75 is trained, `final.pt`
+is FT1 model_300. Every
 stage warm-starts from the previous stage's checkpoint (actor + critic); command/domain-randomization curriculum and
 terrain levels carry over; optimizer and iteration counter reset. From S5A on, each stage also KL-anchors to an
 earlier checkpoint to bound drift. The full stage table (what each adds, iterations, KL anchors) is in
@@ -99,7 +102,7 @@ ground projection against the four-wheel axle rectangle (quadratic near-center p
 penalty outside the rectangle) — this is what lets strokes on driven wheels add speed above the wheels' own rolling
 limit without the body swinging off its support.
 
-**Logs layout**: `logs/pipeline/<S0..S4V>/`, `logs/speed6/<08_S5A..17_S75>/` and `logs/finetune/FT<n>/` each hold that run's TensorBoard
+**Logs layout**: `logs/pipeline/<S0..S4V>/`, `logs/speed6/<08_S5A..17_S75>/`, `logs/finetune/FT<n>/` and `logs/convergence/C75/` each hold that run's TensorBoard
 events, resolved params, console log, and the checkpoint the next stage started from. `logs/tensorboard/curriculum`
 is the one continuous run across the whole path. `logs/eval/` holds the eval battery output for `final.pt`.
 Action-std convergence (methods A and B) is documented end to end in `docs/convergence/ACTION_STD_CONVERGENCE.md`.

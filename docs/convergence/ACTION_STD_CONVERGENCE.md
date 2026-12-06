@@ -6,9 +6,10 @@ the training trajectories, the evaluation batteries, the results, the decisions,
 so that another engineer or agent can re-run any of the four runs and check the result against the numbers here.
 
 **Status on this branch (2026-12-06):** the submitted `final.pt` is **FT1 model_300** (`docs/finetune/FT1.md`,
-mean action std **1.82**). No convergence stage is applied to it. The convergence runs below were made on S75_300 and
-on E75_399 (2026-12-05); E75 and C75 are not on the current training path (their logs are in `discarded_logs/` and
-in git history). Section 9 gives the exact command to apply either method to FT1.
+mean action std **1.82**). The convergence runs in sections 4-5 were made on S75_300 and on E75_399 (2026-12-05); E75
+and that earlier C75 (method A) are not on the current training path (their logs are in `discarded_logs/` and in git
+history). **Step 19 C75 = method B on FT1_300** is now the last stage of `train/run_all.py` (section 9): code ready,
+smoke-tested, not trained yet. In sections 4-6 "C75" means the earlier E75-based run.
 
 ## 0. Summary
 
@@ -334,19 +335,66 @@ Bit-identical results are not expected (GPU nondeterminism). A correct re-run sh
 | C75B (method B) run folder and console log | team PC only: `discarded_logs/c75_path_20261206/logs/him_rsl_rl/mjlab/e2e/dhav1w/2026-12-05_22-15-11_C75B/` (model_0 .. model_1199 every 100, events, params), `discarded_logs/c75_path_20261206/logs/speed6/C75B.train.log` |
 | S0 -> C75 TensorBoard run (C75 = stage 19) | git `dcaa12d:logs/tensorboard/curriculum/`; team PC `discarded_logs/c75_path_20261206/logs/tensorboard_S0_to_C75/` |
 
-## 9. Applying a method to the current final model (FT1) — not run
+## 9. Step 19 C75: method B on FT1_300 (the training path's last stage; wired 2026-12-06, not trained yet)
 
-FT1 trains in task `xTerra-Mjlab-Velocity-Dhav1w-E2E-PBT` with `configs/branches/FT1.yaml` at cap 7.0, so conv2 runs
-in that environment (the start model's own, as in both experiments):
+User 2026-12-06: the convergence stage of the path is **method B** on FT1's selected checkpoint, named **C75** (the
+name of the earlier method-A run on E75_399 is reused; that run is only in `discarded_logs/` and git `dcaa12d`), its
+checkpoint **chosen automatically**.
 
-```bash
-unset XT_ANCHOR_CMD_MAX XT_WHEEL_ERA
-bash train/branches/launch_conv2.sh CFT1A logs/finetune/FT1/selected/model_300.pt configs/branches/FT1.yaml \
-  xTerra-Mjlab-Velocity-Dhav1w-E2E-PBT 7 logs/pipeline/S4V/carried_ranges.json 1000 1200 3.0 1.0 > CFT1A.train.log 2>&1
-#   method B: same with run name CFT1B and beta 0.3
-python train/branches/eval_ft.py FT1 CFT1A_m1000 logs/him_rsl_rl/mjlab/e2e/dhav1w/<ts>_CFT1A/model_1000.pt --cap 7.0
-python train/branches/eval_ft.py FT1 FT1_m300 logs/finetune/FT1/selected/model_300.pt --cap 7.0
-```
+### 9.1 What runs (`python train/run_all.py`, step 4, `run_all.CONV`, `run_all.step_convergence`)
 
-To make it the pipeline's last stage it would become an FT2 row in `train/run_all.py` (`FT`), collected into
-`logs/finetune/FT2/`, then `run_all.py --export`.
+1. Training, once every FT stage is selected (skipped if `logs/him_rsl_rl/mjlab/e2e/dhav1w/*_C75/model_1199.pt` exists):
+
+   ```bash
+   bash train/branches/launch_conv2.sh C75 logs/finetune/FT1/selected/model_300.pt configs/branches/FT1.yaml \
+     xTerra-Mjlab-Velocity-Dhav1w-E2E-PBT 7 logs/pipeline/S4V/carried_ranges.json 1000 1200 0.3 1 42 \
+     >> logs/convergence/C75.train.log 2>&1
+   ```
+
+   = section 2's mechanism with beta **0.3**, in FT1's own environment (task E2E-PBT: the `fine_tune` block's G1 x1.4
+   reward scales, forces frozen at S4V's carried ranges, wheels 33-35 rad/s weighted toward 35), cap 7.0, 4096 robots,
+   seed 42. Start = anchor = FT1_300 (sha256 `c0d8c0eff1c52357...`, mean std 1.815; per dimension hip / thigh / calf
+   0.89-1.18, wheels 4.0, the std cap). The launcher now scrubs every other `XT_*` switch itself (as
+   `launch_finetune.sh` does: no `XT_ANCHOR_CMD_MAX`, `XT_WHEEL_ERA` unset = w35), takes the seed as its 11th argument,
+   prints a header line with the start checkpoint's sha256, and `run_all.py` passes its own Python as `XT_PYTHON`.
+2. The evaluation battery (`train/branches/eval_ft.py C75 <tag> <ckpt> --cap 7.0 --workers 12`, section 4.3's battery
+   + the +20 ms delayed screen) on the start `FT1_300` and on the candidates `C75_m1000`, `C75_m1100`, `C75_m1199`
+   (every one at std 0.25) -> `logs/convergence/C75/eval/<tag>/`. About 45-60 min of CPU each.
+3. The automatic choice: `train/branches/eval_actionreduction.py --eval-dir logs/convergence/C75/eval select --start
+   FT1_300 --cands C75_m1000 C75_m1100 C75_m1199` (section 4.3's vetoes and rule; `eval/selection.json`). **No
+   candidate passes -> the step stops**: nothing is collected, nothing exported, final.pt stays FT1; the vetoes in
+   selection.json say why. Rerunning `run_all.py` re-runs only the choice (training and batteries are skipped).
+4. The chosen checkpoint + `params/`, the run's event file and the console log are collected into
+   `logs/convergence/C75/{selected, runs, train.log}`.
+5. `python train/run_all.py --export`: `logs/eval/EVALUATION.md` from C75's battery (start column = FT1_300), export
+   with the submission flags (clamp vx -1.5..7.0, lateral 2.943, heading hold 2.0, wheel lock) -> `final.pt`,
+   `deploy.yaml`, `submission/`. `--export --export-stage FT1` exports FT1 instead.
+6. `train/branches/tb_sync_final.py`: the continuous TensorBoard run S0 -> ... -> FT1 (cut at model_300) -> C75 (stage
+   19, cut at the chosen checkpoint), now with `Loss/anchor`, `Loss/std_schedule_mean`, `Loss/act_perturb_sigma`,
+   `Policy/std_min`, `Policy/std_max` on every stage that logged them.
+
+Cost: ~50 min GPU (A4000 / RTX, alone on the GPU) + 4 batteries (~3-4 h CPU, 12 workers).
+
+### 9.2 What to expect (method B signature, section 7)
+
+`Policy/mean_std` 1.815 at it 0 -> 0.25 from it 1000 (`Policy/std_max` 4.0 -> 0.25); `act_perturb_sigma` 1.79 in the
+hold (FT1's start std is slightly lower than S75's, so ~1.79, not 1.84); anchor loss rising from ~0.007 to 0.06-0.09
+by it 1000 (method B lets the mean move; method A stays at ~0.005). Smoke run 2026-12-06 13:35 (4 iterations, anneal 2,
+same launcher, environment and start; deleted afterwards): warm start actor + critic, the 40 `[XT_PBT_SCALES]` lines
+and the frozen forces printed, `AnchoredPPO: beta=0.3 reference=.../FT1/selected/model_300.pt`, std 1.815 -> 0.64 ->
+0.25, `act_perturb_sigma` 1.68 -> 1.79, every curve above in the event file.
+
+Risk to know before running: the veto rule allows at most start + 2 falls over 576 Terrain.py runs, while the fall
+count's own noise is ~+-5-8 (section 4.4). On S75_300 only one of four method-B/A checkpoints passed it. The step may
+therefore stop with no candidate; the decision is then the user's (e.g. a longer anneal, or method A).
+
+### 9.3 Files
+
+| what | where |
+|---|---|
+| stage settings | `train/run_all.py` `CONV` |
+| launcher | `train/branches/launch_conv2.sh` |
+| battery / choice | `train/branches/eval_ft.py` (`stage_root`: C75 -> `logs/convergence/C75`), `train/branches/eval_actionreduction.py` (`vetoes`, `choose`, `select`) |
+| TensorBoard | `train/branches/tb_sync_final.py` (`CHAIN` ... FT1, C75; `CONV_TAGS`) |
+| tests | `tests/test_convergence_c75.py` (settings, launcher, folders, the run_all wiring end to end with the GPU / CPU work replaced, gitignore), `tests/test_finetune_stage.py` (continuous TensorBoard through FT1, and C75 once selected) |
+| logs | `logs/convergence/C75/` (layout in `logs/README.md`) |

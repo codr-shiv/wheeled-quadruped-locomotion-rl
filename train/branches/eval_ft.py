@@ -1,14 +1,17 @@
-"""Evaluation battery of a fine-tune stage's selected checkpoint (final.pt) and, optionally, of its start checkpoint,
-same seeds and same export flags (the stage's trained cap as the vx clamp).
+"""Evaluation battery of a fine-tune stage (FT<n>) or the convergence stage (C75) checkpoint and, optionally, of its
+start checkpoint, same seeds and same export flags (the stage's trained cap as the vx clamp).
 
 Battery = train/branches/eval_actionreduction.py's (export; Terrain.py broad screen 288 runs from seed 200 + 288 fresh
 runs from seed 300, 10 kg at a corner, random per-wheel friction; flat speed probe 5.5-7.5 m/s at 0 / 10 kg; deploy
 audit with CoT and pushes; slopes 15-25 deg; 24 s torque RMS; organiser starter evaluator) + the Terrain.py screen with
 every sensor reading one control tick (+20 ms) late (eval_c75.lat20). Steps whose output exists are skipped.
 
-usage: eval_ft.py <FT> <tag> <ckpt.pt> [--cap 7.0] [--workers 12]   -> logs/finetune/<FT>/eval/<tag>/metrics.json
+usage: eval_ft.py <stage> <tag> <ckpt.pt> [--cap 7.0] [--workers 12]   -> <stage folder>/eval/<tag>/metrics.json
+    stage folder: FT<n> -> logs/finetune/FT<n>, C75 -> logs/convergence/C75 (stage_root)
     eval_ft.py FT1 FT1_m300 logs/finetune/FT1/selected/model_300.pt
     eval_ft.py FT1 S75_300 logs/speed6/17_S75/selected/model_300.pt        (the start, same flags)
+    eval_ft.py C75 C75_m1199 logs/him_rsl_rl/mjlab/e2e/dhav1w/<ts>_C75/model_1199.pt   (a C75 candidate)
+    eval_ft.py C75 FT1_300 logs/finetune/FT1/selected/model_300.pt         (C75's start)
 """
 from __future__ import annotations
 
@@ -24,6 +27,12 @@ import eval_actionreduction as AR  # noqa: E402
 import eval_c75 as E  # noqa: E402
 
 
+def stage_root(stage: str) -> Path:
+    """FT<n> -> logs/finetune/FT<n>; C<nn> (action-std convergence, docs/convergence/ACTION_STD_CONVERGENCE.md) ->
+    logs/convergence/C<nn>."""
+    return REPO / "logs" / ("convergence" if stage.startswith("C") else "finetune") / stage
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("ft")
@@ -34,7 +43,7 @@ def main() -> int:
     a = ap.parse_args()
     if a.workers > 12:
         raise SystemExit("compute cap: <= 12 CPU sim workers")
-    AR.EVAL_DIR = REPO / "logs" / "finetune" / a.ft / "eval"
+    AR.EVAL_DIR = stage_root(a.ft) / "eval"
     AR.EXPORT[AR.EXPORT.index("--vx-max") + 1] = f"{a.cap:g}"
     O = AR.EVAL_DIR / a.tag
     m = json.load(open(O / "metrics.json")) if (O / "metrics.json").exists() else AR.evaluate(a.tag, a.ckpt.resolve(), a.workers)

@@ -64,7 +64,9 @@ class TestFT1Config(unittest.TestCase):
         ins = json.load(open(GPU3 / "instruction.json"))
         self.assertEqual(ins["parent"]["sha256"], sha256(S75))          # FT1 started from S75_300
         self.assertTrue(sha256(FT1 / "selected/model_300.pt").startswith("c0d8c0eff1c52357"))
-        self.assertEqual(sha256(REPO / "submission/final_weights.pt"), sha256(FT1 / "selected/model_300.pt"))
+        shipped = sha256(REPO / "submission/final_weights.pt")      # FT1, or C75 (its convergence) once exported
+        c75 = [sha256(p) for p in REPO.glob("logs/convergence/C75/*/model_*.pt")]
+        self.assertIn(shipped, [sha256(FT1 / "selected/model_300.pt")] + c75)
         m = json.load(open(GPU3 / "metrics.json"))
         self.assertEqual(Path(m["ckpt"]).name, "model_300.pt")         # the search's Stage A choice
 
@@ -107,7 +109,7 @@ class TestFT1Logs(unittest.TestCase):
         big = {t: e for t, e in err.items() if e > 0.05}
         self.assertEqual(big, {})
 
-    def test_curriculum_tensorboard_continuous_to_ft1(self):
+    def test_curriculum_tensorboard_continuous_through_ft1(self):
         from tensorboard.backend.event_processing.event_accumulator import EventAccumulator
         f = sorted(glob.glob(str(REPO / "logs/tensorboard/curriculum/events.out.tfevents.*")))
         self.assertEqual(len(f), 1)
@@ -116,9 +118,16 @@ class TestFT1Logs(unittest.TestCase):
         steps = sorted(e.step for e in ea.Scalars("Loss/value"))
         self.assertEqual(steps, list(range(steps[-1] + 1)))            # every iteration, no gap
         st = {e.step: int(e.value) for e in ea.Scalars("Pipeline/stage")}
-        self.assertEqual(max(st.values()), 18)                         # FT1 = stage 18, the last
-        ft = [s for s, v in st.items() if v == 18]
-        self.assertEqual(steps[-1] - min(ft), 300)                     # FT1 cut at model_300
+        ft = [s for s, v in st.items() if v == 18]                     # FT1 = stage 18
+        c75 = sorted(REPO.glob("logs/convergence/C75/selected/model_*.pt"))
+        if c75:   # C75 (stage 19, action-std convergence of FT1_300) follows FT1 and is the last stage
+            self.assertEqual(max(st.values()), 19)
+            cv = [s for s, v in st.items() if v == 19]
+            self.assertEqual(min(cv) - min(ft), 301)                   # FT1 cut at model_300
+            self.assertEqual(steps[-1] - min(cv), int(c75[-1].stem.split("_")[1]))   # C75 cut at its chosen checkpoint
+        else:
+            self.assertEqual(max(st.values()), 18)                     # FT1 the last
+            self.assertEqual(steps[-1] - min(ft), 300)                 # FT1 cut at model_300
 
 
 if __name__ == "__main__":

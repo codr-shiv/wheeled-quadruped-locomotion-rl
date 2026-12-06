@@ -3,7 +3,8 @@
 Every log of the training path, and only that path:
 
 S0 -> S1 -> S2 -> S3 -> S4 -> S4S -> S4T -> S4V -> S5A -> S5P -> S6 -> S7 -> S8 -> SX -> SW1 -> SW2 -> S70 -> S75 -> **FT1**
-(`final.pt` = FT1 model_300). `python train/run_all.py` reproduces it from iteration 0; each stage warm-starts from
+-> **C75** (`final.pt` = FT1 model_300 until C75 is trained; then C75's automatically chosen checkpoint, written by
+`run_all.py --export`). `python train/run_all.py` reproduces it from iteration 0; each stage warm-starts from
 the checkpoint in the previous stage's `selected/` folder. Logs of runs that are not on this path are in
 `../discarded_logs/` (not tracked by git; their content is in the git history).
 
@@ -34,6 +35,7 @@ TensorBoard event files and a few raw JSON records keep the names they were writ
 | 16 | S70 | hi7 / `speed6/16_wheel_m5_hi7` / branch_speed6_wheel_m5_hi7 | `speed6/16_S70` | `configs/branches/SW2.yaml`, cap 7.0 | model_299 |
 | 17 | S75 | hi75 / `speed6/17_wheel_m5_hi75` / branch_speed6_wheel_m5_hi75 | `speed6/17_S75` | `configs/branches/SW2.yaml`, cap 7.5 | model_300 (sha256 02f40d16...) |
 | 18 | **FT1** | GPU3 robustmaxnew7 round 1 member m1, "r01/m1", "seedha_chalan_master" / `submission/seedha_chalan_master/logs/gpu3_r01_m1` / rm7_r01_m1 | `finetune/FT1` | `configs/branches/FT1.yaml` (= speed6_robusthope.yaml of commit 055e690 + the fine_tune block) | model_300 = final.pt |
+| 19 | **C75** | - (new 2026-12-06: action-std convergence of FT1_300, method B; NOT the earlier C75 = method A on E75_399, see section 3) | `convergence/C75` | `configs/branches/FT1.yaml`, cap 7.0, conv2 beta 0.3 | chosen automatically among model_1000 / 1100 / 1199 (`eval/selection.json`) |
 
 Evaluation folders of path checkpoints were renamed the same way: `speed6/eval/S6_m200`, `S7_m399`, `S8_m399`,
 `SX_m399`, `S70_m299` (were `stage1_m200`, `stage2_m399`, `stage4_m399`, `x2_m399`, `hi7_m299`).
@@ -82,12 +84,28 @@ FT1 was trained on the GPU3 machine (2026-12-05 20:26-21:17). The run's own Tens
 | `finetune/FT1/eval/<tag>/` | the submission evaluation battery (`train/branches/eval_ft.py`) of FT1_m300 and of its start S75_300, same seeds (written by `run_all.py --export`) |
 | `finetune/FT1/export/` | the export of model_300 to final.pt / deploy.yaml (clamp vx -1.5..7.0) |
 
+### `convergence/` - C75 (`train/branches/launch_conv2.sh`, `docs/convergence/ACTION_STD_CONVERGENCE.md`)
+
+Step 4 of `run_all.py`: conv2 method B on FT1_300 (anchor beta 0.3 to FT1_300 scaled by the current std, std geometric
+to 0.25 over 1000 iterations then held to 1199, the removed policy noise put into the environment, entropy 0) in
+FT1's own environment, seed 42; then the evaluation battery on the start and every candidate and the automatic choice.
+
+| path | contents |
+|---|---|
+| `convergence/C75/train.log` | the training console log (launcher header line with the start's sha256, then 1200 iterations: `std_schedule_mean`, `act_perturb_sigma`, `anchor` per iteration) |
+| `convergence/C75/runs/<ts>_C75/` | TensorBoard events (`Policy/mean_std`, `Policy/std/dim_*`, `Loss/anchor`, `Loss/std_schedule_mean`, `Loss/act_perturb_sigma`, ...) and `params/` |
+| `convergence/C75/eval/FT1_300/`, `eval/C75_m1000/`, `eval/C75_m1100/`, `eval/C75_m1199/` | the evaluation battery (`train/branches/eval_ft.py C75 ...`) of the start and of each candidate, same seeds and export flags (cap 7.0) |
+| `convergence/C75/eval/selection.json`, `selection.log` | the vetoes of each candidate against FT1_300 and the choice (`train/branches/eval_actionreduction.py select`) |
+| `convergence/C75/eval_<tag>.log` | each battery's console log |
+| `convergence/C75/selected/model_N.pt` | the chosen checkpoint (+ `params/`) = final.pt's weights after `run_all.py --export` |
+| `convergence/C75/export/` (not tracked) | its export to final.pt / deploy.yaml (clamp vx -1.5..7.0) |
+
 ### Across the whole path
 
 | path | contents |
 |---|---|
-| `tensorboard/curriculum/` | **one continuous TensorBoard run from S0 iteration 0 to FT1 model_300 (iteration 20 212)**; `Pipeline/stage` = 0 .. 18 in the step order above; each stage cut at the checkpoint the next one started from; `Gate/...` = gates and path evaluations. Rebuilt by `train/branches/tb_sync_final.py`; view with `tensorboard --logdir logs/tensorboard` |
-| `eval/` | `EVALUATION.md` (speed, CoT, push recovery, lateral / yaw tracking, payload of final.pt) + its evidence files; now from FT1's search evaluation (`train/branches/evaluation_from_search.py`), rewritten with the full battery by `run_all.py --export` |
+| `tensorboard/curriculum/` | **one continuous TensorBoard run from S0 iteration 0 to FT1 model_300 (iteration 20 212), then C75 (stage 19) once it is selected**; `Pipeline/stage` = 0 .. 19 in the step order above; each stage cut at the checkpoint the next one started from; `Gate/...` = gates and path evaluations. Rebuilt by `train/branches/tb_sync_final.py`; view with `tensorboard --logdir logs/tensorboard` |
+| `eval/` | `EVALUATION.md` (speed, CoT, push recovery, lateral / yaw tracking, payload of final.pt) + its evidence files; now from FT1's search evaluation (`train/branches/evaluation_from_search.py`), rewritten from C75's battery by `run_all.py --export` (`--export-stage FT1` for FT1's) |
 | `run_all.log` | every step `train/run_all.py` ran on the team PC, in time order (includes runs later discarded) |
 | `him_rsl_rl/` (not tracked) | raw training output folders (every checkpoint) on the team PC; `run_all.py` collects from here |
 | `_tb_pipe/` (not tracked) | symlinks `tb_sync_final.py` builds; safe to delete |
@@ -96,7 +114,7 @@ FT1 was trained on the GPU3 machine (2026-12-05 20:26-21:17). The run's own Tens
 
 | folder | what |
 |---|---|
-| `c75_path_20261206/` | E75 (edge-case stage on S75_300) and C75 / C75A / C75B (action-std convergence of E75_399): logs, raw runs, their evaluation (`logs/eval`), the earlier S0 -> C75 TensorBoard, and the C75 final.pt / submission files |
+| `c75_path_20261206/` | E75 (edge-case stage on S75_300) and the EARLIER C75 / C75A / C75B (action-std convergence of E75_399, 2026-12-05; not today's C75 in `convergence/C75`): logs, raw runs, their evaluation (`logs/eval`), the earlier S0 -> C75 TensorBoard, and the C75 final.pt / submission files |
 | `seedha_chalan_bare_actor_20261206/` | the GPU3 bundle's actor-only final.pt export and its README (superseded by the wrapped FT1 export) |
 | `pipeline_superseded_20261130_s5_s6_GI/` | the rejected S5_25 / S6 branches of 2026-11-30 (their adopted configs are test fixtures in `tests/data/superseded_s5_s6_GI/`) |
 | the other folders | earlier discarded fine-tunes, action-reduction tests, hardware evaluations and pre-rename TensorBoard copies |

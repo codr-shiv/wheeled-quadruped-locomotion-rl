@@ -5,9 +5,11 @@ input (6 x 60 history of joint states and IMU, the provided layout, `deploy.yaml
 targets, 4 wheel velocity targets). `final.pt` is trained end to end from iteration 0 by one command
 (`python train/run_all.py`).
 
-**final.pt** = step 18 **FT1** model_300: the robustness fine-tune of S75_300 (GPU3 search, round 1, member m1:
+**final.pt on branch `c75_b`** = step 19 **C75** model_1199 (interim, mean action std 0.25; see `submission/MODEL_CARD.md`), the action-std convergence of the model below. Its start: step 18 **FT1** model_300: the robustness fine-tune of S75_300 (GPU3 search, round 1, member m1:
 reward group G1 attitude / CG x1.4, frozen forces, cap 7.0; [docs/finetune/FT1.md](docs/finetune/FT1.md)). Mean action
-std 1.82 (no action-std convergence after FT1; organisers' guideline < 0.3). TorchScript of: zero-command wheel lock,
+std 1.82; step 19 **C75** (action-std convergence of FT1_300 to std 0.25, method B; organisers' guideline < 0.3) is
+wired into `train/run_all.py` and replaces it as final.pt once trained and selected
+([docs/convergence/ACTION_STD_CONVERGENCE.md](docs/convergence/ACTION_STD_CONVERGENCE.md) section 9). TorchScript of: zero-command wheel lock,
 heading hold (gain 2.0, yaw integrated from the gyro, only while moving with a zero yaw command), command clamp to the
 trained range (vx -1.5..7.0 m/s, vy +-1.0 m/s, wz +-1.5 rad/s), lateral-acceleration envelope (|wz| <= 2.943 / |vx|)
 and the actor (MLP 360-512-256-128-16, ELU). Card: `submission/MODEL_CARD.md`; logs and stage names: [logs/README.md](logs/README.md).
@@ -18,8 +20,8 @@ and the actor (MLP 360-512-256-128-16, ELU). Card: `submission/MODEL_CARD.md`; l
 |---|---|
 | `final.pt` | the policy (TorchScript), loadable by `runners/` |
 | `runners/` | `policy.py` (architecture and loader), `run_policy.py` (50 Hz inference loop, observation builder from `deploy.yaml`) |
-| `train/`, `configs/` | `train/run_all.py` (the whole curriculum, one command), `train/run_pipeline.py` (stages S0-S4V), `train/branches/launch_speedlane.sh` (stages S5A-S75), `train/branches/launch_finetune.sh` (FT1), `scripts/mjlab/train.py` (PPO); environment, reward, curriculum and domain-randomisation code in `xterra_loco/`; every value in `configs/pipeline.yaml` and `configs/branches/<STAGE>.yaml`; seeds in the configs and `train/run_all.py` (42; FT1 3001) |
-| `logs/` | `pipeline/<S0..S4V>/`, `speed6/<08_S5A..17_S75>/` and `finetune/FT1/`: every training run of the path (TensorBoard events, resolved params, console log, the checkpoint the next stage started from), gates and evaluations; `tensorboard/curriculum/`: **one continuous TensorBoard run from S0 iteration 0 to FT1 model_300 (iteration 20 212)**; `eval/`: speed, CoT, push recovery, payload of `final.pt`; `run_all.log`; **`README.md`: old -> new stage names and where every log is**. Runs off the path: `discarded_logs/` (not tracked) |
+| `train/`, `configs/` | `train/run_all.py` (the whole curriculum, one command), `train/run_pipeline.py` (stages S0-S4V), `train/branches/launch_speedlane.sh` (stages S5A-S75), `train/branches/launch_finetune.sh` (FT1), `train/branches/launch_conv2.sh` (C75), `scripts/mjlab/train.py` (PPO); environment, reward, curriculum and domain-randomisation code in `xterra_loco/`; every value in `configs/pipeline.yaml` and `configs/branches/<STAGE>.yaml`; seeds in the configs and `train/run_all.py` (42; FT1 3001) |
+| `logs/` | `pipeline/<S0..S4V>/`, `speed6/<08_S5A..17_S75>/`, `finetune/FT1/` and `convergence/C75/`: every training run of the path (TensorBoard events, resolved params, console log, the checkpoint the next stage started from), gates and evaluations; `tensorboard/curriculum/`: **one continuous TensorBoard run from S0 iteration 0 to FT1 model_300 (iteration 20 212)**; `eval/`: speed, CoT, push recovery, payload of `final.pt`; `run_all.log`; **`README.md`: old -> new stage names and where every log is**. Runs off the path: `discarded_logs/` (not tracked) |
 | `submission/` | `final.pt`, `deploy.yaml` (copies of the root files), `final_weights.pt` (the training checkpoint), `agent.yaml`, `MODEL_CARD.md` |
 | `report/`, `presentation/` | technical report (source) and novelty presentation |
 | `docs/` | curriculum design notes for S0-S4V and S5A-S75, `docs/finetune/` for FT1, `docs/convergence/ACTION_STD_CONVERGENCE.md` (action-std convergence methods A and B, end to end); `docs/handover/`: the design notes the configs and code cite (slopes, speed, self-collision, std convergence, training guide) |
@@ -40,7 +42,8 @@ OMP_NUM_THREADS=1 python -m pytest -q tests/              # CPU tests
 python train/run_all.py --dry          # the plan and which steps are already done
 python train/run_all.py --from-zero    # move existing outputs aside, then train everything (~1.5 days, 1 GPU)
 python train/run_all.py                # resume: finished steps are skipped
-python train/run_all.py --export       # + logs/eval/EVALUATION.md and the export to final.pt / deploy.yaml / submission/
+python train/run_all.py --export       # + logs/eval/EVALUATION.md and the export of C75 to final.pt / deploy.yaml / submission/
+python train/run_all.py --export --export-stage FT1   # the same for FT1 (the current final.pt)
 ```
 
 The curriculum. Each step warm-starts from the previous step's checkpoint (actor + critic; command and
@@ -61,6 +64,7 @@ stage also has a KL anchor to an earlier checkpoint. Stage names (old -> new) an
 | 16 | S70 | 300 | 299 | the SW2 setup at cap 7.0 ([docs/speed6/REPRODUCE_SX_TO_S75.md](docs/speed6/REPRODUCE_SX_TO_S75.md)) |
 | 17 | S75 | 500 | 300 | the S70 setup at cap 7.5, KL anchor 0.25 to S70 (same doc) |
 | 18 | FT1 | 501 | 300 = final.pt | robustness fine-tune of S75_300 (GPU3 search round 1, member m1): reward group G1 (attitude / CG) x1.4, force ranges frozen at S4V's, wheels weighted toward 35 rad/s, cap 7.0, KL anchor 0.15 to S75_300 at every command, seed 3001 ([docs/finetune/FT1.md](docs/finetune/FT1.md)) |
+| 19 | C75 | 1200 | chosen automatically among 1000 / 1100 / 1199 = final.pt | action-std convergence of FT1_300, method B: std geometric 1.82 -> 0.25 over 1000 it, frozen, held to 1199; KL anchor 0.3 to FT1_300 scaled by the current std; the removed policy noise put into the environment; entropy 0; FT1's environment, cap 7.0, seed 42; evaluation battery on the start + each candidate, vetoes against FT1_300 ([docs/convergence/ACTION_STD_CONVERGENCE.md](docs/convergence/ACTION_STD_CONVERGENCE.md)). Not trained yet |
 
 Stages S0-SX train on the earlier 40 rad/s wheels (`XT_WHEEL_ERA=w40`, set by `run_all.py`), SW1 onwards on the
 organisers' 33-35 rad/s wheels. Stages 8-13: [docs/speed6/SPEED6_REBUILD.md](docs/speed6/SPEED6_REBUILD.md).
