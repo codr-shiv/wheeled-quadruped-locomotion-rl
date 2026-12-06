@@ -34,6 +34,8 @@ def main() -> int:
     ap.add_argument("ckpt", type=Path)
     ap.add_argument("--cap", type=float, default=7.0)
     ap.add_argument("--workers", type=int, default=12)
+    ap.add_argument("--start", action="store_true",
+                    help="the start checkpoint (comparison column): skip the speed probe and organiser evaluator")
     a = ap.parse_args()
     if a.workers > 12:
         raise SystemExit("compute cap: <= 12 CPU sim workers")
@@ -41,7 +43,7 @@ def main() -> int:
     AR.EVAL_DIR = REPO / "logs" / ("convergence" if a.ft.startswith("C") else "finetune") / a.ft / "eval"
     AR.EXPORT[AR.EXPORT.index("--vx-max") + 1] = f"{a.cap:g}"
     O = AR.EVAL_DIR / a.tag
-    m = json.load(open(O / "metrics.json")) if (O / "metrics.json").exists() else AR.evaluate(a.tag, a.ckpt.resolve(), a.workers)
+    m = json.load(open(O / "metrics.json")) if (O / "metrics.json").exists() else AR.evaluate(a.tag, a.ckpt.resolve(), a.workers, a.start)
     if "falls_lat20" not in m:
         m.update(E.lat20(a.tag, a.workers))
         json.dump(m, open(O / "metrics.json", "w"), indent=1)

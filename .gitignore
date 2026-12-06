@@ -26,7 +26,7 @@ logs/finetune/*/export/
 # convergence stages C75..: the export duplicates final.pt; gate exports are re-creatable; the console log is copied
 # into the stage folder (train.log); unfinished Terrain.py screens are not results
 logs/convergence/*/export/
-logs/convergence/**/gates/*/export/
+logs/convergence/**/export/
 logs/convergence/**/*.partial.jsonl
 logs/convergence/*.train.log
 # bulky duplicates inside the tracked logs/pipeline (kept on disk, not in git): raw console logs (each stage keeps a

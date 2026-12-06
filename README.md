@@ -268,10 +268,11 @@ python train/branches/eval_ft.py C75 C75_m1000 logs/convergence/C75/selected/mod
 ```
 
 ```bash
-python train/branches/eval_ft.py C75 FT1_300 logs/finetune/FT1/selected/model_300.pt --cap 7.0 --workers 12
+python train/branches/eval_ft.py C75 FT1_300 logs/finetune/FT1/selected/model_300.pt --cap 7.0 --workers 12 --start
 ```
 
-Results go to `logs/convergence/C75/eval/<tag>/metrics.json`. Steps whose output exists are skipped.
+`--start` marks the comparison checkpoint (no speed probe or organiser evaluator). Results go to
+`logs/convergence/C75/eval/<tag>/metrics.json`. Steps whose output exists are skipped.
 
 Other tools:
 
@@ -286,21 +287,21 @@ Other tools:
 
 ### Results (simulation)
 
-These are the S4V gate results of C75 `model_1000` (`final.pt`) and of FT1 `model_300`, its start checkpoint.
-Source: `submission/MODEL_CARD.md`; files in `logs/convergence/C75/eval/`.
+`final.pt` = C75 `model_1000`; FT1_300 = the same battery on C75's start checkpoint, same seeds and export flags.
+Full tables (speed, CoT, push recovery, lateral / yaw tracking, payload per corner): `logs/eval/EVALUATION.md`, with
+its evidence files next to it and in `logs/convergence/C75/eval/`.
 
-| measure | final.pt (C75 m1000) | FT1 m300 |
+| measure | final.pt (C75) | FT1_300 |
 |---|---|---|
-| mean action std | 0.25 | 1.82 |
-| flat speed, command 6.0 / 6.5 / 7.0 m/s, 0 kg | 6.00 / 6.41 / 6.66 m/s | 6.04 / 6.42 / - |
-| flat speed, command 6.0 / 6.5 / 7.0 m/s, 10 kg | 5.71 / 5.90 / 5.66 m/s | 5.68 / 5.75 / - |
-| Terrain.py gate screen, 10 kg at a corner (144 runs) | 4 falls | 3 falls |
-| Terrain.py selection screen (288 runs, seeds 200-295) | 14 falls | - |
-| slope battery 15 / 20 / 25 deg | 0 falls | 0 falls |
-| deploy audit | 275 / 307 | 276 / 307 |
-
-The full battery of `final.pt` (speed, CoT, push recovery, lateral / yaw tracking, payload per corner) is in
-`logs/eval/EVALUATION.md`, written by `python train/run_all.py --export`; its evidence files are next to it.
+| mean action std (organisers: < 0.3) | **0.25** | 1.82 |
+| Terrain.py broad screen, 10 kg at a corner, random wheel friction (288 + 288 fresh runs) | 17 + 15 falls | 18 + 18 falls |
+| the same screen with every sensor reading 20 ms late (288 runs) | 107 falls | 110 falls |
+| deploy audit | 275 / 307 checks | 275 / 307 checks |
+| slope battery 15-25 deg | 0 / 72 falls | 0 / 72 falls |
+| worst 5 s thigh RMS torque | 27.9 N.m | 27.9 N.m |
+| flat speed, command 6.0 / 6.5 / 7.0 m/s, 0 kg (speed probe) | 6.02 / 6.41 / 6.66 m/s | |
+| flat speed, command 6.0 / 6.5 / 7.0 m/s, 10 kg | 5.69 / 5.91 / 5.67 m/s | |
+| organiser starter evaluator, 0 kg @ 7.0 / 10 kg @ 6.5 m/s | 6.70 / 5.57 m/s | |
 
 ## Robot and motor model
 

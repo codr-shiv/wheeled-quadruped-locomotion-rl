@@ -614,3 +614,26 @@
 2026-12-06 15:32:48 $ /home/robotiucs/miniconda3/envs/dhav/bin/python runners/policy.py final.pt
 2026-12-06 15:32:51 $ /home/robotiucs/miniconda3/envs/dhav/bin/python scripts/export_final.py --check final.pt
 2026-12-06 15:32:53 [6 export] final.pt = logs/convergence/C75/selected/model_1000.pt (sha 644f8cd889e6)
+2026-12-06 16:17:44 $ /home/robotiucs/miniconda3/envs/dhav/bin/python train/branches/eval_ft.py C75 FT1_300 logs/finetune/FT1/selected/model_300.pt --cap 7 --workers 12
+2026-12-06 16:37:53 [run_all] start (dry False, export True)
+2026-12-06 16:37:53 [1 pipeline] done: S4V selected logs/pipeline/S4V/selected/model_3000.pt
+2026-12-06 16:37:53 [2 speed-6] 08_S5A done: logs/speed6/08_S5A/selected/model_399.pt
+2026-12-06 16:37:53 [2 speed-6] 09_S5P done: logs/speed6/09_S5P/selected/model_399.pt
+2026-12-06 16:37:53 [2 speed-6] 10_S6 done: logs/speed6/10_S6/selected/model_200.pt
+2026-12-06 16:37:53 [2 speed-6] 11_S7 done: logs/speed6/11_S7/selected/model_399.pt
+2026-12-06 16:37:53 [2 speed-6] 12_S8 done: logs/speed6/12_S8/selected/model_399.pt
+2026-12-06 16:37:53 [2 speed-6] 13_SX done: logs/speed6/13_SX/selected/model_399.pt
+2026-12-06 16:37:53 [2 speed-6] 14_SW1 done: logs/speed6/14_SW1/selected/model_300.pt
+2026-12-06 16:37:53 [2 speed-6] 15_SW2 done: logs/speed6/15_SW2/selected/model_300.pt
+2026-12-06 16:37:53 [2 speed-6] 16_S70 done: logs/speed6/16_S70/selected/model_299.pt
+2026-12-06 16:37:53 [2 speed-6] 17_S75 done: logs/speed6/17_S75/selected/model_300.pt
+2026-12-06 16:37:53 [3 fine-tune] FT1 done: logs/finetune/FT1/selected/model_300.pt
+2026-12-06 16:37:53 [4 convergence] C75 done: logs/convergence/C75/selected/model_1000.pt
+2026-12-06 16:37:53 $ /home/robotiucs/miniconda3/envs/dhav/bin/python train/branches/eval_ft.py C75 FT1_300 logs/finetune/FT1/selected/model_300.pt --cap 7 --workers 12 --start
+2026-12-06 17:04:03 [5 eval] logs/eval/EVALUATION.md written (C75 battery)
+2026-12-06 17:04:03 $ /home/robotiucs/miniconda3/envs/dhav/bin/python scripts/export_deploy.py /home/robotiucs/xterra_gym/logs/convergence/C75/selected/model_1000.pt --out /home/robotiucs/xterra_gym/logs/convergence/C75/export --lat-acc 2.943 --vx-max 7 --heading-hold 2.0 --wheel-lock --lock-cmd-eps 0.05 --lock-w-eps 8.0
+2026-12-06 17:04:06 $ /home/robotiucs/miniconda3/envs/dhav/bin/python runners/policy.py final.pt
+2026-12-06 17:04:07 $ /home/robotiucs/miniconda3/envs/dhav/bin/python scripts/export_final.py --check final.pt
+2026-12-06 17:04:08 [6 export] final.pt = logs/convergence/C75/selected/model_1000.pt (sha 097db0ae38a6)
+2026-12-06 17:04:08 $ /home/robotiucs/miniconda3/envs/dhav/bin/python train/branches/tb_sync_final.py
+2026-12-06 17:05:15 [run_all] finished
