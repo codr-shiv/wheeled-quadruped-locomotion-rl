@@ -1,5 +1,5 @@
 {
- "ckpt": "~/interiit/xterra_speed6/logs/pipeline/S4V/selected/model_3000.pt",
+ "ckpt": "logs/pipeline/S4V/selected/model_3000.pt",
  "cap": 6.5,
  "num_envs": 1024,
  "steps": 1500,

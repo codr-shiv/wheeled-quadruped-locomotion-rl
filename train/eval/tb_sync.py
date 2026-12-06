@@ -42,9 +42,9 @@ HINT = {
     "Curriculum/terrain_levels/mean": "UP then plateau", "Curriculum/terrain_levels/max": "UP",
     "Metrics/twist/error_vel_xy": "DOWN", "Metrics/twist/error_vel_yaw": "DOWN",
     "Pipeline/stage": "stage index (S0..S4 = 0..4, S4S 5, S4T 6, S4V 7, S4F 8, S4C 9)", "Perf/total_fps": "flat",
-    "Gate/terrain_falls_total": "DOWN (best_s2 raw flipped-braking bar: 31/288 = 10.8 %)",
-    "Gate/terrain_fall_rate": "DOWN", "Gate/audit_pass": "UP (best_s2: 283/307)",
-    "Gate/turn_3mps_yaw_err": "DOWN (best_s2 0.243)",
+    "Gate/terrain_falls_total": "DOWN",
+    "Gate/terrain_fall_rate": "DOWN", "Gate/audit_pass": "UP",
+    "Gate/turn_3mps_yaw_err": "DOWN",
 }
 
 

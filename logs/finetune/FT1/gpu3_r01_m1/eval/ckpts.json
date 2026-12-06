@@ -1,10 +1,10 @@
 {
  "m300": {
-  "ckpt": "/DATA2/b24cm1068/VINAMRA_RL/xt_final_submission_7ms/logs/robustmaxnew7/hub/rounds/r01/m1/out/model_300.pt",
-  "gpu": "/DATA2/b24cm1068/VINAMRA_RL/xt_final_submission_7ms/logs/robustmaxnew7/hub/rounds/r01/m1/eval_m300/gpu.json"
+  "ckpt": "logs/robustmaxnew7/hub/rounds/r01/m1/out/model_300.pt",
+  "gpu": "logs/robustmaxnew7/hub/rounds/r01/m1/eval_m300/gpu.json"
  },
  "last": {
-  "ckpt": "/DATA2/b24cm1068/VINAMRA_RL/xt_final_submission_7ms/logs/robustmaxnew7/hub/rounds/r01/m1/out/model_500.pt",
-  "gpu": "/DATA2/b24cm1068/VINAMRA_RL/xt_final_submission_7ms/logs/robustmaxnew7/hub/rounds/r01/m1/eval/gpu.json"
+  "ckpt": "logs/robustmaxnew7/hub/rounds/r01/m1/out/model_500.pt",
+  "gpu": "logs/robustmaxnew7/hub/rounds/r01/m1/eval/gpu.json"
  }
 }

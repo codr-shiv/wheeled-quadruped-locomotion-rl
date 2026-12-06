@@ -3,7 +3,7 @@
 # speed probe at 5.0 / 5.5 / 6.0. usage: eval_when_done.sh <run_name> <train_unit> <iters> [cap=5.5] [workers=5]
 set -e
 cd "$(dirname "$0")/../.."
-PY=~/miniconda3/envs/dhav/bin/python
+PY=${PY:-python}
 RUN=$1; UNIT=$2; LAST=$(( $3 - 1 )); CAP=${4:-5.5}; W=${5:-5}
 while true; do
   CK=$(ls logs/him_rsl_rl/mjlab/e2e/dhav1w/*_"$RUN"/model_$LAST.pt 2>/dev/null | head -1)

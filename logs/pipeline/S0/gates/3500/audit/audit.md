@@ -1,4 +1,4 @@
-# Deployability audit: `~/interiit/xterra_high_speed_challenge/logs/pipeline/S0/gates/3500/export/final.pt`
+# Deployability audit: `logs/pipeline/S0/gates/3500/export/final.pt`
 
 **Gate: FAIL**, 277/307 checks pass. Top speed: top_speed_0kg 3.47 m/s, top_speed_10kg 3.48 m/s.
 

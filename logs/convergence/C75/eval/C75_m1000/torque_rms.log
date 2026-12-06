@@ -1,91 +1,91 @@
-~/xterra_high_speed_challenge/scripts/sim2sim_mujoco_dhav1w.py:698: UserWarning: 'torch.load' received a zip file that looks like a TorchScript archive dispatching to 'torch.jit.load' (call 'torch.jit.load' directly to silence this warning)
+scripts/sim2sim_mujoco_dhav1w.py:698: UserWarning: 'torch.load' received a zip file that looks like a TorchScript archive dispatching to 'torch.jit.load' (call 'torch.jit.load' directly to silence this warning)
   ckpt = torch.load(policy_path, map_location="cpu", weights_only=False)
-~/xterra_high_speed_challenge/scripts/sim2sim_mujoco_dhav1w.py:698: UserWarning: 'torch.load' received a zip file that looks like a TorchScript archive dispatching to 'torch.jit.load' (call 'torch.jit.load' directly to silence this warning)
+scripts/sim2sim_mujoco_dhav1w.py:698: UserWarning: 'torch.load' received a zip file that looks like a TorchScript archive dispatching to 'torch.jit.load' (call 'torch.jit.load' directly to silence this warning)
   ckpt = torch.load(policy_path, map_location="cpu", weights_only=False)
-~/xterra_high_speed_challenge/scripts/sim2sim_mujoco_dhav1w.py:698: UserWarning: 'torch.load' received a zip file that looks like a TorchScript archive dispatching to 'torch.jit.load' (call 'torch.jit.load' directly to silence this warning)
+scripts/sim2sim_mujoco_dhav1w.py:698: UserWarning: 'torch.load' received a zip file that looks like a TorchScript archive dispatching to 'torch.jit.load' (call 'torch.jit.load' directly to silence this warning)
   ckpt = torch.load(policy_path, map_location="cpu", weights_only=False)
-~/xterra_high_speed_challenge/scripts/sim2sim_mujoco_dhav1w.py:698: UserWarning: 'torch.load' received a zip file that looks like a TorchScript archive dispatching to 'torch.jit.load' (call 'torch.jit.load' directly to silence this warning)
+scripts/sim2sim_mujoco_dhav1w.py:698: UserWarning: 'torch.load' received a zip file that looks like a TorchScript archive dispatching to 'torch.jit.load' (call 'torch.jit.load' directly to silence this warning)
   ckpt = torch.load(policy_path, map_location="cpu", weights_only=False)
-~/xterra_high_speed_challenge/scripts/sim2sim_mujoco_dhav1w.py:698: UserWarning: 'torch.load' received a zip file that looks like a TorchScript archive dispatching to 'torch.jit.load' (call 'torch.jit.load' directly to silence this warning)
+scripts/sim2sim_mujoco_dhav1w.py:698: UserWarning: 'torch.load' received a zip file that looks like a TorchScript archive dispatching to 'torch.jit.load' (call 'torch.jit.load' directly to silence this warning)
   ckpt = torch.load(policy_path, map_location="cpu", weights_only=False)
-~/xterra_high_speed_challenge/scripts/sim2sim_mujoco_dhav1w.py:698: UserWarning: 'torch.load' received a zip file that looks like a TorchScript archive dispatching to 'torch.jit.load' (call 'torch.jit.load' directly to silence this warning)
+scripts/sim2sim_mujoco_dhav1w.py:698: UserWarning: 'torch.load' received a zip file that looks like a TorchScript archive dispatching to 'torch.jit.load' (call 'torch.jit.load' directly to silence this warning)
   ckpt = torch.load(policy_path, map_location="cpu", weights_only=False)
-[INFO] Reading deploy descriptor: ~/xterra_high_speed_challenge/logs/convergence/C75/eval/C75_m1000/export/deploy.yaml
-[WARN] Could not parse ~/xterra_high_speed_challenge/logs/convergence/C75/eval/C75_m1000/export/params/env.yaml for legacy obs detection: while constructing a Python object
+[INFO] Reading deploy descriptor: logs/convergence/C75/eval/C75_m1000/export/deploy.yaml
+[WARN] Could not parse logs/convergence/C75/eval/C75_m1000/export/params/env.yaml for legacy obs detection: while constructing a Python object
 cannot find 'OriginType' in the module 'mjlab.viewer.viewer_config'
-  in "~/xterra_high_speed_challenge/logs/convergence/C75/eval/C75_m1000/export/params/env.yaml", line 1768, column 16
+  in "logs/convergence/C75/eval/C75_m1000/export/params/env.yaml", line 1768, column 16
 [INFO] Actuator model: DC motor torque-speed curve (deploy.yaml+xterra2026); per-joint JOINT-side parameters:
          hip/thigh x8         tau_lim= 38.7 N.m  sat= 38.7  v_nl= 24.30 rad/s  v_corner= 48.60  [xterra2026]
          calf x4              tau_lim= 77.4 N.m  sat= 77.4  v_nl= 12.15 rad/s  v_corner= 24.30  [xterra2026]
          wheel x4             tau_lim= 14.0 N.m  sat= 14.0  v_nl= 38.85 rad/s  v_corner= 77.70  [deploy.yaml]
 [INFO] Raw action clip: ±100 (training wrapper contract)
 [INFO] final_unclamped: policy history layout: term_major_oldest_first
-[INFO] Loaded TorchScript policy: ~/xterra_high_speed_challenge/logs/convergence/C75/eval/C75_m1000/export/final_unclamped.pt
+[INFO] Loaded TorchScript policy: logs/convergence/C75/eval/C75_m1000/export/final_unclamped.pt
 [WARN] height minimum -0.3 m is below the trained 0 m; the lowest height commands extrapolate.
 [INFO] 6-D command policy: pose command (height, pitch, roll) = (+0.00 m from nominal → 0.44 m absolute, 0.00 rad, 0.00 rad) — held constant across the battery.
-[INFO] Reading deploy descriptor: ~/xterra_high_speed_challenge/logs/convergence/C75/eval/C75_m1000/export/deploy.yaml
-[WARN] Could not parse ~/xterra_high_speed_challenge/logs/convergence/C75/eval/C75_m1000/export/params/env.yaml for legacy obs detection: while constructing a Python object
+[INFO] Reading deploy descriptor: logs/convergence/C75/eval/C75_m1000/export/deploy.yaml
+[WARN] Could not parse logs/convergence/C75/eval/C75_m1000/export/params/env.yaml for legacy obs detection: while constructing a Python object
 cannot find 'OriginType' in the module 'mjlab.viewer.viewer_config'
-  in "~/xterra_high_speed_challenge/logs/convergence/C75/eval/C75_m1000/export/params/env.yaml", line 1768, column 16
+  in "logs/convergence/C75/eval/C75_m1000/export/params/env.yaml", line 1768, column 16
 [INFO] Actuator model: DC motor torque-speed curve (deploy.yaml+xterra2026); per-joint JOINT-side parameters:
          hip/thigh x8         tau_lim= 38.7 N.m  sat= 38.7  v_nl= 24.30 rad/s  v_corner= 48.60  [xterra2026]
          calf x4              tau_lim= 77.4 N.m  sat= 77.4  v_nl= 12.15 rad/s  v_corner= 24.30  [xterra2026]
          wheel x4             tau_lim= 14.0 N.m  sat= 14.0  v_nl= 38.85 rad/s  v_corner= 77.70  [deploy.yaml]
 [INFO] Raw action clip: ±100 (training wrapper contract)
 [INFO] final_unclamped: policy history layout: term_major_oldest_first
-[INFO] Loaded TorchScript policy: ~/xterra_high_speed_challenge/logs/convergence/C75/eval/C75_m1000/export/final_unclamped.pt
+[INFO] Loaded TorchScript policy: logs/convergence/C75/eval/C75_m1000/export/final_unclamped.pt
 [WARN] height minimum -0.3 m is below the trained 0 m; the lowest height commands extrapolate.
 [INFO] 6-D command policy: pose command (height, pitch, roll) = (+0.00 m from nominal → 0.44 m absolute, 0.00 rad, 0.00 rad) — held constant across the battery.
-[INFO] Reading deploy descriptor: ~/xterra_high_speed_challenge/logs/convergence/C75/eval/C75_m1000/export/deploy.yaml
-[WARN] Could not parse ~/xterra_high_speed_challenge/logs/convergence/C75/eval/C75_m1000/export/params/env.yaml for legacy obs detection: while constructing a Python object
+[INFO] Reading deploy descriptor: logs/convergence/C75/eval/C75_m1000/export/deploy.yaml
+[WARN] Could not parse logs/convergence/C75/eval/C75_m1000/export/params/env.yaml for legacy obs detection: while constructing a Python object
 cannot find 'OriginType' in the module 'mjlab.viewer.viewer_config'
-  in "~/xterra_high_speed_challenge/logs/convergence/C75/eval/C75_m1000/export/params/env.yaml", line 1768, column 16
+  in "logs/convergence/C75/eval/C75_m1000/export/params/env.yaml", line 1768, column 16
 [INFO] Actuator model: DC motor torque-speed curve (deploy.yaml+xterra2026); per-joint JOINT-side parameters:
          hip/thigh x8         tau_lim= 38.7 N.m  sat= 38.7  v_nl= 24.30 rad/s  v_corner= 48.60  [xterra2026]
          calf x4              tau_lim= 77.4 N.m  sat= 77.4  v_nl= 12.15 rad/s  v_corner= 24.30  [xterra2026]
          wheel x4             tau_lim= 14.0 N.m  sat= 14.0  v_nl= 38.85 rad/s  v_corner= 77.70  [deploy.yaml]
 [INFO] Raw action clip: ±100 (training wrapper contract)
 [INFO] final_unclamped: policy history layout: term_major_oldest_first
-[INFO] Loaded TorchScript policy: ~/xterra_high_speed_challenge/logs/convergence/C75/eval/C75_m1000/export/final_unclamped.pt
+[INFO] Loaded TorchScript policy: logs/convergence/C75/eval/C75_m1000/export/final_unclamped.pt
 [WARN] height minimum -0.3 m is below the trained 0 m; the lowest height commands extrapolate.
 [INFO] 6-D command policy: pose command (height, pitch, roll) = (+0.00 m from nominal → 0.44 m absolute, 0.00 rad, 0.00 rad) — held constant across the battery.
-[INFO] Reading deploy descriptor: ~/xterra_high_speed_challenge/logs/convergence/C75/eval/C75_m1000/export/deploy.yaml
-[WARN] Could not parse ~/xterra_high_speed_challenge/logs/convergence/C75/eval/C75_m1000/export/params/env.yaml for legacy obs detection: while constructing a Python object
+[INFO] Reading deploy descriptor: logs/convergence/C75/eval/C75_m1000/export/deploy.yaml
+[WARN] Could not parse logs/convergence/C75/eval/C75_m1000/export/params/env.yaml for legacy obs detection: while constructing a Python object
 cannot find 'OriginType' in the module 'mjlab.viewer.viewer_config'
-  in "~/xterra_high_speed_challenge/logs/convergence/C75/eval/C75_m1000/export/params/env.yaml", line 1768, column 16
+  in "logs/convergence/C75/eval/C75_m1000/export/params/env.yaml", line 1768, column 16
 [INFO] Actuator model: DC motor torque-speed curve (deploy.yaml+xterra2026); per-joint JOINT-side parameters:
          hip/thigh x8         tau_lim= 38.7 N.m  sat= 38.7  v_nl= 24.30 rad/s  v_corner= 48.60  [xterra2026]
          calf x4              tau_lim= 77.4 N.m  sat= 77.4  v_nl= 12.15 rad/s  v_corner= 24.30  [xterra2026]
          wheel x4             tau_lim= 14.0 N.m  sat= 14.0  v_nl= 38.85 rad/s  v_corner= 77.70  [deploy.yaml]
 [INFO] Raw action clip: ±100 (training wrapper contract)
 [INFO] final_unclamped: policy history layout: term_major_oldest_first
-[INFO] Loaded TorchScript policy: ~/xterra_high_speed_challenge/logs/convergence/C75/eval/C75_m1000/export/final_unclamped.pt
+[INFO] Loaded TorchScript policy: logs/convergence/C75/eval/C75_m1000/export/final_unclamped.pt
 [WARN] height minimum -0.3 m is below the trained 0 m; the lowest height commands extrapolate.
 [INFO] 6-D command policy: pose command (height, pitch, roll) = (+0.00 m from nominal → 0.44 m absolute, 0.00 rad, 0.00 rad) — held constant across the battery.
-[INFO] Reading deploy descriptor: ~/xterra_high_speed_challenge/logs/convergence/C75/eval/C75_m1000/export/deploy.yaml
-[WARN] Could not parse ~/xterra_high_speed_challenge/logs/convergence/C75/eval/C75_m1000/export/params/env.yaml for legacy obs detection: while constructing a Python object
+[INFO] Reading deploy descriptor: logs/convergence/C75/eval/C75_m1000/export/deploy.yaml
+[WARN] Could not parse logs/convergence/C75/eval/C75_m1000/export/params/env.yaml for legacy obs detection: while constructing a Python object
 cannot find 'OriginType' in the module 'mjlab.viewer.viewer_config'
-  in "~/xterra_high_speed_challenge/logs/convergence/C75/eval/C75_m1000/export/params/env.yaml", line 1768, column 16
+  in "logs/convergence/C75/eval/C75_m1000/export/params/env.yaml", line 1768, column 16
 [INFO] Actuator model: DC motor torque-speed curve (deploy.yaml+xterra2026); per-joint JOINT-side parameters:
          hip/thigh x8         tau_lim= 38.7 N.m  sat= 38.7  v_nl= 24.30 rad/s  v_corner= 48.60  [xterra2026]
          calf x4              tau_lim= 77.4 N.m  sat= 77.4  v_nl= 12.15 rad/s  v_corner= 24.30  [xterra2026]
          wheel x4             tau_lim= 14.0 N.m  sat= 14.0  v_nl= 38.85 rad/s  v_corner= 77.70  [deploy.yaml]
 [INFO] Raw action clip: ±100 (training wrapper contract)
 [INFO] final_unclamped: policy history layout: term_major_oldest_first
-[INFO] Loaded TorchScript policy: ~/xterra_high_speed_challenge/logs/convergence/C75/eval/C75_m1000/export/final_unclamped.pt
+[INFO] Loaded TorchScript policy: logs/convergence/C75/eval/C75_m1000/export/final_unclamped.pt
 [WARN] height minimum -0.3 m is below the trained 0 m; the lowest height commands extrapolate.
 [INFO] 6-D command policy: pose command (height, pitch, roll) = (+0.00 m from nominal → 0.44 m absolute, 0.00 rad, 0.00 rad) — held constant across the battery.
-[INFO] Reading deploy descriptor: ~/xterra_high_speed_challenge/logs/convergence/C75/eval/C75_m1000/export/deploy.yaml
-[WARN] Could not parse ~/xterra_high_speed_challenge/logs/convergence/C75/eval/C75_m1000/export/params/env.yaml for legacy obs detection: while constructing a Python object
+[INFO] Reading deploy descriptor: logs/convergence/C75/eval/C75_m1000/export/deploy.yaml
+[WARN] Could not parse logs/convergence/C75/eval/C75_m1000/export/params/env.yaml for legacy obs detection: while constructing a Python object
 cannot find 'OriginType' in the module 'mjlab.viewer.viewer_config'
-  in "~/xterra_high_speed_challenge/logs/convergence/C75/eval/C75_m1000/export/params/env.yaml", line 1768, column 16
+  in "logs/convergence/C75/eval/C75_m1000/export/params/env.yaml", line 1768, column 16
 [INFO] Actuator model: DC motor torque-speed curve (deploy.yaml+xterra2026); per-joint JOINT-side parameters:
          hip/thigh x8         tau_lim= 38.7 N.m  sat= 38.7  v_nl= 24.30 rad/s  v_corner= 48.60  [xterra2026]
          calf x4              tau_lim= 77.4 N.m  sat= 77.4  v_nl= 12.15 rad/s  v_corner= 24.30  [xterra2026]
          wheel x4             tau_lim= 14.0 N.m  sat= 14.0  v_nl= 38.85 rad/s  v_corner= 77.70  [deploy.yaml]
 [INFO] Raw action clip: ±100 (training wrapper contract)
 [INFO] final_unclamped: policy history layout: term_major_oldest_first
-[INFO] Loaded TorchScript policy: ~/xterra_high_speed_challenge/logs/convergence/C75/eval/C75_m1000/export/final_unclamped.pt
+[INFO] Loaded TorchScript policy: logs/convergence/C75/eval/C75_m1000/export/final_unclamped.pt
 [WARN] height minimum -0.3 m is below the trained 0 m; the lowest height commands extrapolate.
 [INFO] 6-D command policy: pose command (height, pitch, roll) = (+0.00 m from nominal → 0.44 m absolute, 0.00 rad, 0.00 rad) — held constant across the battery.
 policy      cmd  kg    vx   t100 | motor-side RMS N.m (worst leg) / 5 s window / %time >50 % peak

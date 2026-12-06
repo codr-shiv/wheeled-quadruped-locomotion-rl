@@ -1,6 +1,6 @@
 {
  "tag": "FT1_300",
- "ckpt": "~/xterra_high_speed_challenge/logs/finetune/FT1/selected/model_300.pt",
+ "ckpt": "logs/finetune/FT1/selected/model_300.pt",
  "ckpt_sha256": "c0d8c0eff1c52357c154ff27591ccc4df5769340633b5c02f219bfbb1e63ae25",
  "final_pt_sha256": "6156cddf7755079b8be3ca4cd88aea4bb4eb2322cb617a9d5d242d56b64c3963",
  "std": 1.815311074256897,

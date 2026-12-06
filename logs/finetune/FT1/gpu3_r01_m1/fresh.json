@@ -21,7 +21,7 @@
  "fast_trip_falls": 10,
  "unrecovered": 116,
  "fall_time_median": 24.542499999988152,
- "policy": "/DATA2/b24cm1068/VINAMRA_RL/xt_final_submission_7ms/logs/robustmaxnew7/hub/rounds/r01/m1/eval/S4V/gates/300/export/final.pt",
+ "policy": "logs/robustmaxnew7/hub/rounds/r01/m1/eval/S4V/gates/300/export/final.pt",
  "seeds": 96,
  "terrain_sha256": "6a87ce7c515ef9d3cfb69e3a9755f35dda9084265ba6fe97b675bf479abc3b79"
 }

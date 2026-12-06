@@ -1,4 +1,4 @@
-"""Stage 4B E75 (REPRODUCE_SX_TO_S75(3).md 4B.1, user 2026-12-05): config diff, env wiring, extra
+"""Stage 4B E75 (docs/speed6/REPRODUCE_SX_TO_C75.md 4B.1, user 2026-12-05): config diff, env wiring, extra
 self-clearance pairs, exact 20 ms sensor delay. CPU only (the env config is built, not stepped)."""
 from __future__ import annotations
 

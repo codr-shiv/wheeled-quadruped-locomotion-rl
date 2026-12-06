@@ -5,7 +5,7 @@
 # flipped braking (the training law; nothing here changes the motor). Run names start with "branch_", so
 # run_pipeline's run_dirs("e2e_S6...") never matches them.
 # usage: train/branches/launch_speed_branch.sh <config.yaml> <run_name> <anchor_beta> <anchor_ckpt> [cap] [iters]
-#   F: train/branches/launch_speed_branch.sh configs/branches/s6_F_best_s2_anchor.yaml branch_s6_F_bests2anchor 0.1 \
+#   F: train/branches/launch_speed_branch.sh configs/branches/s6_F_baseline_anchor.yaml branch_s6_F_baselineanchor 0.1 \
 #        logs/him_rsl_rl/mjlab/deploy/dhav1w/2026-11-28_07-53-32_s2_v1/model_700.pt
 #   G: train/branches/launch_speed_branch.sh configs/branches/s6_G_acs.yaml branch_s6_G_acs 0.3 \
 #        logs/pipeline/S4/selected/model_1500.pt
@@ -22,6 +22,6 @@ START=${XT_BRANCH_START:-$R/logs/pipeline/S4/selected/model_1500.pt}   # warm st
 export OMP_NUM_THREADS=8 PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True
 export XT_E2E_CONFIG=$CFG XT_CARRY_CURRICULUM=1 XT_ANCHOR_BETA=$BETA XT_ANCHOR_CKPT=$ANC
 export XT_E2E_CAP=$CAP XT_E2E_CARRIED=$R/logs/pipeline/S5/carried_ranges.json
-exec ~/miniconda3/envs/dhav/bin/python scripts/mjlab/train.py --task xTerra-Mjlab-Velocity-Dhav1w-E2E-S6 \
+exec "${PY:-python}" scripts/mjlab/train.py --task xTerra-Mjlab-Velocity-Dhav1w-E2E-S6 \
   --num_envs 4096 --device cuda:0 --max_iterations $IT --experiment_name mjlab/dhav1w/e2e --run_name "$RUN" \
   --logger tensorboard --headless --seed 42 --warm_start $START

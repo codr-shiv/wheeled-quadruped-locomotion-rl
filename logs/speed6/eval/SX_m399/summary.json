@@ -1,6 +1,6 @@
 {
  "tag": "SX_m399",
- "ckpt": "~/interiit/xterra_speed6/logs/him_rsl_rl/mjlab/e2e/dhav1w/2026-12-02_20-04-52_SX/model_399.pt",
+ "ckpt": "logs/him_rsl_rl/mjlab/e2e/dhav1w/2026-12-02_20-04-52_SX/model_399.pt",
  "gate144": {
   "falls": 4,
   "runs": 144,
@@ -47,7 +47,7 @@
   "slope_hold_30": null,
   "stage": "S4V",
   "iter": 399,
-  "ckpt": "~/interiit/xterra_speed6/logs/him_rsl_rl/mjlab/e2e/dhav1w/2026-12-02_20-04-52_SX/model_399.pt",
+  "ckpt": "logs/him_rsl_rl/mjlab/e2e/dhav1w/2026-12-02_20-04-52_SX/model_399.pt",
   "seeds": 48,
   "screen": "broad",
   "audit_pass": 276,

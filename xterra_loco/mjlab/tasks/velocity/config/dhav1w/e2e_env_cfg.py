@@ -138,11 +138,11 @@ def _fix_axes(cfg: ManagerBasedRlEnvCfg, P: dict, stage: str, play: bool) -> Non
 
 
 def _base(play: bool, P: dict) -> ManagerBasedRlEnvCfg:
-    """S0: best_s2's env family (run B's terrain / terms / lanes) on the official curve, from scratch."""
+    """S0: the earlier baseline's env family (run B's terrain / terms / lanes) on the official curve, from scratch."""
     cfg = dhav1w_deploy_ride_env_cfg(play=play)
     _swap_to_official_curve(cfg)
     cfg.rewards["soft_torque_limit"].params["law"] = "plant"
-    # cg bound parameters from the pipeline config (novelty; same values as best_s2)
+    # cg bound parameters from the pipeline config (novelty; same values as the earlier baseline)
     g = P["reward"]["cg"]
     cfg.rewards["cg_circle"] = dataclasses.replace(cfg.rewards["cg_circle"], weight=g["w_circle"],
                                                    params={"component": "quad", "r_circle": g["r_circle"]})
@@ -323,7 +323,7 @@ def _add_speed(cfg: ManagerBasedRlEnvCfg, P: dict, play: bool) -> None:
     cfg.rewards["track_lin_vel_x_wide"] = RewardTermCfg(
         func=dt.track_lin_vel_x_wide_gated, weight=float(w["weight"]),
         params={"command_name": "twist", "std": float(w["std"]), "v0": C.WHEEL_ROLL_LIMIT})
-    if (P.get("speed6") or {}).get("enabled"):   # speed-6 curriculum (configs/branches/speed6_*.yaml only)
+    if (P.get("speed6") or {}).get("enabled"):   # speed-6 curriculum (configs/branches/<STAGE>.yaml only)
         from .speed6_cfg import apply_speed6
         apply_speed6(cfg, P, play)
     if play:

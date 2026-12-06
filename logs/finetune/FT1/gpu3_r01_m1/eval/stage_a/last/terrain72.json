@@ -1,6 +1,6 @@
 [
  {
-  "model": "/DATA2/b24cm1068/VINAMRA_RL/xt_final_submission_7ms/logs/robustmaxnew7/hub/rounds/r01/m1/eval/stage_a/last/export/final.pt",
+  "model": "logs/robustmaxnew7/hub/rounds/r01/m1/eval/stage_a/last/export/final.pt",
   "scen": "cruise55",
   "seed": 200,
   "fell": null,
@@ -52,7 +52,7 @@
   "tail": []
  },
  {
-  "model": "/DATA2/b24cm1068/VINAMRA_RL/xt_final_submission_7ms/logs/robustmaxnew7/hub/rounds/r01/m1/eval/stage_a/last/export/final.pt",
+  "model": "logs/robustmaxnew7/hub/rounds/r01/m1/eval/stage_a/last/export/final.pt",
   "scen": "cruise55",
   "seed": 201,
   "fell": null,
@@ -101,7 +101,7 @@
   "tail": []
  },
  {
-  "model": "/DATA2/b24cm1068/VINAMRA_RL/xt_final_submission_7ms/logs/robustmaxnew7/hub/rounds/r01/m1/eval/stage_a/last/export/final.pt",
+  "model": "logs/robustmaxnew7/hub/rounds/r01/m1/eval/stage_a/last/export/final.pt",
   "scen": "cruise55",
   "seed": 202,
   "fell": null,
@@ -150,7 +150,7 @@
   "tail": []
  },
  {
-  "model": "/DATA2/b24cm1068/VINAMRA_RL/xt_final_submission_7ms/logs/robustmaxnew7/hub/rounds/r01/m1/eval/stage_a/last/export/final.pt",
+  "model": "logs/robustmaxnew7/hub/rounds/r01/m1/eval/stage_a/last/export/final.pt",
   "scen": "cruise55",
   "seed": 203,
   "fell": 43.56450000002599,
@@ -1601,7 +1601,7 @@
   ]
  },
  {
-  "model": "/DATA2/b24cm1068/VINAMRA_RL/xt_final_submission_7ms/logs/robustmaxnew7/hub/rounds/r01/m1/eval/stage_a/last/export/final.pt",
+  "model": "logs/robustmaxnew7/hub/rounds/r01/m1/eval/stage_a/last/export/final.pt",
   "scen": "cruise55",
   "seed": 204,
   "fell": 39.9645000000088,
@@ -3053,7 +3053,7 @@
   ]
  },
  {
-  "model": "/DATA2/b24cm1068/VINAMRA_RL/xt_final_submission_7ms/logs/robustmaxnew7/hub/rounds/r01/m1/eval/stage_a/last/export/final.pt",
+  "model": "logs/robustmaxnew7/hub/rounds/r01/m1/eval/stage_a/last/export/final.pt",
   "scen": "cruise55",
   "seed": 205,
   "fell": 18.577000000002055,
@@ -4502,7 +4502,7 @@
   ]
  },
  {
-  "model": "/DATA2/b24cm1068/VINAMRA_RL/xt_final_submission_7ms/logs/robustmaxnew7/hub/rounds/r01/m1/eval/stage_a/last/export/final.pt",
+  "model": "logs/robustmaxnew7/hub/rounds/r01/m1/eval/stage_a/last/export/final.pt",
   "scen": "cruise55",
   "seed": 206,
   "fell": null,
@@ -4552,7 +4552,7 @@
   "tail": []
  },
  {
-  "model": "/DATA2/b24cm1068/VINAMRA_RL/xt_final_submission_7ms/logs/robustmaxnew7/hub/rounds/r01/m1/eval/stage_a/last/export/final.pt",
+  "model": "logs/robustmaxnew7/hub/rounds/r01/m1/eval/stage_a/last/export/final.pt",
   "scen": "cruise55",
   "seed": 207,
   "fell": null,
@@ -4600,7 +4600,7 @@
   "tail": []
  },
  {
-  "model": "/DATA2/b24cm1068/VINAMRA_RL/xt_final_submission_7ms/logs/robustmaxnew7/hub/rounds/r01/m1/eval/stage_a/last/export/final.pt",
+  "model": "logs/robustmaxnew7/hub/rounds/r01/m1/eval/stage_a/last/export/final.pt",
   "scen": "cruise55",
   "seed": 208,
   "fell": null,
@@ -4653,7 +4653,7 @@
   "tail": []
  },
  {
-  "model": "/DATA2/b24cm1068/VINAMRA_RL/xt_final_submission_7ms/logs/robustmaxnew7/hub/rounds/r01/m1/eval/stage_a/last/export/final.pt",
+  "model": "logs/robustmaxnew7/hub/rounds/r01/m1/eval/stage_a/last/export/final.pt",
   "scen": "cruise55",
   "seed": 209,
   "fell": 47.264500000043654,
@@ -6104,7 +6104,7 @@
   ]
  },
  {
-  "model": "/DATA2/b24cm1068/VINAMRA_RL/xt_final_submission_7ms/logs/robustmaxnew7/hub/rounds/r01/m1/eval/stage_a/last/export/final.pt",
+  "model": "logs/robustmaxnew7/hub/rounds/r01/m1/eval/stage_a/last/export/final.pt",
   "scen": "cruise55",
   "seed": 210,
   "fell": null,
@@ -6154,7 +6154,7 @@
   "tail": []
  },
  {
-  "model": "/DATA2/b24cm1068/VINAMRA_RL/xt_final_submission_7ms/logs/robustmaxnew7/hub/rounds/r01/m1/eval/stage_a/last/export/final.pt",
+  "model": "logs/robustmaxnew7/hub/rounds/r01/m1/eval/stage_a/last/export/final.pt",
   "scen": "cruise55",
   "seed": 211,
   "fell": null,
@@ -6206,7 +6206,7 @@
   "tail": []
  },
  {
-  "model": "/DATA2/b24cm1068/VINAMRA_RL/xt_final_submission_7ms/logs/robustmaxnew7/hub/rounds/r01/m1/eval/stage_a/last/export/final.pt",
+  "model": "logs/robustmaxnew7/hub/rounds/r01/m1/eval/stage_a/last/export/final.pt",
   "scen": "cruise55",
   "seed": 212,
   "fell": 41.24450000001491,
@@ -7655,7 +7655,7 @@
   ]
  },
  {
-  "model": "/DATA2/b24cm1068/VINAMRA_RL/xt_final_submission_7ms/logs/robustmaxnew7/hub/rounds/r01/m1/eval/stage_a/last/export/final.pt",
+  "model": "logs/robustmaxnew7/hub/rounds/r01/m1/eval/stage_a/last/export/final.pt",
   "scen": "cruise55",
   "seed": 213,
   "fell": null,
@@ -7707,7 +7707,7 @@
   "tail": []
  },
  {
-  "model": "/DATA2/b24cm1068/VINAMRA_RL/xt_final_submission_7ms/logs/robustmaxnew7/hub/rounds/r01/m1/eval/stage_a/last/export/final.pt",
+  "model": "logs/robustmaxnew7/hub/rounds/r01/m1/eval/stage_a/last/export/final.pt",
   "scen": "cruise55",
   "seed": 214,
   "fell": null,
@@ -7752,7 +7752,7 @@
   "tail": []
  },
  {
-  "model": "/DATA2/b24cm1068/VINAMRA_RL/xt_final_submission_7ms/logs/robustmaxnew7/hub/rounds/r01/m1/eval/stage_a/last/export/final.pt",
+  "model": "logs/robustmaxnew7/hub/rounds/r01/m1/eval/stage_a/last/export/final.pt",
   "scen": "cruise55",
   "seed": 215,
   "fell": null,
@@ -7802,7 +7802,7 @@
   "tail": []
  },
  {
-  "model": "/DATA2/b24cm1068/VINAMRA_RL/xt_final_submission_7ms/logs/robustmaxnew7/hub/rounds/r01/m1/eval/stage_a/last/export/final.pt",
+  "model": "logs/robustmaxnew7/hub/rounds/r01/m1/eval/stage_a/last/export/final.pt",
   "scen": "cruise55",
   "seed": 216,
   "fell": null,
@@ -7850,7 +7850,7 @@
   "tail": []
  },
  {
-  "model": "/DATA2/b24cm1068/VINAMRA_RL/xt_final_submission_7ms/logs/robustmaxnew7/hub/rounds/r01/m1/eval/stage_a/last/export/final.pt",
+  "model": "logs/robustmaxnew7/hub/rounds/r01/m1/eval/stage_a/last/export/final.pt",
   "scen": "cruise55",
   "seed": 217,
   "fell": null,
@@ -7904,7 +7904,7 @@
   "tail": []
  },
  {
-  "model": "/DATA2/b24cm1068/VINAMRA_RL/xt_final_submission_7ms/logs/robustmaxnew7/hub/rounds/r01/m1/eval/stage_a/last/export/final.pt",
+  "model": "logs/robustmaxnew7/hub/rounds/r01/m1/eval/stage_a/last/export/final.pt",
   "scen": "cruise55",
   "seed": 218,
   "fell": null,
@@ -7957,7 +7957,7 @@
   "tail": []
  },
  {
-  "model": "/DATA2/b24cm1068/VINAMRA_RL/xt_final_submission_7ms/logs/robustmaxnew7/hub/rounds/r01/m1/eval/stage_a/last/export/final.pt",
+  "model": "logs/robustmaxnew7/hub/rounds/r01/m1/eval/stage_a/last/export/final.pt",
   "scen": "cruise55",
   "seed": 219,
   "fell": null,
@@ -8008,7 +8008,7 @@
   "tail": []
  },
  {
-  "model": "/DATA2/b24cm1068/VINAMRA_RL/xt_final_submission_7ms/logs/robustmaxnew7/hub/rounds/r01/m1/eval/stage_a/last/export/final.pt",
+  "model": "logs/robustmaxnew7/hub/rounds/r01/m1/eval/stage_a/last/export/final.pt",
   "scen": "cruise55",
   "seed": 220,
   "fell": 35.78449999998884,
@@ -9460,7 +9460,7 @@
   ]
  },
  {
-  "model": "/DATA2/b24cm1068/VINAMRA_RL/xt_final_submission_7ms/logs/robustmaxnew7/hub/rounds/r01/m1/eval/stage_a/last/export/final.pt",
+  "model": "logs/robustmaxnew7/hub/rounds/r01/m1/eval/stage_a/last/export/final.pt",
   "scen": "cruise55",
   "seed": 221,
   "fell": null,
@@ -9509,7 +9509,7 @@
   "tail": []
  },
  {
-  "model": "/DATA2/b24cm1068/VINAMRA_RL/xt_final_submission_7ms/logs/robustmaxnew7/hub/rounds/r01/m1/eval/stage_a/last/export/final.pt",
+  "model": "logs/robustmaxnew7/hub/rounds/r01/m1/eval/stage_a/last/export/final.pt",
   "scen": "cruise55",
   "seed": 222,
   "fell": null,
@@ -9558,7 +9558,7 @@
   "tail": []
  },
  {
-  "model": "/DATA2/b24cm1068/VINAMRA_RL/xt_final_submission_7ms/logs/robustmaxnew7/hub/rounds/r01/m1/eval/stage_a/last/export/final.pt",
+  "model": "logs/robustmaxnew7/hub/rounds/r01/m1/eval/stage_a/last/export/final.pt",
   "scen": "cruise55",
   "seed": 223,
   "fell": null,
@@ -9608,7 +9608,7 @@
   "tail": []
  },
  {
-  "model": "/DATA2/b24cm1068/VINAMRA_RL/xt_final_submission_7ms/logs/robustmaxnew7/hub/rounds/r01/m1/eval/stage_a/last/export/final.pt",
+  "model": "logs/robustmaxnew7/hub/rounds/r01/m1/eval/stage_a/last/export/final.pt",
   "scen": "stopgo",
   "seed": 200,
   "fell": null,
@@ -9658,7 +9658,7 @@
   "tail": []
  },
  {
-  "model": "/DATA2/b24cm1068/VINAMRA_RL/xt_final_submission_7ms/logs/robustmaxnew7/hub/rounds/r01/m1/eval/stage_a/last/export/final.pt",
+  "model": "logs/robustmaxnew7/hub/rounds/r01/m1/eval/stage_a/last/export/final.pt",
   "scen": "stopgo",
   "seed": 201,
   "fell": null,
@@ -9708,7 +9708,7 @@
   "tail": []
  },
  {
-  "model": "/DATA2/b24cm1068/VINAMRA_RL/xt_final_submission_7ms/logs/robustmaxnew7/hub/rounds/r01/m1/eval/stage_a/last/export/final.pt",
+  "model": "logs/robustmaxnew7/hub/rounds/r01/m1/eval/stage_a/last/export/final.pt",
   "scen": "stopgo",
   "seed": 202,
   "fell": null,
@@ -9755,7 +9755,7 @@
   "tail": []
  },
  {
-  "model": "/DATA2/b24cm1068/VINAMRA_RL/xt_final_submission_7ms/logs/robustmaxnew7/hub/rounds/r01/m1/eval/stage_a/last/export/final.pt",
+  "model": "logs/robustmaxnew7/hub/rounds/r01/m1/eval/stage_a/last/export/final.pt",
   "scen": "stopgo",
   "seed": 203,
   "fell": null,
@@ -9802,7 +9802,7 @@
   "tail": []
  },
  {
-  "model": "/DATA2/b24cm1068/VINAMRA_RL/xt_final_submission_7ms/logs/robustmaxnew7/hub/rounds/r01/m1/eval/stage_a/last/export/final.pt",
+  "model": "logs/robustmaxnew7/hub/rounds/r01/m1/eval/stage_a/last/export/final.pt",
   "scen": "stopgo",
   "seed": 204,
   "fell": null,
@@ -9851,7 +9851,7 @@
   "tail": []
  },
  {
-  "model": "/DATA2/b24cm1068/VINAMRA_RL/xt_final_submission_7ms/logs/robustmaxnew7/hub/rounds/r01/m1/eval/stage_a/last/export/final.pt",
+  "model": "logs/robustmaxnew7/hub/rounds/r01/m1/eval/stage_a/last/export/final.pt",
   "scen": "stopgo",
   "seed": 205,
   "fell": null,
@@ -9900,7 +9900,7 @@
   "tail": []
  },
  {
-  "model": "/DATA2/b24cm1068/VINAMRA_RL/xt_final_submission_7ms/logs/robustmaxnew7/hub/rounds/r01/m1/eval/stage_a/last/export/final.pt",
+  "model": "logs/robustmaxnew7/hub/rounds/r01/m1/eval/stage_a/last/export/final.pt",
   "scen": "stopgo",
   "seed": 206,
   "fell": null,
@@ -9947,7 +9947,7 @@
   "tail": []
  },
  {
-  "model": "/DATA2/b24cm1068/VINAMRA_RL/xt_final_submission_7ms/logs/robustmaxnew7/hub/rounds/r01/m1/eval/stage_a/last/export/final.pt",
+  "model": "logs/robustmaxnew7/hub/rounds/r01/m1/eval/stage_a/last/export/final.pt",
   "scen": "stopgo",
   "seed": 207,
   "fell": null,
@@ -9995,7 +9995,7 @@
   "tail": []
  },
  {
-  "model": "/DATA2/b24cm1068/VINAMRA_RL/xt_final_submission_7ms/logs/robustmaxnew7/hub/rounds/r01/m1/eval/stage_a/last/export/final.pt",
+  "model": "logs/robustmaxnew7/hub/rounds/r01/m1/eval/stage_a/last/export/final.pt",
   "scen": "stopgo",
   "seed": 208,
   "fell": 21.713499999994745,
@@ -11444,7 +11444,7 @@
   ]
  },
  {
-  "model": "/DATA2/b24cm1068/VINAMRA_RL/xt_final_submission_7ms/logs/robustmaxnew7/hub/rounds/r01/m1/eval/stage_a/last/export/final.pt",
+  "model": "logs/robustmaxnew7/hub/rounds/r01/m1/eval/stage_a/last/export/final.pt",
   "scen": "stopgo",
   "seed": 209,
   "fell": null,
@@ -11491,7 +11491,7 @@
   "tail": []
  },
  {
-  "model": "/DATA2/b24cm1068/VINAMRA_RL/xt_final_submission_7ms/logs/robustmaxnew7/hub/rounds/r01/m1/eval/stage_a/last/export/final.pt",
+  "model": "logs/robustmaxnew7/hub/rounds/r01/m1/eval/stage_a/last/export/final.pt",
   "scen": "stopgo",
   "seed": 210,
   "fell": null,
@@ -11538,7 +11538,7 @@
   "tail": []
  },
  {
-  "model": "/DATA2/b24cm1068/VINAMRA_RL/xt_final_submission_7ms/logs/robustmaxnew7/hub/rounds/r01/m1/eval/stage_a/last/export/final.pt",
+  "model": "logs/robustmaxnew7/hub/rounds/r01/m1/eval/stage_a/last/export/final.pt",
   "scen": "stopgo",
   "seed": 211,
   "fell": null,
@@ -11586,7 +11586,7 @@
   "tail": []
  },
  {
-  "model": "/DATA2/b24cm1068/VINAMRA_RL/xt_final_submission_7ms/logs/robustmaxnew7/hub/rounds/r01/m1/eval/stage_a/last/export/final.pt",
+  "model": "logs/robustmaxnew7/hub/rounds/r01/m1/eval/stage_a/last/export/final.pt",
   "scen": "stopgo",
   "seed": 212,
   "fell": null,
@@ -11631,7 +11631,7 @@
   "tail": []
  },
  {
-  "model": "/DATA2/b24cm1068/VINAMRA_RL/xt_final_submission_7ms/logs/robustmaxnew7/hub/rounds/r01/m1/eval/stage_a/last/export/final.pt",
+  "model": "logs/robustmaxnew7/hub/rounds/r01/m1/eval/stage_a/last/export/final.pt",
   "scen": "stopgo",
   "seed": 213,
   "fell": null,
@@ -11678,7 +11678,7 @@
   "tail": []
  },
  {
-  "model": "/DATA2/b24cm1068/VINAMRA_RL/xt_final_submission_7ms/logs/robustmaxnew7/hub/rounds/r01/m1/eval/stage_a/last/export/final.pt",
+  "model": "logs/robustmaxnew7/hub/rounds/r01/m1/eval/stage_a/last/export/final.pt",
   "scen": "stopgo",
   "seed": 214,
   "fell": null,
@@ -11723,7 +11723,7 @@
   "tail": []
  },
  {
-  "model": "/DATA2/b24cm1068/VINAMRA_RL/xt_final_submission_7ms/logs/robustmaxnew7/hub/rounds/r01/m1/eval/stage_a/last/export/final.pt",
+  "model": "logs/robustmaxnew7/hub/rounds/r01/m1/eval/stage_a/last/export/final.pt",
   "scen": "stopgo",
   "seed": 215,
   "fell": null,
@@ -11770,7 +11770,7 @@
   "tail": []
  },
  {
-  "model": "/DATA2/b24cm1068/VINAMRA_RL/xt_final_submission_7ms/logs/robustmaxnew7/hub/rounds/r01/m1/eval/stage_a/last/export/final.pt",
+  "model": "logs/robustmaxnew7/hub/rounds/r01/m1/eval/stage_a/last/export/final.pt",
   "scen": "stopgo",
   "seed": 216,
   "fell": 38.88450000000364,
@@ -13219,7 +13219,7 @@
   ]
  },
  {
-  "model": "/DATA2/b24cm1068/VINAMRA_RL/xt_final_submission_7ms/logs/robustmaxnew7/hub/rounds/r01/m1/eval/stage_a/last/export/final.pt",
+  "model": "logs/robustmaxnew7/hub/rounds/r01/m1/eval/stage_a/last/export/final.pt",
   "scen": "stopgo",
   "seed": 217,
   "fell": null,
@@ -13266,7 +13266,7 @@
   "tail": []
  },
  {
-  "model": "/DATA2/b24cm1068/VINAMRA_RL/xt_final_submission_7ms/logs/robustmaxnew7/hub/rounds/r01/m1/eval/stage_a/last/export/final.pt",
+  "model": "logs/robustmaxnew7/hub/rounds/r01/m1/eval/stage_a/last/export/final.pt",
   "scen": "stopgo",
   "seed": 218,
   "fell": null,
@@ -13314,7 +13314,7 @@
   "tail": []
  },
  {
-  "model": "/DATA2/b24cm1068/VINAMRA_RL/xt_final_submission_7ms/logs/robustmaxnew7/hub/rounds/r01/m1/eval/stage_a/last/export/final.pt",
+  "model": "logs/robustmaxnew7/hub/rounds/r01/m1/eval/stage_a/last/export/final.pt",
   "scen": "stopgo",
   "seed": 219,
   "fell": null,
@@ -13361,7 +13361,7 @@
   "tail": []
  },
  {
-  "model": "/DATA2/b24cm1068/VINAMRA_RL/xt_final_submission_7ms/logs/robustmaxnew7/hub/rounds/r01/m1/eval/stage_a/last/export/final.pt",
+  "model": "logs/robustmaxnew7/hub/rounds/r01/m1/eval/stage_a/last/export/final.pt",
   "scen": "stopgo",
   "seed": 220,
   "fell": null,
@@ -13409,7 +13409,7 @@
   "tail": []
  },
  {
-  "model": "/DATA2/b24cm1068/VINAMRA_RL/xt_final_submission_7ms/logs/robustmaxnew7/hub/rounds/r01/m1/eval/stage_a/last/export/final.pt",
+  "model": "logs/robustmaxnew7/hub/rounds/r01/m1/eval/stage_a/last/export/final.pt",
   "scen": "stopgo",
   "seed": 221,
   "fell": null,
@@ -13457,7 +13457,7 @@
   "tail": []
  },
  {
-  "model": "/DATA2/b24cm1068/VINAMRA_RL/xt_final_submission_7ms/logs/robustmaxnew7/hub/rounds/r01/m1/eval/stage_a/last/export/final.pt",
+  "model": "logs/robustmaxnew7/hub/rounds/r01/m1/eval/stage_a/last/export/final.pt",
   "scen": "stopgo",
   "seed": 222,
   "fell": null,
@@ -13502,7 +13502,7 @@
   "tail": []
  },
  {
-  "model": "/DATA2/b24cm1068/VINAMRA_RL/xt_final_submission_7ms/logs/robustmaxnew7/hub/rounds/r01/m1/eval/stage_a/last/export/final.pt",
+  "model": "logs/robustmaxnew7/hub/rounds/r01/m1/eval/stage_a/last/export/final.pt",
   "scen": "stopgo",
   "seed": 223,
   "fell": null,
@@ -13549,7 +13549,7 @@
   "tail": []
  },
  {
-  "model": "/DATA2/b24cm1068/VINAMRA_RL/xt_final_submission_7ms/logs/robustmaxnew7/hub/rounds/r01/m1/eval/stage_a/last/export/final.pt",
+  "model": "logs/robustmaxnew7/hub/rounds/r01/m1/eval/stage_a/last/export/final.pt",
   "scen": "steer4",
   "seed": 200,
   "fell": null,
@@ -13598,7 +13598,7 @@
   "tail": []
  },
  {
-  "model": "/DATA2/b24cm1068/VINAMRA_RL/xt_final_submission_7ms/logs/robustmaxnew7/hub/rounds/r01/m1/eval/stage_a/last/export/final.pt",
+  "model": "logs/robustmaxnew7/hub/rounds/r01/m1/eval/stage_a/last/export/final.pt",
   "scen": "steer4",
   "seed": 201,
   "fell": null,
@@ -13646,7 +13646,7 @@
   "tail": []
  },
  {
-  "model": "/DATA2/b24cm1068/VINAMRA_RL/xt_final_submission_7ms/logs/robustmaxnew7/hub/rounds/r01/m1/eval/stage_a/last/export/final.pt",
+  "model": "logs/robustmaxnew7/hub/rounds/r01/m1/eval/stage_a/last/export/final.pt",
   "scen": "steer4",
   "seed": 202,
   "fell": null,
@@ -13693,7 +13693,7 @@
   "tail": []
  },
  {
-  "model": "/DATA2/b24cm1068/VINAMRA_RL/xt_final_submission_7ms/logs/robustmaxnew7/hub/rounds/r01/m1/eval/stage_a/last/export/final.pt",
+  "model": "logs/robustmaxnew7/hub/rounds/r01/m1/eval/stage_a/last/export/final.pt",
   "scen": "steer4",
   "seed": 203,
   "fell": null,
@@ -13740,7 +13740,7 @@
   "tail": []
  },
  {
-  "model": "/DATA2/b24cm1068/VINAMRA_RL/xt_final_submission_7ms/logs/robustmaxnew7/hub/rounds/r01/m1/eval/stage_a/last/export/final.pt",
+  "model": "logs/robustmaxnew7/hub/rounds/r01/m1/eval/stage_a/last/export/final.pt",
   "scen": "steer4",
   "seed": 204,
   "fell": 41.86450000001787,
@@ -15191,7 +15191,7 @@
   ]
  },
  {
-  "model": "/DATA2/b24cm1068/VINAMRA_RL/xt_final_submission_7ms/logs/robustmaxnew7/hub/rounds/r01/m1/eval/stage_a/last/export/final.pt",
+  "model": "logs/robustmaxnew7/hub/rounds/r01/m1/eval/stage_a/last/export/final.pt",
   "scen": "steer4",
   "seed": 205,
   "fell": null,
@@ -15240,7 +15240,7 @@
   "tail": []
  },
  {
-  "model": "/DATA2/b24cm1068/VINAMRA_RL/xt_final_submission_7ms/logs/robustmaxnew7/hub/rounds/r01/m1/eval/stage_a/last/export/final.pt",
+  "model": "logs/robustmaxnew7/hub/rounds/r01/m1/eval/stage_a/last/export/final.pt",
   "scen": "steer4",
   "seed": 206,
   "fell": null,
@@ -15291,7 +15291,7 @@
   "tail": []
  },
  {
-  "model": "/DATA2/b24cm1068/VINAMRA_RL/xt_final_submission_7ms/logs/robustmaxnew7/hub/rounds/r01/m1/eval/stage_a/last/export/final.pt",
+  "model": "logs/robustmaxnew7/hub/rounds/r01/m1/eval/stage_a/last/export/final.pt",
   "scen": "steer4",
   "seed": 207,
   "fell": null,
@@ -15341,7 +15341,7 @@
   "tail": []
  },
  {
-  "model": "/DATA2/b24cm1068/VINAMRA_RL/xt_final_submission_7ms/logs/robustmaxnew7/hub/rounds/r01/m1/eval/stage_a/last/export/final.pt",
+  "model": "logs/robustmaxnew7/hub/rounds/r01/m1/eval/stage_a/last/export/final.pt",
   "scen": "steer4",
   "seed": 208,
   "fell": null,
@@ -15388,7 +15388,7 @@
   "tail": []
  },
  {
-  "model": "/DATA2/b24cm1068/VINAMRA_RL/xt_final_submission_7ms/logs/robustmaxnew7/hub/rounds/r01/m1/eval/stage_a/last/export/final.pt",
+  "model": "logs/robustmaxnew7/hub/rounds/r01/m1/eval/stage_a/last/export/final.pt",
   "scen": "steer4",
   "seed": 209,
   "fell": null,
@@ -15440,7 +15440,7 @@
   "tail": []
  },
  {
-  "model": "/DATA2/b24cm1068/VINAMRA_RL/xt_final_submission_7ms/logs/robustmaxnew7/hub/rounds/r01/m1/eval/stage_a/last/export/final.pt",
+  "model": "logs/robustmaxnew7/hub/rounds/r01/m1/eval/stage_a/last/export/final.pt",
   "scen": "steer4",
   "seed": 210,
   "fell": null,
@@ -15489,7 +15489,7 @@
   "tail": []
  },
  {
-  "model": "/DATA2/b24cm1068/VINAMRA_RL/xt_final_submission_7ms/logs/robustmaxnew7/hub/rounds/r01/m1/eval/stage_a/last/export/final.pt",
+  "model": "logs/robustmaxnew7/hub/rounds/r01/m1/eval/stage_a/last/export/final.pt",
   "scen": "steer4",
   "seed": 211,
   "fell": null,
@@ -15536,7 +15536,7 @@
   "tail": []
  },
  {
-  "model": "/DATA2/b24cm1068/VINAMRA_RL/xt_final_submission_7ms/logs/robustmaxnew7/hub/rounds/r01/m1/eval/stage_a/last/export/final.pt",
+  "model": "logs/robustmaxnew7/hub/rounds/r01/m1/eval/stage_a/last/export/final.pt",
   "scen": "steer4",
   "seed": 212,
   "fell": 7.481499999998573,
@@ -16984,7 +16984,7 @@
   ]
  },
  {
-  "model": "/DATA2/b24cm1068/VINAMRA_RL/xt_final_submission_7ms/logs/robustmaxnew7/hub/rounds/r01/m1/eval/stage_a/last/export/final.pt",
+  "model": "logs/robustmaxnew7/hub/rounds/r01/m1/eval/stage_a/last/export/final.pt",
   "scen": "steer4",
   "seed": 213,
   "fell": null,
@@ -17032,7 +17032,7 @@
   "tail": []
  },
  {
-  "model": "/DATA2/b24cm1068/VINAMRA_RL/xt_final_submission_7ms/logs/robustmaxnew7/hub/rounds/r01/m1/eval/stage_a/last/export/final.pt",
+  "model": "logs/robustmaxnew7/hub/rounds/r01/m1/eval/stage_a/last/export/final.pt",
   "scen": "steer4",
   "seed": 214,
   "fell": null,
@@ -17080,7 +17080,7 @@
   "tail": []
  },
  {
-  "model": "/DATA2/b24cm1068/VINAMRA_RL/xt_final_submission_7ms/logs/robustmaxnew7/hub/rounds/r01/m1/eval/stage_a/last/export/final.pt",
+  "model": "logs/robustmaxnew7/hub/rounds/r01/m1/eval/stage_a/last/export/final.pt",
   "scen": "steer4",
   "seed": 215,
   "fell": null,
@@ -17129,7 +17129,7 @@
   "tail": []
  },
  {
-  "model": "/DATA2/b24cm1068/VINAMRA_RL/xt_final_submission_7ms/logs/robustmaxnew7/hub/rounds/r01/m1/eval/stage_a/last/export/final.pt",
+  "model": "logs/robustmaxnew7/hub/rounds/r01/m1/eval/stage_a/last/export/final.pt",
   "scen": "steer4",
   "seed": 216,
   "fell": 39.304500000005646,
@@ -18578,7 +18578,7 @@
   ]
  },
  {
-  "model": "/DATA2/b24cm1068/VINAMRA_RL/xt_final_submission_7ms/logs/robustmaxnew7/hub/rounds/r01/m1/eval/stage_a/last/export/final.pt",
+  "model": "logs/robustmaxnew7/hub/rounds/r01/m1/eval/stage_a/last/export/final.pt",
   "scen": "steer4",
   "seed": 217,
   "fell": null,
@@ -18628,7 +18628,7 @@
   "tail": []
  },
  {
-  "model": "/DATA2/b24cm1068/VINAMRA_RL/xt_final_submission_7ms/logs/robustmaxnew7/hub/rounds/r01/m1/eval/stage_a/last/export/final.pt",
+  "model": "logs/robustmaxnew7/hub/rounds/r01/m1/eval/stage_a/last/export/final.pt",
   "scen": "steer4",
   "seed": 218,
   "fell": null,
@@ -18679,7 +18679,7 @@
   "tail": []
  },
  {
-  "model": "/DATA2/b24cm1068/VINAMRA_RL/xt_final_submission_7ms/logs/robustmaxnew7/hub/rounds/r01/m1/eval/stage_a/last/export/final.pt",
+  "model": "logs/robustmaxnew7/hub/rounds/r01/m1/eval/stage_a/last/export/final.pt",
   "scen": "steer4",
   "seed": 219,
   "fell": null,
@@ -18727,7 +18727,7 @@
   "tail": []
  },
  {
-  "model": "/DATA2/b24cm1068/VINAMRA_RL/xt_final_submission_7ms/logs/robustmaxnew7/hub/rounds/r01/m1/eval/stage_a/last/export/final.pt",
+  "model": "logs/robustmaxnew7/hub/rounds/r01/m1/eval/stage_a/last/export/final.pt",
   "scen": "steer4",
   "seed": 220,
   "fell": null,
@@ -18777,7 +18777,7 @@
   "tail": []
  },
  {
-  "model": "/DATA2/b24cm1068/VINAMRA_RL/xt_final_submission_7ms/logs/robustmaxnew7/hub/rounds/r01/m1/eval/stage_a/last/export/final.pt",
+  "model": "logs/robustmaxnew7/hub/rounds/r01/m1/eval/stage_a/last/export/final.pt",
   "scen": "steer4",
   "seed": 221,
   "fell": null,
@@ -18828,7 +18828,7 @@
   "tail": []
  },
  {
-  "model": "/DATA2/b24cm1068/VINAMRA_RL/xt_final_submission_7ms/logs/robustmaxnew7/hub/rounds/r01/m1/eval/stage_a/last/export/final.pt",
+  "model": "logs/robustmaxnew7/hub/rounds/r01/m1/eval/stage_a/last/export/final.pt",
   "scen": "steer4",
   "seed": 222,
   "fell": null,
@@ -18880,7 +18880,7 @@
   "tail": []
  },
  {
-  "model": "/DATA2/b24cm1068/VINAMRA_RL/xt_final_submission_7ms/logs/robustmaxnew7/hub/rounds/r01/m1/eval/stage_a/last/export/final.pt",
+  "model": "logs/robustmaxnew7/hub/rounds/r01/m1/eval/stage_a/last/export/final.pt",
   "scen": "steer4",
   "seed": 223,
   "fell": null,

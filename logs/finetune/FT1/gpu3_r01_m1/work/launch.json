@@ -1,6 +1,6 @@
 {
  "cmd": [
-  "/DATA2/b24cm1068/miniconda3/envs/dhav/bin/python",
+  "<env>/bin/python",
   "scripts/mjlab/train.py",
   "--task",
   "xTerra-Mjlab-Velocity-Dhav1w-E2E-PBT",
@@ -20,15 +20,15 @@
   "--seed",
   "3001",
   "--warm_start",
-  "/DATA2/b24cm1068/VINAMRA_RL/xt_final_submission_7ms/logs/robustmaxnew7/hub/ref/model_REF.pt"
+  "logs/robustmaxnew7/hub/ref/model_REF.pt"
  ],
  "env": {
-  "XT_E2E_CONFIG": "/DATA2/b24cm1068/VINAMRA_RL/xt_final_submission_7ms/logs/robustmaxnew7/hub/rounds/r01/m1/work/pipeline.yaml",
+  "XT_E2E_CONFIG": "logs/robustmaxnew7/hub/rounds/r01/m1/work/pipeline.yaml",
   "XT_E2E_CAP": "7.0",
-  "XT_E2E_CARRIED": "/DATA2/b24cm1068/VINAMRA_RL/xt_final_submission_7ms/logs/robustmaxnew7/hub/ref/carried_ranges.json",
+  "XT_E2E_CARRIED": "logs/robustmaxnew7/hub/ref/carried_ranges.json",
   "XT_CARRY_CURRICULUM": "1",
   "XT_ANCHOR_BETA": "0.15",
-  "XT_ANCHOR_CKPT": "/DATA2/b24cm1068/VINAMRA_RL/xt_final_submission_7ms/logs/robustmaxnew7/hub/ref/model_REF.pt",
+  "XT_ANCHOR_CKPT": "logs/robustmaxnew7/hub/ref/model_REF.pt",
   "OMP_NUM_THREADS": "4",
   "PYTORCH_CUDA_ALLOC_CONF": "expandable_segments:True"
  }

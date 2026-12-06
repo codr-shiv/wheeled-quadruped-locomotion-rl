@@ -58,7 +58,7 @@ class TestBranchConfigs(unittest.TestCase):
         tw = self._s6(G_CFG).commands["twist"]
         self.assertEqual((tw.acs_delta, round(tw.acs_floor, 2)), (1.0, 3.01))
         self.assertEqual((tw.rel_atcap_envs, tw.atcap_band_frac), (0.2, 0.1))   # at-cap lane already in S6
-        # (branch F, anchored to best_s2, was rejected by the user 2026-11-30 13:55: not reproducible)
+        # (branch F, anchored to an earlier baseline, was rejected by the user 2026-11-30 13:55: not reproducible)
 
     def test_cap_55_reaches_s6(self):
         old = os.environ.get("XT_E2E_CAP")

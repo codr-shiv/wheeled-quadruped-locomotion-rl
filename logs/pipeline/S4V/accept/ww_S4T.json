@@ -1,5 +1,5 @@
 {
- "ckpt": "~/interiit/xterra_high_speed_challenge/logs/pipeline/S4T/selected/model_1500.pt",
+ "ckpt": "logs/pipeline/S4T/selected/model_1500.pt",
  "cap": 6.5,
  "num_envs": 1024,
  "steps": 1500,

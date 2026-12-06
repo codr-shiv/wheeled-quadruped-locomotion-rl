@@ -133,7 +133,7 @@ bash train/branches/launch_conv2.sh ar_b03_S75 logs/speed6/17_S75/selected/model
   xTerra-Mjlab-Velocity-Dhav1w-E2E-S4V 7.5 logs/pipeline/S4V/carried_ranges.json 1000 1200 0.3 1.0 > ar_b03_S75.train.log 2>&1
 ```
 
-(The original runs were launched through `train/branches/launch_actionreduction.sh <b3|b03>`, commit 0369665 on
+(The original runs were launched through `launch_actionreduction.sh <b3|b03>` (not in this repository), commit 0369665 on
 branch `final_submission`, which froze the start copy, checked its sha256 and called exactly the line above; run names
 then `ar_b3_hi75` / `ar_b03_hi75`.)
 
@@ -199,7 +199,7 @@ passers, one strictly better than the start first, else the closest to the start
 | organiser 0 kg @ 7.0 / 10 kg @ 6.5 | 6.71 / 5.81 | 6.72 / 5.80 | 6.73 / 5.82 | 6.67 / 5.80 | 6.69 / 5.83 |
 | vetoes | - | falls 82 > 78 | falls 88 > 78 | falls; 10 kg @ 7.5 -0.15 | **none (chosen)** |
 
-Hardware-readiness suite (462 scenarios, `train/eval/hw_readiness_eval.py` from branch
+Hardware-readiness suite (462 scenarios, `hw_readiness_eval.py` (not in this repository) from branch
 `feat/hw-readiness-eval-viewer`; files `discarded_logs/hw_eval_20261205/` on the team PC): every policy SAFETY_FAIL;
 passed / warned / failed scenarios S75 140 / 313 / 6, A b3_m1000 146 / 305 / 8 (7 self-collision episodes, 7 falls),
 B b03_m1199 145 / 301 / 13 (19 self-collision episodes, 12 falls; adds 25 deg downhill-braking falls with trunk-thigh
@@ -409,8 +409,9 @@ Battery (`logs/convergence/C75/eval/`, same seeds for all; Terrain.py 288 + 288 
 | vetoes | - | 1 | **none, strictly better** | 1 |
 
 Choice (`eval/selection.json`, 18:15): **model_1100**, the only candidate passing every veto. Exported by
-`run_all.py --export` (18:19) -> final.pt sha256 c4ea14d6..., weights 4a175c2c...; `logs/eval/EVALUATION.md` written
-from this battery. model_1199 was exported earlier as an interim final.pt on request (`logs/convergence/C75/interim/`,
+`run_all.py --export` (18:19) -> final.pt sha256 c4ea14d6... (a175da88... after its TorchScript debug source ranges,
+which held the exporting machine's file paths, were removed; outputs identical), weights 4a175c2c...; `logs/eval/EVALUATION.md` written
+from this battery. model_1199 was exported earlier as an interim final.pt on request (`discarded_logs/c75_b_interim_C75_m1199/`, not tracked,
 commit 7884721) before the choice existed.
 
 Fix found on the way: `run_all.eval_ft` treated a battery as done once `metrics.json` existed, but that file is written

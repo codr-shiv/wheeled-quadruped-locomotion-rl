@@ -226,7 +226,7 @@ Checks:
 
 Stage 2 was launched from model_6000 at 12:37 (10,000 iterations).
 
-## 8. Professor's CG proposal: evaluated against measurements (2026-11-24)
+## 8. CG proposal: evaluated against measurements (2026-11-24)
 
 **Proposal.** Keep the COM ground projection within about 7 cm of the wheel-rectangle centre: a quadratic penalty outside 7 cm, a linear penalty on sudden changes, and a very large penalty outside the 4-wheel rectangle.
 
@@ -322,14 +322,14 @@ Checks: 20 CPU unit tests; GPU smoke runs (env, reflex triggers, 5 warm-started 
 
 ## 11. Speed stage plan (prepared 2026-11-24 16:40; launched only via the gate procedure)
 
-**Goal.** Reach at least 5 m/s without losing the stability the earlier stages earned. Warm-start from the best stable obstacle-stage checkpoint. Wheels top out at 3.44 m/s, so the legs must add propulsion above that. No published RL controller does this on driven wheels (section 2.1), so the stage is built to let the policy *discover* leg propulsion only where it is needed, with the professor's CG constraint as the stability guard.
+**Goal.** Reach at least 5 m/s without losing the stability the earlier stages earned. Warm-start from the best stable obstacle-stage checkpoint. Wheels top out at 3.44 m/s, so the legs must add propulsion above that. No published RL controller does this on driven wheels (section 2.1), so the stage is built to let the policy *discover* leg propulsion only where it is needed, with the CG constraint as the stability guard.
 
 | Item | Design | Source |
 |---|---|---|
 | Command range | widen vx up to 5.5 m/s with the same legged_gym curriculum (step 0.5, tracking > 0.8 × weight) | legged_gym; team floor 5 m/s |
 | Speed practice | 20 % of moving envs pinned near the current forward cap (the organisers' `rel_atcap_envs` lane) | organisers' command class |
 | Leg freedom above the wheel limit | leg-pose penalty scaled by s(vx_cmd) = 1 up to 3.0 m/s, falling linearly to 0.2 at 3.44 m/s and above; hips, smoothness and every safety term unchanged | wheeled-legged research review (section 2.1): legs at the default pose below the rolling limit, free only above it |
-| Stability guard | the professor's CG rule on the COM ground projection against the 4-wheel rectangle: quadratic penalty outside a 7 cm circle around the centre, linear penalty on its rate, very high penalty outside the rectangle | professor (2026-11-24), section 8: at 4–5 m/s the COM moves 8–13 cm off centre; in range it stays at 7 cm or less |
+| Stability guard | the CG rule on the COM ground projection against the 4-wheel rectangle: quadratic penalty outside a 7 cm circle around the centre, linear penalty on its rate, very high penalty outside the rectangle | proposal of 2026-11-24, section 8: at 4–5 m/s the COM moves 8–13 cm off centre; in range it stays at 7 cm or less |
 | Everything else | obstacle stage unchanged: reflex, anti-nosedive, self-clearance, symmetry, eval-stiff contacts, NaN guard | sections 7–10 |
 | Gate | audit, plus the Terrain stress test with the clamp raised to the new trained maximum, plus a new in-range high-speed schedule | section 9 |
 
@@ -957,7 +957,7 @@ Outputs: `analysis/audit/obstacle_v9/`, `analysis/audit/ride_v10/`.
 #### 11.15b Run B result and the impact response (19:35)
 
 - **Interruption.** The PC rebooted at 16:06. The chain resumed run B from checkpoint 1600 and it finished.
-  - The reboot cleared `/tmp/claude-1000`, so the stress test's lock file failed: gates 1500–2500, B's selection and B's 36-seed run all failed.
+  - The reboot cleared `the temporary directory`, so the stress test's lock file failed: gates 1500–2500, B's selection and B's 36-seed run all failed.
   - Fixed: `terrain_stress.py` now creates the directory and imports `os` at module level. Re-run at 19:08–19:32.
   - Separately, one audit scenario at gate 2500 read `scene_flat.xml` while another worker was rewriting it (a pre-existing race); that is why it shows 261/284.
 - **Selection:** iteration 500 (12 seeds: 2/48; 2500: 3/48; 1500: 4/48).

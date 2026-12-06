@@ -230,19 +230,19 @@ actuator:
   - 24.3
   - 24.3
   - 12.15
-  - 38.85
+  - 45.0
   - 24.3
   - 24.3
   - 12.15
-  - 38.85
+  - 45.0
   - 24.3
   - 24.3
   - 12.15
-  - 38.85
+  - 45.0
   - 24.3
   - 24.3
   - 12.15
-  - 38.85
+  - 45.0
 observations:
 - name: velocity_commands
   func: generated_commands

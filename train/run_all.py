@@ -33,7 +33,7 @@ Steps (each step warm-starts from the previous step's selected checkpoint; nothi
      docs/finetune/FT1.md), each warm-started from the previous stage's selected checkpoint:
        18 FT1 (GPU3 robustness search, round 1, member m1): S75's config + wheel bias 2.0 + reward group G1 (attitude /
           CG) x1.4, force ranges frozen at S4V's carried ranges; 501 it, cap 7.0, seed 3001, warm start + KL anchor 0.15
-          = S75_300 at every command; FT1_300 (`model_300.pt`) used next (= final.pt).
+          = S75_300 at every command; FT1_300 (`model_300.pt`) used next by C75.
      -> logs/finetune/FT<n>/{runs, selected, train.log}
   4. 19 C75 action-std convergence of FT1_300, method B (docs/convergence/ACTION_STD_CONVERGENCE.md; organisers: mean
      action std in training < 0.3): train/branches/launch_conv2.sh, AnchoredPPO with KL anchor beta 0.3 to FT1_300 itself
@@ -234,7 +234,7 @@ def step_chain(dry: bool) -> None:
         lf.parent.mkdir(parents=True, exist_ok=True)
         if not sorted(TB.glob(f"*_{run}/model_{iters - 1}.pt")):   # not trained yet (an earlier launch may have)
             sh(["bash", "train/branches/launch_speedlane.sh", run, cfg, a.relative_to(REPO), f"{beta:g}", cmax, iters,
-                f"{cap:g}", w.relative_to(REPO)], lf, wheel_env(tag))
+                f"{cap:g}", w.relative_to(REPO)], lf, {**wheel_env(tag), "XT_PYTHON": PY})
         if not sorted(TB.glob(f"*_{run}/model_{used}.pt")):
             raise SystemExit(f"[2 speed-6] {tag} FAILED: no model_{used}.pt (see {lf})")
         p = collect(run, SP6 / tag, used, lf)
@@ -281,7 +281,7 @@ def step_finetune(dry: bool) -> tuple[Path | None, tuple | None]:
         lf.parent.mkdir(parents=True, exist_ok=True)
         if not sorted(TB.glob(f"*_{run}/model_{iters - 1}.pt")):
             sh(["bash", "train/branches/launch_finetune.sh", run, cfg, a.relative_to(REPO), f"{beta:g}", iters,
-                f"{cap:g}", w.relative_to(REPO), seed], lf, {"XT_WHEEL_ERA": "w35"})
+                f"{cap:g}", w.relative_to(REPO), seed], lf, {"XT_WHEEL_ERA": "w35", "XT_PYTHON": PY})
         if not sorted(TB.glob(f"*_{run}/model_{used}.pt")):
             raise SystemExit(f"[3 fine-tune] {tag} FAILED: no model_{used}.pt (see {lf})")
         p = collect(run, FTD / tag, used, lf)

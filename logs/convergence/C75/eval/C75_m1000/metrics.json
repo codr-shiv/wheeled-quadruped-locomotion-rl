@@ -1,6 +1,6 @@
 {
  "tag": "C75_m1000",
- "ckpt": "~/xterra_high_speed_challenge/logs/him_rsl_rl/mjlab/e2e/dhav1w/2026-12-06_13-40-19_C75/model_1000.pt",
+ "ckpt": "logs/him_rsl_rl/mjlab/e2e/dhav1w/2026-12-06_13-40-19_C75/model_1000.pt",
  "ckpt_sha256": "95d3d83b5abdee125d65ab3ccc39ad29caaa0751148ef1acd5ffab86b551125b",
  "final_pt_sha256": "a90339823b08c7406e3f4915241fcf9208a766ab64d72f71582aa482af3d112e",
  "std": 0.25,

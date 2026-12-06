@@ -65,7 +65,7 @@ register_mjlab_task(
     runner_cls=Dhav1wSymmetryRunner,
 )
 
-# Speed stage: >= 5 m/s with the professor's CG guard (DEPLOYABILITY_RESEARCH.md section 11).
+# Speed stage: >= 5 m/s with the CG guard (DEPLOYABILITY_RESEARCH.md section 11).
 register_mjlab_task(
     task_id="xTerra-Mjlab-Velocity-Dhav1w-Deploy-Speed",
     env_cfg=dhav1w_deploy_speed_env_cfg(),

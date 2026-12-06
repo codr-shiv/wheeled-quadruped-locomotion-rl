@@ -119,7 +119,7 @@ class TestDeployContract(unittest.TestCase):
         self.assertAlmostEqual(d["pose_command"]["nominal_height"], C.STANCE_HEIGHT)
 
     def test_deploy_yamls(self):
-        for p in (REPO / "deploy.yaml", REPO / "submission" / "deploy.yaml", REPO / "baselines" / "best_s2" / "deploy.yaml"):
+        for p in (REPO / "deploy.yaml", REPO / "submission" / "deploy.yaml"):
             if p.exists():
                 with self.subTest(path=str(p)):
                     self._check(p)

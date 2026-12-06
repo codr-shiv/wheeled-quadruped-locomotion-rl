@@ -44,7 +44,7 @@
  "slope_hold_30": null,
  "stage": "S4V",
  "iter": 3000,
- "ckpt": "~/interiit/xterra_speed6/logs/pipeline/S4V/selected/model_3000.pt",
+ "ckpt": "logs/pipeline/S4V/selected/model_3000.pt",
  "seeds": 48,
  "screen": "broad",
  "audit_pass": 276,

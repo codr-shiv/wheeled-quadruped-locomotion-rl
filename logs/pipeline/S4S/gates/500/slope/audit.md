@@ -1,4 +1,4 @@
-# Deployability audit: `~/interiit/xterra_high_speed_challenge/logs/pipeline/S4S/gates/500/export/final.pt`
+# Deployability audit: `logs/pipeline/S4S/gates/500/export/final.pt`
 
 **Gate: FAIL**, 269/500 checks pass. Top speed: .
 

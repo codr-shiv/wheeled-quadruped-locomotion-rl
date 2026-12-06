@@ -1,18 +1,18 @@
-~/interiit/xterra_final_submission/scripts/sim2sim_mujoco_dhav1w.py:698: UserWarning: 'torch.load' received a zip file that looks like a TorchScript archive dispatching to 'torch.jit.load' (call 'torch.jit.load' directly to silence this warning)
+scripts/sim2sim_mujoco_dhav1w.py:698: UserWarning: 'torch.load' received a zip file that looks like a TorchScript archive dispatching to 'torch.jit.load' (call 'torch.jit.load' directly to silence this warning)
   ckpt = torch.load(policy_path, map_location="cpu", weights_only=False)
-~/interiit/xterra_final_submission/scripts/sim2sim_mujoco_dhav1w.py:698: UserWarning: 'torch.load' received a zip file that looks like a TorchScript archive dispatching to 'torch.jit.load' (call 'torch.jit.load' directly to silence this warning)
+scripts/sim2sim_mujoco_dhav1w.py:698: UserWarning: 'torch.load' received a zip file that looks like a TorchScript archive dispatching to 'torch.jit.load' (call 'torch.jit.load' directly to silence this warning)
   ckpt = torch.load(policy_path, map_location="cpu", weights_only=False)
-~/interiit/xterra_final_submission/scripts/sim2sim_mujoco_dhav1w.py:698: UserWarning: 'torch.load' received a zip file that looks like a TorchScript archive dispatching to 'torch.jit.load' (call 'torch.jit.load' directly to silence this warning)
+scripts/sim2sim_mujoco_dhav1w.py:698: UserWarning: 'torch.load' received a zip file that looks like a TorchScript archive dispatching to 'torch.jit.load' (call 'torch.jit.load' directly to silence this warning)
   ckpt = torch.load(policy_path, map_location="cpu", weights_only=False)
-~/interiit/xterra_final_submission/scripts/sim2sim_mujoco_dhav1w.py:698: UserWarning: 'torch.load' received a zip file that looks like a TorchScript archive dispatching to 'torch.jit.load' (call 'torch.jit.load' directly to silence this warning)
+scripts/sim2sim_mujoco_dhav1w.py:698: UserWarning: 'torch.load' received a zip file that looks like a TorchScript archive dispatching to 'torch.jit.load' (call 'torch.jit.load' directly to silence this warning)
   ckpt = torch.load(policy_path, map_location="cpu", weights_only=False)
-~/interiit/xterra_final_submission/train/eval/speed_probe.py:55: RuntimeWarning: invalid value encountered in divide
+train/eval/speed_probe.py:55: RuntimeWarning: invalid value encountered in divide
   tr = np.where(avail > 1e-6, np.abs(tau) / avail, 0.0)
-~/interiit/xterra_final_submission/train/eval/speed_probe.py:55: RuntimeWarning: invalid value encountered in divide
+train/eval/speed_probe.py:55: RuntimeWarning: invalid value encountered in divide
   tr = np.where(avail > 1e-6, np.abs(tau) / avail, 0.0)
-~/interiit/xterra_final_submission/train/eval/speed_probe.py:55: RuntimeWarning: invalid value encountered in divide
+train/eval/speed_probe.py:55: RuntimeWarning: invalid value encountered in divide
   tr = np.where(avail > 1e-6, np.abs(tau) / avail, 0.0)
-~/interiit/xterra_final_submission/train/eval/speed_probe.py:55: RuntimeWarning: invalid value encountered in divide
+train/eval/speed_probe.py:55: RuntimeWarning: invalid value encountered in divide
   tr = np.where(avail > 1e-6, np.abs(tau) / avail, 0.0)
 [INFO] Reading deploy descriptor: logs/speed6/eval/S70_m299/export/deploy.yaml
 [WARN] Could not parse logs/speed6/eval/S70_m299/export/params/env.yaml for legacy obs detection: while constructing a Python object

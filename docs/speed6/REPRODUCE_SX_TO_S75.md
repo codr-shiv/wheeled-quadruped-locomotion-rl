@@ -35,13 +35,13 @@ An agent reproducing this from `SX` must have the `SX`-era pipeline/checkpoint *
    - `WHEEL_NO_LOAD_SPEED = 38.85` (from `14.0 * (1 - 35.0 / 38.85) = 0.2 + 0.0339 * 35.0`)
    - `WHEEL_SATURATION_EFFORT = 14.0`
    - `WHEEL_JOINT_FRICTIONLOSS = 0.2`
-   - `WHEEL_JOINT_DAMPING = 0.0339` (`0.033925` computed; matches `damping="0.0339"` in [dhav1w.xml](file:///robotiucs/x_constrained_test/xterra_loco/mjlab/assets/dhav1w/xmls/dhav1w.xml))
+   - `WHEEL_JOINT_DAMPING = 0.0339` (`0.033925` computed; matches `damping="0.0339"` in [dhav1w.xml](../../xterra_loco/mjlab/assets/dhav1w/xmls/dhav1w.xml))
    - `DHAV1W_WHEEL_RADIUS = 0.086`
    - `WHEEL_ROLL_LIMIT = 3.01` (`35.0 * 0.086`)
 3. **Base Checkpoint (`SX model_399`)**:
-   - Stored at [x2_anchor399_model_399.pt](file:///robotiucs/x_constrained_test/logs/speed6/keep/x2_anchor399_model_399.pt) (`418`-d payload-privileged critic, `360 -> 512 -> 256 -> 128 -> 16` ELU actor, `mean_std = 1.7089`). *(Note: historically `SW1`/`SW2`/`S70` started training before commit `0913daa` switched `dhav1w_constants.py` from `40.0/45.0` to `35.0/38.85`, while `conv2_m1199` ran after `0913daa`; under this updated plan, all `35.0 / 38.85 / 3.01 / 0.0339` constants apply everywhere from Stage 1 onward.)*
+   - Stored at [x2_anchor399_model_399.pt](../../logs/speed6/keep/x2_anchor399_model_399.pt) (`418`-d payload-privileged critic, `360 -> 512 -> 256 -> 128 -> 16` ELU actor, `mean_std = 1.7089`). *(Note: historically `SW1`/`SW2`/`S70` started training before commit `0913daa` switched `dhav1w_constants.py` from `40.0/45.0` to `35.0/38.85`, while `conv2_m1199` ran after `0913daa`; under this updated plan, all `35.0 / 38.85 / 3.01 / 0.0339` constants apply everywhere from Stage 1 onward.)*
 4. **Carried ADR Ranges & Stale-Constant Note**:
-   - File [carried_ranges.json](file:///robotiucs/x_constrained_test/logs/pipeline/S4V/carried_ranges.json) must exist (`XT_CARRY_CURRICULUM=1`) with:
+   - File [carried_ranges.json](../../logs/pipeline/S4V/carried_ranges.json) must exist (`XT_CARRY_CURRICULUM=1`) with:
      ```json
      {
        "kp_scale": [0.75, 1.05],
@@ -59,7 +59,7 @@ An agent reproducing this from `SX` must have the `SX`-era pipeline/checkpoint *
        "pull_force": [0.0, 12.0]
      }
      ```
-5. **Launcher script**: [launch_speedlane.sh](file:///robotiucs/x_constrained_test/train/branches/launch_speedlane.sh) invoking `scripts/mjlab/train.py` with `XT_E2E_CONFIG`, `XT_CARRY_CURRICULUM=1`, `XT_E2E_CAP`, `XT_E2E_CARRIED`, `XT_ANCHOR_BETA`, `XT_ANCHOR_CKPT`, `XT_ANCHOR_CMD_MAX`, and `--warm_start`.
+5. **Launcher script**: [launch_speedlane.sh](../../train/branches/launch_speedlane.sh) invoking `scripts/mjlab/train.py` with `XT_E2E_CONFIG`, `XT_CARRY_CURRICULUM=1`, `XT_E2E_CAP`, `XT_E2E_CARRIED`, `XT_ANCHOR_BETA`, `XT_ANCHOR_CKPT`, `XT_ANCHOR_CMD_MAX`, and `--warm_start`.
 
 > [!NOTE]
 > All unit/consistency checks (`test_constants_consistency.py`, `test_wheel_limit_train.py`, `test_deploy_terms.py`) assert `WHEEL_MAX_SPEED = 35.0`, `WHEEL_NO_LOAD_SPEED = 38.85`, `WHEEL_ROLL_LIMIT = 3.01`, `WHEEL_JOINT_DAMPING = 0.0339`, and `deploy.yaml` = `38.85` (wheel) / `24.3` (hip/thigh) / `12.15` (calf).
@@ -68,7 +68,7 @@ An agent reproducing this from `SX` must have the `SX`-era pipeline/checkpoint *
 
 ## 3. Code Changes Required on Top of `SX`
 
-If starting from a repo snapshot that only has `SX`, implement (or cherry-pick from commits `a3e6a35` and `46c4d61`) the following exact mechanisms in [speed6_terms.py](file:///robotiucs/x_constrained_test/xterra_loco/mjlab/tasks/velocity/mdp/speed6_terms.py) and [speed6_cfg.py](file:///robotiucs/x_constrained_test/xterra_loco/mjlab/tasks/velocity/config/dhav1w/speed6_cfg.py):
+If starting from a repo snapshot that only has `SX`, implement (or cherry-pick from commits `a3e6a35` and `46c4d61`) the following exact mechanisms in [speed6_terms.py](../../xterra_loco/mjlab/tasks/velocity/mdp/speed6_terms.py) and [speed6_cfg.py](../../xterra_loco/mjlab/tasks/velocity/config/dhav1w/speed6_cfg.py):
 
 ### 3.1 Exact Wheel-Limit Equilibrium Math (`speed6_terms.py`)
 Steady-state free spin satisfies `tau_sat * (1 - W_max / v_nl) = frictionloss + b * W_max`:
@@ -145,7 +145,7 @@ If evaluating checkpoints under reduced wheel speed without permanently modifyin
 
 **Goal:** Adapt `SX` from its old higher-speed prior to the **`[33.0, 35.0] rad/s` (`35.0 rad/s` max, `3.01 -> 2.924 m/s` gate)** wheel regime under `mode: mixed`, preserving obstacle clearance, slopes, and `10 kg` stability.
 
-**Config ([SW1.yaml](file:///robotiucs/x_constrained_test/configs/branches/SW1.yaml)):** Built from `configs/branches/S8.yaml` with `reward.wide_x_kernel: {std: 2.0, weight: 3.0}` and this `speed6` block (`w_start: 35.0` per `0913daa`):
+**Config ([SW1.yaml](../../configs/branches/SW1.yaml)):** Built from `configs/branches/S8.yaml` with `reward.wide_x_kernel: {std: 2.0, weight: 3.0}` and this `speed6` block (`w_start: 35.0` per `0913daa`):
 
 ```yaml
 speed6:
@@ -189,7 +189,7 @@ bash train/branches/launch_speedlane.sh SW1 \
 
 **Goal:** Recover speed lost above `5.5 m/s` under the tighter wheel limit by holding `[33, 35] rad/s` from step `0`, increasing high-speed lane/wide-kernel/progress/thigh-drive rewards, reducing leg drag (`0.8x`), and relaxing `sustained_torque` fraction slightly (`0.48 -> 0.56` of `38.71 N·m = 21.68 N·m`).
 
-**Config ([SW2.yaml](file:///robotiucs/x_constrained_test/configs/branches/SW2.yaml)):** Exact delta relative to `SW1.yaml`:
+**Config ([SW2.yaml](../../configs/branches/SW2.yaml)):** Exact delta relative to `SW1.yaml`:
 - `reward.wide_x_kernel`: `{std: 2.5, weight: 5.0}` *(was `std: 2.0, weight: 3.0`)*
 - `speed6` block changes:
   ```yaml
@@ -253,10 +253,10 @@ bash train/branches/launch_speedlane.sh S70 \
 
 ### Stage 5: `conv2` Action-Std Convergence (`→ conv2_m1199`)
 
-**Goal:** Collapse the stochastic training action `std` from `~1.76` down to **`0.2500`** (`< 0.3` rule threshold) over `1000` geometric anneal iterations plus `200` hold iterations (`1200` total → `model_1199.pt`) **without** mean-policy drift or stability regression, running under the `35.0 rad/s` (`38.85` no-load, `3.01 m/s` roll limit, `0.0339` damping) constants (`0913daa`) and [SW2.yaml](file:///robotiucs/x_constrained_test/configs/branches/SW2.yaml).
+**Goal:** Collapse the stochastic training action `std` from `~1.76` down to **`0.2500`** (`< 0.3` rule threshold) over `1000` geometric anneal iterations plus `200` hold iterations (`1200` total → `model_1199.pt`) **without** mean-policy drift or stability regression, running under the `35.0 rad/s` (`38.85` no-load, `3.01 m/s` roll limit, `0.0339` damping) constants (`0913daa`) and [SW2.yaml](../../configs/branches/SW2.yaml).
 
-#### 5.1 Required `conv2` Mechanisms in [anchored_ppo.py](file:///robotiucs/x_constrained_test/xterra_loco/mjlab/rl/anchored_ppo.py)
-Launched via [launch_conv2.sh](file:///robotiucs/x_constrained_test/train/branches/launch_conv2.sh):
+#### 5.1 Required `conv2` Mechanisms in [anchored_ppo.py](../../xterra_loco/mjlab/rl/anchored_ppo.py)
+Launched via [launch_conv2.sh](../../train/branches/launch_conv2.sh):
 1. **`XT_STD_ANNEAL="0.25,1000"`**: Sets `std_param` once per iteration to `s0 * (0.25 / s0) ** min(k / 1000, 1)` and sets `requires_grad_(False)` (freezes `std` across `1000..1199`).
 2. **`XT_ANCHOR_SCALE="current"`** (with `XT_ANCHOR_BETA="0.3"` and `XT_ANCHOR_CKPT=<candidate_ckpt>`): Normalizes `(mu - mu_ref)` by the actor's **current** `std` instead of the reference `std`. *(Using `"ref"` becomes ~`40x` too weak once `std` reaches `0.25`, causing policy drift and `82/288` falls.)*
 3. **`XT_STD_TIMING="after"`**: Applies `_std_schedule_step()` at the *end* of `update()`, so rollout `k` uses the exact `std` scheduled at the end of update `k - 1`.
@@ -264,7 +264,7 @@ Launched via [launch_conv2.sh](file:///robotiucs/x_constrained_test/train/branch
 5. **`XT_ENTROPY_COEF="0.0"`**: Disables PPO entropy bonus while `std` is frozen (`desired_kl: 0.01`, `max_iterations: 1200`, `seed: 42`).
 
 #### 5.2 Launch Command
-Run via [launch_conv2.sh](file:///robotiucs/x_constrained_test/train/branches/launch_conv2.sh) (`~98 min` on `cuda:0` for `1200` iters):
+Run via [launch_conv2.sh](../../train/branches/launch_conv2.sh) (`~98 min` on `cuda:0` for `1200` iters):
 - **Continuing sequentially from Stage 4 (`S70` / Finetune candidate):**
   ```bash
   CANDIDATE=logs/him_rsl_rl/mjlab/e2e/dhav1w/<S8_or_S70_run>/<ckpt>.pt
@@ -297,7 +297,7 @@ Run via [launch_conv2.sh](file:///robotiucs/x_constrained_test/train/branches/la
 1. **Export `model_1199.pt` (or `S70_299`) to TorchScript (`final.pt`):**
    Use `--vx-max 6.5` (for `conv2_m1199` / `cap = 6.5`) or `--vx-max 7.0` (for `S70` / `cap = 7.0`):
    ```bash
-   PY=~/miniconda3/envs/dhav/bin/python
+   PY=python
    CKPT=logs/him_rsl_rl/mjlab/e2e/dhav1w/<conv2_run>/model_1199.pt
    OUT=logs/speed6/eval_w35/post_conv2
    $PY scripts/export_deploy.py "$CKPT" --out "$OUT/export" \

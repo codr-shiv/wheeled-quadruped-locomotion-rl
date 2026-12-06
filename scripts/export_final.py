@@ -38,6 +38,21 @@ from pathlib import Path
 import torch
 import torch.nn as nn
 
+
+def _save_portable(ts: torch.jit.ScriptModule, path) -> None:
+    """ts.save(path) without the ``*.debug_pkl`` source ranges, which embed this machine's absolute file paths
+    (only used for error messages; loading and outputs are unchanged)."""
+    import os
+    import zipfile
+    path = Path(path)
+    ts.save(str(path))
+    tmp = path.with_name(path.name + ".tmp")
+    with zipfile.ZipFile(path) as zin, zipfile.ZipFile(tmp, "w") as zout:
+        for info in zin.infolist():
+            if not info.filename.endswith(".debug_pkl"):
+                zout.writestr(info, zin.read(info.filename))
+    os.replace(tmp, path)
+
 _ACT = {"elu": nn.ELU, "relu": nn.ReLU, "tanh": nn.Tanh,
         "selu": nn.SELU, "crelu": nn.ReLU, "lrelu": nn.LeakyReLU}
 
@@ -146,7 +161,7 @@ def main() -> int:
     print(f"[INFO] scripted output matches eager to {err:.1e}")
 
     a.out.parent.mkdir(parents=True, exist_ok=True)
-    ts.save(str(a.out))
+    _save_portable(ts, a.out)
     print(f"[INFO] wrote {a.out}")
 
     weights = a.out.parent / "final_weights.pt"

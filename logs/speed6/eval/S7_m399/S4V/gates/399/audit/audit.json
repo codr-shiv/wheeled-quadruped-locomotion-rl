@@ -1,5 +1,5 @@
 {
- "policy": "~/interiit/xterra_speed6/logs/speed6/eval/S7_m399/S4V/gates/399/export/final.pt",
+ "policy": "logs/speed6/eval/S7_m399/S4V/gates/399/export/final.pt",
  "results": {
   "stand_10kg": {
    "fell": false,

@@ -25,7 +25,9 @@ ON_PATH = ("train/run_all.py", "train/run_pipeline.py", "train/branches/launch_s
            "train/branches/eval_ft.py", "train/branches/launch_conv2.sh", "train/branches/eval_actionreduction.py",
            "train/branches/eval_c75.py", "train/branches/evaluation_from_search.py", "scripts/mjlab/train.py", "scripts/export_deploy.py", "scripts/export_final.py",
            "configs/pipeline.yaml", "configs/branches/FT1.yaml")
-FOREIGN = re.compile(r"/home/\w+/interiit/(?!xterra_final_submission)|Downloads/|x_constrained_test")
+FOREIGN = re.compile(r"/home/\w+/|/Users/\w+/|Downloads/")
+# no machine-specific absolute path anywhere in the repository (logs/ = recorded runs, checked separately)
+MACHINE_PATH = re.compile(rb"/home/[A-Za-z0-9_.-]+/|/Users/[A-Za-z0-9_.-]+/|[A-Za-z]:\\\\Users\\\\")
 
 
 def tracked(pattern: str) -> list[str]:
@@ -66,6 +68,23 @@ class TestSelfContained(unittest.TestCase):
             s = (REPO / f).read_text()
             self.assertIsNone(FOREIGN.search(s), f"{f} refers outside this folder: {FOREIGN.search(s)}")
 
+
+    def test_no_machine_paths_in_tracked_files(self):
+        """Text files and the TorchScript archives (final.pt keeps no *.debug_pkl source paths) outside logs/."""
+        import zipfile
+        bad = []
+        for f in subprocess.run(["git", "ls-files"], cwd=REPO, capture_output=True, text=True).stdout.split():
+            p = REPO / f
+            if f.startswith("logs/") or f.endswith(".gz") or not p.is_file():
+                continue
+            data = p.read_bytes()
+            if zipfile.is_zipfile(p):
+                with zipfile.ZipFile(p) as z:
+                    data = b"".join(z.read(n) for n in z.namelist())
+            m = MACHINE_PATH.search(data)
+            if m:
+                bad.append(f"{f}: {m.group(0)!r}")
+        self.assertEqual(bad, [])
 
 if __name__ == "__main__":
     unittest.main()

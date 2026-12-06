@@ -1,4 +1,4 @@
-# Deployability audit: `~/xterra_high_speed_challenge/logs/convergence/C75/eval/C75_m1199/export/final.pt`
+# Deployability audit: `logs/convergence/C75/eval/C75_m1199/export/final.pt`
 
 **Gate: FAIL**, 272/307 checks pass. Top speed: top_speed_0kg 6.81 m/s, top_speed_10kg 6.33 m/s.
 

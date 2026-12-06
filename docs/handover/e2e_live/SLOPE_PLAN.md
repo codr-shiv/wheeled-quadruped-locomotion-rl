@@ -4,7 +4,7 @@ Written 2026-11-30 ~19:50 from the user's decisions. Nothing here is built or ru
 user's go, and training needs a separate go.
 
 ## 1. Why
-- The organisers' review (Aerofreak, 30 Nov 16:27, policy = branch I model_500) found:
+- The organisers' review (30 Nov 16:27, policy = branch I model_500) found:
   - **Fall:** the one fall plus self-contact was on the 25° ramp at vx 5.5: tipped to 140°; calf hit hip on the
     right legs, front-right thigh hit the trunk.
   - **Speed loss:** 15° vx 5.5 delivered only 2.45 m/s.
@@ -180,7 +180,7 @@ slope gating and hold, friction coupling, payload), plus:
 
 1. **G's speed recipe, unchanged** (branch G, 30 Nov 13:56; pipeline `s6_fixed` phase S6_G):
    - forward cap raised to **6.5 m/s** (user 20:15: the review calls 5.5 "very modest"; G used 5.5). Why 6.5:
-     - under the same motor law best_s2 reached 5.87 m/s flat (cmd 6.0) and I 5.5, so above 5.5 is physically
+     - under the same motor law the earlier baseline reached 5.87 m/s flat (cmd 6.0) and I 5.5, so above 5.5 is physically
        possible;
      - ACS keeps every new command within +1.0 m/s of the robot's actual speed, so a 6.5 cap never trains
        impossible jumps, only lets the command follow as the gait gets faster;
@@ -332,7 +332,7 @@ nondeterminism).
     checkpoints, gates, provenance, curated runs), never `logs/him_rsl_rl`, so `final.pt` can be reproduced from the
     repository alone. CLAUDE.md, the handover and REPRODUCIBILITY.md get a section for these stages.
 
-## 12. Revisions (2026-11-30 ~20:30–20:55, approved plan ~/.claude/plans/leave-the-fine-tune-*.md)
+## 12. Revisions (2026-11-30 ~20:30–20:55, approved plan)
 - **Order:** S4 → S4S → S4V → **S4F fine-tuning** (method from the user; placeholder) → S4C std < 0.3 → final.
   Fine-tuning raises std again, so the std step stays last. S4F's fixed requirements are in the approved plan (our
   env and flipped-braking law, no governor, config not env vars, multipliers at the end of `e2e_env_cfg()`, curriculum

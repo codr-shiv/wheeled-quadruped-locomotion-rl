@@ -44,7 +44,7 @@
  "slope_hold_30": null,
  "stage": "S4V",
  "iter": 4000,
- "ckpt": "~/interiit/xterra_high_speed_challenge/logs/him_rsl_rl/mjlab/e2e/dhav1w/2026-12-01_12-37-16_e2e_S4V_r2/model_4000.pt",
+ "ckpt": "logs/him_rsl_rl/mjlab/e2e/dhav1w/2026-12-01_12-37-16_e2e_S4V_r2/model_4000.pt",
  "seeds": 24,
  "screen": "broad",
  "audit_pass": 278,

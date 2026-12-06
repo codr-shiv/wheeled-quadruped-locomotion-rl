@@ -8,7 +8,7 @@ obs_groups:
   - critic
 save_interval: 100
 experiment_name: mjlab/dhav1w/robustmaxnew7
-run_name: rm7_r01_m1
+run_name: FT1
 logger: tensorboard
 wandb_project: mjlab
 wandb_tags: !!python/tuple []

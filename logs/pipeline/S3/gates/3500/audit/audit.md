@@ -1,4 +1,4 @@
-# Deployability audit: `~/interiit/xterra_high_speed_challenge/logs/pipeline/S3/gates/3500/export/final.pt`
+# Deployability audit: `logs/pipeline/S3/gates/3500/export/final.pt`
 
 **Gate: FAIL**, 282/301 checks pass. Top speed: top_speed_0kg 4.28 m/s, top_speed_10kg 4.23 m/s.
 
@@ -28,7 +28,7 @@
 
 ## Scenario errors
 
-- fwd_5mps: ValueError: ParseXML: empty file '~/interiit/xterra_high_speed_challenge/xterra_loco/mjlab/assets/dhav1w/xmls/scene_flat.xml'
+- fwd_5mps: ValueError: ParseXML: empty file 'xterra_loco/mjlab/assets/dhav1w/xmls/scene_flat.xml'
 
 ## Per-scenario summary
 

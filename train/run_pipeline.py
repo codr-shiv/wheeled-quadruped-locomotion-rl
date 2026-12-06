@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
-"""End-to-end training pipeline: iteration 0 -> final.pt, one command, reboot-safe (resumes from logs/pipeline/state.json).
+"""End-to-end training pipeline, stages S0 -> S4V of the curriculum, reboot-safe (resumes from logs/pipeline/state.json).
+The whole curriculum to final.pt (S0 -> C75 and the export) is train/run_all.py, which runs this as its step 1.
 
     python train/run_pipeline.py plan                 # print every stage's resolved command and environment, no run
     python train/run_pipeline.py run                  # run / resume the whole pipeline (launch via train/launch.sh)
     python train/run_pipeline.py status               # where the pipeline is
     python train/run_pipeline.py gate S2 <ckpt.pt>    # one gate by hand
-    python train/run_pipeline.py final                # final fresh-seed decision + export to ./final.pt
 
 Settings: configs/pipeline.yaml. Stages S0..S6 = tasks xTerra-Mjlab-Velocity-Dhav1w-E2E-S0..S6 (e2e_env_cfg.py).
 Per stage:
@@ -18,7 +18,7 @@ Per stage:
      with std rising, or reward collapse) ends it at the last good checkpoint;
   4. selection: the top 3 gated checkpoints on 96 Terrain.py seeds (200-295); the winner is copied to
      logs/pipeline/<stage>/selected/, its forward cap and ADR ranges are frozen for the next stages.
-Fresh seeds 300-395 / 400-495 are used only by ``final``.
+Seeds 300-495 are left to the evaluation batteries (train/branches/eval_ft.py).
 
 Process rules (README "Training"): <= gates.workers simulation workers; STOP file logs/pipeline/STOP ends the pipeline
 cleanly after the current checkpoint; the orchestrator never edits code or configs.
@@ -51,8 +51,6 @@ PY = os.environ.get("PY", sys.executable)
 CONFIG_PATH = Path(os.environ.get("XT_E2E_CONFIG", str(REPO / "configs" / "pipeline.yaml")))
 PIPE = Path(os.environ.get("XT_PIPE_DIR", str(REPO / "logs" / "pipeline")))
 RUN_PREFIX = os.environ.get("XT_RUN_PREFIX", "e2e")
-EXPORT_ROOT = Path(os.environ.get("XT_EXPORT_DIR", str(REPO)))          # where final.pt / submission/ are written
-EVAL_OUT = Path(os.environ.get("XT_EVAL_OUT", str(REPO / "logs" / "eval")))
 STATE_PATH = PIPE / "state.json"
 STOP = PIPE / "STOP"
 EVAL = REPO / "train" / "eval"
@@ -454,9 +452,9 @@ def screen_tool(P: dict, sweep: bool = False, stage: str = "final") -> tuple[Pat
 
 def terrain_ref_dir(P: dict) -> Path:
     """the team's Terrain.py (our own stress test, not an organiser script), vendored in this repository at gates.terrain_dir (an unmodified copy of commit
-    gates.terrain_ref, see third_party/xterra_ultimate_test/README.md). Nothing outside the repository is read: the
-    shared ~/interiit/xterra_ultimate_test worktree was switched to another branch at 2026-11-29 19:11 and lost
-    Terrain.py, and the later git-archive extract lived in the git-ignored .cache/."""
+    gates.terrain_ref, see third_party/xterra_ultimate_test/README.md). Nothing outside the repository is read: an earlier
+    shared worktree outside it was switched to another branch at 2026-11-29 19:11 and lost Terrain.py, and the later
+    git-archive extract lived in the git-ignored .cache/."""
     d = REPO / str(P["gates"]["terrain_dir"])
     if not (d / "scripts" / "Terrain.py").exists():
         raise SystemExit(f"vendored evaluator missing: {d}/scripts/Terrain.py (gates.terrain_dir)")
@@ -525,7 +523,7 @@ def same_side_gap(audit: dict) -> float:
 
 
 def apply_accept(P: dict, st: dict, name: str, ref_name: str) -> None:
-    """Record whether stage `name`'s winner is accepted over `ref_name`'s (s4v_accepts); `final` uses the accepted one."""
+    """Record whether stage `name`'s winner is accepted over `ref_name`'s (s4v_accepts)."""
     def info(stage):
         s = st["stages"][stage]
         g = json.load(open(PIPE / stage / "gates" / str(s["selected_iter"]) / "gate.json"))
@@ -1104,7 +1102,7 @@ def apply_s4_guard(P: dict, st: dict) -> None:
 
 
 # --------------------------------------------------------------------------- #
-# S6 cap steps, final decision, export.
+# S6 cap steps.
 # --------------------------------------------------------------------------- #
 def s5_accepts(P: dict, prev: dict, new: dict) -> tuple[bool, str]:
     """P3 (user 2026-11-30 02:20): a latency step is kept only if, against the last accepted step (the S4 winner for
@@ -1341,7 +1339,7 @@ def adopt(P: dict, st: dict, tag: str, run_dir: Path, train_log: Path) -> dict:
       * KL anchor (train log) with the phase's beta and a reference byte-identical to the anchor stage's checkpoint;
       * a checkpoint at iteration iters-1 (the phase's last); later iterations are ignored (gates, selection, curves).
     The stage then runs through run_stage like a trained one (gates every 500 + last, take_last / selection, freeze,
-    s6_accepts, final), with no training."""
+    s6_accepts), with no training."""
     if P.get("s6_mode") != "fixed":
         raise SystemExit("adopt: only S6 fixed-mode phases can be adopted (s6_mode: fixed)")
     phases = s6_fixed_phases(P)
@@ -1512,179 +1510,6 @@ def run_s6(P: dict, st: dict) -> None:
     save_state(st)
 
 
-def final_variants(P: dict, caps: dict[str, float | None]) -> dict[str, tuple[str, float | None]]:
-    """Every (candidate, forward clamp) pair `final` evaluates. Each candidate is exported at its own trained cap and
-    at every lower clamp in `final.vx_clamps` and every lower cap of another candidate (S1 diagnosis 2026-11-29: the
-    falls rise with the cruise speed, not with policy quality, so the shipped clamp is chosen on fresh seeds).
-    Keys: '<stage>@<clamp>'."""
-    extra = [float(c) for c in (P.get("final") or {}).get("vx_clamps", [])]
-    out = {}
-    for k, cap in caps.items():
-        if cap is None:
-            out[f"{k}@cap"] = (k, None)
-            continue
-        others = [float(c) for j, c in caps.items() if j != k and c is not None]
-        for c in sorted({round(float(cap), 2), *(round(x, 2) for x in extra + others if x < float(cap) - 1e-6)}):
-            out[f"{k}@{c:.2f}"] = (k, c)
-    return out
-
-
-def final_pick(res: dict, variants: dict, bar_key: str = "best_s2_nogov") -> tuple[str, str]:
-    """Fastest variant (cruise55 mean speed) whose fresh-seed fall rate is <= the bar's on the same seeds; ties go to
-    fewer falls. If none meets the bar, the variant with the fewest falls (then fastest) is shipped and flagged."""
-    rate = lambda r: r["falls"] / max(1, r["runs"])  # noqa: E731
-    bar = rate(res[bar_key])
-    ok = [k for k in variants if k in res and res[k]["runs"] > 0 and rate(res[k]) <= bar + 1e-12]
-    if ok:
-        return max(ok, key=lambda k: (round(res[k]["cruise_v"], 3), -rate(res[k]))), "meets the bar"
-    pool = [k for k in variants if k in res and res[k]["runs"] > 0]
-    return min(pool, key=lambda k: (rate(res[k]), -res[k]["cruise_v"])), "BAR NOT MET: fewest falls shipped"
-
-
-def final(P: dict, st: dict) -> None:
-    """Fresh-seed decision (300-395 and 400-495) over the S5 winner and the accepted S6 step, each at its trained cap
-    and at lower forward clamps (`final_variants`), with best_s2 (raw and governed) as the bar: the fastest variant
-    that falls no more often than best_s2 raw ships (`final_pick`). Exports to ./final.pt, ./deploy.yaml and
-    submission/."""
-    F = P.get("final") or {}
-    if F.get("candidates"):   # chain from 2026-12-01: config-listed stages; a rejected stage falls back to its ref
-        cands = {}
-        for name in F["candidates"]:
-            s_ = st["stages"][name]
-            if s_.get("accepted") is False and F.get("fallback", {}).get(name):
-                name = F["fallback"][name]; s_ = st["stages"][name]
-            cands[name] = Path(s_["selected"])
-    else:   # the S5 / S6 chain of 2026-11-30
-        cands = {"S5": Path(st["stages"]["S5"]["selected"])}
-        if st["stages"].get("S6", {}).get("accepted_tag"):
-            cands["S6"] = Path(st["stages"]["S6"]["selected"])
-    caps = {k: (lambda c: None if c is None else float(c))(st["stages"][k].get("cap")) for k in cands}
-    variants = final_variants(P, caps)
-    out = PIPE / "final"
-    pols = {v: export(cands[k], out / f"exp_{v.replace('@', '_')}", c) for v, (k, c) in variants.items()}
-    log(st, f"[final] variants {list(variants)} on fresh seeds {P['gates']['fresh_seed0']}")
-    base = REPO / "baselines" / "best_s2"
-    pols["best_s2_gov"] = base / "final.pt"
-    pols["best_s2_nogov"] = base / "final_nogov.pt"
-    res = {}
-    for seed0 in P["gates"]["fresh_seed0"]:
-        rows = terrain(list(pols.values()), out / f"fresh_{seed0}.json", int(P["gates"].get("final_seeds", 96)), seed0, P)
-        for k, p in pols.items():
-            s = summarize_terrain(rows, str(p.resolve()))
-            r = res.setdefault(k, {"falls": 0, "runs": 0, "cruise": []})
-            r["falls"] += s["falls"]; r["runs"] += s["runs"]; r["cruise"].append(s["cruise_v"])
-    for r in res.values():
-        r["ci"] = wilson(r["falls"], r["runs"])
-        r["cruise_v"] = sum(r["cruise"]) / len(r["cruise"])
-    var, why = final_pick(res, variants)
-    pick, clamp = variants[var]
-    json.dump({"results": res, "variants": variants, "pick_variant": var, "pick": pick, "clamp": clamp, "why": why},
-              open(out / "decision.json", "w"), indent=1)
-    log(st, f"[final] {var}: {why}")
-    src = out / f"exp_{var.replace('@', '_')}"
-    sub = EXPORT_ROOT / "submission"
-    sub.mkdir(parents=True, exist_ok=True)
-    for f in ("final.pt", "deploy.yaml"):
-        shutil.copy2(src / f, EXPORT_ROOT / f)
-        shutil.copy2(src / f, sub / f)
-    shutil.copy2(cands[pick], sub / "final_weights.pt")
-    tag = pick if F.get("candidates") else ("S5" if pick == "S5" else st["stages"]["S6"]["accepted_tag"])
-    for d in st["stages"][tag].get("run_dirs", [])[:1]:
-        if (Path(d) / "params" / "agent.yaml").exists():
-            shutil.copy2(Path(d) / "params" / "agent.yaml", sub / "agent.yaml")
-    st["final"] = {"pick": pick, "tag": tag, "variant": var, "clamp": clamp, "why": why, "results": res,
-                   "ckpt": str(cands[pick])}
-    save_state(st)
-    evaluate_final(P, st, EXPORT_ROOT / "final.pt", res)
-    log(st, f"[final] picked {var}: {res[var]} vs best_s2 raw {res['best_s2_nogov']} / governed {res['best_s2_gov']}; "
-            f"exported to ./final.pt and submission/")
-
-
-def evaluate_final(P: dict, st: dict, pol: Path, fresh: dict) -> None:
-    """Endterm guidelines section 2: logs/ holds the team's sim evaluation for speed, CoT, push recovery and payload.
-    Deployability audit (22 scenarios incl. 250 N pushes while driving, kicks, 10 kg corner payload, top speed, CoT)
-    under the training law (the posted o40 leg curve; no DC-law run, user 2026-12-03); speed probe at 0 / 10 kg; actuator-latency sweep;
-    the organisers' starter evaluation; fresh-seed Terrain.py results. Writes EVALUATION.md and MODEL_CARD.md."""
-    E = EVAL_OUT
-    E.mkdir(parents=True, exist_ok=True)
-    env1 = {**os.environ, "OMP_NUM_THREADS": "1"}
-    for law in ("xterra2026",):   # user 2026-12-03: the posted leg curve only, no DC-law audit
-        _run([PY, "scripts/deploy_audit.py", "--policy", str(pol), "--workers", str(P["gates"].get("eval_workers", 6)),
-              "--actuator-model", law,
-              "--out", str(E / f"audit_{law}")], E / f"audit_{law}.log", env1)
-    cap = st["final"].get("clamp")
-    if cap is None:
-        cap = float(st["stages"].get("S6", {}).get("cap") or st["stages"]["S1"].get("cap") or P["command"]["speed_cap"]) \
-            if st["final"]["pick"] == "S6" else float(st["stages"]["S1"].get("cap") or P["command"]["speed_cap"])
-    _run([PY, str(EVAL / "speed_probe.py"), str(pol), "--cmds", "3.0", "4.0", "5.0", str(cap), "--payloads", "0", "10",
-          "--workers", str(P["gates"].get("eval_workers", 6)), "--actuator-model", "xterra2026",
-          "--out", str(E / "speed_probe.json")], E / "speed_probe.log", env1)
-    lat = {}
-    for ms in (0, 20, 40, 60):
-        rows = terrain([pol], E / f"latency_act{ms}ms.json", int(P["gates"].get("latency_seeds", 48)), 300, P,
-                       extra_env={"XT_ACT_DELAY_MS": str(ms)}, sweep=True)
-        lat[ms] = summarize_terrain(rows)
-    _run(["bash", "scripts/eval_hs_dhav1w.sh", str(pol)], E / "starter_eval.log",
-         {**env1, "PY": PY, "OUT": str(E / "starter_eval")})
-    json.dump(fresh, open(E / "terrain_fresh.json", "w"), indent=1)
-    write_reports(P, st, pol, fresh, lat)
-
-
-def _audit_rows(path: Path) -> tuple[dict, int, int]:
-    try:
-        a = json.load(open(path))
-    except Exception:  # noqa: BLE001
-        return {}, 0, 0
-    per = a.get("results") or a.get("scenarios") or {}
-    return per, sum(c["pass"] for c in a["checks"]), len(a["checks"])
-
-
-def write_reports(P: dict, st: dict, pol: Path, fresh: dict, lat: dict) -> None:
-    E = EVAL_OUT
-    per, npass, ntot = _audit_rows(E / "audit_xterra2026" / "audit.json")
-    _, npass_dc, ntot_dc = _audit_rows(E / "audit_auto" / "audit.json")
-    L = ["# Evaluation of final.pt", "", f"Policy: `{pol.name}` = stage {st['final']['tag']} "
-         f"(`{Path(st['final']['ckpt']).name}`), forward clamp {st['final'].get('clamp')} m/s "
-         f"({st['final'].get('why', '')}), official leg curve with flipped braking unless stated.", ""]
-    L += ["## Terrain.py gamma 1, fresh seeds 300-395 and 400-495 (cruise 5.5 / stop-go / steer 4)", "",
-          "| policy | falls / runs | 95 % CI | mean cruise speed (m/s) |", "|---|---|---|---|"]
-    for k, r in fresh.items():
-        L.append(f"| {k} | {r['falls']} / {r['runs']} | {r['ci'][0]:.3f}-{r['ci'][1]:.3f} | {r['cruise_v']:.2f} |")
-    L += ["", f"## Deployability audit: {npass}/{ntot} checks (training law), {npass_dc}/{ntot_dc} (organisers' DC default)",
-          "", "Per-scenario values (speed, CoT, push recovery, payload) are in `audit_xterra2026/audit.md`.", "",
-          "| scenario | fell | vx (m/s) | CoT (mech) |", "|---|---|---|---|"]
-    for name, m in (per.items() if isinstance(per, dict) else []):
-        if isinstance(m, dict) and any(k in name for k in ("top_speed", "fwd", "push", "kick", "stand", "corner")):
-            cot = m.get("cot_mech")
-            L.append(f"| {name} | {m.get('fell', '')} | {m.get('vx_mean', float('nan')):.2f} | "
-                     f"{'' if cot is None else f'{cot:.2f}'} |")
-    L += ["", "## Actuator latency (Terrain.py, 48 seeds x 3 schedules)", "", "| delay | falls / runs | cruise (m/s) |",
-          "|---|---|---|"]
-    for ms, r in lat.items():
-        L.append(f"| {ms} ms | {r['falls']} / {r['runs']} | {r['cruise_v']:.2f} |")
-    L += ["", "Files: `speed_probe.json` (flat speed and joint use, 0 / 10 kg), `starter_eval/` (organisers' starter "
-          "evaluation), `latency_act*ms.json`, `terrain_fresh.json`."]
-    (E / "EVALUATION.md").write_text("\n".join(L) + "\n")
-    sub = EXPORT_ROOT / "submission"
-    card = ["# Model card", "", f"- Policy: stage {st['final']['tag']} of the end-to-end pipeline "
-            f"(`train/run_pipeline.py`, `configs/pipeline.yaml`), trained from iteration 0, seed {P['seed']}.",
-            f"- Forward command clamp: {st['final'].get('clamp')} m/s, picked on fresh Terrain.py seeds: the fastest "
-            f"clamp whose fall rate is no worse than best_s2 raw ({st['final'].get('why', '')}; "
-            "`logs/pipeline/final/decision.json`).",
-            "- Architecture: MLP 360 -> 512 -> 256 -> 128 -> 16 (ELU), `runners/policy.py`; 50 Hz; 6 x 60 history, "
-            "term-major, oldest first.",
-            "- `final.pt`: TorchScript, command clamp to the trained range + lateral-acceleration envelope + actor"
-            + (" + zero-command wheel lock (newest command all < cmd_eps and every wheel slower than w_eps -> wheel "
-               "targets 0; `export.wheel_lock`, user decision 2026-12-01)" if (P.get("export") or {}).get("wheel_lock", {}).get("enabled") else "")
-            + ". Stateless, no governor.",
-            "- Leg motor model: official XTerra curve, braking = the curve flipped; wheels DC law (dhav1w_constants.py).",
-            "- Stages and every per-stage decision: `logs/pipeline/pipeline.log`; evaluation: `logs/eval/EVALUATION.md`.",
-            f"- Deployability audit: {npass}/{ntot} checks (training law), {npass_dc}/{ntot_dc} (DC default).",
-            "- Not hardware-validated (simulation only)."]
-    (sub / "MODEL_CARD.md").write_text("\n".join(card) + "\n")
-    log(st, f"[final] evaluation written to {E}/EVALUATION.md and {sub}/MODEL_CARD.md")
-
-
 # --------------------------------------------------------------------------- #
 def cmd_plan(P: dict) -> None:
     st = {"stages": {s["name"]: {"selected": f"<{s['name']} selected>", "cap": P["command"]["speed_cap"]}
@@ -1717,7 +1542,7 @@ def cmd_plan(P: dict) -> None:
 
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("cmd", choices=("plan", "run", "status", "gate", "final", "adopt", "export-flags"))
+    ap.add_argument("cmd", choices=("plan", "run", "status", "gate", "adopt", "export-flags"))
     ap.add_argument("args", nargs="*")
     a = ap.parse_args()
     P = load_cfg()
@@ -1738,14 +1563,11 @@ def main() -> int:
         g = gate(P, a.args[0], Path(a.args[1]), int(Path(a.args[1]).stem.split("_")[1]), P["gates"]["stage_seeds"])
         print(json.dumps(g, indent=1))
         return 0
-    if a.cmd == "final":
-        final(P, st)
-        return 0
     if a.cmd == "adopt":   # adopt <S6 phase tag> <run_dir> <train log>
         print(json.dumps(adopt(P, st, a.args[0], Path(a.args[1]), Path(a.args[2])), indent=1))
         return 0
-    if st.get("final"):   # the boot-time service re-enters `run`: nothing left to do once final.pt is exported
-        print(f"[run] pipeline already finished ({st['final'].get('pick')}); nothing to do", flush=True)
+    if st.get("final") or st.get("done"):   # the boot-time service re-enters `run`: nothing left once S4V is done
+        print("[run] pipeline already finished; nothing to do", flush=True)
         return 0
     for s in P["stages"]:
         if s.get("hold"):   # a stage whose values are not chosen yet (its screen runs first): stop cleanly before it
@@ -1764,11 +1586,10 @@ def main() -> int:
                 apply_s4_guard(P, st)
                 res["guard_checked"] = True
                 save_state(st)
-    if not (P.get("final") or {}).get("enabled", True):   # user 2026-11-30: no final until the speed stages exist
-        log(st, f"[run] all stages done ({P['stages'][-1]['name']} last); final not run: final.enabled is false")
-        save_state(st)
-        return 0
-    final(P, st)
+    # S0 -> S4V done. The rest of the curriculum (S5A -> C75) and the export to final.pt: train/run_all.py.
+    st["done"] = True
+    log(st, f"[run] all stages done ({P['stages'][-1]['name']} last); continue with train/run_all.py")
+    save_state(st)
     return 0
 
 

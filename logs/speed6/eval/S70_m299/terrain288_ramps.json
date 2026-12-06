@@ -1,6 +1,6 @@
 [
  {
-  "model": "~/interiit/xterra_final_submission/logs/speed6/eval/S70_m299/export/final.pt",
+  "model": "logs/speed6/eval/S70_m299/export/final.pt",
   "scen": "cruise55",
   "seed": 200,
   "fell": null,
@@ -51,7 +51,7 @@
   "tail": []
  },
  {
-  "model": "~/interiit/xterra_final_submission/logs/speed6/eval/S70_m299/export/final.pt",
+  "model": "logs/speed6/eval/S70_m299/export/final.pt",
   "scen": "cruise55",
   "seed": 201,
   "fell": 41.924500000018156,
@@ -1500,7 +1500,7 @@
   ]
  },
  {
-  "model": "~/interiit/xterra_final_submission/logs/speed6/eval/S70_m299/export/final.pt",
+  "model": "logs/speed6/eval/S70_m299/export/final.pt",
   "scen": "cruise55",
   "seed": 202,
   "fell": null,
@@ -1548,7 +1548,7 @@
   "tail": []
  },
  {
-  "model": "~/interiit/xterra_final_submission/logs/speed6/eval/S70_m299/export/final.pt",
+  "model": "logs/speed6/eval/S70_m299/export/final.pt",
   "scen": "cruise55",
   "seed": 203,
   "fell": null,
@@ -1597,7 +1597,7 @@
   "tail": []
  },
  {
-  "model": "~/interiit/xterra_final_submission/logs/speed6/eval/S70_m299/export/final.pt",
+  "model": "logs/speed6/eval/S70_m299/export/final.pt",
   "scen": "cruise55",
   "seed": 204,
   "fell": null,
@@ -1648,7 +1648,7 @@
   "tail": []
  },
  {
-  "model": "~/interiit/xterra_final_submission/logs/speed6/eval/S70_m299/export/final.pt",
+  "model": "logs/speed6/eval/S70_m299/export/final.pt",
   "scen": "cruise55",
   "seed": 205,
   "fell": 59.46450000010191,
@@ -3096,7 +3096,7 @@
   ]
  },
  {
-  "model": "~/interiit/xterra_final_submission/logs/speed6/eval/S70_m299/export/final.pt",
+  "model": "logs/speed6/eval/S70_m299/export/final.pt",
   "scen": "cruise55",
   "seed": 206,
   "fell": null,
@@ -3145,7 +3145,7 @@
   "tail": []
  },
  {
-  "model": "~/interiit/xterra_final_submission/logs/speed6/eval/S70_m299/export/final.pt",
+  "model": "logs/speed6/eval/S70_m299/export/final.pt",
   "scen": "cruise55",
   "seed": 207,
   "fell": null,
@@ -3192,7 +3192,7 @@
   "tail": []
  },
  {
-  "model": "~/interiit/xterra_final_submission/logs/speed6/eval/S70_m299/export/final.pt",
+  "model": "logs/speed6/eval/S70_m299/export/final.pt",
   "scen": "cruise55",
   "seed": 208,
   "fell": null,
@@ -3242,7 +3242,7 @@
   "tail": []
  },
  {
-  "model": "~/interiit/xterra_final_submission/logs/speed6/eval/S70_m299/export/final.pt",
+  "model": "logs/speed6/eval/S70_m299/export/final.pt",
   "scen": "cruise55",
   "seed": 209,
   "fell": null,
@@ -3292,7 +3292,7 @@
   "tail": []
  },
  {
-  "model": "~/interiit/xterra_final_submission/logs/speed6/eval/S70_m299/export/final.pt",
+  "model": "logs/speed6/eval/S70_m299/export/final.pt",
   "scen": "cruise55",
   "seed": 210,
   "fell": null,
@@ -3339,7 +3339,7 @@
   "tail": []
  },
  {
-  "model": "~/interiit/xterra_final_submission/logs/speed6/eval/S70_m299/export/final.pt",
+  "model": "logs/speed6/eval/S70_m299/export/final.pt",
   "scen": "cruise55",
   "seed": 211,
   "fell": null,
@@ -3386,7 +3386,7 @@
   "tail": []
  },
  {
-  "model": "~/interiit/xterra_final_submission/logs/speed6/eval/S70_m299/export/final.pt",
+  "model": "logs/speed6/eval/S70_m299/export/final.pt",
   "scen": "cruise55",
   "seed": 212,
   "fell": null,
@@ -3433,7 +3433,7 @@
   "tail": []
  },
  {
-  "model": "~/interiit/xterra_final_submission/logs/speed6/eval/S70_m299/export/final.pt",
+  "model": "logs/speed6/eval/S70_m299/export/final.pt",
   "scen": "cruise55",
   "seed": 213,
   "fell": null,
@@ -3482,7 +3482,7 @@
   "tail": []
  },
  {
-  "model": "~/interiit/xterra_final_submission/logs/speed6/eval/S70_m299/export/final.pt",
+  "model": "logs/speed6/eval/S70_m299/export/final.pt",
   "scen": "cruise55",
   "seed": 214,
   "fell": null,
@@ -3527,7 +3527,7 @@
   "tail": []
  },
  {
-  "model": "~/interiit/xterra_final_submission/logs/speed6/eval/S70_m299/export/final.pt",
+  "model": "logs/speed6/eval/S70_m299/export/final.pt",
   "scen": "cruise55",
   "seed": 215,
   "fell": null,
@@ -3576,7 +3576,7 @@
   "tail": []
  },
  {
-  "model": "~/interiit/xterra_final_submission/logs/speed6/eval/S70_m299/export/final.pt",
+  "model": "logs/speed6/eval/S70_m299/export/final.pt",
   "scen": "cruise55",
   "seed": 216,
   "fell": 47.00450000004241,
@@ -5026,7 +5026,7 @@
   ]
  },
  {
-  "model": "~/interiit/xterra_final_submission/logs/speed6/eval/S70_m299/export/final.pt",
+  "model": "logs/speed6/eval/S70_m299/export/final.pt",
   "scen": "cruise55",
   "seed": 217,
   "fell": null,
@@ -5076,7 +5076,7 @@
   "tail": []
  },
  {
-  "model": "~/interiit/xterra_final_submission/logs/speed6/eval/S70_m299/export/final.pt",
+  "model": "logs/speed6/eval/S70_m299/export/final.pt",
   "scen": "cruise55",
   "seed": 218,
   "fell": 50.44450000005884,
@@ -6526,7 +6526,7 @@
   ]
  },
  {
-  "model": "~/interiit/xterra_final_submission/logs/speed6/eval/S70_m299/export/final.pt",
+  "model": "logs/speed6/eval/S70_m299/export/final.pt",
   "scen": "cruise55",
   "seed": 219,
   "fell": null,
@@ -6573,7 +6573,7 @@
   "tail": []
  },
  {
-  "model": "~/interiit/xterra_final_submission/logs/speed6/eval/S70_m299/export/final.pt",
+  "model": "logs/speed6/eval/S70_m299/export/final.pt",
   "scen": "cruise55",
   "seed": 220,
   "fell": null,
@@ -6622,7 +6622,7 @@
   "tail": []
  },
  {
-  "model": "~/interiit/xterra_final_submission/logs/speed6/eval/S70_m299/export/final.pt",
+  "model": "logs/speed6/eval/S70_m299/export/final.pt",
   "scen": "cruise55",
   "seed": 221,
   "fell": null,
@@ -6672,7 +6672,7 @@
   "tail": []
  },
  {
-  "model": "~/interiit/xterra_final_submission/logs/speed6/eval/S70_m299/export/final.pt",
+  "model": "logs/speed6/eval/S70_m299/export/final.pt",
   "scen": "cruise55",
   "seed": 222,
   "fell": null,
@@ -6719,7 +6719,7 @@
   "tail": []
  },
  {
-  "model": "~/interiit/xterra_final_submission/logs/speed6/eval/S70_m299/export/final.pt",
+  "model": "logs/speed6/eval/S70_m299/export/final.pt",
   "scen": "cruise55",
   "seed": 223,
   "fell": null,
@@ -6766,7 +6766,7 @@
   "tail": []
  },
  {
-  "model": "~/interiit/xterra_final_submission/logs/speed6/eval/S70_m299/export/final.pt",
+  "model": "logs/speed6/eval/S70_m299/export/final.pt",
   "scen": "cruise55",
   "seed": 224,
   "fell": null,
@@ -6818,7 +6818,7 @@
   "tail": []
  },
  {
-  "model": "~/interiit/xterra_final_submission/logs/speed6/eval/S70_m299/export/final.pt",
+  "model": "logs/speed6/eval/S70_m299/export/final.pt",
   "scen": "cruise55",
   "seed": 225,
   "fell": null,
@@ -6867,7 +6867,7 @@
   "tail": []
  },
  {
-  "model": "~/interiit/xterra_final_submission/logs/speed6/eval/S70_m299/export/final.pt",
+  "model": "logs/speed6/eval/S70_m299/export/final.pt",
   "scen": "cruise55",
   "seed": 226,
   "fell": null,
@@ -6916,7 +6916,7 @@
   "tail": []
  },
  {
-  "model": "~/interiit/xterra_final_submission/logs/speed6/eval/S70_m299/export/final.pt",
+  "model": "logs/speed6/eval/S70_m299/export/final.pt",
   "scen": "cruise55",
   "seed": 227,
   "fell": null,
@@ -6964,7 +6964,7 @@
   "tail": []
  },
  {
-  "model": "~/interiit/xterra_final_submission/logs/speed6/eval/S70_m299/export/final.pt",
+  "model": "logs/speed6/eval/S70_m299/export/final.pt",
   "scen": "cruise55",
   "seed": 228,
   "fell": null,
@@ -7015,7 +7015,7 @@
   "tail": []
  },
  {
-  "model": "~/interiit/xterra_final_submission/logs/speed6/eval/S70_m299/export/final.pt",
+  "model": "logs/speed6/eval/S70_m299/export/final.pt",
   "scen": "cruise55",
   "seed": 229,
   "fell": 50.02450000005683,
@@ -8468,7 +8468,7 @@
   ]
  },
  {
-  "model": "~/interiit/xterra_final_submission/logs/speed6/eval/S70_m299/export/final.pt",
+  "model": "logs/speed6/eval/S70_m299/export/final.pt",
   "scen": "cruise55",
   "seed": 230,
   "fell": null,
@@ -8513,7 +8513,7 @@
   "tail": []
  },
  {
-  "model": "~/interiit/xterra_final_submission/logs/speed6/eval/S70_m299/export/final.pt",
+  "model": "logs/speed6/eval/S70_m299/export/final.pt",
   "scen": "cruise55",
   "seed": 231,
   "fell": null,
@@ -8560,7 +8560,7 @@
   "tail": []
  },
  {
-  "model": "~/interiit/xterra_final_submission/logs/speed6/eval/S70_m299/export/final.pt",
+  "model": "logs/speed6/eval/S70_m299/export/final.pt",
   "scen": "cruise55",
   "seed": 232,
   "fell": null,
@@ -8612,7 +8612,7 @@
   "tail": []
  },
  {
-  "model": "~/interiit/xterra_final_submission/logs/speed6/eval/S70_m299/export/final.pt",
+  "model": "logs/speed6/eval/S70_m299/export/final.pt",
   "scen": "cruise55",
   "seed": 233,
   "fell": null,
@@ -8661,7 +8661,7 @@
   "tail": []
  },
  {
-  "model": "~/interiit/xterra_final_submission/logs/speed6/eval/S70_m299/export/final.pt",
+  "model": "logs/speed6/eval/S70_m299/export/final.pt",
   "scen": "cruise55",
   "seed": 234,
   "fell": null,
@@ -8709,7 +8709,7 @@
   "tail": []
  },
  {
-  "model": "~/interiit/xterra_final_submission/logs/speed6/eval/S70_m299/export/final.pt",
+  "model": "logs/speed6/eval/S70_m299/export/final.pt",
   "scen": "cruise55",
   "seed": 235,
   "fell": null,
@@ -8758,7 +8758,7 @@
   "tail": []
  },
  {
-  "model": "~/interiit/xterra_final_submission/logs/speed6/eval/S70_m299/export/final.pt",
+  "model": "logs/speed6/eval/S70_m299/export/final.pt",
   "scen": "cruise55",
   "seed": 236,
   "fell": null,
@@ -8809,7 +8809,7 @@
   "tail": []
  },
  {
-  "model": "~/interiit/xterra_final_submission/logs/speed6/eval/S70_m299/export/final.pt",
+  "model": "logs/speed6/eval/S70_m299/export/final.pt",
   "scen": "cruise55",
   "seed": 237,
   "fell": null,
@@ -8856,7 +8856,7 @@
   "tail": []
  },
  {
-  "model": "~/interiit/xterra_final_submission/logs/speed6/eval/S70_m299/export/final.pt",
+  "model": "logs/speed6/eval/S70_m299/export/final.pt",
   "scen": "cruise55",
   "seed": 238,
   "fell": null,
@@ -8903,7 +8903,7 @@
   "tail": []
  },
  {
-  "model": "~/interiit/xterra_final_submission/logs/speed6/eval/S70_m299/export/final.pt",
+  "model": "logs/speed6/eval/S70_m299/export/final.pt",
   "scen": "cruise55",
   "seed": 239,
   "fell": null,
@@ -8950,7 +8950,7 @@
   "tail": []
  },
  {
-  "model": "~/interiit/xterra_final_submission/logs/speed6/eval/S70_m299/export/final.pt",
+  "model": "logs/speed6/eval/S70_m299/export/final.pt",
   "scen": "cruise55",
   "seed": 240,
   "fell": null,
@@ -8997,7 +8997,7 @@
   "tail": []
  },
  {
-  "model": "~/interiit/xterra_final_submission/logs/speed6/eval/S70_m299/export/final.pt",
+  "model": "logs/speed6/eval/S70_m299/export/final.pt",
   "scen": "cruise55",
   "seed": 241,
   "fell": null,
@@ -9046,7 +9046,7 @@
   "tail": []
  },
  {
-  "model": "~/interiit/xterra_final_submission/logs/speed6/eval/S70_m299/export/final.pt",
+  "model": "logs/speed6/eval/S70_m299/export/final.pt",
   "scen": "cruise55",
   "seed": 242,
   "fell": null,
@@ -9093,7 +9093,7 @@
   "tail": []
  },
  {
-  "model": "~/interiit/xterra_final_submission/logs/speed6/eval/S70_m299/export/final.pt",
+  "model": "logs/speed6/eval/S70_m299/export/final.pt",
   "scen": "cruise55",
   "seed": 243,
   "fell": null,
@@ -9144,7 +9144,7 @@
   "tail": []
  },
  {
-  "model": "~/interiit/xterra_final_submission/logs/speed6/eval/S70_m299/export/final.pt",
+  "model": "logs/speed6/eval/S70_m299/export/final.pt",
   "scen": "cruise55",
   "seed": 244,
   "fell": null,
@@ -9191,7 +9191,7 @@
   "tail": []
  },
  {
-  "model": "~/interiit/xterra_final_submission/logs/speed6/eval/S70_m299/export/final.pt",
+  "model": "logs/speed6/eval/S70_m299/export/final.pt",
   "scen": "cruise55",
   "seed": 245,
   "fell": null,
@@ -9238,7 +9238,7 @@
   "tail": []
  },
  {
-  "model": "~/interiit/xterra_final_submission/logs/speed6/eval/S70_m299/export/final.pt",
+  "model": "logs/speed6/eval/S70_m299/export/final.pt",
   "scen": "cruise55",
   "seed": 246,
   "fell": null,
@@ -9287,7 +9287,7 @@
   "tail": []
  },
  {
-  "model": "~/interiit/xterra_final_submission/logs/speed6/eval/S70_m299/export/final.pt",
+  "model": "logs/speed6/eval/S70_m299/export/final.pt",
   "scen": "cruise55",
   "seed": 247,
   "fell": null,
@@ -9336,7 +9336,7 @@
   "tail": []
  },
  {
-  "model": "~/interiit/xterra_final_submission/logs/speed6/eval/S70_m299/export/final.pt",
+  "model": "logs/speed6/eval/S70_m299/export/final.pt",
   "scen": "cruise55",
   "seed": 248,
   "fell": 45.24450000003401,
@@ -10788,7 +10788,7 @@
   ]
  },
  {
-  "model": "~/interiit/xterra_final_submission/logs/speed6/eval/S70_m299/export/final.pt",
+  "model": "logs/speed6/eval/S70_m299/export/final.pt",
   "scen": "cruise55",
   "seed": 249,
   "fell": 37.86449999999877,
@@ -12238,7 +12238,7 @@
   ]
  },
  {
-  "model": "~/interiit/xterra_final_submission/logs/speed6/eval/S70_m299/export/final.pt",
+  "model": "logs/speed6/eval/S70_m299/export/final.pt",
   "scen": "cruise55",
   "seed": 250,
   "fell": null,
@@ -12285,7 +12285,7 @@
   "tail": []
  },
  {
-  "model": "~/interiit/xterra_final_submission/logs/speed6/eval/S70_m299/export/final.pt",
+  "model": "logs/speed6/eval/S70_m299/export/final.pt",
   "scen": "cruise55",
   "seed": 251,
   "fell": null,
@@ -12336,7 +12336,7 @@
   "tail": []
  },
  {
-  "model": "~/interiit/xterra_final_submission/logs/speed6/eval/S70_m299/export/final.pt",
+  "model": "logs/speed6/eval/S70_m299/export/final.pt",
   "scen": "cruise55",
   "seed": 252,
   "fell": null,
@@ -12384,7 +12384,7 @@
   "tail": []
  },
  {
-  "model": "~/interiit/xterra_final_submission/logs/speed6/eval/S70_m299/export/final.pt",
+  "model": "logs/speed6/eval/S70_m299/export/final.pt",
   "scen": "cruise55",
   "seed": 253,
   "fell": null,
@@ -12431,7 +12431,7 @@
   "tail": []
  },
  {
-  "model": "~/interiit/xterra_final_submission/logs/speed6/eval/S70_m299/export/final.pt",
+  "model": "logs/speed6/eval/S70_m299/export/final.pt",
   "scen": "cruise55",
   "seed": 254,
   "fell": null,
@@ -12479,7 +12479,7 @@
   "tail": []
  },
  {
-  "model": "~/interiit/xterra_final_submission/logs/speed6/eval/S70_m299/export/final.pt",
+  "model": "logs/speed6/eval/S70_m299/export/final.pt",
   "scen": "cruise55",
   "seed": 255,
   "fell": null,
@@ -12527,7 +12527,7 @@
   "tail": []
  },
  {
-  "model": "~/interiit/xterra_final_submission/logs/speed6/eval/S70_m299/export/final.pt",
+  "model": "logs/speed6/eval/S70_m299/export/final.pt",
   "scen": "cruise55",
   "seed": 256,
   "fell": 57.62450000009312,
@@ -13981,7 +13981,7 @@
   ]
  },
  {
-  "model": "~/interiit/xterra_final_submission/logs/speed6/eval/S70_m299/export/final.pt",
+  "model": "logs/speed6/eval/S70_m299/export/final.pt",
   "scen": "cruise55",
   "seed": 257,
   "fell": null,
@@ -14032,7 +14032,7 @@
   "tail": []
  },
  {
-  "model": "~/interiit/xterra_final_submission/logs/speed6/eval/S70_m299/export/final.pt",
+  "model": "logs/speed6/eval/S70_m299/export/final.pt",
   "scen": "cruise55",
   "seed": 258,
   "fell": null,
@@ -14082,7 +14082,7 @@
   "tail": []
  },
  {
-  "model": "~/interiit/xterra_final_submission/logs/speed6/eval/S70_m299/export/final.pt",
+  "model": "logs/speed6/eval/S70_m299/export/final.pt",
   "scen": "cruise55",
   "seed": 259,
   "fell": null,
@@ -14129,7 +14129,7 @@
   "tail": []
  },
  {
-  "model": "~/interiit/xterra_final_submission/logs/speed6/eval/S70_m299/export/final.pt",
+  "model": "logs/speed6/eval/S70_m299/export/final.pt",
   "scen": "cruise55",
   "seed": 260,
   "fell": null,
@@ -14176,7 +14176,7 @@
   "tail": []
  },
  {
-  "model": "~/interiit/xterra_final_submission/logs/speed6/eval/S70_m299/export/final.pt",
+  "model": "logs/speed6/eval/S70_m299/export/final.pt",
   "scen": "cruise55",
   "seed": 261,
   "fell": null,
@@ -14225,7 +14225,7 @@
   "tail": []
  },
  {
-  "model": "~/interiit/xterra_final_submission/logs/speed6/eval/S70_m299/export/final.pt",
+  "model": "logs/speed6/eval/S70_m299/export/final.pt",
   "scen": "cruise55",
   "seed": 262,
   "fell": null,
@@ -14274,7 +14274,7 @@
   "tail": []
  },
  {
-  "model": "~/interiit/xterra_final_submission/logs/speed6/eval/S70_m299/export/final.pt",
+  "model": "logs/speed6/eval/S70_m299/export/final.pt",
   "scen": "cruise55",
   "seed": 263,
   "fell": null,
@@ -14321,7 +14321,7 @@
   "tail": []
  },
  {
-  "model": "~/interiit/xterra_final_submission/logs/speed6/eval/S70_m299/export/final.pt",
+  "model": "logs/speed6/eval/S70_m299/export/final.pt",
   "scen": "cruise55",
   "seed": 264,
   "fell": null,
@@ -14372,7 +14372,7 @@
   "tail": []
  },
  {
-  "model": "~/interiit/xterra_final_submission/logs/speed6/eval/S70_m299/export/final.pt",
+  "model": "logs/speed6/eval/S70_m299/export/final.pt",
   "scen": "cruise55",
   "seed": 265,
   "fell": null,
@@ -14421,7 +14421,7 @@
   "tail": []
  },
  {
-  "model": "~/interiit/xterra_final_submission/logs/speed6/eval/S70_m299/export/final.pt",
+  "model": "logs/speed6/eval/S70_m299/export/final.pt",
   "scen": "cruise55",
   "seed": 266,
   "fell": null,
@@ -14469,7 +14469,7 @@
   "tail": []
  },
  {
-  "model": "~/interiit/xterra_final_submission/logs/speed6/eval/S70_m299/export/final.pt",
+  "model": "logs/speed6/eval/S70_m299/export/final.pt",
   "scen": "cruise55",
   "seed": 267,
   "fell": null,
@@ -14519,7 +14519,7 @@
   "tail": []
  },
  {
-  "model": "~/interiit/xterra_final_submission/logs/speed6/eval/S70_m299/export/final.pt",
+  "model": "logs/speed6/eval/S70_m299/export/final.pt",
   "scen": "cruise55",
   "seed": 268,
   "fell": null,
@@ -14566,7 +14566,7 @@
   "tail": []
  },
  {
-  "model": "~/interiit/xterra_final_submission/logs/speed6/eval/S70_m299/export/final.pt",
+  "model": "logs/speed6/eval/S70_m299/export/final.pt",
   "scen": "cruise55",
   "seed": 269,
   "fell": null,
@@ -14615,7 +14615,7 @@
   "tail": []
  },
  {
-  "model": "~/interiit/xterra_final_submission/logs/speed6/eval/S70_m299/export/final.pt",
+  "model": "logs/speed6/eval/S70_m299/export/final.pt",
   "scen": "cruise55",
   "seed": 270,
   "fell": null,
@@ -14662,7 +14662,7 @@
   "tail": []
  },
  {
-  "model": "~/interiit/xterra_final_submission/logs/speed6/eval/S70_m299/export/final.pt",
+  "model": "logs/speed6/eval/S70_m299/export/final.pt",
   "scen": "cruise55",
   "seed": 271,
   "fell": null,
@@ -14711,7 +14711,7 @@
   "tail": []
  },
  {
-  "model": "~/interiit/xterra_final_submission/logs/speed6/eval/S70_m299/export/final.pt",
+  "model": "logs/speed6/eval/S70_m299/export/final.pt",
   "scen": "cruise55",
   "seed": 272,
   "fell": null,
@@ -14762,7 +14762,7 @@
   "tail": []
  },
  {
-  "model": "~/interiit/xterra_final_submission/logs/speed6/eval/S70_m299/export/final.pt",
+  "model": "logs/speed6/eval/S70_m299/export/final.pt",
   "scen": "cruise55",
   "seed": 273,
   "fell": null,
@@ -14810,7 +14810,7 @@
   "tail": []
  },
  {
-  "model": "~/interiit/xterra_final_submission/logs/speed6/eval/S70_m299/export/final.pt",
+  "model": "logs/speed6/eval/S70_m299/export/final.pt",
   "scen": "cruise55",
   "seed": 274,
   "fell": null,
@@ -14861,7 +14861,7 @@
   "tail": []
  },
  {
-  "model": "~/interiit/xterra_final_submission/logs/speed6/eval/S70_m299/export/final.pt",
+  "model": "logs/speed6/eval/S70_m299/export/final.pt",
   "scen": "cruise55",
   "seed": 275,
   "fell": null,
@@ -14911,7 +14911,7 @@
   "tail": []
  },
  {
-  "model": "~/interiit/xterra_final_submission/logs/speed6/eval/S70_m299/export/final.pt",
+  "model": "logs/speed6/eval/S70_m299/export/final.pt",
   "scen": "cruise55",
   "seed": 276,
   "fell": 45.044500000033054,
@@ -16359,7 +16359,7 @@
   ]
  },
  {
-  "model": "~/interiit/xterra_final_submission/logs/speed6/eval/S70_m299/export/final.pt",
+  "model": "logs/speed6/eval/S70_m299/export/final.pt",
   "scen": "cruise55",
   "seed": 277,
   "fell": null,
@@ -16406,7 +16406,7 @@
   "tail": []
  },
  {
-  "model": "~/interiit/xterra_final_submission/logs/speed6/eval/S70_m299/export/final.pt",
+  "model": "logs/speed6/eval/S70_m299/export/final.pt",
   "scen": "cruise55",
   "seed": 278,
   "fell": null,
@@ -16453,7 +16453,7 @@
   "tail": []
  },
  {
-  "model": "~/interiit/xterra_final_submission/logs/speed6/eval/S70_m299/export/final.pt",
+  "model": "logs/speed6/eval/S70_m299/export/final.pt",
   "scen": "cruise55",
   "seed": 279,
   "fell": null,
@@ -16501,7 +16501,7 @@
   "tail": []
  },
  {
-  "model": "~/interiit/xterra_final_submission/logs/speed6/eval/S70_m299/export/final.pt",
+  "model": "logs/speed6/eval/S70_m299/export/final.pt",
   "scen": "cruise55",
   "seed": 280,
   "fell": null,
@@ -16552,7 +16552,7 @@
   "tail": []
  },
  {
-  "model": "~/interiit/xterra_final_submission/logs/speed6/eval/S70_m299/export/final.pt",
+  "model": "logs/speed6/eval/S70_m299/export/final.pt",
   "scen": "cruise55",
   "seed": 281,
   "fell": null,
@@ -16604,7 +16604,7 @@
   "tail": []
  },
  {
-  "model": "~/interiit/xterra_final_submission/logs/speed6/eval/S70_m299/export/final.pt",
+  "model": "logs/speed6/eval/S70_m299/export/final.pt",
   "scen": "cruise55",
   "seed": 282,
   "fell": null,
@@ -16651,7 +16651,7 @@
   "tail": []
  },
  {
-  "model": "~/interiit/xterra_final_submission/logs/speed6/eval/S70_m299/export/final.pt",
+  "model": "logs/speed6/eval/S70_m299/export/final.pt",
   "scen": "cruise55",
   "seed": 283,
   "fell": null,
@@ -16701,7 +16701,7 @@
   "tail": []
  },
  {
-  "model": "~/interiit/xterra_final_submission/logs/speed6/eval/S70_m299/export/final.pt",
+  "model": "logs/speed6/eval/S70_m299/export/final.pt",
   "scen": "cruise55",
   "seed": 284,
   "fell": 47.084500000042794,
@@ -18149,7 +18149,7 @@
   ]
  },
  {
-  "model": "~/interiit/xterra_final_submission/logs/speed6/eval/S70_m299/export/final.pt",
+  "model": "logs/speed6/eval/S70_m299/export/final.pt",
   "scen": "cruise55",
   "seed": 285,
   "fell": null,
@@ -18197,7 +18197,7 @@
   "tail": []
  },
  {
-  "model": "~/interiit/xterra_final_submission/logs/speed6/eval/S70_m299/export/final.pt",
+  "model": "logs/speed6/eval/S70_m299/export/final.pt",
   "scen": "cruise55",
   "seed": 286,
   "fell": null,
@@ -18245,7 +18245,7 @@
   "tail": []
  },
  {
-  "model": "~/interiit/xterra_final_submission/logs/speed6/eval/S70_m299/export/final.pt",
+  "model": "logs/speed6/eval/S70_m299/export/final.pt",
   "scen": "cruise55",
   "seed": 287,
   "fell": null,
@@ -18292,7 +18292,7 @@
   "tail": []
  },
  {
-  "model": "~/interiit/xterra_final_submission/logs/speed6/eval/S70_m299/export/final.pt",
+  "model": "logs/speed6/eval/S70_m299/export/final.pt",
   "scen": "cruise55",
   "seed": 288,
   "fell": null,
@@ -18340,7 +18340,7 @@
   "tail": []
  },
  {
-  "model": "~/interiit/xterra_final_submission/logs/speed6/eval/S70_m299/export/final.pt",
+  "model": "logs/speed6/eval/S70_m299/export/final.pt",
   "scen": "cruise55",
   "seed": 289,
   "fell": null,
@@ -18387,7 +18387,7 @@
   "tail": []
  },
  {
-  "model": "~/interiit/xterra_final_submission/logs/speed6/eval/S70_m299/export/final.pt",
+  "model": "logs/speed6/eval/S70_m299/export/final.pt",
   "scen": "cruise55",
   "seed": 290,
   "fell": null,
@@ -18437,7 +18437,7 @@
   "tail": []
  },
  {
-  "model": "~/interiit/xterra_final_submission/logs/speed6/eval/S70_m299/export/final.pt",
+  "model": "logs/speed6/eval/S70_m299/export/final.pt",
   "scen": "cruise55",
   "seed": 291,
   "fell": null,
@@ -18486,7 +18486,7 @@
   "tail": []
  },
  {
-  "model": "~/interiit/xterra_final_submission/logs/speed6/eval/S70_m299/export/final.pt",
+  "model": "logs/speed6/eval/S70_m299/export/final.pt",
   "scen": "cruise55",
   "seed": 292,
   "fell": null,
@@ -18533,7 +18533,7 @@
   "tail": []
  },
  {
-  "model": "~/interiit/xterra_final_submission/logs/speed6/eval/S70_m299/export/final.pt",
+  "model": "logs/speed6/eval/S70_m299/export/final.pt",
   "scen": "cruise55",
   "seed": 293,
   "fell": 48.684500000050434,
@@ -19982,7 +19982,7 @@
   ]
  },
  {
-  "model": "~/interiit/xterra_final_submission/logs/speed6/eval/S70_m299/export/final.pt",
+  "model": "logs/speed6/eval/S70_m299/export/final.pt",
   "scen": "cruise55",
   "seed": 294,
   "fell": 38.04449999999963,
@@ -21431,7 +21431,7 @@
   ]
  },
  {
-  "model": "~/interiit/xterra_final_submission/logs/speed6/eval/S70_m299/export/final.pt",
+  "model": "logs/speed6/eval/S70_m299/export/final.pt",
   "scen": "cruise55",
   "seed": 295,
   "fell": null,
@@ -21479,7 +21479,7 @@
   "tail": []
  },
  {
-  "model": "~/interiit/xterra_final_submission/logs/speed6/eval/S70_m299/export/final.pt",
+  "model": "logs/speed6/eval/S70_m299/export/final.pt",
   "scen": "stopgo",
   "seed": 200,
   "fell": 52.284500000067624,
@@ -22929,7 +22929,7 @@
   ]
  },
  {
-  "model": "~/interiit/xterra_final_submission/logs/speed6/eval/S70_m299/export/final.pt",
+  "model": "logs/speed6/eval/S70_m299/export/final.pt",
   "scen": "stopgo",
   "seed": 201,
   "fell": null,
@@ -22979,7 +22979,7 @@
   "tail": []
  },
  {
-  "model": "~/interiit/xterra_final_submission/logs/speed6/eval/S70_m299/export/final.pt",
+  "model": "logs/speed6/eval/S70_m299/export/final.pt",
   "scen": "stopgo",
   "seed": 202,
   "fell": 53.66450000007421,
@@ -24425,7 +24425,7 @@
   ]
  },
  {
-  "model": "~/interiit/xterra_final_submission/logs/speed6/eval/S70_m299/export/final.pt",
+  "model": "logs/speed6/eval/S70_m299/export/final.pt",
   "scen": "stopgo",
   "seed": 203,
   "fell": null,
@@ -24472,7 +24472,7 @@
   "tail": []
  },
  {
-  "model": "~/interiit/xterra_final_submission/logs/speed6/eval/S70_m299/export/final.pt",
+  "model": "logs/speed6/eval/S70_m299/export/final.pt",
   "scen": "stopgo",
   "seed": 204,
   "fell": null,
@@ -24521,7 +24521,7 @@
   "tail": []
  },
  {
-  "model": "~/interiit/xterra_final_submission/logs/speed6/eval/S70_m299/export/final.pt",
+  "model": "logs/speed6/eval/S70_m299/export/final.pt",
   "scen": "stopgo",
   "seed": 205,
   "fell": 55.28450000008195,
@@ -25970,7 +25970,7 @@
   ]
  },
  {
-  "model": "~/interiit/xterra_final_submission/logs/speed6/eval/S70_m299/export/final.pt",
+  "model": "logs/speed6/eval/S70_m299/export/final.pt",
   "scen": "stopgo",
   "seed": 206,
   "fell": null,
@@ -26018,7 +26018,7 @@
   "tail": []
  },
  {
-  "model": "~/interiit/xterra_final_submission/logs/speed6/eval/S70_m299/export/final.pt",
+  "model": "logs/speed6/eval/S70_m299/export/final.pt",
   "scen": "stopgo",
   "seed": 207,
   "fell": null,
@@ -26063,7 +26063,7 @@
   "tail": []
  },
  {
-  "model": "~/interiit/xterra_final_submission/logs/speed6/eval/S70_m299/export/final.pt",
+  "model": "logs/speed6/eval/S70_m299/export/final.pt",
   "scen": "stopgo",
   "seed": 208,
   "fell": 52.504500000068674,
@@ -27511,7 +27511,7 @@
   ]
  },
  {
-  "model": "~/interiit/xterra_final_submission/logs/speed6/eval/S70_m299/export/final.pt",
+  "model": "logs/speed6/eval/S70_m299/export/final.pt",
   "scen": "stopgo",
   "seed": 209,
   "fell": null,
@@ -27559,7 +27559,7 @@
   "tail": []
  },
  {
-  "model": "~/interiit/xterra_final_submission/logs/speed6/eval/S70_m299/export/final.pt",
+  "model": "logs/speed6/eval/S70_m299/export/final.pt",
   "scen": "stopgo",
   "seed": 210,
   "fell": 52.34450000006791,
@@ -29010,7 +29010,7 @@
   ]
  },
  {
-  "model": "~/interiit/xterra_final_submission/logs/speed6/eval/S70_m299/export/final.pt",
+  "model": "logs/speed6/eval/S70_m299/export/final.pt",
   "scen": "stopgo",
   "seed": 211,
   "fell": null,
@@ -29058,7 +29058,7 @@
   "tail": []
  },
  {
-  "model": "~/interiit/xterra_final_submission/logs/speed6/eval/S70_m299/export/final.pt",
+  "model": "logs/speed6/eval/S70_m299/export/final.pt",
   "scen": "stopgo",
   "seed": 212,
   "fell": null,
@@ -29105,7 +29105,7 @@
   "tail": []
  },
  {
-  "model": "~/interiit/xterra_final_submission/logs/speed6/eval/S70_m299/export/final.pt",
+  "model": "logs/speed6/eval/S70_m299/export/final.pt",
   "scen": "stopgo",
   "seed": 213,
   "fell": 52.984500000070966,
@@ -30554,7 +30554,7 @@
   ]
  },
  {
-  "model": "~/interiit/xterra_final_submission/logs/speed6/eval/S70_m299/export/final.pt",
+  "model": "logs/speed6/eval/S70_m299/export/final.pt",
   "scen": "stopgo",
   "seed": 214,
   "fell": null,
@@ -30599,7 +30599,7 @@
   "tail": []
  },
  {
-  "model": "~/interiit/xterra_final_submission/logs/speed6/eval/S70_m299/export/final.pt",
+  "model": "logs/speed6/eval/S70_m299/export/final.pt",
   "scen": "stopgo",
   "seed": 215,
   "fell": 57.30450000009159,
@@ -32048,7 +32048,7 @@
   ]
  },
  {
-  "model": "~/interiit/xterra_final_submission/logs/speed6/eval/S70_m299/export/final.pt",
+  "model": "logs/speed6/eval/S70_m299/export/final.pt",
   "scen": "stopgo",
   "seed": 216,
   "fell": 53.64450000007412,
@@ -33496,7 +33496,7 @@
   ]
  },
  {
-  "model": "~/interiit/xterra_final_submission/logs/speed6/eval/S70_m299/export/final.pt",
+  "model": "logs/speed6/eval/S70_m299/export/final.pt",
   "scen": "stopgo",
   "seed": 217,
   "fell": null,
@@ -33545,7 +33545,7 @@
   "tail": []
  },
  {
-  "model": "~/interiit/xterra_final_submission/logs/speed6/eval/S70_m299/export/final.pt",
+  "model": "logs/speed6/eval/S70_m299/export/final.pt",
   "scen": "stopgo",
   "seed": 218,
   "fell": null,
@@ -33595,7 +33595,7 @@
   "tail": []
  },
  {
-  "model": "~/interiit/xterra_final_submission/logs/speed6/eval/S70_m299/export/final.pt",
+  "model": "logs/speed6/eval/S70_m299/export/final.pt",
   "scen": "stopgo",
   "seed": 219,
   "fell": null,
@@ -33644,7 +33644,7 @@
   "tail": []
  },
  {
-  "model": "~/interiit/xterra_final_submission/logs/speed6/eval/S70_m299/export/final.pt",
+  "model": "logs/speed6/eval/S70_m299/export/final.pt",
   "scen": "stopgo",
   "seed": 220,
   "fell": null,
@@ -33693,7 +33693,7 @@
   "tail": []
  },
  {
-  "model": "~/interiit/xterra_final_submission/logs/speed6/eval/S70_m299/export/final.pt",
+  "model": "logs/speed6/eval/S70_m299/export/final.pt",
   "scen": "stopgo",
   "seed": 221,
   "fell": null,
@@ -33742,7 +33742,7 @@
   "tail": []
  },
  {
-  "model": "~/interiit/xterra_final_submission/logs/speed6/eval/S70_m299/export/final.pt",
+  "model": "logs/speed6/eval/S70_m299/export/final.pt",
   "scen": "stopgo",
   "seed": 222,
   "fell": null,
@@ -33790,7 +33790,7 @@
   "tail": []
  },
  {
-  "model": "~/interiit/xterra_final_submission/logs/speed6/eval/S70_m299/export/final.pt",
+  "model": "logs/speed6/eval/S70_m299/export/final.pt",
   "scen": "stopgo",
   "seed": 223,
   "fell": null,
@@ -33838,7 +33838,7 @@
   "tail": []
  },
  {
-  "model": "~/interiit/xterra_final_submission/logs/speed6/eval/S70_m299/export/final.pt",
+  "model": "logs/speed6/eval/S70_m299/export/final.pt",
   "scen": "stopgo",
   "seed": 224,
   "fell": null,
@@ -33885,7 +33885,7 @@
   "tail": []
  },
  {
-  "model": "~/interiit/xterra_final_submission/logs/speed6/eval/S70_m299/export/final.pt",
+  "model": "logs/speed6/eval/S70_m299/export/final.pt",
   "scen": "stopgo",
   "seed": 225,
   "fell": null,
@@ -33934,7 +33934,7 @@
   "tail": []
  },
  {
-  "model": "~/interiit/xterra_final_submission/logs/speed6/eval/S70_m299/export/final.pt",
+  "model": "logs/speed6/eval/S70_m299/export/final.pt",
   "scen": "stopgo",
   "seed": 226,
   "fell": null,
@@ -33983,7 +33983,7 @@
   "tail": []
  },
  {
-  "model": "~/interiit/xterra_final_submission/logs/speed6/eval/S70_m299/export/final.pt",
+  "model": "logs/speed6/eval/S70_m299/export/final.pt",
   "scen": "stopgo",
   "seed": 227,
   "fell": null,
@@ -34031,7 +34031,7 @@
   "tail": []
  },
  {
-  "model": "~/interiit/xterra_final_submission/logs/speed6/eval/S70_m299/export/final.pt",
+  "model": "logs/speed6/eval/S70_m299/export/final.pt",
   "scen": "stopgo",
   "seed": 228,
   "fell": null,
@@ -34079,7 +34079,7 @@
   "tail": []
  },
  {
-  "model": "~/interiit/xterra_final_submission/logs/speed6/eval/S70_m299/export/final.pt",
+  "model": "logs/speed6/eval/S70_m299/export/final.pt",
   "scen": "stopgo",
   "seed": 229,
   "fell": null,
@@ -34128,7 +34128,7 @@
   "tail": []
  },
  {
-  "model": "~/interiit/xterra_final_submission/logs/speed6/eval/S70_m299/export/final.pt",
+  "model": "logs/speed6/eval/S70_m299/export/final.pt",
   "scen": "stopgo",
   "seed": 230,
   "fell": null,
@@ -34173,7 +34173,7 @@
   "tail": []
  },
  {
-  "model": "~/interiit/xterra_final_submission/logs/speed6/eval/S70_m299/export/final.pt",
+  "model": "logs/speed6/eval/S70_m299/export/final.pt",
   "scen": "stopgo",
   "seed": 231,
   "fell": null,
@@ -34222,7 +34222,7 @@
   "tail": []
  },
  {
-  "model": "~/interiit/xterra_final_submission/logs/speed6/eval/S70_m299/export/final.pt",
+  "model": "logs/speed6/eval/S70_m299/export/final.pt",
   "scen": "stopgo",
   "seed": 232,
   "fell": null,
@@ -34271,7 +34271,7 @@
   "tail": []
  },
  {
-  "model": "~/interiit/xterra_final_submission/logs/speed6/eval/S70_m299/export/final.pt",
+  "model": "logs/speed6/eval/S70_m299/export/final.pt",
   "scen": "stopgo",
   "seed": 233,
   "fell": 58.144500000095604,
@@ -35720,7 +35720,7 @@
   ]
  },
  {
-  "model": "~/interiit/xterra_final_submission/logs/speed6/eval/S70_m299/export/final.pt",
+  "model": "logs/speed6/eval/S70_m299/export/final.pt",
   "scen": "stopgo",
   "seed": 234,
   "fell": null,
@@ -35768,7 +35768,7 @@
   "tail": []
  },
  {
-  "model": "~/interiit/xterra_final_submission/logs/speed6/eval/S70_m299/export/final.pt",
+  "model": "logs/speed6/eval/S70_m299/export/final.pt",
   "scen": "stopgo",
   "seed": 235,
   "fell": null,
@@ -35818,7 +35818,7 @@
   "tail": []
  },
  {
-  "model": "~/interiit/xterra_final_submission/logs/speed6/eval/S70_m299/export/final.pt",
+  "model": "logs/speed6/eval/S70_m299/export/final.pt",
   "scen": "stopgo",
   "seed": 236,
   "fell": null,
@@ -35865,7 +35865,7 @@
   "tail": []
  },
  {
-  "model": "~/interiit/xterra_final_submission/logs/speed6/eval/S70_m299/export/final.pt",
+  "model": "logs/speed6/eval/S70_m299/export/final.pt",
   "scen": "stopgo",
   "seed": 237,
   "fell": null,
@@ -35914,7 +35914,7 @@
   "tail": []
  },
  {
-  "model": "~/interiit/xterra_final_submission/logs/speed6/eval/S70_m299/export/final.pt",
+  "model": "logs/speed6/eval/S70_m299/export/final.pt",
   "scen": "stopgo",
   "seed": 238,
   "fell": null,
@@ -35962,7 +35962,7 @@
   "tail": []
  },
  {
-  "model": "~/interiit/xterra_final_submission/logs/speed6/eval/S70_m299/export/final.pt",
+  "model": "logs/speed6/eval/S70_m299/export/final.pt",
   "scen": "stopgo",
   "seed": 239,
   "fell": null,
@@ -36007,7 +36007,7 @@
   "tail": []
  },
  {
-  "model": "~/interiit/xterra_final_submission/logs/speed6/eval/S70_m299/export/final.pt",
+  "model": "logs/speed6/eval/S70_m299/export/final.pt",
   "scen": "stopgo",
   "seed": 240,
   "fell": null,
@@ -36056,7 +36056,7 @@
   "tail": []
  },
  {
-  "model": "~/interiit/xterra_final_submission/logs/speed6/eval/S70_m299/export/final.pt",
+  "model": "logs/speed6/eval/S70_m299/export/final.pt",
   "scen": "stopgo",
   "seed": 241,
   "fell": null,
@@ -36103,7 +36103,7 @@
   "tail": []
  },
  {
-  "model": "~/interiit/xterra_final_submission/logs/speed6/eval/S70_m299/export/final.pt",
+  "model": "logs/speed6/eval/S70_m299/export/final.pt",
   "scen": "stopgo",
   "seed": 242,
   "fell": null,
@@ -36151,7 +36151,7 @@
   "tail": []
  },
  {
-  "model": "~/interiit/xterra_final_submission/logs/speed6/eval/S70_m299/export/final.pt",
+  "model": "logs/speed6/eval/S70_m299/export/final.pt",
   "scen": "stopgo",
   "seed": 243,
   "fell": null,
@@ -36199,7 +36199,7 @@
   "tail": []
  },
  {
-  "model": "~/interiit/xterra_final_submission/logs/speed6/eval/S70_m299/export/final.pt",
+  "model": "logs/speed6/eval/S70_m299/export/final.pt",
   "scen": "stopgo",
   "seed": 244,
   "fell": null,
@@ -36247,7 +36247,7 @@
   "tail": []
  },
  {
-  "model": "~/interiit/xterra_final_submission/logs/speed6/eval/S70_m299/export/final.pt",
+  "model": "logs/speed6/eval/S70_m299/export/final.pt",
   "scen": "stopgo",
   "seed": 245,
   "fell": null,
@@ -36295,7 +36295,7 @@
   "tail": []
  },
  {
-  "model": "~/interiit/xterra_final_submission/logs/speed6/eval/S70_m299/export/final.pt",
+  "model": "logs/speed6/eval/S70_m299/export/final.pt",
   "scen": "stopgo",
   "seed": 246,
   "fell": null,
@@ -36344,7 +36344,7 @@
   "tail": []
  },
  {
-  "model": "~/interiit/xterra_final_submission/logs/speed6/eval/S70_m299/export/final.pt",
+  "model": "logs/speed6/eval/S70_m299/export/final.pt",
   "scen": "stopgo",
   "seed": 247,
   "fell": null,
@@ -36393,7 +36393,7 @@
   "tail": []
  },
  {
-  "model": "~/interiit/xterra_final_submission/logs/speed6/eval/S70_m299/export/final.pt",
+  "model": "logs/speed6/eval/S70_m299/export/final.pt",
   "scen": "stopgo",
   "seed": 248,
   "fell": 41.2845000000151,
@@ -37841,7 +37841,7 @@
   ]
  },
  {
-  "model": "~/interiit/xterra_final_submission/logs/speed6/eval/S70_m299/export/final.pt",
+  "model": "logs/speed6/eval/S70_m299/export/final.pt",
   "scen": "stopgo",
   "seed": 249,
   "fell": null,
@@ -37890,7 +37890,7 @@
   "tail": []
  },
  {
-  "model": "~/interiit/xterra_final_submission/logs/speed6/eval/S70_m299/export/final.pt",
+  "model": "logs/speed6/eval/S70_m299/export/final.pt",
   "scen": "stopgo",
   "seed": 250,
   "fell": null,
@@ -37937,7 +37937,7 @@
   "tail": []
  },
  {
-  "model": "~/interiit/xterra_final_submission/logs/speed6/eval/S70_m299/export/final.pt",
+  "model": "logs/speed6/eval/S70_m299/export/final.pt",
   "scen": "stopgo",
   "seed": 251,
   "fell": null,
@@ -37986,7 +37986,7 @@
   "tail": []
  },
  {
-  "model": "~/interiit/xterra_final_submission/logs/speed6/eval/S70_m299/export/final.pt",
+  "model": "logs/speed6/eval/S70_m299/export/final.pt",
   "scen": "stopgo",
   "seed": 252,
   "fell": null,
@@ -38035,7 +38035,7 @@
   "tail": []
  },
  {
-  "model": "~/interiit/xterra_final_submission/logs/speed6/eval/S70_m299/export/final.pt",
+  "model": "logs/speed6/eval/S70_m299/export/final.pt",
   "scen": "stopgo",
   "seed": 253,
   "fell": null,
@@ -38083,7 +38083,7 @@
   "tail": []
  },
  {
-  "model": "~/interiit/xterra_final_submission/logs/speed6/eval/S70_m299/export/final.pt",
+  "model": "logs/speed6/eval/S70_m299/export/final.pt",
   "scen": "stopgo",
   "seed": 254,
   "fell": null,
@@ -38131,7 +38131,7 @@
   "tail": []
  },
  {
-  "model": "~/interiit/xterra_final_submission/logs/speed6/eval/S70_m299/export/final.pt",
+  "model": "logs/speed6/eval/S70_m299/export/final.pt",
   "scen": "stopgo",
   "seed": 255,
   "fell": null,
@@ -38179,7 +38179,7 @@
   "tail": []
  },
  {
-  "model": "~/interiit/xterra_final_submission/logs/speed6/eval/S70_m299/export/final.pt",
+  "model": "logs/speed6/eval/S70_m299/export/final.pt",
   "scen": "stopgo",
   "seed": 256,
   "fell": null,
@@ -38227,7 +38227,7 @@
   "tail": []
  },
  {
-  "model": "~/interiit/xterra_final_submission/logs/speed6/eval/S70_m299/export/final.pt",
+  "model": "logs/speed6/eval/S70_m299/export/final.pt",
   "scen": "stopgo",
   "seed": 257,
   "fell": 51.90450000006581,
@@ -39675,7 +39675,7 @@
   ]
  },
  {
-  "model": "~/interiit/xterra_final_submission/logs/speed6/eval/S70_m299/export/final.pt",
+  "model": "logs/speed6/eval/S70_m299/export/final.pt",
   "scen": "stopgo",
   "seed": 258,
   "fell": null,
@@ -39723,7 +39723,7 @@
   "tail": []
  },
  {
-  "model": "~/interiit/xterra_final_submission/logs/speed6/eval/S70_m299/export/final.pt",
+  "model": "logs/speed6/eval/S70_m299/export/final.pt",
   "scen": "stopgo",
   "seed": 259,
   "fell": null,
@@ -39771,7 +39771,7 @@
   "tail": []
  },
  {
-  "model": "~/interiit/xterra_final_submission/logs/speed6/eval/S70_m299/export/final.pt",
+  "model": "logs/speed6/eval/S70_m299/export/final.pt",
   "scen": "stopgo",
   "seed": 260,
   "fell": null,
@@ -39819,7 +39819,7 @@
   "tail": []
  },
  {
-  "model": "~/interiit/xterra_final_submission/logs/speed6/eval/S70_m299/export/final.pt",
+  "model": "logs/speed6/eval/S70_m299/export/final.pt",
   "scen": "stopgo",
   "seed": 261,
   "fell": null,
@@ -39868,7 +39868,7 @@
   "tail": []
  },
  {
-  "model": "~/interiit/xterra_final_submission/logs/speed6/eval/S70_m299/export/final.pt",
+  "model": "logs/speed6/eval/S70_m299/export/final.pt",
   "scen": "stopgo",
   "seed": 262,
   "fell": null,
@@ -39916,7 +39916,7 @@
   "tail": []
  },
  {
-  "model": "~/interiit/xterra_final_submission/logs/speed6/eval/S70_m299/export/final.pt",
+  "model": "logs/speed6/eval/S70_m299/export/final.pt",
   "scen": "stopgo",
   "seed": 263,
   "fell": null,
@@ -39963,7 +39963,7 @@
   "tail": []
  },
  {
-  "model": "~/interiit/xterra_final_submission/logs/speed6/eval/S70_m299/export/final.pt",
+  "model": "logs/speed6/eval/S70_m299/export/final.pt",
   "scen": "stopgo",
   "seed": 264,
   "fell": null,
@@ -40012,7 +40012,7 @@
   "tail": []
  },
  {
-  "model": "~/interiit/xterra_final_submission/logs/speed6/eval/S70_m299/export/final.pt",
+  "model": "logs/speed6/eval/S70_m299/export/final.pt",
   "scen": "stopgo",
   "seed": 265,
   "fell": null,
@@ -40060,7 +40060,7 @@
   "tail": []
  },
  {
-  "model": "~/interiit/xterra_final_submission/logs/speed6/eval/S70_m299/export/final.pt",
+  "model": "logs/speed6/eval/S70_m299/export/final.pt",
   "scen": "stopgo",
   "seed": 266,
   "fell": null,
@@ -40105,7 +40105,7 @@
   "tail": []
  },
  {
-  "model": "~/interiit/xterra_final_submission/logs/speed6/eval/S70_m299/export/final.pt",
+  "model": "logs/speed6/eval/S70_m299/export/final.pt",
   "scen": "stopgo",
   "seed": 267,
   "fell": null,
@@ -40153,7 +40153,7 @@
   "tail": []
  },
  {
-  "model": "~/interiit/xterra_final_submission/logs/speed6/eval/S70_m299/export/final.pt",
+  "model": "logs/speed6/eval/S70_m299/export/final.pt",
   "scen": "stopgo",
   "seed": 268,
   "fell": null,
@@ -40198,7 +40198,7 @@
   "tail": []
  },
  {
-  "model": "~/interiit/xterra_final_submission/logs/speed6/eval/S70_m299/export/final.pt",
+  "model": "logs/speed6/eval/S70_m299/export/final.pt",
   "scen": "stopgo",
   "seed": 269,
   "fell": null,
@@ -40246,7 +40246,7 @@
   "tail": []
  },
  {
-  "model": "~/interiit/xterra_final_submission/logs/speed6/eval/S70_m299/export/final.pt",
+  "model": "logs/speed6/eval/S70_m299/export/final.pt",
   "scen": "stopgo",
   "seed": 270,
   "fell": null,
@@ -40293,7 +40293,7 @@
   "tail": []
  },
  {
-  "model": "~/interiit/xterra_final_submission/logs/speed6/eval/S70_m299/export/final.pt",
+  "model": "logs/speed6/eval/S70_m299/export/final.pt",
   "scen": "stopgo",
   "seed": 271,
   "fell": 52.684500000069534,
@@ -41741,7 +41741,7 @@
   ]
  },
  {
-  "model": "~/interiit/xterra_final_submission/logs/speed6/eval/S70_m299/export/final.pt",
+  "model": "logs/speed6/eval/S70_m299/export/final.pt",
   "scen": "stopgo",
   "seed": 272,
   "fell": null,
@@ -41791,7 +41791,7 @@
   "tail": []
  },
  {
-  "model": "~/interiit/xterra_final_submission/logs/speed6/eval/S70_m299/export/final.pt",
+  "model": "logs/speed6/eval/S70_m299/export/final.pt",
   "scen": "stopgo",
   "seed": 273,
   "fell": null,
@@ -41839,7 +41839,7 @@
   "tail": []
  },
  {
-  "model": "~/interiit/xterra_final_submission/logs/speed6/eval/S70_m299/export/final.pt",
+  "model": "logs/speed6/eval/S70_m299/export/final.pt",
   "scen": "stopgo",
   "seed": 274,
   "fell": null,
@@ -41886,7 +41886,7 @@
   "tail": []
  },
  {
-  "model": "~/interiit/xterra_final_submission/logs/speed6/eval/S70_m299/export/final.pt",
+  "model": "logs/speed6/eval/S70_m299/export/final.pt",
   "scen": "stopgo",
   "seed": 275,
   "fell": null,
@@ -41933,7 +41933,7 @@
   "tail": []
  },
  {
-  "model": "~/interiit/xterra_final_submission/logs/speed6/eval/S70_m299/export/final.pt",
+  "model": "logs/speed6/eval/S70_m299/export/final.pt",
   "scen": "stopgo",
   "seed": 276,
   "fell": 52.20450000006724,
@@ -43379,7 +43379,7 @@
   ]
  },
  {
-  "model": "~/interiit/xterra_final_submission/logs/speed6/eval/S70_m299/export/final.pt",
+  "model": "logs/speed6/eval/S70_m299/export/final.pt",
   "scen": "stopgo",
   "seed": 277,
   "fell": 53.62450000007402,
@@ -44827,7 +44827,7 @@
   ]
  },
  {
-  "model": "~/interiit/xterra_final_submission/logs/speed6/eval/S70_m299/export/final.pt",
+  "model": "logs/speed6/eval/S70_m299/export/final.pt",
   "scen": "stopgo",
   "seed": 278,
   "fell": null,
@@ -44875,7 +44875,7 @@
   "tail": []
  },
  {
-  "model": "~/interiit/xterra_final_submission/logs/speed6/eval/S70_m299/export/final.pt",
+  "model": "logs/speed6/eval/S70_m299/export/final.pt",
   "scen": "stopgo",
   "seed": 279,
   "fell": null,
@@ -44920,7 +44920,7 @@
   "tail": []
  },
  {
-  "model": "~/interiit/xterra_final_submission/logs/speed6/eval/S70_m299/export/final.pt",
+  "model": "logs/speed6/eval/S70_m299/export/final.pt",
   "scen": "stopgo",
   "seed": 280,
   "fell": null,
@@ -44969,7 +44969,7 @@
   "tail": []
  },
  {
-  "model": "~/interiit/xterra_final_submission/logs/speed6/eval/S70_m299/export/final.pt",
+  "model": "logs/speed6/eval/S70_m299/export/final.pt",
   "scen": "stopgo",
   "seed": 281,
   "fell": null,
@@ -45018,7 +45018,7 @@
   "tail": []
  },
  {
-  "model": "~/interiit/xterra_final_submission/logs/speed6/eval/S70_m299/export/final.pt",
+  "model": "logs/speed6/eval/S70_m299/export/final.pt",
   "scen": "stopgo",
   "seed": 282,
   "fell": null,
@@ -45065,7 +45065,7 @@
   "tail": []
  },
  {
-  "model": "~/interiit/xterra_final_submission/logs/speed6/eval/S70_m299/export/final.pt",
+  "model": "logs/speed6/eval/S70_m299/export/final.pt",
   "scen": "stopgo",
   "seed": 283,
   "fell": null,
@@ -45112,7 +45112,7 @@
   "tail": []
  },
  {
-  "model": "~/interiit/xterra_final_submission/logs/speed6/eval/S70_m299/export/final.pt",
+  "model": "logs/speed6/eval/S70_m299/export/final.pt",
   "scen": "stopgo",
   "seed": 284,
   "fell": 57.744500000093694,
@@ -46562,7 +46562,7 @@
   ]
  },
  {
-  "model": "~/interiit/xterra_final_submission/logs/speed6/eval/S70_m299/export/final.pt",
+  "model": "logs/speed6/eval/S70_m299/export/final.pt",
   "scen": "stopgo",
   "seed": 285,
   "fell": null,
@@ -46610,7 +46610,7 @@
   "tail": []
  },
  {
-  "model": "~/interiit/xterra_final_submission/logs/speed6/eval/S70_m299/export/final.pt",
+  "model": "logs/speed6/eval/S70_m299/export/final.pt",
   "scen": "stopgo",
   "seed": 286,
   "fell": null,
@@ -46658,7 +46658,7 @@
   "tail": []
  },
  {
-  "model": "~/interiit/xterra_final_submission/logs/speed6/eval/S70_m299/export/final.pt",
+  "model": "logs/speed6/eval/S70_m299/export/final.pt",
   "scen": "stopgo",
   "seed": 287,
   "fell": null,
@@ -46706,7 +46706,7 @@
   "tail": []
  },
  {
-  "model": "~/interiit/xterra_final_submission/logs/speed6/eval/S70_m299/export/final.pt",
+  "model": "logs/speed6/eval/S70_m299/export/final.pt",
   "scen": "stopgo",
   "seed": 288,
   "fell": null,
@@ -46754,7 +46754,7 @@
   "tail": []
  },
  {
-  "model": "~/interiit/xterra_final_submission/logs/speed6/eval/S70_m299/export/final.pt",
+  "model": "logs/speed6/eval/S70_m299/export/final.pt",
   "scen": "stopgo",
   "seed": 289,
   "fell": 53.36450000007278,
@@ -48200,7 +48200,7 @@
   ]
  },
  {
-  "model": "~/interiit/xterra_final_submission/logs/speed6/eval/S70_m299/export/final.pt",
+  "model": "logs/speed6/eval/S70_m299/export/final.pt",
   "scen": "stopgo",
   "seed": 290,
   "fell": null,
@@ -48247,7 +48247,7 @@
   "tail": []
  },
  {
-  "model": "~/interiit/xterra_final_submission/logs/speed6/eval/S70_m299/export/final.pt",
+  "model": "logs/speed6/eval/S70_m299/export/final.pt",
   "scen": "stopgo",
   "seed": 291,
   "fell": null,
@@ -48295,7 +48295,7 @@
   "tail": []
  },
  {
-  "model": "~/interiit/xterra_final_submission/logs/speed6/eval/S70_m299/export/final.pt",
+  "model": "logs/speed6/eval/S70_m299/export/final.pt",
   "scen": "stopgo",
   "seed": 292,
   "fell": null,
@@ -48344,7 +48344,7 @@
   "tail": []
  },
  {
-  "model": "~/interiit/xterra_final_submission/logs/speed6/eval/S70_m299/export/final.pt",
+  "model": "logs/speed6/eval/S70_m299/export/final.pt",
   "scen": "stopgo",
   "seed": 293,
   "fell": null,
@@ -48392,7 +48392,7 @@
   "tail": []
  },
  {
-  "model": "~/interiit/xterra_final_submission/logs/speed6/eval/S70_m299/export/final.pt",
+  "model": "logs/speed6/eval/S70_m299/export/final.pt",
   "scen": "stopgo",
   "seed": 294,
   "fell": null,
@@ -48441,7 +48441,7 @@
   "tail": []
  },
  {
-  "model": "~/interiit/xterra_final_submission/logs/speed6/eval/S70_m299/export/final.pt",
+  "model": "logs/speed6/eval/S70_m299/export/final.pt",
   "scen": "stopgo",
   "seed": 295,
   "fell": null,
@@ -48486,7 +48486,7 @@
   "tail": []
  },
  {
-  "model": "~/interiit/xterra_final_submission/logs/speed6/eval/S70_m299/export/final.pt",
+  "model": "logs/speed6/eval/S70_m299/export/final.pt",
   "scen": "steer4",
   "seed": 200,
   "fell": 10.674000000001554,
@@ -49934,7 +49934,7 @@
   ]
  },
  {
-  "model": "~/interiit/xterra_final_submission/logs/speed6/eval/S70_m299/export/final.pt",
+  "model": "logs/speed6/eval/S70_m299/export/final.pt",
   "scen": "steer4",
   "seed": 201,
   "fell": 11.414000000002458,
@@ -51382,7 +51382,7 @@
   ]
  },
  {
-  "model": "~/interiit/xterra_final_submission/logs/speed6/eval/S70_m299/export/final.pt",
+  "model": "logs/speed6/eval/S70_m299/export/final.pt",
   "scen": "steer4",
   "seed": 202,
   "fell": 10.594000000001456,
@@ -52828,7 +52828,7 @@
   ]
  },
  {
-  "model": "~/interiit/xterra_final_submission/logs/speed6/eval/S70_m299/export/final.pt",
+  "model": "logs/speed6/eval/S70_m299/export/final.pt",
   "scen": "steer4",
   "seed": 203,
   "fell": 11.19400000000219,
@@ -54274,7 +54274,7 @@
   ]
  },
  {
-  "model": "~/interiit/xterra_final_submission/logs/speed6/eval/S70_m299/export/final.pt",
+  "model": "logs/speed6/eval/S70_m299/export/final.pt",
   "scen": "steer4",
   "seed": 204,
   "fell": 10.514000000001358,
@@ -55720,7 +55720,7 @@
   ]
  },
  {
-  "model": "~/interiit/xterra_final_submission/logs/speed6/eval/S70_m299/export/final.pt",
+  "model": "logs/speed6/eval/S70_m299/export/final.pt",
   "scen": "steer4",
   "seed": 205,
   "fell": 11.01400000000197,
@@ -57168,7 +57168,7 @@
   ]
  },
  {
-  "model": "~/interiit/xterra_final_submission/logs/speed6/eval/S70_m299/export/final.pt",
+  "model": "logs/speed6/eval/S70_m299/export/final.pt",
   "scen": "steer4",
   "seed": 206,
   "fell": 11.01400000000197,
@@ -58614,7 +58614,7 @@
   ]
  },
  {
-  "model": "~/interiit/xterra_final_submission/logs/speed6/eval/S70_m299/export/final.pt",
+  "model": "logs/speed6/eval/S70_m299/export/final.pt",
   "scen": "steer4",
   "seed": 207,
   "fell": 11.974000000003143,
@@ -60060,7 +60060,7 @@
   ]
  },
  {
-  "model": "~/interiit/xterra_final_submission/logs/speed6/eval/S70_m299/export/final.pt",
+  "model": "logs/speed6/eval/S70_m299/export/final.pt",
   "scen": "steer4",
   "seed": 208,
   "fell": 10.25400000000104,
@@ -61506,7 +61506,7 @@
   ]
  },
  {
-  "model": "~/interiit/xterra_final_submission/logs/speed6/eval/S70_m299/export/final.pt",
+  "model": "logs/speed6/eval/S70_m299/export/final.pt",
   "scen": "steer4",
   "seed": 209,
   "fell": 11.854000000002996,
@@ -62954,7 +62954,7 @@
   ]
  },
  {
-  "model": "~/interiit/xterra_final_submission/logs/speed6/eval/S70_m299/export/final.pt",
+  "model": "logs/speed6/eval/S70_m299/export/final.pt",
   "scen": "steer4",
   "seed": 210,
   "fell": 10.994000000001945,
@@ -64402,7 +64402,7 @@
   ]
  },
  {
-  "model": "~/interiit/xterra_final_submission/logs/speed6/eval/S70_m299/export/final.pt",
+  "model": "logs/speed6/eval/S70_m299/export/final.pt",
   "scen": "steer4",
   "seed": 211,
   "fell": 11.714000000002825,
@@ -65848,7 +65848,7 @@
   ]
  },
  {
-  "model": "~/interiit/xterra_final_submission/logs/speed6/eval/S70_m299/export/final.pt",
+  "model": "logs/speed6/eval/S70_m299/export/final.pt",
   "scen": "steer4",
   "seed": 212,
   "fell": 9.654000000000307,
@@ -67296,7 +67296,7 @@
   ]
  },
  {
-  "model": "~/interiit/xterra_final_submission/logs/speed6/eval/S70_m299/export/final.pt",
+  "model": "logs/speed6/eval/S70_m299/export/final.pt",
   "scen": "steer4",
   "seed": 213,
   "fell": 11.434000000002483,
@@ -68744,7 +68744,7 @@
   ]
  },
  {
-  "model": "~/interiit/xterra_final_submission/logs/speed6/eval/S70_m299/export/final.pt",
+  "model": "logs/speed6/eval/S70_m299/export/final.pt",
   "scen": "steer4",
   "seed": 214,
   "fell": 13.214000000004658,
@@ -70190,7 +70190,7 @@
   ]
  },
  {
-  "model": "~/interiit/xterra_final_submission/logs/speed6/eval/S70_m299/export/final.pt",
+  "model": "logs/speed6/eval/S70_m299/export/final.pt",
   "scen": "steer4",
   "seed": 215,
   "fell": 11.714000000002825,
@@ -71636,7 +71636,7 @@
   ]
  },
  {
-  "model": "~/interiit/xterra_final_submission/logs/speed6/eval/S70_m299/export/final.pt",
+  "model": "logs/speed6/eval/S70_m299/export/final.pt",
   "scen": "steer4",
   "seed": 216,
   "fell": 10.274000000001065,
@@ -73082,7 +73082,7 @@
   ]
  },
  {
-  "model": "~/interiit/xterra_final_submission/logs/speed6/eval/S70_m299/export/final.pt",
+  "model": "logs/speed6/eval/S70_m299/export/final.pt",
   "scen": "steer4",
   "seed": 217,
   "fell": 11.274000000002287,
@@ -74528,7 +74528,7 @@
   ]
  },
  {
-  "model": "~/interiit/xterra_final_submission/logs/speed6/eval/S70_m299/export/final.pt",
+  "model": "logs/speed6/eval/S70_m299/export/final.pt",
   "scen": "steer4",
   "seed": 218,
   "fell": 10.134000000000894,
@@ -75974,7 +75974,7 @@
   ]
  },
  {
-  "model": "~/interiit/xterra_final_submission/logs/speed6/eval/S70_m299/export/final.pt",
+  "model": "logs/speed6/eval/S70_m299/export/final.pt",
   "scen": "steer4",
   "seed": 219,
   "fell": 11.37400000000241,
@@ -77420,7 +77420,7 @@
   ]
  },
  {
-  "model": "~/interiit/xterra_final_submission/logs/speed6/eval/S70_m299/export/final.pt",
+  "model": "logs/speed6/eval/S70_m299/export/final.pt",
   "scen": "steer4",
   "seed": 220,
   "fell": 10.65400000000153,
@@ -78868,7 +78868,7 @@
   ]
  },
  {
-  "model": "~/interiit/xterra_final_submission/logs/speed6/eval/S70_m299/export/final.pt",
+  "model": "logs/speed6/eval/S70_m299/export/final.pt",
   "scen": "steer4",
   "seed": 221,
   "fell": 11.254000000002263,
@@ -80316,7 +80316,7 @@
   ]
  },
  {
-  "model": "~/interiit/xterra_final_submission/logs/speed6/eval/S70_m299/export/final.pt",
+  "model": "logs/speed6/eval/S70_m299/export/final.pt",
   "scen": "steer4",
   "seed": 222,
   "fell": 10.7940000000017,
@@ -81762,7 +81762,7 @@
   ]
  },
  {
-  "model": "~/interiit/xterra_final_submission/logs/speed6/eval/S70_m299/export/final.pt",
+  "model": "logs/speed6/eval/S70_m299/export/final.pt",
   "scen": "steer4",
   "seed": 223,
   "fell": 11.614000000002703,
@@ -83208,7 +83208,7 @@
   ]
  },
  {
-  "model": "~/interiit/xterra_final_submission/logs/speed6/eval/S70_m299/export/final.pt",
+  "model": "logs/speed6/eval/S70_m299/export/final.pt",
   "scen": "steer4",
   "seed": 224,
   "fell": 10.334000000001138,
@@ -84656,7 +84656,7 @@
   ]
  },
  {
-  "model": "~/interiit/xterra_final_submission/logs/speed6/eval/S70_m299/export/final.pt",
+  "model": "logs/speed6/eval/S70_m299/export/final.pt",
   "scen": "steer4",
   "seed": 225,
   "fell": 12.754000000004096,
@@ -86104,7 +86104,7 @@
   ]
  },
  {
-  "model": "~/interiit/xterra_final_submission/logs/speed6/eval/S70_m299/export/final.pt",
+  "model": "logs/speed6/eval/S70_m299/export/final.pt",
   "scen": "steer4",
   "seed": 226,
   "fell": 10.25400000000104,
@@ -87550,7 +87550,7 @@
   ]
  },
  {
-  "model": "~/interiit/xterra_final_submission/logs/speed6/eval/S70_m299/export/final.pt",
+  "model": "logs/speed6/eval/S70_m299/export/final.pt",
   "scen": "steer4",
   "seed": 227,
   "fell": 11.054000000002018,
@@ -88996,7 +88996,7 @@
   ]
  },
  {
-  "model": "~/interiit/xterra_final_submission/logs/speed6/eval/S70_m299/export/final.pt",
+  "model": "logs/speed6/eval/S70_m299/export/final.pt",
   "scen": "steer4",
   "seed": 228,
   "fell": 10.854000000001774,
@@ -90442,7 +90442,7 @@
   ]
  },
  {
-  "model": "~/interiit/xterra_final_submission/logs/speed6/eval/S70_m299/export/final.pt",
+  "model": "logs/speed6/eval/S70_m299/export/final.pt",
   "scen": "steer4",
   "seed": 229,
   "fell": 11.834000000002971,
@@ -91891,7 +91891,7 @@
   ]
  },
  {
-  "model": "~/interiit/xterra_final_submission/logs/speed6/eval/S70_m299/export/final.pt",
+  "model": "logs/speed6/eval/S70_m299/export/final.pt",
   "scen": "steer4",
   "seed": 230,
   "fell": 24.009499999989394,
@@ -93339,7 +93339,7 @@
   ]
  },
  {
-  "model": "~/interiit/xterra_final_submission/logs/speed6/eval/S70_m299/export/final.pt",
+  "model": "logs/speed6/eval/S70_m299/export/final.pt",
   "scen": "steer4",
   "seed": 231,
   "fell": 11.434000000002483,
@@ -94787,7 +94787,7 @@
   ]
  },
  {
-  "model": "~/interiit/xterra_final_submission/logs/speed6/eval/S70_m299/export/final.pt",
+  "model": "logs/speed6/eval/S70_m299/export/final.pt",
   "scen": "steer4",
   "seed": 232,
   "fell": 10.814000000001725,
@@ -96233,7 +96233,7 @@
   ]
  },
  {
-  "model": "~/interiit/xterra_final_submission/logs/speed6/eval/S70_m299/export/final.pt",
+  "model": "logs/speed6/eval/S70_m299/export/final.pt",
   "scen": "steer4",
   "seed": 233,
   "fell": 11.674000000002776,
@@ -97679,7 +97679,7 @@
   ]
  },
  {
-  "model": "~/interiit/xterra_final_submission/logs/speed6/eval/S70_m299/export/final.pt",
+  "model": "logs/speed6/eval/S70_m299/export/final.pt",
   "scen": "steer4",
   "seed": 234,
   "fell": 9.994000000000723,
@@ -99125,7 +99125,7 @@
   ]
  },
  {
-  "model": "~/interiit/xterra_final_submission/logs/speed6/eval/S70_m299/export/final.pt",
+  "model": "logs/speed6/eval/S70_m299/export/final.pt",
   "scen": "steer4",
   "seed": 235,
   "fell": 10.83400000000175,
@@ -100573,7 +100573,7 @@
   ]
  },
  {
-  "model": "~/interiit/xterra_final_submission/logs/speed6/eval/S70_m299/export/final.pt",
+  "model": "logs/speed6/eval/S70_m299/export/final.pt",
   "scen": "steer4",
   "seed": 236,
   "fell": 10.61400000000148,
@@ -102019,7 +102019,7 @@
   ]
  },
  {
-  "model": "~/interiit/xterra_final_submission/logs/speed6/eval/S70_m299/export/final.pt",
+  "model": "logs/speed6/eval/S70_m299/export/final.pt",
   "scen": "steer4",
   "seed": 237,
   "fell": 10.694000000001578,
@@ -103467,7 +103467,7 @@
   ]
  },
  {
-  "model": "~/interiit/xterra_final_submission/logs/speed6/eval/S70_m299/export/final.pt",
+  "model": "logs/speed6/eval/S70_m299/export/final.pt",
   "scen": "steer4",
   "seed": 238,
   "fell": 10.7940000000017,
@@ -104913,7 +104913,7 @@
   ]
  },
  {
-  "model": "~/interiit/xterra_final_submission/logs/speed6/eval/S70_m299/export/final.pt",
+  "model": "logs/speed6/eval/S70_m299/export/final.pt",
   "scen": "steer4",
   "seed": 239,
   "fell": 23.107499999991497,
@@ -106359,7 +106359,7 @@
   ]
  },
  {
-  "model": "~/interiit/xterra_final_submission/logs/speed6/eval/S70_m299/export/final.pt",
+  "model": "logs/speed6/eval/S70_m299/export/final.pt",
   "scen": "steer4",
   "seed": 240,
   "fell": 10.65400000000153,
@@ -107807,7 +107807,7 @@
   ]
  },
  {
-  "model": "~/interiit/xterra_final_submission/logs/speed6/eval/S70_m299/export/final.pt",
+  "model": "logs/speed6/eval/S70_m299/export/final.pt",
   "scen": "steer4",
   "seed": 241,
   "fell": 11.454000000002507,
@@ -109253,7 +109253,7 @@
   ]
  },
  {
-  "model": "~/interiit/xterra_final_submission/logs/speed6/eval/S70_m299/export/final.pt",
+  "model": "logs/speed6/eval/S70_m299/export/final.pt",
   "scen": "steer4",
   "seed": 242,
   "fell": 10.534000000001383,
@@ -110699,7 +110699,7 @@
   ]
  },
  {
-  "model": "~/interiit/xterra_final_submission/logs/speed6/eval/S70_m299/export/final.pt",
+  "model": "logs/speed6/eval/S70_m299/export/final.pt",
   "scen": "steer4",
   "seed": 243,
   "fell": 11.294000000002312,
@@ -112145,7 +112145,7 @@
   ]
  },
  {
-  "model": "~/interiit/xterra_final_submission/logs/speed6/eval/S70_m299/export/final.pt",
+  "model": "logs/speed6/eval/S70_m299/export/final.pt",
   "scen": "steer4",
   "seed": 244,
   "fell": 10.494000000001334,
@@ -113591,7 +113591,7 @@
   ]
  },
  {
-  "model": "~/interiit/xterra_final_submission/logs/speed6/eval/S70_m299/export/final.pt",
+  "model": "logs/speed6/eval/S70_m299/export/final.pt",
   "scen": "steer4",
   "seed": 245,
   "fell": 11.234000000002238,
@@ -115037,7 +115037,7 @@
   ]
  },
  {
-  "model": "~/interiit/xterra_final_submission/logs/speed6/eval/S70_m299/export/final.pt",
+  "model": "logs/speed6/eval/S70_m299/export/final.pt",
   "scen": "steer4",
   "seed": 246,
   "fell": 12.754000000004096,
@@ -116483,7 +116483,7 @@
   ]
  },
  {
-  "model": "~/interiit/xterra_final_submission/logs/speed6/eval/S70_m299/export/final.pt",
+  "model": "logs/speed6/eval/S70_m299/export/final.pt",
   "scen": "steer4",
   "seed": 247,
   "fell": 12.194000000003411,
@@ -117931,7 +117931,7 @@
   ]
  },
  {
-  "model": "~/interiit/xterra_final_submission/logs/speed6/eval/S70_m299/export/final.pt",
+  "model": "logs/speed6/eval/S70_m299/export/final.pt",
   "scen": "steer4",
   "seed": 248,
   "fell": 10.694000000001578,
@@ -119379,7 +119379,7 @@
   ]
  },
  {
-  "model": "~/interiit/xterra_final_submission/logs/speed6/eval/S70_m299/export/final.pt",
+  "model": "logs/speed6/eval/S70_m299/export/final.pt",
   "scen": "steer4",
   "seed": 249,
   "fell": 11.674000000002776,
@@ -120827,7 +120827,7 @@
   ]
  },
  {
-  "model": "~/interiit/xterra_final_submission/logs/speed6/eval/S70_m299/export/final.pt",
+  "model": "logs/speed6/eval/S70_m299/export/final.pt",
   "scen": "steer4",
   "seed": 250,
   "fell": 11.074000000002043,
@@ -122273,7 +122273,7 @@
   ]
  },
  {
-  "model": "~/interiit/xterra_final_submission/logs/speed6/eval/S70_m299/export/final.pt",
+  "model": "logs/speed6/eval/S70_m299/export/final.pt",
   "scen": "steer4",
   "seed": 251,
   "fell": 11.774000000002898,
@@ -123719,7 +123719,7 @@
   ]
  },
  {
-  "model": "~/interiit/xterra_final_submission/logs/speed6/eval/S70_m299/export/final.pt",
+  "model": "logs/speed6/eval/S70_m299/export/final.pt",
   "scen": "steer4",
   "seed": 252,
   "fell": 11.15400000000214,
@@ -125167,7 +125167,7 @@
   ]
  },
  {
-  "model": "~/interiit/xterra_final_submission/logs/speed6/eval/S70_m299/export/final.pt",
+  "model": "logs/speed6/eval/S70_m299/export/final.pt",
   "scen": "steer4",
   "seed": 253,
   "fell": 12.034000000003216,
@@ -126615,7 +126615,7 @@
   ]
  },
  {
-  "model": "~/interiit/xterra_final_submission/logs/speed6/eval/S70_m299/export/final.pt",
+  "model": "logs/speed6/eval/S70_m299/export/final.pt",
   "scen": "steer4",
   "seed": 254,
   "fell": 11.174000000002165,
@@ -128063,7 +128063,7 @@
   ]
  },
  {
-  "model": "~/interiit/xterra_final_submission/logs/speed6/eval/S70_m299/export/final.pt",
+  "model": "logs/speed6/eval/S70_m299/export/final.pt",
   "scen": "steer4",
   "seed": 255,
   "fell": 11.674000000002776,
@@ -129509,7 +129509,7 @@
   ]
  },
  {
-  "model": "~/interiit/xterra_final_submission/logs/speed6/eval/S70_m299/export/final.pt",
+  "model": "logs/speed6/eval/S70_m299/export/final.pt",
   "scen": "steer4",
   "seed": 256,
   "fell": 10.83400000000175,
@@ -130955,7 +130955,7 @@
   ]
  },
  {
-  "model": "~/interiit/xterra_final_submission/logs/speed6/eval/S70_m299/export/final.pt",
+  "model": "logs/speed6/eval/S70_m299/export/final.pt",
   "scen": "steer4",
   "seed": 257,
   "fell": 10.97400000000192,
@@ -132403,7 +132403,7 @@
   ]
  },
  {
-  "model": "~/interiit/xterra_final_submission/logs/speed6/eval/S70_m299/export/final.pt",
+  "model": "logs/speed6/eval/S70_m299/export/final.pt",
   "scen": "steer4",
   "seed": 258,
   "fell": 10.854000000001774,
@@ -133849,7 +133849,7 @@
   ]
  },
  {
-  "model": "~/interiit/xterra_final_submission/logs/speed6/eval/S70_m299/export/final.pt",
+  "model": "logs/speed6/eval/S70_m299/export/final.pt",
   "scen": "steer4",
   "seed": 259,
   "fell": 11.714000000002825,
@@ -135297,7 +135297,7 @@
   ]
  },
  {
-  "model": "~/interiit/xterra_final_submission/logs/speed6/eval/S70_m299/export/final.pt",
+  "model": "logs/speed6/eval/S70_m299/export/final.pt",
   "scen": "steer4",
   "seed": 260,
   "fell": 10.194000000000967,
@@ -136745,7 +136745,7 @@
   ]
  },
  {
-  "model": "~/interiit/xterra_final_submission/logs/speed6/eval/S70_m299/export/final.pt",
+  "model": "logs/speed6/eval/S70_m299/export/final.pt",
   "scen": "steer4",
   "seed": 261,
   "fell": 11.37400000000241,
@@ -138193,7 +138193,7 @@
   ]
  },
  {
-  "model": "~/interiit/xterra_final_submission/logs/speed6/eval/S70_m299/export/final.pt",
+  "model": "logs/speed6/eval/S70_m299/export/final.pt",
   "scen": "steer4",
   "seed": 262,
   "fell": 10.7940000000017,
@@ -139639,7 +139639,7 @@
   ]
  },
  {
-  "model": "~/interiit/xterra_final_submission/logs/speed6/eval/S70_m299/export/final.pt",
+  "model": "logs/speed6/eval/S70_m299/export/final.pt",
   "scen": "steer4",
   "seed": 263,
   "fell": 11.15400000000214,
@@ -141085,7 +141085,7 @@
   ]
  },
  {
-  "model": "~/interiit/xterra_final_submission/logs/speed6/eval/S70_m299/export/final.pt",
+  "model": "logs/speed6/eval/S70_m299/export/final.pt",
   "scen": "steer4",
   "seed": 264,
   "fell": 10.394000000001212,
@@ -142533,7 +142533,7 @@
   ]
  },
  {
-  "model": "~/interiit/xterra_final_submission/logs/speed6/eval/S70_m299/export/final.pt",
+  "model": "logs/speed6/eval/S70_m299/export/final.pt",
   "scen": "steer4",
   "seed": 265,
   "fell": 11.6940000000028,
@@ -143979,7 +143979,7 @@
   ]
  },
  {
-  "model": "~/interiit/xterra_final_submission/logs/speed6/eval/S70_m299/export/final.pt",
+  "model": "logs/speed6/eval/S70_m299/export/final.pt",
   "scen": "steer4",
   "seed": 266,
   "fell": 11.654000000002751,
@@ -145425,7 +145425,7 @@
   ]
  },
  {
-  "model": "~/interiit/xterra_final_submission/logs/speed6/eval/S70_m299/export/final.pt",
+  "model": "logs/speed6/eval/S70_m299/export/final.pt",
   "scen": "steer4",
   "seed": 267,
   "fell": 11.01400000000197,
@@ -146871,7 +146871,7 @@
   ]
  },
  {
-  "model": "~/interiit/xterra_final_submission/logs/speed6/eval/S70_m299/export/final.pt",
+  "model": "logs/speed6/eval/S70_m299/export/final.pt",
   "scen": "steer4",
   "seed": 268,
   "fell": 10.174000000000943,
@@ -148317,7 +148317,7 @@
   ]
  },
  {
-  "model": "~/interiit/xterra_final_submission/logs/speed6/eval/S70_m299/export/final.pt",
+  "model": "logs/speed6/eval/S70_m299/export/final.pt",
   "scen": "steer4",
   "seed": 269,
   "fell": 11.294000000002312,
@@ -149765,7 +149765,7 @@
   ]
  },
  {
-  "model": "~/interiit/xterra_final_submission/logs/speed6/eval/S70_m299/export/final.pt",
+  "model": "logs/speed6/eval/S70_m299/export/final.pt",
   "scen": "steer4",
   "seed": 270,
   "fell": 10.774000000001676,
@@ -151213,7 +151213,7 @@
   ]
  },
  {
-  "model": "~/interiit/xterra_final_submission/logs/speed6/eval/S70_m299/export/final.pt",
+  "model": "logs/speed6/eval/S70_m299/export/final.pt",
   "scen": "steer4",
   "seed": 271,
   "fell": 11.934000000003094,
@@ -152659,7 +152659,7 @@
   ]
  },
  {
-  "model": "~/interiit/xterra_final_submission/logs/speed6/eval/S70_m299/export/final.pt",
+  "model": "logs/speed6/eval/S70_m299/export/final.pt",
   "scen": "steer4",
   "seed": 272,
   "fell": 10.894000000001823,
@@ -154105,7 +154105,7 @@
   ]
  },
  {
-  "model": "~/interiit/xterra_final_submission/logs/speed6/eval/S70_m299/export/final.pt",
+  "model": "logs/speed6/eval/S70_m299/export/final.pt",
   "scen": "steer4",
   "seed": 273,
   "fell": 12.114000000003314,
@@ -155553,7 +155553,7 @@
   ]
  },
  {
-  "model": "~/interiit/xterra_final_submission/logs/speed6/eval/S70_m299/export/final.pt",
+  "model": "logs/speed6/eval/S70_m299/export/final.pt",
   "scen": "steer4",
   "seed": 274,
   "fell": 10.894000000001823,
@@ -156999,7 +156999,7 @@
   ]
  },
  {
-  "model": "~/interiit/xterra_final_submission/logs/speed6/eval/S70_m299/export/final.pt",
+  "model": "logs/speed6/eval/S70_m299/export/final.pt",
   "scen": "steer4",
   "seed": 275,
   "fell": 10.894000000001823,
@@ -158445,7 +158445,7 @@
   ]
  },
  {
-  "model": "~/interiit/xterra_final_submission/logs/speed6/eval/S70_m299/export/final.pt",
+  "model": "logs/speed6/eval/S70_m299/export/final.pt",
   "scen": "steer4",
   "seed": 276,
   "fell": 10.394000000001212,
@@ -159891,7 +159891,7 @@
   ]
  },
  {
-  "model": "~/interiit/xterra_final_submission/logs/speed6/eval/S70_m299/export/final.pt",
+  "model": "logs/speed6/eval/S70_m299/export/final.pt",
   "scen": "steer4",
   "seed": 277,
   "fell": 11.674000000002776,
@@ -161340,7 +161340,7 @@
   ]
  },
  {
-  "model": "~/interiit/xterra_final_submission/logs/speed6/eval/S70_m299/export/final.pt",
+  "model": "logs/speed6/eval/S70_m299/export/final.pt",
   "scen": "steer4",
   "seed": 278,
   "fell": 10.61400000000148,
@@ -162786,7 +162786,7 @@
   ]
  },
  {
-  "model": "~/interiit/xterra_final_submission/logs/speed6/eval/S70_m299/export/final.pt",
+  "model": "logs/speed6/eval/S70_m299/export/final.pt",
   "scen": "steer4",
   "seed": 279,
   "fell": 11.774000000002898,
@@ -164232,7 +164232,7 @@
   ]
  },
  {
-  "model": "~/interiit/xterra_final_submission/logs/speed6/eval/S70_m299/export/final.pt",
+  "model": "logs/speed6/eval/S70_m299/export/final.pt",
   "scen": "steer4",
   "seed": 280,
   "fell": 9.974000000000698,
@@ -165678,7 +165678,7 @@
   ]
  },
  {
-  "model": "~/interiit/xterra_final_submission/logs/speed6/eval/S70_m299/export/final.pt",
+  "model": "logs/speed6/eval/S70_m299/export/final.pt",
   "scen": "steer4",
   "seed": 281,
   "fell": 11.19400000000219,
@@ -167124,7 +167124,7 @@
   ]
  },
  {
-  "model": "~/interiit/xterra_final_submission/logs/speed6/eval/S70_m299/export/final.pt",
+  "model": "logs/speed6/eval/S70_m299/export/final.pt",
   "scen": "steer4",
   "seed": 282,
   "fell": 10.334000000001138,
@@ -168570,7 +168570,7 @@
   ]
  },
  {
-  "model": "~/interiit/xterra_final_submission/logs/speed6/eval/S70_m299/export/final.pt",
+  "model": "logs/speed6/eval/S70_m299/export/final.pt",
   "scen": "steer4",
   "seed": 283,
   "fell": 10.83400000000175,
@@ -170016,7 +170016,7 @@
   ]
  },
  {
-  "model": "~/interiit/xterra_final_submission/logs/speed6/eval/S70_m299/export/final.pt",
+  "model": "logs/speed6/eval/S70_m299/export/final.pt",
   "scen": "steer4",
   "seed": 284,
   "fell": 10.534000000001383,
@@ -171462,7 +171462,7 @@
   ]
  },
  {
-  "model": "~/interiit/xterra_final_submission/logs/speed6/eval/S70_m299/export/final.pt",
+  "model": "logs/speed6/eval/S70_m299/export/final.pt",
   "scen": "steer4",
   "seed": 285,
   "fell": 10.754000000001652,
@@ -172910,7 +172910,7 @@
   ]
  },
  {
-  "model": "~/interiit/xterra_final_submission/logs/speed6/eval/S70_m299/export/final.pt",
+  "model": "logs/speed6/eval/S70_m299/export/final.pt",
   "scen": "steer4",
   "seed": 286,
   "fell": 10.554000000001407,
@@ -174358,7 +174358,7 @@
   ]
  },
  {
-  "model": "~/interiit/xterra_final_submission/logs/speed6/eval/S70_m299/export/final.pt",
+  "model": "logs/speed6/eval/S70_m299/export/final.pt",
   "scen": "steer4",
   "seed": 287,
   "fell": 10.894000000001823,
@@ -175804,7 +175804,7 @@
   ]
  },
  {
-  "model": "~/interiit/xterra_final_submission/logs/speed6/eval/S70_m299/export/final.pt",
+  "model": "logs/speed6/eval/S70_m299/export/final.pt",
   "scen": "steer4",
   "seed": 288,
   "fell": 11.094000000002067,
@@ -177250,7 +177250,7 @@
   ]
  },
  {
-  "model": "~/interiit/xterra_final_submission/logs/speed6/eval/S70_m299/export/final.pt",
+  "model": "logs/speed6/eval/S70_m299/export/final.pt",
   "scen": "steer4",
   "seed": 289,
   "fell": 11.754000000002874,
@@ -178698,7 +178698,7 @@
   ]
  },
  {
-  "model": "~/interiit/xterra_final_submission/logs/speed6/eval/S70_m299/export/final.pt",
+  "model": "logs/speed6/eval/S70_m299/export/final.pt",
   "scen": "steer4",
   "seed": 290,
   "fell": 10.214000000000992,
@@ -180144,7 +180144,7 @@
   ]
  },
  {
-  "model": "~/interiit/xterra_final_submission/logs/speed6/eval/S70_m299/export/final.pt",
+  "model": "logs/speed6/eval/S70_m299/export/final.pt",
   "scen": "steer4",
   "seed": 291,
   "fell": 12.09400000000329,
@@ -181592,7 +181592,7 @@
   ]
  },
  {
-  "model": "~/interiit/xterra_final_submission/logs/speed6/eval/S70_m299/export/final.pt",
+  "model": "logs/speed6/eval/S70_m299/export/final.pt",
   "scen": "steer4",
   "seed": 292,
   "fell": 10.374000000001187,
@@ -183038,7 +183038,7 @@
   ]
  },
  {
-  "model": "~/interiit/xterra_final_submission/logs/speed6/eval/S70_m299/export/final.pt",
+  "model": "logs/speed6/eval/S70_m299/export/final.pt",
   "scen": "steer4",
   "seed": 293,
   "fell": 11.174000000002165,
@@ -184486,7 +184486,7 @@
   ]
  },
  {
-  "model": "~/interiit/xterra_final_submission/logs/speed6/eval/S70_m299/export/final.pt",
+  "model": "logs/speed6/eval/S70_m299/export/final.pt",
   "scen": "steer4",
   "seed": 294,
   "fell": 10.234000000001016,
@@ -185932,7 +185932,7 @@
   ]
  },
  {
-  "model": "~/interiit/xterra_final_submission/logs/speed6/eval/S70_m299/export/final.pt",
+  "model": "logs/speed6/eval/S70_m299/export/final.pt",
   "scen": "steer4",
   "seed": 295,
   "fell": 11.574000000002654,

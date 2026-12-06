@@ -1,5 +1,5 @@
 {
- "policy": "/DATA2/b24cm1068/VINAMRA_RL/xt_final_submission_7ms/logs/robustmaxnew7/hub/rounds/r01/m1/eval/stage_a/m300/export/final.pt",
+ "policy": "logs/robustmaxnew7/hub/rounds/r01/m1/eval/stage_a/m300/export/final.pt",
  "results": {
   "stand_push_corner10kg": {
    "fell": false,

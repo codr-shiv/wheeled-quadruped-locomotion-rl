@@ -439,7 +439,7 @@ def run_scenario(sc: Scenario, policy: str, deploy_cfg, actuator_args) -> dict:
         T["fz_max"].append(acc["fz"].copy()); T["lift"].append(acc["fz"] < 1.0)
         T["selfc"].append(acc["selfc"]); T["ground"].append(acc["ground"])
         T["clear"].append(best); T["pair"].append(best_pair); T["clear_ss"].append(best_ss)
-        # COM ground projection vs the 4-wheel rectangle (professor's CG idea, info only):
+        # COM ground projection vs the 4-wheel rectangle (CG bound, info only):
         # offset from the rectangle's centroid and signed distance to its edges (>0 inside).
         # Wheel ground contacts (centre - r along the ground normal = world z: the scene's ground is the world plane,
         # slopes tilt gravity) and the COM, projected along gravity onto the gravity-normal plane (same geometry as

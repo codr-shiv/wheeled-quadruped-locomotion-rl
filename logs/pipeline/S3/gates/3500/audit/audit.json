@@ -1,5 +1,5 @@
 {
- "policy": "~/interiit/xterra_high_speed_challenge/logs/pipeline/S3/gates/3500/export/final.pt",
+ "policy": "logs/pipeline/S3/gates/3500/export/final.pt",
  "results": {
   "stand_10kg": {
    "fell": false,
@@ -3834,7 +3834,7 @@
   }
  ],
  "errors": {
-  "fwd_5mps": "Traceback (most recent call last):\n  File \"~/interiit/xterra_high_speed_challenge/scripts/deploy_audit.py\", line 618, in _worker\n    return sc.name, run_scenario(sc, policy, deploy_cfg, ns), None\n                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"~/interiit/xterra_high_speed_challenge/scripts/deploy_audit.py\", line 288, in run_scenario\n    model = load_scene(sc.terrain, sc.payload)\n            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"~/interiit/xterra_high_speed_challenge/scripts/deploy_audit.py\", line 221, in load_scene\n    spec = mujoco.MjSpec.from_file(str(path))\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nValueError: ParseXML: empty file '~/interiit/xterra_high_speed_challenge/xterra_loco/mjlab/assets/dhav1w/xmls/scene_flat.xml'\n"
+  "fwd_5mps": "Traceback (most recent call last):\n  File \"scripts/deploy_audit.py\", line 618, in _worker\n    return sc.name, run_scenario(sc, policy, deploy_cfg, ns), None\n                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"scripts/deploy_audit.py\", line 288, in run_scenario\n    model = load_scene(sc.terrain, sc.payload)\n            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"scripts/deploy_audit.py\", line 221, in load_scene\n    spec = mujoco.MjSpec.from_file(str(path))\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nValueError: ParseXML: empty file 'xterra_loco/mjlab/assets/dhav1w/xmls/scene_flat.xml'\n"
  },
  "thresholds": {
   "fall_tilt_rad": [

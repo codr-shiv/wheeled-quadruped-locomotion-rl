@@ -23,7 +23,7 @@ the only fine-tune stage.
 | speed cap | 7.0 m/s | `XT_E2E_CAP` |
 | wheels | organisers' 33-35 rad/s, weighted toward 35 (bias 2.0) | `FT1.yaml` |
 | iterations / seed / robots | 501 / 3001 / 4096 | `work/launch.json` |
-| used next | model_300 (= final.pt) | Stage A |
+| used next | model_300 (start of C75) | Stage A |
 
 ## Reproduce
 

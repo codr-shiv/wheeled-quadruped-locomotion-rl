@@ -644,7 +644,7 @@ class TestRunSSpeed5(unittest.TestCase):
 
 class TestXterra2026ActuatorCurve(unittest.TestCase):
     """Official leg curve in the test tools: motoring measured, braking = the curve flipped (Review Meet 1);
-    ``xterra2026_dcbrake`` keeps best_s2's DC braking for comparisons."""
+    ``xterra2026_dcbrake`` keeps the earlier DC braking for comparisons."""
 
     def _models(self):
         import argparse, sys

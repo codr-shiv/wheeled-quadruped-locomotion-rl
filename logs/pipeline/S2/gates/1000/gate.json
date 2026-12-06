@@ -37,7 +37,7 @@
  },
  "stage": "S2",
  "iter": 1000,
- "ckpt": "~/interiit/xterra_high_speed_challenge/logs/him_rsl_rl/mjlab/e2e/dhav1w/2026-11-29_20-36-03_e2e_S2_r1/model_1000.pt",
+ "ckpt": "logs/him_rsl_rl/mjlab/e2e/dhav1w/2026-11-29_20-36-03_e2e_S2_r1/model_1000.pt",
  "seeds": 24,
  "audit_pass": 281,
  "audit_total": 307,

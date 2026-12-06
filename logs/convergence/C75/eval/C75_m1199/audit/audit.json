@@ -1,5 +1,5 @@
 {
- "policy": "~/xterra_high_speed_challenge/logs/convergence/C75/eval/C75_m1199/export/final.pt",
+ "policy": "logs/convergence/C75/eval/C75_m1199/export/final.pt",
  "results": {
   "stand_10kg": {
    "fell": false,

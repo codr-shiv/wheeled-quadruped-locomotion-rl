@@ -2,7 +2,7 @@
 
 ## Data
 1. **Training terminations** (`Episode_Termination/self_collision`, per log window, from the event files):
-   S0 0.24-0.29, S1 0.36-0.64, S2 0.41-0.55 (best_s2's own run ~0.20); falls 0.006-0.03 in the same windows.
+   S0 0.24-0.29, S1 0.36-0.64, S2 0.41-0.55 (the earlier baseline's own run ~0.20); falls 0.006-0.03 in the same windows.
    The jump came within S1's first ~100 iterations, cap still 3.44 and leg action std almost unchanged
    (0.84 → 0.87).
 2. **Probe** (`analysis/selfcol/selfcol_probe_e2e.py`, results `probe_S0_S1_S2.json`): S0/model_6000, S1/model_500

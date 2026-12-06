@@ -1,5 +1,5 @@
 {
- "ckpt": "~/interiit/xterra_speed6/logs/him_rsl_rl/mjlab/e2e/dhav1w/2026-12-02_20-04-52_SX/model_399.pt",
+ "ckpt": "logs/him_rsl_rl/mjlab/e2e/dhav1w/2026-12-02_20-04-52_SX/model_399.pt",
  "cap": 6.5,
  "num_envs": 1024,
  "steps": 1500,

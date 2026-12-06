@@ -1,5 +1,5 @@
 {
- "policy": "/DATA2/b24cm1068/VINAMRA_RL/xt_final_submission_7ms/logs/robustmaxnew7/hub/rounds/r01/m1/eval/S4V/gates/300/export/final.pt",
+ "policy": "logs/robustmaxnew7/hub/rounds/r01/m1/eval/S4V/gates/300/export/final.pt",
  "results": {
   "slope15_hold_0kg": {
    "fell": false,

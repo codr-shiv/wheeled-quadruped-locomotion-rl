@@ -1,39 +1,39 @@
 18 runs resumed from lat20_screen288.json.partial.jsonl, 270 to run
-~/xterra_high_speed_challenge/third_party/xterra_ultimate_test/scripts/_ps_dr.py:116: UserWarning: 'torch.load' received a zip file that looks like a TorchScript archive dispatching to 'torch.jit.load' (call 'torch.jit.load' directly to silence this warning)
+third_party/xterra_ultimate_test/scripts/_ps_dr.py:116: UserWarning: 'torch.load' received a zip file that looks like a TorchScript archive dispatching to 'torch.jit.load' (call 'torch.jit.load' directly to silence this warning)
   ckpt = torch.load(pp, map_location="cpu", weights_only=False)
-~/xterra_high_speed_challenge/third_party/xterra_ultimate_test/scripts/_ps_dr.py:116: UserWarning: 'torch.load' received a zip file that looks like a TorchScript archive dispatching to 'torch.jit.load' (call 'torch.jit.load' directly to silence this warning)
+third_party/xterra_ultimate_test/scripts/_ps_dr.py:116: UserWarning: 'torch.load' received a zip file that looks like a TorchScript archive dispatching to 'torch.jit.load' (call 'torch.jit.load' directly to silence this warning)
   ckpt = torch.load(pp, map_location="cpu", weights_only=False)
-~/xterra_high_speed_challenge/third_party/xterra_ultimate_test/scripts/_ps_dr.py:116: UserWarning: 'torch.load' received a zip file that looks like a TorchScript archive dispatching to 'torch.jit.load' (call 'torch.jit.load' directly to silence this warning)
+third_party/xterra_ultimate_test/scripts/_ps_dr.py:116: UserWarning: 'torch.load' received a zip file that looks like a TorchScript archive dispatching to 'torch.jit.load' (call 'torch.jit.load' directly to silence this warning)
   ckpt = torch.load(pp, map_location="cpu", weights_only=False)
-~/xterra_high_speed_challenge/third_party/xterra_ultimate_test/scripts/_ps_dr.py:116: UserWarning: 'torch.load' received a zip file that looks like a TorchScript archive dispatching to 'torch.jit.load' (call 'torch.jit.load' directly to silence this warning)
+third_party/xterra_ultimate_test/scripts/_ps_dr.py:116: UserWarning: 'torch.load' received a zip file that looks like a TorchScript archive dispatching to 'torch.jit.load' (call 'torch.jit.load' directly to silence this warning)
   ckpt = torch.load(pp, map_location="cpu", weights_only=False)
-~/xterra_high_speed_challenge/third_party/xterra_ultimate_test/scripts/_ps_dr.py:116: UserWarning: 'torch.load' received a zip file that looks like a TorchScript archive dispatching to 'torch.jit.load' (call 'torch.jit.load' directly to silence this warning)
+third_party/xterra_ultimate_test/scripts/_ps_dr.py:116: UserWarning: 'torch.load' received a zip file that looks like a TorchScript archive dispatching to 'torch.jit.load' (call 'torch.jit.load' directly to silence this warning)
   ckpt = torch.load(pp, map_location="cpu", weights_only=False)
-~/xterra_high_speed_challenge/third_party/xterra_ultimate_test/scripts/_ps_dr.py:116: UserWarning: 'torch.load' received a zip file that looks like a TorchScript archive dispatching to 'torch.jit.load' (call 'torch.jit.load' directly to silence this warning)
+third_party/xterra_ultimate_test/scripts/_ps_dr.py:116: UserWarning: 'torch.load' received a zip file that looks like a TorchScript archive dispatching to 'torch.jit.load' (call 'torch.jit.load' directly to silence this warning)
   ckpt = torch.load(pp, map_location="cpu", weights_only=False)
-~/xterra_high_speed_challenge/third_party/xterra_ultimate_test/scripts/_ps_dr.py:116: UserWarning: 'torch.load' received a zip file that looks like a TorchScript archive dispatching to 'torch.jit.load' (call 'torch.jit.load' directly to silence this warning)
+third_party/xterra_ultimate_test/scripts/_ps_dr.py:116: UserWarning: 'torch.load' received a zip file that looks like a TorchScript archive dispatching to 'torch.jit.load' (call 'torch.jit.load' directly to silence this warning)
   ckpt = torch.load(pp, map_location="cpu", weights_only=False)
-~/xterra_high_speed_challenge/third_party/xterra_ultimate_test/scripts/_ps_dr.py:116: UserWarning: 'torch.load' received a zip file that looks like a TorchScript archive dispatching to 'torch.jit.load' (call 'torch.jit.load' directly to silence this warning)
+third_party/xterra_ultimate_test/scripts/_ps_dr.py:116: UserWarning: 'torch.load' received a zip file that looks like a TorchScript archive dispatching to 'torch.jit.load' (call 'torch.jit.load' directly to silence this warning)
   ckpt = torch.load(pp, map_location="cpu", weights_only=False)
-~/xterra_high_speed_challenge/third_party/xterra_ultimate_test/scripts/_ps_dr.py:116: UserWarning: 'torch.load' received a zip file that looks like a TorchScript archive dispatching to 'torch.jit.load' (call 'torch.jit.load' directly to silence this warning)
+third_party/xterra_ultimate_test/scripts/_ps_dr.py:116: UserWarning: 'torch.load' received a zip file that looks like a TorchScript archive dispatching to 'torch.jit.load' (call 'torch.jit.load' directly to silence this warning)
   ckpt = torch.load(pp, map_location="cpu", weights_only=False)
-~/xterra_high_speed_challenge/third_party/xterra_ultimate_test/scripts/_ps_dr.py:116: UserWarning: 'torch.load' received a zip file that looks like a TorchScript archive dispatching to 'torch.jit.load' (call 'torch.jit.load' directly to silence this warning)
+third_party/xterra_ultimate_test/scripts/_ps_dr.py:116: UserWarning: 'torch.load' received a zip file that looks like a TorchScript archive dispatching to 'torch.jit.load' (call 'torch.jit.load' directly to silence this warning)
   ckpt = torch.load(pp, map_location="cpu", weights_only=False)
-~/xterra_high_speed_challenge/third_party/xterra_ultimate_test/scripts/_ps_dr.py:116: UserWarning: 'torch.load' received a zip file that looks like a TorchScript archive dispatching to 'torch.jit.load' (call 'torch.jit.load' directly to silence this warning)
+third_party/xterra_ultimate_test/scripts/_ps_dr.py:116: UserWarning: 'torch.load' received a zip file that looks like a TorchScript archive dispatching to 'torch.jit.load' (call 'torch.jit.load' directly to silence this warning)
   ckpt = torch.load(pp, map_location="cpu", weights_only=False)
 Process SpawnPoolWorker-10:
 Process SpawnPoolWorker-2:
 Traceback (most recent call last):
 Traceback (most recent call last):
-  File "~/miniconda3/envs/dhav/lib/python3.12/multiprocessing/pool.py", line 131, in worker
+  File "<env>/lib/python3.12/multiprocessing/pool.py", line 131, in worker
     put((job, i, result))
-  File "~/miniconda3/envs/dhav/lib/python3.12/multiprocessing/queues.py", line 399, in put
+  File "<env>/lib/python3.12/multiprocessing/queues.py", line 399, in put
     self._writer.send_bytes(obj)
-  File "~/miniconda3/envs/dhav/lib/python3.12/multiprocessing/connection.py", line 200, in send_bytes
+  File "<env>/lib/python3.12/multiprocessing/connection.py", line 200, in send_bytes
     self._send_bytes(m[offset:offset + size])
-  File "~/miniconda3/envs/dhav/lib/python3.12/multiprocessing/connection.py", line 420, in _send_bytes
+  File "<env>/lib/python3.12/multiprocessing/connection.py", line 420, in _send_bytes
     self._send(header)
-  File "~/miniconda3/envs/dhav/lib/python3.12/multiprocessing/connection.py", line 384, in _send
+  File "<env>/lib/python3.12/multiprocessing/connection.py", line 384, in _send
     n = write(self._handle, buf)
         ^^^^^^^^^^^^^^^^^^^^^^^^
 BrokenPipeError: [Errno 32] Broken pipe
@@ -41,15 +41,15 @@ BrokenPipeError: [Errno 32] Broken pipe
 During handling of the above exception, another exception occurred:
 
 Traceback (most recent call last):
-  File "~/miniconda3/envs/dhav/lib/python3.12/multiprocessing/pool.py", line 131, in worker
+  File "<env>/lib/python3.12/multiprocessing/pool.py", line 131, in worker
     put((job, i, result))
-  File "~/miniconda3/envs/dhav/lib/python3.12/multiprocessing/queues.py", line 399, in put
+  File "<env>/lib/python3.12/multiprocessing/queues.py", line 399, in put
     self._writer.send_bytes(obj)
-  File "~/miniconda3/envs/dhav/lib/python3.12/multiprocessing/connection.py", line 200, in send_bytes
+  File "<env>/lib/python3.12/multiprocessing/connection.py", line 200, in send_bytes
     self._send_bytes(m[offset:offset + size])
-  File "~/miniconda3/envs/dhav/lib/python3.12/multiprocessing/connection.py", line 420, in _send_bytes
+  File "<env>/lib/python3.12/multiprocessing/connection.py", line 420, in _send_bytes
     self._send(header)
-  File "~/miniconda3/envs/dhav/lib/python3.12/multiprocessing/connection.py", line 384, in _send
+  File "<env>/lib/python3.12/multiprocessing/connection.py", line 384, in _send
     n = write(self._handle, buf)
         ^^^^^^^^^^^^^^^^^^^^^^^^
 BrokenPipeError: [Errno 32] Broken pipe
@@ -57,49 +57,49 @@ BrokenPipeError: [Errno 32] Broken pipe
 During handling of the above exception, another exception occurred:
 
 Traceback (most recent call last):
-  File "~/miniconda3/envs/dhav/lib/python3.12/multiprocessing/process.py", line 314, in _bootstrap
+  File "<env>/lib/python3.12/multiprocessing/process.py", line 314, in _bootstrap
     self.run()
-  File "~/miniconda3/envs/dhav/lib/python3.12/multiprocessing/process.py", line 108, in run
+  File "<env>/lib/python3.12/multiprocessing/process.py", line 108, in run
     self._target(*self._args, **self._kwargs)
-  File "~/miniconda3/envs/dhav/lib/python3.12/multiprocessing/pool.py", line 136, in worker
+  File "<env>/lib/python3.12/multiprocessing/pool.py", line 136, in worker
     put((job, i, (False, wrapped)))
-  File "~/miniconda3/envs/dhav/lib/python3.12/multiprocessing/queues.py", line 399, in put
+  File "<env>/lib/python3.12/multiprocessing/queues.py", line 399, in put
     self._writer.send_bytes(obj)
-  File "~/miniconda3/envs/dhav/lib/python3.12/multiprocessing/connection.py", line 200, in send_bytes
+  File "<env>/lib/python3.12/multiprocessing/connection.py", line 200, in send_bytes
     self._send_bytes(m[offset:offset + size])
-  File "~/miniconda3/envs/dhav/lib/python3.12/multiprocessing/connection.py", line 420, in _send_bytes
+  File "<env>/lib/python3.12/multiprocessing/connection.py", line 420, in _send_bytes
     self._send(header)
-  File "~/miniconda3/envs/dhav/lib/python3.12/multiprocessing/connection.py", line 384, in _send
+  File "<env>/lib/python3.12/multiprocessing/connection.py", line 384, in _send
     n = write(self._handle, buf)
         ^^^^^^^^^^^^^^^^^^^^^^^^
 BrokenPipeError: [Errno 32] Broken pipe
-  File "~/miniconda3/envs/dhav/lib/python3.12/multiprocessing/process.py", line 314, in _bootstrap
+  File "<env>/lib/python3.12/multiprocessing/process.py", line 314, in _bootstrap
     self.run()
-  File "~/miniconda3/envs/dhav/lib/python3.12/multiprocessing/process.py", line 108, in run
+  File "<env>/lib/python3.12/multiprocessing/process.py", line 108, in run
     self._target(*self._args, **self._kwargs)
-  File "~/miniconda3/envs/dhav/lib/python3.12/multiprocessing/pool.py", line 136, in worker
+  File "<env>/lib/python3.12/multiprocessing/pool.py", line 136, in worker
     put((job, i, (False, wrapped)))
-  File "~/miniconda3/envs/dhav/lib/python3.12/multiprocessing/queues.py", line 399, in put
+  File "<env>/lib/python3.12/multiprocessing/queues.py", line 399, in put
     self._writer.send_bytes(obj)
-  File "~/miniconda3/envs/dhav/lib/python3.12/multiprocessing/connection.py", line 200, in send_bytes
+  File "<env>/lib/python3.12/multiprocessing/connection.py", line 200, in send_bytes
     self._send_bytes(m[offset:offset + size])
-  File "~/miniconda3/envs/dhav/lib/python3.12/multiprocessing/connection.py", line 420, in _send_bytes
+  File "<env>/lib/python3.12/multiprocessing/connection.py", line 420, in _send_bytes
     self._send(header)
-  File "~/miniconda3/envs/dhav/lib/python3.12/multiprocessing/connection.py", line 384, in _send
+  File "<env>/lib/python3.12/multiprocessing/connection.py", line 384, in _send
     n = write(self._handle, buf)
         ^^^^^^^^^^^^^^^^^^^^^^^^
 BrokenPipeError: [Errno 32] Broken pipe
 Process SpawnPoolWorker-7:
 Traceback (most recent call last):
-  File "~/miniconda3/envs/dhav/lib/python3.12/multiprocessing/pool.py", line 131, in worker
+  File "<env>/lib/python3.12/multiprocessing/pool.py", line 131, in worker
     put((job, i, result))
-  File "~/miniconda3/envs/dhav/lib/python3.12/multiprocessing/queues.py", line 399, in put
+  File "<env>/lib/python3.12/multiprocessing/queues.py", line 399, in put
     self._writer.send_bytes(obj)
-  File "~/miniconda3/envs/dhav/lib/python3.12/multiprocessing/connection.py", line 200, in send_bytes
+  File "<env>/lib/python3.12/multiprocessing/connection.py", line 200, in send_bytes
     self._send_bytes(m[offset:offset + size])
-  File "~/miniconda3/envs/dhav/lib/python3.12/multiprocessing/connection.py", line 420, in _send_bytes
+  File "<env>/lib/python3.12/multiprocessing/connection.py", line 420, in _send_bytes
     self._send(header)
-  File "~/miniconda3/envs/dhav/lib/python3.12/multiprocessing/connection.py", line 384, in _send
+  File "<env>/lib/python3.12/multiprocessing/connection.py", line 384, in _send
     n = write(self._handle, buf)
         ^^^^^^^^^^^^^^^^^^^^^^^^
 BrokenPipeError: [Errno 32] Broken pipe
@@ -107,33 +107,33 @@ BrokenPipeError: [Errno 32] Broken pipe
 During handling of the above exception, another exception occurred:
 
 Traceback (most recent call last):
-  File "~/miniconda3/envs/dhav/lib/python3.12/multiprocessing/process.py", line 314, in _bootstrap
+  File "<env>/lib/python3.12/multiprocessing/process.py", line 314, in _bootstrap
     self.run()
-  File "~/miniconda3/envs/dhav/lib/python3.12/multiprocessing/process.py", line 108, in run
+  File "<env>/lib/python3.12/multiprocessing/process.py", line 108, in run
     self._target(*self._args, **self._kwargs)
-  File "~/miniconda3/envs/dhav/lib/python3.12/multiprocessing/pool.py", line 136, in worker
+  File "<env>/lib/python3.12/multiprocessing/pool.py", line 136, in worker
     put((job, i, (False, wrapped)))
-  File "~/miniconda3/envs/dhav/lib/python3.12/multiprocessing/queues.py", line 399, in put
+  File "<env>/lib/python3.12/multiprocessing/queues.py", line 399, in put
     self._writer.send_bytes(obj)
-  File "~/miniconda3/envs/dhav/lib/python3.12/multiprocessing/connection.py", line 200, in send_bytes
+  File "<env>/lib/python3.12/multiprocessing/connection.py", line 200, in send_bytes
     self._send_bytes(m[offset:offset + size])
-  File "~/miniconda3/envs/dhav/lib/python3.12/multiprocessing/connection.py", line 420, in _send_bytes
+  File "<env>/lib/python3.12/multiprocessing/connection.py", line 420, in _send_bytes
     self._send(header)
-  File "~/miniconda3/envs/dhav/lib/python3.12/multiprocessing/connection.py", line 384, in _send
+  File "<env>/lib/python3.12/multiprocessing/connection.py", line 384, in _send
     n = write(self._handle, buf)
         ^^^^^^^^^^^^^^^^^^^^^^^^
 BrokenPipeError: [Errno 32] Broken pipe
 Process SpawnPoolWorker-9:
 Traceback (most recent call last):
-  File "~/miniconda3/envs/dhav/lib/python3.12/multiprocessing/pool.py", line 131, in worker
+  File "<env>/lib/python3.12/multiprocessing/pool.py", line 131, in worker
     put((job, i, result))
-  File "~/miniconda3/envs/dhav/lib/python3.12/multiprocessing/queues.py", line 399, in put
+  File "<env>/lib/python3.12/multiprocessing/queues.py", line 399, in put
     self._writer.send_bytes(obj)
-  File "~/miniconda3/envs/dhav/lib/python3.12/multiprocessing/connection.py", line 200, in send_bytes
+  File "<env>/lib/python3.12/multiprocessing/connection.py", line 200, in send_bytes
     self._send_bytes(m[offset:offset + size])
-  File "~/miniconda3/envs/dhav/lib/python3.12/multiprocessing/connection.py", line 420, in _send_bytes
+  File "<env>/lib/python3.12/multiprocessing/connection.py", line 420, in _send_bytes
     self._send(header)
-  File "~/miniconda3/envs/dhav/lib/python3.12/multiprocessing/connection.py", line 384, in _send
+  File "<env>/lib/python3.12/multiprocessing/connection.py", line 384, in _send
     n = write(self._handle, buf)
         ^^^^^^^^^^^^^^^^^^^^^^^^
 BrokenPipeError: [Errno 32] Broken pipe
@@ -141,33 +141,33 @@ BrokenPipeError: [Errno 32] Broken pipe
 During handling of the above exception, another exception occurred:
 
 Traceback (most recent call last):
-  File "~/miniconda3/envs/dhav/lib/python3.12/multiprocessing/process.py", line 314, in _bootstrap
+  File "<env>/lib/python3.12/multiprocessing/process.py", line 314, in _bootstrap
     self.run()
-  File "~/miniconda3/envs/dhav/lib/python3.12/multiprocessing/process.py", line 108, in run
+  File "<env>/lib/python3.12/multiprocessing/process.py", line 108, in run
     self._target(*self._args, **self._kwargs)
-  File "~/miniconda3/envs/dhav/lib/python3.12/multiprocessing/pool.py", line 136, in worker
+  File "<env>/lib/python3.12/multiprocessing/pool.py", line 136, in worker
     put((job, i, (False, wrapped)))
-  File "~/miniconda3/envs/dhav/lib/python3.12/multiprocessing/queues.py", line 399, in put
+  File "<env>/lib/python3.12/multiprocessing/queues.py", line 399, in put
     self._writer.send_bytes(obj)
-  File "~/miniconda3/envs/dhav/lib/python3.12/multiprocessing/connection.py", line 200, in send_bytes
+  File "<env>/lib/python3.12/multiprocessing/connection.py", line 200, in send_bytes
     self._send_bytes(m[offset:offset + size])
-  File "~/miniconda3/envs/dhav/lib/python3.12/multiprocessing/connection.py", line 420, in _send_bytes
+  File "<env>/lib/python3.12/multiprocessing/connection.py", line 420, in _send_bytes
     self._send(header)
-  File "~/miniconda3/envs/dhav/lib/python3.12/multiprocessing/connection.py", line 384, in _send
+  File "<env>/lib/python3.12/multiprocessing/connection.py", line 384, in _send
     n = write(self._handle, buf)
         ^^^^^^^^^^^^^^^^^^^^^^^^
 BrokenPipeError: [Errno 32] Broken pipe
 Process SpawnPoolWorker-5:
 Traceback (most recent call last):
-  File "~/miniconda3/envs/dhav/lib/python3.12/multiprocessing/pool.py", line 131, in worker
+  File "<env>/lib/python3.12/multiprocessing/pool.py", line 131, in worker
     put((job, i, result))
-  File "~/miniconda3/envs/dhav/lib/python3.12/multiprocessing/queues.py", line 399, in put
+  File "<env>/lib/python3.12/multiprocessing/queues.py", line 399, in put
     self._writer.send_bytes(obj)
-  File "~/miniconda3/envs/dhav/lib/python3.12/multiprocessing/connection.py", line 200, in send_bytes
+  File "<env>/lib/python3.12/multiprocessing/connection.py", line 200, in send_bytes
     self._send_bytes(m[offset:offset + size])
-  File "~/miniconda3/envs/dhav/lib/python3.12/multiprocessing/connection.py", line 420, in _send_bytes
+  File "<env>/lib/python3.12/multiprocessing/connection.py", line 420, in _send_bytes
     self._send(header)
-  File "~/miniconda3/envs/dhav/lib/python3.12/multiprocessing/connection.py", line 384, in _send
+  File "<env>/lib/python3.12/multiprocessing/connection.py", line 384, in _send
     n = write(self._handle, buf)
         ^^^^^^^^^^^^^^^^^^^^^^^^
 BrokenPipeError: [Errno 32] Broken pipe
@@ -175,33 +175,33 @@ BrokenPipeError: [Errno 32] Broken pipe
 During handling of the above exception, another exception occurred:
 
 Traceback (most recent call last):
-  File "~/miniconda3/envs/dhav/lib/python3.12/multiprocessing/process.py", line 314, in _bootstrap
+  File "<env>/lib/python3.12/multiprocessing/process.py", line 314, in _bootstrap
     self.run()
-  File "~/miniconda3/envs/dhav/lib/python3.12/multiprocessing/process.py", line 108, in run
+  File "<env>/lib/python3.12/multiprocessing/process.py", line 108, in run
     self._target(*self._args, **self._kwargs)
-  File "~/miniconda3/envs/dhav/lib/python3.12/multiprocessing/pool.py", line 136, in worker
+  File "<env>/lib/python3.12/multiprocessing/pool.py", line 136, in worker
     put((job, i, (False, wrapped)))
-  File "~/miniconda3/envs/dhav/lib/python3.12/multiprocessing/queues.py", line 399, in put
+  File "<env>/lib/python3.12/multiprocessing/queues.py", line 399, in put
     self._writer.send_bytes(obj)
-  File "~/miniconda3/envs/dhav/lib/python3.12/multiprocessing/connection.py", line 200, in send_bytes
+  File "<env>/lib/python3.12/multiprocessing/connection.py", line 200, in send_bytes
     self._send_bytes(m[offset:offset + size])
-  File "~/miniconda3/envs/dhav/lib/python3.12/multiprocessing/connection.py", line 420, in _send_bytes
+  File "<env>/lib/python3.12/multiprocessing/connection.py", line 420, in _send_bytes
     self._send(header)
-  File "~/miniconda3/envs/dhav/lib/python3.12/multiprocessing/connection.py", line 384, in _send
+  File "<env>/lib/python3.12/multiprocessing/connection.py", line 384, in _send
     n = write(self._handle, buf)
         ^^^^^^^^^^^^^^^^^^^^^^^^
 BrokenPipeError: [Errno 32] Broken pipe
 Process SpawnPoolWorker-6:
 Traceback (most recent call last):
-  File "~/miniconda3/envs/dhav/lib/python3.12/multiprocessing/pool.py", line 131, in worker
+  File "<env>/lib/python3.12/multiprocessing/pool.py", line 131, in worker
     put((job, i, result))
-  File "~/miniconda3/envs/dhav/lib/python3.12/multiprocessing/queues.py", line 399, in put
+  File "<env>/lib/python3.12/multiprocessing/queues.py", line 399, in put
     self._writer.send_bytes(obj)
-  File "~/miniconda3/envs/dhav/lib/python3.12/multiprocessing/connection.py", line 200, in send_bytes
+  File "<env>/lib/python3.12/multiprocessing/connection.py", line 200, in send_bytes
     self._send_bytes(m[offset:offset + size])
-  File "~/miniconda3/envs/dhav/lib/python3.12/multiprocessing/connection.py", line 420, in _send_bytes
+  File "<env>/lib/python3.12/multiprocessing/connection.py", line 420, in _send_bytes
     self._send(header)
-  File "~/miniconda3/envs/dhav/lib/python3.12/multiprocessing/connection.py", line 384, in _send
+  File "<env>/lib/python3.12/multiprocessing/connection.py", line 384, in _send
     n = write(self._handle, buf)
         ^^^^^^^^^^^^^^^^^^^^^^^^
 BrokenPipeError: [Errno 32] Broken pipe
@@ -209,33 +209,33 @@ BrokenPipeError: [Errno 32] Broken pipe
 During handling of the above exception, another exception occurred:
 
 Traceback (most recent call last):
-  File "~/miniconda3/envs/dhav/lib/python3.12/multiprocessing/process.py", line 314, in _bootstrap
+  File "<env>/lib/python3.12/multiprocessing/process.py", line 314, in _bootstrap
     self.run()
-  File "~/miniconda3/envs/dhav/lib/python3.12/multiprocessing/process.py", line 108, in run
+  File "<env>/lib/python3.12/multiprocessing/process.py", line 108, in run
     self._target(*self._args, **self._kwargs)
-  File "~/miniconda3/envs/dhav/lib/python3.12/multiprocessing/pool.py", line 136, in worker
+  File "<env>/lib/python3.12/multiprocessing/pool.py", line 136, in worker
     put((job, i, (False, wrapped)))
-  File "~/miniconda3/envs/dhav/lib/python3.12/multiprocessing/queues.py", line 399, in put
+  File "<env>/lib/python3.12/multiprocessing/queues.py", line 399, in put
     self._writer.send_bytes(obj)
-  File "~/miniconda3/envs/dhav/lib/python3.12/multiprocessing/connection.py", line 200, in send_bytes
+  File "<env>/lib/python3.12/multiprocessing/connection.py", line 200, in send_bytes
     self._send_bytes(m[offset:offset + size])
-  File "~/miniconda3/envs/dhav/lib/python3.12/multiprocessing/connection.py", line 420, in _send_bytes
+  File "<env>/lib/python3.12/multiprocessing/connection.py", line 420, in _send_bytes
     self._send(header)
-  File "~/miniconda3/envs/dhav/lib/python3.12/multiprocessing/connection.py", line 384, in _send
+  File "<env>/lib/python3.12/multiprocessing/connection.py", line 384, in _send
     n = write(self._handle, buf)
         ^^^^^^^^^^^^^^^^^^^^^^^^
 BrokenPipeError: [Errno 32] Broken pipe
 Process SpawnPoolWorker-11:
 Traceback (most recent call last):
-  File "~/miniconda3/envs/dhav/lib/python3.12/multiprocessing/pool.py", line 131, in worker
+  File "<env>/lib/python3.12/multiprocessing/pool.py", line 131, in worker
     put((job, i, result))
-  File "~/miniconda3/envs/dhav/lib/python3.12/multiprocessing/queues.py", line 399, in put
+  File "<env>/lib/python3.12/multiprocessing/queues.py", line 399, in put
     self._writer.send_bytes(obj)
-  File "~/miniconda3/envs/dhav/lib/python3.12/multiprocessing/connection.py", line 200, in send_bytes
+  File "<env>/lib/python3.12/multiprocessing/connection.py", line 200, in send_bytes
     self._send_bytes(m[offset:offset + size])
-  File "~/miniconda3/envs/dhav/lib/python3.12/multiprocessing/connection.py", line 420, in _send_bytes
+  File "<env>/lib/python3.12/multiprocessing/connection.py", line 420, in _send_bytes
     self._send(header)
-  File "~/miniconda3/envs/dhav/lib/python3.12/multiprocessing/connection.py", line 384, in _send
+  File "<env>/lib/python3.12/multiprocessing/connection.py", line 384, in _send
     n = write(self._handle, buf)
         ^^^^^^^^^^^^^^^^^^^^^^^^
 BrokenPipeError: [Errno 32] Broken pipe
@@ -243,33 +243,33 @@ BrokenPipeError: [Errno 32] Broken pipe
 During handling of the above exception, another exception occurred:
 
 Traceback (most recent call last):
-  File "~/miniconda3/envs/dhav/lib/python3.12/multiprocessing/process.py", line 314, in _bootstrap
+  File "<env>/lib/python3.12/multiprocessing/process.py", line 314, in _bootstrap
     self.run()
-  File "~/miniconda3/envs/dhav/lib/python3.12/multiprocessing/process.py", line 108, in run
+  File "<env>/lib/python3.12/multiprocessing/process.py", line 108, in run
     self._target(*self._args, **self._kwargs)
-  File "~/miniconda3/envs/dhav/lib/python3.12/multiprocessing/pool.py", line 136, in worker
+  File "<env>/lib/python3.12/multiprocessing/pool.py", line 136, in worker
     put((job, i, (False, wrapped)))
-  File "~/miniconda3/envs/dhav/lib/python3.12/multiprocessing/queues.py", line 399, in put
+  File "<env>/lib/python3.12/multiprocessing/queues.py", line 399, in put
     self._writer.send_bytes(obj)
-  File "~/miniconda3/envs/dhav/lib/python3.12/multiprocessing/connection.py", line 200, in send_bytes
+  File "<env>/lib/python3.12/multiprocessing/connection.py", line 200, in send_bytes
     self._send_bytes(m[offset:offset + size])
-  File "~/miniconda3/envs/dhav/lib/python3.12/multiprocessing/connection.py", line 420, in _send_bytes
+  File "<env>/lib/python3.12/multiprocessing/connection.py", line 420, in _send_bytes
     self._send(header)
-  File "~/miniconda3/envs/dhav/lib/python3.12/multiprocessing/connection.py", line 384, in _send
+  File "<env>/lib/python3.12/multiprocessing/connection.py", line 384, in _send
     n = write(self._handle, buf)
         ^^^^^^^^^^^^^^^^^^^^^^^^
 BrokenPipeError: [Errno 32] Broken pipe
 Process SpawnPoolWorker-3:
 Traceback (most recent call last):
-  File "~/miniconda3/envs/dhav/lib/python3.12/multiprocessing/pool.py", line 131, in worker
+  File "<env>/lib/python3.12/multiprocessing/pool.py", line 131, in worker
     put((job, i, result))
-  File "~/miniconda3/envs/dhav/lib/python3.12/multiprocessing/queues.py", line 399, in put
+  File "<env>/lib/python3.12/multiprocessing/queues.py", line 399, in put
     self._writer.send_bytes(obj)
-  File "~/miniconda3/envs/dhav/lib/python3.12/multiprocessing/connection.py", line 200, in send_bytes
+  File "<env>/lib/python3.12/multiprocessing/connection.py", line 200, in send_bytes
     self._send_bytes(m[offset:offset + size])
-  File "~/miniconda3/envs/dhav/lib/python3.12/multiprocessing/connection.py", line 420, in _send_bytes
+  File "<env>/lib/python3.12/multiprocessing/connection.py", line 420, in _send_bytes
     self._send(header)
-  File "~/miniconda3/envs/dhav/lib/python3.12/multiprocessing/connection.py", line 384, in _send
+  File "<env>/lib/python3.12/multiprocessing/connection.py", line 384, in _send
     n = write(self._handle, buf)
         ^^^^^^^^^^^^^^^^^^^^^^^^
 BrokenPipeError: [Errno 32] Broken pipe
@@ -277,33 +277,33 @@ BrokenPipeError: [Errno 32] Broken pipe
 During handling of the above exception, another exception occurred:
 
 Traceback (most recent call last):
-  File "~/miniconda3/envs/dhav/lib/python3.12/multiprocessing/process.py", line 314, in _bootstrap
+  File "<env>/lib/python3.12/multiprocessing/process.py", line 314, in _bootstrap
     self.run()
-  File "~/miniconda3/envs/dhav/lib/python3.12/multiprocessing/process.py", line 108, in run
+  File "<env>/lib/python3.12/multiprocessing/process.py", line 108, in run
     self._target(*self._args, **self._kwargs)
-  File "~/miniconda3/envs/dhav/lib/python3.12/multiprocessing/pool.py", line 136, in worker
+  File "<env>/lib/python3.12/multiprocessing/pool.py", line 136, in worker
     put((job, i, (False, wrapped)))
-  File "~/miniconda3/envs/dhav/lib/python3.12/multiprocessing/queues.py", line 399, in put
+  File "<env>/lib/python3.12/multiprocessing/queues.py", line 399, in put
     self._writer.send_bytes(obj)
-  File "~/miniconda3/envs/dhav/lib/python3.12/multiprocessing/connection.py", line 200, in send_bytes
+  File "<env>/lib/python3.12/multiprocessing/connection.py", line 200, in send_bytes
     self._send_bytes(m[offset:offset + size])
-  File "~/miniconda3/envs/dhav/lib/python3.12/multiprocessing/connection.py", line 420, in _send_bytes
+  File "<env>/lib/python3.12/multiprocessing/connection.py", line 420, in _send_bytes
     self._send(header)
-  File "~/miniconda3/envs/dhav/lib/python3.12/multiprocessing/connection.py", line 384, in _send
+  File "<env>/lib/python3.12/multiprocessing/connection.py", line 384, in _send
     n = write(self._handle, buf)
         ^^^^^^^^^^^^^^^^^^^^^^^^
 BrokenPipeError: [Errno 32] Broken pipe
 Process SpawnPoolWorker-1:
 Traceback (most recent call last):
-  File "~/miniconda3/envs/dhav/lib/python3.12/multiprocessing/pool.py", line 131, in worker
+  File "<env>/lib/python3.12/multiprocessing/pool.py", line 131, in worker
     put((job, i, result))
-  File "~/miniconda3/envs/dhav/lib/python3.12/multiprocessing/queues.py", line 399, in put
+  File "<env>/lib/python3.12/multiprocessing/queues.py", line 399, in put
     self._writer.send_bytes(obj)
-  File "~/miniconda3/envs/dhav/lib/python3.12/multiprocessing/connection.py", line 200, in send_bytes
+  File "<env>/lib/python3.12/multiprocessing/connection.py", line 200, in send_bytes
     self._send_bytes(m[offset:offset + size])
-  File "~/miniconda3/envs/dhav/lib/python3.12/multiprocessing/connection.py", line 420, in _send_bytes
+  File "<env>/lib/python3.12/multiprocessing/connection.py", line 420, in _send_bytes
     self._send(header)
-  File "~/miniconda3/envs/dhav/lib/python3.12/multiprocessing/connection.py", line 384, in _send
+  File "<env>/lib/python3.12/multiprocessing/connection.py", line 384, in _send
     n = write(self._handle, buf)
         ^^^^^^^^^^^^^^^^^^^^^^^^
 BrokenPipeError: [Errno 32] Broken pipe
@@ -311,33 +311,33 @@ BrokenPipeError: [Errno 32] Broken pipe
 During handling of the above exception, another exception occurred:
 
 Traceback (most recent call last):
-  File "~/miniconda3/envs/dhav/lib/python3.12/multiprocessing/process.py", line 314, in _bootstrap
+  File "<env>/lib/python3.12/multiprocessing/process.py", line 314, in _bootstrap
     self.run()
-  File "~/miniconda3/envs/dhav/lib/python3.12/multiprocessing/process.py", line 108, in run
+  File "<env>/lib/python3.12/multiprocessing/process.py", line 108, in run
     self._target(*self._args, **self._kwargs)
-  File "~/miniconda3/envs/dhav/lib/python3.12/multiprocessing/pool.py", line 136, in worker
+  File "<env>/lib/python3.12/multiprocessing/pool.py", line 136, in worker
     put((job, i, (False, wrapped)))
-  File "~/miniconda3/envs/dhav/lib/python3.12/multiprocessing/queues.py", line 399, in put
+  File "<env>/lib/python3.12/multiprocessing/queues.py", line 399, in put
     self._writer.send_bytes(obj)
-  File "~/miniconda3/envs/dhav/lib/python3.12/multiprocessing/connection.py", line 200, in send_bytes
+  File "<env>/lib/python3.12/multiprocessing/connection.py", line 200, in send_bytes
     self._send_bytes(m[offset:offset + size])
-  File "~/miniconda3/envs/dhav/lib/python3.12/multiprocessing/connection.py", line 420, in _send_bytes
+  File "<env>/lib/python3.12/multiprocessing/connection.py", line 420, in _send_bytes
     self._send(header)
-  File "~/miniconda3/envs/dhav/lib/python3.12/multiprocessing/connection.py", line 384, in _send
+  File "<env>/lib/python3.12/multiprocessing/connection.py", line 384, in _send
     n = write(self._handle, buf)
         ^^^^^^^^^^^^^^^^^^^^^^^^
 BrokenPipeError: [Errno 32] Broken pipe
 Process SpawnPoolWorker-4:
 Traceback (most recent call last):
-  File "~/miniconda3/envs/dhav/lib/python3.12/multiprocessing/pool.py", line 131, in worker
+  File "<env>/lib/python3.12/multiprocessing/pool.py", line 131, in worker
     put((job, i, result))
-  File "~/miniconda3/envs/dhav/lib/python3.12/multiprocessing/queues.py", line 399, in put
+  File "<env>/lib/python3.12/multiprocessing/queues.py", line 399, in put
     self._writer.send_bytes(obj)
-  File "~/miniconda3/envs/dhav/lib/python3.12/multiprocessing/connection.py", line 200, in send_bytes
+  File "<env>/lib/python3.12/multiprocessing/connection.py", line 200, in send_bytes
     self._send_bytes(m[offset:offset + size])
-  File "~/miniconda3/envs/dhav/lib/python3.12/multiprocessing/connection.py", line 420, in _send_bytes
+  File "<env>/lib/python3.12/multiprocessing/connection.py", line 420, in _send_bytes
     self._send(header)
-  File "~/miniconda3/envs/dhav/lib/python3.12/multiprocessing/connection.py", line 384, in _send
+  File "<env>/lib/python3.12/multiprocessing/connection.py", line 384, in _send
     n = write(self._handle, buf)
         ^^^^^^^^^^^^^^^^^^^^^^^^
 BrokenPipeError: [Errno 32] Broken pipe
@@ -345,21 +345,21 @@ BrokenPipeError: [Errno 32] Broken pipe
 During handling of the above exception, another exception occurred:
 
 Traceback (most recent call last):
-  File "~/miniconda3/envs/dhav/lib/python3.12/multiprocessing/process.py", line 314, in _bootstrap
+  File "<env>/lib/python3.12/multiprocessing/process.py", line 314, in _bootstrap
     self.run()
-  File "~/miniconda3/envs/dhav/lib/python3.12/multiprocessing/process.py", line 108, in run
+  File "<env>/lib/python3.12/multiprocessing/process.py", line 108, in run
     self._target(*self._args, **self._kwargs)
-  File "~/miniconda3/envs/dhav/lib/python3.12/multiprocessing/pool.py", line 136, in worker
+  File "<env>/lib/python3.12/multiprocessing/pool.py", line 136, in worker
     put((job, i, (False, wrapped)))
-  File "~/miniconda3/envs/dhav/lib/python3.12/multiprocessing/queues.py", line 399, in put
+  File "<env>/lib/python3.12/multiprocessing/queues.py", line 399, in put
     self._writer.send_bytes(obj)
-  File "~/miniconda3/envs/dhav/lib/python3.12/multiprocessing/connection.py", line 200, in send_bytes
+  File "<env>/lib/python3.12/multiprocessing/connection.py", line 200, in send_bytes
     self._send_bytes(m[offset:offset + size])
-  File "~/miniconda3/envs/dhav/lib/python3.12/multiprocessing/connection.py", line 420, in _send_bytes
+  File "<env>/lib/python3.12/multiprocessing/connection.py", line 420, in _send_bytes
     self._send(header)
-  File "~/miniconda3/envs/dhav/lib/python3.12/multiprocessing/connection.py", line 384, in _send
+  File "<env>/lib/python3.12/multiprocessing/connection.py", line 384, in _send
     n = write(self._handle, buf)
         ^^^^^^^^^^^^^^^^^^^^^^^^
 BrokenPipeError: [Errno 32] Broken pipe
-~/miniconda3/envs/dhav/lib/python3.12/multiprocessing/resource_tracker.py:279: UserWarning: resource_tracker: There appear to be 6 leaked semaphore objects to clean up at shutdown
+<env>/lib/python3.12/multiprocessing/resource_tracker.py:279: UserWarning: resource_tracker: There appear to be 6 leaked semaphore objects to clean up at shutdown
   warnings.warn('resource_tracker: There appear to be %d '

@@ -1,6 +1,6 @@
-~/miniconda3/envs/dhav/lib/python3.12/site-packages/mjlab/scene/scene.py:66: UserWarning: Entity 'robot' has 3 keyframes; only the first one will be used.
+<env>/lib/python3.12/site-packages/mjlab/scene/scene.py:66: UserWarning: Entity 'robot' has 3 keyframes; only the first one will be used.
   self._add_entities()
-~/miniconda3/envs/dhav/lib/python3.12/site-packages/mjlab/scene/scene.py:66: UserWarning: Entity 'robot' has non-default <option> fields (cone, impratio, integrator, timestep) that will not be propagated by MjSpec.attach(). Use MujocoCfg instead.
+<env>/lib/python3.12/site-packages/mjlab/scene/scene.py:66: UserWarning: Entity 'robot' has non-default <option> fields (cone, impratio, integrator, timestep) that will not be propagated by MjSpec.attach(). Use MujocoCfg instead.
   self._add_entities()
 WARNING: Attach conflict when attaching 'dhav1w' to 'mjlab scene', policy is 'warning'
 timestep: parent has 0.002, child has 0.0005, keeping parent value
@@ -8,7 +8,7 @@ impratio: parent has 1, child has 100, keeping parent value
 integrator: parent has 0, child has 1, keeping parent value
 cone: parent has 0, child has 1, keeping parent value
 
-~/miniconda3/envs/dhav/lib/python3.12/site-packages/mjlab/sim/sim.py:252: UserWarning: Attach conflict when attaching 'dhav1w' to 'mjlab scene', policy is 'warning'
+<env>/lib/python3.12/site-packages/mjlab/sim/sim.py:252: UserWarning: Attach conflict when attaching 'dhav1w' to 'mjlab scene', policy is 'warning'
 timestep: parent has 0.002, child has 0.0005, keeping parent value
 impratio: parent has 1, child has 100, keeping parent value
 integrator: parent has 0, child has 1, keeping parent value
@@ -61,7 +61,7 @@ Warp 1.15.0 initialized:
      "cpu"      : "x86_64"
      "cuda:0"   : "NVIDIA GeForce RTX 4090" (22 GiB, sm_89, mempool enabled)
    Kernel cache:
-     ~/.cache/warp/1.15.0
+     <cache>/warp/1.15.0
 Module mujoco_warp._src.smooth c4020f1 load on device 'cuda:0' took 1.75 ms  (cached)
 Module _nxn_broadphase__locals__kernel_cd21dc9b cd21dc9 load on device 'cuda:0' took 0.25 ms  (cached)
 Module ccd_hfield_kernel_builder__locals__ccd_hfield_kernel_0d470a88 0d470a8 load on device 'cuda:0' took 0.90 ms  (cached)

@@ -22,13 +22,8 @@ export OMP_NUM_THREADS=${OMP_NUM_THREADS:-4}
 export PYTORCH_CUDA_ALLOC_CONF="${PYTORCH_CUDA_ALLOC_CONF-expandable_segments:True}"
 export XT_E2E_CONFIG=$CFG XT_E2E_CAP=$CAP XT_E2E_CARRIED=$CAR XT_CARRY_CURRICULUM=1
 export XT_ANCHOR_BETA=$BETA XT_ANCHOR_CKPT=$AN
-if [ -n "${XT_PYTHON:-}" ]; then
-  PY_BIN=$XT_PYTHON
-elif [ -x ~/miniconda3/envs/dhav/bin/python ]; then
-  PY_BIN=~/miniconda3/envs/dhav/bin/python
-else
-  PY_BIN=$(command -v python)
-fi
+# Python: $XT_PYTHON, else $PY, else `python` on PATH (train/run_all.py sets XT_PYTHON to its own interpreter).
+PY_BIN=${XT_PYTHON:-${PY:-$(command -v python)}}
 exec "$PY_BIN" scripts/mjlab/train.py --task xTerra-Mjlab-Velocity-Dhav1w-E2E-PBT \
   --num_envs 4096 --device cuda:0 --max_iterations $IT --experiment_name mjlab/dhav1w/e2e --run_name "$RUN" \
   --logger tensorboard --headless --seed $SEED --warm_start $WARM

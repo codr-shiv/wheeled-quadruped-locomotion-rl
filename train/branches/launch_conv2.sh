@@ -28,15 +28,8 @@ export OMP_NUM_THREADS=${OMP_NUM_THREADS:-4} PYTORCH_CUDA_ALLOC_CONF=expandable_
 export XT_E2E_CONFIG=$CFG XT_CARRY_CURRICULUM=1 XT_E2E_CAP=$CAP XT_E2E_CARRIED=$CAR
 export XT_ANCHOR_BETA=$BETA XT_ANCHOR_CKPT=$CK XT_ANCHOR_SCALE=current
 export XT_ENTROPY_COEF=0.0 XT_STD_ANNEAL=0.25,$AN XT_STD_TIMING=after XT_ACT_PERTURB=$PERT
-if [ -n "${XT_PYTHON:-}" ]; then
-  PY_BIN=$XT_PYTHON
-elif [ -x ~/miniconda3/envs/dhav/bin/python ]; then
-  PY_BIN=~/miniconda3/envs/dhav/bin/python
-elif [ -x "$HOME/miniconda3/envs/dhav/bin/python" ]; then
-  PY_BIN=$HOME/miniconda3/envs/dhav/bin/python
-else
-  PY_BIN=$(command -v python)
-fi
+# Python: $XT_PYTHON, else $PY, else `python` on PATH (train/run_all.py sets XT_PYTHON to its own interpreter).
+PY_BIN=${XT_PYTHON:-${PY:-$(command -v python)}}
 echo "$(date '+%F %T') conv2 $RUN: start $2 beta $BETA anneal 0.25 over $AN it, $IT it, perturb $PERT, seed $SEED," \
      "task $TASK cap $CAP config $3 (sha256 $(sha256sum "$CK" | cut -c1-16))"
 exec "$PY_BIN" scripts/mjlab/train.py --task $TASK \

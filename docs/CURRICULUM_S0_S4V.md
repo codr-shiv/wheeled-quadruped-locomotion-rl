@@ -25,7 +25,7 @@ train/run_pipeline.py plan` prints every stage's resolved command and environmen
 | Payload box | uniform pseudo-inertia (α −0.07..0.49, COM ±4.5 cm xy, −3..+10 cm z), 20 % zero-payload robots | `deploy_env_cfg.py` `PAYLOAD_*` |
 | Pushes | lateral impulse 50-300 N × 0.08-0.12 s, every 4-8 s, 70 % lateral (S0-S3; S4 replaces it) | `push_base` |
 | Lateral-acceleration envelope | 2.943 m/s² (in training and in the export) | `deploy_env_cfg.py`, `export_deploy.py` |
-| Rewards | best_s2's s2_v1 set (verified by a resolved-config diff), incl. the **CG bound** novelty: `cg_circle` −1 (r 7 cm), `cg_rate` −1, `cg_outside` −10 | `pipeline.yaml` `reward.cg`, `deploy_terms.cg_guard` |
+| Rewards | The earlier baseline's s2_v1 set (verified by a resolved-config diff), incl. the **CG bound** novelty: `cg_circle` −1 (r 7 cm), `cg_rate` −1, `cg_outside` −10 | `pipeline.yaml` `reward.cg`, `deploy_terms.cg_guard` |
 | Terminations | 70° tilt, trunk contact, **self-collision** (leg body vs robot), off-grid (time-out), NaN guard (time-out) | `deploy_env_cfg.py` |
 | Warm start | every stage from the previous stage's **selected** checkpoint; actor + critic; command / ADR curriculum and terrain levels carried (`XT_CARRY_CURRICULUM=1`); optimizer and iteration reset | `stage_env()` |
 
@@ -40,7 +40,7 @@ train/run_pipeline.py plan` prints every stage's resolved command and environmen
 | **S4 forces anywhere** | `omni_forces`, one disturbance per event (every 4-8 s): push 50 %, leg / wheel kick 25 %, sustained pull 25 %; ADR over push offset 0-1 (trunk point), vertical share 0-0.7, kick 0-100 N, pull 0-60 N; S3 DR frozen at reached ranges; **S4 guard** (turn yaw ≤ S3 + 0.03, cruise ≥ S3 − 5 %, falls not significantly worse; else the widest passing gate, else S3 with forces nominal) | 3000 / 1500 | ADR complete for 500 iterations | pending |
 | **S5 latency** | total sensor → actuation latency ADR 20 → 40 ms (Δ 5 ms): observation delay on gyro / gravity / joint pos / vel (one 20 ms tick with prob 0.5 above 25 ms) + leg actuator lag 1-8 substeps, wheels 0-8, held per episode; 30 % of robots kept in the nominal band; DR + forces frozen | 5000 / 2000 | ADR complete for 1000 iterations | pending |
 | **S6 speed polish** | wide forward-tracking kernel (std 2, weight 3); latency frozen; forward cap raised **+0.25 m/s per step from S1's cap: 4.44, 4.69, 4.94, 5.19, 5.44, 5.69, 5.94**, 500 iterations each; each step gated against the S5 winner (no smoothness / clearance audit check lost, falls not significantly worse (Wilson), no more falls at 40 ms); the first rejected step ends S6 | 3500 (7 × 500) | cap steps | pending |
-| **final** | fresh Terrain.py seeds 300-395 and 400-495: S5 winner and accepted S6 step, each at its own cap and at the lower clamps 3.44 / 3.8 m/s (and the other candidate's cap); bar = best_s2 raw on the same seeds; ships the fastest variant with fall rate ≤ the bar (else the one with fewest falls, flagged); exports `final.pt`, `deploy.yaml`, `submission/`; evaluation (audit under both laws, speed probe 0 / 10 kg, latency 0/20/40/60 ms, starter eval) → `logs/eval/EVALUATION.md`, `MODEL_CARD.md` | — | — | pending (code loaded 21:40) |
+| **final** | removed: the pipeline ends at S4V; `train/run_all.py` continues with S5A -> C75 and exports C75 to `final.pt`, `deploy.yaml` and `submission/` (`--export`) | — | — | — |
 
 Budget 33,000 iterations (sum of caps). Rough timeline at ~2.0 s/iteration plus gates and selections: S2 ends
 ~23:00-00:00, S3 ~02:00, S4 ~04:00, S5 ~07:00-08:00, S6 ~6-7 h, `final` ~1-2 h → `final.pt` 2026-11-30 afternoon /
@@ -92,15 +92,15 @@ GPU smoke: ceiling 30 -> total 5-30 ms (47 % <= 20 ms), 40 -> 5-40 ms (38 % <= 2
 | S0-S4 | (as before) | frozen | | foundation, speed, payload, motor/sensor ADR, forces | unchanged |
 | S4S | S4 m1500 | 2000 (1000) | 0.1 to S4 | pyramid slopes, slope-gated posture relaxation, contact-point CG guard | done: m1000 |
 | **S4T** | S4S m1000 | 2000 (1000), exit gates_flat_2 | 0.1 to S4S | tilted gravity per robot (30 % of robots on a sustained incline U(0, 25 deg), any direction), `stand_hold` 3 (T30 values) | slope battery 15/20/25 deg 0 falls / 0 self-contacts; 25 deg uphill no fall; broad 288 not worse than S4 (Wilson); audit drift < 0.05 with the lock |
-| **S4V** | S4T winner | 1000 (500), exit gates_flat_2 | 0.3 to S4T | cap 6.5, ACS (+1 m/s), wide x kernel + 20 % at-cap lane (branch G), same-side clearance floor 4 cm; tilt slopes, stand_hold, CG guard carried | `s4v_accepts` vs S4T (SLOPE_PLAN.md 10.3): falls, slopes, cross gap, audit not worse; same-side gap >= 4 cm, 0 wheel contacts; flat top speed above S4T beyond noise |
+| **S4V** | S4T winner | 4000 (500), exit gates_flat_2 (planned 1000; raised to 2000, then 4000 on 2026-12-01) | 0.3 to S4T | cap 6.5, ACS (+1 m/s), wide x kernel + 20 % at-cap lane (branch G), same-side clearance floor 4 cm; tilt slopes, stand_hold, CG guard carried | `s4v_accepts` vs S4T (SLOPE_PLAN.md 10.3): falls, slopes, cross gap, audit not worse; same-side gap >= 4 cm, 0 wheel contacts; flat top speed above S4T beyond noise |
 
 - **Every pipeline export carries the zero-command wheel lock** (`export.wheel_lock`, `run_pipeline.export_flags`):
-  the gates, the selection and any later final judge exactly the `final.pt` that would ship (SLOPE_ROOT_CAUSE.md 16).
+  the gates and the selection judge exactly the `final.pt` that would ship (SLOPE_ROOT_CAUSE.md 16).
 - **Slope battery in gates / selection: 15 / 20 / 25 deg only** (`gates.slope_angles`, the user's <= 25 deg scope).
 - S4V's values are fixed by 400-iteration screens first (SLOPE_PLAN.md 10.4, offline `branch_*` runs, per-run config
   copies), written to the config as a `[decision]` line; then the pipeline trains S4V itself.
-- **Out of scope until the user decides:** latency stage, fine-tuning, std convergence (< 0.3), `final`
-  (`final.enabled: false`). The run stops after S4V.
+- **Not in the pipeline:** fine-tuning and std convergence (< 0.3) are later stages of `train/run_all.py` (FT1,
+  C75); the pipeline's own `final` step has been removed. The run stops after S4V.
 
 ## Chain as run, 2026-12-01 (what `run_pipeline.py run` with today's `configs/pipeline.yaml` reproduces)
 Every value below is in `configs/pipeline.yaml`; the screens that chose them are offline `branch_*` runs whose only
@@ -108,10 +108,10 @@ output is the value (each pick is a `[decision]` line in `logs/pipeline/pipeline
 
 | stage | warm | iterations (min) / exit | anchor | settings chosen | chosen by |
 |---|---|---|---|---|---|
-| S4T | S4S m1000 | 2000 (1000) / gates_flat_2 | 0.1 to S4S | `slope_tilt`: tilt share 0.3, U(0, 25 deg); `stand_hold` 3; **`yaw_track` {std 0.25, weight 4.5}** (track_ang_vel_z_exp, S4T+) | T30 validation (12-01 02:30); yaw screen Y3 vs Y45 (`train/branches/pick_yaw_and_launch.py`, 08:32) |
-| S4V | S4T winner | **2000** (500) / gates_flat_2 | 0.3 to S4T | `speed`: cap 6.5, ACS +1.0 m/s, **`same_side.enabled: false`** (variant G: today's 2 cm rule), `thigh_drive` 0 | S4V screens G / 4 / 4a / 4t (`train/branches/pick_s4v_and_launch.py`, 11:42); iterations 1000 -> 2000 by the user (12:13) |
+| S4T | S4S m1000 | 2000 (1000) / gates_flat_2 | 0.1 to S4S | `slope_tilt`: tilt share 0.3, U(0, 25 deg); `stand_hold` 3; **`yaw_track` {std 0.25, weight 4.5}** (track_ang_vel_z_exp, S4T+) | T30 validation (12-01 02:30); yaw screen Y3 vs Y45 (`pick_yaw_and_launch.py`, not in this repository, 08:32) |
+| S4V | S4T winner | **4000** (500) / gates_flat_2 (2000 when this table was written; raised to 4000, run to plateau, model_3000 selected) | 0.3 to S4T | `speed`: cap 6.5, ACS +1.0 m/s, **`same_side.enabled: false`** (variant G: today's 2 cm rule), `thigh_drive` 0 | S4V screens G / 4 / 4a / 4t (`pick_s4v_and_launch.py`, not in this repository, 11:42); iterations 1000 -> 2000 by the user (12:13) |
 
-- **Exports (gates, selection, final):** `export.wheel_lock` {cmd_eps 0.05, **w_eps 8.0**, brake_k 0}
+- **Exports (gates, selection):** `export.wheel_lock` {cmd_eps 0.05, **w_eps 8.0**, brake_k 0}
   (SLOPE_ROOT_CAUSE.md 16, 18).
 - **Gates:**
   - slope battery 15 / 20 / 25 deg (`gates.slope_angles`);
@@ -124,8 +124,8 @@ output is the value (each pick is a `[decision]` line in `logs/pipeline/pipeline
   - flat top speed > S4T + 0.1 m/s.
 - **This live S4V run** was stopped cleanly after model_800 and resumed with the 2000 cap (run dirs `..._e2e_S4V` and
   `..._e2e_S4V_r1`); a fresh run trains the same 2000-iteration stage in one go (same procedure, not bit-identical).
-- **Archived, not in the lineage:** `logs/pipeline/_superseded_20261201_0832_S4T_v1_no_yaw/` (the first S4T, yaw_track off).
-- **After S4V the run stops.** Fine-tuning, std convergence (< 0.3) and `final` are the user's next decisions.
+- **Archived, not in the lineage:** the first S4T (yaw_track off), kept outside the repository.
+- **After S4V the pipeline stops.** `train/run_all.py` continues with S5A -> C75 and the export to `final.pt`.
 - **Open items:**
   - holding still at zero command on slopes (slides 0.1-0.5 m/s, SLOPE_ROOT_CAUSE.md 18);
   - turning while driving on slopes (25 deg across: 0, SLOPE_ROOT_CAUSE.md 19).

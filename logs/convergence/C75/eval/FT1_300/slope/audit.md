@@ -1,4 +1,4 @@
-# Deployability audit: `~/xterra_high_speed_challenge/logs/convergence/C75/eval/FT1_300/export/final.pt`
+# Deployability audit: `logs/convergence/C75/eval/FT1_300/export/final.pt`
 
 **Gate: FAIL**, 289/300 checks pass. Top speed: .
 

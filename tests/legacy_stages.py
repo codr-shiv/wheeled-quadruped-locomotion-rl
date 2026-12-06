@@ -15,7 +15,4 @@ def legacy(P: dict) -> dict:
     """P with stages S0..S4 followed by the legacy S5 and S6."""
     Q = copy.deepcopy(P)
     Q["stages"] = [s for s in Q["stages"] if s["name"] in ("S0", "S1", "S2", "S3", "S4")] + copy.deepcopy(LEGACY_S5_S6)
-    # final of the S5 / S6 chain (before 2026-12-01): S5 / S6 candidates, clamps 3.01 / 3.8
-    Q["final"] = {k: v for k, v in Q.get("final", {}).items() if k not in ("candidates", "fallback")}
-    Q["final"]["vx_clamps"] = [3.01, 3.8]
     return Q

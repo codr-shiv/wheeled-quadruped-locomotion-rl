@@ -1,5 +1,5 @@
 {
- "policy": "~/interiit/xterra_speed6/logs/speed6/eval/S6_m200/S4V/gates/200/export/final.pt",
+ "policy": "logs/speed6/eval/S6_m200/S4V/gates/200/export/final.pt",
  "results": {
   "slope15_hold_0kg": {
    "fell": false,
