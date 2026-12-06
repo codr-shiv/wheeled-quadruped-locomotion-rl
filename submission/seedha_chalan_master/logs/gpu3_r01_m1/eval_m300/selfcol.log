@@ -1,0 +1,362 @@
+[XT_PBT_SCALES] {}
+[XT_PBT_SCALES]   stumble_reflex               +2
+[XT_PBT_SCALES]   lin_vel_z_l2                 -2
+[XT_PBT_SCALES]   ang_vel_xy_l2                -0.05
+[XT_PBT_SCALES]   flat_orientation_l2          -2
+[XT_PBT_SCALES]   upward                       +1
+[XT_PBT_SCALES]   base_height                  -100
+[XT_PBT_SCALES]   joint_torques_l2             -2.5e-05
+[XT_PBT_SCALES]   joint_acc_l2                 -2.5e-07
+[XT_PBT_SCALES]   joint_acc_wheel_l2           -2.5e-09
+[XT_PBT_SCALES]   joint_pos_limits             -5
+[XT_PBT_SCALES]   joint_power                  -2e-05
+[XT_PBT_SCALES]   soft_torque_limit            -5
+[XT_PBT_SCALES]   stand_still                  -2
+[XT_PBT_SCALES]   joint_pos_penalty            -1
+[XT_PBT_SCALES]   joint_deviation_hip          -0.1
+[XT_PBT_SCALES]   joint_mirror                 -0.05
+[XT_PBT_SCALES]   action_rate_l2               -0.008
+[XT_PBT_SCALES]   smoothness_legs              -0.008
+[XT_PBT_SCALES]   undesired_contacts           -1
+[XT_PBT_SCALES]   contact_forces               -0.00015
+[XT_PBT_SCALES]   track_lin_vel_x_exp          +2
+[XT_PBT_SCALES]   track_lin_vel_y_exp          +2
+[XT_PBT_SCALES]   track_ang_vel_z_exp          +4.5
+[XT_PBT_SCALES]   feet_air_time_step           +1
+[XT_PBT_SCALES]   feet_air_time_variance       -1
+[XT_PBT_SCALES]   self_clearance               -1
+[XT_PBT_SCALES]   nose_down_rate               -0.4
+[XT_PBT_SCALES]   cg_circle                    -1
+[XT_PBT_SCALES]   cg_rate                      -1
+[XT_PBT_SCALES]   cg_outside                   -10
+[XT_PBT_SCALES]   diagonal_pair_gait           +1.2
+[XT_PBT_SCALES]   stroke_headroom              +1.5
+[XT_PBT_SCALES]   track_lin_vel_x_progress     +3
+[XT_PBT_SCALES]   ride_attitude_rate           -2.462
+[XT_PBT_SCALES]   fall_penalty                 -12500
+[XT_PBT_SCALES]   stand_hold                   -3
+[XT_PBT_SCALES]   track_lin_vel_x_wide         +5
+[XT_PBT_SCALES]   thigh_drive                  +2
+[XT_PBT_SCALES]   sustained_torque             -3
+Setting seed: 7
+Warp 1.15.0 initialized:
+   CUDA Toolkit 12.9, Driver 12.9
+   Devices:
+     "cpu"      : "x86_64"
+     "cuda:0"   : "NVIDIA RTX A6000" (47 GiB, sm_86, mempool enabled)
+   Kernel cache:
+     /home/b24cm1068/.cache/warp/1.15.0
+/DATA2/b24cm1068/miniconda3/envs/dhav/lib/python3.12/site-packages/mjlab/scene/scene.py:66: UserWarning: Entity 'robot' has 3 keyframes; only the first one will be used.
+  self._add_entities()
+/DATA2/b24cm1068/miniconda3/envs/dhav/lib/python3.12/site-packages/mjlab/scene/scene.py:66: UserWarning: Entity 'robot' has non-default <option> fields (cone, impratio, integrator, timestep) that will not be propagated by MjSpec.attach(). Use MujocoCfg instead.
+  self._add_entities()
+WARNING: Attach conflict when attaching 'dhav1w' to 'mjlab scene', policy is 'warning'
+timestep: parent has 0.002, child has 0.0005, keeping parent value
+impratio: parent has 1, child has 100, keeping parent value
+integrator: parent has 0, child has 1, keeping parent value
+cone: parent has 0, child has 1, keeping parent value
+
+/DATA2/b24cm1068/miniconda3/envs/dhav/lib/python3.12/site-packages/mjlab/sim/sim.py:252: UserWarning: Attach conflict when attaching 'dhav1w' to 'mjlab scene', policy is 'warning'
+timestep: parent has 0.002, child has 0.0005, keeping parent value
+impratio: parent has 1, child has 100, keeping parent value
+integrator: parent has 0, child has 1, keeping parent value
+cone: parent has 0, child has 1, keeping parent value
+  compiled = spec.compile()
+Module mujoco_warp._src.smooth c4020f1 load on device 'cuda:0' took 3.37 ms  (cached)
+Module _nxn_broadphase__locals__kernel_cd21dc9b cd21dc9 load on device 'cuda:0' took 0.48 ms  (cached)
+Module ccd_hfield_kernel_builder__locals__ccd_hfield_kernel_0d470a88 0d470a8 load on device 'cuda:0' took 1.69 ms  (cached)
+Module ccd_hfield_kernel_builder__locals__ccd_hfield_kernel_9351116c 9351116 load on device 'cuda:0' took 1.74 ms  (cached)
+Module ccd_kernel_builder__locals__ccd_kernel_a7343ea3 a7343ea load on device 'cuda:0' took 1.46 ms  (cached)
+Module ccd_kernel_builder__locals__ccd_kernel_a7343ea3 d0387bb load on device 'cuda:0' took 1.48 ms  (cached)
+Module ccd_kernel_builder__locals__ccd_kernel_3c2dbb73 3c2dbb7 load on device 'cuda:0' took 1.46 ms  (cached)
+Module ccd_kernel_builder__locals__ccd_kernel_3c2dbb73 9d781a9 load on device 'cuda:0' took 1.46 ms  (cached)
+Module ccd_kernel_builder__locals__ccd_kernel_cbeadd26 cbeadd2 load on device 'cuda:0' took 2.05 ms  (cached)
+Module ccd_kernel_builder__locals__ccd_kernel_cbeadd26 5934896 load on device 'cuda:0' took 2.00 ms  (cached)
+Module _primitive_narrowphase__locals__primitive_narrowphase_a33400a1 a33400a load on device 'cuda:0' took 0.42 ms  (cached)
+Module mujoco_warp._src.constraint 36c8060 load on device 'cuda:0' took 0.36 ms  (cached)
+Module _friction_dof__locals__kernel_0cd98302 0cd9830 load on device 'cuda:0' took 0.47 ms  (cached)
+Module _limit_slide_hinge__locals__kernel_7e77232e 7e77232 load on device 'cuda:0' took 0.48 ms  (cached)
+Module _efc_contact_init__locals__kernel_db957632 db95763 load on device 'cuda:0' took 0.41 ms  (cached)
+Module _efc_contact_jac_dense__locals__kernel_15133f64 884864c load on device 'cuda:0' took 0.48 ms  (cached)
+Module _efc_contact_update__locals__kernel_e1a06f21 e1a06f2 load on device 'cuda:0' took 0.45 ms  (cached)
+Module mujoco_warp._src.sensor de892d8 load on device 'cuda:0' took 2.36 ms  (cached)
+Module mujoco_warp._src.forward bfd9fb5 load on device 'cuda:0' took 1.23 ms  (cached)
+Module mujoco_warp._src.passive d8c18c6 load on device 'cuda:0' took 1.73 ms  (cached)
+Module mujoco_warp._src.forward b068ad6 load on device 'cuda:0' took 1.18 ms  (cached)
+Module _qfrc_smooth__locals__kernel_3ac7164a 3ac7164 load on device 'cuda:0' took 0.38 ms  (cached)
+Module mujoco_warp._src.support ca784c5 load on device 'cuda:0' took 0.45 ms  (cached)
+Module _tile_cholesky_factorize_solve_block__locals__kernel_60466b99 75f6622 load on device 'cuda:0' took 30.35 ms  (cached)
+Module _solve_init_dof__locals__kernel_03c5735a 03c5735 load on device 'cuda:0' took 0.39 ms  (cached)
+Module mujoco_warp._src.solver 3a105a0 load on device 'cuda:0' took 1.85 ms  (cached)
+Module _solve_init_jaref_kernel__locals__kernel_b7c4a241 b7c4a24 load on device 'cuda:0' took 0.40 ms  (cached)
+Module mul_m_kernel__locals___mul_m_4f80c25f 4f80c25 load on device 'cuda:0' took 0.40 ms  (cached)
+Module _update_constraint_efc__locals__kernel_7b921a6e 7b921a6 load on device 'cuda:0' took 0.42 ms  (cached)
+Module _update_constraint_init_qfrc_constraint_dense__locals__kernel_87c13c1d 87c13c1 load on device 'cuda:0' took 0.39 ms  (cached)
+Module _update_gradient_zero_grad_dot__locals__kernel_ca4acd13 ca4acd1 load on device 'cuda:0' took 0.36 ms  (cached)
+Module _update_gradient_grad__locals__kernel_9e296ebd 9e296eb load on device 'cuda:0' took 0.38 ms  (cached)
+Module _update_gradient_JTDAJ_dense_tiled__locals__kernel_2f90a2d7 fa6332f load on device 'cuda:0' took 0.88 ms  (cached)
+Module _update_gradient_cholesky__locals__kernel_34625f6b 7497c59 load on device 'cuda:0' took 56.66 ms  (cached)
+Module _linesearch_iterative_kernel__locals__kernel_d431e7de 4c12f05 load on device 'cuda:0' took 0.84 ms  (cached)
+Module _contact_sort__locals__contact_sort_8d950af1 a76bf05 load on device 'cuda:0' took 0.48 ms  (cached)
+Module mujoco_warp._src.derivative 833f5d0 load on device 'cuda:0' took 1.02 ms  (cached)
+Module _next_time_builder__locals___next_time_8c8bbcbc 8c8bbcb load on device 'cuda:0' took 0.43 ms  (cached)
+Module reset_data__locals__reset_xfrc_applied_aec370af aec370a load on device 'cuda:0' took 0.38 ms  (cached)
+Module reset_data__locals__reset_M_96396a8d 96396a8 load on device 'cuda:0' took 0.35 ms  (cached)
+Module reset_data__locals__reset_mocap_b321694c b321694 load on device 'cuda:0' took 0.36 ms  (cached)
+Module reset_data__locals__reset_contact_88cd7446 88cd744 load on device 'cuda:0' took 0.38 ms  (cached)
+Module reset_data__locals__reset_sleep_1c5b28e7 1c5b28e load on device 'cuda:0' took 0.37 ms  (cached)
+Module reset_data__locals__reset_nworld_1ba8fb6e 1ba8fb6 load on device 'cuda:0' took 0.46 ms  (cached)
+Module mujoco_warp._src.render_util 97c6606 load on device 'cuda:0' took 0.56 ms  (cached)
+Module mujoco_warp._src.bvh f2c5137 load on device 'cuda:0' took 1.01 ms  (cached)
+Module mujoco_warp._src.ray afebb35 load on device 'cuda:0' took 1.19 ms  (cached)
+
++---------------------------------+
+|         Base Environment        |
++------------------------+--------+
+| Property               | Value  |
++------------------------+--------+
+| Number of environments | 1024   |
+| Environment device     | cuda:0 |
+| Environment seed       | 7      |
+| Physics step-size      | 0.005  |
+| Environment step-size  | 0.02   |
++------------------------+--------+
+
+[INFO] <EventManager> contains 4 active terms.
++-------------------------------------+
+| Active Event Terms in Mode: 'reset' |
++--------+----------------------------+
+| Index  | Name                       |
++--------+----------------------------+
+|   0    | reset_base                 |
+|   1    | reset_robot_joints         |
+|   2    | xt_adr_sample              |
+|   3    | tilt_gravity               |
+|   4    | wheel_max_speed            |
+|   5    | dash_reset                 |
++--------+----------------------------+
++---------------------------------------+
+| Active Event Terms in Mode: 'startup' |
++------------+--------------------------+
+|   Index    | Name                     |
++------------+--------------------------+
+|     0      | encoder_bias             |
++------------+--------------------------+
++--------------------------------------------------+
+|      Active Event Terms in Mode: 'interval'      |
++-------+----------------+-------------------------+
+| Index | Name           | Interval time range (s) |
++-------+----------------+-------------------------+
+|   0   | base_inertia   |        (4.0, 6.0)       |
+|   1   | wheel_friction |        (2.5, 4.0)       |
++-------+----------------+-------------------------+
++------------------------------------+
+| Active Event Terms in Mode: 'step' |
++-----------+------------------------+
+|   Index   | Name                   |
++-----------+------------------------+
+|     0     | omni_forces            |
++-----------+------------------------+
++-----------------------------+
+| Domain Randomization Fields |
++-------+---------------------+
+| Index | Field Name          |
++-------+---------------------+
+|   0   | body_mass           |
+|   1   | body_ipos           |
+|   2   | body_inertia        |
+|   3   | body_iquat          |
+|   4   | body_subtreemass    |
+|   5   | dof_invweight0      |
+|   6   | body_invweight0     |
+|   7   | tendon_length0      |
+|   8   | tendon_invweight0   |
+|   9   | actuator_acc0       |
+|   10  | geom_friction       |
+|   11  | dof_damping         |
++-------+---------------------+
+
+Module repeat_array_kernel_f3ffbc3f f56645b load on device 'cuda:0' took 0.41 ms  (cached)
+Module repeat_array_kernel_f3ffbc3f 4f333d3 load on device 'cuda:0' took 0.40 ms  (cached)
+Module repeat_array_kernel_f3ffbc3f 4e2538d load on device 'cuda:0' took 0.41 ms  (cached)
+Module repeat_array_kernel_f3ffbc3f a3edeb9 load on device 'cuda:0' took 0.44 ms  (cached)
+[INFO] <CommandManager> contains 2 active terms.
++--------------------------------------------+
+|            Active Command Terms            |
++-------+-----------+------------------------+
+| Index | Name      |          Type          |
++-------+-----------+------------------------+
+|   0   | twist     | Speed6VelocityCommand  |
+|   1   | base_pose | UniformBasePoseCommand |
++-------+-----------+------------------------+
+
+[INFO] <ActionManager> contains 8 active terms.
++---------------------------------+
+| Active Action Terms (shape: 16) |
++--------+---------+--------------+
+| Index  | Name    |    Dimension |
++--------+---------+--------------+
+|   0    | Pos_FL  |            3 |
+|   1    | Vel_FL  |            1 |
+|   2    | Pos_FR  |            3 |
+|   3    | Vel_FR  |            1 |
+|   4    | Pos_RL  |            3 |
+|   5    | Vel_RL  |            1 |
+|   6    | Pos_RR  |            3 |
+|   7    | Vel_RR  |            1 |
++--------+---------+--------------+
+
+[INFO] <ObservationManager> contains 2 groups.
++------------------------------------------------------------+
+| Active Observation Terms in Group: 'actor' (shape: (360,)) |
++--------+-------------------------+-------------------------+
+| Index  | Name                    |          Shape          |
++--------+-------------------------+-------------------------+
+|   0    | command                 |     (18,)  ← 6×(3,)     |
+|   1    | base_ang_vel            |     (18,)  ← 6×(3,)     |
+|   2    | projected_gravity       |     (18,)  ← 6×(3,)     |
+|   3    | joint_pos               |     (96,)  ← 6×(16,)    |
+|   4    | joint_vel               |     (96,)  ← 6×(16,)    |
+|   5    | actions                 |     (96,)  ← 6×(16,)    |
+|   6    | pose_commands           |     (18,)  ← 6×(3,)     |
++--------+-------------------------+-------------------------+
++-------------------------------------------------------------+
+| Active Observation Terms in Group: 'critic' (shape: (418,)) |
++----------+------------------------------------+-------------+
+|  Index   | Name                               |    Shape    |
++----------+------------------------------------+-------------+
+|    0     | command                            |     (3,)    |
+|    1     | base_ang_vel                       |     (3,)    |
+|    2     | projected_gravity                  |     (3,)    |
+|    3     | joint_pos                          |    (16,)    |
+|    4     | joint_vel                          |    (16,)    |
+|    5     | actions                            |    (16,)    |
+|    6     | pose_commands                      |     (3,)    |
+|    7     | base_lin_vel                       |     (3,)    |
+|    8     | height_scan                        |    (187,)   |
+|    9     | foot_air_time                      |     (4,)    |
+|    10    | foot_contact                       |     (4,)    |
+|    11    | foot_contact_forces                |    (12,)    |
+|    12    | foot_terrain_history               |    (144,)   |
+|    13    | payload                            |     (4,)    |
++----------+------------------------------------+-------------+
+
+[INFO] <TerminationManager> contains 6 active terms.
++-----------------------------------+
+|      Active Termination Terms     |
++-------+----------------+----------+
+| Index | Name           | Time Out |
++-------+----------------+----------+
+|   0   | time_out       |   True   |
+|   1   | base_contact   |  False   |
+|   2   | bad_root_state |  False   |
+|   3   | fell_over      |  False   |
+|   4   | nonfinite_obs  |   True   |
+|   5   | off_grid       |   True   |
++-------+----------------+----------+
+
+[INFO] <RewardManager> contains 39 active terms.
++---------------------------------------------+
+|             Active Reward Terms             |
++-------+--------------------------+----------+
+| Index | Name                     |   Weight |
++-------+--------------------------+----------+
+|   0   | stumble_reflex           |      2.0 |
+|   1   | lin_vel_z_l2             |     -2.0 |
+|   2   | ang_vel_xy_l2            |    -0.05 |
+|   3   | flat_orientation_l2      |     -2.0 |
+|   4   | upward                   |      1.0 |
+|   5   | base_height              |   -100.0 |
+|   6   | joint_torques_l2         | -2.5e-05 |
+|   7   | joint_acc_l2             | -2.5e-07 |
+|   8   | joint_acc_wheel_l2       | -2.5e-09 |
+|   9   | joint_pos_limits         |     -5.0 |
+|   10  | joint_power              |   -2e-05 |
+|   11  | soft_torque_limit        |     -5.0 |
+|   12  | stand_still              |     -2.0 |
+|   13  | joint_pos_penalty        |     -1.0 |
+|   14  | joint_deviation_hip      |     -0.1 |
+|   15  | joint_mirror             |    -0.05 |
+|   16  | action_rate_l2           |   -0.008 |
+|   17  | smoothness_legs          |   -0.008 |
+|   18  | undesired_contacts       |     -1.0 |
+|   19  | contact_forces           | -0.00015 |
+|   20  | track_lin_vel_x_exp      |      2.0 |
+|   21  | track_lin_vel_y_exp      |      2.0 |
+|   22  | track_ang_vel_z_exp      |      4.5 |
+|   23  | feet_air_time_step       |      1.0 |
+|   24  | feet_air_time_variance   |     -1.0 |
+|   25  | self_clearance           |     -1.0 |
+|   26  | nose_down_rate           |     -0.4 |
+|   27  | cg_circle                |     -1.0 |
+|   28  | cg_rate                  |     -1.0 |
+|   29  | cg_outside               |    -10.0 |
+|   30  | diagonal_pair_gait       |      1.2 |
+|   31  | stroke_headroom          |      1.5 |
+|   32  | track_lin_vel_x_progress |      3.0 |
+|   33  | ride_attitude_rate       |   -2.462 |
+|   34  | fall_penalty             | -12500.0 |
+|   35  | stand_hold               |     -3.0 |
+|   36  | track_lin_vel_x_wide     |      5.0 |
+|   37  | thigh_drive              |      2.0 |
+|   38  | sustained_torque         |     -3.0 |
++-------+--------------------------+----------+
+
+[INFO] <CurriculumManager> contains 1 active terms.
++-------------------------+
+| Active Curriculum Terms |
++-----------+-------------+
+|   Index   | Name        |
++-----------+-------------+
+|     0     | xt_adr      |
++-----------+-------------+
+
+[INFO] <MetricsManager> contains 1 active terms.
++-------------------------+
+|   Active Metrics Terms  |
++-------+-----------------+
+| Index | Name            |
++-------+-----------------+
+|   0   | mean_action_acc |
++-------+-----------------+
+
+[INFO] <NullRecorderManager> (inactive)
+Module mujoco_warp._src.io 466491b load on device 'cuda:0' took 1.30 ms  (cached)
+Module _tile_cholesky_factorize_block__locals__kernel_74c7d8fe 481b1b3 load on device 'cuda:0' took 25.78 ms  (cached)
+Module _tile_cholesky_solve_block__locals__kernel_569fe69b 47fb506 load on device 'cuda:0' took 26.25 ms  (cached)
+--------------------------------------------------------------------------------
+Resolved observation sets: 
+	 actor :  ('actor',)
+	 critic :  ('critic',)
+--------------------------------------------------------------------------------
+Actor Model: MLPModel(
+  (obs_normalizer): Identity()
+  (distribution): GaussianDistribution()
+  (mlp): MLP(
+    (0): Linear(in_features=360, out_features=512, bias=True)
+    (1): ELU(alpha=1.0)
+    (2): Linear(in_features=512, out_features=256, bias=True)
+    (3): ELU(alpha=1.0)
+    (4): Linear(in_features=256, out_features=128, bias=True)
+    (5): ELU(alpha=1.0)
+    (6): Linear(in_features=128, out_features=16, bias=True)
+  )
+)
+Critic Model: MLPModel(
+  (obs_normalizer): Identity()
+  (mlp): MLP(
+    (0): Linear(in_features=418, out_features=512, bias=True)
+    (1): ELU(alpha=1.0)
+    (2): Linear(in_features=512, out_features=256, bias=True)
+    (3): ELU(alpha=1.0)
+    (4): Linear(in_features=256, out_features=128, bias=True)
+    (5): ELU(alpha=1.0)
+    (6): Linear(in_features=128, out_features=1, bias=True)
+  )
+)
+[INFO] restored speed-curriculum state: {'_xt_speed_deploy_curr': {'last_step': 6999, 'band_pool': [284546.0, 999610.1270866394, 1627432.3775978088], 'ranges': {'lin_vel_x': [-1.5, 7.0], 'lin_vel_y': [-1.0, 1.0], 'ang_vel_z': [-1.5, 1.5]}, 'band_x_rel_err': 0.6520087635610533, 'band_x_pool_cnt': 1259224.0, 'band_windows': [0.6368838163805731, 0.6236928674387308, 0.6520087635610533], 'band_x_level_err': 0.6375284824601191, 'x_demotions': 4}, '_xt_speed_adr': {'dims': {'kp_scale': {'nominal': 1.0, 'lim_lo': 0.75, 'lim_hi': 1.25, 'delta': 0.05, 'lo': 0.75, 'hi': 1.05, 'buf_lo': [], 'buf_hi': [], 'last_lo': nan, 'last_hi': nan, 'moves_lo': 0, 'moves_hi': 0, 'fixed': True}, 'kd_scale': {'nominal': 1.0, 'lim_lo': 0.75, 'lim_hi': 1.25, 'delta': 0.05, 'lo': 0.75, 'hi': 1.25, 'buf_lo': [], 'buf_hi': [], 'last_lo': nan, 'last_hi': nan, 'moves_lo': 0, 'moves_hi': 0, 'fixed': True}, 'effort_scale': {'nominal': 1.0, 'lim_lo': 0.85, 'lim_hi': 1.15, 'delta': 0.03, 'lo': 0.85, 'hi': 1.15, 'buf_lo': [], 'buf_hi': [], 'last_lo': nan, 'last_hi': nan, 'moves_lo': 0, 'moves_hi': 0, 'fixed': True}, 'motor_noise': {'nominal': 0.0, 'lim_lo': 0.0, 'lim_hi': 0.08, 'delta': 0.016, 'lo': 0.0, 'hi': 0.08, 'buf_lo': [], 'buf_hi': [], 'last_lo': nan, 'last_hi': nan, 'moves_lo': 0, 'moves_hi': 0, 'fixed': True}, 'link_mass_scale': {'nominal': 1.0, 'lim_lo': 0.92, 'lim_hi': 1.08, 'delta': 0.016, 'lo': 0.92, 'hi': 1.08, 'buf_lo': [], 'buf_hi': [], 'last_lo': nan, 'last_hi': nan, 'moves_lo': 0, 'moves_hi': 0, 'fixed': True}, 'joint_damping_scale': {'nominal': 1.0, 'lim_lo': 0.85, 'lim_hi': 1.15, 'delta': 0.03, 'lo': 0.85, 'hi': 1.15, 'buf_lo': [], 'buf_hi': [], 'last_lo': nan, 'last_hi': nan, 'moves_lo': 0, 'moves_hi': 0, 'fixed': True}, 'wheel_mu_spin': {'nominal': 0.02, 'lim_lo': 0.003, 'lim_hi': 0.05, 'delta': 0.006, 'lo': 0.003, 'hi': 0.05, 'buf_lo': [], 'buf_hi': [], 'last_lo': nan, 'last_hi': nan, 'moves_lo': 0, 'moves_hi': 0, 'fixed': True}, 'wheel_mu_roll': {'nominal': 0.01, 'lim_lo': 0.001, 'lim_hi': 0.025, 'delta': 0.003, 'lo': 0.001, 'hi': 0.025, 'buf_lo': [], 'buf_hi': [], 'last_lo': nan, 'last_hi': nan, 'moves_lo': 0, 'moves_hi': 0, 'fixed': True}, 'obs_noise_scale': {'nominal': 1.0, 'lim_lo': 1.0, 'lim_hi': 1.5, 'delta': 0.1, 'lo': 1.0, 'hi': 1.5, 'buf_lo': [], 'buf_hi': [], 'last_lo': nan, 'last_hi': nan, 'moves_lo': 0, 'moves_hi': 0, 'fixed': True}, 'push_offset': {'nominal': 0.0, 'lim_lo': 0.0, 'lim_hi': 1.0, 'delta': 0.2, 'lo': 0.0, 'hi': 0.2, 'buf_lo': [], 'buf_hi': [], 'last_lo': nan, 'last_hi': nan, 'moves_lo': 0, 'moves_hi': 0, 'fixed': True}, 'push_vertical': {'nominal': 0.0, 'lim_lo': 0.0, 'lim_hi': 0.7, 'delta': 0.14, 'lo': 0.0, 'hi': 0.0, 'buf_lo': [], 'buf_hi': [], 'last_lo': nan, 'last_hi': nan, 'moves_lo': 0, 'moves_hi': 0, 'fixed': True}, 'kick_force': {'nominal': 0.0, 'lim_lo': 0.0, 'lim_hi': 100.0, 'delta': 20.0, 'lo': 0.0, 'hi': 20.0, 'buf_lo': [], 'buf_hi': [], 'last_lo': nan, 'last_hi': nan, 'moves_lo': 0, 'moves_hi': 0, 'fixed': True}, 'pull_force': {'nominal': 0.0, 'lim_lo': 0.0, 'lim_hi': 60.0, 'delta': 12.0, 'lo': 0.0, 'hi': 12.0, 'buf_lo': [], 'buf_hi': [], 'last_lo': nan, 'last_hi': nan, 'moves_lo': 0, 'moves_hi': 0, 'fixed': True}}, 'updates': 3067, 'ref': {'0': [0.1529812268749145, 99.9999999999992], '6': [0.08737757324848575, 99.9999999999992], '9': [0.14714580597850654, 99.9999999999992], '4': [0.14331233795842532, 99.9999999999992], '5': [0.06788746446434653, 99.9999999999992], '8': [0.29662937549920537, 99.9999999999992], '7': [0.11185532163978237, 99.9999999999992], '3': [0.2092908632506063, 99.9999999999992], '2': [0.16581119614205128, 99.9999999999992], '1': [0.17661097677711277, 99.9999999999992]}, 'log': [(2449, 'push_offset', 'hi', 'hold'), (2635, 'kick_force', 'hi', 'widen'), (2690, 'pull_force', 'hi', 'hold'), (2741, 'push_vertical', 'hi', 'narrow'), (2816, 'push_offset', 'hi', 'narrow'), (3043, 'kick_force', 'hi', 'widen'), (3116, 'pull_force', 'hi', 'narrow'), (3170, 'push_vertical', 'hi', 'narrow'), (3276, 'push_offset', 'hi', 'widen'), (3415, 'kick_force', 'hi', 'narrow'), (3478, 'pull_force', 'hi', 'narrow'), (3592, 'push_vertical', 'hi', 'narrow'), (3617, 'push_offset', 'hi', 'narrow'), (3803, 'kick_force', 'hi', 'narrow'), (3810, 'pull_force', 'hi', 'narrow'), (3980, 'push_vertical', 'hi', 'narrow'), (4064, 'push_offset', 'hi', 'narrow'), (4207, 'pull_force', 'hi', 'narrow'), (4207, 'kick_force', 'hi', 'narrow'), (4405, 'push_vertical', 'hi', 'narrow'), (4453, 'push_offset', 'hi', 'narrow'), (4575, 'pull_force', 'hi', 'narrow'), (4579, 'kick_force', 'hi', 'narrow'), (4804, 'push_vertical', 'hi', 'widen'), (4838, 'push_offset', 'hi', 'narrow'), (4944, 'pull_force', 'hi', 'narrow'), (4992, 'kick_force', 'hi', 'widen'), (5192, 'push_vertical', 'hi', 'narrow'), (5256, 'push_offset', 'hi', 'widen'), (5344, 'pull_force', 'hi', 'narrow'), (5359, 'kick_force', 'hi', 'narrow'), (5551, 'push_vertical', 'hi', 'narrow'), (5653, 'push_offset', 'hi', 'narrow'), (5772, 'kick_force', 'hi', 'widen'), (5773, 'pull_force', 'hi', 'narrow'), (5981, 'push_vertical', 'hi', 'narrow'), (6019, 'push_offset', 'hi', 'widen'), (6168, 'pull_force', 'hi', 'widen'), (6190, 'kick_force', 'hi', 'narrow'), (6363, 'push_offset', 'hi', 'widen'), (6375, 'push_vertical', 'hi', 'narrow'), (6558, 'pull_force', 'hi', 'widen'), (6600, 'kick_force', 'hi', 'narrow'), (6753, 'push_offset', 'hi', 'narrow'), (6786, 'push_vertical', 'hi', 'narrow'), (6948, 'pull_force', 'hi', 'widen'), (7001, 'kick_force', 'hi', 'narrow'), (7190, 'push_vertical', 'hi', 'narrow'), (7197, 'push_offset', 'hi', 'widen'), (143, 'pull_force', 'hi', 'narrow'), (186, 'kick_force', 'hi', 'narrow'), (261, 'push_vertical', 'hi', 'narrow'), (299, 'push_offset', 'hi', 'narrow'), (449, 'pull_force', 'hi', 'narrow'), (507, 'kick_force', 'hi', 'narrow'), (634, 'push_vertical', 'hi', 'narrow'), (656, 'push_offset', 'hi', 'narrow'), (817, 'pull_force', 'hi', 'narrow'), (842, 'kick_force', 'hi', 'narrow'), (1000, 'push_vertical', 'hi', 'narrow'), (1048, 'push_offset', 'hi', 'narrow'), (1161, 'pull_force', 'hi', 'narrow'), (1191, 'kick_force', 'hi', 'narrow'), (1354, 'push_vertical', 'hi', 'narrow'), (1394, 'push_offset', 'hi', 'narrow'), (1475, 'pull_force', 'hi', 'narrow'), (1551, 'kick_force', 'hi', 'narrow'), (1748, 'push_vertical', 'hi', 'narrow'), (1812, 'push_offset', 'hi', 'narrow'), (1903, 'pull_force', 'hi', 'narrow'), (1933, 'kick_force', 'hi', 'narrow'), (2100, 'push_vertical', 'hi', 'narrow'), (2204, 'push_offset', 'hi', 'narrow'), (2228, 'pull_force', 'hi', 'narrow'), (2279, 'kick_force', 'hi', 'narrow'), (2526, 'push_vertical', 'hi', 'narrow'), (2595, 'push_offset', 'hi', 'widen'), (2645, 'kick_force', 'hi', 'narrow'), (2659, 'pull_force', 'hi', 'narrow'), (2946, 'push_vertical', 'hi', 'narrow'), (2993, 'push_offset', 'hi', 'narrow'), (3010, 'pull_force', 'hi', 'narrow'), (3011, 'kick_force', 'hi', 'narrow'), (3336, 'push_vertical', 'hi', 'narrow'), (3383, 'kick_force', 'hi', 'narrow'), (3431, 'pull_force', 'hi', 'narrow'), (3432, 'push_offset', 'hi', 'narrow'), (3744, 'push_vertical', 'hi', 'narrow'), (3760, 'kick_force', 'hi', 'widen'), (3777, 'pull_force', 'hi', 'narrow'), (3798, 'push_offset', 'hi', 'narrow'), (4122, 'push_vertical', 'hi', 'narrow'), (4126, 'kick_force', 'hi', 'narrow'), (4174, 'pull_force', 'hi', 'narrow'), (4185, 'push_offset', 'hi', 'narrow'), (4519, 'push_vertical', 'hi', 'narrow'), (4521, 'kick_force', 'hi', 'narrow'), (4535, 'pull_force', 'hi', 'narrow'), (4543, 'push_offset', 'hi', 'widen'), (4844, 'kick_force', 'hi', 'narrow'), (4908, 'pull_force', 'hi', 'narrow'), (4936, 'push_offset', 'hi', 'widen'), (4947, 'push_vertical', 'hi', 'narrow'), (5209, 'kick_force', 'hi', 'narrow'), (5326, 'push_offset', 'hi', 'narrow'), (5326, 'push_vertical', 'hi', 'hold'), (5333, 'pull_force', 'hi', 'narrow'), (5606, 'kick_force', 'hi', 'widen'), (5728, 'push_vertical', 'hi', 'widen'), (5734, 'pull_force', 'hi', 'widen'), (5745, 'push_offset', 'hi', 'narrow'), (5999, 'kick_force', 'hi', 'narrow'), (6095, 'push_vertical', 'hi', 'narrow'), (6098, 'push_offset', 'hi', 'narrow'), (6126, 'pull_force', 'hi', 'narrow'), (6374, 'kick_force', 'hi', 'widen'), (6476, 'push_offset', 'hi', 'widen'), (6501, 'push_vertical', 'hi', 'widen'), (6509, 'pull_force', 'hi', 'widen'), (6774, 'kick_force', 'hi', 'widen'), (6898, 'push_offset', 'hi', 'narrow'), (6914, 'pull_force', 'hi', 'widen'), (6933, 'push_vertical', 'hi', 'widen'), (7164, 'kick_force', 'hi', 'widen'), (95, 'push_vertical', 'hi', 'narrow'), (107, 'push_offset', 'hi', 'widen'), (136, 'pull_force', 'hi', 'widen'), (330, 'kick_force', 'hi', 'narrow'), (389, 'push_offset', 'hi', 'narrow'), (408, 'push_vertical', 'hi', 'narrow'), (424, 'pull_force', 'hi', 'narrow'), (706, 'kick_force', 'hi', 'narrow'), (788, 'push_vertical', 'hi', 'narrow'), (791, 'push_offset', 'hi', 'narrow'), (817, 'pull_force', 'hi', 'narrow'), (1072, 'kick_force', 'hi', 'narrow'), (1166, 'push_vertical', 'hi', 'narrow'), (1196, 'push_offset', 'hi', 'widen'), (1199, 'pull_force', 'hi', 'widen'), (1433, 'kick_force', 'hi', 'narrow'), (1527, 'push_vertical', 'hi', 'narrow'), (1527, 'pull_force', 'hi', 'narrow'), (1542, 'push_offset', 'hi', 'widen'), (1803, 'kick_force', 'hi', 'narrow'), (1910, 'push_offset', 'hi', 'widen'), (1911, 'push_vertical', 'hi', 'widen'), (1921, 'pull_force', 'hi', 'narrow'), (2218, 'kick_force', 'hi', 'narrow'), (2311, 'pull_force', 'hi', 'widen'), (2317, 'push_vertical', 'hi', 'widen'), (2317, 'push_offset', 'hi', 'widen'), (2558, 'kick_force', 'hi', 'narrow'), (2693, 'push_offset', 'hi', 'widen'), (2701, 'pull_force', 'hi', 'narrow'), (2725, 'push_vertical', 'hi', 'widen'), (2909, 'kick_force', 'hi', 'widen'), (3069, 'pull_force', 'hi', 'widen'), (3115, 'push_vertical', 'hi', 'narrow'), (3140, 'push_offset', 'hi', 'narrow'), (3283, 'kick_force', 'hi', 'narrow'), (3432, 'pull_force', 'hi', 'narrow'), (3509, 'push_vertical', 'hi', 'narrow'), (3515, 'push_offset', 'hi', 'narrow'), (3674, 'kick_force', 'hi', 'narrow'), (3785, 'pull_force', 'hi', 'narrow'), (3883, 'push_offset', 'hi', 'narrow'), (3892, 'push_vertical', 'hi', 'narrow'), (4046, 'kick_force', 'hi', 'narrow'), (4180, 'pull_force', 'hi', 'hold'), (4279, 'push_vertical', 'hi', 'narrow'), (4292, 'push_offset', 'hi', 'widen'), (4434, 'kick_force', 'hi', 'hold'), (4565, 'pull_force', 'hi', 'narrow'), (4680, 'push_offset', 'hi', 'narrow'), (4707, 'push_vertical', 'hi', 'widen'), (4810, 'kick_force', 'hi', 'narrow'), (4937, 'pull_force', 'hi', 'widen'), (5012, 'push_offset', 'hi', 'narrow'), (5081, 'push_vertical', 'hi', 'narrow'), (5180, 'kick_force', 'hi', 'narrow'), (5331, 'pull_force', 'hi', 'narrow'), (5400, 'push_offset', 'hi', 'narrow'), (5482, 'push_vertical', 'hi', 'narrow'), (5549, 'kick_force', 'hi', 'narrow'), (5736, 'pull_force', 'hi', 'widen'), (5791, 'push_offset', 'hi', 'widen'), (5886, 'push_vertical', 'hi', 'widen'), (5946, 'kick_force', 'hi', 'widen'), (6104, 'push_offset', 'hi', 'narrow'), (6134, 'pull_force', 'hi', 'narrow'), (6298, 'push_vertical', 'hi', 'narrow'), (6342, 'kick_force', 'hi', 'narrow'), (6501, 'push_offset', 'hi', 'widen'), (6579, 'pull_force', 'hi', 'narrow'), (6689, 'push_vertical', 'hi', 'narrow'), (6751, 'kick_force', 'hi', 'narrow'), (6889, 'push_offset', 'hi', 'narrow'), (6945, 'pull_force', 'hi', 'narrow'), (7089, 'push_vertical', 'hi', 'widen'), (7149, 'kick_force', 'hi', 'widen')]}}
+[WARN] warm start: terrain state not carried (grid (10, 6) vs (10, 6), envs 4096 vs 1024)
+
+== /DATA2/b24cm1068/VINAMRA_RL/xt_final_submission_7ms/logs/robustmaxnew7/hub/rounds/r01/m1/out/model_300.pt
+  first self-contacts 73 (0.08 per 1000 robot-steps); followed by a fall within 1 s: 11 (15 %); all falls 13
+  top pairs: [(('FR_calf', 'FR_hip'), 20), (('FL_calf', 'FL_hip'), 16), (('FL_wheel', 'RL_wheel'), 7), (('FR_thigh', 'base'), 6), (('FL_wheel', 'RL_hip'), 4), (('FR_wheel', 'RR_wheel'), 4), (('RR_calf', 'RR_hip'), 3), (('RL_calf', 'RL_hip'), 3)]
