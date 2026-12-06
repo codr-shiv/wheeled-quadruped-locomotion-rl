@@ -78,4 +78,3 @@ logs/convergence/*/eval/*/export/
 logs/convergence/*.train.log
 logs/convergence/**/*.partial.jsonl
 
-CLAUDE.md
