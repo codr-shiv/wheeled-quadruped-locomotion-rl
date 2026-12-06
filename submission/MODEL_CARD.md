@@ -1,47 +1,45 @@
 # Model card: final.pt (team 8914)
 
-- **Policy:** step 19 **C75**, `model_1000.pt` of run `logs/speed6/19_C75/runs/2026-12-05_23-06-25_C75` =
-  `logs/speed6/19_C75/selected/model_1000.pt` = `submission/final_weights.pt`.
+- **Policy:** step 18 **FT1**, `model_300.pt` of run `logs/finetune/FT1/runs/2026-12-05_20-26-42_FT1` (GPU3 run
+  `rm7_r01_m1`) = `logs/finetune/FT1/selected/model_300.pt` = `submission/final_weights.pt`.
 - **Lineage:** S0 -> S1 -> S2 -> S3 -> S4 -> S4S -> S4T -> S4V (model_3000) -> S5A -> S5P -> S6 (model_200) -> S7 -> S8 ->
-  SX (model_399) -> SW1 (model_300) -> SW2 (model_300) -> S70 (model_299) -> S75 (model_300) -> E75 (model_399) ->
-  C75 (model_1000). One command from iteration 0: `python train/run_all.py` (stage names: `logs/STAGE_NAMES.md`).
-- **C75 (action-std convergence, method A):** AnchoredPPO on E75_399 in E75's environment
-  (`configs/branches/E75.yaml`, cap 7.5 m/s, 35 rad/s wheels sampled at 33-35 rad/s per robot, exact +20 ms
-  sensor delay on half the robots, 3D slopes <= 25 deg, extra self-clearance); std 1.864 -> 0.250
-  geometric over 1000 iterations (held to 1200); KL anchor beta 3.0 to E75_399, scaled by the current std; the
-  exploration noise taken from the policy is injected into the environment (`XT_ACT_PERTURB=1.0`); entropy 0; seed 42
-  (`train/branches/launch_conv2.sh`). model_1000 = the end of the anneal.
-- **Mean action std** of the checkpoint (`distribution.std_param`): **0.250** (every joint 0.25; organisers: < 0.3).
-  `final.pt` runs the deterministic mean action.
+  SX (model_399) -> SW1 (model_300) -> SW2 (model_300) -> S70 (model_299) -> S75 (model_300) -> FT1 (model_300). One
+  command from iteration 0: `python train/run_all.py` (stage names and log locations: `logs/README.md`).
+- **FT1 (robustness fine-tune, `docs/finetune/FT1.md`):** warm start + KL anchor beta 0.15 (every command) = S75_300;
+  task E2E-PBT = S75's environment (`configs/branches/FT1.yaml`: SW2.yaml + wheel bias 2.0) with reward group G1
+  (attitude / CG terms) x1.4 and force ranges frozen at S4V's; cap 7.0 m/s; 33-35 rad/s wheels weighted toward 35;
+  501 iterations, seed 3001, 4096 robots (`train/branches/launch_finetune.sh`). model_300 chosen over model_500 by
+  the search's Stage A (3 vs 23 falls on 144 Terrain.py runs).
+- **Mean action std** of the checkpoint: **1.82**. No action-std convergence stage follows FT1 (organiser guideline
+  < 0.3). `final.pt` runs the deterministic mean action.
 - **Architecture:** MLP 360 -> 512 -> 256 -> 128 -> 16 (ELU), `runners/policy.py`; 50 Hz; input 6 x 60 history
   (term-major, oldest first, `deploy.yaml`); output 12 leg position targets + 4 wheel velocity targets. Training-only
   critic: 418-d (+4 payload inputs); the deployed actor uses joint states and IMU only.
-- **final.pt** (TorchScript, 1.4 MB) = zero-command wheel lock (cmd_eps 0.05, wheel speed < 8 rad/s, brake 0) ->
+- **final.pt** (TorchScript) = zero-command wheel lock (cmd_eps 0.05, wheel speed < 8 rad/s, brake 0) ->
   heading hold (gain 2.0, wz limit 1.5; yaw integrated from the gyro, only while moving with a zero yaw command) ->
-  command clamp vx -1.5..7.5 m/s, vy +-1.0 m/s, wz +-1.5 rad/s + lateral-acceleration envelope |wz| <= 2.943 / |vx| ->
-  actor. Exported by `train/run_all.py --export` (`scripts/export_deploy.py`).
-  - `final.pt` == `submission/final.pt`, sha256 `6be2a98cb75469e25464fb697641455b03b429e7288bb1f1f3815a2b91f1cf2a`
-  - `submission/final_weights.pt` sha256 `2afa778e678ff632ed7a7ff02877beaa65c7c0f51f210611676bfeae9254fe07`
-  - `deploy.yaml` == `submission/deploy.yaml`, sha256 `2d0e71dbf9627971cefd85e0f8a0b2a65e7f00eb536f87df0496a7841c8c6300`
+  command clamp vx -1.5..7.0 m/s (FT1's trained range), vy +-1.0 m/s, wz +-1.5 rad/s + lateral-acceleration envelope
+  |wz| <= 2.943 / |vx| -> actor. Exported by `train/run_all.py --export` (`scripts/export_deploy.py`).
+  - `final.pt` == `submission/final.pt`, sha256 `d8ca3ebeeb052ac4a583a47ba0bf487c38873369c10db7c11f8952d8ad4cbda8`
+  - `submission/final_weights.pt` sha256 `c0d8c0eff1c52357c154ff27591ccc4df5769340633b5c02f219bfbb1e63ae25`
+  - `deploy.yaml` == `submission/deploy.yaml`, sha256 `e9b17b8d5e825aa227a7c0d3a9e903ceb24f8739e92d3c990c60fcfd9567f52c`
 - **Actuators** (`dhav1w_constants.py`, `dhav1w.xml`, `deploy.yaml`): legs = the official XTerra curve (hip / thigh
   38.71 N.m, 24.3 rad/s; calf 77.42 N.m, 12.15 rad/s; braking flipped). Wheels: DC law, 14 N.m stall, 38.85 rad/s
   no-load, friction loss 0.2, damping 0.0339 -> 35 rad/s actual top speed (3.01 m/s rolling limit); wheel action clip
   +-45 rad/s (the policy interface).
 
-## Evaluation (simulation, 35 rad/s wheels; `logs/eval/EVALUATION.md`)
+## Evaluation (simulation; GPU3's search evaluation of model_300, wheels capped at 34 rad/s)
+
+Files: `logs/finetune/FT1/gpu3_r01_m1/` (`metrics.json`, `fresh.json`, `eval/`). The submission battery
+(`logs/eval/EVALUATION.md`) is written by `python train/run_all.py --export`.
 
 | measure | final.pt |
 |---|---|
-| flat speed, command 6.5 / 7.0 / 7.5 m/s, 0 kg | 6.80 / 6.94 / 7.03 m/s |
-| flat speed, command 6.5 / 7.0 / 7.5 m/s, 10 kg | 6.10 / 5.98 / 5.04 m/s |
-| organiser starter evaluator (step from standstill), 0 kg at 7.0 / 10 kg at 6.5 m/s | 6.94 / 5.52 m/s |
-| mechanical CoT at 3 / 5 m/s | 0.319 / 0.390 |
-| 250 N pushes / kicks, standing (10 kg) and moving at 1 / 3 / 5 m/s | no falls |
-| lateral 1 m/s, yaw 1 rad/s (friction 0.4-1.6) | 0.77 m/s, 0.93-1.03 rad/s, no falls |
-| Terrain.py broad screen, 10 kg at a corner, random per-wheel friction (288 + 288 runs) | 35 + 25 falls (123/288 with +20 ms delay) |
-| slope battery 15 / 20 / 25 deg | 0 / 72 falls |
-| deploy audit | 279 / 307 checks |
-| worst 5 s thigh RMS torque | 29.04 N.m |
+| flat speed, command 6.0 / 6.5 / 7.0 m/s, 0 kg | 6.04 / 6.41 / 6.60 m/s |
+| flat speed, command 6.0 / 6.5 / 7.0 m/s, 10 kg | 5.70 / 5.77 / 5.04 m/s |
+| Terrain.py broad screen, 10 kg at a corner, random per-wheel friction (288 + 288 fresh runs) | 13 + 13 falls |
+| slope battery 15 / 20 / 25 deg | 0 / 72 falls, 0 self-contacts |
+| deploy audit | 276 / 307 checks, 0 falls, 0 self-contacts |
+| worst sustained thigh torque at 7.0 m/s | 27.3 N.m |
 
-**Known limits:** most Terrain.py falls come with the 10 kg payload at a front corner (front-left 29 / 144, front-right
-22 / 144, rear 9 / 288); organiser starter evaluator hesitates on 10 kg step at 5.0 m/s (3.35 m/s mean); 10 kg top speed drops at a 7.5 m/s command (5.04 m/s probe / 4.69 m/s organiser).
+**Known limits:** mean action std 1.82 (above the organisers' 0.3 guideline); fresh-seed falls concentrate on a 10 kg
+front corner (front-left 4, front-right 7 of 13); 10 kg top speed drops at a 7.0 m/s command (5.04 m/s).

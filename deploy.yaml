@@ -263,7 +263,7 @@ observations:
   params:
     command_name: twist
 - name: base_ang_vel
-  func: obs_delayed_obs_noise_scaled_builtin_sensor
+  func: obs_noise_scaled_builtin_sensor
   scale: 0.25
   clip:
   - -100.0
@@ -275,7 +275,7 @@ observations:
   params:
     sensor_name: robot/imu_ang_vel
 - name: projected_gravity
-  func: obs_delayed_obs_noise_scaled_projected_gravity
+  func: obs_noise_scaled_projected_gravity
   clip:
   - -100.0
   - 100.0
@@ -284,7 +284,7 @@ observations:
     n_min: -0.05
     n_max: 0.05
 - name: joint_pos_rel
-  func: obs_delayed_obs_noise_scaled_joint_pos_rel_without_wheel
+  func: obs_noise_scaled_joint_pos_rel_without_wheel
   clip:
   - -100.0
   - 100.0
@@ -295,7 +295,7 @@ observations:
   params:
     biased: true
 - name: joint_vel_rel
-  func: obs_delayed_obs_noise_scaled_joint_vel_rel
+  func: obs_noise_scaled_joint_vel_rel
   scale: 0.05
   clip:
   - -100.0
@@ -339,7 +339,7 @@ pose_command:
 twist_command:
   lin_vel_x:
   - -1.5
-  - 7.5
+  - 7.0
   lin_vel_y:
   - -1.0
   - 1.0
@@ -368,7 +368,7 @@ command_clamp:
   in_policy: true
   lin_vel_x:
   - -1.5
-  - 7.5
+  - 7.0
   lin_vel_y:
   - -1.0
   - 1.0
