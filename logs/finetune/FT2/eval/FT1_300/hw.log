@@ -1,0 +1,1187 @@
+[hw_readiness] policy=final.pt (sha256=f0a624b7771d) | thresholds=2.2.0-xterra-selfcol-refined
+[hw_readiness] deploy=/home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/deploy.yaml | agent=/home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/agent.yaml | ckpt=/home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/final_weights.pt
+[hw_readiness] selected 48/462 scenarios | workers=8 | fast=False | law=xterra2026
+[hw_readiness] running 84 MuJoCo rollouts across 8 CPU workers...
+/home/team8914/interiit/xterra_final_submission/scripts/sim2sim_mujoco_dhav1w.py:698: UserWarning: 'torch.load' received a zip file that looks like a TorchScript archive dispatching to 'torch.jit.load' (call 'torch.jit.load' directly to silence this warning)
+  ckpt = torch.load(policy_path, map_location="cpu", weights_only=False)
+/home/team8914/interiit/xterra_final_submission/scripts/sim2sim_mujoco_dhav1w.py:698: UserWarning: 'torch.load' received a zip file that looks like a TorchScript archive dispatching to 'torch.jit.load' (call 'torch.jit.load' directly to silence this warning)
+  ckpt = torch.load(policy_path, map_location="cpu", weights_only=False)
+/home/team8914/interiit/xterra_final_submission/scripts/sim2sim_mujoco_dhav1w.py:698: UserWarning: 'torch.load' received a zip file that looks like a TorchScript archive dispatching to 'torch.jit.load' (call 'torch.jit.load' directly to silence this warning)
+  ckpt = torch.load(policy_path, map_location="cpu", weights_only=False)
+/home/team8914/interiit/xterra_final_submission/scripts/sim2sim_mujoco_dhav1w.py:698: UserWarning: 'torch.load' received a zip file that looks like a TorchScript archive dispatching to 'torch.jit.load' (call 'torch.jit.load' directly to silence this warning)
+  ckpt = torch.load(policy_path, map_location="cpu", weights_only=False)
+/home/team8914/interiit/xterra_final_submission/scripts/sim2sim_mujoco_dhav1w.py:698: UserWarning: 'torch.load' received a zip file that looks like a TorchScript archive dispatching to 'torch.jit.load' (call 'torch.jit.load' directly to silence this warning)
+  ckpt = torch.load(policy_path, map_location="cpu", weights_only=False)
+/home/team8914/interiit/xterra_final_submission/scripts/sim2sim_mujoco_dhav1w.py:698: UserWarning: 'torch.load' received a zip file that looks like a TorchScript archive dispatching to 'torch.jit.load' (call 'torch.jit.load' directly to silence this warning)
+  ckpt = torch.load(policy_path, map_location="cpu", weights_only=False)
+/home/team8914/interiit/xterra_final_submission/scripts/sim2sim_mujoco_dhav1w.py:698: UserWarning: 'torch.load' received a zip file that looks like a TorchScript archive dispatching to 'torch.jit.load' (call 'torch.jit.load' directly to silence this warning)
+  ckpt = torch.load(policy_path, map_location="cpu", weights_only=False)
+/home/team8914/interiit/xterra_final_submission/scripts/sim2sim_mujoco_dhav1w.py:698: UserWarning: 'torch.load' received a zip file that looks like a TorchScript archive dispatching to 'torch.jit.load' (call 'torch.jit.load' directly to silence this warning)
+  ckpt = torch.load(policy_path, map_location="cpu", weights_only=False)
+[INFO] Reading deploy descriptor: /home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/deploy.yaml
+[WARN] Could not parse /home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/params/env.yaml for legacy obs detection: while constructing a Python object
+cannot find 'OriginType' in the module 'mjlab.viewer.viewer_config'
+  in "/home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/params/env.yaml", line 1612, column 16
+[INFO] Actuator model: DC motor torque-speed curve (deploy.yaml+xterra2026); per-joint JOINT-side parameters:
+         hip/thigh x8         tau_lim= 38.7 N.m  sat= 38.7  v_nl= 24.30 rad/s  v_corner= 48.60  [xterra2026]
+         calf x4              tau_lim= 77.4 N.m  sat= 77.4  v_nl= 12.15 rad/s  v_corner= 24.30  [xterra2026]
+         wheel x4             tau_lim= 14.0 N.m  sat= 14.0  v_nl= 38.85 rad/s  v_corner= 77.70  [deploy.yaml]
+[INFO] Raw action clip: ±100 (training wrapper contract)
+[INFO] RMP_02_base: policy history layout: term_major_oldest_first
+[INFO] Loaded TorchScript policy: /home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/final.pt
+[WARN] height minimum -0.3 m is below the trained 0 m; the lowest height commands extrapolate.
+[INFO] 6-D command policy: pose command (height, pitch, roll) = (+0.00 m from nominal → 0.44 m absolute, 0.00 rad, 0.00 rad) — held constant across the battery.
+[INFO] Reading deploy descriptor: /home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/deploy.yaml
+[INFO] Reading deploy descriptor: /home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/deploy.yaml
+[WARN] Could not parse /home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/params/env.yaml for legacy obs detection: while constructing a Python object
+cannot find 'OriginType' in the module 'mjlab.viewer.viewer_config'
+  in "/home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/params/env.yaml", line 1612, column 16
+[INFO] Actuator model: DC motor torque-speed curve (deploy.yaml+xterra2026); per-joint JOINT-side parameters:
+         hip/thigh x8         tau_lim= 38.7 N.m  sat= 38.7  v_nl= 24.30 rad/s  v_corner= 48.60  [xterra2026]
+         calf x4              tau_lim= 77.4 N.m  sat= 77.4  v_nl= 12.15 rad/s  v_corner= 24.30  [xterra2026]
+         wheel x4             tau_lim= 14.0 N.m  sat= 14.0  v_nl= 38.85 rad/s  v_corner= 77.70  [deploy.yaml]
+[INFO] Raw action clip: ±100 (training wrapper contract)
+[INFO] RMP_13_mod: policy history layout: term_major_oldest_first
+[INFO] Loaded TorchScript policy: /home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/final.pt
+[WARN] height minimum -0.3 m is below the trained 0 m; the lowest height commands extrapolate.
+[INFO] 6-D command policy: pose command (height, pitch, roll) = (+0.00 m from nominal → 0.44 m absolute, 0.00 rad, 0.00 rad) — held constant across the battery.
+[INFO] Reading deploy descriptor: /home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/deploy.yaml
+[INFO] Reading deploy descriptor: /home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/deploy.yaml
+[WARN] Could not parse /home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/params/env.yaml for legacy obs detection: while constructing a Python object
+cannot find 'OriginType' in the module 'mjlab.viewer.viewer_config'
+  in "/home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/params/env.yaml", line 1612, column 16
+[INFO] Actuator model: DC motor torque-speed curve (deploy.yaml+xterra2026); per-joint JOINT-side parameters:
+         hip/thigh x8         tau_lim= 38.7 N.m  sat= 38.7  v_nl= 24.30 rad/s  v_corner= 48.60  [xterra2026]
+         calf x4              tau_lim= 77.4 N.m  sat= 77.4  v_nl= 12.15 rad/s  v_corner= 24.30  [xterra2026]
+         wheel x4             tau_lim= 14.0 N.m  sat= 14.0  v_nl= 38.85 rad/s  v_corner= 77.70  [deploy.yaml]
+[INFO] Raw action clip: ±100 (training wrapper contract)
+[INFO] SLP_06: policy history layout: term_major_oldest_first
+[INFO] Loaded TorchScript policy: /home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/final.pt
+[WARN] height minimum -0.3 m is below the trained 0 m; the lowest height commands extrapolate.
+[INFO] 6-D command policy: pose command (height, pitch, roll) = (+0.00 m from nominal → 0.44 m absolute, 0.00 rad, 0.00 rad) — held constant across the battery.
+[INFO] Reading deploy descriptor: /home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/deploy.yaml
+[INFO] Reading deploy descriptor: /home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/deploy.yaml
+[WARN] Could not parse /home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/params/env.yaml for legacy obs detection: while constructing a Python object
+cannot find 'OriginType' in the module 'mjlab.viewer.viewer_config'
+  in "/home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/params/env.yaml", line 1612, column 16
+[INFO] Actuator model: DC motor torque-speed curve (deploy.yaml+xterra2026); per-joint JOINT-side parameters:
+         hip/thigh x8         tau_lim= 38.7 N.m  sat= 38.7  v_nl= 24.30 rad/s  v_corner= 48.60  [xterra2026]
+         calf x4              tau_lim= 77.4 N.m  sat= 77.4  v_nl= 12.15 rad/s  v_corner= 24.30  [xterra2026]
+         wheel x4             tau_lim= 14.0 N.m  sat= 14.0  v_nl= 38.85 rad/s  v_corner= 77.70  [deploy.yaml]
+[INFO] Raw action clip: ±100 (training wrapper contract)
+[INFO] SLP_13: policy history layout: term_major_oldest_first
+[INFO] Loaded TorchScript policy: /home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/final.pt
+[WARN] height minimum -0.3 m is below the trained 0 m; the lowest height commands extrapolate.
+[INFO] 6-D command policy: pose command (height, pitch, roll) = (+0.00 m from nominal → 0.44 m absolute, 0.00 rad, 0.00 rad) — held constant across the battery.
+[INFO] Reading deploy descriptor: /home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/deploy.yaml
+[INFO] Reading deploy descriptor: /home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/deploy.yaml
+[WARN] Could not parse /home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/params/env.yaml for legacy obs detection: while constructing a Python object
+cannot find 'OriginType' in the module 'mjlab.viewer.viewer_config'
+  in "/home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/params/env.yaml", line 1612, column 16
+[INFO] Actuator model: DC motor torque-speed curve (deploy.yaml+xterra2026); per-joint JOINT-side parameters:
+         hip/thigh x8         tau_lim= 38.7 N.m  sat= 38.7  v_nl= 24.30 rad/s  v_corner= 48.60  [xterra2026]
+         calf x4              tau_lim= 77.4 N.m  sat= 77.4  v_nl= 12.15 rad/s  v_corner= 24.30  [xterra2026]
+         wheel x4             tau_lim= 14.0 N.m  sat= 14.0  v_nl= 38.85 rad/s  v_corner= 77.70  [deploy.yaml]
+[INFO] Raw action clip: ±100 (training wrapper contract)
+[INFO] ACT_13: policy history layout: term_major_oldest_first
+[INFO] Loaded TorchScript policy: /home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/final.pt
+[WARN] height minimum -0.3 m is below the trained 0 m; the lowest height commands extrapolate.
+[INFO] 6-D command policy: pose command (height, pitch, roll) = (+0.00 m from nominal → 0.44 m absolute, 0.00 rad, 0.00 rad) — held constant across the battery.
+[INFO] Reading deploy descriptor: /home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/deploy.yaml
+[INFO] Reading deploy descriptor: /home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/deploy.yaml
+[WARN] Could not parse /home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/params/env.yaml for legacy obs detection: while constructing a Python object
+cannot find 'OriginType' in the module 'mjlab.viewer.viewer_config'
+  in "/home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/params/env.yaml", line 1612, column 16[INFO] Reading deploy descriptor: /home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/deploy.yaml
+[WARN] Could not parse /home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/params/env.yaml for legacy obs detection: while constructing a Python object
+cannot find 'OriginType' in the module 'mjlab.viewer.viewer_config'
+  in "/home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/params/env.yaml", line 1612, column 16
+[INFO] Actuator model: DC motor torque-speed curve (deploy.yaml+xterra2026); per-joint JOINT-side parameters:
+         hip/thigh x8         tau_lim= 38.7 N.m  sat= 38.7  v_nl= 24.30 rad/s  v_corner= 48.60  [xterra2026]
+         calf x4              tau_lim= 77.4 N.m  sat= 77.4  v_nl= 12.15 rad/s  v_corner= 24.30  [xterra2026]
+         wheel x4             tau_lim= 14.0 N.m  sat= 14.0  v_nl= 38.85 rad/s  v_corner= 77.70  [deploy.yaml]
+[INFO] Raw action clip: ±100 (training wrapper contract)
+[INFO] RMP_02_mod: policy history layout: term_major_oldest_first
+[INFO] Loaded TorchScript policy: /home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/final.pt
+[WARN] height minimum -0.3 m is below the trained 0 m; the lowest height commands extrapolate.
+[INFO] 6-D command policy: pose command (height, pitch, roll) = (+0.00 m from nominal → 0.44 m absolute, 0.00 rad, 0.00 rad) — held constant across the battery.
+[INFO] Reading deploy descriptor: /home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/deploy.yaml
+[INFO] Reading deploy descriptor: /home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/deploy.yaml
+[WARN] Could not parse /home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/params/env.yaml for legacy obs detection: while constructing a Python object
+cannot find 'OriginType' in the module 'mjlab.viewer.viewer_config'
+  in "/home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/params/env.yaml", line 1612, column 16
+[INFO] Actuator model: DC motor torque-speed curve (deploy.yaml+xterra2026); per-joint JOINT-side parameters:
+         hip/thigh x8         tau_lim= 38.7 N.m  sat= 38.7  v_nl= 24.30 rad/s  v_corner= 48.60  [xterra2026]
+         calf x4              tau_lim= 77.4 N.m  sat= 77.4  v_nl= 12.15 rad/s  v_corner= 24.30  [xterra2026]
+         wheel x4             tau_lim= 14.0 N.m  sat= 14.0  v_nl= 38.85 rad/s  v_corner= 77.70  [deploy.yaml]
+[INFO] Raw action clip: ±100 (training wrapper contract)
+[INFO] RMP_13_base: policy history layout: term_major_oldest_first
+[INFO] Loaded TorchScript policy: /home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/final.pt
+[WARN] height minimum -0.3 m is below the trained 0 m; the lowest height commands extrapolate.
+[INFO] 6-D command policy: pose command (height, pitch, roll) = (+0.00 m from nominal → 0.44 m absolute, 0.00 rad, 0.00 rad) — held constant across the battery.
+[INFO] Reading deploy descriptor: /home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/deploy.yaml
+[INFO] Reading deploy descriptor: /home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/deploy.yaml
+[WARN] Could not parse /home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/params/env.yaml for legacy obs detection: while constructing a Python object
+cannot find 'OriginType' in the module 'mjlab.viewer.viewer_config'
+  in "/home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/params/env.yaml", line 1612, column 16
+[INFO] Actuator model: DC motor torque-speed curve (deploy.yaml+xterra2026); per-joint JOINT-side parameters:
+         hip/thigh x8         tau_lim= 38.7 N.m  sat= 38.7  v_nl= 24.30 rad/s  v_corner= 48.60  [xterra2026]
+         calf x4              tau_lim= 77.4 N.m  sat= 77.4  v_nl= 12.15 rad/s  v_corner= 24.30  [xterra2026]
+         wheel x4             tau_lim= 14.0 N.m  sat= 14.0  v_nl= 38.85 rad/s  v_corner= 77.70  [deploy.yaml]
+[INFO] Raw action clip: ±100 (training wrapper contract)
+[INFO] SLP_06: policy history layout: term_major_oldest_first
+[INFO] Loaded TorchScript policy: /home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/final.pt
+[WARN] height minimum -0.3 m is below the trained 0 m; the lowest height commands extrapolate.
+[INFO] 6-D command policy: pose command (height, pitch, roll) = (+0.00 m from nominal → 0.44 m absolute, 0.00 rad, 0.00 rad) — held constant across the battery.
+[INFO] Reading deploy descriptor: /home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/deploy.yaml
+[INFO] Reading deploy descriptor: /home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/deploy.yaml
+[WARN] Could not parse /home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/params/env.yaml for legacy obs detection: while constructing a Python object
+cannot find 'OriginType' in the module 'mjlab.viewer.viewer_config'
+  in "/home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/params/env.yaml", line 1612, column 16
+[INFO] Actuator model: DC motor torque-speed curve (deploy.yaml+xterra2026); per-joint JOINT-side parameters:
+         hip/thigh x8         tau_lim= 38.7 N.m  sat= 38.7  v_nl= 24.30 rad/s  v_corner= 48.60  [xterra2026]
+         calf x4              tau_lim= 77.4 N.m  sat= 77.4  v_nl= 12.15 rad/s  v_corner= 24.30  [xterra2026]
+         wheel x4             tau_lim= 14.0 N.m  sat= 14.0  v_nl= 38.85 rad/s  v_corner= 77.70  [deploy.yaml]
+[INFO] Raw action clip: ±100 (training wrapper contract)
+[INFO] SLP_10: policy history layout: term_major_oldest_first
+[INFO] Loaded TorchScript policy: /home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/final.pt
+[WARN] height minimum -0.3 m is below the trained 0 m; the lowest height commands extrapolate.
+[INFO] 6-D command policy: pose command (height, pitch, roll) = (+0.00 m from nominal → 0.44 m absolute, 0.00 rad, 0.00 rad) — held constant across the battery.
+[INFO] Reading deploy descriptor: /home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/deploy.yaml
+[INFO] Reading deploy descriptor: /home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/deploy.yaml
+[WARN] Could not parse /home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/params/env.yaml for legacy obs detection: while constructing a Python object
+cannot find 'OriginType' in the module 'mjlab.viewer.viewer_config'
+  in "/home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/params/env.yaml", line 1612, column 16
+[INFO] Actuator model: DC motor torque-speed curve (deploy.yaml+xterra2026); per-joint JOINT-side parameters:
+         hip/thigh x8         tau_lim= 38.7 N.m  sat= 38.7  v_nl= 24.30 rad/s  v_corner= 48.60  [xterra2026]
+         calf x4              tau_lim= 77.4 N.m  sat= 77.4  v_nl= 12.15 rad/s  v_corner= 24.30  [xterra2026]
+         wheel x4             tau_lim= 14.0 N.m  sat= 14.0  v_nl= 38.85 rad/s  v_corner= 77.70  [deploy.yaml]
+[INFO] Raw action clip: ±100 (training wrapper contract)
+[INFO] TIP_08_mod: policy history layout: term_major_oldest_first
+[INFO] Loaded TorchScript policy: /home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/final.pt
+[WARN] height minimum -0.3 m is below the trained 0 m; the lowest height commands extrapolate.
+[INFO] 6-D command policy: pose command (height, pitch, roll) = (+0.00 m from nominal → 0.44 m absolute, 0.00 rad, 0.00 rad) — held constant across the battery.
+[INFO] Reading deploy descriptor: /home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/deploy.yaml
+[INFO] Reading deploy descriptor: /home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/deploy.yaml
+[WARN] Could not parse /home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/params/env.yaml for legacy obs detection: while constructing a Python object
+cannot find 'OriginType' in the module 'mjlab.viewer.viewer_config'
+  in "/home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/params/env.yaml", line 1612, column 16[INFO] Reading deploy descriptor: /home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/deploy.yaml
+[WARN] Could not parse /home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/params/env.yaml for legacy obs detection: while constructing a Python object
+cannot find 'OriginType' in the module 'mjlab.viewer.viewer_config'
+  in "/home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/params/env.yaml", line 1612, column 16
+[INFO] Actuator model: DC motor torque-speed curve (deploy.yaml+xterra2026); per-joint JOINT-side parameters:
+         hip/thigh x8         tau_lim= 38.7 N.m  sat= 38.7  v_nl= 24.30 rad/s  v_corner= 48.60  [xterra2026]
+         calf x4              tau_lim= 77.4 N.m  sat= 77.4  v_nl= 12.15 rad/s  v_corner= 24.30  [xterra2026]
+         wheel x4             tau_lim= 14.0 N.m  sat= 14.0  v_nl= 38.85 rad/s  v_corner= 77.70  [deploy.yaml]
+[INFO] Raw action clip: ±100 (training wrapper contract)
+[INFO] CMD_05: policy history layout: term_major_oldest_first
+[INFO] Loaded TorchScript policy: /home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/final.pt
+[WARN] height minimum -0.3 m is below the trained 0 m; the lowest height commands extrapolate.
+[INFO] 6-D command policy: pose command (height, pitch, roll) = (+0.00 m from nominal → 0.44 m absolute, 0.00 rad, 0.00 rad) — held constant across the battery.
+[INFO] Reading deploy descriptor: /home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/deploy.yaml
+[INFO] Reading deploy descriptor: /home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/deploy.yaml
+[WARN] Could not parse /home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/params/env.yaml for legacy obs detection: while constructing a Python object
+cannot find 'OriginType' in the module 'mjlab.viewer.viewer_config'
+  in "/home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/params/env.yaml", line 1612, column 16
+[INFO] Actuator model: DC motor torque-speed curve (deploy.yaml+xterra2026); per-joint JOINT-side parameters:
+         hip/thigh x8         tau_lim= 38.7 N.m  sat= 38.7  v_nl= 24.30 rad/s  v_corner= 48.60  [xterra2026]
+         calf x4              tau_lim= 77.4 N.m  sat= 77.4  v_nl= 12.15 rad/s  v_corner= 24.30  [xterra2026]
+         wheel x4             tau_lim= 14.0 N.m  sat= 14.0  v_nl= 38.85 rad/s  v_corner= 77.70  [deploy.yaml]
+[INFO] Raw action clip: ±100 (training wrapper contract)
+[INFO] SLP_05: policy history layout: term_major_oldest_first
+[INFO] Loaded TorchScript policy: /home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/final.pt
+[WARN] height minimum -0.3 m is below the trained 0 m; the lowest height commands extrapolate.
+[INFO] 6-D command policy: pose command (height, pitch, roll) = (+0.00 m from nominal → 0.44 m absolute, 0.00 rad, 0.00 rad) — held constant across the battery.
+[INFO] Reading deploy descriptor: /home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/deploy.yaml
+[INFO] Reading deploy descriptor: /home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/deploy.yaml
+[WARN] Could not parse /home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/params/env.yaml for legacy obs detection: while constructing a Python object
+cannot find 'OriginType' in the module 'mjlab.viewer.viewer_config'
+  in "/home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/params/env.yaml", line 1612, column 16
+[INFO] Actuator model: DC motor torque-speed curve (deploy.yaml+xterra2026); per-joint JOINT-side parameters:
+         hip/thigh x8         tau_lim= 38.7 N.m  sat= 38.7  v_nl= 24.30 rad/s  v_corner= 48.60  [xterra2026]
+         calf x4              tau_lim= 77.4 N.m  sat= 77.4  v_nl= 12.15 rad/s  v_corner= 24.30  [xterra2026]
+         wheel x4             tau_lim= 14.0 N.m  sat= 14.0  v_nl= 38.85 rad/s  v_corner= 77.70  [deploy.yaml]
+[INFO] Raw action clip: ±100 (training wrapper contract)
+[INFO] SLP_08: policy history layout: term_major_oldest_first
+[INFO] Loaded TorchScript policy: /home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/final.pt
+[WARN] height minimum -0.3 m is below the trained 0 m; the lowest height commands extrapolate.
+[INFO] 6-D command policy: pose command (height, pitch, roll) = (+0.00 m from nominal → 0.44 m absolute, 0.00 rad, 0.00 rad) — held constant across the battery.
+[INFO] Reading deploy descriptor: /home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/deploy.yaml
+[INFO] Reading deploy descriptor: /home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/deploy.yaml
+[WARN] Could not parse /home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/params/env.yaml for legacy obs detection: while constructing a Python object
+cannot find 'OriginType' in the module 'mjlab.viewer.viewer_config'
+  in "/home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/params/env.yaml", line 1612, column 16
+[INFO] Actuator model: DC motor torque-speed curve (deploy.yaml+xterra2026); per-joint JOINT-side parameters:
+         hip/thigh x8         tau_lim= 38.7 N.m  sat= 38.7  v_nl= 24.30 rad/s  v_corner= 48.60  [xterra2026]
+         calf x4              tau_lim= 77.4 N.m  sat= 77.4  v_nl= 12.15 rad/s  v_corner= 24.30  [xterra2026]
+         wheel x4             tau_lim= 14.0 N.m  sat= 14.0  v_nl= 38.85 rad/s  v_corner= 77.70  [deploy.yaml]
+[INFO] Raw action clip: ±100 (training wrapper contract)
+[INFO] TIP_08_mod: policy history layout: term_major_oldest_first
+[INFO] Loaded TorchScript policy: /home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/final.pt
+[WARN] height minimum -0.3 m is below the trained 0 m; the lowest height commands extrapolate.
+[INFO] 6-D command policy: pose command (height, pitch, roll) = (+0.00 m from nominal → 0.44 m absolute, 0.00 rad, 0.00 rad) — held constant across the battery.
+[INFO] Reading deploy descriptor: /home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/deploy.yaml
+[INFO] Reading deploy descriptor: /home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/deploy.yaml
+[WARN] Could not parse /home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/params/env.yaml for legacy obs detection: while constructing a Python object
+cannot find 'OriginType' in the module 'mjlab.viewer.viewer_config'
+  in "/home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/params/env.yaml", line 1612, column 16
+[INFO] Actuator model: DC motor torque-speed curve (deploy.yaml+xterra2026); per-joint JOINT-side parameters:
+         hip/thigh x8         tau_lim= 38.7 N.m  sat= 38.7  v_nl= 24.30 rad/s  v_corner= 48.60  [xterra2026]
+         calf x4              tau_lim= 77.4 N.m  sat= 77.4  v_nl= 12.15 rad/s  v_corner= 24.30  [xterra2026]
+         wheel x4             tau_lim= 14.0 N.m  sat= 14.0  v_nl= 38.85 rad/s  v_corner= 77.70  [deploy.yaml]
+[INFO] Raw action clip: ±100 (training wrapper contract)
+[INFO] ADV_02: policy history layout: term_major_oldest_first
+[INFO] Loaded TorchScript policy: /home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/final.pt
+[WARN] height minimum -0.3 m is below the trained 0 m; the lowest height commands extrapolate.
+[INFO] 6-D command policy: pose command (height, pitch, roll) = (+0.00 m from nominal → 0.44 m absolute, 0.00 rad, 0.00 rad) — held constant across the battery.
+[INFO] Reading deploy descriptor: /home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/deploy.yaml
+[INFO] Reading deploy descriptor: /home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/deploy.yaml
+[WARN] Could not parse /home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/params/env.yaml for legacy obs detection: while constructing a Python object
+cannot find 'OriginType' in the module 'mjlab.viewer.viewer_config'
+  in "/home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/params/env.yaml", line 1612, column 16[INFO] Reading deploy descriptor: /home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/deploy.yaml
+[WARN] Could not parse /home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/params/env.yaml for legacy obs detection: while constructing a Python object
+cannot find 'OriginType' in the module 'mjlab.viewer.viewer_config'
+  in "/home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/params/env.yaml", line 1612, column 16
+[INFO] Actuator model: DC motor torque-speed curve (deploy.yaml+xterra2026); per-joint JOINT-side parameters:
+         hip/thigh x8         tau_lim= 38.7 N.m  sat= 38.7  v_nl= 24.30 rad/s  v_corner= 48.60  [xterra2026]
+         calf x4              tau_lim= 77.4 N.m  sat= 77.4  v_nl= 12.15 rad/s  v_corner= 24.30  [xterra2026]
+         wheel x4             tau_lim= 14.0 N.m  sat= 14.0  v_nl= 38.85 rad/s  v_corner= 77.70  [deploy.yaml]
+[INFO] Raw action clip: ±100 (training wrapper contract)
+[INFO] RMP_04_base: policy history layout: term_major_oldest_first
+[INFO] Loaded TorchScript policy: /home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/final.pt
+[WARN] height minimum -0.3 m is below the trained 0 m; the lowest height commands extrapolate.
+[INFO] 6-D command policy: pose command (height, pitch, roll) = (+0.00 m from nominal → 0.44 m absolute, 0.00 rad, 0.00 rad) — held constant across the battery.
+[INFO] Reading deploy descriptor: /home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/deploy.yaml
+[INFO] Reading deploy descriptor: /home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/deploy.yaml
+[WARN] Could not parse /home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/params/env.yaml for legacy obs detection: while constructing a Python object
+cannot find 'OriginType' in the module 'mjlab.viewer.viewer_config'
+  in "/home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/params/env.yaml", line 1612, column 16
+[INFO] Actuator model: DC motor torque-speed curve (deploy.yaml+xterra2026); per-joint JOINT-side parameters:
+         hip/thigh x8         tau_lim= 38.7 N.m  sat= 38.7  v_nl= 24.30 rad/s  v_corner= 48.60  [xterra2026]
+         calf x4              tau_lim= 77.4 N.m  sat= 77.4  v_nl= 12.15 rad/s  v_corner= 24.30  [xterra2026]
+         wheel x4             tau_lim= 14.0 N.m  sat= 14.0  v_nl= 38.85 rad/s  v_corner= 77.70  [deploy.yaml]
+[INFO] Raw action clip: ±100 (training wrapper contract)
+[INFO] RMP_06: policy history layout: term_major_oldest_first
+[INFO] Loaded TorchScript policy: /home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/final.pt
+[WARN] height minimum -0.3 m is below the trained 0 m; the lowest height commands extrapolate.
+[INFO] 6-D command policy: pose command (height, pitch, roll) = (+0.00 m from nominal → 0.44 m absolute, 0.00 rad, 0.00 rad) — held constant across the battery.
+[INFO] Reading deploy descriptor: /home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/deploy.yaml
+[INFO] Reading deploy descriptor: /home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/deploy.yaml
+[WARN] Could not parse /home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/params/env.yaml for legacy obs detection: while constructing a Python object
+cannot find 'OriginType' in the module 'mjlab.viewer.viewer_config'
+  in "/home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/params/env.yaml", line 1612, column 16
+[INFO] Actuator model: DC motor torque-speed curve (deploy.yaml+xterra2026); per-joint JOINT-side parameters:
+         hip/thigh x8         tau_lim= 38.7 N.m  sat= 38.7  v_nl= 24.30 rad/s  v_corner= 48.60  [xterra2026]
+         calf x4              tau_lim= 77.4 N.m  sat= 77.4  v_nl= 12.15 rad/s  v_corner= 24.30  [xterra2026]
+         wheel x4             tau_lim= 14.0 N.m  sat= 14.0  v_nl= 38.85 rad/s  v_corner= 77.70  [deploy.yaml]
+[INFO] Raw action clip: ±100 (training wrapper contract)
+[INFO] SLP_06: policy history layout: term_major_oldest_first
+[INFO] Loaded TorchScript policy: /home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/final.pt
+[WARN] height minimum -0.3 m is below the trained 0 m; the lowest height commands extrapolate.
+[INFO] 6-D command policy: pose command (height, pitch, roll) = (+0.00 m from nominal → 0.44 m absolute, 0.00 rad, 0.00 rad) — held constant across the battery.
+[INFO] Reading deploy descriptor: /home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/deploy.yaml
+[INFO] Reading deploy descriptor: /home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/deploy.yaml
+[WARN] Could not parse /home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/params/env.yaml for legacy obs detection: while constructing a Python object
+cannot find 'OriginType' in the module 'mjlab.viewer.viewer_config'
+  in "/home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/params/env.yaml", line 1612, column 16
+[INFO] Actuator model: DC motor torque-speed curve (deploy.yaml+xterra2026); per-joint JOINT-side parameters:
+         hip/thigh x8         tau_lim= 38.7 N.m  sat= 38.7  v_nl= 24.30 rad/s  v_corner= 48.60  [xterra2026]
+         calf x4              tau_lim= 77.4 N.m  sat= 77.4  v_nl= 12.15 rad/s  v_corner= 24.30  [xterra2026]
+         wheel x4             tau_lim= 14.0 N.m  sat= 14.0  v_nl= 38.85 rad/s  v_corner= 77.70  [deploy.yaml]
+[INFO] Raw action clip: ±100 (training wrapper contract)
+[INFO] SLP_11: policy history layout: term_major_oldest_first
+[INFO] Loaded TorchScript policy: /home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/final.pt
+[WARN] height minimum -0.3 m is below the trained 0 m; the lowest height commands extrapolate.
+[INFO] 6-D command policy: pose command (height, pitch, roll) = (+0.00 m from nominal → 0.44 m absolute, 0.00 rad, 0.00 rad) — held constant across the battery.
+[INFO] Reading deploy descriptor: /home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/deploy.yaml
+[INFO] Reading deploy descriptor: /home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/deploy.yaml
+[WARN] Could not parse /home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/params/env.yaml for legacy obs detection: while constructing a Python object
+cannot find 'OriginType' in the module 'mjlab.viewer.viewer_config'
+  in "/home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/params/env.yaml", line 1612, column 16
+[INFO] Actuator model: DC motor torque-speed curve (deploy.yaml+xterra2026); per-joint JOINT-side parameters:
+         hip/thigh x8         tau_lim= 38.7 N.m  sat= 38.7  v_nl= 24.30 rad/s  v_corner= 48.60  [xterra2026]
+         calf x4              tau_lim= 77.4 N.m  sat= 77.4  v_nl= 12.15 rad/s  v_corner= 24.30  [xterra2026]
+         wheel x4             tau_lim= 14.0 N.m  sat= 14.0  v_nl= 38.85 rad/s  v_corner= 77.70  [deploy.yaml]
+[INFO] Raw action clip: ±100 (training wrapper contract)
+[INFO] TIP_08_base: policy history layout: term_major_oldest_first
+[INFO] Loaded TorchScript policy: /home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/final.pt
+[WARN] height minimum -0.3 m is below the trained 0 m; the lowest height commands extrapolate.
+[INFO] 6-D command policy: pose command (height, pitch, roll) = (+0.00 m from nominal → 0.44 m absolute, 0.00 rad, 0.00 rad) — held constant across the battery.
+[INFO] Reading deploy descriptor: /home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/deploy.yaml
+[INFO] Reading deploy descriptor: /home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/deploy.yaml
+[WARN] Could not parse /home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/params/env.yaml for legacy obs detection: while constructing a Python object
+cannot find 'OriginType' in the module 'mjlab.viewer.viewer_config'
+  in "/home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/params/env.yaml", line 1612, column 16[INFO] Reading deploy descriptor: /home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/deploy.yaml
+[WARN] Could not parse /home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/params/env.yaml for legacy obs detection: while constructing a Python object
+cannot find 'OriginType' in the module 'mjlab.viewer.viewer_config'
+  in "/home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/params/env.yaml", line 1612, column 16
+[INFO] Actuator model: DC motor torque-speed curve (deploy.yaml+xterra2026); per-joint JOINT-side parameters:
+         hip/thigh x8         tau_lim= 38.7 N.m  sat= 38.7  v_nl= 24.30 rad/s  v_corner= 48.60  [xterra2026]
+         calf x4              tau_lim= 77.4 N.m  sat= 77.4  v_nl= 12.15 rad/s  v_corner= 24.30  [xterra2026]
+         wheel x4             tau_lim= 14.0 N.m  sat= 14.0  v_nl= 38.85 rad/s  v_corner= 77.70  [deploy.yaml]
+[INFO] Raw action clip: ±100 (training wrapper contract)
+[INFO] RMP_03_mod: policy history layout: term_major_oldest_first
+[INFO] Loaded TorchScript policy: /home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/final.pt
+[WARN] height minimum -0.3 m is below the trained 0 m; the lowest height commands extrapolate.
+[INFO] 6-D command policy: pose command (height, pitch, roll) = (+0.00 m from nominal → 0.44 m absolute, 0.00 rad, 0.00 rad) — held constant across the battery.
+[INFO] Reading deploy descriptor: /home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/deploy.yaml
+[INFO] Reading deploy descriptor: /home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/deploy.yaml
+[WARN] Could not parse /home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/params/env.yaml for legacy obs detection: while constructing a Python object
+cannot find 'OriginType' in the module 'mjlab.viewer.viewer_config'
+  in "/home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/params/env.yaml", line 1612, column 16
+[INFO] Actuator model: DC motor torque-speed curve (deploy.yaml+xterra2026); per-joint JOINT-side parameters:
+         hip/thigh x8         tau_lim= 38.7 N.m  sat= 38.7  v_nl= 24.30 rad/s  v_corner= 48.60  [xterra2026]
+         calf x4              tau_lim= 77.4 N.m  sat= 77.4  v_nl= 12.15 rad/s  v_corner= 24.30  [xterra2026]
+         wheel x4             tau_lim= 14.0 N.m  sat= 14.0  v_nl= 38.85 rad/s  v_corner= 77.70  [deploy.yaml]
+[INFO] Raw action clip: ±100 (training wrapper contract)
+[INFO] RMP_21: policy history layout: term_major_oldest_first
+[INFO] Loaded TorchScript policy: /home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/final.pt
+[WARN] height minimum -0.3 m is below the trained 0 m; the lowest height commands extrapolate.
+[INFO] 6-D command policy: pose command (height, pitch, roll) = (+0.00 m from nominal → 0.44 m absolute, 0.00 rad, 0.00 rad) — held constant across the battery.
+[INFO] Reading deploy descriptor: /home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/deploy.yaml
+[INFO] Reading deploy descriptor: /home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/deploy.yaml
+[WARN] Could not parse /home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/params/env.yaml for legacy obs detection: while constructing a Python object
+cannot find 'OriginType' in the module 'mjlab.viewer.viewer_config'
+  in "/home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/params/env.yaml", line 1612, column 16
+[INFO] Actuator model: DC motor torque-speed curve (deploy.yaml+xterra2026); per-joint JOINT-side parameters:
+         hip/thigh x8         tau_lim= 38.7 N.m  sat= 38.7  v_nl= 24.30 rad/s  v_corner= 48.60  [xterra2026]
+         calf x4              tau_lim= 77.4 N.m  sat= 77.4  v_nl= 12.15 rad/s  v_corner= 24.30  [xterra2026]
+         wheel x4             tau_lim= 14.0 N.m  sat= 14.0  v_nl= 38.85 rad/s  v_corner= 77.70  [deploy.yaml]
+[INFO] Raw action clip: ±100 (training wrapper contract)
+[INFO] SLP_12: policy history layout: term_major_oldest_first
+[INFO] Loaded TorchScript policy: /home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/final.pt
+[WARN] height minimum -0.3 m is below the trained 0 m; the lowest height commands extrapolate.
+[INFO] 6-D command policy: pose command (height, pitch, roll) = (+0.00 m from nominal → 0.44 m absolute, 0.00 rad, 0.00 rad) — held constant across the battery.
+[INFO] Reading deploy descriptor: /home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/deploy.yaml
+[INFO] Reading deploy descriptor: /home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/deploy.yaml
+[WARN] Could not parse /home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/params/env.yaml for legacy obs detection: while constructing a Python object
+cannot find 'OriginType' in the module 'mjlab.viewer.viewer_config'
+  in "/home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/params/env.yaml", line 1612, column 16
+[INFO] Actuator model: DC motor torque-speed curve (deploy.yaml+xterra2026); per-joint JOINT-side parameters:
+         hip/thigh x8         tau_lim= 38.7 N.m  sat= 38.7  v_nl= 24.30 rad/s  v_corner= 48.60  [xterra2026]
+         calf x4              tau_lim= 77.4 N.m  sat= 77.4  v_nl= 12.15 rad/s  v_corner= 24.30  [xterra2026]
+         wheel x4             tau_lim= 14.0 N.m  sat= 14.0  v_nl= 38.85 rad/s  v_corner= 77.70  [deploy.yaml]
+[INFO] Raw action clip: ±100 (training wrapper contract)
+[INFO] TIP_08_mod: policy history layout: term_major_oldest_first
+[INFO] Loaded TorchScript policy: /home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/final.pt
+[WARN] height minimum -0.3 m is below the trained 0 m; the lowest height commands extrapolate.
+[INFO] 6-D command policy: pose command (height, pitch, roll) = (+0.00 m from nominal → 0.44 m absolute, 0.00 rad, 0.00 rad) — held constant across the battery.
+[INFO] Reading deploy descriptor: /home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/deploy.yaml
+[INFO] Reading deploy descriptor: /home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/deploy.yaml
+[WARN] Could not parse /home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/params/env.yaml for legacy obs detection: while constructing a Python object
+cannot find 'OriginType' in the module 'mjlab.viewer.viewer_config'
+  in "/home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/params/env.yaml", line 1612, column 16
+[INFO] Actuator model: DC motor torque-speed curve (deploy.yaml+xterra2026_dcbrake); per-joint JOINT-side parameters:
+         hip/thigh x8         tau_lim= 38.7 N.m  sat= 38.7  v_nl= 24.30 rad/s  v_corner= 48.60  [xterra2026_dcbrake]
+         calf x4              tau_lim= 77.4 N.m  sat= 77.4  v_nl= 12.15 rad/s  v_corner= 24.30  [xterra2026_dcbrake]
+         wheel x4             tau_lim= 14.0 N.m  sat= 14.0  v_nl= 38.85 rad/s  v_corner= 77.70  [deploy.yaml]
+[INFO] Raw action clip: ±100 (training wrapper contract)
+[INFO] TRQ_20_mod: policy history layout: term_major_oldest_first
+[INFO] Loaded TorchScript policy: /home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/final.pt
+[WARN] height minimum -0.3 m is below the trained 0 m; the lowest height commands extrapolate.
+[INFO] 6-D command policy: pose command (height, pitch, roll) = (+0.00 m from nominal → 0.44 m absolute, 0.00 rad, 0.00 rad) — held constant across the battery.
+[INFO] Reading deploy descriptor: /home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/deploy.yaml
+[INFO] Reading deploy descriptor: /home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/deploy.yaml
+[WARN] Could not parse /home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/params/env.yaml for legacy obs detection: while constructing a Python object
+cannot find 'OriginType' in the module 'mjlab.viewer.viewer_config'
+  in "/home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/params/env.yaml", line 1612, column 16[INFO] Reading deploy descriptor: /home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/deploy.yaml
+[WARN] Could not parse /home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/params/env.yaml for legacy obs detection: while constructing a Python object
+cannot find 'OriginType' in the module 'mjlab.viewer.viewer_config'
+  in "/home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/params/env.yaml", line 1612, column 16
+[INFO] Actuator model: DC motor torque-speed curve (deploy.yaml+xterra2026); per-joint JOINT-side parameters:
+         hip/thigh x8         tau_lim= 38.7 N.m  sat= 38.7  v_nl= 24.30 rad/s  v_corner= 48.60  [xterra2026]
+         calf x4              tau_lim= 77.4 N.m  sat= 77.4  v_nl= 12.15 rad/s  v_corner= 24.30  [xterra2026]
+         wheel x4             tau_lim= 14.0 N.m  sat= 14.0  v_nl= 38.85 rad/s  v_corner= 77.70  [deploy.yaml]
+[INFO] Raw action clip: ±100 (training wrapper contract)
+[INFO] RMP_04_mod: policy history layout: term_major_oldest_first
+[INFO] Loaded TorchScript policy: /home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/final.pt
+[WARN] height minimum -0.3 m is below the trained 0 m; the lowest height commands extrapolate.
+[INFO] 6-D command policy: pose command (height, pitch, roll) = (+0.00 m from nominal → 0.44 m absolute, 0.00 rad, 0.00 rad) — held constant across the battery.
+[INFO] Reading deploy descriptor: /home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/deploy.yaml
+[INFO] Reading deploy descriptor: /home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/deploy.yaml
+[WARN] Could not parse /home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/params/env.yaml for legacy obs detection: while constructing a Python object
+cannot find 'OriginType' in the module 'mjlab.viewer.viewer_config'
+  in "/home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/params/env.yaml", line 1612, column 16
+[INFO] Actuator model: DC motor torque-speed curve (deploy.yaml+xterra2026); per-joint JOINT-side parameters:
+         hip/thigh x8         tau_lim= 38.7 N.m  sat= 38.7  v_nl= 24.30 rad/s  v_corner= 48.60  [xterra2026]
+         calf x4              tau_lim= 77.4 N.m  sat= 77.4  v_nl= 12.15 rad/s  v_corner= 24.30  [xterra2026]
+         wheel x4             tau_lim= 14.0 N.m  sat= 14.0  v_nl= 38.85 rad/s  v_corner= 77.70  [deploy.yaml]
+[INFO] Raw action clip: ±100 (training wrapper contract)
+[INFO] SLP_05: policy history layout: term_major_oldest_first
+[INFO] Loaded TorchScript policy: /home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/final.pt
+[WARN] height minimum -0.3 m is below the trained 0 m; the lowest height commands extrapolate.
+[INFO] 6-D command policy: pose command (height, pitch, roll) = (+0.00 m from nominal → 0.44 m absolute, 0.00 rad, 0.00 rad) — held constant across the battery.
+[INFO] Reading deploy descriptor: /home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/deploy.yaml
+[INFO] Reading deploy descriptor: /home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/deploy.yaml
+[WARN] Could not parse /home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/params/env.yaml for legacy obs detection: while constructing a Python object
+cannot find 'OriginType' in the module 'mjlab.viewer.viewer_config'
+  in "/home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/params/env.yaml", line 1612, column 16
+[INFO] Actuator model: DC motor torque-speed curve (deploy.yaml+xterra2026); per-joint JOINT-side parameters:
+         hip/thigh x8         tau_lim= 38.7 N.m  sat= 38.7  v_nl= 24.30 rad/s  v_corner= 48.60  [xterra2026]
+         calf x4              tau_lim= 77.4 N.m  sat= 77.4  v_nl= 12.15 rad/s  v_corner= 24.30  [xterra2026]
+         wheel x4             tau_lim= 14.0 N.m  sat= 14.0  v_nl= 38.85 rad/s  v_corner= 77.70  [deploy.yaml]
+[INFO] Raw action clip: ±100 (training wrapper contract)
+[INFO] SLP_07: policy history layout: term_major_oldest_first
+[INFO] Loaded TorchScript policy: /home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/final.pt
+[WARN] height minimum -0.3 m is below the trained 0 m; the lowest height commands extrapolate.
+[INFO] 6-D command policy: pose command (height, pitch, roll) = (+0.00 m from nominal → 0.44 m absolute, 0.00 rad, 0.00 rad) — held constant across the battery.
+[INFO] Reading deploy descriptor: /home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/deploy.yaml
+[INFO] Reading deploy descriptor: /home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/deploy.yaml
+[WARN] Could not parse /home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/params/env.yaml for legacy obs detection: while constructing a Python object
+cannot find 'OriginType' in the module 'mjlab.viewer.viewer_config'
+  in "/home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/params/env.yaml", line 1612, column 16
+[INFO] Actuator model: DC motor torque-speed curve (deploy.yaml+xterra2026); per-joint JOINT-side parameters:
+         hip/thigh x8         tau_lim= 38.7 N.m  sat= 38.7  v_nl= 24.30 rad/s  v_corner= 48.60  [xterra2026]
+         calf x4              tau_lim= 77.4 N.m  sat= 77.4  v_nl= 12.15 rad/s  v_corner= 24.30  [xterra2026]
+         wheel x4             tau_lim= 14.0 N.m  sat= 14.0  v_nl= 38.85 rad/s  v_corner= 77.70  [deploy.yaml]
+[INFO] Raw action clip: ±100 (training wrapper contract)
+[INFO] TIP_08_base: policy history layout: term_major_oldest_first
+[INFO] Loaded TorchScript policy: /home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/final.pt
+[WARN] height minimum -0.3 m is below the trained 0 m; the lowest height commands extrapolate.
+[INFO] 6-D command policy: pose command (height, pitch, roll) = (+0.00 m from nominal → 0.44 m absolute, 0.00 rad, 0.00 rad) — held constant across the battery.
+[INFO] Reading deploy descriptor: /home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/deploy.yaml
+[INFO] Reading deploy descriptor: /home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/deploy.yaml
+[WARN] Could not parse /home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/params/env.yaml for legacy obs detection: while constructing a Python object
+cannot find 'OriginType' in the module 'mjlab.viewer.viewer_config'
+  in "/home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/params/env.yaml", line 1612, column 16
+[INFO] Actuator model: DC motor torque-speed curve (deploy.yaml+xterra2026); per-joint JOINT-side parameters:
+         hip/thigh x8         tau_lim= 38.7 N.m  sat= 38.7  v_nl= 24.30 rad/s  v_corner= 48.60  [xterra2026]
+         calf x4              tau_lim= 77.4 N.m  sat= 77.4  v_nl= 12.15 rad/s  v_corner= 24.30  [xterra2026]
+         wheel x4             tau_lim= 14.0 N.m  sat= 14.0  v_nl= 38.85 rad/s  v_corner= 77.70  [deploy.yaml]
+[INFO] Raw action clip: ±100 (training wrapper contract)
+[INFO] BDC_07: policy history layout: term_major_oldest_first
+[INFO] Loaded TorchScript policy: /home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/final.pt
+[WARN] height minimum -0.3 m is below the trained 0 m; the lowest height commands extrapolate.
+[INFO] 6-D command policy: pose command (height, pitch, roll) = (+0.00 m from nominal → 0.44 m absolute, 0.00 rad, 0.00 rad) — held constant across the battery.
+[INFO] Reading deploy descriptor: /home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/deploy.yaml
+[INFO] Reading deploy descriptor: /home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/deploy.yaml
+[WARN] Could not parse /home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/params/env.yaml for legacy obs detection: while constructing a Python object
+cannot find 'OriginType' in the module 'mjlab.viewer.viewer_config'
+  in "/home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/params/env.yaml", line 1612, column 16[INFO] Reading deploy descriptor: /home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/deploy.yaml
+[WARN] Could not parse /home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/params/env.yaml for legacy obs detection: while constructing a Python object
+cannot find 'OriginType' in the module 'mjlab.viewer.viewer_config'
+  in "/home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/params/env.yaml", line 1612, column 16
+[INFO] Actuator model: DC motor torque-speed curve (deploy.yaml+xterra2026); per-joint JOINT-side parameters:
+         hip/thigh x8         tau_lim= 38.7 N.m  sat= 38.7  v_nl= 24.30 rad/s  v_corner= 48.60  [xterra2026]
+         calf x4              tau_lim= 77.4 N.m  sat= 77.4  v_nl= 12.15 rad/s  v_corner= 24.30  [xterra2026]
+         wheel x4             tau_lim= 14.0 N.m  sat= 14.0  v_nl= 38.85 rad/s  v_corner= 77.70  [deploy.yaml]
+[INFO] Raw action clip: ±100 (training wrapper contract)
+[INFO] WRP_08: policy history layout: term_major_oldest_first
+[INFO] Loaded TorchScript policy: /home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/final.pt
+[WARN] height minimum -0.3 m is below the trained 0 m; the lowest height commands extrapolate.
+[INFO] 6-D command policy: pose command (height, pitch, roll) = (+0.00 m from nominal → 0.44 m absolute, 0.00 rad, 0.00 rad) — held constant across the battery.
+[INFO] Reading deploy descriptor: /home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/deploy.yaml
+[INFO] Reading deploy descriptor: /home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/deploy.yaml
+[WARN] Could not parse /home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/params/env.yaml for legacy obs detection: while constructing a Python object
+cannot find 'OriginType' in the module 'mjlab.viewer.viewer_config'
+  in "/home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/params/env.yaml", line 1612, column 16
+[INFO] Actuator model: DC motor torque-speed curve (deploy.yaml+xterra2026); per-joint JOINT-side parameters:
+         hip/thigh x8         tau_lim= 38.7 N.m  sat= 38.7  v_nl= 24.30 rad/s  v_corner= 48.60  [xterra2026]
+         calf x4              tau_lim= 77.4 N.m  sat= 77.4  v_nl= 12.15 rad/s  v_corner= 24.30  [xterra2026]
+         wheel x4             tau_lim= 14.0 N.m  sat= 14.0  v_nl= 38.85 rad/s  v_corner= 77.70  [deploy.yaml]
+[INFO] Raw action clip: ±100 (training wrapper contract)
+[INFO] SLP_05: policy history layout: term_major_oldest_first
+[INFO] Loaded TorchScript policy: /home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/final.pt
+[WARN] height minimum -0.3 m is below the trained 0 m; the lowest height commands extrapolate.
+[INFO] 6-D command policy: pose command (height, pitch, roll) = (+0.00 m from nominal → 0.44 m absolute, 0.00 rad, 0.00 rad) — held constant across the battery.
+[INFO] Reading deploy descriptor: /home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/deploy.yaml
+[INFO] Reading deploy descriptor: /home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/deploy.yaml
+[WARN] Could not parse /home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/params/env.yaml for legacy obs detection: while constructing a Python object
+cannot find 'OriginType' in the module 'mjlab.viewer.viewer_config'
+  in "/home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/params/env.yaml", line 1612, column 16
+[INFO] Actuator model: DC motor torque-speed curve (deploy.yaml+xterra2026); per-joint JOINT-side parameters:
+         hip/thigh x8         tau_lim= 38.7 N.m  sat= 38.7  v_nl= 24.30 rad/s  v_corner= 48.60  [xterra2026]
+         calf x4              tau_lim= 77.4 N.m  sat= 77.4  v_nl= 12.15 rad/s  v_corner= 24.30  [xterra2026]
+         wheel x4             tau_lim= 14.0 N.m  sat= 14.0  v_nl= 38.85 rad/s  v_corner= 77.70  [deploy.yaml]
+[INFO] Raw action clip: ±100 (training wrapper contract)
+[INFO] TIP_08_base: policy history layout: term_major_oldest_first
+[INFO] Loaded TorchScript policy: /home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/final.pt
+[WARN] height minimum -0.3 m is below the trained 0 m; the lowest height commands extrapolate.
+[INFO] 6-D command policy: pose command (height, pitch, roll) = (+0.00 m from nominal → 0.44 m absolute, 0.00 rad, 0.00 rad) — held constant across the battery.
+[INFO] Reading deploy descriptor: /home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/deploy.yaml
+[INFO] Reading deploy descriptor: /home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/deploy.yaml
+[WARN] Could not parse /home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/params/env.yaml for legacy obs detection: while constructing a Python object
+cannot find 'OriginType' in the module 'mjlab.viewer.viewer_config'
+  in "/home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/params/env.yaml", line 1612, column 16
+[INFO] Actuator model: DC motor torque-speed curve (deploy.yaml+xterra2026); per-joint JOINT-side parameters:
+         hip/thigh x8         tau_lim= 38.7 N.m  sat= 38.7  v_nl= 24.30 rad/s  v_corner= 48.60  [xterra2026]
+         calf x4              tau_lim= 77.4 N.m  sat= 77.4  v_nl= 12.15 rad/s  v_corner= 24.30  [xterra2026]
+         wheel x4             tau_lim= 14.0 N.m  sat= 14.0  v_nl= 38.85 rad/s  v_corner= 77.70  [deploy.yaml]
+[INFO] Raw action clip: ±100 (training wrapper contract)
+[INFO] TRQ_19_base: policy history layout: term_major_oldest_first
+[INFO] Loaded TorchScript policy: /home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/final.pt
+[WARN] height minimum -0.3 m is below the trained 0 m; the lowest height commands extrapolate.
+[INFO] 6-D command policy: pose command (height, pitch, roll) = (+0.00 m from nominal → 0.44 m absolute, 0.00 rad, 0.00 rad) — held constant across the battery.
+[INFO] Reading deploy descriptor: /home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/deploy.yaml
+[INFO] Reading deploy descriptor: /home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/deploy.yaml
+[WARN] Could not parse /home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/params/env.yaml for legacy obs detection: while constructing a Python object
+cannot find 'OriginType' in the module 'mjlab.viewer.viewer_config'
+  in "/home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/params/env.yaml", line 1612, column 16
+[INFO] Actuator model: DC motor torque-speed curve (deploy.yaml+xterra2026); per-joint JOINT-side parameters:
+         hip/thigh x8         tau_lim= 38.7 N.m  sat= 38.7  v_nl= 24.30 rad/s  v_corner= 48.60  [xterra2026]
+         calf x4              tau_lim= 77.4 N.m  sat= 77.4  v_nl= 12.15 rad/s  v_corner= 24.30  [xterra2026]
+         wheel x4             tau_lim= 14.0 N.m  sat= 14.0  v_nl= 38.85 rad/s  v_corner= 77.70  [deploy.yaml]
+[INFO] Raw action clip: ±100 (training wrapper contract)
+[INFO] CMB_01: policy history layout: term_major_oldest_first
+[INFO] Loaded TorchScript policy: /home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/final.pt
+[WARN] height minimum -0.3 m is below the trained 0 m; the lowest height commands extrapolate.
+[INFO] 6-D command policy: pose command (height, pitch, roll) = (+0.00 m from nominal → 0.44 m absolute, 0.00 rad, 0.00 rad) — held constant across the battery.
+[INFO] Reading deploy descriptor: /home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/deploy.yaml
+[INFO] Reading deploy descriptor: /home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/deploy.yaml
+[WARN] Could not parse /home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/params/env.yaml for legacy obs detection: while constructing a Python object
+cannot find 'OriginType' in the module 'mjlab.viewer.viewer_config'
+  in "/home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/params/env.yaml", line 1612, column 16[INFO] Reading deploy descriptor: /home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/deploy.yaml
+[WARN] Could not parse /home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/params/env.yaml for legacy obs detection: while constructing a Python object
+cannot find 'OriginType' in the module 'mjlab.viewer.viewer_config'
+  in "/home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/params/env.yaml", line 1612, column 16
+[INFO] Actuator model: DC motor torque-speed curve (deploy.yaml+xterra2026); per-joint JOINT-side parameters:
+         hip/thigh x8         tau_lim= 38.7 N.m  sat= 38.7  v_nl= 24.30 rad/s  v_corner= 48.60  [xterra2026]
+         calf x4              tau_lim= 77.4 N.m  sat= 77.4  v_nl= 12.15 rad/s  v_corner= 24.30  [xterra2026]
+         wheel x4             tau_lim= 14.0 N.m  sat= 14.0  v_nl= 38.85 rad/s  v_corner= 77.70  [deploy.yaml]
+[INFO] Raw action clip: ±100 (training wrapper contract)
+[INFO] RMP_03_base: policy history layout: term_major_oldest_first
+[INFO] Loaded TorchScript policy: /home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/final.pt
+[WARN] height minimum -0.3 m is below the trained 0 m; the lowest height commands extrapolate.
+[INFO] 6-D command policy: pose command (height, pitch, roll) = (+0.00 m from nominal → 0.44 m absolute, 0.00 rad, 0.00 rad) — held constant across the battery.
+[INFO] Reading deploy descriptor: /home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/deploy.yaml
+[INFO] Reading deploy descriptor: /home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/deploy.yaml
+[WARN] Could not parse /home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/params/env.yaml for legacy obs detection: while constructing a Python object
+cannot find 'OriginType' in the module 'mjlab.viewer.viewer_config'
+  in "/home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/params/env.yaml", line 1612, column 16
+[INFO] Actuator model: DC motor torque-speed curve (deploy.yaml+xterra2026); per-joint JOINT-side parameters:
+         hip/thigh x8         tau_lim= 38.7 N.m  sat= 38.7  v_nl= 24.30 rad/s  v_corner= 48.60  [xterra2026]
+         calf x4              tau_lim= 77.4 N.m  sat= 77.4  v_nl= 12.15 rad/s  v_corner= 24.30  [xterra2026]
+         wheel x4             tau_lim= 14.0 N.m  sat= 14.0  v_nl= 38.85 rad/s  v_corner= 77.70  [deploy.yaml]
+[INFO] Raw action clip: ±100 (training wrapper contract)
+[INFO] RMP_18: policy history layout: term_major_oldest_first
+[INFO] Loaded TorchScript policy: /home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/final.pt
+[WARN] height minimum -0.3 m is below the trained 0 m; the lowest height commands extrapolate.
+[INFO] 6-D command policy: pose command (height, pitch, roll) = (+0.00 m from nominal → 0.44 m absolute, 0.00 rad, 0.00 rad) — held constant across the battery.
+[INFO] Reading deploy descriptor: /home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/deploy.yaml
+[INFO] Reading deploy descriptor: /home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/deploy.yaml
+[WARN] Could not parse /home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/params/env.yaml for legacy obs detection: while constructing a Python object
+cannot find 'OriginType' in the module 'mjlab.viewer.viewer_config'
+  in "/home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/params/env.yaml", line 1612, column 16
+[INFO] Actuator model: DC motor torque-speed curve (deploy.yaml+xterra2026); per-joint JOINT-side parameters:
+         hip/thigh x8         tau_lim= 38.7 N.m  sat= 38.7  v_nl= 24.30 rad/s  v_corner= 48.60  [xterra2026]
+         calf x4              tau_lim= 77.4 N.m  sat= 77.4  v_nl= 12.15 rad/s  v_corner= 24.30  [xterra2026]
+         wheel x4             tau_lim= 14.0 N.m  sat= 14.0  v_nl= 38.85 rad/s  v_corner= 77.70  [deploy.yaml]
+[INFO] Raw action clip: ±100 (training wrapper contract)
+[INFO] SLP_09: policy history layout: term_major_oldest_first
+[INFO] Loaded TorchScript policy: /home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/final.pt
+[WARN] height minimum -0.3 m is below the trained 0 m; the lowest height commands extrapolate.
+[INFO] 6-D command policy: pose command (height, pitch, roll) = (+0.00 m from nominal → 0.44 m absolute, 0.00 rad, 0.00 rad) — held constant across the battery.
+[INFO] Reading deploy descriptor: /home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/deploy.yaml
+[INFO] Reading deploy descriptor: /home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/deploy.yaml
+[WARN] Could not parse /home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/params/env.yaml for legacy obs detection: while constructing a Python object
+cannot find 'OriginType' in the module 'mjlab.viewer.viewer_config'
+  in "/home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/params/env.yaml", line 1612, column 16
+[INFO] Actuator model: DC motor torque-speed curve (deploy.yaml+xterra2026); per-joint JOINT-side parameters:
+         hip/thigh x8         tau_lim= 38.7 N.m  sat= 38.7  v_nl= 24.30 rad/s  v_corner= 48.60  [xterra2026]
+         calf x4              tau_lim= 77.4 N.m  sat= 77.4  v_nl= 12.15 rad/s  v_corner= 24.30  [xterra2026]
+         wheel x4             tau_lim= 14.0 N.m  sat= 14.0  v_nl= 38.85 rad/s  v_corner= 77.70  [deploy.yaml]
+[INFO] Raw action clip: ±100 (training wrapper contract)
+[INFO] TRQ_08: policy history layout: term_major_oldest_first
+[INFO] Loaded TorchScript policy: /home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/final.pt
+[WARN] height minimum -0.3 m is below the trained 0 m; the lowest height commands extrapolate.
+[INFO] 6-D command policy: pose command (height, pitch, roll) = (+0.00 m from nominal → 0.44 m absolute, 0.00 rad, 0.00 rad) — held constant across the battery.
+[INFO] Reading deploy descriptor: /home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/deploy.yaml
+[INFO] Reading deploy descriptor: /home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/deploy.yaml
+[WARN] Could not parse /home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/params/env.yaml for legacy obs detection: while constructing a Python object
+cannot find 'OriginType' in the module 'mjlab.viewer.viewer_config'
+  in "/home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/params/env.yaml", line 1612, column 16
+[INFO] Actuator model: DC motor torque-speed curve (deploy.yaml+xterra2026); per-joint JOINT-side parameters:
+         hip/thigh x8         tau_lim= 38.7 N.m  sat= 38.7  v_nl= 24.30 rad/s  v_corner= 48.60  [xterra2026]
+         calf x4              tau_lim= 77.4 N.m  sat= 77.4  v_nl= 12.15 rad/s  v_corner= 24.30  [xterra2026]
+         wheel x4             tau_lim= 14.0 N.m  sat= 14.0  v_nl= 38.85 rad/s  v_corner= 77.70  [deploy.yaml]
+[INFO] Raw action clip: ±100 (training wrapper contract)
+[INFO] BDC_06: policy history layout: term_major_oldest_first
+[INFO] Loaded TorchScript policy: /home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/final.pt
+[WARN] height minimum -0.3 m is below the trained 0 m; the lowest height commands extrapolate.
+[INFO] 6-D command policy: pose command (height, pitch, roll) = (+0.00 m from nominal → 0.44 m absolute, 0.00 rad, 0.00 rad) — held constant across the battery.
+[INFO] Reading deploy descriptor: /home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/deploy.yaml
+[INFO] Reading deploy descriptor: /home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/deploy.yaml
+[WARN] Could not parse /home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/params/env.yaml for legacy obs detection: while constructing a Python object
+cannot find 'OriginType' in the module 'mjlab.viewer.viewer_config'
+  in "/home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/params/env.yaml", line 1612, column 16
+[INFO] Actuator model: DC motor torque-speed curve (deploy.yaml+xterra2026); per-joint JOINT-side parameters:
+         hip/thigh x8         tau_lim= 38.7 N.m  sat= 38.7  v_nl= 24.30 rad/s  v_corner= 48.60  [xterra2026]
+         calf x4              tau_lim= 77.4 N.m  sat= 77.4  v_nl= 12.15 rad/s  v_corner= 24.30  [xterra2026]
+         wheel x4             tau_lim= 14.0 N.m  sat= 14.0  v_nl= 38.85 rad/s  v_corner= 77.70  [deploy.yaml]
+[INFO] Raw action clip: ±100 (training wrapper contract)
+[INFO] TRQ_20_base: policy history layout: term_major_oldest_first
+[INFO] Loaded TorchScript policy: /home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/final.pt
+[WARN] height minimum -0.3 m is below the trained 0 m; the lowest height commands extrapolate.
+[INFO] 6-D command policy: pose command (height, pitch, roll) = (+0.00 m from nominal → 0.44 m absolute, 0.00 rad, 0.00 rad) — held constant across the battery.
+[INFO] Reading deploy descriptor: /home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/deploy.yaml
+[INFO] Reading deploy descriptor: /home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/deploy.yaml
+[WARN] Could not parse /home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/params/env.yaml for legacy obs detection: while constructing a Python object
+cannot find 'OriginType' in the module 'mjlab.viewer.viewer_config'
+  in "/home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/params/env.yaml", line 1612, column 16
+[INFO] Actuator model: DC motor torque-speed curve (deploy.yaml+xterra2026); per-joint JOINT-side parameters:
+         hip/thigh x8         tau_lim= 38.7 N.m  sat= 38.7  v_nl= 24.30 rad/s  v_corner= 48.60  [xterra2026]
+         calf x4              tau_lim= 77.4 N.m  sat= 77.4  v_nl= 12.15 rad/s  v_corner= 24.30  [xterra2026]
+         wheel x4             tau_lim= 14.0 N.m  sat= 14.0  v_nl= 38.85 rad/s  v_corner= 77.70  [deploy.yaml]
+[INFO] Raw action clip: ±100 (training wrapper contract)
+[INFO] CMB_01: policy history layout: term_major_oldest_first
+[INFO] Loaded TorchScript policy: /home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/final.pt
+[WARN] height minimum -0.3 m is below the trained 0 m; the lowest height commands extrapolate.
+[INFO] 6-D command policy: pose command (height, pitch, roll) = (+0.00 m from nominal → 0.44 m absolute, 0.00 rad, 0.00 rad) — held constant across the battery.
+[INFO] Reading deploy descriptor: /home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/deploy.yaml
+[INFO] Reading deploy descriptor: /home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/deploy.yaml
+[WARN] Could not parse /home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/params/env.yaml for legacy obs detection: while constructing a Python object
+cannot find 'OriginType' in the module 'mjlab.viewer.viewer_config'
+  in "/home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/params/env.yaml", line 1612, column 16
+[INFO] Actuator model: DC motor torque-speed curve (deploy.yaml+xterra2026); per-joint JOINT-side parameters:
+         hip/thigh x8         tau_lim= 38.7 N.m  sat= 38.7  v_nl= 24.30 rad/s  v_corner= 48.60  [xterra2026]
+         calf x4              tau_lim= 77.4 N.m  sat= 77.4  v_nl= 12.15 rad/s  v_corner= 24.30  [xterra2026]
+         wheel x4             tau_lim= 14.0 N.m  sat= 14.0  v_nl= 38.85 rad/s  v_corner= 77.70  [deploy.yaml]
+[INFO] Raw action clip: ±100 (training wrapper contract)
+[INFO] CMB_05: policy history layout: term_major_oldest_first
+[INFO] Loaded TorchScript policy: /home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/final.pt
+[WARN] height minimum -0.3 m is below the trained 0 m; the lowest height commands extrapolate.
+[INFO] 6-D command policy: pose command (height, pitch, roll) = (+0.00 m from nominal → 0.44 m absolute, 0.00 rad, 0.00 rad) — held constant across the battery.
+[INFO] Reading deploy descriptor: /home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/deploy.yaml
+[INFO] Reading deploy descriptor: /home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/deploy.yaml
+[WARN] Could not parse /home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/params/env.yaml for legacy obs detection: while constructing a Python object
+cannot find 'OriginType' in the module 'mjlab.viewer.viewer_config'
+  in "/home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/params/env.yaml", line 1612, column 16
+[INFO] Actuator model: DC motor torque-speed curve (deploy.yaml+xterra2026); per-joint JOINT-side parameters:
+         hip/thigh x8         tau_lim= 38.7 N.m  sat= 38.7  v_nl= 24.30 rad/s  v_corner= 48.60  [xterra2026]
+         calf x4              tau_lim= 77.4 N.m  sat= 77.4  v_nl= 12.15 rad/s  v_corner= 24.30  [xterra2026]
+         wheel x4             tau_lim= 14.0 N.m  sat= 14.0  v_nl= 38.85 rad/s  v_corner= 77.70  [deploy.yaml]
+[INFO] Raw action clip: ±100 (training wrapper contract)
+[INFO] CMB_11: policy history layout: term_major_oldest_first
+[INFO] Loaded TorchScript policy: /home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/final.pt
+[WARN] height minimum -0.3 m is below the trained 0 m; the lowest height commands extrapolate.
+[INFO] 6-D command policy: pose command (height, pitch, roll) = (+0.00 m from nominal → 0.44 m absolute, 0.00 rad, 0.00 rad) — held constant across the battery.
+[INFO] Reading deploy descriptor: /home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/deploy.yaml
+[INFO] Reading deploy descriptor: /home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/deploy.yaml
+[WARN] Could not parse /home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/params/env.yaml for legacy obs detection: while constructing a Python object
+cannot find 'OriginType' in the module 'mjlab.viewer.viewer_config'
+  in "/home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/params/env.yaml", line 1612, column 16
+[INFO] Actuator model: DC motor torque-speed curve (deploy.yaml+xterra2026); per-joint JOINT-side parameters:
+         hip/thigh x8         tau_lim= 38.7 N.m  sat= 38.7  v_nl= 24.30 rad/s  v_corner= 48.60  [xterra2026]
+         calf x4              tau_lim= 77.4 N.m  sat= 77.4  v_nl= 12.15 rad/s  v_corner= 24.30  [xterra2026]
+         wheel x4             tau_lim= 14.0 N.m  sat= 14.0  v_nl= 38.85 rad/s  v_corner= 77.70  [deploy.yaml]
+[INFO] Raw action clip: ±100 (training wrapper contract)
+[INFO] CMB_18: policy history layout: term_major_oldest_first
+[INFO] Loaded TorchScript policy: /home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/final.pt
+[WARN] height minimum -0.3 m is below the trained 0 m; the lowest height commands extrapolate.
+[INFO] 6-D command policy: pose command (height, pitch, roll) = (+0.00 m from nominal → 0.44 m absolute, 0.00 rad, 0.00 rad) — held constant across the battery.
+[INFO] Reading deploy descriptor: /home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/deploy.yaml
+[INFO] Reading deploy descriptor: /home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/deploy.yaml
+[WARN] Could not parse /home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/params/env.yaml for legacy obs detection: while constructing a Python object
+cannot find 'OriginType' in the module 'mjlab.viewer.viewer_config'
+  in "/home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/params/env.yaml", line 1612, column 16
+[INFO] Actuator model: DC motor torque-speed curve (deploy.yaml+xterra2026); per-joint JOINT-side parameters:
+         hip/thigh x8         tau_lim= 38.7 N.m  sat= 38.7  v_nl= 24.30 rad/s  v_corner= 48.60  [xterra2026]
+         calf x4              tau_lim= 77.4 N.m  sat= 77.4  v_nl= 12.15 rad/s  v_corner= 24.30  [xterra2026]
+         wheel x4             tau_lim= 14.0 N.m  sat= 14.0  v_nl= 38.85 rad/s  v_corner= 77.70  [deploy.yaml]
+[INFO] Actuator model: DC motor torque-speed curve (deploy.yaml+xterra2026); per-joint JOINT-side parameters:
+         hip/thigh x8         tau_lim= 38.7 N.m  sat= 38.7  v_nl= 24.30 rad/s  v_corner= 48.60  [xterra2026]
+         calf x4              tau_lim= 77.4 N.m  sat= 77.4  v_nl= 12.15 rad/s  v_corner= 24.30  [xterra2026]
+         wheel x4             tau_lim= 14.0 N.m  sat= 14.0  v_nl= 38.85 rad/s  v_corner= 77.70  [deploy.yaml]
+[INFO] Raw action clip: ±100 (training wrapper contract)
+[INFO] TRQ_19_mod: policy history layout: term_major_oldest_first
+[INFO] Loaded TorchScript policy: /home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/final.pt
+[WARN] height minimum -0.3 m is below the trained 0 m; the lowest height commands extrapolate.
+[INFO] 6-D command policy: pose command (height, pitch, roll) = (+0.00 m from nominal → 0.44 m absolute, 0.00 rad, 0.00 rad) — held constant across the battery.
+[INFO] Reading deploy descriptor: /home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/deploy.yaml
+[INFO] Reading deploy descriptor: /home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/deploy.yaml
+[WARN] Could not parse /home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/params/env.yaml for legacy obs detection: while constructing a Python object
+cannot find 'OriginType' in the module 'mjlab.viewer.viewer_config'
+  in "/home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/params/env.yaml", line 1612, column 16
+[INFO] Actuator model: DC motor torque-speed curve (deploy.yaml+xterra2026); per-joint JOINT-side parameters:
+         hip/thigh x8         tau_lim= 38.7 N.m  sat= 38.7  v_nl= 24.30 rad/s  v_corner= 48.60  [xterra2026]
+         calf x4              tau_lim= 77.4 N.m  sat= 77.4  v_nl= 12.15 rad/s  v_corner= 24.30  [xterra2026]
+         wheel x4             tau_lim= 14.0 N.m  sat= 14.0  v_nl= 38.85 rad/s  v_corner= 77.70  [deploy.yaml]
+[INFO] Raw action clip: ±100 (training wrapper contract)
+[INFO] CMB_01: policy history layout: term_major_oldest_first
+[INFO] Loaded TorchScript policy: /home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/final.pt
+[WARN] height minimum -0.3 m is below the trained 0 m; the lowest height commands extrapolate.
+[INFO] 6-D command policy: pose command (height, pitch, roll) = (+0.00 m from nominal → 0.44 m absolute, 0.00 rad, 0.00 rad) — held constant across the battery.
+[INFO] Reading deploy descriptor: /home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/deploy.yaml
+[INFO] Reading deploy descriptor: /home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/deploy.yaml
+[WARN] Could not parse /home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/params/env.yaml for legacy obs detection: while constructing a Python object
+cannot find 'OriginType' in the module 'mjlab.viewer.viewer_config'
+  in "/home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/params/env.yaml", line 1612, column 16
+[INFO] Actuator model: DC motor torque-speed curve (deploy.yaml+xterra2026); per-joint JOINT-side parameters:
+         hip/thigh x8         tau_lim= 38.7 N.m  sat= 38.7  v_nl= 24.30 rad/s  v_corner= 48.60  [xterra2026]
+         calf x4              tau_lim= 77.4 N.m  sat= 77.4  v_nl= 12.15 rad/s  v_corner= 24.30  [xterra2026]
+         wheel x4             tau_lim= 14.0 N.m  sat= 14.0  v_nl= 38.85 rad/s  v_corner= 77.70  [deploy.yaml]
+[INFO] Raw action clip: ±100 (training wrapper contract)
+[INFO] CMB_07: policy history layout: term_major_oldest_first
+[INFO] Loaded TorchScript policy: /home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/final.pt
+[WARN] height minimum -0.3 m is below the trained 0 m; the lowest height commands extrapolate.
+[INFO] 6-D command policy: pose command (height, pitch, roll) = (+0.00 m from nominal → 0.44 m absolute, 0.00 rad, 0.00 rad) — held constant across the battery.
+[INFO] Reading deploy descriptor: /home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/deploy.yaml
+[INFO] Reading deploy descriptor: /home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/deploy.yaml
+[WARN] Could not parse /home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/params/env.yaml for legacy obs detection: while constructing a Python object
+cannot find 'OriginType' in the module 'mjlab.viewer.viewer_config'
+  in "/home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/params/env.yaml", line 1612, column 16
+[INFO] Actuator model: DC motor torque-speed curve (deploy.yaml+xterra2026); per-joint JOINT-side parameters:
+         hip/thigh x8         tau_lim= 38.7 N.m  sat= 38.7  v_nl= 24.30 rad/s  v_corner= 48.60  [xterra2026]
+         calf x4              tau_lim= 77.4 N.m  sat= 77.4  v_nl= 12.15 rad/s  v_corner= 24.30  [xterra2026]
+         wheel x4             tau_lim= 14.0 N.m  sat= 14.0  v_nl= 38.85 rad/s  v_corner= 77.70  [deploy.yaml]
+[INFO] Raw action clip: ±100 (training wrapper contract)
+[INFO] CMP_13: policy history layout: term_major_oldest_first
+[INFO] Loaded TorchScript policy: /home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/final.pt
+[WARN] height minimum -0.3 m is below the trained 0 m; the lowest height commands extrapolate.
+[INFO] 6-D command policy: pose command (height, pitch, roll) = (+0.00 m from nominal → 0.44 m absolute, 0.00 rad, 0.00 rad) — held constant across the battery.
+[INFO] Reading deploy descriptor: /home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/deploy.yaml
+[INFO] Reading deploy descriptor: /home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/deploy.yaml
+[WARN] Could not parse /home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/params/env.yaml for legacy obs detection: while constructing a Python object
+cannot find 'OriginType' in the module 'mjlab.viewer.viewer_config'
+  in "/home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/params/env.yaml", line 1612, column 16
+[INFO] Actuator model: DC motor torque-speed curve (deploy.yaml+xterra2026); per-joint JOINT-side parameters:
+         hip/thigh x8         tau_lim= 38.7 N.m  sat= 38.7  v_nl= 24.30 rad/s  v_corner= 48.60  [xterra2026]
+         calf x4              tau_lim= 77.4 N.m  sat= 77.4  v_nl= 12.15 rad/s  v_corner= 24.30  [xterra2026]
+         wheel x4             tau_lim= 14.0 N.m  sat= 14.0  v_nl= 38.85 rad/s  v_corner= 77.70  [deploy.yaml]
+[INFO] Raw action clip: ±100 (training wrapper contract)
+[INFO] HSS_03: policy history layout: term_major_oldest_first
+[INFO] Loaded TorchScript policy: /home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/final.pt
+[WARN] height minimum -0.3 m is below the trained 0 m; the lowest height commands extrapolate.
+[INFO] 6-D command policy: pose command (height, pitch, roll) = (+0.00 m from nominal → 0.44 m absolute, 0.00 rad, 0.00 rad) — held constant across the battery.
+[INFO] Reading deploy descriptor: /home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/deploy.yaml
+[INFO] Reading deploy descriptor: /home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/deploy.yaml
+[WARN] Could not parse /home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/params/env.yaml for legacy obs detection: while constructing a Python object
+cannot find 'OriginType' in the module 'mjlab.viewer.viewer_config'
+  in "/home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/params/env.yaml", line 1612, column 16
+[INFO] Actuator model: DC motor torque-speed curve (deploy.yaml+xterra2026); per-joint JOINT-side parameters:
+         hip/thigh x8         tau_lim= 38.7 N.m  sat= 38.7  v_nl= 24.30 rad/s  v_corner= 48.60  [xterra2026]
+         calf x4              tau_lim= 77.4 N.m  sat= 77.4  v_nl= 12.15 rad/s  v_corner= 24.30  [xterra2026]
+         wheel x4             tau_lim= 14.0 N.m  sat= 14.0  v_nl= 38.85 rad/s  v_corner= 77.70  [deploy.yaml]
+[INFO] Actuator model: DC motor torque-speed curve (deploy.yaml+xterra2026); per-joint JOINT-side parameters:
+         hip/thigh x8         tau_lim= 38.7 N.m  sat= 38.7  v_nl= 24.30 rad/s  v_corner= 48.60  [xterra2026]
+         calf x4              tau_lim= 77.4 N.m  sat= 77.4  v_nl= 12.15 rad/s  v_corner= 24.30  [xterra2026]
+         wheel x4             tau_lim= 14.0 N.m  sat= 14.0  v_nl= 38.85 rad/s  v_corner= 77.70  [deploy.yaml]
+[INFO] Raw action clip: ±100 (training wrapper contract)
+[INFO] CMB_02: policy history layout: term_major_oldest_first
+[INFO] Loaded TorchScript policy: /home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/final.pt
+[WARN] height minimum -0.3 m is below the trained 0 m; the lowest height commands extrapolate.
+[INFO] 6-D command policy: pose command (height, pitch, roll) = (+0.00 m from nominal → 0.44 m absolute, 0.00 rad, 0.00 rad) — held constant across the battery.
+[INFO] Reading deploy descriptor: /home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/deploy.yaml
+[INFO] Reading deploy descriptor: /home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/deploy.yaml
+[WARN] Could not parse /home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/params/env.yaml for legacy obs detection: while constructing a Python object
+cannot find 'OriginType' in the module 'mjlab.viewer.viewer_config'
+  in "/home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/params/env.yaml", line 1612, column 16
+[INFO] Actuator model: DC motor torque-speed curve (deploy.yaml+xterra2026); per-joint JOINT-side parameters:
+         hip/thigh x8         tau_lim= 38.7 N.m  sat= 38.7  v_nl= 24.30 rad/s  v_corner= 48.60  [xterra2026]
+         calf x4              tau_lim= 77.4 N.m  sat= 77.4  v_nl= 12.15 rad/s  v_corner= 24.30  [xterra2026]
+         wheel x4             tau_lim= 14.0 N.m  sat= 14.0  v_nl= 38.85 rad/s  v_corner= 77.70  [deploy.yaml]
+[INFO] Raw action clip: ±100 (training wrapper contract)
+[INFO] CMB_08: policy history layout: term_major_oldest_first
+[INFO] Loaded TorchScript policy: /home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/final.pt
+[WARN] height minimum -0.3 m is below the trained 0 m; the lowest height commands extrapolate.
+[INFO] 6-D command policy: pose command (height, pitch, roll) = (+0.00 m from nominal → 0.44 m absolute, 0.00 rad, 0.00 rad) — held constant across the battery.
+[INFO] Reading deploy descriptor: /home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/deploy.yaml
+[INFO] Reading deploy descriptor: /home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/deploy.yaml
+[WARN] Could not parse /home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/params/env.yaml for legacy obs detection: while constructing a Python object
+cannot find 'OriginType' in the module 'mjlab.viewer.viewer_config'
+  in "/home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/params/env.yaml", line 1612, column 16
+[INFO] Actuator model: DC motor torque-speed curve (deploy.yaml+xterra2026); per-joint JOINT-side parameters:
+         hip/thigh x8         tau_lim= 38.7 N.m  sat= 38.7  v_nl= 24.30 rad/s  v_corner= 48.60  [xterra2026]
+         calf x4              tau_lim= 77.4 N.m  sat= 77.4  v_nl= 12.15 rad/s  v_corner= 24.30  [xterra2026]
+         wheel x4             tau_lim= 14.0 N.m  sat= 14.0  v_nl= 38.85 rad/s  v_corner= 77.70  [deploy.yaml]
+[INFO] Raw action clip: ±100 (training wrapper contract)
+[INFO] CMB_18: policy history layout: term_major_oldest_first
+[INFO] Loaded TorchScript policy: /home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/final.pt
+[WARN] height minimum -0.3 m is below the trained 0 m; the lowest height commands extrapolate.
+[INFO] 6-D command policy: pose command (height, pitch, roll) = (+0.00 m from nominal → 0.44 m absolute, 0.00 rad, 0.00 rad) — held constant across the battery.
+[INFO] Reading deploy descriptor: /home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/deploy.yaml
+[INFO] Reading deploy descriptor: /home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/deploy.yaml
+[WARN] Could not parse /home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/params/env.yaml for legacy obs detection: while constructing a Python object
+cannot find 'OriginType' in the module 'mjlab.viewer.viewer_config'
+  in "/home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/params/env.yaml", line 1612, column 16
+[INFO] Actuator model: DC motor torque-speed curve (deploy.yaml+xterra2026); per-joint JOINT-side parameters:
+         hip/thigh x8         tau_lim= 38.7 N.m  sat= 38.7  v_nl= 24.30 rad/s  v_corner= 48.60  [xterra2026]
+         calf x4              tau_lim= 77.4 N.m  sat= 77.4  v_nl= 12.15 rad/s  v_corner= 24.30  [xterra2026]
+         wheel x4             tau_lim= 14.0 N.m  sat= 14.0  v_nl= 38.85 rad/s  v_corner= 77.70  [deploy.yaml]
+[INFO] Raw action clip: ±100 (training wrapper contract)
+[INFO] HRD_07: policy history layout: term_major_oldest_first
+[INFO] Loaded TorchScript policy: /home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/final.pt
+[WARN] height minimum -0.3 m is below the trained 0 m; the lowest height commands extrapolate.
+[INFO] 6-D command policy: pose command (height, pitch, roll) = (+0.00 m from nominal → 0.44 m absolute, 0.00 rad, 0.00 rad) — held constant across the battery.
+[INFO] Reading deploy descriptor: /home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/deploy.yaml
+[INFO] Reading deploy descriptor: /home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/deploy.yaml
+[WARN] Could not parse /home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/params/env.yaml for legacy obs detection: while constructing a Python object
+cannot find 'OriginType' in the module 'mjlab.viewer.viewer_config'
+  in "/home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/params/env.yaml", line 1612, column 16
+[INFO] Actuator model: DC motor torque-speed curve (deploy.yaml+xterra2026); per-joint JOINT-side parameters:
+         hip/thigh x8         tau_lim= 38.7 N.m  sat= 38.7  v_nl= 24.30 rad/s  v_corner= 48.60  [xterra2026]
+         calf x4              tau_lim= 77.4 N.m  sat= 77.4  v_nl= 12.15 rad/s  v_corner= 24.30  [xterra2026]
+         wheel x4             tau_lim= 14.0 N.m  sat= 14.0  v_nl= 38.85 rad/s  v_corner= 77.70  [deploy.yaml]
+[INFO] Raw action clip: ±100 (training wrapper contract)
+[INFO] RMP_09: policy history layout: term_major_oldest_first
+[INFO] Loaded TorchScript policy: /home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/final.pt
+[WARN] height minimum -0.3 m is below the trained 0 m; the lowest height commands extrapolate.
+[INFO] 6-D command policy: pose command (height, pitch, roll) = (+0.00 m from nominal → 0.44 m absolute, 0.00 rad, 0.00 rad) — held constant across the battery.
+[INFO] Reading deploy descriptor: /home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/deploy.yaml
+[INFO] Reading deploy descriptor: /home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/deploy.yaml
+[WARN] Could not parse /home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/params/env.yaml for legacy obs detection: while constructing a Python object
+cannot find 'OriginType' in the module 'mjlab.viewer.viewer_config'
+  in "/home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/params/env.yaml", line 1612, column 16
+[INFO] Actuator model: DC motor torque-speed curve (deploy.yaml+xterra2026); per-joint JOINT-side parameters:
+         hip/thigh x8         tau_lim= 38.7 N.m  sat= 38.7  v_nl= 24.30 rad/s  v_corner= 48.60  [xterra2026]
+         calf x4              tau_lim= 77.4 N.m  sat= 77.4  v_nl= 12.15 rad/s  v_corner= 24.30  [xterra2026]
+         wheel x4             tau_lim= 14.0 N.m  sat= 14.0  v_nl= 38.85 rad/s  v_corner= 77.70  [deploy.yaml]
+[INFO] Raw action clip: ±100 (training wrapper contract)
+[INFO] LAT_13: policy history layout: term_major_oldest_first
+[INFO] Loaded TorchScript policy: /home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/final.pt
+[WARN] height minimum -0.3 m is below the trained 0 m; the lowest height commands extrapolate.
+[INFO] 6-D command policy: pose command (height, pitch, roll) = (+0.00 m from nominal → 0.44 m absolute, 0.00 rad, 0.00 rad) — held constant across the battery.
+[INFO] Reading deploy descriptor: /home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/deploy.yaml
+
+[INFO] Actuator model: DC motor torque-speed curve (deploy.yaml+xterra2026); per-joint JOINT-side parameters:
+         hip/thigh x8         tau_lim= 38.7 N.m  sat= 38.7  v_nl= 24.30 rad/s  v_corner= 48.60  [xterra2026]
+         calf x4              tau_lim= 77.4 N.m  sat= 77.4  v_nl= 12.15 rad/s  v_corner= 24.30  [xterra2026]
+         wheel x4             tau_lim= 14.0 N.m  sat= 14.0  v_nl= 38.85 rad/s  v_corner= 77.70  [deploy.yaml]
+[INFO] Raw action clip: ±100 (training wrapper contract)
+[INFO] CMB_02: policy history layout: term_major_oldest_first
+[INFO] Loaded TorchScript policy: /home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/final.pt
+[WARN] height minimum -0.3 m is below the trained 0 m; the lowest height commands extrapolate.
+[INFO] 6-D command policy: pose command (height, pitch, roll) = (+0.00 m from nominal → 0.44 m absolute, 0.00 rad, 0.00 rad) — held constant across the battery.
+[INFO] Reading deploy descriptor: /home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/deploy.yaml
+[INFO] Reading deploy descriptor: /home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/deploy.yaml
+[WARN] Could not parse /home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/params/env.yaml for legacy obs detection: while constructing a Python object
+cannot find 'OriginType' in the module 'mjlab.viewer.viewer_config'
+  in "/home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/params/env.yaml", line 1612, column 16
+[INFO] Actuator model: DC motor torque-speed curve (deploy.yaml+xterra2026); per-joint JOINT-side parameters:
+         hip/thigh x8         tau_lim= 38.7 N.m  sat= 38.7  v_nl= 24.30 rad/s  v_corner= 48.60  [xterra2026]
+         calf x4              tau_lim= 77.4 N.m  sat= 77.4  v_nl= 12.15 rad/s  v_corner= 24.30  [xterra2026]
+         wheel x4             tau_lim= 14.0 N.m  sat= 14.0  v_nl= 38.85 rad/s  v_corner= 77.70  [deploy.yaml]
+[INFO] Raw action clip: ±100 (training wrapper contract)
+[INFO] CMB_07: policy history layout: term_major_oldest_first
+[INFO] Loaded TorchScript policy: /home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/final.pt
+[WARN] height minimum -0.3 m is below the trained 0 m; the lowest height commands extrapolate.
+[INFO] 6-D command policy: pose command (height, pitch, roll) = (+0.00 m from nominal → 0.44 m absolute, 0.00 rad, 0.00 rad) — held constant across the battery.
+[INFO] Reading deploy descriptor: /home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/deploy.yaml
+[INFO] Reading deploy descriptor: /home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/deploy.yaml
+[WARN] Could not parse /home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/params/env.yaml for legacy obs detection: while constructing a Python object
+cannot find 'OriginType' in the module 'mjlab.viewer.viewer_config'
+  in "/home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/params/env.yaml", line 1612, column 16
+[INFO] Actuator model: DC motor torque-speed curve (deploy.yaml+xterra2026); per-joint JOINT-side parameters:
+         hip/thigh x8         tau_lim= 38.7 N.m  sat= 38.7  v_nl= 24.30 rad/s  v_corner= 48.60  [xterra2026]
+         calf x4              tau_lim= 77.4 N.m  sat= 77.4  v_nl= 12.15 rad/s  v_corner= 24.30  [xterra2026]
+         wheel x4             tau_lim= 14.0 N.m  sat= 14.0  v_nl= 38.85 rad/s  v_corner= 77.70  [deploy.yaml]
+[INFO] Raw action clip: ±100 (training wrapper contract)
+[INFO] CMP_13: policy history layout: term_major_oldest_first
+[INFO] Loaded TorchScript policy: /home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/final.pt
+[WARN] height minimum -0.3 m is below the trained 0 m; the lowest height commands extrapolate.
+[INFO] 6-D command policy: pose command (height, pitch, roll) = (+0.00 m from nominal → 0.44 m absolute, 0.00 rad, 0.00 rad) — held constant across the battery.
+[INFO] Reading deploy descriptor: /home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/deploy.yaml
+[INFO] Reading deploy descriptor: /home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/deploy.yaml
+[WARN] Could not parse /home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/params/env.yaml for legacy obs detection: while constructing a Python object
+cannot find 'OriginType' in the module 'mjlab.viewer.viewer_config'
+  in "/home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/params/env.yaml", line 1612, column 16
+[INFO] Actuator model: DC motor torque-speed curve (deploy.yaml+xterra2026); per-joint JOINT-side parameters:
+         hip/thigh x8         tau_lim= 38.7 N.m  sat= 38.7  v_nl= 24.30 rad/s  v_corner= 48.60  [xterra2026]
+         calf x4              tau_lim= 77.4 N.m  sat= 77.4  v_nl= 12.15 rad/s  v_corner= 24.30  [xterra2026]
+         wheel x4             tau_lim= 14.0 N.m  sat= 14.0  v_nl= 38.85 rad/s  v_corner= 77.70  [deploy.yaml]
+[INFO] Raw action clip: ±100 (training wrapper contract)
+[INFO] LAT_13: policy history layout: term_major_oldest_first
+[INFO] Loaded TorchScript policy: /home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/final.pt
+[WARN] height minimum -0.3 m is below the trained 0 m; the lowest height commands extrapolate.
+[INFO] 6-D command policy: pose command (height, pitch, roll) = (+0.00 m from nominal → 0.44 m absolute, 0.00 rad, 0.00 rad) — held constant across the battery.
+[INFO] Reading deploy descriptor: /home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/deploy.yaml
+[INFO] Reading deploy descriptor: /home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/deploy.yaml
+[WARN] Could not parse /home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/params/env.yaml for legacy obs detection: while constructing a Python object
+cannot find 'OriginType' in the module 'mjlab.viewer.viewer_config'
+  in "/home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/params/env.yaml", line 1612, column 16
+[INFO] Actuator model: DC motor torque-speed curve (deploy.yaml+xterra2026); per-joint JOINT-side parameters:
+         hip/thigh x8         tau_lim= 38.7 N.m  sat= 38.7  v_nl= 24.30 rad/s  v_corner= 48.60  [xterra2026]
+         calf x4              tau_lim= 77.4 N.m  sat= 77.4  v_nl= 12.15 rad/s  v_corner= 24.30  [xterra2026]
+         wheel x4             tau_lim= 14.0 N.m  sat= 14.0  v_nl= 38.85 rad/s  v_corner= 77.70  [deploy.yaml]
+[INFO] Raw action clip: ±100 (training wrapper contract)
+[INFO] RMP_09: policy history layout: term_major_oldest_first
+[INFO] Loaded TorchScript policy: /home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/final.pt
+[WARN] height minimum -0.3 m is below the trained 0 m; the lowest height commands extrapolate.
+[INFO] 6-D command policy: pose command (height, pitch, roll) = (+0.00 m from nominal → 0.44 m absolute, 0.00 rad, 0.00 rad) — held constant across the battery.
+[INFO] Reading deploy descriptor: /home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/deploy.yaml
+
+[INFO] Raw action clip: ±100 (training wrapper contract)
+[INFO] WFR_26: policy history layout: term_major_oldest_first
+[INFO] Loaded TorchScript policy: /home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/final.pt
+[WARN] height minimum -0.3 m is below the trained 0 m; the lowest height commands extrapolate.
+[INFO] 6-D command policy: pose command (height, pitch, roll) = (+0.00 m from nominal → 0.44 m absolute, 0.00 rad, 0.00 rad) — held constant across the battery.
+[INFO] Reading deploy descriptor: /home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/deploy.yaml
+
+[INFO] Actuator model: DC motor torque-speed curve (deploy.yaml+xterra2026); per-joint JOINT-side parameters:
+         hip/thigh x8         tau_lim= 38.7 N.m  sat= 38.7  v_nl= 24.30 rad/s  v_corner= 48.60  [xterra2026]
+         calf x4              tau_lim= 77.4 N.m  sat= 77.4  v_nl= 12.15 rad/s  v_corner= 24.30  [xterra2026]
+         wheel x4             tau_lim= 14.0 N.m  sat= 14.0  v_nl= 38.85 rad/s  v_corner= 77.70  [deploy.yaml]
+[INFO] Raw action clip: ±100 (training wrapper contract)
+[INFO] CMB_02: policy history layout: term_major_oldest_first
+[INFO] Loaded TorchScript policy: /home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/final.pt
+[WARN] height minimum -0.3 m is below the trained 0 m; the lowest height commands extrapolate.
+[INFO] 6-D command policy: pose command (height, pitch, roll) = (+0.00 m from nominal → 0.44 m absolute, 0.00 rad, 0.00 rad) — held constant across the battery.
+[INFO] Reading deploy descriptor: /home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/deploy.yaml
+[INFO] Reading deploy descriptor: /home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/deploy.yaml
+[WARN] Could not parse /home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/params/env.yaml for legacy obs detection: while constructing a Python object
+cannot find 'OriginType' in the module 'mjlab.viewer.viewer_config'
+  in "/home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/params/env.yaml", line 1612, column 16
+[INFO] Actuator model: DC motor torque-speed curve (deploy.yaml+xterra2026); per-joint JOINT-side parameters:
+         hip/thigh x8         tau_lim= 38.7 N.m  sat= 38.7  v_nl= 24.30 rad/s  v_corner= 48.60  [xterra2026]
+         calf x4              tau_lim= 77.4 N.m  sat= 77.4  v_nl= 12.15 rad/s  v_corner= 24.30  [xterra2026]
+         wheel x4             tau_lim= 14.0 N.m  sat= 14.0  v_nl= 38.85 rad/s  v_corner= 77.70  [deploy.yaml]
+[INFO] Raw action clip: ±100 (training wrapper contract)
+[INFO] CMB_07: policy history layout: term_major_oldest_first
+[INFO] Loaded TorchScript policy: /home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/final.pt
+[WARN] height minimum -0.3 m is below the trained 0 m; the lowest height commands extrapolate.
+[INFO] 6-D command policy: pose command (height, pitch, roll) = (+0.00 m from nominal → 0.44 m absolute, 0.00 rad, 0.00 rad) — held constant across the battery.
+[INFO] Reading deploy descriptor: /home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/deploy.yaml
+[INFO] Reading deploy descriptor: /home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/deploy.yaml
+[WARN] Could not parse /home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/params/env.yaml for legacy obs detection: while constructing a Python object
+cannot find 'OriginType' in the module 'mjlab.viewer.viewer_config'
+  in "/home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/params/env.yaml", line 1612, column 16
+[INFO] Actuator model: DC motor torque-speed curve (deploy.yaml+xterra2026); per-joint JOINT-side parameters:
+         hip/thigh x8         tau_lim= 38.7 N.m  sat= 38.7  v_nl= 24.30 rad/s  v_corner= 48.60  [xterra2026]
+         calf x4              tau_lim= 77.4 N.m  sat= 77.4  v_nl= 12.15 rad/s  v_corner= 24.30  [xterra2026]
+         wheel x4             tau_lim= 14.0 N.m  sat= 14.0  v_nl= 38.85 rad/s  v_corner= 77.70  [deploy.yaml]
+[INFO] Raw action clip: ±100 (training wrapper contract)
+[INFO] HRD_05: policy history layout: term_major_oldest_first
+[INFO] Loaded TorchScript policy: /home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/final.pt
+[WARN] height minimum -0.3 m is below the trained 0 m; the lowest height commands extrapolate.
+[INFO] 6-D command policy: pose command (height, pitch, roll) = (+0.00 m from nominal → 0.44 m absolute, 0.00 rad, 0.00 rad) — held constant across the battery.
+[INFO] Reading deploy descriptor: /home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/deploy.yaml
+[INFO] Reading deploy descriptor: /home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/deploy.yaml
+[WARN] Could not parse /home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/params/env.yaml for legacy obs detection: while constructing a Python object
+cannot find 'OriginType' in the module 'mjlab.viewer.viewer_config'
+  in "/home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/params/env.yaml", line 1612, column 16
+[INFO] Actuator model: DC motor torque-speed curve (deploy.yaml+xterra2026); per-joint JOINT-side parameters:
+         hip/thigh x8         tau_lim= 38.7 N.m  sat= 38.7  v_nl= 24.30 rad/s  v_corner= 48.60  [xterra2026]
+         calf x4              tau_lim= 77.4 N.m  sat= 77.4  v_nl= 12.15 rad/s  v_corner= 24.30  [xterra2026]
+         wheel x4             tau_lim= 14.0 N.m  sat= 14.0  v_nl= 38.85 rad/s  v_corner= 77.70  [deploy.yaml]
+[INFO] Raw action clip: ±100 (training wrapper contract)
+[INFO] HRD_08: policy history layout: term_major_oldest_first
+[INFO] Loaded TorchScript policy: /home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/final.pt
+[WARN] height minimum -0.3 m is below the trained 0 m; the lowest height commands extrapolate.
+[INFO] 6-D command policy: pose command (height, pitch, roll) = (+0.00 m from nominal → 0.44 m absolute, 0.00 rad, 0.00 rad) — held constant across the battery.
+[INFO] Reading deploy descriptor: /home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/deploy.yaml
+[INFO] Reading deploy descriptor: /home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/deploy.yaml
+[WARN] Could not parse /home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/params/env.yaml for legacy obs detection: while constructing a Python object
+cannot find 'OriginType' in the module 'mjlab.viewer.viewer_config'
+  in "/home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/params/env.yaml", line 1612, column 16
+[INFO] Actuator model: DC motor torque-speed curve (deploy.yaml+xterra2026); per-joint JOINT-side parameters:
+         hip/thigh x8         tau_lim= 38.7 N.m  sat= 38.7  v_nl= 24.30 rad/s  v_corner= 48.60  [xterra2026]
+         calf x4              tau_lim= 77.4 N.m  sat= 77.4  v_nl= 12.15 rad/s  v_corner= 24.30  [xterra2026]
+         wheel x4             tau_lim= 14.0 N.m  sat= 14.0  v_nl= 38.85 rad/s  v_corner= 77.70  [deploy.yaml]
+[INFO] Raw action clip: ±100 (training wrapper contract)
+[INFO] WFR_25: policy history layout: term_major_oldest_first
+[INFO] Loaded TorchScript policy: /home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/final.pt
+[WARN] height minimum -0.3 m is below the trained 0 m; the lowest height commands extrapolate.
+[INFO] 6-D command policy: pose command (height, pitch, roll) = (+0.00 m from nominal → 0.44 m absolute, 0.00 rad, 0.00 rad) — held constant across the battery.
+[INFO] Reading deploy descriptor: /home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/deploy.yaml
+
+[INFO] Actuator model: DC motor torque-speed curve (deploy.yaml+xterra2026); per-joint JOINT-side parameters:
+         hip/thigh x8         tau_lim= 38.7 N.m  sat= 38.7  v_nl= 24.30 rad/s  v_corner= 48.60  [xterra2026]
+         calf x4              tau_lim= 77.4 N.m  sat= 77.4  v_nl= 12.15 rad/s  v_corner= 24.30  [xterra2026]
+         wheel x4             tau_lim= 14.0 N.m  sat= 14.0  v_nl= 38.85 rad/s  v_corner= 77.70  [deploy.yaml]
+[INFO] Raw action clip: ±100 (training wrapper contract)
+[INFO] CMB_05: policy history layout: term_major_oldest_first
+[INFO] Loaded TorchScript policy: /home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/final.pt
+[WARN] height minimum -0.3 m is below the trained 0 m; the lowest height commands extrapolate.
+[INFO] 6-D command policy: pose command (height, pitch, roll) = (+0.00 m from nominal → 0.44 m absolute, 0.00 rad, 0.00 rad) — held constant across the battery.
+[INFO] Reading deploy descriptor: /home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/deploy.yaml
+[INFO] Reading deploy descriptor: /home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/deploy.yaml
+[WARN] Could not parse /home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/params/env.yaml for legacy obs detection: while constructing a Python object
+cannot find 'OriginType' in the module 'mjlab.viewer.viewer_config'
+  in "/home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/params/env.yaml", line 1612, column 16
+[INFO] Actuator model: DC motor torque-speed curve (deploy.yaml+xterra2026); per-joint JOINT-side parameters:
+         hip/thigh x8         tau_lim= 38.7 N.m  sat= 38.7  v_nl= 24.30 rad/s  v_corner= 48.60  [xterra2026]
+         calf x4              tau_lim= 77.4 N.m  sat= 77.4  v_nl= 12.15 rad/s  v_corner= 24.30  [xterra2026]
+         wheel x4             tau_lim= 14.0 N.m  sat= 14.0  v_nl= 38.85 rad/s  v_corner= 77.70  [deploy.yaml]
+[INFO] Raw action clip: ±100 (training wrapper contract)
+[INFO] CMB_11: policy history layout: term_major_oldest_first
+[INFO] Loaded TorchScript policy: /home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/final.pt
+[WARN] height minimum -0.3 m is below the trained 0 m; the lowest height commands extrapolate.
+[INFO] 6-D command policy: pose command (height, pitch, roll) = (+0.00 m from nominal → 0.44 m absolute, 0.00 rad, 0.00 rad) — held constant across the battery.
+[INFO] Reading deploy descriptor: /home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/deploy.yaml
+[INFO] Reading deploy descriptor: /home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/deploy.yaml
+[WARN] Could not parse /home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/params/env.yaml for legacy obs detection: while constructing a Python object
+cannot find 'OriginType' in the module 'mjlab.viewer.viewer_config'
+  in "/home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/params/env.yaml", line 1612, column 16
+[INFO] Actuator model: DC motor torque-speed curve (deploy.yaml+xterra2026); per-joint JOINT-side parameters:
+         hip/thigh x8         tau_lim= 38.7 N.m  sat= 38.7  v_nl= 24.30 rad/s  v_corner= 48.60  [xterra2026]
+         calf x4              tau_lim= 77.4 N.m  sat= 77.4  v_nl= 12.15 rad/s  v_corner= 24.30  [xterra2026]
+         wheel x4             tau_lim= 14.0 N.m  sat= 14.0  v_nl= 38.85 rad/s  v_corner= 77.70  [deploy.yaml]
+[INFO] Raw action clip: ±100 (training wrapper contract)
+[INFO] CMP_13: policy history layout: term_major_oldest_first
+[INFO] Loaded TorchScript policy: /home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/final.pt
+[WARN] height minimum -0.3 m is below the trained 0 m; the lowest height commands extrapolate.
+[INFO] 6-D command policy: pose command (height, pitch, roll) = (+0.00 m from nominal → 0.44 m absolute, 0.00 rad, 0.00 rad) — held constant across the battery.
+[INFO] Reading deploy descriptor: /home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/deploy.yaml
+[INFO] Reading deploy descriptor: /home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/deploy.yaml
+[WARN] Could not parse /home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/params/env.yaml for legacy obs detection: while constructing a Python object
+cannot find 'OriginType' in the module 'mjlab.viewer.viewer_config'
+  in "/home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/params/env.yaml", line 1612, column 16
+[INFO] Actuator model: DC motor torque-speed curve (deploy.yaml+xterra2026); per-joint JOINT-side parameters:
+         hip/thigh x8         tau_lim= 38.7 N.m  sat= 38.7  v_nl= 24.30 rad/s  v_corner= 48.60  [xterra2026]
+         calf x4              tau_lim= 77.4 N.m  sat= 77.4  v_nl= 12.15 rad/s  v_corner= 24.30  [xterra2026]
+         wheel x4             tau_lim= 14.0 N.m  sat= 14.0  v_nl= 38.85 rad/s  v_corner= 77.70  [deploy.yaml]
+[INFO] Raw action clip: ±100 (training wrapper contract)
+[INFO] HSS_08: policy history layout: term_major_oldest_first
+[INFO] Loaded TorchScript policy: /home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/final.pt
+[WARN] height minimum -0.3 m is below the trained 0 m; the lowest height commands extrapolate.
+[INFO] 6-D command policy: pose command (height, pitch, roll) = (+0.00 m from nominal → 0.44 m absolute, 0.00 rad, 0.00 rad) — held constant across the battery.
+[INFO] Reading deploy descriptor: /home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/deploy.yaml
+[INFO] Reading deploy descriptor: /home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/deploy.yaml
+[WARN] Could not parse /home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/params/env.yaml for legacy obs detection: while constructing a Python object
+cannot find 'OriginType' in the module 'mjlab.viewer.viewer_config'
+  in "/home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/params/env.yaml", line 1612, column 16
+[INFO] Actuator model: DC motor torque-speed curve (deploy.yaml+xterra2026); per-joint JOINT-side parameters:
+         hip/thigh x8         tau_lim= 38.7 N.m  sat= 38.7  v_nl= 24.30 rad/s  v_corner= 48.60  [xterra2026]
+         calf x4              tau_lim= 77.4 N.m  sat= 77.4  v_nl= 12.15 rad/s  v_corner= 24.30  [xterra2026]
+         wheel x4             tau_lim= 14.0 N.m  sat= 14.0  v_nl= 38.85 rad/s  v_corner= 77.70  [deploy.yaml]
+[INFO] Raw action clip: ±100 (training wrapper contract)
+[INFO] TRQ_12: policy history layout: term_major_oldest_first
+[INFO] Loaded TorchScript policy: /home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/final.pt
+[WARN] height minimum -0.3 m is below the trained 0 m; the lowest height commands extrapolate.
+[INFO] 6-D command policy: pose command (height, pitch, roll) = (+0.00 m from nominal → 0.44 m absolute, 0.00 rad, 0.00 rad) — held constant across the battery.
+[INFO] Reading deploy descriptor: /home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/deploy.yaml
+
+[INFO] Raw action clip: ±100 (training wrapper contract)
+[INFO] HRD_07: policy history layout: term_major_oldest_first
+[INFO] Loaded TorchScript policy: /home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/final.pt
+[WARN] height minimum -0.3 m is below the trained 0 m; the lowest height commands extrapolate.
+[INFO] 6-D command policy: pose command (height, pitch, roll) = (+0.00 m from nominal → 0.44 m absolute, 0.00 rad, 0.00 rad) — held constant across the battery.
+[INFO] Reading deploy descriptor: /home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/deploy.yaml
+[INFO] Reading deploy descriptor: /home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/deploy.yaml
+[WARN] Could not parse /home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/params/env.yaml for legacy obs detection: while constructing a Python object
+cannot find 'OriginType' in the module 'mjlab.viewer.viewer_config'
+  in "/home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/params/env.yaml", line 1612, column 16
+[INFO] Actuator model: DC motor torque-speed curve (deploy.yaml+xterra2026); per-joint JOINT-side parameters:
+         hip/thigh x8         tau_lim= 38.7 N.m  sat= 38.7  v_nl= 24.30 rad/s  v_corner= 48.60  [xterra2026]
+         calf x4              tau_lim= 77.4 N.m  sat= 77.4  v_nl= 12.15 rad/s  v_corner= 24.30  [xterra2026]
+         wheel x4             tau_lim= 14.0 N.m  sat= 14.0  v_nl= 38.85 rad/s  v_corner= 77.70  [deploy.yaml]
+[INFO] Raw action clip: ±100 (training wrapper contract)
+[INFO] RMP_22: policy history layout: term_major_oldest_first
+[INFO] Loaded TorchScript policy: /home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/final.pt
+[WARN] height minimum -0.3 m is below the trained 0 m; the lowest height commands extrapolate.
+[INFO] 6-D command policy: pose command (height, pitch, roll) = (+0.00 m from nominal → 0.44 m absolute, 0.00 rad, 0.00 rad) — held constant across the battery.
+[INFO] Reading deploy descriptor: /home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/deploy.yaml
+
+[INFO] Actuator model: DC motor torque-speed curve (deploy.yaml+xterra2026); per-joint JOINT-side parameters:
+         hip/thigh x8         tau_lim= 38.7 N.m  sat= 38.7  v_nl= 24.30 rad/s  v_corner= 48.60  [xterra2026]
+         calf x4              tau_lim= 77.4 N.m  sat= 77.4  v_nl= 12.15 rad/s  v_corner= 24.30  [xterra2026]
+         wheel x4             tau_lim= 14.0 N.m  sat= 14.0  v_nl= 38.85 rad/s  v_corner= 77.70  [deploy.yaml]
+[INFO] Raw action clip: ±100 (training wrapper contract)
+[INFO] CMB_05: policy history layout: term_major_oldest_first
+[INFO] Loaded TorchScript policy: /home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/final.pt
+[WARN] height minimum -0.3 m is below the trained 0 m; the lowest height commands extrapolate.
+[INFO] 6-D command policy: pose command (height, pitch, roll) = (+0.00 m from nominal → 0.44 m absolute, 0.00 rad, 0.00 rad) — held constant across the battery.
+[INFO] Reading deploy descriptor: /home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/deploy.yaml
+[INFO] Reading deploy descriptor: /home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/deploy.yaml
+[WARN] Could not parse /home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/params/env.yaml for legacy obs detection: while constructing a Python object
+cannot find 'OriginType' in the module 'mjlab.viewer.viewer_config'
+  in "/home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/params/env.yaml", line 1612, column 16
+[INFO] Actuator model: DC motor torque-speed curve (deploy.yaml+xterra2026); per-joint JOINT-side parameters:
+         hip/thigh x8         tau_lim= 38.7 N.m  sat= 38.7  v_nl= 24.30 rad/s  v_corner= 48.60  [xterra2026]
+         calf x4              tau_lim= 77.4 N.m  sat= 77.4  v_nl= 12.15 rad/s  v_corner= 24.30  [xterra2026]
+         wheel x4             tau_lim= 14.0 N.m  sat= 14.0  v_nl= 38.85 rad/s  v_corner= 77.70  [deploy.yaml]
+[INFO] Raw action clip: ±100 (training wrapper contract)
+[INFO] CMB_08: policy history layout: term_major_oldest_first
+[INFO] Loaded TorchScript policy: /home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/final.pt
+[WARN] height minimum -0.3 m is below the trained 0 m; the lowest height commands extrapolate.
+[INFO] 6-D command policy: pose command (height, pitch, roll) = (+0.00 m from nominal → 0.44 m absolute, 0.00 rad, 0.00 rad) — held constant across the battery.
+[INFO] Reading deploy descriptor: /home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/deploy.yaml
+[INFO] Reading deploy descriptor: /home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/deploy.yaml
+[WARN] Could not parse /home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/params/env.yaml for legacy obs detection: while constructing a Python object
+cannot find 'OriginType' in the module 'mjlab.viewer.viewer_config'
+  in "/home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/params/env.yaml", line 1612, column 16
+[INFO] Actuator model: DC motor torque-speed curve (deploy.yaml+xterra2026); per-joint JOINT-side parameters:
+         hip/thigh x8         tau_lim= 38.7 N.m  sat= 38.7  v_nl= 24.30 rad/s  v_corner= 48.60  [xterra2026]
+         calf x4              tau_lim= 77.4 N.m  sat= 77.4  v_nl= 12.15 rad/s  v_corner= 24.30  [xterra2026]
+         wheel x4             tau_lim= 14.0 N.m  sat= 14.0  v_nl= 38.85 rad/s  v_corner= 77.70  [deploy.yaml]
+[INFO] Raw action clip: ±100 (training wrapper contract)
+[INFO] CMB_18: policy history layout: term_major_oldest_first
+[INFO] Loaded TorchScript policy: /home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/final.pt
+[WARN] height minimum -0.3 m is below the trained 0 m; the lowest height commands extrapolate.
+[INFO] 6-D command policy: pose command (height, pitch, roll) = (+0.00 m from nominal → 0.44 m absolute, 0.00 rad, 0.00 rad) — held constant across the battery.
+[INFO] Reading deploy descriptor: /home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/deploy.yaml
+[INFO] Reading deploy descriptor: /home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/deploy.yaml
+[WARN] Could not parse /home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/params/env.yaml for legacy obs detection: while constructing a Python object
+cannot find 'OriginType' in the module 'mjlab.viewer.viewer_config'
+  in "/home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/params/env.yaml", line 1612, column 16
+[INFO] Actuator model: DC motor torque-speed curve (deploy.yaml+xterra2026); per-joint JOINT-side parameters:
+         hip/thigh x8         tau_lim= 38.7 N.m  sat= 38.7  v_nl= 24.30 rad/s  v_corner= 48.60  [xterra2026]
+         calf x4              tau_lim= 77.4 N.m  sat= 77.4  v_nl= 12.15 rad/s  v_corner= 24.30  [xterra2026]
+         wheel x4             tau_lim= 14.0 N.m  sat= 14.0  v_nl= 38.85 rad/s  v_corner= 77.70  [deploy.yaml]
+[INFO] Raw action clip: ±100 (training wrapper contract)
+[INFO] HRD_07: policy history layout: term_major_oldest_first
+[INFO] Loaded TorchScript policy: /home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/final.pt
+[WARN] height minimum -0.3 m is below the trained 0 m; the lowest height commands extrapolate.
+[INFO] 6-D command policy: pose command (height, pitch, roll) = (+0.00 m from nominal → 0.44 m absolute, 0.00 rad, 0.00 rad) — held constant across the battery.
+[INFO] Reading deploy descriptor: /home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/deploy.yaml
+[INFO] Reading deploy descriptor: /home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/deploy.yaml
+[WARN] Could not parse /home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/params/env.yaml for legacy obs detection: while constructing a Python object
+cannot find 'OriginType' in the module 'mjlab.viewer.viewer_config'
+  in "/home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/params/env.yaml", line 1612, column 16
+[INFO] Actuator model: DC motor torque-speed curve (deploy.yaml+xterra2026); per-joint JOINT-side parameters:
+         hip/thigh x8         tau_lim= 38.7 N.m  sat= 38.7  v_nl= 24.30 rad/s  v_corner= 48.60  [xterra2026]
+         calf x4              tau_lim= 77.4 N.m  sat= 77.4  v_nl= 12.15 rad/s  v_corner= 24.30  [xterra2026]
+         wheel x4             tau_lim= 14.0 N.m  sat= 14.0  v_nl= 38.85 rad/s  v_corner= 77.70  [deploy.yaml]
+[INFO] Raw action clip: ±100 (training wrapper contract)
+[INFO] RMP_19: policy history layout: term_major_oldest_first
+[INFO] Loaded TorchScript policy: /home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/final.pt
+[WARN] height minimum -0.3 m is below the trained 0 m; the lowest height commands extrapolate.
+[INFO] 6-D command policy: pose command (height, pitch, roll) = (+0.00 m from nominal → 0.44 m absolute, 0.00 rad, 0.00 rad) — held constant across the battery.
+[INFO] Reading deploy descriptor: /home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/export/deploy.yaml
+  [sim progress] 25/84 rollouts completed (31.3s)
+  [sim progress] 50/84 rollouts completed (60.3s)
+  [sim progress] 75/84 rollouts completed (91.1s)
+  [sim progress] 84/84 rollouts completed (100.5s)
+  [FAIL    ] CMD_05 (A/P1): seeds=1, falls=1/1 (CI [0.21,1.00]), pitch_pk=3.55deg, vx_rmse=0.5447, lin_drift=0.0054
+  [FAIL    ] WRP_08 (B/P1): seeds=1, falls=1/1 (CI [0.21,1.00]), pitch_pk=3.88deg, vx_rmse=2.3857, lin_drift=0.0083
+  [WARN    ] RMP_02 (D/P1): paired n=1: base falls=0/1 (vx_rmse=0.7015, pitch=7.24deg) vs mod falls=0/1 (vx_rmse=0.749, pitch=8.07deg)
+  [PASS    ] RMP_03 (D/P1): paired n=1: base falls=0/1 (vx_rmse=0.0344, pitch=7.05deg) vs mod falls=0/1 (vx_rmse=0.1003, pitch=2.69deg)
+  [PASS    ] RMP_04 (D/P1): paired n=1: base falls=0/1 (vx_rmse=0.158, pitch=2.4deg) vs mod falls=0/1 (vx_rmse=0.1573, pitch=4.16deg)
+  [PASS    ] RMP_06 (D/P0): seeds=1, falls=0/1 (CI [0.00,0.79]), pitch_pk=8.54deg, vx_rmse=0.2102, lin_drift=0.0117
+  [WARN    ] RMP_13 (D/P1): paired n=1: base falls=0/1 (vx_rmse=0.1515, pitch=11.86deg) vs mod falls=0/1 (vx_rmse=0.4721, pitch=17.41deg)
+  [WARN    ] RMP_18 (D/P0): seeds=1, falls=0/1 (CI [0.00,0.79]), pitch_pk=22.43deg, vx_rmse=1.1617, lin_drift=0.0167
+  [WARN    ] RMP_21 (D/P1): seeds=1, falls=0/1 (CI [0.00,0.79]), pitch_pk=16.28deg, vx_rmse=0.5783, lin_drift=0.0031
+  [WARN    ] SLP_05 (D/P0): seeds=3, falls=0/3 (CI [0.00,0.56]), pitch_pk=13.48deg, vx_rmse=5.6723, lin_drift=0.0222
+  [WARN    ] SLP_06 (D/P0): seeds=3, falls=0/3 (CI [0.00,0.56]), pitch_pk=28.63deg, vx_rmse=4.4825, lin_drift=0.0413
+  [WARN    ] SLP_07 (D/P1): seeds=1, falls=0/1 (CI [0.00,0.79]), pitch_pk=14.64deg, vx_rmse=0.6243, lin_drift=0.004
+  [WARN    ] SLP_08 (D/P1): seeds=1, falls=0/1 (CI [0.00,0.79]), pitch_pk=14.68deg, vx_rmse=0.3849, lin_drift=0.0112
+  [WARN    ] SLP_09 (D/P1): seeds=1, falls=0/1 (CI [0.00,0.79]), pitch_pk=11.55deg, vx_rmse=0.21, lin_drift=0.0068
+  [PASS    ] SLP_10 (D/P1): seeds=1, falls=0/1 (CI [0.00,0.79]), pitch_pk=11.53deg, vx_rmse=0.1134, lin_drift=0.0005
+  [PASS    ] SLP_11 (D/P1): seeds=1, falls=0/1 (CI [0.00,0.79]), pitch_pk=17.41deg, vx_rmse=0.4265, lin_drift=0.0295
+  [WARN    ] SLP_12 (D/P1): seeds=1, falls=0/1 (CI [0.00,0.79]), pitch_pk=20.81deg, vx_rmse=0.7042, lin_drift=0.0069
+  [WARN    ] SLP_13 (D/P1): seeds=1, falls=0/1 (CI [0.00,0.79]), pitch_pk=21.64deg, vx_rmse=0.403, lin_drift=0.296
+  [WARN    ] TIP_08 (D/P0): paired n=3: base falls=0/3 (vx_rmse=5.6723, pitch=13.48deg) vs mod falls=0/3 (vx_rmse=4.4825, pitch=28.63deg)
+  [WARN    ] ACT_13 (E/P1): seeds=1, falls=0/1 (CI [0.00,0.79]), pitch_pk=22.27deg, vx_rmse=0.8485, lin_drift=0.0149
+  [PASS    ] TRQ_08 (E/P1): seeds=1, falls=0/1 (CI [0.00,0.79]), pitch_pk=10.26deg, vx_rmse=1.519, lin_drift=0.0152
+  [WARN    ] TRQ_19 (E/P1): paired n=1: base falls=0/1 (vx_rmse=0.8485, pitch=22.27deg) vs mod falls=0/1 (vx_rmse=0.8741, pitch=22.27deg)
+  [WARN    ] TRQ_20 (E/P1): paired n=1: base falls=0/1 (vx_rmse=0.8485, pitch=22.27deg) vs mod falls=0/1 (vx_rmse=0.8485, pitch=22.27deg)
+  [WARN    ] ADV_02 (G/P1): seeds=1, falls=0/1 (CI [0.00,0.79]), pitch_pk=22.3deg, vx_rmse=0.8705, lin_drift=0.0267
+  [WARN    ] BDC_06 (G/P1): seeds=1, falls=0/1 (CI [0.00,0.79]), pitch_pk=14.39deg, vx_rmse=0.8547, lin_drift=0.0142
+  [WARN    ] BDC_07 (G/P1): seeds=1, falls=0/1 (CI [0.00,0.79]), pitch_pk=24.28deg, vx_rmse=0.388, lin_drift=0.0035
+  [WARN    ] CMB_01 (G/P0): seeds=3, falls=0/3 (CI [0.00,0.56]), pitch_pk=22.34deg, vx_rmse=0.794, lin_drift=0.0069
+  [WARN    ] CMB_02 (G/P0): seeds=3, falls=0/3 (CI [0.00,0.56]), pitch_pk=14.62deg, vx_rmse=0.0304
+  [FAIL    ] CMB_05 (G/P0): seeds=3, falls=0/3 (CI [0.00,0.56]), self_col[C=3,M=0,m=0,ep=3], pitch_pk=14.47deg, vx_rmse=0.297, lin_drift=0.0084
+  [FAIL    ] CMB_07 (G/P0): seeds=3, falls=3/3 (CI [0.44,1.00]), pitch_pk=22.71deg, vx_rmse=1.1084, lin_drift=0.0504
+  [WARN    ] CMB_08 (G/P0): seeds=3, falls=0/3 (CI [0.00,0.56]), pitch_pk=23.56deg, vx_rmse=0.2049
+  [WARN    ] CMB_11 (G/P0): seeds=3, falls=0/3 (CI [0.00,0.56]), pitch_pk=22.27deg, vx_rmse=0.8485, lin_drift=0.0149
+  [WARN    ] CMB_18 (G/P0): seeds=3, falls=0/3 (CI [0.00,0.56]), pitch_pk=22.28deg, vx_rmse=0.8906, lin_drift=0.0357
+  [WARN    ] CMP_13 (G/P0): seeds=3, falls=0/3 (CI [0.00,0.56]), pitch_pk=10.01deg, vx_rmse=2.6904, lin_drift=0.0241
+  [WARN    ] HRD_05 (G/P1): seeds=1, falls=0/1 (CI [0.00,0.79]), pitch_pk=20.09deg, vx_rmse=0.9046, lin_drift=0.002
+  [WARN    ] HRD_06 (G/P1): seeds=1, falls=0/1 (CI [0.00,0.79]), pitch_pk=16.15deg, vx_rmse=0.5457, lin_drift=0.0041
+  [WARN    ] HRD_07 (G/P0): seeds=3, falls=0/3 (CI [0.00,0.56]), pitch_pk=15.76deg, vx_rmse=0.8097, lin_drift=0.0006
+  [FAIL    ] HRD_08 (G/P1): seeds=1, falls=1/1 (CI [0.21,1.00]), pitch_pk=22.09deg, vx_rmse=0.6941, lin_drift=0.0075
+  [WARN    ] HSS_03 (G/P0): seeds=1, falls=0/1 (CI [0.00,0.79]), pitch_pk=4.17deg, vx_rmse=2.5146, lin_drift=0.0103
+  [WARN    ] HSS_08 (G/P1): seeds=1, falls=0/1 (CI [0.00,0.79]), pitch_pk=14.65deg, vx_rmse=0.3927, lin_drift=0.0089
+  [WARN    ] LAT_13 (G/P0): seeds=3, falls=0/3 (CI [0.00,0.56]), pitch_pk=22.13deg, vx_rmse=0.865, lin_drift=0.0314
+  [PASS    ] RMP_09 (G/P0): seeds=2, falls=0/2 (CI [0.00,0.66]), pitch_pk=14.7deg, vx_rmse=0.2766, lin_drift=0.01
+  [WARN    ] RMP_19 (G/P0): seeds=1, falls=0/1 (CI [0.00,0.79]), pitch_pk=16.74deg, vx_rmse=1.014, lin_drift=0.0157
+  [WARN    ] RMP_22 (G/P1): seeds=1, falls=0/1 (CI [0.00,0.79]), pitch_pk=12.48deg, vx_rmse=0.2496
+  [WARN    ] RPO_10 (G/P0): seeds=1, falls=0/1 (CI [0.00,0.79]), pitch_pk=17.71deg, vx_rmse=0.9544, lin_drift=0.04
+  [WARN    ] TRQ_12 (G/P0): seeds=1, falls=0/1 (CI [0.00,0.79]), pitch_pk=22.27deg, vx_rmse=0.8739, lin_drift=0.0149
+  [FAIL    ] WFR_25 (G/P0): seeds=1, falls=1/1 (CI [0.21,1.00]), self_col[C=6,M=0,m=0,ep=6], pitch_pk=25.9deg, vx_rmse=1.8458, lin_drift=0.7466
+  [FAIL    ] WFR_26 (G/P0): seeds=1, falls=1/1 (CI [0.21,1.00]), self_col[C=116,M=2,m=0,ep=118], pitch_pk=67.79deg, vx_rmse=6.3515, lin_drift=0.3836
+
+========================================================================
+[hw_readiness] FINAL SAFETY VERDICT: SAFETY_FAIL
+[hw_readiness] Report written: /home/team8914/interiit/xterra_final_submission/logs/finetune/FT2/eval/FT1_300/hw/report.md
+[hw_readiness] Elapsed: 100.9s
+========================================================================

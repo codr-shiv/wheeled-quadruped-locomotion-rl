@@ -1,5 +1,5 @@
 """ONE continuous TensorBoard run from S0 iteration 0 through SX -> SW1_300 -> SW2_300 -> S70_299 -> S75_300 -> FT1_300
-(logs/tensorboard/curriculum). The pipeline's own train/eval/tb_sync.py does all the work (same curves, same warm-up
+-> FT2_399 -> CFT2_1000 (logs/tensorboard/curriculum). The pipeline's own train/eval/tb_sync.py does all the work (same curves, same warm-up
 rule, same Gate/... curves, same custom-scalars layout); only its inputs are set here:
   * S0 .. S4V: the pipeline's runs (logs/pipeline/state.json -> logs/pipeline/<stage>/runs/<run>), each cut at its
     SELECTED checkpoint (S0 6000, S1 500, S2 1500, S3 1500, S4 1500, S4S 1000, S4T 1500, S4V 3000): the checkpoint
@@ -14,7 +14,7 @@ rule, same Gate/... curves, same custom-scalars layout); only its inputs are set
     logs/speed6/<NN>/eval, FT1: GPU3's gate 300 in logs/finetune/FT1/gpu3_r01_m1/eval), plus flat speed at cmd
     6.0 / 6.5 / 7.0 from the evaluations' speedprobe_hi.json;
 Pipeline/stage: S0..S4 = 0..4, S4S 5, S4T 6, S4V 7, S5A 8, S5P 9, S6 10, S7 11, S8 12, SX 13,
-SW1 14, SW2 15, S70 16, S75 17, FT1 18 (FT2 19, ...).
+SW1 14, SW2 15, S70 16, S75 17, FT1 18, FT2 19, CFT2 20 (action-std convergence of FT2_399; model_1000 = final.pt).
 x axis = cumulative iteration. usage: tb_sync_final.py [--loop 120]   (rebuilds from scratch when run without --loop)
 """
 from __future__ import annotations
@@ -41,11 +41,12 @@ CHAIN = (("S5A", "08_S5A", 399, "S5A"), ("S5P", "09_S5P", 399, "S5P"), ("S6", "1
          ("S7", "11_S7", 399, "S7"), ("S8", "12_S8", 399, "S8"),
          ("SX", "13_SX", 399, "SX"), ("SW1", "14_SW1", None, "SW1"),
          ("SW2", "15_SW2", None, "SW2"), ("S70", "16_S70", None, "S70"),
-         ("S75", "17_S75", None, "S75"), ("FT1", "FT1", None, "FT1"))
+         ("S75", "17_S75", None, "S75"), ("FT1", "FT1", None, "FT1"), ("FT2", "FT2", None, "FT2"),
+         ("CFT2", "CFT2", None, "CFT2"))
 
 
 def _dir(folder: str) -> Path:
-    return FTD / folder if folder.startswith("FT") else SP6 / folder
+    return FTD / folder if folder.startswith(("FT", "CFT")) else SP6 / folder
 
 
 def _selected(folder: str) -> int | None:
@@ -63,7 +64,7 @@ T.PIPE = VPIPE
 T.OUT = REPO / "logs" / "tensorboard" / "curriculum"
 T.CURSOR = T.OUT / "_cursor.json"
 T.HINT["Pipeline/stage"] = ("stage index (S0..S4 = 0..4, S4S 5, S4T 6, S4V 7; speed-6: S5A 8, S5P 9, S6 10, S7 11, "
-                            "S8 12, SX 13; SW1 14, SW2 15, S70 16, S75 17; fine-tune FT1 18, FT2 19, ...)")
+                            "S8 12, SX 13; SW1 14, SW2 15, S70 16, S75 17; fine-tune FT1 18, FT2 19; convergence CFT2 20)")
 T.IMPORTANT = tuple(T.IMPORTANT) + ("Curriculum/wheel_limit/frac", "Curriculum/wheel_limit/w_lo",
                                     "Curriculum/wheel_limit/w_hi")
 

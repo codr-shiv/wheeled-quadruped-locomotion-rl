@@ -1,4 +1,4 @@
-"""Fine-tune stage FT1 (docs/finetune/FT1.md, user 2026-12-06): S75_300 -> FT1 model_300 = final.pt.
+"""Fine-tune stage FT1 (docs/finetune/FT1.md, user 2026-12-06): S75_300 -> FT1 model_300 (then FT2 -> CFT2 = final.pt).
 
 FT1 was trained on GPU3 with commit 055e690's code and a config that was never committed; this repository rebuilds it.
 These tests pin the rebuild to GPU3's own records: the config's data, the reward weights and frozen force ranges the run
@@ -55,7 +55,7 @@ class TestFT1Config(unittest.TestCase):
         self.assertTrue(ins["env"]["freeze_forces"])
         self.assertEqual((warm, anchor, used), ("17_S75", "17_S75", 300))
         sh = (REPO / "train/branches/launch_finetune.sh").read_text()
-        for s in ("xTerra-Mjlab-Velocity-Dhav1w-E2E-PBT", "--num_envs 4096", "XT_CARRY_CURRICULUM=1",
+        for s in ("xTerra-Mjlab-Velocity-Dhav1w-E2E-PBT", "--num_envs ${XT_NUM_ENVS:-4096}", "XT_CARRY_CURRICULUM=1",
                   "logs/pipeline/S4V/carried_ranges.json", "XT_ANCHOR_CMD_MAX"):
             self.assertIn(s, sh)
         subprocess.run(["bash", "-n", str(REPO / "train/branches/launch_finetune.sh")], check=True)
@@ -64,7 +64,6 @@ class TestFT1Config(unittest.TestCase):
         ins = json.load(open(GPU3 / "instruction.json"))
         self.assertEqual(ins["parent"]["sha256"], sha256(S75))          # FT1 started from S75_300
         self.assertTrue(sha256(FT1 / "selected/model_300.pt").startswith("c0d8c0eff1c52357"))
-        self.assertEqual(sha256(REPO / "submission/final_weights.pt"), sha256(FT1 / "selected/model_300.pt"))
         m = json.load(open(GPU3 / "metrics.json"))
         self.assertEqual(Path(m["ckpt"]).name, "model_300.pt")         # the search's Stage A choice
 
@@ -116,9 +115,10 @@ class TestFT1Logs(unittest.TestCase):
         steps = sorted(e.step for e in ea.Scalars("Loss/value"))
         self.assertEqual(steps, list(range(steps[-1] + 1)))            # every iteration, no gap
         st = {e.step: int(e.value) for e in ea.Scalars("Pipeline/stage")}
-        self.assertEqual(max(st.values()), 18)                         # FT1 = stage 18, the last
-        ft = [s for s, v in st.items() if v == 18]
-        self.assertEqual(steps[-1] - min(ft), 300)                     # FT1 cut at model_300
+        self.assertGreaterEqual(max(st.values()), 18)                  # FT1 = stage 18 (FT2 19, CFT2 20 after it)
+        ft, nxt = [s for s, v in st.items() if v == 18], [s for s, v in st.items() if v > 18]
+        end = (min(nxt) - 1) if nxt else steps[-1]
+        self.assertEqual(end - min(ft), 300)                           # FT1 cut at model_300
 
 
 if __name__ == "__main__":

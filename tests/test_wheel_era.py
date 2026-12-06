@@ -51,9 +51,16 @@ class TestWheelEra(unittest.TestCase):
         self.assertEqual([c[0] for c in R.CHAIN][:6], list(R.W40_STEPS))
         self.assertEqual(R.CHAIN[-1][0], "17_S75")                    # the chain ends at S75, then step 3 = FT stages
         self.assertEqual(R.CHAIN[-1][1:], ("S75", "configs/branches/SW2.yaml", 7.5, 500, 300, "16_S70", "16_S70", "", 0.25))
-        self.assertEqual(R.FT, (("FT1", "FT1", "configs/branches/FT1.yaml", 7.0, 501, 300, "17_S75", "17_S75", 0.15, 3001),))
+        self.assertEqual(R.FT, (("FT1", "FT1", "configs/branches/FT1.yaml", 7.0, 501, 300, "17_S75", "17_S75", 0.15, 3001),
+                                ("FT2", "FT2b", "configs/branches/FT2b.yaml", 7.0, 400, 399, "FT1", "FT1", 0.35, 42)))
+        self.assertEqual((R.CONV["dir"], R.CONV["from"], R.CONV["beta"], R.CONV["used"], R.CONV["anneal"], R.CONV["iters"],
+                          R.CONV["cap"], R.CONV["config"], R.CONV["task"]),
+                         ("CFT2", "FT2", 3.0, 1000, 1000, 1200, 7.0, "configs/branches/FT2b.yaml",
+                          "xTerra-Mjlab-Velocity-Dhav1w-E2E-PBT"))   # method A on FT2 = final.pt
         self.assertFalse(hasattr(R, "STD"))
-        self.assertIn("7", R.export_flags(R.FT[-1][3]))
+        f = R.export_flags(R.FT[-1][3])
+        self.assertEqual((R.EXPORT_VX_MAX, f[f.index("--vx-max") + 1]), (7.0, "7"))   # this branch exports at 7 m/s
+        self.assertEqual(R.export_flags(7.5), f)
 
 
 if __name__ == "__main__":

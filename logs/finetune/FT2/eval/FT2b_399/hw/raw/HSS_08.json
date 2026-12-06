@@ -1,0 +1,566 @@
+{
+  "scenario_id": "HSS_08",
+  "title": "obstacle after downhill/ramp descent",
+  "category": "High-speed safety",
+  "phase": "G",
+  "priority": "P1",
+  "expect_fall": false,
+  "expect_nan_fault": false,
+  "scenario_config": {
+    "terrain": "ramp_then_obs:20:0.08",
+    "payload": [
+      10.0,
+      0.0,
+      0.0,
+      0.14
+    ],
+    "slope": null,
+    "mu": null,
+    "obs_delay_ms": null,
+    "obs_delay_ticks": 0,
+    "obs_jitter_ms": 0.0,
+    "torque_profile": null,
+    "torque_joint_mask": "legs",
+    "actuator_model": "xterra2026"
+  },
+  "passed": true,
+  "status": "WARN",
+  "verdicts": {
+    "self_collision": "PASS",
+    "fall_stability": "PASS",
+    "braking_performance": "N/A",
+    "overall": "WARN"
+  },
+  "braking_applicable": false,
+  "braking_status": "N/A",
+  "braking_residual_max_mps": null,
+  "leg_sat_frac_max": 0.004,
+  "leg_sat_streak_max_s": 0.06,
+  "obs_age_max_ms": 0.0,
+  "joint_limit_min_margin_rad": 0.2029,
+  "failure_timelines": [],
+  "summary": "seeds=1, falls=0/1 (CI [0.00,0.79]), pitch_pk=15.48deg, vx_rmse=0.3708, lin_drift=0.0153",
+  "failure_reason": "s0:low_lr_wheel_sep(0.292m)",
+  "n_seeds": 1,
+  "falls": 0,
+  "near_falls": 0,
+  "transient_instabilities": 0,
+  "recovered_episodes": 0,
+  "critical_collisions": 0,
+  "major_collisions": 0,
+  "minor_collisions": 0,
+  "prohibited_self_collisions": 0,
+  "self_critical_collisions": 0,
+  "self_major_collisions": 0,
+  "self_minor_collisions": 0,
+  "self_collision_induced_falls": 0,
+  "external_diagnostic_episodes": 0,
+  "max_collision_severity": "INTENDED",
+  "self_collision_ticks": 0,
+  "ground_touch_ticks": 0,
+  "trunk_contact_ticks": 0,
+  "linear_drift_warn": false,
+  "fall_rate": 0.0,
+  "fall_rate_wilson_95ci": [
+    0.0,
+    0.7935
+  ],
+  "distributions": {
+    "vx_rmse": {
+      "n": 1,
+      "mean": 0.3708,
+      "median": 0.3708,
+      "std": 0.0,
+      "p5": 0.3708,
+      "p95": 0.3708,
+      "min": 0.3708,
+      "max": 0.3708
+    },
+    "vy_rmse": {
+      "n": 1,
+      "mean": 0.0551,
+      "median": 0.0551,
+      "std": 0.0,
+      "p5": 0.0551,
+      "p95": 0.0551,
+      "min": 0.0551,
+      "max": 0.0551
+    },
+    "yaw_rmse": {
+      "n": 1,
+      "mean": 0.1068,
+      "median": 0.1068,
+      "std": 0.0,
+      "p5": 0.1068,
+      "p95": 0.1068,
+      "min": 0.1068,
+      "max": 0.1068
+    },
+    "roll_peak_deg": {
+      "n": 1,
+      "mean": 3.97,
+      "median": 3.97,
+      "std": 0.0,
+      "p5": 3.97,
+      "p95": 3.97,
+      "min": 3.97,
+      "max": 3.97
+    },
+    "pitch_peak_deg": {
+      "n": 1,
+      "mean": 15.48,
+      "median": 15.48,
+      "std": 0.0,
+      "p5": 15.48,
+      "p95": 15.48,
+      "min": 15.48,
+      "max": 15.48
+    },
+    "self_clearance_min_m": {
+      "n": 1,
+      "mean": 0.033,
+      "median": 0.033,
+      "std": 0.0,
+      "p5": 0.033,
+      "p95": 0.033,
+      "min": 0.033,
+      "max": 0.033
+    },
+    "lr_leg_clear_min_m": {
+      "n": 1,
+      "mean": 0.033,
+      "median": 0.033,
+      "std": 0.0,
+      "p5": 0.033,
+      "p95": 0.033,
+      "min": 0.033,
+      "max": 0.033
+    },
+    "lr_wheel_sep_min_m": {
+      "n": 1,
+      "mean": 0.2916,
+      "median": 0.2916,
+      "std": 0.0,
+      "p5": 0.2916,
+      "p95": 0.2916,
+      "min": 0.2916,
+      "max": 0.2916
+    },
+    "linear_drift_max": {
+      "n": 1,
+      "mean": 0.0153,
+      "median": 0.0153,
+      "std": 0.0,
+      "p5": 0.0153,
+      "p95": 0.0153,
+      "min": 0.0153,
+      "max": 0.0153
+    },
+    "actuator_sat_frac": {
+      "n": 1,
+      "mean": 0.2016,
+      "median": 0.2016,
+      "std": 0.0,
+      "p5": 0.2016,
+      "p95": 0.2016,
+      "min": 0.2016,
+      "max": 0.2016
+    },
+    "calf_win5s_rms_nm": {
+      "n": 1,
+      "mean": 12.735,
+      "median": 12.735,
+      "std": 0.0,
+      "p5": 12.735,
+      "p95": 12.735,
+      "min": 12.735,
+      "max": 12.735
+    },
+    "inf_max_ms": {
+      "n": 1,
+      "mean": 11.1,
+      "median": 11.1,
+      "std": 0.0,
+      "p5": 11.1,
+      "p95": 11.1,
+      "min": 11.1,
+      "max": 11.1
+    },
+    "trips_per_min": {
+      "n": 1,
+      "mean": 0.0,
+      "median": 0.0,
+      "std": 0.0,
+      "p5": 0.0,
+      "p95": 0.0,
+      "min": 0.0,
+      "max": 0.0
+    },
+    "recovery_s": {
+      "n": 0,
+      "mean": null,
+      "median": null,
+      "std": null,
+      "p5": null,
+      "p95": null,
+      "min": null,
+      "max": null
+    }
+  },
+  "detailed_diagnostics": [
+    {
+      "seed": 0,
+      "status": "WARN",
+      "failure_reason": "low_lr_wheel_sep(0.292m)",
+      "fall_classification": "NOMINAL",
+      "t_fall": null,
+      "peak_tilt_deg": 15.48,
+      "min_height_m": 0.3623,
+      "top_collisions": [],
+      "scenario_params": {
+        "terrain": "ramp_then_obs:20:0.08",
+        "payload": [
+          10.0,
+          0.0,
+          0.0,
+          0.14
+        ],
+        "slope": null,
+        "mu": null,
+        "cmd_kind": "ramp",
+        "cmd_ref": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      }
+    }
+  ],
+  "runs": [
+    {
+      "seed": 0,
+      "passed": true,
+      "status": "WARN",
+      "failure_classification": "DIAGNOSTIC_WARNING",
+      "failure_timeline": [],
+      "failure_reason": "low_lr_wheel_sep(0.292m)",
+      "collision_eval_mode": "self_only",
+      "verdicts": {
+        "self_collision": "PASS",
+        "fall_stability": "PASS",
+        "braking_performance": "N/A",
+        "overall_rollout": "WARN"
+      },
+      "linear_drift": {
+        "applicable": true,
+        "regime": "disturbed_or_slope_linear",
+        "vy_drift_mean_mps": 0.0153,
+        "vy_drift_p95_mps": 0.1149,
+        "wz_drift_mean_rad_s": 0.0001,
+        "wz_drift_p95_rad_s": 0.1937,
+        "forward_disp_m": 27.409,
+        "forward_disp_err_m": -2.471,
+        "lateral_disp_m": 0.098,
+        "heading_err_deg": 0.8,
+        "normalized_lateral_drift": 0.0036,
+        "max_mean_drift": 0.0153,
+        "warn": false
+      },
+      "braking_performance": {
+        "applicable": false,
+        "status": "N/A"
+      },
+      "sensor_delay": {
+        "target_delay_ms": 0.0,
+        "target_jitter_ms": 0.0,
+        "obs_drop_prob": 0.0,
+        "obs_drop_at": null,
+        "channel_delays_ms": null,
+        "actual_mean_ms": 0.0,
+        "actual_p95_ms": 0.0,
+        "actual_max_ms": 0.0,
+        "dropped_frames": 0
+      },
+      "fall_analysis": {
+        "final_classification": "NOMINAL",
+        "fall_confirmed": false,
+        "unrecoverable": false,
+        "had_near_fall": false,
+        "had_transient_instability": false,
+        "recovered": false,
+        "t_fall": null,
+        "fall_reason": "",
+        "fall_signals": [],
+        "peak_tilt_deg": 15.48,
+        "peak_terrain_tilt_deg": 15.48,
+        "peak_gravity_tilt_deg": 15.48,
+        "support_slope_deg": 0.0,
+        "min_height_m": 0.3623,
+        "events": []
+      },
+      "collisions": {
+        "total_episodes": 0,
+        "max_severity": "INTENDED",
+        "critical_count": 0,
+        "major_count": 0,
+        "minor_count": 0,
+        "prohibited_self_count": 0,
+        "self_critical_count": 0,
+        "self_major_count": 0,
+        "self_minor_count": 0,
+        "self_max_severity": "NONE",
+        "self_collision_induced_fall": false,
+        "intended_wheel_steps": 94127,
+        "events": []
+      },
+      "external_collisions_diagnostic": {
+        "excluded_from_safety_verdict": true,
+        "total_episodes": 0,
+        "critical_count": 0,
+        "major_count": 0,
+        "minor_count": 0,
+        "events": []
+      },
+      "outcome": {
+        "expect_fall": false,
+        "fell": false,
+        "fall_classification": "NOMINAL",
+        "t_fall": null,
+        "fall_reason": "",
+        "t_end": 11.98,
+        "duration_target": 12.0,
+        "scaled_fast_mode": false,
+        "self_collision_ticks": 0,
+        "ground_touch_ticks": 0,
+        "trunk_contact_ticks": 0,
+        "trip_events": 0,
+        "trips_per_min": 0.0,
+        "recovery_s": null
+      },
+      "tracking": {
+        "vx": {
+          "rmse": 0.3708,
+          "mae": 0.3148,
+          "steady_err": -0.0382,
+          "peak_err": 0.9527,
+          "overshoot": 0.3924,
+          "settling_s": 8.1
+        },
+        "vy": {
+          "rmse": 0.0551,
+          "mae": 0.0408,
+          "steady_err": -0.002,
+          "peak_err": 0.2166,
+          "overshoot": 0.0,
+          "settling_s": 6.46
+        },
+        "yaw": {
+          "rmse": 0.1068,
+          "mae": 0.0712,
+          "steady_err": 0.0035,
+          "peak_err": 0.6949,
+          "overshoot": 0.0,
+          "settling_s": 7.92
+        },
+        "vx_clipped": {
+          "rmse": 0.3708,
+          "mae": 0.3148,
+          "steady_err": -0.0382,
+          "peak_err": 0.9527,
+          "overshoot": 0.3924,
+          "settling_s": 8.1
+        },
+        "yaw_clipped": {
+          "rmse": 0.1068,
+          "mae": 0.0712,
+          "steady_err": 0.0035,
+          "peak_err": 0.6949,
+          "overshoot": 0.0,
+          "settling_s": 7.92
+        },
+        "lat_acc_clipped_frac": 0.0
+      },
+      "stability": {
+        "roll_peak_deg": 3.97,
+        "roll_rms_deg": 1.09,
+        "pitch_peak_deg": 15.48,
+        "pitch_rms_deg": 6.71,
+        "ang_rate_peak_rad_s": 1.633,
+        "ang_rate_rms_rad_s": 0.374,
+        "height_mean_m": 0.8767,
+        "height_min_m": 0.3623,
+        "height_std_m": 0.646,
+        "cg_margin_min_m": 0.1523,
+        "self_clearance_min_m": 0.033,
+        "lr_wheel_sep_min_m": 0.2916,
+        "wheel_unloading_frac": 0.2421,
+        "joint_limit_min_margin_rad": 0.2029,
+        "joint_limit_violations": 0,
+        "joint_vel_peak_rad_s": 41.13
+      },
+      "traction": {
+        "wheel_slip_mean_mps": 0.394,
+        "wheel_slip_p95_mps": 0.761,
+        "fz_impact_peak_N": 1328.2,
+        "fz_peak_x_weight": 4.113,
+        "friction_util_max": 0.993,
+        "per_wheel": {
+          "FL": {
+            "normal_max_N": 1265.36,
+            "tangent_max_N": 310.76,
+            "slip_max_mps": 808.684,
+            "ang_vel_max_rad_s": 39.77,
+            "mu_min": 0.8,
+            "mu_max": 0.8,
+            "friction_limit_max_N": 1012.29,
+            "friction_sat_frac": 0.0,
+            "contact_frac": 0.5004,
+            "traction_loss_t": null,
+            "traction_recovery_t": null
+          },
+          "FR": {
+            "normal_max_N": 1254.25,
+            "tangent_max_N": 269.19,
+            "slip_max_mps": 808.876,
+            "ang_vel_max_rad_s": 40.96,
+            "mu_min": 0.8,
+            "mu_max": 0.8,
+            "friction_limit_max_N": 1003.4,
+            "friction_sat_frac": 0.0022,
+            "contact_frac": 0.4958,
+            "traction_loss_t": null,
+            "traction_recovery_t": null
+          },
+          "RL": {
+            "normal_max_N": 1174.64,
+            "tangent_max_N": 404.8,
+            "slip_max_mps": 654.103,
+            "ang_vel_max_rad_s": 40.98,
+            "mu_min": 0.8,
+            "mu_max": 0.8,
+            "friction_limit_max_N": 939.71,
+            "friction_sat_frac": 0.0014,
+            "contact_frac": 0.5177,
+            "traction_loss_t": null,
+            "traction_recovery_t": null
+          },
+          "RR": {
+            "normal_max_N": 1328.15,
+            "tangent_max_N": 223.31,
+            "slip_max_mps": 717.185,
+            "ang_vel_max_rad_s": 41.21,
+            "mu_min": 0.8,
+            "mu_max": 0.8,
+            "friction_limit_max_N": 1062.52,
+            "friction_sat_frac": 0.0,
+            "contact_frac": 0.533,
+            "traction_loss_t": null,
+            "traction_recovery_t": null
+          }
+        }
+      },
+      "actuator": {
+        "law": "xterra2026",
+        "effort_scale": 1.0,
+        "torque_profile": null,
+        "torque_joint_mask": "legs",
+        "provisional_braking_scale": null,
+        "torque_joint_delay_steps": null,
+        "thermal_validation": false,
+        "continuous_rating_note": "TORQUE-DUTY PROXY ONLY (no continuous thermal rating supplied; not thermal validation)",
+        "power_mean_W": 486.7,
+        "power_peak_W": 1474.1,
+        "req_torque_peak_nm": 63.64,
+        "app_torque_peak_nm": 63.64,
+        "avail_torque_mean_hi_nm": 50.64,
+        "avail_torque_min_hi_nm": -0.82,
+        "saturation_frac_all": 0.2016,
+        "saturation_frac_legs": 0.004,
+        "saturation_frac_wheels": 0.7942,
+        "leg_saturation_total_s": 0.58,
+        "leg_saturation_max_streak_s": 0.06,
+        "multi_leg_simul_sat_frac": 0.0,
+        "wheel_saturation_any_frac": 0.815,
+        "by_kind": {
+          "hip": {
+            "motor_rms_nm_worst_leg": 9.971,
+            "motor_win5s_rms_nm": 10.956,
+            "motor_peak_nm": 30.339,
+            "motor_p95_nm": 18.821,
+            "frac_gt_50pct_peak": 0.0417,
+            "frac_gt_80pct_peak": 0.0,
+            "frac_gt_cont_proxy": 0.0417,
+            "saturation_frac": 0.0
+          },
+          "thigh": {
+            "motor_rms_nm_worst_leg": 12.656,
+            "motor_win5s_rms_nm": 14.407,
+            "motor_peak_nm": 37.541,
+            "motor_p95_nm": 22.987,
+            "frac_gt_50pct_peak": 0.0871,
+            "frac_gt_80pct_peak": 0.0054,
+            "frac_gt_cont_proxy": 0.0871,
+            "saturation_frac": 0.0008
+          },
+          "calf": {
+            "motor_rms_nm_worst_leg": 10.862,
+            "motor_win5s_rms_nm": 12.735,
+            "motor_peak_nm": 31.82,
+            "motor_p95_nm": 19.497,
+            "frac_gt_50pct_peak": 0.0521,
+            "frac_gt_80pct_peak": 0.0004,
+            "frac_gt_cont_proxy": 0.0521,
+            "saturation_frac": 0.0112
+          },
+          "wheel": {
+            "motor_rms_nm_worst_leg": 3.969,
+            "motor_win5s_rms_nm": 4.939,
+            "motor_peak_nm": 12.489,
+            "motor_p95_nm": 7.084,
+            "frac_gt_50pct_peak": 0.0504,
+            "frac_gt_80pct_peak": 0.0013,
+            "frac_gt_cont_proxy": 0.0504,
+            "saturation_frac": 0.7942
+          }
+        }
+      },
+      "policy": {
+        "mode": "submission",
+        "tip_control_wrapper_used": false,
+        "tip_control_triggers": 0,
+        "action_mean": 3.5443,
+        "action_std": 6.5355,
+        "action_abs_p95": 18.3116,
+        "action_rate_p95": 62.394,
+        "action_rate_max": 233.118,
+        "raw_clip_frac": 0.0,
+        "wheel_clip_frac": 0.19271
+      },
+      "runtime": {
+        "inf_p50_ms": 0.292,
+        "inf_p95_ms": 0.383,
+        "inf_p99_ms": 0.474,
+        "inf_max_ms": 11.1,
+        "deadline_misses_gt_20ms": 0,
+        "nan_inf_faults": 0
+      },
+      "scenario_params": {
+        "terrain": "ramp_then_obs:20:0.08",
+        "payload": [
+          10.0,
+          0.0,
+          0.0,
+          0.14
+        ],
+        "slope": null,
+        "mu": null,
+        "cmd_kind": "ramp",
+        "cmd_ref": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      }
+    }
+  ]
+}

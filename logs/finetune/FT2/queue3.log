@@ -1,0 +1,4 @@
+13:49:18 waiting for FT1_300's evaluation
+FT1_300: std 1.8153 | falls 18/288 + 18/288 | obstacle cruise55=2.48 steer4=3.68 stopgo=1.91 | speed 0kg@5.5=5.64 0kg@6.0=6.04 0kg@6.5=6.41 0kg@7.0=6.67 0kg@7.5=6.66 10kg@5.5=5.50 10kg@6.0=5.70 10kg@6.5=5.91 10kg@7.0=5.66 10kg@7.5=5.72 | audit 275/307 falls [] selfc [] | slope falls 0/72 | thigh5s 27.879187716801 | organiser 0kg@3.0=3.18 0kg@4.0=4.56 0kg@5.0=5.35 0kg@5.5=5.64 0kg@6.0=5.99 0kg@6.5=6.42 0kg@7.0=6.69 0kg@7.5=6.69 10kg@3.0=3.12 10kg@4.0=4.48 10kg@5.0=4.56 10kg@5.5=5.10 10kg@6.0=5.41 10kg@6.5=5.57 10kg@7.0=5.26 10kg@7.5=5.26 | +20 ms falls 110/288 | hw failed ['CMB_05', 'CMB_07', 'CMD_05', 'HRD_08', 'WFR_25', 'WFR_26', 'WRP_08'] | side+rim->fall 0.0105 | census self-contacts None
+14:23:41 eval FT2a_399 FT2b_399 (7 workers each)
+15:07:43 stopped FT2a eval, queue3, discard + convergence waiters (user: convergence of FT2b -> final.pt now)

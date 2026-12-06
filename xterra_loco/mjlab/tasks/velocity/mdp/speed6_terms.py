@@ -204,6 +204,18 @@ class edge_reset:
         a.write_root_state_to_sim(st, env_ids=ids)
 
 
+def gap_command(vx: torch.Tensor, u: torch.Tensor, cap: float, lo: float, hi: float) -> torch.Tensor:
+    """r75 gap lane: min(cap, max(vx, 0) + lo + u * (hi - lo)), u ~ U(0, 1). From rest: U(lo, min(hi, cap))."""
+    return torch.clamp(vx.clamp_min(0.0) + lo + u * (hi - lo), max=cap)
+
+
+def downhill_brake_mask(g_x: torch.Tensor, vx: torch.Tensor, u: torch.Tensor, p: float, min_deg: float,
+                        min_v: float) -> torch.Tensor:
+    """r75 braking lane selection: facing downhill (body-frame projected gravity x >= sin(min_deg): gravity pulls
+    the robot forward), moving forward at >= min_v, and u < p."""
+    return (g_x >= math.sin(math.radians(min_deg))) & (vx >= min_v) & (u < p)
+
+
 # --------------------------------------------------------------------------- #
 # Doc 2.A.1-2: commands (dash, speed lane, per-env ACS floor).
 # --------------------------------------------------------------------------- #
@@ -213,6 +225,7 @@ class Speed6VelocityCommand(DeployRampVelocityCommand):
         self.is_lane_env = torch.zeros(self.num_envs, dtype=torch.bool, device=self.device)
         self.is_dash_env = torch.zeros(self.num_envs, dtype=torch.bool, device=self.device)
         self.is_launch_env = torch.zeros(self.num_envs, dtype=torch.bool, device=self.device)
+        self.is_brake_env = torch.zeros(self.num_envs, dtype=torch.bool, device=self.device)
 
     def _speed_lanes(self, env_ids: torch.Tensor) -> None:
         cap = float(self.cfg.ranges.lin_vel_x[1])
@@ -239,7 +252,8 @@ class Speed6VelocityCommand(DeployRampVelocityCommand):
         eb_share = float(getattr(self.cfg, "edge_box_share", 0.0))
         es_share = float(getattr(self.cfg, "edge_slope_share", 0.0))
         la_share = float(getattr(self.cfg, "launch_share", 0.0))
-        if share <= 0.0 and eb_share <= 0.0 and es_share <= 0.0 and la_share <= 0.0:
+        gp_share = float(getattr(self.cfg, "gap_share", 0.0))
+        if share <= 0.0 and eb_share <= 0.0 and es_share <= 0.0 and la_share <= 0.0 and gp_share <= 0.0:
             return
         c = self.vel_command_b[env_ids]
         turn = (c[:, 0].abs() < 1e-6) & (c[:, 1].abs() < 1e-6) & (c[:, 2].abs() > 0)
@@ -256,6 +270,9 @@ class Speed6VelocityCommand(DeployRampVelocityCommand):
             for col in self.cfg.edge_box_cols:
                 on_box |= tt == int(col)
             eb_sel = free & on_box & (torch.rand(n, device=dev) < eb_share)
+            v_min = float(getattr(self.cfg, "edge_box_min_v", 0.0))
+            if v_min > 0.0:   # r75: only robots already moving get fast box / turn commands (no "at rest + big gap on boxes")
+                eb_sel &= self.robot.data.root_link_lin_vel_b[env_ids, 0] >= v_min
             ids = env_ids[eb_sel]
             k = ids.numel()
             if k:
@@ -316,6 +333,27 @@ class Speed6VelocityCommand(DeployRampVelocityCommand):
                 self.vel_command_w[ids] = self.vel_command_b[ids]
                 self.is_launch_env[ids] = True
                 self.is_lane_env[ids] = True
+        # r75 gap lane (ROBUST_NO_SPEED_LOSS_PLAN.md 1, M1b): on the listed columns only (flat / random_rough, never
+        # boxes), robots at ANY speed get an instant command gap_command(vx) = min(cap, max(vx, 0) + U(lo, hi)),
+        # exempt from ACS and the ramp, so "command far above my speed" occurs while the speed rewards are on.
+        gp_sel = torch.zeros(n, dtype=torch.bool, device=dev)
+        if gp_share > 0.0 and tt is not None and self.cfg.gap_cols:
+            on_gc = torch.zeros(n, dtype=torch.bool, device=dev)
+            for col in self.cfg.gap_cols:
+                on_gc |= tt == int(col)
+            gp_sel = free & ~eb_sel & ~es_sel & ~la_sel & on_gc & (torch.rand(n, device=dev) < gp_share)
+            ids = env_ids[gp_sel]
+            if ids.numel():
+                vx = self.robot.data.root_link_lin_vel_b[ids, 0]
+                self.vel_command_b[ids, 0] = gap_command(vx, torch.rand(ids.numel(), device=dev), cap,
+                                                         float(self.cfg.gap_lo), float(self.cfg.gap_hi))
+                self.vel_command_b[ids, 1] = 0.0
+                self.vel_command_b[ids, 2] = 0.0
+                self.is_heading_env[ids] = False
+                self.vel_command_w[ids] = self.vel_command_b[ids]
+                self.is_launch_env[ids] = True
+                self.is_lane_env[ids] = True
+        la_sel = la_sel | gp_sel
         if share <= 0.0:
             return
         sel = free & ~eb_sel & ~es_sel & ~la_sel & (torch.rand(n, device=dev) < share)
@@ -333,6 +371,7 @@ class Speed6VelocityCommand(DeployRampVelocityCommand):
         if env_ids.numel() == 0:
             return
         self._speed_lanes(env_ids)
+        self._downhill_brake(env_ids)   # last: overrides any lane; a lower command is never raised by ACS below
         d = float(getattr(self.cfg, "acs_delta", 0.0))
         if d <= 0.0:
             return
@@ -349,12 +388,44 @@ class Speed6VelocityCommand(DeployRampVelocityCommand):
         self.vel_command_b[env_ids, 0] = torch.where(launch, self.vel_command_b[env_ids, 0], clipped)
         self.vel_command_w[env_ids, 0] = self.vel_command_b[env_ids, 0]
 
+    def _downhill_brake(self, env_ids: torch.Tensor) -> None:
+        """r75 downhill braking lane (ROBUST_NO_SPEED_LOSS_PLAN.md 2, M2b): a robot facing downhill (projected
+        gravity along body +x >= sin(brake_min_deg); tilted-gravity inclines and pyramid faces alike) that moves
+        forward at >= brake_min_v gets, with probability mid_brake_p per resample, an instant step to
+        vx ~ U(0, brake_hi), vy = wz = 0 (no ramp; ACS never raises a lower command). The hw failures it targets:
+        CMB_07 (25 deg ramp + sudden braking), ACT_13 / TRQ_19 (25 deg downhill braking with 10 kg)."""
+        p = float(getattr(self.cfg, "mid_brake_p", 0.0))
+        self.is_brake_env[env_ids] = False
+        if p <= 0.0 or env_ids.numel() == 0:
+            return
+        d = self.robot.data
+        sel = downhill_brake_mask(d.projected_gravity_b[env_ids, 0], d.root_link_lin_vel_b[env_ids, 0],
+                                  torch.rand(env_ids.numel(), device=self.device), p,
+                                  float(self.cfg.brake_min_deg), float(self.cfg.brake_min_v))
+        sel &= ~self.is_standing_env[env_ids]
+        ids = env_ids[sel]
+        if ids.numel() == 0:
+            return
+        self.vel_command_b[ids, 0] = torch.rand(ids.numel(), device=self.device) * float(self.cfg.brake_hi)
+        self.vel_command_b[ids, 1] = 0.0
+        self.vel_command_b[ids, 2] = 0.0
+        self.is_heading_env[ids] = False
+        self.is_launch_env[ids] = False
+        self.is_lane_env[ids] = False
+        self.is_brake_env[ids] = True
+        self.vel_command_w[ids] = self.vel_command_b[ids]
+
     def _resample_command(self, env_ids: torch.Tensor) -> None:
         super()._resample_command(env_ids)
-        if float(getattr(self.cfg, "launch_share", 0.0)) <= 0.0 or env_ids.numel() == 0:
+        if env_ids.numel() == 0:
             return
-        ids = env_ids[self.is_launch_env[env_ids]]
-        if ids.numel():   # launch lane: an instant step, no command ramp
+        instant = torch.zeros(env_ids.numel(), dtype=torch.bool, device=self.device)
+        if float(getattr(self.cfg, "launch_share", 0.0)) > 0.0 or float(getattr(self.cfg, "gap_share", 0.0)) > 0.0:
+            instant |= self.is_launch_env[env_ids]
+        if float(getattr(self.cfg, "mid_brake_p", 0.0)) > 0.0:
+            instant |= self.is_brake_env[env_ids]
+        ids = env_ids[instant]
+        if ids.numel():   # launch / gap / brake lanes: an instant step, no command ramp
             self._ramp_on[ids] = False
             self.vel_command_b[ids, :2] = self._ramp_target[ids]
             self._apply_lat_acc(ids)
@@ -370,10 +441,18 @@ class Speed6VelocityCommandCfg(DeployRampVelocityCommandCfg):
     edge_box_cols: tuple[int, ...] = ()
     edge_slope_share: float = 0.0          # stage 4B: fast slope driving (edge_slope slice)
     edge_slope_cols: tuple[int, ...] = ()
-    mid_brake_p: float = 0.0               # kept 0.0 (REPRODUCE_SX_TO_C75.md 4B exclusions)
+    mid_brake_p: float = 0.0               # r75 downhill braking lane: probability per resample (0 = off, E75 / earlier)
+    brake_min_deg: float = 5.0             # ... "facing downhill" = nose-down incline >= this [deg]
+    brake_min_v: float = 2.0               # ... moving forward at >= this [m/s]
+    brake_hi: float = 1.0                  # ... new command vx ~ U(0, brake_hi), instant step
     launch_share: float = 0.0              # optional launch lane: share of eligible robots at rest given an instant step command
     launch_lo: float = 3.0                 # ... vx ~ U(launch_lo, cap), exempt from ACS and the command ramp
     launch_rest_v: float = 0.5             # ... "at rest" = |body vx| below this [m/s]
+    edge_box_min_v: float = 0.0            # r75: edge-box lane only for robots moving forward at >= this (0 = E75)
+    gap_share: float = 0.0                 # r75 gap lane: share of eligible robots on gap_cols (0 = off)
+    gap_cols: tuple[int, ...] = ()
+    gap_lo: float = 1.5                    # ... command = min(cap, max(vx, 0) + U(gap_lo, gap_hi)), instant, no ACS
+    gap_hi: float = 7.5
 
     def build(self, env):
         return Speed6VelocityCommand(self, env)
@@ -383,9 +462,9 @@ def upgrade_to_speed6_command_cfg(env_cfg, lane_share: float, lane_lo: float, da
                                   acs_floor_end: float | None = None, edge_box_share: float = 0.0,
                                   edge_box_cols: tuple = (), edge_slope_share: float = 0.0,
                                   edge_slope_cols: tuple = (), mid_brake_p: float = 0.0, launch_share: float = 0.0,
-                                  launch_lo: float = 3.0, launch_rest_v: float = 0.5) -> None:
-    if float(mid_brake_p) != 0.0:
-        raise ValueError("mid_brake_p is not used (stage 4B keeps it 0.0)")
+                                  launch_lo: float = 3.0, launch_rest_v: float = 0.5, brake: dict | None = None,
+                                  edge_box_min_v: float = 0.0, gap: dict | None = None) -> None:
+    brake, gap = dict(brake or {}), dict(gap or {})
     old = env_cfg.commands["twist"]
     assert isinstance(old, DeployRampVelocityCommandCfg), type(old)
     fields = {f.name: getattr(old, f.name) for f in dataclasses.fields(old)}
@@ -398,7 +477,15 @@ def upgrade_to_speed6_command_cfg(env_cfg, lane_share: float, lane_lo: float, da
                                                          edge_slope_cols=tuple(int(c) for c in edge_slope_cols),
                                                          mid_brake_p=float(mid_brake_p),
                                                          launch_share=float(launch_share), launch_lo=float(launch_lo),
-                                                         launch_rest_v=float(launch_rest_v))
+                                                         launch_rest_v=float(launch_rest_v),
+                                                         brake_min_deg=float(brake.get("min_deg", 5.0)),
+                                                         brake_min_v=float(brake.get("min_v", 2.0)),
+                                                         brake_hi=float(brake.get("hi", 1.0)),
+                                                         edge_box_min_v=float(edge_box_min_v),
+                                                         gap_share=float(gap.get("share", 0.0)),
+                                                         gap_cols=tuple(int(c) for c in gap.get("cols", ())),
+                                                         gap_lo=float(gap.get("lo", 1.5)),
+                                                         gap_hi=float(gap.get("hi", 7.5)))
 
 
 # --------------------------------------------------------------------------- #
@@ -643,4 +730,10 @@ def launch_log(env, env_ids) -> dict[str, torch.Tensor]:
     """Curriculum-slot LOGGER (optional launch lane): share of the fleet currently on a launch-lane command."""
     c = env.command_manager.get_term("twist")
     m = getattr(c, "is_launch_env", None)
-    return {} if m is None else {"share": m.float().mean()}
+    if m is None:
+        return {}
+    out = {"share": m.float().mean()}
+    b = getattr(c, "is_brake_env", None)
+    if b is not None and float(getattr(c.cfg, "mid_brake_p", 0.0)) > 0.0:   # r75 downhill braking lane
+        out["brake_share"] = b.float().mean()
+    return out

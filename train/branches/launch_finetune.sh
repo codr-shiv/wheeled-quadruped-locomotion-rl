@@ -5,10 +5,11 @@
 # S4V's carried ranges. The same environment variables the GPU3 PBT worker set (commit 055e690 fine_tune/pbt/worker.py),
 # with every other XT_* switch scrubbed as it did.
 # usage: train/branches/launch_finetune.sh <run_name> <config.yaml> <anchor_ckpt> <beta> <iters> <cap> <warm_ckpt> <seed>
+#        XT_NUM_ENVS=512 (smoke runs; default 4096)
 set -e
 cd "$(dirname "$0")/../.."
 R=$PWD
-[ $# -ge 8 ] || { sed -n 2,7p "$0"; exit 2; }
+[ $# -ge 8 ] || { sed -n 2,8p "$0"; exit 2; }
 RUN=$1; CFG=$R/$2; AN=$R/$3; BETA=$4; IT=$5; CAP=$6; WARM=$R/$7; SEED=$8
 CAR=$R/logs/pipeline/S4V/carried_ranges.json
 for f in "$CFG" "$AN" "$WARM" "$CAR"; do [ -f "$f" ] || { echo "missing $f"; exit 2; }; done
@@ -30,5 +31,5 @@ else
   PY_BIN=$(command -v python)
 fi
 exec "$PY_BIN" scripts/mjlab/train.py --task xTerra-Mjlab-Velocity-Dhav1w-E2E-PBT \
-  --num_envs 4096 --device cuda:0 --max_iterations $IT --experiment_name mjlab/dhav1w/e2e --run_name "$RUN" \
+  --num_envs ${XT_NUM_ENVS:-4096} --device cuda:0 --max_iterations $IT --experiment_name mjlab/dhav1w/e2e --run_name "$RUN" \
   --logger tensorboard --headless --seed $SEED --warm_start $WARM

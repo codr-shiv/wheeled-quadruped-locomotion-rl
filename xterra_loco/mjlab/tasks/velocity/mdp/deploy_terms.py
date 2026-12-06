@@ -1098,6 +1098,15 @@ def tilt_gravity_vector(theta: torch.Tensor, phi: torch.Tensor, g0: float) -> to
                         -g0 * torch.cos(theta)], dim=-1)
 
 
+def slippery_wheel_mask(sel: torch.Tensor, u_mode: torch.Tensor, one: torch.Tensor) -> torch.Tensor:
+    """[k, 4] wheel mask (FL, FR, RL, RR) for tilt_gravity's low_mu_frac: rows with sel get both rear wheels
+    (u_mode < 0.5) or the single wheel `one` (0..3); other rows nothing."""
+    k = sel.numel()
+    rear = torch.tensor([False, False, True, True], device=sel.device).expand(k, 4)
+    single = torch.nn.functional.one_hot(one.long(), 4).bool()
+    return sel[:, None] & torch.where((u_mode < 0.5)[:, None], rear, single)
+
+
 class tilt_gravity:
     """Reset event (stage S4T, SLOPE_ROOT_CAUSE.md sections 8-10): a share of the robots gets, for the whole episode,
     gravity tilted by theta ~ U(0, max_deg) towards a random direction -- a sustained incline of any length (the
@@ -1125,9 +1134,9 @@ class tilt_gravity:
                  margin: float = 0.1, asset_cfg: SceneEntityCfg = _ROBOT, skip_cols: tuple[int, ...] = (),
                  low_mu_frac: float = 0.0):
         """skip_cols (stage 4B): terrain columns with real geometric slopes, never tilted (no double incline).
-        low_mu_frac is kept at 0 in every config (REPRODUCE_SX_TO_C75.md 4B exclusions)."""
-        if float(low_mu_frac) != 0.0:
-            raise ValueError("tilt_gravity: low_mu_frac is not used (stage 4B keeps it 0.0)")
+        low_mu_frac (r75, ROBUST_NO_SPEED_LOSS_PLAN.md 2, M2c; 0 = E75 / earlier): that share of the tilted robots
+        gets slippery wheels below the hold margin (slippery_wheel_mask: both rear wheels, or one random wheel) at
+        mu ~ U(0.2, max(tan theta, 0.2)); the other wheels keep tan(theta) + margin (hw WFR_25: 25 deg, rear 0.20)."""
         if env_ids is None:
             env_ids = torch.arange(env.num_envs, device=env.device)
         env_ids = env_ids.to(env.device).long()
@@ -1158,6 +1167,13 @@ class tilt_gravity:
             f = env.sim.model.geom_friction
             eg, gg = torch.meshgrid(ids, self._wheels, indexing="ij")
             f[eg, gg, 0] = torch.maximum(f[eg, gg, 0], (torch.tan(theta[on]) + margin)[:, None])
+            if float(low_mu_frac) > 0.0:
+                k = ids.numel()
+                low = slippery_wheel_mask(torch.rand(k, device=env.device) < float(low_mu_frac),
+                                          torch.rand(k, device=env.device), torch.randint(0, 4, (k,), device=env.device))
+                tan = torch.tan(theta[on]).clamp_min(0.2)
+                mu = 0.2 + torch.rand(k, 4, device=env.device) * (tan[:, None] - 0.2)
+                f[eg, gg, 0] = torch.where(low, mu, f[eg, gg, 0])
 
 
 def stand_hold(env: "ManagerBasedRlEnv", command_name: str = "twist", cmd_thr: float = 0.1, yaw_coef: float = 0.5,
