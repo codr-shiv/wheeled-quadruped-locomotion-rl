@@ -292,7 +292,10 @@ def step_finetune(dry: bool) -> tuple[Path | None, tuple | None]:
 
 def eval_ft(tag: str, t: str, p: Path, cap: float, dry: bool) -> None:
     """train/branches/eval_ft.py: the evaluation battery of checkpoint p as <stage folder>/eval/<t> (skipped if done)."""
-    if (stage_dir(tag) / "eval" / t / "metrics.json").exists():
+    m = stage_dir(tag) / "eval" / t / "metrics.json"
+    # done = the whole battery: eval_actionreduction writes metrics.json before eval_ft adds the +20 ms screen, so a
+    # battery interrupted during that screen (e.g. a reboot) has metrics.json without falls_lat20 and must resume
+    if m.exists() and "falls_lat20" in json.loads(m.read_text()):
         return
     if dry:
         log(f"[eval] TODO: train/branches/eval_ft.py {tag} {t} {p.relative_to(REPO)} --cap {cap:g}")

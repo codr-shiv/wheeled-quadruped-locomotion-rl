@@ -3,8 +3,7 @@
 Every log of the training path, and only that path:
 
 S0 -> S1 -> S2 -> S3 -> S4 -> S4S -> S4T -> S4V -> S5A -> S5P -> S6 -> S7 -> S8 -> SX -> SW1 -> SW2 -> S70 -> S75 -> **FT1**
--> **C75** (`final.pt` = FT1 model_300 until C75 is trained; then C75's automatically chosen checkpoint, written by
-`run_all.py --export`). `python train/run_all.py` reproduces it from iteration 0; each stage warm-starts from
+-> **C75** (`final.pt` = C75 model_1100, chosen automatically, written by `run_all.py --export`). `python train/run_all.py` reproduces it from iteration 0; each stage warm-starts from
 the checkpoint in the previous stage's `selected/` folder. Logs of runs that are not on this path are in
 `../discarded_logs/` (not tracked by git; their content is in the git history).
 
@@ -35,7 +34,7 @@ TensorBoard event files and a few raw JSON records keep the names they were writ
 | 16 | S70 | hi7 / `speed6/16_wheel_m5_hi7` / branch_speed6_wheel_m5_hi7 | `speed6/16_S70` | `configs/branches/SW2.yaml`, cap 7.0 | model_299 |
 | 17 | S75 | hi75 / `speed6/17_wheel_m5_hi75` / branch_speed6_wheel_m5_hi75 | `speed6/17_S75` | `configs/branches/SW2.yaml`, cap 7.5 | model_300 (sha256 02f40d16...) |
 | 18 | **FT1** | GPU3 robustmaxnew7 round 1 member m1, "r01/m1", "seedha_chalan_master" / `submission/seedha_chalan_master/logs/gpu3_r01_m1` / rm7_r01_m1 | `finetune/FT1` | `configs/branches/FT1.yaml` (= speed6_robusthope.yaml of commit 055e690 + the fine_tune block) | model_300 = final.pt |
-| 19 | **C75** | - (new 2026-12-06: action-std convergence of FT1_300, method B; NOT the earlier C75 = method A on E75_399, see section 3) | `convergence/C75` | `configs/branches/FT1.yaml`, cap 7.0, conv2 beta 0.3 | chosen automatically among model_1000 / 1100 / 1199 (`eval/selection.json`) |
+| 19 | **C75** | - (new 2026-12-06: action-std convergence of FT1_300, method B; NOT the earlier C75 = method A on E75_399, see section 3) | `convergence/C75` | `configs/branches/FT1.yaml`, cap 7.0, conv2 beta 0.3 | model_1100 = final.pt (chosen automatically among 1000 / 1100 / 1199, `eval/selection.json`) |
 
 Evaluation folders of path checkpoints were renamed the same way: `speed6/eval/S6_m200`, `S7_m399`, `S8_m399`,
 `SX_m399`, `S70_m299` (were `stage1_m200`, `stage2_m399`, `stage4_m399`, `x2_m399`, `hi7_m299`).
@@ -98,7 +97,8 @@ FT1's own environment, seed 42; then the evaluation battery on the start and eve
 | `convergence/C75/eval/selection.json`, `selection.log` | the vetoes of each candidate against FT1_300 and the choice (`train/branches/eval_actionreduction.py select`) |
 | `convergence/C75/eval_<tag>.log` | each battery's console log |
 | `convergence/C75/selected/model_N.pt` | the chosen checkpoint (+ `params/`) = final.pt's weights after `run_all.py --export` |
-| `convergence/C75/export/` (not tracked) | its export to final.pt / deploy.yaml (clamp vx -1.5..7.0) |
+| `convergence/C75/interim/model_1199.pt` | the interim final.pt of 16:11 (exported on request before the choice; commit 7884721) |
+| `convergence/C75/export/`, `export_*/` (not tracked) | its export to final.pt / deploy.yaml (clamp vx -1.5..7.0); `export_lat3.5/` = the same with the lateral envelope 3.5 m/s^2 (teleop test) |
 
 ### Across the whole path
 

@@ -68,9 +68,11 @@ logs/pipeline/_superseded_20261201_*/*/train.log
 logs/pipeline/_superseded_20261201_*/*/gates/*/export/
 logs/pipeline/_superseded_20261201_*/*/selection/exp_*/
 logs/pipeline/_superseded_20261201_*/20*_e2e_*/
-discarded_logs/# the convergence stage C75 (logs/convergence/C75/{runs, selected, train.log, eval}): tracked like logs/finetune;
+discarded_logs/
+# the convergence stage C75 (logs/convergence/C75/{runs, selected, train.log, eval}): tracked like logs/finetune;
 # its export duplicates final.pt, its raw console log is copied to C75/train.log
 !logs/convergence/
-logs/convergence/*/export/
+logs/convergence/*/export*/
+logs/convergence/*/eval/*/export/
 logs/convergence/*.train.log
 logs/convergence/**/*.partial.jsonl

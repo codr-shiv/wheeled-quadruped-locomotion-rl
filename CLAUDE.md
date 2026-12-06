@@ -45,8 +45,7 @@ stages S0 through S4V, then `train/branches/launch_speedlane.sh` for the speed-l
 `train/branches/launch_finetune.sh` for the fine-tune stages FT1, FT2, ... (task E2E-PBT, reward-group scales from the
 config's `fine_tune` block; see `docs/finetune/FT1.md`), then `train/branches/launch_conv2.sh` for the action-std
 convergence stage C75 (method B on FT1_300, checkpoint chosen automatically by the eval battery + vetoes; it becomes
-`final.pt` via `--export`; `docs/convergence/ACTION_STD_CONVERGENCE.md` section 9). Until C75 is trained, `final.pt`
-is FT1 model_300. Every
+`final.pt` via `--export`; `docs/convergence/ACTION_STD_CONVERGENCE.md` section 9). `final.pt` = C75 model_1100. Every
 stage warm-starts from the previous stage's checkpoint (actor + critic); command/domain-randomization curriculum and
 terrain levels carry over; optimizer and iteration counter reset. From S5A on, each stage also KL-anchors to an
 earlier checkpoint to bound drift. The full stage table (what each adds, iterations, KL anchors) is in

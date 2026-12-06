@@ -1,0 +1,46 @@
+{
+ "start": "FT1_300",
+ "limits": {
+  "std_max": 0.3,
+  "extra_falls_max": 2,
+  "speed_cell_drop": 0.1,
+  "speed_mean_drop": 0.05,
+  "obstacle_drop": 0.15,
+  "audit_pass_drop": 3,
+  "slope_extra_falls": 0,
+  "thigh_rms_rise": 0.5,
+  "org_cell_drop": 0.15,
+  "org_stall_frac": 0.8
+ },
+ "chosen": "C75_m1100",
+ "rows": {
+  "C75_m1000": {
+   "vetoes": [
+    "organiser 10kg@5.0: 4.40 < start 4.56 - 0.15"
+   ],
+   "distance": [
+    2,
+    0.06451106071472168
+   ],
+   "better": false
+  },
+  "C75_m1100": {
+   "vetoes": [],
+   "distance": [
+    -6,
+    0.015040779113769531
+   ],
+   "better": true
+  },
+  "C75_m1199": {
+   "vetoes": [
+    "organiser 10kg@5.0: 4.27 < start 4.56 - 0.15"
+   ],
+   "distance": [
+    -8,
+    0.02253580093383789
+   ],
+   "better": false
+  }
+ }
+}

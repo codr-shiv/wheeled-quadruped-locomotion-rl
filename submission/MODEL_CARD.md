@@ -1,14 +1,15 @@
 # Model card: final.pt (team 8914)
 
-> **Branch c75_b (2026-12-06 16:11): final.pt = C75 model_1199 (INTERIM).** Step 19 C75 = action-std convergence of
-> FT1_300, method B (conv2, KL anchor beta 0.3 to FT1_300 scaled by the current std, std geometric 1.815 -> 0.25 over
-> 1000 iterations then held to 1199, removed policy noise put into the environment, entropy 0; FT1's environment,
-> cap 7.0, seed 42; `docs/convergence/ACTION_STD_CONVERGENCE.md` section 9). **Mean action std 0.25** (every
-> dimension). Checkpoint `logs/convergence/C75/interim/model_1199.pt` (sha256 1bb3d246...) = `submission/final_weights.pt`;
-> final.pt sha256 ccfd34a2..., exported with clamp vx -1.5..7.0, lateral 2.943, heading hold 2.0, wheel lock.
-> Exported on request BEFORE the automatic choice finished: the evaluation battery of FT1_300 / model_1000 / 1100 /
-> 1199 is still running (`logs/convergence/C75/eval/`), and `run_all.py --export` will replace this with the chosen
-> checkpoint. The FT1 description below is the start model; `logs/eval/EVALUATION.md` is still FT1's.
+> **final.pt = step 19 C75 model_1100** (chosen automatically, 2026-12-06 18:15): action-std convergence of FT1_300,
+> method B (conv2, KL anchor beta 0.3 to FT1_300 scaled by the current std, std geometric 1.815 -> 0.25 over 1000
+> iterations then held to 1199, removed policy noise put into the environment, entropy 0; FT1's environment, cap 7.0,
+> seed 42; `docs/convergence/ACTION_STD_CONVERGENCE.md` section 9). **Mean action std 0.25** (every dimension).
+> Checkpoint `logs/convergence/C75/selected/model_1100.pt` (sha256 4a175c2c...) = `submission/final_weights.pt`,
+> exported with clamp vx -1.5..7.0, lateral envelope 2.943, heading hold 2.0, wheel lock. Chosen among model_1000 /
+> 1100 / 1199 by the evaluation battery's vetoes against FT1_300 (`logs/convergence/C75/eval/selection.json`): the only
+> candidate passing every veto and strictly better than FT1_300 (Terrain.py 30 vs 36 falls of 576, audit 277 vs 275);
+> model_1000 and model_1199 fail the 10 kg step to 5 m/s (4.40 / 4.27 vs 4.56 m/s). Results: `logs/eval/EVALUATION.md`.
+> The FT1 description below is the start model.
 
 - **Policy:** step 18 **FT1**, `model_300.pt` of run `logs/finetune/FT1/runs/2026-12-05_20-26-42_FT1` (GPU3 run
   `rm7_r01_m1`) = `logs/finetune/FT1/selected/model_300.pt` = `submission/final_weights.pt`.

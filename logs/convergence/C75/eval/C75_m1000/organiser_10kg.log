@@ -1,0 +1,28 @@
+~/xterra_high_speed_challenge/scripts/sim2sim_mujoco_dhav1w.py:698: UserWarning: 'torch.load' received a zip file that looks like a TorchScript archive dispatching to 'torch.jit.load' (call 'torch.jit.load' directly to silence this warning)
+  ckpt = torch.load(policy_path, map_location="cpu", weights_only=False)
+[eval] policy 'C75_m1000'  terrains=['flat']  -> ~/xterra_high_speed_challenge/logs/convergence/C75/eval/C75_m1000/organiser/10kg
+[eval] payload 10 kg at base z+0.1 m
+[eval] terrain 'flat' (flat) -> ~/xterra_high_speed_challenge/xterra_loco/mjlab/assets/dhav1w/xmls/scene_flat.xml
+
+[eval] loading policy from ~/xterra_high_speed_challenge/logs/convergence/C75/eval/C75_m1000/export/final.pt
+[INFO] Reading deploy descriptor: ~/xterra_high_speed_challenge/logs/convergence/C75/eval/C75_m1000/export/deploy.yaml
+[WARN] Could not parse ~/xterra_high_speed_challenge/logs/convergence/C75/eval/C75_m1000/export/params/env.yaml for legacy obs detection: while constructing a Python object
+cannot find 'OriginType' in the module 'mjlab.viewer.viewer_config'
+  in "~/xterra_high_speed_challenge/logs/convergence/C75/eval/C75_m1000/export/params/env.yaml", line 1768, column 16
+[INFO] Actuator model: DC motor torque-speed curve (deploy.yaml+xterra2026); per-joint JOINT-side parameters:
+         hip/thigh x8         tau_lim= 38.7 N.m  sat= 38.7  v_nl= 24.30 rad/s  v_corner= 48.60  [xterra2026]
+         calf x4              tau_lim= 77.4 N.m  sat= 77.4  v_nl= 12.15 rad/s  v_corner= 24.30  [xterra2026]
+         wheel x4             tau_lim= 14.0 N.m  sat= 14.0  v_nl= 38.85 rad/s  v_corner= 77.70  [deploy.yaml]
+[INFO] Raw action clip: ±100 (training wrapper contract)
+[INFO] C75_m1000: policy history layout: term_major_oldest_first
+[INFO] Loaded TorchScript policy: ~/xterra_high_speed_challenge/logs/convergence/C75/eval/C75_m1000/export/final.pt
+[WARN] height minimum -0.3 m is below the trained 0 m; the lowest height commands extrapolate.
+[INFO] 6-D command policy: pose command (height, pitch, roll) = (+0.00 m from nominal → 0.44 m absolute, 0.00 rad, 0.00 rad) — held constant across the battery.
+[eval] auto-orienting each command toward +x (the terrain feature): forward/backward/lateral all drive into the stairs.
+[eval] battery: 8 commands × 1 terrains = 8 rollouts
+
+[eval] === terrain 'flat' (mass=32.91 kg, wheel_r=0.086 m) ===
+  8/8 runs done (0 with falls)
+
+[eval] wrote ~/xterra_high_speed_challenge/logs/convergence/C75/eval/C75_m1000/organiser/10kg/runs.csv and ~/xterra_high_speed_challenge/logs/convergence/C75/eval/C75_m1000/organiser/10kg/summary.csv
+[eval] figures written under ~/xterra_high_speed_challenge/logs/convergence/C75/eval/C75_m1000/organiser/10kg

@@ -5,7 +5,7 @@ input (6 x 60 history of joint states and IMU, the provided layout, `deploy.yaml
 targets, 4 wheel velocity targets). `final.pt` is trained end to end from iteration 0 by one command
 (`python train/run_all.py`).
 
-**final.pt on branch `c75_b`** = step 19 **C75** model_1199 (interim, mean action std 0.25; see `submission/MODEL_CARD.md`), the action-std convergence of the model below. Its start: step 18 **FT1** model_300: the robustness fine-tune of S75_300 (GPU3 search, round 1, member m1:
+**final.pt** = step 19 **C75** model_1100 (mean action std 0.25, chosen automatically; `logs/eval/EVALUATION.md`, `submission/MODEL_CARD.md`), the action-std convergence of the model below. Its start: step 18 **FT1** model_300: the robustness fine-tune of S75_300 (GPU3 search, round 1, member m1:
 reward group G1 attitude / CG x1.4, frozen forces, cap 7.0; [docs/finetune/FT1.md](docs/finetune/FT1.md)). Mean action
 std 1.82; step 19 **C75** (action-std convergence of FT1_300 to std 0.25, method B; organisers' guideline < 0.3) is
 wired into `train/run_all.py` and replaces it as final.pt once trained and selected
@@ -64,7 +64,7 @@ stage also has a KL anchor to an earlier checkpoint. Stage names (old -> new) an
 | 16 | S70 | 300 | 299 | the SW2 setup at cap 7.0 ([docs/speed6/REPRODUCE_SX_TO_S75.md](docs/speed6/REPRODUCE_SX_TO_S75.md)) |
 | 17 | S75 | 500 | 300 | the S70 setup at cap 7.5, KL anchor 0.25 to S70 (same doc) |
 | 18 | FT1 | 501 | 300 = final.pt | robustness fine-tune of S75_300 (GPU3 search round 1, member m1): reward group G1 (attitude / CG) x1.4, force ranges frozen at S4V's, wheels weighted toward 35 rad/s, cap 7.0, KL anchor 0.15 to S75_300 at every command, seed 3001 ([docs/finetune/FT1.md](docs/finetune/FT1.md)) |
-| 19 | C75 | 1200 | chosen automatically among 1000 / 1100 / 1199 = final.pt | action-std convergence of FT1_300, method B: std geometric 1.82 -> 0.25 over 1000 it, frozen, held to 1199; KL anchor 0.3 to FT1_300 scaled by the current std; the removed policy noise put into the environment; entropy 0; FT1's environment, cap 7.0, seed 42; evaluation battery on the start + each candidate, vetoes against FT1_300 ([docs/convergence/ACTION_STD_CONVERGENCE.md](docs/convergence/ACTION_STD_CONVERGENCE.md)). Not trained yet |
+| 19 | C75 | 1200 | chosen automatically among 1000 / 1100 / 1199 = final.pt | action-std convergence of FT1_300, method B: std geometric 1.82 -> 0.25 over 1000 it, frozen, held to 1199; KL anchor 0.3 to FT1_300 scaled by the current std; the removed policy noise put into the environment; entropy 0; FT1's environment, cap 7.0, seed 42; evaluation battery on the start + each candidate, vetoes against FT1_300 ([docs/convergence/ACTION_STD_CONVERGENCE.md](docs/convergence/ACTION_STD_CONVERGENCE.md)); model_1100 chosen |
 
 Stages S0-SX train on the earlier 40 rad/s wheels (`XT_WHEEL_ERA=w40`, set by `run_all.py`), SW1 onwards on the
 organisers' 33-35 rad/s wheels. Stages 8-13: [docs/speed6/SPEED6_REBUILD.md](docs/speed6/SPEED6_REBUILD.md).
@@ -96,19 +96,19 @@ python train/run_all.py --export                                                
 XT_ACT_LAW=xterra2026 python train/eval/terrain_view_xt2026.py --model $PWD/final.pt --gamma 1.0   # watch it (MuJoCo GUI)
 ```
 
-Results of `final.pt` (simulation; GPU3's search evaluation of FT1 model_300, wheels capped at 34 rad/s). Speed, CoT,
-push recovery, lateral / yaw tracking and payload per corner: `logs/eval/EVALUATION.md` (written by
-`python train/branches/evaluation_from_search.py` from `logs/finetune/FT1/gpu3_r01_m1/`; `run_all.py --export`
-replaces it with the full battery above):
+Results of `final.pt` (simulation; C75 model_1100, the submission battery `train/branches/eval_ft.py`, written by
+`python train/run_all.py --export` to `logs/eval/EVALUATION.md`, which also has speed, CoT, push recovery, lateral / yaw
+tracking and payload per corner; same seeds as its start FT1_300):
 
-| measure | value |
-|---|---|
-| mean action std | 1.82 |
-| flat speed, command 6.0 / 6.5 / 7.0 m/s, 0 kg (speed probe) | 6.04 / 6.41 / 6.60 m/s |
-| flat speed, command 6.0 / 6.5 / 7.0 m/s, 10 kg | 5.70 / 5.77 / 5.04 m/s |
-| Terrain.py broad screen, 10 kg at a corner, random wheel friction (288 + 288 fresh runs) | 13 + 13 falls |
-| slope battery 15-25 deg | 0 / 72 falls |
-| deploy audit | 276 / 307 checks, 0 falls, 0 self-contacts |
+| measure | C75 model_1100 (final.pt) | FT1_300 |
+|---|---|---|
+| mean action std (organisers: < 0.3) | **0.25** | 1.82 |
+| flat speed, command 6.0 / 6.5 / 7.0 m/s, 0 kg (speed probe) | 6.04 / 6.45 / 6.67 m/s | 6.04 / 6.41 / 6.67 m/s |
+| flat speed, command 6.0 / 6.5 / 7.0 m/s, 10 kg | 5.71 / 5.91 / 5.67 m/s | 5.70 / 5.91 / 5.66 m/s |
+| Terrain.py broad screen, 10 kg at a corner, random wheel friction (288 + 288 fresh runs) | 18 + 12 = 30 falls | 18 + 18 = 36 falls |
+| the same screen, every sensor 20 ms late (288 runs) | 100 falls | 110 falls |
+| slope battery 15-25 deg | 0 / 72 falls | 0 / 72 falls |
+| deploy audit | 277 / 307 checks | 275 / 307 checks |
 
 ## Novelty: the centre-of-gravity bound on the stroking gait
 

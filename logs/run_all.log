@@ -611,3 +611,44 @@
 2026-12-06 16:11:35 $ ~/miniconda3/envs/dhav/bin/python runners/policy.py final.pt
 2026-12-06 16:11:36 $ ~/miniconda3/envs/dhav/bin/python scripts/export_final.py --check final.pt
 2026-12-06 16:11:37 [5 export] final.pt = logs/convergence/C75/interim/model_1199.pt (sha ccfd34a22f1b)
+2026-12-06 16:22:57 $ ~/miniconda3/envs/dhav/bin/python train/branches/eval_ft.py C75 C75_m1000 logs/him_rsl_rl/mjlab/e2e/dhav1w/2026-12-06_13-40-19_C75/model_1000.pt --cap 7 --workers 12
+2026-12-06 17:02:02 $ ~/miniconda3/envs/dhav/bin/python train/branches/eval_ft.py C75 C75_m1100 logs/him_rsl_rl/mjlab/e2e/dhav1w/2026-12-06_13-40-19_C75/model_1100.pt --cap 7 --workers 12
+2026-12-06 17:44:19 $ ~/miniconda3/envs/dhav/bin/python train/branches/eval_ft.py C75 C75_m1199 logs/him_rsl_rl/mjlab/e2e/dhav1w/2026-12-06_13-40-19_C75/model_1199.pt --cap 7 --workers 12
+2026-12-06 18:15:08 [run_all] start (dry False, export False)
+2026-12-06 18:15:08 [1 pipeline] done: S4V selected logs/pipeline/S4V/selected/model_3000.pt
+2026-12-06 18:15:08 [2 speed-6] 08_S5A done: logs/speed6/08_S5A/selected/model_399.pt
+2026-12-06 18:15:08 [2 speed-6] 09_S5P done: logs/speed6/09_S5P/selected/model_399.pt
+2026-12-06 18:15:08 [2 speed-6] 10_S6 done: logs/speed6/10_S6/selected/model_200.pt
+2026-12-06 18:15:08 [2 speed-6] 11_S7 done: logs/speed6/11_S7/selected/model_399.pt
+2026-12-06 18:15:08 [2 speed-6] 12_S8 done: logs/speed6/12_S8/selected/model_399.pt
+2026-12-06 18:15:08 [2 speed-6] 13_SX done: logs/speed6/13_SX/selected/model_399.pt
+2026-12-06 18:15:08 [2 speed-6] 14_SW1 done: logs/speed6/14_SW1/selected/model_300.pt
+2026-12-06 18:15:08 [2 speed-6] 15_SW2 done: logs/speed6/15_SW2/selected/model_300.pt
+2026-12-06 18:15:08 [2 speed-6] 16_S70 done: logs/speed6/16_S70/selected/model_299.pt
+2026-12-06 18:15:08 [2 speed-6] 17_S75 done: logs/speed6/17_S75/selected/model_300.pt
+2026-12-06 18:15:08 [3 fine-tune] FT1 done: logs/finetune/FT1/selected/model_300.pt
+2026-12-06 18:15:08 $ ~/miniconda3/envs/dhav/bin/python train/branches/eval_actionreduction.py --eval-dir ~/xterra_high_speed_challenge/logs/convergence/C75/eval select --start FT1_300 --cands C75_m1000 C75_m1100 C75_m1199
+2026-12-06 18:15:08 [4 convergence] C75 done: C75_m1100 chosen, logs/convergence/C75/selected/model_1100.pt sha 4a175c2cb8be
+2026-12-06 18:15:08 $ ~/miniconda3/envs/dhav/bin/python train/branches/tb_sync_final.py
+2026-12-06 18:16:21 [run_all] finished
+2026-12-06 18:19:13 [run_all] start (dry False, export True)
+2026-12-06 18:19:13 [1 pipeline] done: S4V selected logs/pipeline/S4V/selected/model_3000.pt
+2026-12-06 18:19:13 [2 speed-6] 08_S5A done: logs/speed6/08_S5A/selected/model_399.pt
+2026-12-06 18:19:13 [2 speed-6] 09_S5P done: logs/speed6/09_S5P/selected/model_399.pt
+2026-12-06 18:19:13 [2 speed-6] 10_S6 done: logs/speed6/10_S6/selected/model_200.pt
+2026-12-06 18:19:13 [2 speed-6] 11_S7 done: logs/speed6/11_S7/selected/model_399.pt
+2026-12-06 18:19:13 [2 speed-6] 12_S8 done: logs/speed6/12_S8/selected/model_399.pt
+2026-12-06 18:19:13 [2 speed-6] 13_SX done: logs/speed6/13_SX/selected/model_399.pt
+2026-12-06 18:19:13 [2 speed-6] 14_SW1 done: logs/speed6/14_SW1/selected/model_300.pt
+2026-12-06 18:19:13 [2 speed-6] 15_SW2 done: logs/speed6/15_SW2/selected/model_300.pt
+2026-12-06 18:19:13 [2 speed-6] 16_S70 done: logs/speed6/16_S70/selected/model_299.pt
+2026-12-06 18:19:13 [2 speed-6] 17_S75 done: logs/speed6/17_S75/selected/model_300.pt
+2026-12-06 18:19:13 [3 fine-tune] FT1 done: logs/finetune/FT1/selected/model_300.pt
+2026-12-06 18:19:13 [4 convergence] C75 done: logs/convergence/C75/selected/model_1100.pt
+2026-12-06 18:19:13 [5 eval] logs/eval/EVALUATION.md written (C75 battery)
+2026-12-06 18:19:13 $ ~/miniconda3/envs/dhav/bin/python scripts/export_deploy.py ~/xterra_high_speed_challenge/logs/convergence/C75/selected/model_1100.pt --out ~/xterra_high_speed_challenge/logs/convergence/C75/export --lat-acc 2.943 --vx-max 7 --heading-hold 2.0 --wheel-lock --lock-cmd-eps 0.05 --lock-w-eps 8.0
+2026-12-06 18:19:19 $ ~/miniconda3/envs/dhav/bin/python runners/policy.py final.pt
+2026-12-06 18:19:20 $ ~/miniconda3/envs/dhav/bin/python scripts/export_final.py --check final.pt
+2026-12-06 18:19:21 [5 export] final.pt = logs/convergence/C75/selected/model_1100.pt (sha c4ea14d6ab53)
+2026-12-06 18:19:21 $ ~/miniconda3/envs/dhav/bin/python train/branches/tb_sync_final.py
+2026-12-06 18:20:36 [run_all] finished

@@ -8,8 +8,9 @@ so that another engineer or agent can re-run any of the four runs and check the 
 **Status on this branch (2026-12-06):** the submitted `final.pt` is **FT1 model_300** (`docs/finetune/FT1.md`,
 mean action std **1.82**). The convergence runs in sections 4-5 were made on S75_300 and on E75_399 (2026-12-05); E75
 and that earlier C75 (method A) are not on the current training path (their logs are in `discarded_logs/` and in git
-history). **Step 19 C75 = method B on FT1_300** is now the last stage of `train/run_all.py` (section 9): code ready,
-smoke-tested, not trained yet. In sections 4-6 "C75" means the earlier E75-based run.
+history). **Step 19 C75 = method B on FT1_300** is the last stage of `train/run_all.py` (section 9): trained 2026-12-06
+13:40-15:43, model_1100 chosen automatically, **final.pt = C75 model_1100 (std 0.25)**. In sections 4-6 "C75" means
+the earlier E75-based run.
 
 ## 0. Summary
 
@@ -335,7 +336,7 @@ Bit-identical results are not expected (GPU nondeterminism). A correct re-run sh
 | C75B (method B) run folder and console log | team PC only: `discarded_logs/c75_path_20261206/logs/him_rsl_rl/mjlab/e2e/dhav1w/2026-12-05_22-15-11_C75B/` (model_0 .. model_1199 every 100, events, params), `discarded_logs/c75_path_20261206/logs/speed6/C75B.train.log` |
 | S0 -> C75 TensorBoard run (C75 = stage 19) | git `dcaa12d:logs/tensorboard/curriculum/`; team PC `discarded_logs/c75_path_20261206/logs/tensorboard_S0_to_C75/` |
 
-## 9. Step 19 C75: method B on FT1_300 (the training path's last stage; wired 2026-12-06, not trained yet)
+## 9. Step 19 C75: method B on FT1_300 (the training path's last stage; trained and selected 2026-12-06)
 
 User 2026-12-06: the convergence stage of the path is **method B** on FT1's selected checkpoint, named **C75** (the
 name of the earlier method-A run on E75_399 is reused; that run is only in `discarded_logs/` and git `dcaa12d`), its
@@ -388,7 +389,34 @@ Risk to know before running: the veto rule allows at most start + 2 falls over 5
 count's own noise is ~+-5-8 (section 4.4). On S75_300 only one of four method-B/A checkpoints passed it. The step may
 therefore stop with no candidate; the decision is then the user's (e.g. a longer anneal, or method A).
 
-### 9.3 Files
+### 9.3 Results (2026-12-06)
+
+Training: run `2026-12-06_13-40-19_C75`, 13:40-15:43 (2 h 03 min on the A4000), seed 42. Trajectory as expected for
+method B: std 1.815 -> 0.25 (it 1000), environment noise 0.12 -> 1.79, anchor loss 0.007 -> 0.071 (it 1000) -> 0.057
+(it 1199), fell_over 0-0.04 per batch throughout. Console: `logs/convergence/C75/train.log`; events:
+`logs/convergence/C75/runs/`; the continuous TensorBoard run: stage 19, iterations 20 213-21 313.
+
+Battery (`logs/convergence/C75/eval/`, same seeds for all; Terrain.py 288 + 288 runs, 10 kg corner):
+
+| | FT1_300 (start) | C75_m1000 | **C75_m1100** | C75_m1199 |
+|---|---|---|---|---|
+| std | 1.815 | 0.25 | **0.25** | 0.25 |
+| Terrain.py falls / 576 | 36 | 38 | **30** | 28 |
+| +20 ms delayed screen / 288 | 110 | 96 | **100** | not run (interrupted by a reboot at 18:15; not a veto, not needed) |
+| deploy audit / 307 | 275 | 273 | **277** | see metrics.json |
+| slopes / 72 | 0 | 0 | **0** | 0 |
+| organiser 10 kg step to 5 m/s | 4.56 | 4.40 (veto) | **4.48** | 4.27 (veto) |
+| vetoes | - | 1 | **none, strictly better** | 1 |
+
+Choice (`eval/selection.json`, 18:15): **model_1100**, the only candidate passing every veto. Exported by
+`run_all.py --export` (18:19) -> final.pt sha256 c4ea14d6..., weights 4a175c2c...; `logs/eval/EVALUATION.md` written
+from this battery. model_1199 was exported earlier as an interim final.pt on request (`logs/convergence/C75/interim/`,
+commit 7884721) before the choice existed.
+
+Fix found on the way: `run_all.eval_ft` treated a battery as done once `metrics.json` existed, but that file is written
+before the +20 ms screen; it now also requires `falls_lat20` (a reboot during that screen no longer skips it).
+
+### 9.4 Files
 
 | what | where |
 |---|---|
