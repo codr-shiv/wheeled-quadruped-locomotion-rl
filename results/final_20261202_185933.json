@@ -1,0 +1,19 @@
+[
+ {
+  "scene": "flat",
+  "t": 7.999999999998286,
+  "fell": false,
+  "end": "time limit",
+  "dist_x": 21.111862329038786,
+  "dist_y": 0.03972610706596696,
+  "mean_vx": 2.6389827911304136,
+  "vx_after_2s": 2.7645879573863943,
+  "min_h": 0.42677697431692224,
+  "max_tilt": 2.611774678664133,
+  "sat_frac": 0.2126875,
+  "yaw_deg": 0.14569245446328002,
+  "policy_kind": "torchscript",
+  "history": 6,
+  "deploy": "/home/robotiucs/xterra_gym/policies/stage4_m399/deploy.yaml"
+ }
+]
