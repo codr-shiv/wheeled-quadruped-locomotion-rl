@@ -62,6 +62,42 @@ class TestR75Config(unittest.TestCase):
         self.assertTrue(cfg.rewards["self_clearance"].params.get("extra_pairs"))
         self.assertIn("launch", cfg.curriculum)
 
+    def _relax(self, cfg):
+        return {n: t.params["relax_scale"] for n, t in cfg.rewards.items() if "relax_scale" in t.params}
+
+    def test_impact_relax_scale_by_term(self):
+        base = self._relax(self._build("r75/r75.yaml"))
+        self.assertTrue(base and set(base.values()) == {0.0})          # default: one scale for every term
+        for name in ("r75/r75b.yaml", "r75/r75c.yaml"):
+            r = self._relax(self._build(name))
+            self.assertEqual(r.pop("track_lin_vel_x_progress"), 0.5)   # M1a: only the progress term pays
+            self.assertEqual(set(r.values()), {0.0})
+
+    def test_round2_weights(self):
+        w = lambda c: (c.rewards["self_clearance"].weight, c.rewards["sustained_torque"].weight)   # noqa: E731
+        self.assertEqual(w(self._build("r75/r75b.yaml")), (-1.0, -3.0))   # default: no self_clearance_weight key
+        self.assertEqual(w(self._build("r75/r75d.yaml")), (-1.0, -6.0))
+        self.assertEqual(w(self._build("r75/r75e.yaml")), (-2.0, -3.0))
+
+    def test_yaw_lane_cols(self):
+        box = self._build("r75/r75l.yaml").commands["twist"]
+        yaw = self._build("r75/r75r.yaml").commands["twist"]
+        self.assertEqual(box.edge_box_share, 0.0)
+        self.assertEqual(len(box.edge_box_cols), 4)                 # default: the box columns
+        self.assertEqual(set(yaw.edge_box_cols), set(yaw.gap_cols))   # r75r: flat / random_rough
+        self.assertEqual((yaw.edge_box_share, yaw.edge_box_min_v, yaw.lat_acc_max), (0.2, 2.0, box.lat_acc_max))
+
+    def test_r75b_r75c_differ_from_r75_only_in_fix(self):
+        r75 = yaml.safe_load((REPO / "r75" / "r75.yaml").read_text())["speed6"]
+        for name, box in (("r75b.yaml", 0.15), ("r75c.yaml", 0.0)):
+            s = yaml.safe_load((REPO / "r75" / name).read_text())["speed6"]
+            self.assertEqual(s["gap"], {**r75["gap"], "share": 0.8})
+            self.assertEqual(s["edge"], {**r75["edge"], "box_share": box})
+            self.assertEqual(s["impact_relax"], {**r75["impact_relax"],
+                                                 "scale_by_term": {"track_lin_vel_x_progress": 0.5}})
+            self.assertEqual({k: v for k, v in s.items() if k not in ("gap", "edge", "impact_relax")},
+                             {k: v for k, v in r75.items() if k not in ("gap", "edge", "impact_relax")})
+
 
 class TestR75Helpers(unittest.TestCase):
     def test_gap_command(self):

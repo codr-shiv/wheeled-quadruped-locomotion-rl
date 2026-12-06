@@ -13,7 +13,7 @@ usage:
   eval_r75.py eval <tag> <ckpt.pt> [--workers 12]   -> logs/speed6/r75/eval/<tag>/metrics.json
   eval_r75.py select --start s75_300 --cands r75_300 r75_399
       vetoes = eval_actionreduction.vetoes without the std limit (no speed loss: every flat cell >= start - 0.10,
-      obstacle speeds >= start - 0.15, organiser cells >= start - 0.15 and no 10 kg cell < 0.8 x start; falls <= start
+      obstacle speeds >= min(start - 0.15, 3.0), organiser cells >= start - 0.15 and no 10 kg cell < 0.8 x start; falls <= start
       + 2; audit / slope / thigh) + +20 ms falls <= start + 2 + no hw scenario failing that s75 passed (WFR_26 is
       physically unholdable: report only). Among passers: fewest falls (0 ms + 20 ms), then the most hw scenarios
       fixed, then the highest speed gain, then the earlier checkpoint. Writes eval/selection.json and, when one
@@ -39,6 +39,9 @@ AR.EVAL_DIR = STAGE / "eval"
 LAT_SEED0 = 200
 LIMITS = {k: v for k, v in AR.LIMITS.items() if k != "std_max"}
 LIMITS["lat20_extra_falls_max"] = 2
+# user 2026-12-06 04:10: "speed on obstacles can stay in 3-4 range": an obstacle speed passes when >= start - drop OR
+# >= this floor (m/s); a scenario whose start is below the floor (stopgo) keeps the relative rule.
+LIMITS["obstacle_floor"] = 3.0
 HW_SCEN = ["CMD_05", "WRP_08", "CMB_05", "CMB_07", "CMP_13", "HSS_03", "WFR_25", "WFR_26", "ACT_13", "TRQ_19"]
 HW_INFEASIBLE = {"WFR_26"}   # 25 deg downhill braking at mu 0.25 < tan 25 = 0.47: slides whatever the policy does
 PY = sys.executable
@@ -133,7 +136,12 @@ def hw_fixed(c: dict, s: dict) -> list[str]:
 
 
 def vetoes(c: dict, s: dict, with_std: bool = False) -> list[str]:
-    v = AR.vetoes(c, s, {**LIMITS, "std_max": AR.LIMITS["std_max"] if with_std else float("inf")})
+    v = AR.vetoes(c, s, {**LIMITS, "std_max": AR.LIMITS["std_max"] if with_std else float("inf"),
+                         "obstacle_drop": float("inf")})
+    for k, v0 in s["obstacle"].items():
+        v1, lim = c["obstacle"].get(k), min(float(v0) - LIMITS["obstacle_drop"], LIMITS["obstacle_floor"])
+        if v1 is None or float(v1) < lim:
+            v.append(f"obstacle {k}: {v1} < {lim:.3f}")
     if int(c["falls_lat20"]) > int(s["falls_lat20"]) + LIMITS["lat20_extra_falls_max"]:
         v.append(f"+20 ms falls {c['falls_lat20']} > start {s['falls_lat20']} + {LIMITS['lat20_extra_falls_max']}")
     if hw_new(c, s):

@@ -1,0 +1,1124 @@
+/home/team8914/miniconda3/envs/dhav/lib/python3.12/site-packages/mjlab/scene/scene.py:66: UserWarning: Entity 'robot' has 3 keyframes; only the first one will be used.
+  self._add_entities()
+/home/team8914/miniconda3/envs/dhav/lib/python3.12/site-packages/mjlab/scene/scene.py:66: UserWarning: Entity 'robot' has non-default <option> fields (cone, impratio, integrator, timestep) that will not be propagated by MjSpec.attach(). Use MujocoCfg instead.
+  self._add_entities()
+WARNING: Attach conflict when attaching 'dhav1w' to 'mjlab scene', policy is 'warning'
+timestep: parent has 0.002, child has 0.0005, keeping parent value
+impratio: parent has 1, child has 100, keeping parent value
+integrator: parent has 0, child has 1, keeping parent value
+cone: parent has 0, child has 1, keeping parent value
+
+/home/team8914/miniconda3/envs/dhav/lib/python3.12/site-packages/mjlab/sim/sim.py:252: UserWarning: Attach conflict when attaching 'dhav1w' to 'mjlab scene', policy is 'warning'
+timestep: parent has 0.002, child has 0.0005, keeping parent value
+impratio: parent has 1, child has 100, keeping parent value
+integrator: parent has 0, child has 1, keeping parent value
+cone: parent has 0, child has 1, keeping parent value
+  compiled = spec.compile()
+[INFO] warm start requested: /home/team8914/interiit/xterra_final_submission_std/logs/him_rsl_rl/mjlab/e2e/dhav1w/2026-12-06_04-12-11_branch_speed6_r75c/model_299.pt
+[WARN] clip_actions=100.0: deploy applies per-joint clips from deploy.yaml, NOT this global box — sim and robot will differ unless the controller mirrors it.
+[INFO] substrate: mjlab=1.5.3, mujoco-warp=3.10.0.3, warp-lang=1.15.0, rsl-rl-lib=5.4.0
+[INFO] Training with: device=cuda:0, seed=42, rank=0
+[INFO] Logging experiment in directory: logs/him_rsl_rl/mjlab/e2e/dhav1w/2026-12-06_06-46-15_smoke_r75j
+Setting seed: 42
+Warp 1.15.0 initialized:
+   CUDA Toolkit 12.9, Driver 13.2
+   Devices:
+     "cpu"      : "x86_64"
+     "cuda:0"   : "NVIDIA GeForce RTX 4090" (22 GiB, sm_89, mempool enabled)
+   Kernel cache:
+     /home/team8914/.cache/warp/1.15.0
+Module mujoco_warp._src.smooth c4020f1 load on device 'cuda:0' took 1.84 ms  (cached)
+Module _nxn_broadphase__locals__kernel_cd21dc9b cd21dc9 load on device 'cuda:0' took 0.29 ms  (cached)
+Module ccd_hfield_kernel_builder__locals__ccd_hfield_kernel_0d470a88 0d470a8 load on device 'cuda:0' took 0.95 ms  (cached)
+Module ccd_hfield_kernel_builder__locals__ccd_hfield_kernel_9351116c 9351116 load on device 'cuda:0' took 0.98 ms  (cached)
+Module ccd_kernel_builder__locals__ccd_kernel_a7343ea3 a7343ea load on device 'cuda:0' took 0.85 ms  (cached)
+Module ccd_kernel_builder__locals__ccd_kernel_a7343ea3 d0387bb load on device 'cuda:0' took 0.85 ms  (cached)
+Module ccd_kernel_builder__locals__ccd_kernel_3c2dbb73 3c2dbb7 load on device 'cuda:0' took 0.85 ms  (cached)
+Module ccd_kernel_builder__locals__ccd_kernel_3c2dbb73 9d781a9 load on device 'cuda:0' took 0.84 ms  (cached)
+Module ccd_kernel_builder__locals__ccd_kernel_cbeadd26 cbeadd2 load on device 'cuda:0' took 1.18 ms  (cached)
+Module ccd_kernel_builder__locals__ccd_kernel_cbeadd26 5934896 load on device 'cuda:0' took 1.17 ms  (cached)
+Module _primitive_narrowphase__locals__primitive_narrowphase_a33400a1 a33400a load on device 'cuda:0' took 0.30 ms  (cached)
+Module mujoco_warp._src.constraint 36c8060 load on device 'cuda:0' took 0.21 ms  (cached)
+Module _friction_dof__locals__kernel_0cd98302 0cd9830 load on device 'cuda:0' took 0.36 ms  (cached)
+Module _limit_slide_hinge__locals__kernel_7e77232e 7e77232 load on device 'cuda:0' took 0.34 ms  (cached)
+Module _efc_contact_init__locals__kernel_db957632 db95763 load on device 'cuda:0' took 0.25 ms  (cached)
+Module _efc_contact_jac_dense__locals__kernel_15133f64 884864c load on device 'cuda:0' took 0.29 ms  (cached)
+Module _efc_contact_update__locals__kernel_e1a06f21 e1a06f2 load on device 'cuda:0' took 0.26 ms  (cached)
+Module mujoco_warp._src.sensor de892d8 load on device 'cuda:0' took 1.35 ms  (cached)
+Module mujoco_warp._src.forward bfd9fb5 load on device 'cuda:0' took 0.66 ms  (cached)
+Module mujoco_warp._src.passive d8c18c6 load on device 'cuda:0' took 0.83 ms  (cached)
+Module mujoco_warp._src.forward b068ad6 load on device 'cuda:0' took 0.65 ms  (cached)
+Module _qfrc_smooth__locals__kernel_3ac7164a 3ac7164 load on device 'cuda:0' took 0.25 ms  (cached)
+Module mujoco_warp._src.support ca784c5 load on device 'cuda:0' took 0.25 ms  (cached)
+Module _tile_cholesky_factorize_solve_block__locals__kernel_60466b99 75f6622 load on device 'cuda:0' took 16.59 ms  (cached)
+Module _solve_init_dof__locals__kernel_03c5735a 03c5735 load on device 'cuda:0' took 0.28 ms  (cached)
+Module mujoco_warp._src.solver 3a105a0 load on device 'cuda:0' took 1.05 ms  (cached)
+Module _solve_init_jaref_kernel__locals__kernel_b7c4a241 b7c4a24 load on device 'cuda:0' took 0.25 ms  (cached)
+Module mul_m_kernel__locals___mul_m_4f80c25f 4f80c25 load on device 'cuda:0' took 0.23 ms  (cached)
+Module _update_constraint_efc__locals__kernel_7b921a6e 7b921a6 load on device 'cuda:0' took 0.24 ms  (cached)
+Module _update_constraint_init_qfrc_constraint_dense__locals__kernel_87c13c1d 87c13c1 load on device 'cuda:0' took 0.23 ms  (cached)
+Module _update_gradient_zero_grad_dot__locals__kernel_ca4acd13 ca4acd1 load on device 'cuda:0' took 0.20 ms  (cached)
+Module _update_gradient_grad__locals__kernel_9e296ebd 9e296eb load on device 'cuda:0' took 0.23 ms  (cached)
+Module _update_gradient_JTDAJ_dense_tiled__locals__kernel_2f90a2d7 fa6332f load on device 'cuda:0' took 0.51 ms  (cached)
+Module _update_gradient_cholesky__locals__kernel_34625f6b 7497c59 load on device 'cuda:0' took 17.04 ms  (cached)
+Module _linesearch_iterative_kernel__locals__kernel_d431e7de 4c12f05 load on device 'cuda:0' took 0.57 ms  (cached)
+Module _contact_sort__locals__contact_sort_8d950af1 a76bf05 load on device 'cuda:0' took 0.30 ms  (cached)
+Module mujoco_warp._src.derivative 833f5d0 load on device 'cuda:0' took 0.59 ms  (cached)
+Module _next_time_builder__locals___next_time_8c8bbcbc 8c8bbcb load on device 'cuda:0' took 0.25 ms  (cached)
+Module reset_data__locals__reset_xfrc_applied_aec370af aec370a load on device 'cuda:0' took 0.26 ms  (cached)
+Module reset_data__locals__reset_M_96396a8d 96396a8 load on device 'cuda:0' took 0.18 ms  (cached)
+Module reset_data__locals__reset_mocap_b321694c b321694 load on device 'cuda:0' took 0.19 ms  (cached)
+Module reset_data__locals__reset_contact_88cd7446 88cd744 load on device 'cuda:0' took 0.19 ms  (cached)
+Module reset_data__locals__reset_sleep_1c5b28e7 1c5b28e load on device 'cuda:0' took 0.19 ms  (cached)
+Module reset_data__locals__reset_nworld_1ba8fb6e 1ba8fb6 load on device 'cuda:0' took 0.23 ms  (cached)
+Module mujoco_warp._src.render_util 97c6606 load on device 'cuda:0' took 0.35 ms  (cached)
+Module mujoco_warp._src.bvh f2c5137 load on device 'cuda:0' took 0.57 ms  (cached)
+Module mujoco_warp._src.ray afebb35 load on device 'cuda:0' took 0.68 ms  (cached)
+
++---------------------------------+
+|         Base Environment        |
++------------------------+--------+
+| Property               | Value  |
++------------------------+--------+
+| Number of environments | 256    |
+| Environment device     | cuda:0 |
+| Environment seed       | 42     |
+| Physics step-size      | 0.005  |
+| Environment step-size  | 0.02   |
++------------------------+--------+
+
+[INFO] <EventManager> contains 4 active terms.
++-------------------------------------+
+| Active Event Terms in Mode: 'reset' |
++--------+----------------------------+
+| Index  | Name                       |
++--------+----------------------------+
+|   0    | reset_base                 |
+|   1    | reset_robot_joints         |
+|   2    | xt_adr_sample              |
+|   3    | tilt_gravity               |
+|   4    | wheel_max_speed            |
+|   5    | dash_reset                 |
+|   6    | edge_reset                 |
+|   7    | loop_latency               |
++--------+----------------------------+
++---------------------------------------+
+| Active Event Terms in Mode: 'startup' |
++------------+--------------------------+
+|   Index    | Name                     |
++------------+--------------------------+
+|     0      | encoder_bias             |
++------------+--------------------------+
++--------------------------------------------------+
+|      Active Event Terms in Mode: 'interval'      |
++-------+----------------+-------------------------+
+| Index | Name           | Interval time range (s) |
++-------+----------------+-------------------------+
+|   0   | base_inertia   |        (4.0, 6.0)       |
+|   1   | wheel_friction |        (2.5, 4.0)       |
++-------+----------------+-------------------------+
++------------------------------------+
+| Active Event Terms in Mode: 'step' |
++-----------+------------------------+
+|   Index   | Name                   |
++-----------+------------------------+
+|     0     | omni_forces            |
++-----------+------------------------+
++-----------------------------+
+| Domain Randomization Fields |
++-------+---------------------+
+| Index | Field Name          |
++-------+---------------------+
+|   0   | body_mass           |
+|   1   | body_ipos           |
+|   2   | body_inertia        |
+|   3   | body_iquat          |
+|   4   | body_subtreemass    |
+|   5   | dof_invweight0      |
+|   6   | body_invweight0     |
+|   7   | tendon_length0      |
+|   8   | tendon_invweight0   |
+|   9   | actuator_acc0       |
+|   10  | geom_friction       |
+|   11  | dof_damping         |
++-------+---------------------+
+
+Module repeat_array_kernel_f3ffbc3f f56645b load on device 'cuda:0' took 0.28 ms  (cached)
+Module repeat_array_kernel_f3ffbc3f 4f333d3 load on device 'cuda:0' took 0.25 ms  (cached)
+Module repeat_array_kernel_f3ffbc3f 4e2538d load on device 'cuda:0' took 0.26 ms  (cached)
+Module repeat_array_kernel_f3ffbc3f a3edeb9 load on device 'cuda:0' took 0.26 ms  (cached)
+[INFO] <CommandManager> contains 2 active terms.
++--------------------------------------------+
+|            Active Command Terms            |
++-------+-----------+------------------------+
+| Index | Name      |          Type          |
++-------+-----------+------------------------+
+|   0   | twist     | Speed6VelocityCommand  |
+|   1   | base_pose | UniformBasePoseCommand |
++-------+-----------+------------------------+
+
+[INFO] <ActionManager> contains 8 active terms.
++---------------------------------+
+| Active Action Terms (shape: 16) |
++--------+---------+--------------+
+| Index  | Name    |    Dimension |
++--------+---------+--------------+
+|   0    | Pos_FL  |            3 |
+|   1    | Vel_FL  |            1 |
+|   2    | Pos_FR  |            3 |
+|   3    | Vel_FR  |            1 |
+|   4    | Pos_RL  |            3 |
+|   5    | Vel_RL  |            1 |
+|   6    | Pos_RR  |            3 |
+|   7    | Vel_RR  |            1 |
++--------+---------+--------------+
+
+[INFO] <ObservationManager> contains 2 groups.
++------------------------------------------------------------+
+| Active Observation Terms in Group: 'actor' (shape: (360,)) |
++--------+-------------------------+-------------------------+
+| Index  | Name                    |          Shape          |
++--------+-------------------------+-------------------------+
+|   0    | command                 |     (18,)  ← 6×(3,)     |
+|   1    | base_ang_vel            |     (18,)  ← 6×(3,)     |
+|   2    | projected_gravity       |     (18,)  ← 6×(3,)     |
+|   3    | joint_pos               |     (96,)  ← 6×(16,)    |
+|   4    | joint_vel               |     (96,)  ← 6×(16,)    |
+|   5    | actions                 |     (96,)  ← 6×(16,)    |
+|   6    | pose_commands           |     (18,)  ← 6×(3,)     |
++--------+-------------------------+-------------------------+
++-------------------------------------------------------------+
+| Active Observation Terms in Group: 'critic' (shape: (418,)) |
++----------+------------------------------------+-------------+
+|  Index   | Name                               |    Shape    |
++----------+------------------------------------+-------------+
+|    0     | command                            |     (3,)    |
+|    1     | base_ang_vel                       |     (3,)    |
+|    2     | projected_gravity                  |     (3,)    |
+|    3     | joint_pos                          |    (16,)    |
+|    4     | joint_vel                          |    (16,)    |
+|    5     | actions                            |    (16,)    |
+|    6     | pose_commands                      |     (3,)    |
+|    7     | base_lin_vel                       |     (3,)    |
+|    8     | height_scan                        |    (187,)   |
+|    9     | foot_air_time                      |     (4,)    |
+|    10    | foot_contact                       |     (4,)    |
+|    11    | foot_contact_forces                |    (12,)    |
+|    12    | foot_terrain_history               |    (144,)   |
+|    13    | payload                            |     (4,)    |
++----------+------------------------------------+-------------+
+
+[INFO] <TerminationManager> contains 7 active terms.
++-----------------------------------+
+|      Active Termination Terms     |
++-------+----------------+----------+
+| Index | Name           | Time Out |
++-------+----------------+----------+
+|   0   | time_out       |   True   |
+|   1   | base_contact   |  False   |
+|   2   | bad_root_state |  False   |
+|   3   | fell_over      |  False   |
+|   4   | self_collision |  False   |
+|   5   | nonfinite_obs  |   True   |
+|   6   | off_grid       |   True   |
++-------+----------------+----------+
+
+[INFO] <RewardManager> contains 39 active terms.
++---------------------------------------------+
+|             Active Reward Terms             |
++-------+--------------------------+----------+
+| Index | Name                     |   Weight |
++-------+--------------------------+----------+
+|   0   | stumble_reflex           |      2.0 |
+|   1   | lin_vel_z_l2             |     -2.0 |
+|   2   | ang_vel_xy_l2            |    -0.05 |
+|   3   | flat_orientation_l2      |     -2.0 |
+|   4   | upward                   |      1.0 |
+|   5   | base_height              |   -100.0 |
+|   6   | joint_torques_l2         | -2.5e-05 |
+|   7   | joint_acc_l2             | -2.5e-07 |
+|   8   | joint_acc_wheel_l2       | -2.5e-09 |
+|   9   | joint_pos_limits         |     -5.0 |
+|   10  | joint_power              |   -2e-05 |
+|   11  | soft_torque_limit        |     -5.0 |
+|   12  | stand_still              |     -2.0 |
+|   13  | joint_pos_penalty        |     -1.0 |
+|   14  | joint_deviation_hip      |     -0.1 |
+|   15  | joint_mirror             |    -0.05 |
+|   16  | action_rate_l2           |   -0.008 |
+|   17  | smoothness_legs          |   -0.008 |
+|   18  | undesired_contacts       |     -1.0 |
+|   19  | contact_forces           | -0.00015 |
+|   20  | track_lin_vel_x_exp      |      2.0 |
+|   21  | track_lin_vel_y_exp      |      2.0 |
+|   22  | track_ang_vel_z_exp      |      4.5 |
+|   23  | feet_air_time_step       |      1.0 |
+|   24  | feet_air_time_variance   |     -1.0 |
+|   25  | self_clearance           |     -1.5 |
+|   26  | nose_down_rate           |     -0.4 |
+|   27  | cg_circle                |     -1.0 |
+|   28  | cg_rate                  |     -1.0 |
+|   29  | cg_outside               |    -10.0 |
+|   30  | diagonal_pair_gait       |      1.2 |
+|   31  | stroke_headroom          |      1.5 |
+|   32  | track_lin_vel_x_progress |      3.0 |
+|   33  | ride_attitude_rate       |   -2.462 |
+|   34  | fall_penalty             | -12500.0 |
+|   35  | stand_hold               |     -3.0 |
+|   36  | track_lin_vel_x_wide     |      5.0 |
+|   37  | thigh_drive              |      2.0 |
+|   38  | sustained_torque         |     -3.0 |
++-------+--------------------------+----------+
+
+[INFO] <CurriculumManager> contains 5 active terms.
++-------------------------+
+| Active Curriculum Terms |
++-------+-----------------+
+| Index | Name            |
++-------+-----------------+
+|   0   | terrain_levels  |
+|   1   | command_levels  |
+|   2   | xt_adr          |
+|   3   | launch          |
+|   4   | loop_latency    |
++-------+-----------------+
+
+[INFO] <MetricsManager> contains 1 active terms.
++-------------------------+
+|   Active Metrics Terms  |
++-------+-----------------+
+| Index | Name            |
++-------+-----------------+
+|   0   | mean_action_acc |
++-------+-----------------+
+
+[INFO] <NullRecorderManager> (inactive)
+Module mujoco_warp._src.io 466491b load on device 'cuda:0' took 0.77 ms  (cached)
+Module _tile_cholesky_factorize_block__locals__kernel_74c7d8fe 481b1b3 load on device 'cuda:0' took 12.81 ms  (cached)
+Module _tile_cholesky_solve_block__locals__kernel_569fe69b 47fb506 load on device 'cuda:0' took 14.14 ms  (cached)
+--------------------------------------------------------------------------------
+Resolved observation sets: 
+	 actor :  ('actor',)
+	 critic :  ('critic',)
+--------------------------------------------------------------------------------
+Actor Model: MLPModel(
+  (obs_normalizer): Identity()
+  (distribution): GaussianDistribution()
+  (mlp): MLP(
+    (0): Linear(in_features=360, out_features=512, bias=True)
+    (1): ELU(alpha=1.0)
+    (2): Linear(in_features=512, out_features=256, bias=True)
+    (3): ELU(alpha=1.0)
+    (4): Linear(in_features=256, out_features=128, bias=True)
+    (5): ELU(alpha=1.0)
+    (6): Linear(in_features=128, out_features=16, bias=True)
+  )
+)
+Critic Model: MLPModel(
+  (obs_normalizer): Identity()
+  (mlp): MLP(
+    (0): Linear(in_features=418, out_features=512, bias=True)
+    (1): ELU(alpha=1.0)
+    (2): Linear(in_features=512, out_features=256, bias=True)
+    (3): ELU(alpha=1.0)
+    (4): Linear(in_features=256, out_features=128, bias=True)
+    (5): ELU(alpha=1.0)
+    (6): Linear(in_features=128, out_features=1, bias=True)
+  )
+)
+[INFO] AnchoredPPO: beta=0.35 reference=/home/team8914/interiit/xterra_final_submission_std/logs/speed6/s75/selected/model_300.pt cmd_max=7.5
+[INFO] Wrote deploy descriptor: logs/him_rsl_rl/mjlab/e2e/dhav1w/2026-12-06_06-46-15_smoke_r75j/params/deploy.yaml
+[INFO] warm start from /home/team8914/interiit/xterra_final_submission_std/logs/him_rsl_rl/mjlab/e2e/dhav1w/2026-12-06_04-12-11_branch_speed6_r75c/model_299.pt
+[INFO] warm start: actor + critic transferred; optimizer and iteration counter start fresh
+[INFO] restored speed-curriculum state: {'_xt_speed_deploy_curr': {'last_step': 6999, 'band_pool': [109245.0, 319076.9122695923, 704314.3025741577], 'ranges': {'lin_vel_x': [-1.5, 7.5], 'lin_vel_y': [-1.0, 1.0], 'ang_vel_z': [-1.5, 1.5]}, 'band_x_rel_err': 0.4731007925996474, 'band_x_pool_cnt': 490884.0, 'band_windows': [0.6398382938014536, 0.6506249905899795, 0.646314110748768, 0.583968518027873, 0.601722513544528, 0.6276060058703563, 0.632018453287186, 0.611840052596045, 0.6383575137321726, 0.6258732089562942, 0.48657928927514255, 0.32168341758293956, 0.3334191768919718, 0.3284028459628168, 0.34143403642723014, 0.3444910271598733, 0.3253495385426552, 0.38881901154665105, 0.4285688617125127, 0.4160275981944374, 0.4417984569614305, 0.4410477893690036, 0.41558457973569196, 0.4102533697856118, 0.42662727035332637, 0.4238475115698019, 0.4401877008838218, 0.44749772186830916, 0.4507245570290298, 0.4654480561534994, 0.46978683213166345, 0.47057632888989076, 0.4731007925996474], 'band_x_level_err': 0.47115465120706723, 'x_demotions': 2}, '_xt_speed_adr': {'dims': {'kp_scale': {'nominal': 1.0, 'lim_lo': 0.75, 'lim_hi': 1.25, 'delta': 0.05, 'lo': 0.75, 'hi': 1.05, 'buf_lo': [], 'buf_hi': [], 'last_lo': nan, 'last_hi': nan, 'moves_lo': 0, 'moves_hi': 0, 'fixed': True}, 'kd_scale': {'nominal': 1.0, 'lim_lo': 0.75, 'lim_hi': 1.25, 'delta': 0.05, 'lo': 0.75, 'hi': 1.25, 'buf_lo': [], 'buf_hi': [], 'last_lo': nan, 'last_hi': nan, 'moves_lo': 0, 'moves_hi': 0, 'fixed': True}, 'effort_scale': {'nominal': 1.0, 'lim_lo': 0.85, 'lim_hi': 1.15, 'delta': 0.03, 'lo': 0.85, 'hi': 1.15, 'buf_lo': [], 'buf_hi': [], 'last_lo': nan, 'last_hi': nan, 'moves_lo': 0, 'moves_hi': 0, 'fixed': True}, 'motor_noise': {'nominal': 0.0, 'lim_lo': 0.0, 'lim_hi': 0.08, 'delta': 0.016, 'lo': 0.0, 'hi': 0.08, 'buf_lo': [], 'buf_hi': [], 'last_lo': nan, 'last_hi': nan, 'moves_lo': 0, 'moves_hi': 0, 'fixed': True}, 'link_mass_scale': {'nominal': 1.0, 'lim_lo': 0.92, 'lim_hi': 1.08, 'delta': 0.016, 'lo': 0.92, 'hi': 1.08, 'buf_lo': [], 'buf_hi': [], 'last_lo': nan, 'last_hi': nan, 'moves_lo': 0, 'moves_hi': 0, 'fixed': True}, 'joint_damping_scale': {'nominal': 1.0, 'lim_lo': 0.85, 'lim_hi': 1.15, 'delta': 0.03, 'lo': 0.85, 'hi': 1.15, 'buf_lo': [], 'buf_hi': [], 'last_lo': nan, 'last_hi': nan, 'moves_lo': 0, 'moves_hi': 0, 'fixed': True}, 'wheel_mu_spin': {'nominal': 0.02, 'lim_lo': 0.003, 'lim_hi': 0.05, 'delta': 0.006, 'lo': 0.003, 'hi': 0.05, 'buf_lo': [], 'buf_hi': [], 'last_lo': nan, 'last_hi': nan, 'moves_lo': 0, 'moves_hi': 0, 'fixed': True}, 'wheel_mu_roll': {'nominal': 0.01, 'lim_lo': 0.001, 'lim_hi': 0.025, 'delta': 0.003, 'lo': 0.001, 'hi': 0.025, 'buf_lo': [], 'buf_hi': [], 'last_lo': nan, 'last_hi': nan, 'moves_lo': 0, 'moves_hi': 0, 'fixed': True}, 'obs_noise_scale': {'nominal': 1.0, 'lim_lo': 1.0, 'lim_hi': 1.5, 'delta': 0.1, 'lo': 1.0, 'hi': 1.5, 'buf_lo': [], 'buf_hi': [], 'last_lo': nan, 'last_hi': nan, 'moves_lo': 0, 'moves_hi': 0, 'fixed': True}, 'push_offset': {'nominal': 0.0, 'lim_lo': 0.0, 'lim_hi': 1.0, 'delta': 0.2, 'lo': 0.0, 'hi': 1.0, 'buf_lo': [], 'buf_hi': [[0.0, 0.002440164843439217], [0.0, 0.008254324506178258], [0.0, 0.0005177000446737428], [0.0, 0.002440164843439217], [0.0, 0.0005125230442270054], [0.0, 0.002440164843439217], [0.0, 0.002440164843439217], [0.0, 0.0003621076411601136], [0.0, 0.0003621076411601136], [0.0, 0.0005125230442270054], [0.0, 0.0030652320378494542], [0.0, 0.0005125230442270054], [0.0, 0.018448877043047485], [0.0, 0.00018220977486783582], [0.0, 0.0030652320378494542], [0.0, 0.0030652320378494542], [0.0, 0.00018220977486783582], [0.0, 0.008171781261116475], [0.0, 0.0005125230442270054], [0.0, 0.0005125230442270054], [0.0, 0.006459439653768227], [0.0, 0.002440164843439217], [0.0, 0.0005125230442270054], [0.0, 0.002440164843439217], [0.0, 0.0003549016991010273], [0.0, 0.0023916055630547766], [0.0, 0.0005125230442270054], [0.0, 0.0030652320378494542], [0.0, 0.006459439653768227], [0.0, 0.0003549016991010273], [0.0, 0.0023916055630547766], [0.0, 0.0005125230442270054], [0.0, 0.0023916055630547766], [0.0, 0.000351352682110017], [0.0, 0.00034783915528891683], [0.0, 0.00809006344850531], [0.0, 0.004376252969102878], [0.0, 0.00034783915528891683], [0.0, 0.002367689507424229], [0.0, 0.0005125230442270054], [0.0, 0.00034783915528891683], [0.0, 0.0023440126123499866], [0.0, 0.0005073978137847353], [0.0, 0.0005073978137847353], [0.0, 0.0023205724862264865], [0.0, 0.0023205724862264865], [0.0, 0.0005073978137847353], [0.0, 0.00034436076373602764], [0.0, 0.0023205724862264865], [0.0, 0.0005023238356468879], [0.0, 0.006330896804658238], [0.0, 0.0023205724862264865], [0.0, 0.0005023238356468879], [0.0, 0.0023205724862264865], [0.0, 0.00018220977486783582], [0.0, 0.00013039496314871656], [0.0, 0.0030652320378494542], [0.0, 0.0023205724862264865], [0.0, 0.0004923275913175148], [0.0, 0.0023205724862264865], [0.0, 0.0003341329046923038], [0.0, 0.0004874043154043397], [0.0, 0.0022973667613642216], [0.0, 0.0022973667613642216]], 'last_lo': nan, 'last_hi': 1.8966264242982864, 'moves_lo': 0, 'moves_hi': 58, 'fixed': False}, 'push_vertical': {'nominal': 0.0, 'lim_lo': 0.0, 'lim_hi': 0.7, 'delta': 0.14, 'lo': 0.0, 'hi': 0.7, 'buf_lo': [], 'buf_hi': [[0.0, 0.0005498788742419267], [0.0, 0.0005498788742419267], [0.0, 0.0004044366913149666], [0.0, 0.0005498788742419267], [0.0, 0.002671175448696621], [0.0, 0.0004044366913149666], [0.0, 0.0005498788742419267], [0.0, 0.002671175448696621], [0.0, 0.00319096894629976], [0.0, 0.002644463694209655], [0.0, 0.002644463694209655], [0.0, 0.002644463694209655], [0.0, 0.0004003923244018169], [0.0, 0.0005498788742419267], [0.0, 0.0004003923244018169], [0.0, 0.0026180190572675584], [0.0, 0.0026180190572675584], [0.0, 0.0005498788742419267], [0.0, 0.003159059256836763], [0.0, 0.006590592443391722], [0.0, 0.00013039496314871656], [0.0, 0.0025659204780279343], [0.0, 0.0003885002719747585], [0.0, 0.0025659204780279343], [0.0, 0.00018220977486783582], [0.0, 0.0005282114525800866], [0.0, 0.0005282114525800866], [0.0, 0.006590592443391722], [0.0, 0.0025402612732476552], [0.0, 0.0025402612732476552], [0.0, 0.0003807691165624608], [0.0, 0.00833770152139218], [0.0, 0.0003807691165624608], [0.0, 0.0003807691165624608], [0.0, 0.0005282114525800866], [0.0, 0.00833770152139218], [0.0, 0.0025148586605151786], [0.0, 0.0025148586605151786], [0.0, 0.0025148586605151786], [0.0, 0.018823463976173335], [0.0, 0.0005229293380542857], [0.0, 0.0005229293380542857], [0.0, 0.0005229293380542857], [0.0, 0.00037696142539683623], [0.0, 0.00037696142539683623], [0.0, 0.0005229293380542857], [0.0, 0.00037696142539683623], [0.0, 0.0005229293380542857], [0.0, 0.00037696142539683623], [0.0, 0.002489710073910027], [0.0, 0.00037696142539683623], [0.0, 0.00037696142539683623], [0.0, 0.002489710073910027], [0.0, 0.00037696142539683623], [0.0, 0.00037696142539683623], [0.0, 0.006590592443391722], [0.0, 0.003096193977625711], [0.0, 0.002489710073910027], [0.0, 0.018823463976173335], [0.0, 0.0005177000446737428], [0.0, 0.003096193977625711], [0.0, 0.008254324506178258], [0.0, 0.004376252969102878], [0.0, 0.002489710073910027], [0.0, 0.0005177000446737428], [0.0, 0.0005177000446737428], [0.0, 0.002489710073910027], [0.0, 0.002489710073910027], [0.0, 0.0005177000446737428], [0.0, 0.003096193977625711], [0.0, 0.00018220977486783582], [0.0, 0.002489710073910027], [0.0, 0.002489710073910027], [0.0, 0.018823463976173335], [0.0, 0.002489710073910027], [0.0, 0.002489710073910027], [0.0, 0.003096193977625711], [0.0, 0.003096193977625711], [0.0, 0.0003694598930314392], [0.0, 0.0003657652941011248], [0.0, 0.0005177000446737428], [0.0, 0.002489710073910027], [1.0, 0.0005177000446737428], [0.0, 0.002489710073910027], [0.0, 0.0003657652941011248], [0.0, 0.0005177000446737428], [0.0, 0.0003657652941011248], [0.0, 0.0003657652941011248], [0.0, 0.0030652320378494542], [0.0, 0.002440164843439217], [0.0, 0.002440164843439217], [0.0, 0.0003657652941011248], [0.0, 0.0005177000446737428], [0.0, 0.0030652320378494542], [0.0, 0.0005177000446737428], [0.0, 0.002440164843439217], [0.0, 0.004376252969102878], [0.0, 0.002440164843439217], [0.0, 0.002440164843439217], [0.0, 0.004376252969102878], [0.0, 0.0005125230442270054], [0.0, 0.004376252969102878], [0.0, 0.0003621076411601136], [0.0, 0.002440164843439217], [0.0, 0.0003621076411601136], [0.0, 0.002440164843439217], [0.0, 0.0003584865647485124], [0.0, 0.0030652320378494542], [0.0, 0.0005125230442270054], [0.0, 0.0003584865647485124], [0.0, 0.0003549016991010273], [0.0, 0.00018220977486783582], [0.0, 0.004376252969102878], [0.0, 0.0005125230442270054], [0.0, 0.000351352682110017], [0.0, 0.002367689507424229], [0.0, 0.00034783915528891683], [0.0, 0.00034783915528891683], [0.0, 0.006394845257230545], [0.0, 0.0005125230442270054], [0.0, 0.002367689507424229], [0.0, 0.002367689507424229], [0.0, 0.0005125230442270054], [0.0, 0.006394845257230545], [0.0, 0.00034436076373602764], [0.0, 0.0023440126123499866], [0.0, 0.018448877043047485], [0.0, 0.00034436076373602764], [0.0, 0.00034436076373602764], [0.0, 0.0005023238356468879], [0.0, 0.00809006344850531], [0.0, 0.00034436076373602764], [0.0, 0.0023205724862264865], [0.0, 0.0023205724862264865], [0.0, 0.0005023238356468879], [0.0, 0.0030652320378494542], [0.0, 0.006330896804658238], [0.0, 0.0023205724862264865], [0.0, 0.0023205724862264865], [0.0, 0.0004923275913175148], [0.0, 0.0004923275913175148], [0.0, 0.0023205724862264865], [0.0, 0.0023205724862264865], [0.0, 0.0023205724862264865], [0.0, 0.0023205724862264865], [0.0, 0.0023205724862264865], [0.0, 0.0023205724862264865], [0.0, 0.00433249043941185], [0.0, 0.0003375079845376807], [0.0, 0.0023205724862264865], [0.0, 0.006330896804658238], [0.0, 0.0004874043154043397], [0.0, 0.018448877043047485], [0.0, 0.018448877043047485], [0.0, 0.0003341329046923038], [0.0, 0.0003341329046923038], [0.0, 0.0004874043154043397], [0.0, 0.0004874043154043397], [0.0, 0.018448877043047485]], 'last_lo': nan, 'last_hi': 3.316450034691786, 'moves_lo': 0, 'moves_hi': 25, 'fixed': False}, 'kick_force': {'nominal': 0.0, 'lim_lo': 0.0, 'lim_hi': 100.0, 'delta': 20.0, 'lo': 0.0, 'hi': 100.0, 'buf_lo': [], 'buf_hi': [[0.0, 0.0028088363794947224], [0.0, 0.0004085219104191582], [0.0, 0.0005554332063049765], [0.0, 0.0004085219104191582], [0.0, 0.0028088363794947224], [0.0, 0.0028088363794947224], [0.0, 0.0005554332063049765], [0.0, 0.0004085219104191582], [0.0, 0.0027529405355427774], [0.0, 0.0027529405355427774], [0.0, 0.0027529405355427774], [0.0, 0.0005554332063049765], [0.0, 0.0005554332063049765], [0.0, 0.008421920728678969], [0.0, 0.0004085219104191582], [0.0, 0.0027254111301873497], [0.0, 0.0004044366913149666], [0.0, 0.00319096894629976], [0.0, 0.0004044366913149666], [0.0, 0.0005554332063049765], [0.0, 0.0005554332063049765], [0.0, 0.0005498788742419267], [0.0, 0.0004044366913149666], [0.0, 0.0004044366913149666], [0.0, 0.0004044366913149666], [0.0, 0.006590592443391722], [0.0, 0.002644463694209655], [0.0, 0.002644463694209655], [0.0, 0.002644463694209655], [0.0, 0.0004003923244018169], [0.0, 0.0005498788742419267], [0.0, 0.0004003923244018169], [0.0, 0.0005498788742419267], [0.0, 0.0005498788742419267], [0.0, 0.0004003923244018169], [0.0, 0.0004003923244018169], [0.0, 0.0005498788742419267], [0.0, 0.004376252969102878], [0.0, 0.0026180190572675584], [0.0, 0.0005498788742419267], [0.0, 0.0026180190572675584], [0.0, 0.0003924245171462207], [0.0, 0.0005498788742419267], [0.0, 0.00018220977486783582], [0.0, 0.002591838866694883], [0.0, 0.018823463976173335], [0.0, 0.0005443800854995074], [0.0, 0.002591838866694883], [0.0, 0.0003885002719747585], [0.0, 0.0005443800854995074], [0.0, 0.0003885002719747585], [0.0, 0.0025659204780279343], [0.0, 0.003096193977625711], [0.0, 0.0025659204780279343], [0.0, 0.0025659204780279343], [0.0, 0.0025659204780279343], [0.0, 0.0003807691165624608], [0.0, 0.0005282114525800866], [0.0, 0.0025402612732476552], [0.0, 0.003096193977625711], [0.0, 0.018823463976173335], [0.0, 0.0005282114525800866], [0.0, 0.0025402612732476552], [0.0, 0.0025402612732476552], [0.0, 0.00013039496314871656], [0.0, 0.003096193977625711], [0.0, 0.0005282114525800866], [0.0, 0.0025148586605151786], [0.0, 0.0003807691165624608], [0.0, 0.0003807691165624608], [0.0, 0.004376252969102878], [0.0, 0.00037696142539683623], [0.0, 0.006590592443391722], [0.0, 0.00037696142539683623], [0.0, 0.00037696142539683623], [0.0, 0.002489710073910027], [0.0, 0.002489710073910027], [0.0, 0.0005229293380542857], [0.0, 0.018823463976173335], [0.0, 0.0005229293380542857], [0.0, 0.003096193977625711], [0.0, 0.00037696142539683623], [0.0, 0.00037696142539683623], [0.0, 0.0005177000446737428], [0.0, 0.00037696142539683623], [0.0, 0.00037696142539683623], [0.0, 0.0005177000446737428], [0.0, 0.00037319181114286787], [0.0, 0.00037319181114286787], [0.0, 0.0005177000446737428], [0.0, 0.006524686518957805], [0.0, 0.0005177000446737428], [0.0, 0.0003694598930314392], [0.0, 0.002489710073910027], [0.0, 0.0003694598930314392], [0.0, 0.002489710073910027], [0.0, 0.002489710073910027], [0.0, 0.0005177000446737428], [0.0, 0.0003657652941011248], [0.0, 0.002489710073910027], [0.0, 0.002489710073910027], [0.0, 0.0005177000446737428], [0.0, 0.0003657652941011248], [0.0, 0.0005177000446737428], [0.0, 0.006459439653768227], [0.0, 0.008254324506178258], [0.0, 0.0005177000446737428], [0.0, 0.0005177000446737428], [0.0, 0.0003657652941011248], [0.0, 0.0003657652941011248], [0.0, 0.0003657652941011248], [0.0, 0.0003657652941011248], [0.0, 0.0030652320378494542], [0.0, 0.0003621076411601136], [0.0, 0.018448877043047485], [0.0, 0.0003621076411601136], [0.0, 0.002440164843439217], [0.0, 0.0005125230442270054], [0.0, 0.006459439653768227], [0.0, 0.002440164843439217], [0.0, 0.002440164843439217], [0.0, 0.002440164843439217], [0.0, 0.0005125230442270054], [0.0, 0.002440164843439217], [0.0, 0.002440164843439217], [1.0, 0.002440164843439217], [0.0, 0.0003621076411601136], [0.0, 0.0003584865647485124], [0.0, 0.0003584865647485124], [0.0, 0.0024157631950048252], [0.0, 0.0003549016991010273], [0.0, 0.0023916055630547766], [0.0, 0.0003549016991010273], [0.0, 0.0023916055630547766], [0.0, 0.000351352682110017], [0.0, 0.002367689507424229], [0.0, 0.006394845257230545], [0.0, 0.006394845257230545], [0.0, 0.002367689507424229], [0.0, 0.00034783915528891683], [0.0, 0.00034783915528891683], [1.0, 0.002367689507424229], [0.0, 0.00034436076373602764], [0.0, 0.0030652320378494542], [0.0, 0.0023205724862264865], [0.0, 0.0005023238356468879], [0.0, 0.0023205724862264865], [0.0, 0.006330896804658238], [0.0, 0.0005023238356468879], [0.0, 0.00013039496314871656], [0.0, 0.0005023238356468879], [0.0, 0.0004923275913175148], [0.0, 0.0023205724862264865], [0.0, 0.0004923275913175148], [0.0, 0.006330896804658238], [0.0, 0.0023205724862264865], [0.0, 0.0004923275913175148], [0.0, 0.0004923275913175148], [0.0, 0.0004923275913175148], [0.0, 0.0023205724862264865], [0.0, 0.0023205724862264865], [0.0, 0.0004923275913175148], [0.0, 0.00300423392029625], [0.0, 0.0023205724862264865], [0.0, 0.0023205724862264865], [0.0, 0.0004923275913175148], [0.0, 0.00300423392029625], [0.0, 0.00300423392029625], [0.0, 0.0003341329046923038], [0.0, 0.0003341329046923038], [0.0, 0.0004874043154043397], [0.0, 0.0004874043154043397], [0.0, 0.0022973667613642216], [0.0, 0.0003341329046923038], [0.0, 0.0003341329046923038], [0.0, 0.0022973667613642216]], 'last_lo': nan, 'last_hi': 1.5075057151447895, 'moves_lo': 0, 'moves_hi': 78, 'fixed': False}, 'pull_force': {'nominal': 0.0, 'lim_lo': 0.0, 'lim_hi': 60.0, 'delta': 12.0, 'lo': 0.0, 'hi': 48.0, 'buf_lo': [], 'buf_hi': [[0.0, 0.0023205724862264865], [0.0, 0.00034091715609866735], [0.0, 0.00034091715609866735], [0.0, 0.00034091715609866735], [0.0, 0.00034091715609866735], [0.0, 0.00034091715609866735], [0.0, 0.0004923275913175148], [0.0, 0.0023205724862264865], [0.0, 0.00034091715609866735], [0.0, 0.0023205724862264865], [0.0, 0.00034091715609866735], [0.0, 0.00809006344850531], [0.0, 0.0003341329046923038], [0.0, 0.0003341329046923038], [0.0, 0.0023205724862264865], [0.0, 0.0004874043154043397], [0.0, 0.0022973667613642216], [0.0, 0.0004874043154043397], [0.0, 0.0004874043154043397]], 'last_lo': nan, 'last_hi': 0.0, 'moves_lo': 0, 'moves_hi': 19, 'fixed': False}, 'loop_latency_ms': {'nominal': 20.0, 'lim_lo': 20.0, 'lim_hi': 25.0, 'delta': 5.0, 'lo': 20.0, 'hi': 20.0, 'buf_lo': [], 'buf_hi': [], 'last_lo': nan, 'last_hi': nan, 'moves_lo': 0, 'moves_hi': 0, 'fixed': True}}, 'updates': 3248, 'ref': {'0': [0.013039496314871552, 99.9999999999992], '6': [0.3004233920296226, 99.9999999999992], '9': [0.04874043154043358, 99.9999999999992], '4': [0.8009162814020193, 99.9999999999992], '5': [0.6330896804658188, 99.9999999999992], '8': [0.03341329046923012, 99.9999999999992], '7': [0.22973667613642035, 99.9999999999992], '3': [1.8448877043047338, 99.9999999999992], '2': [0.4332490439411816, 99.9999999999992], '1': [0.018220977486783436, 99.9999999999992]}, 'log': [(5400, 'push_offset', 'hi', 'narrow'), (5482, 'push_vertical', 'hi', 'narrow'), (5549, 'kick_force', 'hi', 'narrow'), (5736, 'pull_force', 'hi', 'widen'), (5791, 'push_offset', 'hi', 'widen'), (5886, 'push_vertical', 'hi', 'widen'), (5946, 'kick_force', 'hi', 'widen'), (6104, 'push_offset', 'hi', 'narrow'), (6134, 'pull_force', 'hi', 'narrow'), (6298, 'push_vertical', 'hi', 'narrow'), (6342, 'kick_force', 'hi', 'narrow'), (6501, 'push_offset', 'hi', 'widen'), (6579, 'pull_force', 'hi', 'narrow'), (6689, 'push_vertical', 'hi', 'narrow'), (6751, 'kick_force', 'hi', 'narrow'), (6889, 'push_offset', 'hi', 'narrow'), (6945, 'pull_force', 'hi', 'narrow'), (7089, 'push_vertical', 'hi', 'widen'), (7149, 'kick_force', 'hi', 'widen'), (90, 'push_offset', 'hi', 'widen'), (127, 'pull_force', 'hi', 'widen'), (188, 'push_vertical', 'hi', 'widen'), (230, 'kick_force', 'hi', 'narrow'), (363, 'push_offset', 'hi', 'narrow'), (419, 'pull_force', 'hi', 'narrow'), (494, 'push_vertical', 'hi', 'narrow'), (574, 'kick_force', 'hi', 'narrow'), (762, 'push_offset', 'hi', 'narrow'), (839, 'pull_force', 'hi', 'narrow'), (884, 'push_vertical', 'hi', 'narrow'), (1030, 'kick_force', 'hi', 'narrow'), (1162, 'push_offset', 'hi', 'widen'), (1191, 'pull_force', 'hi', 'widen'), (1259, 'push_vertical', 'hi', 'narrow'), (1301, 'kick_force', 'hi', 'widen'), (1437, 'push_offset', 'hi', 'narrow'), (1515, 'pull_force', 'hi', 'widen'), (1654, 'kick_force', 'hi', 'widen'), (1672, 'push_vertical', 'hi', 'widen'), (1816, 'push_offset', 'hi', 'widen'), (1885, 'pull_force', 'hi', 'widen'), (2039, 'kick_force', 'hi', 'widen'), (2050, 'push_vertical', 'hi', 'widen'), (2192, 'push_offset', 'hi', 'narrow'), (2280, 'pull_force', 'hi', 'widen'), (2365, 'kick_force', 'hi', 'narrow'), (2444, 'push_vertical', 'hi', 'widen'), (2576, 'push_offset', 'hi', 'widen'), (2675, 'pull_force', 'hi', 'narrow'), (2750, 'kick_force', 'hi', 'widen'), (2823, 'push_vertical', 'hi', 'widen'), (2963, 'push_offset', 'hi', 'narrow'), (3090, 'pull_force', 'hi', 'widen'), (3139, 'kick_force', 'hi', 'narrow'), (3193, 'push_vertical', 'hi', 'widen'), (3291, 'push_offset', 'hi', 'narrow'), (3434, 'pull_force', 'hi', 'widen'), (3481, 'kick_force', 'hi', 'widen'), (3594, 'push_vertical', 'hi', 'narrow'), (3708, 'push_offset', 'hi', 'widen'), (3846, 'kick_force', 'hi', 'hold'), (3862, 'pull_force', 'hi', 'hold'), (3984, 'push_vertical', 'hi', 'narrow'), (4112, 'push_offset', 'hi', 'hold'), (4229, 'kick_force', 'hi', 'widen'), (4238, 'pull_force', 'hi', 'narrow'), (4309, 'push_vertical', 'hi', 'widen'), (4511, 'push_offset', 'hi', 'narrow'), (4574, 'kick_force', 'hi', 'hold'), (4608, 'pull_force', 'hi', 'narrow'), (4659, 'push_vertical', 'hi', 'hold'), (4970, 'push_offset', 'hi', 'widen'), (4972, 'kick_force', 'hi', 'widen'), (4985, 'pull_force', 'hi', 'narrow'), (5045, 'push_vertical', 'hi', 'narrow'), (5325, 'pull_force', 'hi', 'widen'), (5338, 'kick_force', 'hi', 'widen'), (5361, 'push_offset', 'hi', 'widen'), (5396, 'push_vertical', 'hi', 'widen'), (5701, 'kick_force', 'hi', 'widen'), (5705, 'pull_force', 'hi', 'widen'), (5742, 'push_offset', 'hi', 'widen'), (5750, 'push_vertical', 'hi', 'widen'), (6058, 'pull_force', 'hi', 'widen'), (6083, 'kick_force', 'hi', 'widen'), (6121, 'push_vertical', 'hi', 'widen'), (6127, 'push_offset', 'hi', 'narrow'), (6376, 'pull_force', 'hi', 'widen'), (6474, 'kick_force', 'hi', 'widen'), (6495, 'push_offset', 'hi', 'widen'), (6510, 'push_vertical', 'hi', 'narrow'), (6769, 'pull_force', 'hi', 'widen'), (6859, 'kick_force', 'hi', 'widen'), (6872, 'push_offset', 'hi', 'widen'), (6907, 'push_vertical', 'hi', 'narrow'), (7122, 'pull_force', 'hi', 'widen'), (7237, 'push_offset', 'hi', 'narrow'), (7260, 'kick_force', 'hi', 'widen'), (7270, 'push_vertical', 'hi', 'widen'), (7463, 'pull_force', 'hi', 'widen'), (7618, 'kick_force', 'hi', 'narrow'), (7618, 'push_offset', 'hi', 'widen'), (7684, 'push_vertical', 'hi', 'widen'), (7838, 'pull_force', 'hi', 'widen'), (7953, 'push_offset', 'hi', 'widen'), (8024, 'kick_force', 'hi', 'widen'), (8053, 'push_vertical', 'hi', 'widen'), (8274, 'pull_force', 'hi', 'widen'), (8319, 'push_offset', 'hi', 'widen'), (8400, 'push_vertical', 'hi', 'narrow'), (8406, 'kick_force', 'hi', 'widen'), (8653, 'pull_force', 'hi', 'widen'), (8726, 'push_offset', 'hi', 'narrow'), (8771, 'push_vertical', 'hi', 'narrow'), (8775, 'kick_force', 'hi', 'narrow'), (9012, 'pull_force', 'hi', 'widen'), (9117, 'push_offset', 'hi', 'widen'), (9126, 'kick_force', 'hi', 'widen'), (9134, 'push_vertical', 'hi', 'widen'), (9414, 'pull_force', 'hi', 'widen'), (9509, 'push_offset', 'hi', 'widen'), (9513, 'kick_force', 'hi', 'widen'), (9523, 'push_vertical', 'hi', 'narrow'), (195, 'pull_force', 'hi', 'narrow'), (246, 'kick_force', 'hi', 'widen'), (260, 'push_vertical', 'hi', 'narrow'), (267, 'push_offset', 'hi', 'narrow'), (521, 'pull_force', 'hi', 'narrow'), (589, 'push_vertical', 'hi', 'narrow'), (602, 'kick_force', 'hi', 'narrow'), (651, 'push_offset', 'hi', 'narrow'), (969, 'pull_force', 'hi', 'narrow'), (1009, 'push_vertical', 'hi', 'narrow'), (1012, 'kick_force', 'hi', 'widen'), (1026, 'push_offset', 'hi', 'narrow'), (1295, 'pull_force', 'hi', 'narrow'), (1319, 'kick_force', 'hi', 'widen'), (1368, 'push_offset', 'hi', 'widen'), (1415, 'push_vertical', 'hi', 'widen'), (1665, 'pull_force', 'hi', 'widen'), (1695, 'kick_force', 'hi', 'narrow'), (1759, 'push_offset', 'hi', 'widen'), (1777, 'push_vertical', 'hi', 'widen'), (2058, 'pull_force', 'hi', 'widen'), (2115, 'kick_force', 'hi', 'hold'), (2148, 'push_offset', 'hi', 'hold'), (2184, 'push_vertical', 'hi', 'widen'), (2419, 'pull_force', 'hi', 'hold'), (2449, 'kick_force', 'hi', 'widen'), (2521, 'push_offset', 'hi', 'hold'), (2570, 'push_vertical', 'hi', 'narrow'), (2806, 'kick_force', 'hi', 'narrow'), (2845, 'pull_force', 'hi', 'widen'), (2880, 'push_offset', 'hi', 'narrow'), (2950, 'push_vertical', 'hi', 'widen'), (3192, 'kick_force', 'hi', 'narrow'), (3247, 'pull_force', 'hi', 'widen'), (3249, 'push_offset', 'hi', 'widen'), (3321, 'push_vertical', 'hi', 'widen'), (3530, 'kick_force', 'hi', 'widen'), (3589, 'push_offset', 'hi', 'widen'), (3591, 'pull_force', 'hi', 'widen'), (3656, 'push_vertical', 'hi', 'widen'), (3893, 'kick_force', 'hi', 'narrow'), (3985, 'pull_force', 'hi', 'narrow'), (4001, 'push_offset', 'hi', 'widen'), (4053, 'push_vertical', 'hi', 'narrow'), (4269, 'kick_force', 'hi', 'widen'), (4362, 'pull_force', 'hi', 'narrow'), (4414, 'push_vertical', 'hi', 'widen'), (4451, 'push_offset', 'hi', 'narrow'), (4606, 'kick_force', 'hi', 'narrow'), (4702, 'pull_force', 'hi', 'widen'), (4760, 'push_vertical', 'hi', 'narrow'), (4815, 'push_offset', 'hi', 'narrow'), (4970, 'kick_force', 'hi', 'widen'), (5070, 'pull_force', 'hi', 'widen'), (5130, 'push_vertical', 'hi', 'hold'), (5218, 'push_offset', 'hi', 'narrow'), (5328, 'kick_force', 'hi', 'widen'), (5425, 'pull_force', 'hi', 'widen'), (5454, 'push_vertical', 'hi', 'widen'), (5570, 'push_offset', 'hi', 'hold'), (5728, 'kick_force', 'hi', 'narrow'), (5792, 'pull_force', 'hi', 'widen'), (5828, 'push_vertical', 'hi', 'narrow'), (5969, 'push_offset', 'hi', 'widen'), (6131, 'pull_force', 'hi', 'widen'), (6138, 'kick_force', 'hi', 'widen'), (6184, 'push_vertical', 'hi', 'widen'), (6322, 'push_offset', 'hi', 'widen'), (6485, 'pull_force', 'hi', 'widen'), (6492, 'kick_force', 'hi', 'narrow'), (6576, 'push_vertical', 'hi', 'widen'), (6722, 'push_offset', 'hi', 'widen'), (6839, 'pull_force', 'hi', 'widen'), (6921, 'kick_force', 'hi', 'widen'), (6952, 'push_vertical', 'hi', 'widen'), (7101, 'push_offset', 'hi', 'widen'), (7171, 'pull_force', 'hi', 'narrow')]}}
+[WARN] warm start: terrain state not carried (grid (10, 8) vs (10, 8), envs 4096 vs 256)
+Could not find git repository in /home/team8914/miniconda3/envs/dhav/lib/python3.12/site-packages/rsl_rl/__init__.py. Skipping.
+Could not find git repository in /home/team8914/miniconda3/envs/dhav/lib/python3.12/site-packages/mjlab/scripts/train.py. Skipping.
+################################################################################
+[1m                             Learning iteration 0/4                             [0m
+
+                                     Run name: smoke_r75j
+                                  Total steps: 6,144
+                             Steps per second: 3,664
+                   Collection / learning time: 1.505s / 0.172s
+------------------------------------- PPO --------------------------------------
+                              mean value loss: 1.6569
+                          mean surrogate loss: 0.0679
+                            mean entropy loss: 30.2559
+                           mean symmetry loss: 0.0302
+                             mean anchor loss: 0.0659
+                                learning rate: 1.00e-05
+                              mean action std: 1.89
+                       action std min/med/max: 0.99 / 1.24 / 4.00
+                                  mean reward: 0.77
+                          mean episode length: 13.20
+-------------------------------- Episode Reward --------------------------------
+                               action_rate_l2: -0.0168
+                                ang_vel_xy_l2: -0.0020
+                                  base_height: 0.0000
+                                    cg_circle: 0.0000
+                                   cg_outside: 0.0000
+                                      cg_rate: -0.0031
+                               contact_forces: -0.0003
+                           diagonal_pair_gait: 0.0000
+                                 fall_penalty: 0.0000
+                           feet_air_time_step: 0.0001
+                       feet_air_time_variance: -0.0000
+                          flat_orientation_l2: -0.0001
+                                 joint_acc_l2: -0.0034
+                           joint_acc_wheel_l2: -0.0000
+                          joint_deviation_hip: -0.0002
+                                 joint_mirror: -0.0001
+                             joint_pos_limits: -0.0004
+                            joint_pos_penalty: -0.0182
+                                  joint_power: -0.0001
+                             joint_torques_l2: -0.0006
+                                 lin_vel_z_l2: -0.0014
+                               nose_down_rate: -0.0018
+                           ride_attitude_rate: -0.0008
+                               self_clearance: 0.0000
+                              smoothness_legs: -0.0114
+                            soft_torque_limit: -0.0035
+                                   stand_hold: -0.0111
+                                  stand_still: -0.0188
+                              stroke_headroom: 0.0000
+                               stumble_reflex: 0.0000
+                             sustained_torque: 0.0000
+                                  thigh_drive: 0.0000
+                          track_ang_vel_z_exp: 0.0269
+                          track_lin_vel_x_exp: 0.0205
+                     track_lin_vel_x_progress: 0.0008
+                         track_lin_vel_x_wide: 0.0000
+                          track_lin_vel_y_exp: 0.0257
+                           undesired_contacts: 0.0000
+                                       upward: 0.0529
+----------------------------- Episode Termination ------------------------------
+                               bad_root_state: 0.0000
+                                 base_contact: 0.0000
+                                    fell_over: 0.0000
+                                nonfinite_obs: 0.0000
+                                     off_grid: 0.0000
+                               self_collision: 0.0000
+                                     time_out: 1.2500
+------------------------------- Episode Metrics --------------------------------
+                              mean_action_acc: 3.0258
+---------------------------------- Curriculum ----------------------------------
+                 command_levels/ang_vel_z_max: 1.5000
+              command_levels/band_x_level_err: 0.4712
+                command_levels/band_x_rel_err: 0.4731
+                 command_levels/lin_vel_x_max: 7.5000
+                 command_levels/lin_vel_x_min: -1.5000
+                 command_levels/lin_vel_y_max: 1.0000
+                   command_levels/x_demotions: 2.0000
+                           launch/brake_share: 0.0000
+                                 launch/share: 0.0664
+                 loop_latency/obs_delay_share: 0.5576
+                   loop_latency/share_ge_30ms: 0.4268
+                    loop_latency/total_ms_max: 40.0000
+                   loop_latency/total_ms_mean: 23.5986
+                       terrain_levels/boxes_a: 6.5581
+                       terrain_levels/boxes_b: 5.3256
+                       terrain_levels/boxes_c: 5.9535
+                       terrain_levels/boxes_d: 6.0523
+                          terrain_levels/flat: 0.0000
+                           terrain_levels/max: 9.0000
+                          terrain_levels/mean: 4.4902
+                  terrain_levels/random_rough: 0.0000
+                    terrain_levels/slope_down: 3.8472
+                      terrain_levels/slope_up: 5.8889
+                  xt_adr/effort_scale_fill_hi: 0.0000
+                       xt_adr/effort_scale_hi: 1.1500
+                       xt_adr/effort_scale_lo: 0.8500
+                  xt_adr/effort_scale_perf_hi: nan
+                  xt_adr/effort_scale_perf_lo: nan
+                               xt_adr/entropy: 2.0299
+           xt_adr/joint_damping_scale_fill_hi: 0.0000
+                xt_adr/joint_damping_scale_hi: 1.1500
+                xt_adr/joint_damping_scale_lo: 0.8500
+           xt_adr/joint_damping_scale_perf_hi: nan
+           xt_adr/joint_damping_scale_perf_lo: nan
+                      xt_adr/kd_scale_fill_hi: 0.0000
+                           xt_adr/kd_scale_hi: 1.2500
+                           xt_adr/kd_scale_lo: 0.7500
+                      xt_adr/kd_scale_perf_hi: nan
+                      xt_adr/kd_scale_perf_lo: nan
+                    xt_adr/kick_force_fill_hi: 176.0000
+                         xt_adr/kick_force_hi: 100.0000
+                         xt_adr/kick_force_lo: 0.0000
+                    xt_adr/kick_force_perf_hi: 1.5075
+                    xt_adr/kick_force_perf_lo: nan
+                      xt_adr/kp_scale_fill_hi: 0.0000
+                           xt_adr/kp_scale_hi: 1.0500
+                           xt_adr/kp_scale_lo: 0.7500
+                      xt_adr/kp_scale_perf_hi: nan
+                      xt_adr/kp_scale_perf_lo: nan
+               xt_adr/link_mass_scale_fill_hi: 0.0000
+                    xt_adr/link_mass_scale_hi: 1.0800
+                    xt_adr/link_mass_scale_lo: 0.9200
+               xt_adr/link_mass_scale_perf_hi: nan
+               xt_adr/link_mass_scale_perf_lo: nan
+               xt_adr/loop_latency_ms_fill_hi: 0.0000
+                    xt_adr/loop_latency_ms_hi: 20.0000
+                    xt_adr/loop_latency_ms_lo: 20.0000
+               xt_adr/loop_latency_ms_perf_hi: nan
+               xt_adr/loop_latency_ms_perf_lo: nan
+                   xt_adr/motor_noise_fill_hi: 0.0000
+                        xt_adr/motor_noise_hi: 0.0800
+                        xt_adr/motor_noise_lo: 0.0000
+                   xt_adr/motor_noise_perf_hi: nan
+                   xt_adr/motor_noise_perf_lo: nan
+               xt_adr/obs_noise_scale_fill_hi: 0.0000
+                    xt_adr/obs_noise_scale_hi: 1.5000
+                    xt_adr/obs_noise_scale_lo: 1.0000
+               xt_adr/obs_noise_scale_perf_hi: nan
+               xt_adr/obs_noise_scale_perf_lo: nan
+                    xt_adr/pull_force_fill_hi: 19.0000
+                         xt_adr/pull_force_hi: 48.0000
+                         xt_adr/pull_force_lo: 0.0000
+                    xt_adr/pull_force_perf_hi: 0.0000
+                    xt_adr/pull_force_perf_lo: nan
+                   xt_adr/push_offset_fill_hi: 64.0000
+                        xt_adr/push_offset_hi: 1.0000
+                        xt_adr/push_offset_lo: 0.0000
+                   xt_adr/push_offset_perf_hi: 1.8966
+                   xt_adr/push_offset_perf_lo: nan
+                 xt_adr/push_vertical_fill_hi: 160.7500
+                      xt_adr/push_vertical_hi: 0.7000
+                      xt_adr/push_vertical_lo: 0.0000
+                 xt_adr/push_vertical_perf_hi: 3.3165
+                 xt_adr/push_vertical_perf_lo: nan
+                           xt_adr/ref_success: 0.0044
+                               xt_adr/updates: 3248.0000
+                 xt_adr/wheel_mu_roll_fill_hi: 0.0000
+                      xt_adr/wheel_mu_roll_hi: 0.0250
+                      xt_adr/wheel_mu_roll_lo: 0.0010
+                 xt_adr/wheel_mu_roll_perf_hi: nan
+                 xt_adr/wheel_mu_roll_perf_lo: nan
+                 xt_adr/wheel_mu_spin_fill_hi: 0.0000
+                      xt_adr/wheel_mu_spin_hi: 0.0500
+                      xt_adr/wheel_mu_spin_lo: 0.0030
+                 xt_adr/wheel_mu_spin_perf_hi: nan
+                 xt_adr/wheel_mu_spin_perf_lo: nan
+----------------------------------- Metrics ------------------------------------
+                       base_pose/error_height: 0.0182
+                  base_pose/error_orientation: 0.0438
+                             twist/band_x_cnt: 0.0000
+                             twist/band_x_err: 0.0000
+                             twist/band_x_mag: 0.0000
+                             twist/band_y_cnt: 0.0000
+                             twist/band_y_err: 0.0000
+                             twist/band_y_mag: 0.0000
+                           twist/band_yaw_cnt: 0.0000
+                           twist/band_yaw_err: 0.0000
+                           twist/band_yaw_mag: 0.0000
+                           twist/error_vel_xy: 0.0098
+                          twist/error_vel_yaw: 0.0076
+                        twist/expected_net_dx: 0.0146
+                        twist/expected_net_dy: 0.0130
+                               twist/lo_x_cnt: 0.7500
+                               twist/lo_x_err: 0.2770
+                               twist/lo_x_mag: 0.2475
+                               twist/lo_y_cnt: 0.0000
+                               twist/lo_y_err: 0.0000
+                               twist/lo_y_mag: 0.0000
+                             twist/lo_yaw_cnt: 0.2500
+                             twist/lo_yaw_err: 0.0457
+                             twist/lo_yaw_mag: 0.0457
+                             twist/moving_cnt: 3.5000
+                         twist/moving_err_sum: 3.4935
+--------------------------------------------------------------------------------
+                               Iteration time: 1.68s
+                                 Time elapsed: 0:00:01
+                                          ETA: 0:00:05
+
+################################################################################
+[1m                             Learning iteration 1/4                             [0m
+
+                                     Run name: smoke_r75j
+                                  Total steps: 12,288
+                             Steps per second: 4,796
+                   Collection / learning time: 1.174s / 0.107s
+------------------------------------- PPO --------------------------------------
+                              mean value loss: 1.3823
+                          mean surrogate loss: -0.0064
+                            mean entropy loss: 30.2572
+                           mean symmetry loss: 0.0116
+                             mean anchor loss: 0.0473
+                                learning rate: 3.38e-05
+                              mean action std: 1.89
+                       action std min/med/max: 0.99 / 1.24 / 4.00
+                                  mean reward: 2.44
+                          mean episode length: 24.11
+-------------------------------- Episode Reward --------------------------------
+                               action_rate_l2: -0.0421
+                                ang_vel_xy_l2: -0.0057
+                                  base_height: -0.0000
+                                    cg_circle: -0.0000
+                                   cg_outside: 0.0000
+                                      cg_rate: -0.0104
+                               contact_forces: -0.0010
+                           diagonal_pair_gait: 0.0024
+                                 fall_penalty: 0.0000
+                           feet_air_time_step: 0.0002
+                       feet_air_time_variance: -0.0001
+                          flat_orientation_l2: -0.0007
+                                 joint_acc_l2: -0.0090
+                           joint_acc_wheel_l2: -0.0000
+                          joint_deviation_hip: -0.0013
+                                 joint_mirror: -0.0003
+                             joint_pos_limits: -0.0018
+                            joint_pos_penalty: -0.0163
+                                  joint_power: -0.0003
+                             joint_torques_l2: -0.0025
+                                 lin_vel_z_l2: -0.0031
+                               nose_down_rate: -0.0046
+                           ride_attitude_rate: -0.0022
+                               self_clearance: -0.0000
+                              smoothness_legs: -0.0323
+                            soft_torque_limit: -0.0077
+                                   stand_hold: 0.0000
+                                  stand_still: 0.0000
+                              stroke_headroom: 0.0006
+                               stumble_reflex: 0.0000
+                             sustained_torque: 0.0000
+                                  thigh_drive: 0.0029
+                          track_ang_vel_z_exp: 0.0713
+                          track_lin_vel_x_exp: 0.0174
+                     track_lin_vel_x_progress: 0.0431
+                         track_lin_vel_x_wide: 0.0160
+                          track_lin_vel_y_exp: 0.0635
+                           undesired_contacts: 0.0000
+                                       upward: 0.1503
+----------------------------- Episode Termination ------------------------------
+                               bad_root_state: 0.0000
+                                 base_contact: 0.0000
+                                    fell_over: 0.0000
+                                nonfinite_obs: 0.0000
+                                     off_grid: 0.0000
+                               self_collision: 0.0000
+                                     time_out: 1.0000
+------------------------------- Episode Metrics --------------------------------
+                              mean_action_acc: 3.2923
+---------------------------------- Curriculum ----------------------------------
+                 command_levels/ang_vel_z_max: 1.5000
+              command_levels/band_x_level_err: 0.4712
+                command_levels/band_x_rel_err: 0.4731
+                 command_levels/lin_vel_x_max: 7.5000
+                 command_levels/lin_vel_x_min: -1.5000
+                 command_levels/lin_vel_y_max: 1.0000
+                   command_levels/x_demotions: 2.0000
+                           launch/brake_share: 0.0000
+                                 launch/share: 0.0684
+                 loop_latency/obs_delay_share: 0.5488
+                   loop_latency/share_ge_30ms: 0.4219
+                    loop_latency/total_ms_max: 40.0000
+                   loop_latency/total_ms_mean: 23.4424
+                       terrain_levels/boxes_a: 6.5581
+                       terrain_levels/boxes_b: 5.2791
+                       terrain_levels/boxes_c: 5.9709
+                       terrain_levels/boxes_d: 6.1395
+                          terrain_levels/flat: 0.0000
+                           terrain_levels/max: 9.0000
+                          terrain_levels/mean: 4.5264
+                  terrain_levels/random_rough: 0.0000
+                    terrain_levels/slope_down: 4.2222
+                      terrain_levels/slope_up: 5.8889
+                  xt_adr/effort_scale_fill_hi: 0.0000
+                       xt_adr/effort_scale_hi: 1.1500
+                       xt_adr/effort_scale_lo: 0.8500
+                  xt_adr/effort_scale_perf_hi: nan
+                  xt_adr/effort_scale_perf_lo: nan
+                               xt_adr/entropy: 2.0299
+           xt_adr/joint_damping_scale_fill_hi: 0.0000
+                xt_adr/joint_damping_scale_hi: 1.1500
+                xt_adr/joint_damping_scale_lo: 0.8500
+           xt_adr/joint_damping_scale_perf_hi: nan
+           xt_adr/joint_damping_scale_perf_lo: nan
+                      xt_adr/kd_scale_fill_hi: 0.0000
+                           xt_adr/kd_scale_hi: 1.2500
+                           xt_adr/kd_scale_lo: 0.7500
+                      xt_adr/kd_scale_perf_hi: nan
+                      xt_adr/kd_scale_perf_lo: nan
+                    xt_adr/kick_force_fill_hi: 176.0000
+                         xt_adr/kick_force_hi: 100.0000
+                         xt_adr/kick_force_lo: 0.0000
+                    xt_adr/kick_force_perf_hi: 1.5075
+                    xt_adr/kick_force_perf_lo: nan
+                      xt_adr/kp_scale_fill_hi: 0.0000
+                           xt_adr/kp_scale_hi: 1.0500
+                           xt_adr/kp_scale_lo: 0.7500
+                      xt_adr/kp_scale_perf_hi: nan
+                      xt_adr/kp_scale_perf_lo: nan
+               xt_adr/link_mass_scale_fill_hi: 0.0000
+                    xt_adr/link_mass_scale_hi: 1.0800
+                    xt_adr/link_mass_scale_lo: 0.9200
+               xt_adr/link_mass_scale_perf_hi: nan
+               xt_adr/link_mass_scale_perf_lo: nan
+               xt_adr/loop_latency_ms_fill_hi: 0.0000
+                    xt_adr/loop_latency_ms_hi: 20.0000
+                    xt_adr/loop_latency_ms_lo: 20.0000
+               xt_adr/loop_latency_ms_perf_hi: nan
+               xt_adr/loop_latency_ms_perf_lo: nan
+                   xt_adr/motor_noise_fill_hi: 0.0000
+                        xt_adr/motor_noise_hi: 0.0800
+                        xt_adr/motor_noise_lo: 0.0000
+                   xt_adr/motor_noise_perf_hi: nan
+                   xt_adr/motor_noise_perf_lo: nan
+               xt_adr/obs_noise_scale_fill_hi: 0.0000
+                    xt_adr/obs_noise_scale_hi: 1.5000
+                    xt_adr/obs_noise_scale_lo: 1.0000
+               xt_adr/obs_noise_scale_perf_hi: nan
+               xt_adr/obs_noise_scale_perf_lo: nan
+                    xt_adr/pull_force_fill_hi: 19.0000
+                         xt_adr/pull_force_hi: 48.0000
+                         xt_adr/pull_force_lo: 0.0000
+                    xt_adr/pull_force_perf_hi: 0.0000
+                    xt_adr/pull_force_perf_lo: nan
+                   xt_adr/push_offset_fill_hi: 65.2500
+                        xt_adr/push_offset_hi: 1.0000
+                        xt_adr/push_offset_lo: 0.0000
+                   xt_adr/push_offset_perf_hi: 1.8966
+                   xt_adr/push_offset_perf_lo: nan
+                 xt_adr/push_vertical_fill_hi: 161.0000
+                      xt_adr/push_vertical_hi: 0.7000
+                      xt_adr/push_vertical_lo: 0.0000
+                 xt_adr/push_vertical_perf_hi: 3.3165
+                 xt_adr/push_vertical_perf_lo: nan
+                           xt_adr/ref_success: 0.0044
+                               xt_adr/updates: 3248.0000
+                 xt_adr/wheel_mu_roll_fill_hi: 0.0000
+                      xt_adr/wheel_mu_roll_hi: 0.0250
+                      xt_adr/wheel_mu_roll_lo: 0.0010
+                 xt_adr/wheel_mu_roll_perf_hi: nan
+                 xt_adr/wheel_mu_roll_perf_lo: nan
+                 xt_adr/wheel_mu_spin_fill_hi: 0.0000
+                      xt_adr/wheel_mu_spin_hi: 0.0500
+                      xt_adr/wheel_mu_spin_lo: 0.0030
+                 xt_adr/wheel_mu_spin_perf_hi: nan
+                 xt_adr/wheel_mu_spin_perf_lo: nan
+----------------------------------- Metrics ------------------------------------
+                       base_pose/error_height: 0.0192
+                  base_pose/error_orientation: 0.0671
+                             twist/band_x_cnt: 0.0000
+                             twist/band_x_err: 0.0000
+                             twist/band_x_mag: 0.0000
+                             twist/band_y_cnt: 0.7500
+                             twist/band_y_err: 0.2809
+                             twist/band_y_mag: 0.5879
+                           twist/band_yaw_cnt: 0.0000
+                           twist/band_yaw_err: 0.0000
+                           twist/band_yaw_mag: 0.0000
+                           twist/error_vel_xy: 0.0796
+                          twist/error_vel_yaw: 0.0245
+                        twist/expected_net_dx: 0.9616
+                        twist/expected_net_dy: -0.7179
+                               twist/lo_x_cnt: 2.5000
+                               twist/lo_x_err: 0.5243
+                               twist/lo_x_mag: 0.8024
+                               twist/lo_y_cnt: 4.7500
+                               twist/lo_y_err: 1.5588
+                               twist/lo_y_mag: 1.5439
+                             twist/lo_yaw_cnt: 7.0000
+                             twist/lo_yaw_err: 2.4957
+                             twist/lo_yaw_mag: 3.0592
+                             twist/moving_cnt: 36.7500
+                         twist/moving_err_sum: 39.7374
+--------------------------------------------------------------------------------
+                               Iteration time: 1.28s
+                                 Time elapsed: 0:00:02
+                                          ETA: 0:00:02
+
+################################################################################
+[1m                             Learning iteration 2/4                             [0m
+
+                                     Run name: smoke_r75j
+                                  Total steps: 18,432
+                             Steps per second: 4,799
+                   Collection / learning time: 1.171s / 0.109s
+------------------------------------- PPO --------------------------------------
+                              mean value loss: 0.5854
+                          mean surrogate loss: -0.0328
+                            mean entropy loss: 30.2559
+                           mean symmetry loss: 0.0054
+                             mean anchor loss: 0.0506
+                                learning rate: 2.25e-05
+                              mean action std: 1.89
+                       action std min/med/max: 0.99 / 1.24 / 4.00
+                                  mean reward: 3.98
+                          mean episode length: 33.46
+-------------------------------- Episode Reward --------------------------------
+                               action_rate_l2: -0.0615
+                                ang_vel_xy_l2: -0.0074
+                                  base_height: -0.0000
+                                    cg_circle: -0.0000
+                                   cg_outside: 0.0000
+                                      cg_rate: -0.0124
+                               contact_forces: -0.0012
+                           diagonal_pair_gait: 0.0072
+                                 fall_penalty: 0.0000
+                           feet_air_time_step: 0.0001
+                       feet_air_time_variance: -0.0002
+                          flat_orientation_l2: -0.0007
+                                 joint_acc_l2: -0.0100
+                           joint_acc_wheel_l2: -0.0001
+                          joint_deviation_hip: -0.0022
+                                 joint_mirror: -0.0006
+                             joint_pos_limits: -0.0017
+                            joint_pos_penalty: -0.0155
+                                  joint_power: -0.0003
+                             joint_torques_l2: -0.0033
+                                 lin_vel_z_l2: -0.0071
+                               nose_down_rate: -0.0077
+                           ride_attitude_rate: -0.0090
+                               self_clearance: -0.0002
+                              smoothness_legs: -0.0498
+                            soft_torque_limit: -0.0125
+                                   stand_hold: -0.0004
+                                  stand_still: -0.0008
+                              stroke_headroom: 0.0019
+                               stumble_reflex: 0.0000
+                             sustained_torque: 0.0000
+                                  thigh_drive: 0.0096
+                          track_ang_vel_z_exp: 0.1160
+                          track_lin_vel_x_exp: 0.0149
+                     track_lin_vel_x_progress: 0.0604
+                         track_lin_vel_x_wide: 0.0487
+                          track_lin_vel_y_exp: 0.1012
+                           undesired_contacts: 0.0000
+                                       upward: 0.2173
+----------------------------- Episode Termination ------------------------------
+                               bad_root_state: 0.0000
+                                 base_contact: 0.0000
+                                    fell_over: 0.0000
+                                nonfinite_obs: 0.0000
+                                     off_grid: 0.0000
+                               self_collision: 0.0000
+                                     time_out: 1.0000
+------------------------------- Episode Metrics --------------------------------
+                              mean_action_acc: 3.3823
+---------------------------------- Curriculum ----------------------------------
+                 command_levels/ang_vel_z_max: 1.5000
+              command_levels/band_x_level_err: 0.4712
+                command_levels/band_x_rel_err: 0.4731
+                 command_levels/lin_vel_x_max: 7.5000
+                 command_levels/lin_vel_x_min: -1.5000
+                 command_levels/lin_vel_y_max: 1.0000
+                   command_levels/x_demotions: 2.0000
+                           launch/brake_share: 0.0000
+                                 launch/share: 0.0674
+                 loop_latency/obs_delay_share: 0.5479
+                   loop_latency/share_ge_30ms: 0.4238
+                    loop_latency/total_ms_max: 40.0000
+                   loop_latency/total_ms_mean: 23.4521
+                       terrain_levels/boxes_a: 6.5581
+                       terrain_levels/boxes_b: 5.1977
+                       terrain_levels/boxes_c: 6.0581
+                       terrain_levels/boxes_d: 6.3488
+                          terrain_levels/flat: 0.0000
+                           terrain_levels/max: 9.0000
+                          terrain_levels/mean: 4.5625
+                  terrain_levels/random_rough: 0.0000
+                    terrain_levels/slope_down: 4.2222
+                      terrain_levels/slope_up: 5.8889
+                  xt_adr/effort_scale_fill_hi: 0.0000
+                       xt_adr/effort_scale_hi: 1.1500
+                       xt_adr/effort_scale_lo: 0.8500
+                  xt_adr/effort_scale_perf_hi: nan
+                  xt_adr/effort_scale_perf_lo: nan
+                               xt_adr/entropy: 2.0299
+           xt_adr/joint_damping_scale_fill_hi: 0.0000
+                xt_adr/joint_damping_scale_hi: 1.1500
+                xt_adr/joint_damping_scale_lo: 0.8500
+           xt_adr/joint_damping_scale_perf_hi: nan
+           xt_adr/joint_damping_scale_perf_lo: nan
+                      xt_adr/kd_scale_fill_hi: 0.0000
+                           xt_adr/kd_scale_hi: 1.2500
+                           xt_adr/kd_scale_lo: 0.7500
+                      xt_adr/kd_scale_perf_hi: nan
+                      xt_adr/kd_scale_perf_lo: nan
+                    xt_adr/kick_force_fill_hi: 176.0000
+                         xt_adr/kick_force_hi: 100.0000
+                         xt_adr/kick_force_lo: 0.0000
+                    xt_adr/kick_force_perf_hi: 1.5075
+                    xt_adr/kick_force_perf_lo: nan
+                      xt_adr/kp_scale_fill_hi: 0.0000
+                           xt_adr/kp_scale_hi: 1.0500
+                           xt_adr/kp_scale_lo: 0.7500
+                      xt_adr/kp_scale_perf_hi: nan
+                      xt_adr/kp_scale_perf_lo: nan
+               xt_adr/link_mass_scale_fill_hi: 0.0000
+                    xt_adr/link_mass_scale_hi: 1.0800
+                    xt_adr/link_mass_scale_lo: 0.9200
+               xt_adr/link_mass_scale_perf_hi: nan
+               xt_adr/link_mass_scale_perf_lo: nan
+               xt_adr/loop_latency_ms_fill_hi: 0.0000
+                    xt_adr/loop_latency_ms_hi: 20.0000
+                    xt_adr/loop_latency_ms_lo: 20.0000
+               xt_adr/loop_latency_ms_perf_hi: nan
+               xt_adr/loop_latency_ms_perf_lo: nan
+                   xt_adr/motor_noise_fill_hi: 0.0000
+                        xt_adr/motor_noise_hi: 0.0800
+                        xt_adr/motor_noise_lo: 0.0000
+                   xt_adr/motor_noise_perf_hi: nan
+                   xt_adr/motor_noise_perf_lo: nan
+               xt_adr/obs_noise_scale_fill_hi: 0.0000
+                    xt_adr/obs_noise_scale_hi: 1.5000
+                    xt_adr/obs_noise_scale_lo: 1.0000
+               xt_adr/obs_noise_scale_perf_hi: nan
+               xt_adr/obs_noise_scale_perf_lo: nan
+                    xt_adr/pull_force_fill_hi: 19.0000
+                         xt_adr/pull_force_hi: 48.0000
+                         xt_adr/pull_force_lo: 0.0000
+                    xt_adr/pull_force_perf_hi: 0.0000
+                    xt_adr/pull_force_perf_lo: nan
+                   xt_adr/push_offset_fill_hi: 66.2500
+                        xt_adr/push_offset_hi: 1.0000
+                        xt_adr/push_offset_lo: 0.0000
+                   xt_adr/push_offset_perf_hi: 1.8966
+                   xt_adr/push_offset_perf_lo: nan
+                 xt_adr/push_vertical_fill_hi: 162.0000
+                      xt_adr/push_vertical_hi: 0.7000
+                      xt_adr/push_vertical_lo: 0.0000
+                 xt_adr/push_vertical_perf_hi: 3.3165
+                 xt_adr/push_vertical_perf_lo: nan
+                           xt_adr/ref_success: 0.0044
+                               xt_adr/updates: 3248.0000
+                 xt_adr/wheel_mu_roll_fill_hi: 0.0000
+                      xt_adr/wheel_mu_roll_hi: 0.0250
+                      xt_adr/wheel_mu_roll_lo: 0.0010
+                 xt_adr/wheel_mu_roll_perf_hi: nan
+                 xt_adr/wheel_mu_roll_perf_lo: nan
+                 xt_adr/wheel_mu_spin_fill_hi: 0.0000
+                      xt_adr/wheel_mu_spin_hi: 0.0500
+                      xt_adr/wheel_mu_spin_lo: 0.0030
+                 xt_adr/wheel_mu_spin_perf_hi: nan
+                 xt_adr/wheel_mu_spin_perf_lo: nan
+----------------------------------- Metrics ------------------------------------
+                       base_pose/error_height: 0.0197
+                  base_pose/error_orientation: 0.0766
+                             twist/band_x_cnt: 0.0000
+                             twist/band_x_err: 0.0000
+                             twist/band_x_mag: 0.0000
+                             twist/band_y_cnt: 0.0000
+                             twist/band_y_err: 0.0000
+                             twist/band_y_mag: 0.0000
+                           twist/band_yaw_cnt: 0.0000
+                           twist/band_yaw_err: 0.0000
+                           twist/band_yaw_mag: 0.0000
+                           twist/error_vel_xy: 0.1787
+                          twist/error_vel_yaw: 0.0291
+                        twist/expected_net_dx: -0.3261
+                        twist/expected_net_dy: 1.2591
+                               twist/lo_x_cnt: 3.2500
+                               twist/lo_x_err: 0.6157
+                               twist/lo_x_mag: 1.0323
+                               twist/lo_y_cnt: 0.0000
+                               twist/lo_y_err: 0.0000
+                               twist/lo_y_mag: 0.0000
+                             twist/lo_yaw_cnt: 0.0000
+                             twist/lo_yaw_err: 0.0000
+                             twist/lo_yaw_mag: 0.0000
+                             twist/moving_cnt: 53.2500
+                         twist/moving_err_sum: 89.2812
+--------------------------------------------------------------------------------
+                               Iteration time: 1.28s
+                                 Time elapsed: 0:00:04
+                                          ETA: 0:00:01
+
+################################################################################
+[1m                             Learning iteration 3/4                             [0m
+
+                                     Run name: smoke_r75j
+                                  Total steps: 24,576
+                             Steps per second: 4,598
+                   Collection / learning time: 1.229s / 0.107s
+------------------------------------- PPO --------------------------------------
+                              mean value loss: 0.6253
+                          mean surrogate loss: -0.0273
+                            mean entropy loss: 30.2535
+                           mean symmetry loss: 0.0038
+                             mean anchor loss: 0.0543
+                                learning rate: 5.06e-05
+                              mean action std: 1.89
+                       action std min/med/max: 0.99 / 1.24 / 4.00
+                                  mean reward: 5.26
+                          mean episode length: 48.79
+-------------------------------- Episode Reward --------------------------------
+                               action_rate_l2: -0.0880
+                                ang_vel_xy_l2: -0.0133
+                                  base_height: -0.0007
+                                    cg_circle: -0.0018
+                                   cg_outside: -0.0052
+                                      cg_rate: -0.0206
+                               contact_forces: -0.0022
+                           diagonal_pair_gait: 0.0058
+                                 fall_penalty: 0.0000
+                           feet_air_time_step: 0.0002
+                       feet_air_time_variance: -0.0003
+                          flat_orientation_l2: -0.0026
+                                 joint_acc_l2: -0.0185
+                           joint_acc_wheel_l2: -0.0001
+                          joint_deviation_hip: -0.0031
+                                 joint_mirror: -0.0009
+                             joint_pos_limits: -0.0025
+                            joint_pos_penalty: -0.0289
+                                  joint_power: -0.0006
+                             joint_torques_l2: -0.0054
+                                 lin_vel_z_l2: -0.0118
+                               nose_down_rate: -0.0122
+                           ride_attitude_rate: -0.0758
+                               self_clearance: -0.0077
+                              smoothness_legs: -0.0758
+                            soft_torque_limit: -0.0257
+                                   stand_hold: 0.0000
+                                  stand_still: 0.0000
+                              stroke_headroom: 0.0035
+                               stumble_reflex: 0.0036
+                             sustained_torque: 0.0000
+                                  thigh_drive: 0.0093
+                          track_ang_vel_z_exp: 0.1606
+                          track_lin_vel_x_exp: 0.0350
+                     track_lin_vel_x_progress: 0.0987
+                         track_lin_vel_x_wide: 0.0582
+                          track_lin_vel_y_exp: 0.1452
+                           undesired_contacts: 0.0000
+                                       upward: 0.3221
+----------------------------- Episode Termination ------------------------------
+                               bad_root_state: 0.0000
+                                 base_contact: 0.0000
+                                    fell_over: 0.0000
+                                nonfinite_obs: 0.0000
+                                     off_grid: 0.0000
+                               self_collision: 0.2000
+                                     time_out: 1.0000
+------------------------------- Episode Metrics --------------------------------
+                              mean_action_acc: 3.3311
+---------------------------------- Curriculum ----------------------------------
+                 command_levels/ang_vel_z_max: 1.5000
+              command_levels/band_x_level_err: 0.4712
+                command_levels/band_x_rel_err: 0.4731
+                 command_levels/lin_vel_x_max: 7.5000
+                 command_levels/lin_vel_x_min: -1.5000
+                 command_levels/lin_vel_y_max: 1.0000
+                   command_levels/x_demotions: 2.0000
+                           launch/brake_share: 0.0000
+                                 launch/share: 0.0664
+                 loop_latency/obs_delay_share: 0.5492
+                   loop_latency/share_ge_30ms: 0.4305
+                    loop_latency/total_ms_max: 40.0000
+                   loop_latency/total_ms_mean: 23.5898
+                       terrain_levels/boxes_a: 6.5256
+                       terrain_levels/boxes_b: 4.9488
+                       terrain_levels/boxes_c: 6.1628
+                       terrain_levels/boxes_d: 6.1070
+                          terrain_levels/flat: 0.0000
+                           terrain_levels/max: 9.0000
+                          terrain_levels/mean: 4.4922
+                  terrain_levels/random_rough: 0.0000
+                    terrain_levels/slope_down: 4.2222
+                      terrain_levels/slope_up: 5.8889
+                  xt_adr/effort_scale_fill_hi: 0.0000
+                       xt_adr/effort_scale_hi: 1.1500
+                       xt_adr/effort_scale_lo: 0.8500
+                  xt_adr/effort_scale_perf_hi: nan
+                  xt_adr/effort_scale_perf_lo: nan
+                               xt_adr/entropy: 2.0299
+           xt_adr/joint_damping_scale_fill_hi: 0.0000
+                xt_adr/joint_damping_scale_hi: 1.1500
+                xt_adr/joint_damping_scale_lo: 0.8500
+           xt_adr/joint_damping_scale_perf_hi: nan
+           xt_adr/joint_damping_scale_perf_lo: nan
+                      xt_adr/kd_scale_fill_hi: 0.0000
+                           xt_adr/kd_scale_hi: 1.2500
+                           xt_adr/kd_scale_lo: 0.7500
+                      xt_adr/kd_scale_perf_hi: nan
+                      xt_adr/kd_scale_perf_lo: nan
+                    xt_adr/kick_force_fill_hi: 176.0000
+                         xt_adr/kick_force_hi: 100.0000
+                         xt_adr/kick_force_lo: 0.0000
+                    xt_adr/kick_force_perf_hi: 1.5075
+                    xt_adr/kick_force_perf_lo: nan
+                      xt_adr/kp_scale_fill_hi: 0.0000
+                           xt_adr/kp_scale_hi: 1.0500
+                           xt_adr/kp_scale_lo: 0.7500
+                      xt_adr/kp_scale_perf_hi: nan
+                      xt_adr/kp_scale_perf_lo: nan
+               xt_adr/link_mass_scale_fill_hi: 0.0000
+                    xt_adr/link_mass_scale_hi: 1.0800
+                    xt_adr/link_mass_scale_lo: 0.9200
+               xt_adr/link_mass_scale_perf_hi: nan
+               xt_adr/link_mass_scale_perf_lo: nan
+               xt_adr/loop_latency_ms_fill_hi: 0.0000
+                    xt_adr/loop_latency_ms_hi: 20.0000
+                    xt_adr/loop_latency_ms_lo: 20.0000
+               xt_adr/loop_latency_ms_perf_hi: nan
+               xt_adr/loop_latency_ms_perf_lo: nan
+                   xt_adr/motor_noise_fill_hi: 0.0000
+                        xt_adr/motor_noise_hi: 0.0800
+                        xt_adr/motor_noise_lo: 0.0000
+                   xt_adr/motor_noise_perf_hi: nan
+                   xt_adr/motor_noise_perf_lo: nan
+               xt_adr/obs_noise_scale_fill_hi: 0.0000
+                    xt_adr/obs_noise_scale_hi: 1.5000
+                    xt_adr/obs_noise_scale_lo: 1.0000
+               xt_adr/obs_noise_scale_perf_hi: nan
+               xt_adr/obs_noise_scale_perf_lo: nan
+                    xt_adr/pull_force_fill_hi: 20.0000
+                         xt_adr/pull_force_hi: 48.0000
+                         xt_adr/pull_force_lo: 0.0000
+                    xt_adr/pull_force_perf_hi: 0.0000
+                    xt_adr/pull_force_perf_lo: nan
+                   xt_adr/push_offset_fill_hi: 67.6000
+                        xt_adr/push_offset_hi: 1.0000
+                        xt_adr/push_offset_lo: 0.0000
+                   xt_adr/push_offset_perf_hi: 1.8966
+                   xt_adr/push_offset_perf_lo: nan
+                 xt_adr/push_vertical_fill_hi: 162.4000
+                      xt_adr/push_vertical_hi: 0.7000
+                      xt_adr/push_vertical_lo: 0.0000
+                 xt_adr/push_vertical_perf_hi: 3.3165
+                 xt_adr/push_vertical_perf_lo: nan
+                           xt_adr/ref_success: 0.0044
+                               xt_adr/updates: 3248.0000
+                 xt_adr/wheel_mu_roll_fill_hi: 0.0000
+                      xt_adr/wheel_mu_roll_hi: 0.0250
+                      xt_adr/wheel_mu_roll_lo: 0.0010
+                 xt_adr/wheel_mu_roll_perf_hi: nan
+                 xt_adr/wheel_mu_roll_perf_lo: nan
+                 xt_adr/wheel_mu_spin_fill_hi: 0.0000
+                      xt_adr/wheel_mu_spin_hi: 0.0500
+                      xt_adr/wheel_mu_spin_lo: 0.0030
+                 xt_adr/wheel_mu_spin_perf_hi: nan
+                 xt_adr/wheel_mu_spin_perf_lo: nan
+----------------------------------- Metrics ------------------------------------
+                       base_pose/error_height: 0.0398
+                  base_pose/error_orientation: 0.1499
+                             twist/band_x_cnt: 0.0000
+                             twist/band_x_err: 0.0000
+                             twist/band_x_mag: 0.0000
+                             twist/band_y_cnt: 0.0000
+                             twist/band_y_err: 0.0000
+                             twist/band_y_mag: 0.0000
+                           twist/band_yaw_cnt: 0.0000
+                           twist/band_yaw_err: 0.0000
+                           twist/band_yaw_mag: 0.0000
+                           twist/error_vel_xy: 0.2431
+                          twist/error_vel_yaw: 0.0508
+                        twist/expected_net_dx: 0.3136
+                        twist/expected_net_dy: -3.6391
+                               twist/lo_x_cnt: 3.7000
+                               twist/lo_x_err: 1.1230
+                               twist/lo_x_mag: 1.1979
+                               twist/lo_y_cnt: 18.0000
+                               twist/lo_y_err: 3.9919
+                               twist/lo_y_mag: 5.3124
+                             twist/lo_yaw_cnt: 0.0000
+                             twist/lo_yaw_err: 0.0000
+                             twist/lo_yaw_mag: 0.0000
+                             twist/moving_cnt: 79.7000
+                         twist/moving_err_sum: 121.4032
+--------------------------------------------------------------------------------
+                               Iteration time: 1.34s
+                                 Time elapsed: 0:00:05
+                                          ETA: 0:00:00
+

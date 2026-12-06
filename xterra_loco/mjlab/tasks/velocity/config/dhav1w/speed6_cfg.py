@@ -71,6 +71,9 @@ def apply_speed6(cfg, P: dict, play: bool) -> None:
     if S.get("extra_self_clearance") and "self_clearance" in cfg.rewards:
         sc = cfg.rewards["self_clearance"]
         cfg.rewards["self_clearance"] = dataclasses.replace(sc, params={**sc.params, "extra_pairs": True})
+    if S.get("self_clearance_weight") is not None and "self_clearance" in cfg.rewards:
+        cfg.rewards["self_clearance"] = dataclasses.replace(cfg.rewards["self_clearance"],
+                                                            weight=-abs(float(S["self_clearance_weight"])))
     wa = S.get("wheel_adapt") or {}
     if wa.get("enabled"):
         w_cap = float(C.WHEEL_MAX_SPEED)
@@ -121,9 +124,12 @@ def apply_speed6(cfg, P: dict, play: bool) -> None:
     if gp:
         names = list(gen.sub_terrains)
         gp = {**gp, "cols": tuple(names.index(c) for c in gp.get("cols", ("flat", "random_rough")))}
+    # r75r yaw-at-speed lane: the edge lane's turn / diagonal / compound commands on the named columns (default: boxes)
+    lane_cols = (tuple(i for i, n in enumerate(gen.sub_terrains) if n in ed["lane_cols"]) if ed.get("lane_cols")
+                 else box_cols)
     s6.upgrade_to_speed6_command_cfg(cfg, lane_share=float(lane.get("share", 0.0)), lane_lo=lane_lo,
                                      dash_lo=dash_lo, acs_floor_end=v0_end if wa_shift else None,
-                                     edge_box_share=float(ed.get("box_share", 0.0)), edge_box_cols=box_cols,
+                                     edge_box_share=float(ed.get("box_share", 0.0)), edge_box_cols=lane_cols,
                                      edge_slope_share=float(ed.get("slope_share", 0.0)), edge_slope_cols=slope_cols,
                                      mid_brake_p=float(ed.get("mid_brake_p", 0.0)),
                                      launch_share=float(ln.get("share", 0.0)), launch_lo=float(ln.get("lo", 3.0)),
@@ -223,7 +229,8 @@ def apply_speed6(cfg, P: dict, play: bool) -> None:
                 continue   # e.g. thigh_drive when off
             t = R[name]
             relax_params = {**t.params, "inner": t.func, "relax_sensor": "wheels_edge_contact",
-                            "relax_hold_s": float(ir["hold_s"]), "relax_scale": float(ir["scale"]),
+                            "relax_hold_s": float(ir["hold_s"]),
+                            "relax_scale": float((ir.get("scale_by_term") or {}).get(name, ir["scale"])),
                             "relax_force_min": 30.0, "relax_tilt_deg": 45.0,
                             "relax_v_gate": float(C.WHEEL_ROLL_LIMIT)}
             if wa_shift:

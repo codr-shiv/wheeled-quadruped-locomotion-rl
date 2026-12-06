@@ -34,7 +34,9 @@ class TestGate(unittest.TestCase):
         s = M()
         self.assertEqual(E.vetoes(M(), s), [])
         self.assertTrue(E.vetoes(M(speed=6.3), s))     # flat cell -0.2 > 0.10
-        self.assertTrue(E.vetoes(M(obst=2.8), s))      # obstacle -0.2 > 0.15
+        self.assertTrue(E.vetoes(M(obst=2.8), s))      # obstacle -0.2 > 0.15 and below the 3.0 floor
+        self.assertEqual(E.vetoes(M(obst=3.5), M(obst=4.5)), [])   # user: obstacle speed in 3-4 m/s is fine
+        self.assertTrue(E.vetoes(M(obst=2.0), M(obst=2.3)))         # start below the floor: relative rule
         self.assertTrue(E.vetoes(M(org=3.9), s))       # organiser 10 kg cell below 0.8 x start (stall)
 
     def test_lat20_and_new_hw_failures_vetoed_infeasible_ignored(self):

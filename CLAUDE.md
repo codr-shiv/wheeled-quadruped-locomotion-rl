@@ -74,10 +74,17 @@ Evaluation commands (Terrain.py broad screen, deploy audit, MuJoCo viewer) are i
   `r75/` (README there; tests: `pytest tests/ r75/tests/`); the env changes it needs live in the training
   package (lanes default off, earlier stages unchanged). Plan / evidence: docs/handover/e2e_live/ROBUST_NO_SPEED_LOSS_PLAN.md.
   The PBT fine-tunes (robustmaxnew / speedmax) and their tests are in `discarded_files/code/` (`delete.md`).
-- State on this branch (2026-12-06 ~03:00): r75 training launched 02:48 by `run_all.py --stop-after chain`
-  (run `branch_speed6_r75`, log `logs/speed6/r75/train.log`; collected to `logs/speed6/r75/`,
-  model_399 provisionally until `eval_r75.py select`). Reference s75_300 battery in `logs/speed6/r75/eval/s75_300`
-  (PROVENANCE.json). No `final.pt` is shipped: the former root export (r01/m1, fine-tune of s70) is in
+- State on this branch (2026-12-06 ~03:15): r75 training finished at 03:05:54 (400 it; `logs/speed6/r75/selected/model_399.pt`,
+  provisional until `eval_r75.py select`). Running/queued, detached (see `docs/handover/e2e_live/R75_TASKS.md`, the
+  live checklist, and the `WHEEL34.md` event log for current results): the gate queue
+  (`logs/speed6/r75/eval/queue.sh`: s75 extras → r75_399 → r75_300 → `select` → `logs/speed6/r75/selection.json`,
+  ~04:40) and a full gait/failure analysis (GPU self-collision census, CPU hw/audit/ramps suite →
+  `r75/eval/analyse_r75.py`). If the gate picks something other than model_399, `CHAIN` r75's `used` in
+  `train/run_all.py` must be updated and `logs/speed6/r75/selected/` + the TensorBoard run re-collected before
+  relying on either. Do not assume r75's checkpoint is selected or step 19 has started until `R75_TASKS.md` says so
+  — ask the user before launching step 19. `checkpoints/` holds every r75-path export (r75_100..399, s75_300,
+  sub_metA/B) for off-machine eval. Reference s75_300 battery in `logs/speed6/r75/eval/s75_300` (PROVENANCE.json).
+  No `final.pt` is shipped: the former root export (r01/m1, fine-tune of s70) is in
   `discarded_files/r01m1_on_s70_export/`; the std-reduction candidates on s75 are `discarded_files/sub_metA|sub_metB/`.
 - Evaluation on the reduced wheels: `XT_EVAL_WHEEL_WMAX=34 XT_EVAL_WHEEL_MODE=damping|vnl` (`train/eval/wheel_eval_hook.py`,
   also wraps `MjSpec.compile` for payload scenes); the fine-tune evaluators set it themselves.

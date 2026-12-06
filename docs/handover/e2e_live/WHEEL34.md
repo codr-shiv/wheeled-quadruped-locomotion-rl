@@ -472,3 +472,186 @@ Not yet checked: falls on obstacles (Terrain.py steer4 / battery) with the envel
   falls 160/288 (117 roll). Gait: wheels torque-saturated always at speed, calf > 90 % of its speed 31-34 % of the time
   (knee wall), 0 kg all-wheels-off-ground 42-48 %; 10 kg @ cmd 7.5 the stroke COLLAPSES (calf amp 0.30 -> 0.12, leg power
   460 -> 284 W, all-lift 0): the policy gives up above what it can reach (the gap-lane target).
+
+## 2026-12-06 03:35-03:42 — r75_399 battery in: speed veto expected; p75 (payload-only, gap lane only) LAUNCHED (user: "Payload-only run")
+- r75_399 vs s75_300 (lat20 / hw / yaw / wheel still running): falls 27 vs 36 (screen), 17 vs 40 (fresh); flat 0 kg
+  faster at every cap (7.5: 7.00 vs 6.85); BUT 10 kg flat @7.0/7.5 5.60/4.39 vs 5.91/4.82 (veto < -0.10), obstacle
+  speeds cruise55/steer4/stopgo 2.66/3.84/1.98 vs 3.20/4.10/2.24 (veto < -0.15), organiser 10 kg 5.0-7.5 all 0.2-0.56
+  below (veto). Audit 274 vs 275/307, slopes 0/72 both. -> r75_399 fails no-speed-loss on payload / obstacle speed.
+- GPU census (512 x 1000, training DR, selfcol termination off): sw2 env s75 93 self-contacts / 19 falls vs r75 39 / 8;
+  r75 env s75 210 / 39 vs r75 114 / 18 -> r75 halves self-contacts and falls.
+- Why the payload fix (M1b gap lane) did not show: smoke had measured launch/share ~3.5 % of the fleet (only flat /
+  random_rough columns, dash robots on flat excluded); plan arm A (gap lane alone) was never run; r75's other lanes
+  (edge-box, ramps) add time inside impact_relax's zero-reward window (the E75 mechanism, plan 1).
+- p75 = plan arm A: r75/p75.yaml = speed6_sw2.yaml + gap {share 0.8, flat/random_rough, 1.5-7.5} only (no latency,
+  slopes, edge, brake, slippery). Smoke 512 x 12 it (discarded_logs/smoke_p75_20261206/): exit 0, launch/share
+  12.5-13.7 % (~4x r75). Launch 03:37:28: launch_speedlane.sh branch_speed6_p75 r75/p75.yaml s75_300 0.35 7.5 400 7.5
+  s75_300 (seed 42, w35), run 2026-12-06_03-37-28_branch_speed6_p75, console discarded_logs/p75_20261206/train.log
+  (moved to logs/ only if p75 is chosen), ETA ~04:04.
+- Queue: logs/speed6/r75/eval/p75_queue.sh waits for queue.sh "queue done" + p75 model_399, gates p75_399 / p75_300
+  (eval_r75.py, 12 workers), then `select --cands r75_300 r75_399 p75_300 p75_399` -> select_all.log. cpu_analysis.sh
+  now waits for "p75 queue done" (was queue.log) so <= 14 sim workers hold; it analyses the overall choice.
+- If p75 is chosen: train/run_all.py CHAIN step 18 must point at p75 (config r75/p75.yaml, run name, used=N),
+  logs/speed6/r75 -> re-collect, tb_sync_final.py; note selection.json "selected" is an iteration only (check "tag").
+
+## 2026-12-06 03:45 — standing instruction (user)
+- "keep monitoring and keep applying fixes and make it highly robust with similar speeds; the training that failed put
+  its logs in discarded folder; main logs continuous, TensorBoard curves continuous; end-to-end reproducibility."
+- r75_399 full gate: +20 ms falls 99 vs 160, hw fails CMP_13 (+WFR_26) vs s75's 5 (+WFR_26) -> CMP_13 new = veto;
+  side-face -> fall 5.8 % vs 2.7 %. Rejected runs' run dirs + console logs go to discarded_logs/ once selection is final;
+  the chosen step 18 is wired into run_all.py CHAIN, re-collected to logs/speed6/<stage>/, tb_sync_final.py rebuilt.
+
+## 2026-12-06 ~04:00 — fix arms r75b / r75c (user: "improve robustness and speed on obstacles as r75 399 has low obstacle speed ... reduce the falls further"; std reduction only on the user's word)
+- Diagnosis (plan 1): obstacle speed is lost inside impact_relax's zero-reward window (all speed terms x 0 for 1.1 s
+  after an edge / side-face strike); r75's edge-box lane and ramps raise the time spent there; r75_399 side-face ->
+  fall 5.8 % vs 2.7 %.
+- Code: speed6_cfg.py impact_relax `scale_by_term` (per-term relax scale; absent = the single `scale`, bit-identical for
+  every earlier stage). Tests: r75/tests/test_r75_stage.py +2 (default unchanged; r75b/c differ from r75 only in the
+  fix); suite 287 + 2 pass.
+- r75b = r75/r75.yaml + M1a (track_lin_vel_x_progress x 0.5 inside the window: pays for regaining speed, not ramming)
+  + gap share 0.8 (p75's, ~13 % of fleet). r75c = r75b with edge-box lane off (box_share 0) = attribution.
+  Both: warm r75_399 (keeps r75's robustness), KL anchor 0.35 = s75_300 (speed), cap 7.5, 300 it, seed 42, parallel
+  on the GPU after p75 (discarded_logs/r75bc_20261206/launch.sh: smoke 256 x 4 each, then launch_speedlane.sh;
+  consoles train_r75b/c.log there until one is chosen).
+- Gate queue rewritten (p75_queue.sh): p75_399 -> r75b_299 -> r75c_299 (p75_300 dropped: CPU time), then
+  select over r75_300 r75_399 p75_399 r75b_299 r75c_299 -> select_all.log; cpu_analysis after "p75 queue done".
+- If r75b/c is chosen it becomes step 19 of run_all.py CHAIN (after r75, warm r75_399) and std reduction moves to 20.
+
+## 2026-12-06 04:10 — deadline 14:00; gate rule change (user)
+- User: "we have time till 2pm, u can run multiple tests and the best one appends to curriculum and the others go into
+  discarded logs. keep improving robustness and reduce falls, self collisions and no stalls, speed with load; speed on
+  obstacles can stay in 3-4 range."
+- eval_r75.py: LIMITS["obstacle_floor"] = 3.0 -> an obstacle speed passes if >= start - 0.15 OR >= 3.0 (stopgo, whose
+  s75 value 2.24 is below the floor, keeps the relative rule). Tests +2 (r75/tests 13 pass). Other vetoes unchanged
+  (flat 10 kg cells >= s75 - 0.10, organiser 10 kg >= s75 - 0.15 and >= 0.8 x s75 = no stall, falls, +20 ms, hw).
+- Budget: one full gate ~30 min at 12 workers (CPU = bottleneck), 2 training arms in parallel on the GPU.
+
+## 2026-12-06 04:10-04:55 — gates r75_300, p75_399; round 2 launched
+- select (r75_300, r75_399): CHOSEN none. r75_300: falls 42+27, +20 ms 137, hw fixes CMD_05 HSS_03 WRP_08 / new CMP_13,
+  0 kg 7.28 @7.5, 10 kg org 0.15-0.3 below, audit 271, thigh 29.5 (veto > 28.9). r75_399 also vetoed on thigh 29.8.
+- p75_399: falls 49+56 (veto, s75 76), +20 ms 160, hw fails HSS_03 WFR_25 WRP_08 (fixes CMB_07 CMD_05); 10 kg organiser
+  = s75 (5.41/5.71/4.86 vs 5.42/5.68/4.69), flat 10 kg 5.88/4.97 vs 5.91/4.82, obstacle 3.06/4.12/2.20, thigh 27.1,
+  audit 276, 0 kg @5.5 5.78 (-0.14 veto). => gap lane alone fixes payload / obstacle / heat but not robustness.
+- launch.sh bug (fixed by killing the wrapper): `pgrep -f` in a script matches the starting shell's command line if
+  it contains the same text; queue2.sh uses ps|grep -F instead. r75b / r75c trained 04:12-04:46 (300 it).
+- Round 2 (code: speed6_cfg `self_clearance_weight` key, absent = unchanged; tests r75 + round2 weights):
+  r75d = r75b + sustained_torque -3 -> -6 (thigh heat veto); r75e = r75b + self_clearance -1 -> -2 (self-contacts,
+  CMP_13 / HSS_03). Warm r75_399, anchor 0.35 = s75_300, 300 it; discarded_logs/r75de_20261206/launch.sh.
+- Gates: p75_queue.sh r75b_299 (04:47) -> r75c_299; queue2.sh r75d_299 -> r75e_299 -> select over 7 ->
+  select_all2.log; cpu_analysis.sh now waits for "queue2 done".
+
+## 2026-12-06 05:17-05:30 — r75b_299 gate; round 3 launched
+- r75b_299: falls 28+25 (+20 ms 116) = 169 vs s75 236; hw fixes HSS_03 WFR_25, new CMP_13 (CMB_07 CMD_05 WRP_08 still
+  fail); obstacle 3.01/4.18/2.16 (passes floor / -0.15); organiser 10 kg 5.0-6.5 = s75 level; side-face->fall 0 %;
+  thigh 28.67 (ok); audit 277. Vetoes: flat 10 kg @7.0/7.5 -0.24/-0.24, organiser 10 kg @7.0/7.5 5.29/4.41 vs
+  5.68/4.69, new hw CMP_13. Closest so far.
+- Round 3 (discarded_logs/r75fg_20261206/launch.sh, after r75d/e finish): r75f = r75b.yaml continued from r75b_299
+  (+300 it; 10 kg @7.5 rose 4.39 -> 4.58 over r75b); r75g = r75g.yaml (gap lo 1.5 -> 3.0: more commands at the cap)
+  from r75b_299. Gates: queue3.sh (after queue2) r75f_299 -> r75g_299 -> select over 9 -> select_all3.log;
+  cpu_analysis waits for "queue3 done". If r75f/g wins, the CHAIN is r75 -> r75b -> r75f/g.
+
+## 2026-12-06 05:47-05:55 — r75c_299 gate (best so far); round 4 queued
+- r75c_299 (r75b without edge-box lane): falls 36+24, +20 ms 115 = 175 (s75 236); hw fixes CMB_07 CMD_05 WFR_25 WRP_08,
+  still fails HSS_03, NEW TRQ_19 (PROVISIONAL paired braking 70 % on 25 deg downhill, 10 kg corner, n=1); flat 10 kg
+  7.0/7.5 = 6.04/5.28 (s75 5.91/4.82: payload at the cap FIXED), organiser 10 kg 6.5/7.0/7.5 5.82/5.66/4.95 (>= s75);
+  0 kg 7.12 @7.5; obstacle 3.06/4.16/2.17; side-face->fall 0 %. Vetoes: thigh 28.881 vs limit 28.880 (by 0.001) and
+  new TRQ_19. => the edge-box lane (M3a) is what cost payload speed at the cap.
+- select_all (r75_300 r75_399 p75_399 r75b r75c): CHOSEN none.
+- Round 4 (discarded_logs/r75hi_20261206/launch.sh, after r75f/g): r75i = r75c.yaml continued from r75c_299 (+300 it);
+  r75h = r75h.yaml (r75c + sustained_torque -6) from r75c_299. queue4.sh after queue3 -> select over 11 ->
+  select_all4.log; cpu_analysis waits for "queue4 done" (~08:50).
+
+## 2026-12-06 06:15-06:55 — r75d, r75e gates; GPU census 2; round 5
+- r75d (r75b + sustained_torque x2): falls 37+33, +20 ms 126 (196); thigh 29.24 (worse than r75b 28.67: doubling the
+  penalty does not cool the thigh; the 5 s probe RMS rises with 10 kg speed at the cap and has ~±0.5 noise);
+  10 kg 7.0/7.5 5.54/4.49; cruise55 2.96; hw fails CMB_05 CMB_07 CMD_05 WRP_08. Vetoed.
+- r75e (r75b + self_clearance x2): hw fails only WRP_08 (fixes CMB_07 CMD_05 HSS_03 WFR_25, no new: best hw);
+  but falls 51+57, +20 ms 138 = 246 (veto), 10 kg 7.0/7.5 5.37/4.52, thigh 29.49, audit 277. Vetoed.
+- select_all2 (7): CHOSEN none.
+- GPU census 2 (selfcol_probe, r75 env, 512 x 1000; s75 r75_399 b c d e f g h i): self-contacts / falls 220/44, 106/19,
+  126/23, 163/23, 122/20, 130/26, 163/24, 118/18, 137/25, 158/21. r75c lineage: more same-side front-rear wheel
+  contacts (r75i FR-RR 46, FL-RL 42) and hip-calf ~20 each. logs/speed6/r75/eval/analysis/selfcol2_r75env.{log,json}.
+- Round 5 (discarded_logs/r75jk_20261206/launch.sh): r75j.yaml = r75c + self_clearance_weight 1.5; r75j from
+  r75c_299, r75k from r75i_299; queue5.sh -> select over 13 -> select_all5.log; cpu_analysis waits "queue5 done".
+
+## 2026-12-06 07:15-07:55 — r75f, r75g gates; census 3; round 6
+- r75f (r75b +300 it): fastest (obstacle 3.41/4.12/2.35, flat 10 kg 6.06/5.71, org 10 kg 5.77/5.36, 0 kg 7.21) but
+  falls 51+48 (veto), +20 ms 116, thigh 29.82, hw fails CMD_05 HSS_03 WFR_25 WRP_08. Longer training with the s75
+  anchor trades the r75 robustness back for speed.
+- r75g (r75b, gap lo 3.0): MOST ROBUST: falls 21+12, +20 ms 81 (114 vs s75 236), thigh 27.41, census 118/18; but
+  10 kg @7.0/7.5 4.98/4.12 (org 4.80/4.00), cruise55 2.94, audit 268. Vetoed (payload at the cap, audit, obstacle).
+- select_all3 (9): CHOSEN none. Census 3 (r75 env): r75j 168/31, r75k 123/26 (self-contacts / falls).
+- Round 6 (discarded_logs/r75lm_20261206/launch.sh): r75l.yaml = r75g + edge-box lane off (the change that recovered
+  10 kg at the cap in r75b -> r75c); r75l from r75g_299, r75m from r75c_299. queue6.sh -> select over 15 ->
+  select_all6.log (~10:45); cpu_analysis waits for "queue6 done".
+
+## 2026-12-06 08:15-08:45 — r75h, r75i gates; census 4
+- r75h (r75c + sustained_torque x2): falls 47+47, +20 ms 159 (veto); thigh 29.15 (veto); cruise55 3.26, org 10 kg
+  6.5/7.0 6.04/5.82 (7.5 4.65); hw fails CMD_05 CMP_13 WRP_08; audit 270. => the thermal weight does not cool the thigh
+  on either base (r75d, r75h); no more thermal-weight arms.
+- r75i (r75c +300 it): falls 52+42 (veto), +20 ms 129; hw fails only WFR_25 (no new); 0 kg 7.32 @7.5; 10 kg 5.96/5.16,
+  org 5.59/4.84; cruise55 3.12; thigh 28.97. Same pattern as r75f: longer training = speed + hw, more Terrain.py falls.
+- select_all4 (11): CHOSEN none.
+- Census 4 (r75 env): r75l 146/19, r75m 124/17 (self-contacts / falls; s75 220/44, r75g 118/18).
+- Plan if nothing passes by ~10:45: ask the user to choose step 18 from r75c / r75g / best of r75l-m with every check.
+
+## 2026-12-06 09:10-10:35 — r75j, r75k, r75l, r75m gates; nothing passes the strict gate; analysis on r75l
+- r75j (r75c + self_clearance 1.5): falls 38+31, +20 ms 138; 0 kg 7.30; cruise55 2.86; thigh 29.55; hw CMB_07 CMD_05 WRP_08.
+- r75k (r75i + self_clearance 1.5): falls 56+60 (veto). select_all5 (13): none.
+- r75l (r75g + edge-box off, from r75g_299): hw suite: ALL pass (only WFR_26, infeasible); falls 32+40, +20 ms 139 (211);
+  flat 10 kg 7.0/7.5 6.13/5.65, org 10 kg 6.5/7.0/7.5 6.04/5.97/5.36 (> s75), 0 kg 7.25, obstacle 3.12/4.05/2.23,
+  census 146/19. Vetoes: org 0 kg@3.0 3.01 vs 3.26 and 10 kg@3.0 2.84 vs 3.12 (s75 OVERSHOOTS a 3.0 command by 0.26;
+  r75l tracks it - the gate has no tracking-error notion), audit 271 vs >= 272, thigh 29.40 vs <= 28.88.
+- r75m (r75c + gap lo 3.0, edge-box off): falls 27+30, +20 ms 137 (194); but 10 kg @7.0/7.5 4.97/4.32, cruise55 2.85,
+  new TRQ_19, audit 270, thigh 29.45. select_all6 (15): CHOSEN none.
+- cpu_analysis.sh: SEL_OVERRIDE env added; restarted 10:33 on r75l_299 (strongest candidate) vs s75_300.
+- Waiting for the user to choose step 18's continuation (r75l recommended); then CHAIN wiring + collect + TB + discard.
+
+## 2026-12-06 10:45-11:05 — round 7 (user: "One more round"; "any more experiments to reduce falls / hw criteria")
+- Gait analysis on r75l paused (CPU for gates); restart on the winner after queue7.
+- r75n = r75c.yaml (gap lo 1.5) and r75o = r75l.yaml, 150 it each from r75l_299 (discarded_logs/r75no_20261206);
+  queue7.sh gates r75n_149, r75o_149 (~11:30, ~12:00) -> select over 17 -> select_all7.log.
+- r75p = r75l + latency p_nominal 0.3 (+20 ms on 70 %), r75q = r75l + corner_lane 0.8; 150 it from r75l_299 after
+  r75n/o (discarded_logs/r75pq_20261206/launch.sh); then GPU census 5 of r75l n o p q (CPU busy) -> only an arm clearly
+  better than r75l gets a CPU gate (~12:00-12:30).
+
+## 2026-12-06 11:05 — deadlines (user): training until 14:00, std reduction until 16:00
+- queue8.sh gates r75p_149 and r75q_149 after queue7 (~12:00-13:00) -> select_all8.log. Round 8 on the GPU from ~11:45
+  on the best so far, gated 13:00-13:45; final step-18 choice ~13:45, wire CHAIN / collect / TB / discard, launch
+  std reduction (run_all step 19) ~14:00 (~1 h train + ~30 min gate); gait analysis on the CPU while std trains.
+- Std reduction: WAIT for the user's go (user 11:10), even at 14:00.
+
+## 2026-12-06 11:20 — round 8: yaw at speed (user: "train for slightly more yaw"; "Yes, round 8")
+- Diagnosis: at speed the policy almost never gets a yaw command (dash lane straight, gap lane wz 0, the only fast-turn
+  lane = edge-box, off since r75c); r75l delivers ~0.20 rad/s of an ordered 1.0 at 5.5 m/s vs 0.54 allowed by the
+  2.943 m/s^2 envelope. Envelope kept (main fall mode = roll with a front-corner payload).
+- Code: speed6_cfg `edge.lane_cols` (terrain names for the edge lane's commands; absent = the box columns,
+  bit-identical; edge_reset spawns unchanged). Test r75/tests test_yaw_lane_cols; suite 291 pass.
+- r75r = r75l + edge lane 20 % on flat / random_rough (moving >= 2 m/s): turns up to the envelope, diagonals,
+  compound, sprints; r75s = same at 10 %. 150 it from r75l_299 after r75p/q (discarded_logs/r75rs_20261206).
+  queue9.sh (after queue8) -> select over 21 -> select_all9.log (~14:00). Keep only if the yaw-step ratio improves
+  and steer4 / total falls do not rise.
+- Export-only envelope test (--lat-acc 3.5, other session's proposal): CPU-only, after the gates, on the winner.
+
+## 2026-12-06 11:15 — base switched to r75g (user: "r75g is much more stable than r75l, continue training with it instead of l")
+- Stopped: r75p / r75q (just launched from r75l; run dirs + logs -> discarded_logs/r75pq_20261206/), the round-8
+  launcher on r75l (r75r / r75s never trained; configs r75/r75r.yaml, r75s.yaml unused), queue7 (r75o_149 trained, not
+  gated), queue8, queue9. r75n_149's gate (from r75l) finishes and is kept for the record.
+- New, all 150 it from r75g_299 (discarded_logs/r75tuvw_20261206/launch.sh): r75t = r75g + latency p_nominal 0.3,
+  r75u = r75g + corner_lane 0.8, r75v = r75g + edge lane also on flat / random_rough (edge.lane_cols: yaw at speed,
+  box lane kept), r75w = r75g continued (control). queue10.sh gates t, u, v, w (~11:37 -> ~13:40) -> select_all10.log.
+
+## 2026-12-06 11:37-12:10 — r75n, r75t gates; census 6
+- r75n_149 (r75l + gap lo 1.5): Terrain.py falls 13+15 (lowest ever), +20 ms 106 (134 total); org 10 kg 6.5/7.0/7.5
+  5.54/4.88/4.14, flat 10 kg 5.23/4.27 (veto); obstacle 3.09/4.20/2.21; new CMP_13 (veto); audit 274; thigh 29.07.
+- r75t_149 (r75g + latency 70 %): hw ALL pass, audit 277, flat 10 kg 6.10/5.61, org 10 kg 5.92/5.44, obstacle
+  3.37/4.05/2.32; but falls 56+42 = 98 (veto), +20 ms 147 (more delay training did NOT help), thigh 28.92 (+0.04),
+  org @4.0 4.50/4.39 vs 4.67/4.54.
+- Census 6 (r75 env): r75g 164/20 (census 2 gave 118/18: same checkpoint, ±40 contacts -> census only coarse),
+  r75n 123/17, r75t 164/24, r75u 130/21, r75v 167/29, r75w 135/22.
+- Pattern: payload at the cap vs Terrain.py falls trade off (robust end r75g / r75n; fast-payload end r75l / r75t).
+- 13:01 peer session (seedha_chalan gate, 12 workers) asked main to hold after r75u; r75v's gate was already running. queue10 replaced by queue11.sh: r75v -> wait for 'seedha queue done' (10 min timeout if it never starts) -> r75w_149 -> select_all10.log (~14:10).
+- 13:19 r75v_149 gate HUNG at screen288 287/288 (pool deadlock since 12:43; peer session spotted it): killed eval tree + queue11 (log kept in discarded_logs/r75tuvw_20261206/r75v_149_hung_eval.log). queue12.sh: seedha gate -> r75v_149 again (screen resumes from partial) -> r75w_149 -> select_all10.log (~14:40).
+- 13:46 queue12 and the peer seedha gate died ~13:38 (no OOM; likely killed by name). Sibling worktree xterra_final_submission now runs PBT training (2 x 4096 GPU) + logs/finetune/FT2/queue.sh, which waits for 'queue10 done' in our queue11.log. Restarted as queue13.sh: r75v_149 (resume) -> r75w_149 -> select_all10.log -> marker to queue11.log (~14:45).
+- 13:50 STOP (user via the seedha_chalan_master / FT2 session, 13:46: 'start this training right now, stop everything else'): that session stopped queue12, seedha_300 and queue13 (r75v_149 gate). Main relaunches nothing until the user says so. Still to gate: r75v_149 (screen288 partial 287 rows; resumes), r75w_149; then select_all10. r75l stays the recommended step 18; CHAIN / TB wiring not done yet.
+- 13:55 user: 'Finish r75 after FT2'. queue14.sh waits until no FT2 queue / training / evaluation runs (2 idle checks, 60 s apart), then r75v_149 -> r75w_149 -> select_all10.log -> marker in queue11.log. Then: CHAIN / collect / TB / discard (step 18 choice to the user), std reduction on the user's go.
