@@ -8,6 +8,7 @@ dist/
 # The guideline folders logs/pipeline (curated per-stage params, console logs, tfevents, selected
 # checkpoints), logs/gates and logs/eval ARE tracked (endterm guidelines section 2).
 logs/*
+!logs/tensorboard_curves.pdf
 !logs/pipeline/
 !logs/gates/
 !logs/eval/
