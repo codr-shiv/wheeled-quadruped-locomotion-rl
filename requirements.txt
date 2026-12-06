@@ -8,13 +8,13 @@
 # an import error or a behaviour difference you cannot explain, pin to these
 # first and see whether it goes away.
 #
-# Install torch from the PyTorch index for your CUDA version, not from here:
-#   https://pytorch.org/get-started/locally/
-# Ours is a CUDA 12.8 build.
+# Install torch from the PyTorch index first, not from here. Ours is torch 2.13.0
+# built for CUDA 13.0 (the CUDA 12.8 index stops at torch 2.11):
+#   pip install torch==2.13.0 --index-url https://download.pytorch.org/whl/cu130
+# Other CUDA versions: https://pytorch.org/get-started/locally/
+# The tests also need pytest (pip install "pytest>=8.0", or pip install -e ".[dev]").
 
 # --- simulation ---------------------------------------------------------
-# NOTE: our mujoco is a development build (3.10.1.devNNNNNNNNN) that is not on
-# PyPI. 3.10.0 is the matching public release and is what you should install.
 mujoco==3.10.0
 mujoco-warp==3.10.0.3
 warp-lang==1.15.0

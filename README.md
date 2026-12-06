@@ -96,9 +96,12 @@ stage warm-starting from the previous stage's `selected/` checkpoint:
 
 ```bash
 conda create -n dhav python=3.12 && conda activate dhav
-# install torch for your CUDA version from https://pytorch.org/get-started/locally/ first (ours: torch 2.13, CUDA 12.8)
+# torch first, from the PyTorch index (ours: torch 2.13.0 + CUDA 13.0; the CUDA 12.8 index stops at torch 2.11).
+# Other CUDA versions: https://pytorch.org/get-started/locally/
+pip install torch==2.13.0 --index-url https://download.pytorch.org/whl/cu130
 pip install -e .
 pip install -r requirements.txt          # mujoco 3.10.0, mujoco-warp, mjlab 1.5.3, rsl-rl-lib 5.4.0, ...
+pip install "pytest>=8.0"                # for the tests (also: pip install -e ".[dev]")
 OMP_NUM_THREADS=1 python -m pytest -q tests/                 # CPU test suite
 OMP_NUM_THREADS=1 python -m pytest -q tests/test_xt_curve.py # one file
 python runners/policy.py final.pt                            # final.pt loads, 360 -> 16
@@ -106,7 +109,8 @@ python runners/policy.py final.pt                            # final.pt loads, 3
 
 Notes:
 
-- `requirements.txt` is the known-good set. Our mujoco is a development build. 3.10.0 is the matching public release.
+- `requirements.txt` is the known-good set we train and test with (Python 3.12, torch 2.13.0+cu130, mujoco 3.10.0).
+  A fresh environment built with the commands above passes `pip check` and the test suite.
 - Every script puts this repository first on `sys.path`, so it uses this checkout's `xterra_loco` even if the
   environment has an editable install pointing elsewhere (`tests/test_self_contained.py` checks this).
 - No path in the repository is specific to a machine. `train/run_all.py` passes its own interpreter to the shell
