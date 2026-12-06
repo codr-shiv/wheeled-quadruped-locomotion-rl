@@ -1,72 +1,78 @@
-# Evaluation of final.pt (simulation: official XTerra leg curve `xterra2026`, wheels 14 N.m)
+# Evaluation of final.pt (simulation: official XTerra leg curve `xterra2026`, wheels 14 N.m / 35 rad/s)
 
-`final.pt` = `logs/finetune/FT1/selected/model_300.pt` (FT1, `docs/finetune/FT1.md`), with the command clamp (vx -1.5..7.0, vy +-1.0, wz +-1.5), lateral-acceleration envelope 2.943 m/s^2, heading hold k 2.0 and the zero-command wheel lock. Source: the fine-tune search's evaluation of the exported checkpoint, wheels capped at 34 rad/s (`logs/finetune/FT1/gpu3_r01_m1/eval`; deploy audit and slopes in `logs/finetune/FT1/gpu3_r01_m1/eval/S4V/gates/300`). Written by `train/branches/evaluation_from_search.py`; `python train/run_all.py --export` replaces it with the full submission battery (`train/branches/eval_ft.py`).
+`final.pt` = `logs/convergence/C75/selected/model_1000.pt` (C75, model_1000; docs/convergence/C75.md), exported with the command clamp (vx -1.5..7, vy +-1.0, wz +-1.5), lateral-acceleration envelope 2.943 m/s^2, heading hold k 2.0 and the zero-command wheel lock. Battery: `train/branches/eval_ft.py`; files: `logs/convergence/C75/eval`; the FT1_300 column is the same battery on the checkpoint this stage started from (same seeds, same export flags).
 
 ## Summary
 
-| measure | final.pt |
-|---|---|
-| mean action std | 1.82 |
-| Terrain.py broad screen falls, 10 kg at a corner + random per-wheel friction (seeds 200+ / fresh 800+) | 13/288 + 13/288 |
-| deploy audit checks passed | 276/307 |
-| slope battery falls (15 / 20 / 25 deg) | 0/72 |
-| worst 5 s thigh RMS torque (N.m), 0 / 10 kg at 5.5-7.0 m/s | 27.34 |
+| measure | final.pt | FT1_300 |
+|---|---|---|
+| mean action std (organisers: < 0.3) | 0.250 | 1.815 |
+| Terrain.py broad screen falls, 10 kg at a corner + random wheel friction (seeds 200-295 / 300-395) | 17/288 + 15/288 | 18/288 + 18/288 |
+| the same screen with every sensor reading 20 ms late (seeds 200-295) | 107/288 | 110/288 |
+| deploy audit checks passed | 275/307 | 275/307 |
+| slope battery falls (15 / 20 / 25 deg) | 0/72 | 0/72 |
+| worst 5 s thigh RMS torque (N.m) | 27.90 | 27.88 |
 
-## Speed (flat ground, m/s; command ramped from rest, mean over 5-12 s)
+## Speed (flat ground, m/s)
 
-| command | 0 kg (34 rad/s) | 10 kg (34 rad/s) | 0 kg (33 rad/s) | 10 kg (33 rad/s) | 0 kg (35 rad/s) | 10 kg (35 rad/s) |
-|---|---|---|---|---|---|---|
-| 3 | 3.27 | 3.23 | - | - | - | - |
-| 5.5 | 5.66 | 5.48 | - | - | - | - |
-| 6 | 6.04 | 5.70 | 6.06 | 5.63 | 6.01 | 5.68 |
-| 6.5 | 6.41 | 5.77 | 6.42 | 5.44 | 6.39 | 5.93 |
-| 7 | 6.60 | 5.04 | 6.51 | 4.68 | 6.66 | 5.65 |
+Speed probe: command ramped from rest, mean over 5-12 s. Organiser starter evaluator (`scripts/eval_policy_dhav1w.py`): step command from standstill, mean over 4-12 s.
 
-Audit `top_speed_0kg` (ramp to 8 m/s): mean 6.59 m/s.
+| command | probe 0 kg | probe 10 kg | organiser 0 kg | organiser 10 kg |
+|---|---|---|---|---|
+| 3 | - | - | 3.18 | 3.13 |
+| 4 | - | - | 4.57 | 4.46 |
+| 5 | - | - | 5.35 | 4.41 |
+| 5.5 | 5.64 | 5.51 | 5.65 | 5.07 |
+| 6 | 6.02 | 5.69 | 6.03 | 5.38 |
+| 6.5 | 6.41 | 5.91 | 6.42 | 5.57 |
+| 7 | 6.66 | 5.67 | 6.70 | 5.28 |
+| 7.5 | 6.67 | 5.72 | 6.70 | 5.28 |
 
-Audit `top_speed_10kg` (ramp to 8 m/s): mean 5.57 m/s.
+Audit `top_speed_0kg` (ramp to 8 m/s): mean 6.56 m/s.
+
+Audit `top_speed_10kg` (ramp to 8 m/s): mean 5.52 m/s.
 
 ## Cost of transport (mechanical, deploy audit, flat)
 
 | scenario | speed m/s | CoT |
 |---|---|---|
-| fwd_1mps | 0.99 | 0.219 |
-| fwd_2mps | 2.07 | 0.292 |
-| fwd_3mps | 3.12 | 0.332 |
-| fwd_4mps | 4.58 | 0.360 |
+| fwd_1mps | 0.99 | 0.218 |
+| fwd_2mps | 2.07 | 0.291 |
+| fwd_3mps | 3.12 | 0.330 |
+| fwd_4mps | 4.57 | 0.360 |
 | fwd_5mps | 5.33 | 0.403 |
-| top_speed_0kg | 6.59 | 0.474 |
-| top_speed_10kg | 5.57 | 0.388 |
+| top_speed_0kg | 6.56 | 0.480 |
+| top_speed_10kg | 5.52 | 0.393 |
 
-## Push recovery (deploy audit: 250 N pushes / kicks, standing with 10 kg and moving)
+## Push recovery (deploy audit: 250 N pushes / kicks, standing and moving)
 
 | scenario | fell | max tilt (deg) |
 |---|---|---|
-| push_moving_1mps | no | 8.0 |
-| push_moving_3mps | no | 5.4 |
-| push_moving_5mps | no | 6.9 |
+| push_moving_1mps | no | 8.1 |
+| push_moving_3mps | no | 5.6 |
+| push_moving_5mps | no | 7.8 |
 | stand_push_corner10kg | no | 7.3 |
 
 ## Lateral and yaw tracking (deploy audit)
 
 | scenario | vx | vy | wz | fell |
 |---|---|---|---|---|
-| lat_+0.5mps | 0.02 | 0.41 | 0.02 | no |
-| lat_+1mps | 0.04 | 0.82 | 0.02 | no |
-| lat_-0.5mps | 0.02 | -0.42 | -0.01 | no |
+| lat_+0.5mps | 0.02 | 0.41 | 0.00 | no |
+| lat_+1mps | 0.04 | 0.82 | 0.00 | no |
+| lat_-0.5mps | 0.02 | -0.42 | -0.00 | no |
 | turn_3mps_0.8 | 2.91 | 0.05 | 0.62 | no |
 | yaw_+1_mu0.4 | 0.08 | 0.02 | 1.05 | no |
 | yaw_+1_mu1 | 0.06 | -0.04 | 0.99 | no |
-| yaw_+1_mu1.6 | 0.05 | -0.04 | 0.95 | no |
-| yaw_-1_mu1.6 | 0.06 | 0.03 | -0.95 | no |
+| yaw_+1_mu1.6 | 0.06 | -0.04 | 0.95 | no |
+| yaw_-1_mu1.6 | 0.06 | 0.01 | -0.95 | no |
 
-## Payload (10 kg at a corner: +-7 cm in x and y, +14 cm in z; Terrain.py screen + fresh seeds, 576 runs)
+## Payload (10 kg at the four corners, Terrain.py broad screen + fresh seeds, 576 runs)
 
 | payload corner | falls / runs |
 |---|---|
-| front-left | 11/144 |
-| front-right | 11/144 |
-| rear-left | 2/144 |
-| rear-right | 2/144 |
+| front-left | 18/144 |
+| front-right | 12/144 |
+| rear-left | 1/144 |
+| rear-right | 1/144 |
 
-Audit `stand_10kg`: fell no.
+Audit `stand_10kg`: fell no; 10 kg flat speed at cmd 6.5: 5.91 m/s (probe).

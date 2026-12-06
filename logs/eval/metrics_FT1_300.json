@@ -1,0 +1,50 @@
+{
+ "tag": "FT1_300",
+ "ckpt": "/home/robotiucs/xterra_gym/logs/finetune/FT1/selected/model_300.pt",
+ "ckpt_sha256": "c0d8c0eff1c52357c154ff27591ccc4df5769340633b5c02f219bfbb1e63ae25",
+ "final_pt_sha256": "4820a693c83a3e4d722cd1cb238f610c98362d6dcdd1afcc021736895d0c38cd",
+ "std": 1.815311074256897,
+ "falls_screen": 18,
+ "runs_screen": 288,
+ "falls_fresh": 18,
+ "runs_fresh": 288,
+ "falls_by_scen": {
+  "cruise55": [
+   10,
+   10
+  ],
+  "steer4": [
+   6,
+   4
+  ],
+  "stopgo": [
+   2,
+   4
+  ]
+ },
+ "obstacle": {
+  "cruise55": 2.482071926272585,
+  "steer4": 3.681043139128046,
+  "stopgo": 1.9099256195192391
+ },
+ "speed": {},
+ "audit_pass": 275,
+ "audit_total": 307,
+ "audit_fall_scen": [],
+ "audit_selfc_scen": [],
+ "audit_errors": [],
+ "slope_falls": 0,
+ "slope_runs": 72,
+ "slope_selfc": 0,
+ "slope_errors": [],
+ "thigh_win5s_max": 27.879187716801,
+ "torque_errors": [],
+ "org": {},
+ "falls_lat20": 110,
+ "runs_lat20": 288,
+ "obstacle_lat20": {
+  "cruise55": 1.8060183994125079,
+  "steer4": 3.8553236352351385,
+  "stopgo": 1.858895690606252
+ }
+}

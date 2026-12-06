@@ -31,18 +31,21 @@
   no-load, friction loss 0.2, damping 0.0339 -> 35 rad/s actual top speed (3.01 m/s rolling limit); wheel action clip
   +-45 rad/s (the policy interface).
 
-## Evaluation (simulation; S4V gate of C75 model_1000 vs FT1 model_300's)
+## Evaluation (simulation; `logs/eval/EVALUATION.md`, files in `logs/convergence/C75/eval/`)
 
-Files: `logs/convergence/C75/eval/` (`S4V/gates/1000/gate.json`, `summary.json`, `speedprobe_hi.json`). The full
-submission battery of C75 and of FT1_300 on the same seeds (`logs/eval/EVALUATION.md`) is written by
-`python train/run_all.py --export` and replaces this table.
+Battery `train/branches/eval_ft.py` on C75 model_1000 and on its start FT1_300, same seeds and export flags.
 
 | measure | final.pt (C75 m1000) | FT1 m300 |
 |---|---|---|
 | mean action std | 0.25 | 1.82 |
-| flat speed, command 6.0 / 6.5 / 7.0 m/s, 0 kg | 6.00 / 6.41 / 6.66 m/s | 6.04 / 6.42 / - |
-| flat speed, command 6.0 / 6.5 / 7.0 m/s, 10 kg | 5.71 / 5.90 / 5.66 m/s | 5.68 / 5.75 / - |
-| Terrain.py gate screen, 10 kg at a corner (144 runs) | 4 falls | 3 falls |
-| Terrain.py selection screen (288 runs, seeds 200-295) | 14 falls | - |
-| slope battery 15 / 20 / 25 deg | 0 falls | 0 falls |
-| deploy audit | 275 / 307 | 276 / 307 |
+| Terrain.py broad screen, 10 kg at a corner, random per-wheel friction (288 + 288 fresh runs) | 17 + 15 falls | 18 + 18 falls |
+| the same screen, every sensor reading 20 ms late (288 runs) | 107 falls | 110 falls |
+| deploy audit | 275 / 307 checks | 275 / 307 checks |
+| slope battery 15 / 20 / 25 deg | 0 / 72 falls | 0 / 72 falls |
+| worst 5 s thigh RMS torque | 27.9 N.m | 27.9 N.m |
+| flat speed, command 6.0 / 6.5 / 7.0 m/s, 0 kg | 6.02 / 6.41 / 6.66 m/s | |
+| flat speed, command 6.0 / 6.5 / 7.0 m/s, 10 kg | 5.69 / 5.91 / 5.67 m/s | |
+
+**Known limits:** falls concentrate on a 10 kg front corner (front-left 18, front-right 12 of 32 over 576 runs); with
+every sensor reading 20 ms late about 37 % of the screen runs fall (FT1: 38 %); 10 kg top speed levels off at about
+5.7 m/s.

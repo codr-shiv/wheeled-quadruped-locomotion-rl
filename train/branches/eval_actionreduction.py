@@ -189,7 +189,10 @@ def terrain(pol: Path, out: Path, seed0: int, W: int) -> list[dict]:
     return rows
 
 
-def evaluate(tag: str, ck: Path, W: int) -> dict:
+def evaluate(tag: str, ck: Path, W: int, start: bool = False) -> dict:
+    """start=True: the comparison column of logs/eval/EVALUATION.md (the checkpoint a stage started from), which
+    reports only std, the Terrain.py screens, the audit, slopes and thigh torque, so the speed probe and the organiser
+    evaluator (reported for final.pt only) are not run."""
     py = sys.executable
     O = EVAL_DIR / tag
     O.mkdir(parents=True, exist_ok=True)
@@ -202,10 +205,13 @@ def evaluate(tag: str, ck: Path, W: int) -> dict:
     for sc in sorted({r["scen"] for r in scr}):
         v = [float(r["v_mean"]) for r in scr + fre if r["scen"] == sc and not r["fell"]]
         obst[sc] = sum(v) / len(v) if v else None
-    run([py, "train/eval/speed_probe.py", pol, "--cmds", *SPEED_CMDS, "--payloads", *PAYLOADS, "--workers", W,
-         "--actuator-model", "xterra2026", "--out", O / "speedprobe.json"], O / "speedprobe.log", O / "speedprobe.json")
-    speed = {f"{int(r['kg'])}kg@{float(r['v_cmd']):.1f}": (None if "error" in r else float(r["vx_mean"]))
-             for r in json.load(open(O / "speedprobe.json"))}
+    speed = {}
+    if not start:
+        run([py, "train/eval/speed_probe.py", pol, "--cmds", *SPEED_CMDS, "--payloads", *PAYLOADS, "--workers", W,
+             "--actuator-model", "xterra2026", "--out", O / "speedprobe.json"], O / "speedprobe.log",
+            O / "speedprobe.json")
+        speed = {f"{int(r['kg'])}kg@{float(r['v_cmd']):.1f}": (None if "error" in r else float(r["vx_mean"]))
+                 for r in json.load(open(O / "speedprobe.json"))}
     run([py, "scripts/deploy_audit.py", "--policy", pol, "--actuator-model", "xterra2026", "--workers", min(W, 6),
          "--out", O / "audit"], O / "audit.log", O / "audit" / "audit.json")
     A = json.load(open(O / "audit" / "audit.json"))
@@ -220,7 +226,7 @@ def evaluate(tag: str, ck: Path, W: int) -> dict:
         O / "torque_rms.json")
     T = json.load(open(O / "torque_rms.json"))
     org = {}
-    for kg in PAYLOADS:   # organiser starter evaluator: step commands from standstill (shipped final.pt)
+    for kg in (() if start else PAYLOADS):   # organiser starter evaluator: step commands from standstill (shipped final.pt)
         od = O / "organiser" / f"{kg}kg"
         run([py, "scripts/eval_policy_dhav1w.py", "--policy", pol, "--label", tag, "--terrain", "flat", "--axes",
              "forward", "--vx", *ORG_CMDS, "--duration", "12", "--transient", "4", "--payload-kg", kg, "--out", od],

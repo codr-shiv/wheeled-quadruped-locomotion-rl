@@ -344,7 +344,8 @@ def step_eval_battery(ck: Path, row: tuple, dry: bool) -> None:
         if dry:
             log(f"[5 eval] TODO: train/branches/eval_ft.py {tag} {t} {p.relative_to(REPO)} --cap {cap:g}")
             continue
-        if sh([PY, "train/branches/eval_ft.py", tag, t, p.relative_to(REPO), "--cap", f"{cap:g}", "--workers", "12"],
+        if sh([PY, "train/branches/eval_ft.py", tag, t, p.relative_to(REPO), "--cap", f"{cap:g}", "--workers", "12",
+               *(["--start"] if p != ck else [])],
               stage_dir(tag) / f"eval_{t}.log"):
             raise SystemExit(f"[5 eval] {t} FAILED (see {(stage_dir(tag) / f'eval_{t}.log').relative_to(REPO)})")
 

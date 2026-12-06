@@ -1,0 +1,97 @@
+/home/robotiucs/xterra_gym/scripts/sim2sim_mujoco_dhav1w.py:698: UserWarning: 'torch.load' received a zip file that looks like a TorchScript archive dispatching to 'torch.jit.load' (call 'torch.jit.load' directly to silence this warning)
+  ckpt = torch.load(policy_path, map_location="cpu", weights_only=False)
+/home/robotiucs/xterra_gym/scripts/sim2sim_mujoco_dhav1w.py:698: UserWarning: 'torch.load' received a zip file that looks like a TorchScript archive dispatching to 'torch.jit.load' (call 'torch.jit.load' directly to silence this warning)
+  ckpt = torch.load(policy_path, map_location="cpu", weights_only=False)
+/home/robotiucs/xterra_gym/scripts/sim2sim_mujoco_dhav1w.py:698: UserWarning: 'torch.load' received a zip file that looks like a TorchScript archive dispatching to 'torch.jit.load' (call 'torch.jit.load' directly to silence this warning)
+  ckpt = torch.load(policy_path, map_location="cpu", weights_only=False)
+/home/robotiucs/xterra_gym/scripts/sim2sim_mujoco_dhav1w.py:698: UserWarning: 'torch.load' received a zip file that looks like a TorchScript archive dispatching to 'torch.jit.load' (call 'torch.jit.load' directly to silence this warning)
+  ckpt = torch.load(policy_path, map_location="cpu", weights_only=False)
+/home/robotiucs/xterra_gym/scripts/sim2sim_mujoco_dhav1w.py:698: UserWarning: 'torch.load' received a zip file that looks like a TorchScript archive dispatching to 'torch.jit.load' (call 'torch.jit.load' directly to silence this warning)
+  ckpt = torch.load(policy_path, map_location="cpu", weights_only=False)
+/home/robotiucs/xterra_gym/scripts/sim2sim_mujoco_dhav1w.py:698: UserWarning: 'torch.load' received a zip file that looks like a TorchScript archive dispatching to 'torch.jit.load' (call 'torch.jit.load' directly to silence this warning)
+  ckpt = torch.load(policy_path, map_location="cpu", weights_only=False)
+[INFO] Reading deploy descriptor: /home/robotiucs/xterra_gym/logs/convergence/C75/eval/FT1_300/export/deploy.yaml
+[WARN] Could not parse /home/robotiucs/xterra_gym/logs/convergence/C75/eval/FT1_300/export/params/env.yaml for legacy obs detection: while constructing a Python object
+cannot find 'OriginType' in the module 'mjlab.viewer.viewer_config'
+  in "/home/robotiucs/xterra_gym/logs/convergence/C75/eval/FT1_300/export/params/env.yaml", line 1612, column 16
+[INFO] Actuator model: DC motor torque-speed curve (deploy.yaml+xterra2026); per-joint JOINT-side parameters:
+         hip/thigh x8         tau_lim= 38.7 N.m  sat= 38.7  v_nl= 24.30 rad/s  v_corner= 48.60  [xterra2026]
+         calf x4              tau_lim= 77.4 N.m  sat= 77.4  v_nl= 12.15 rad/s  v_corner= 24.30  [xterra2026]
+         wheel x4             tau_lim= 14.0 N.m  sat= 14.0  v_nl= 38.85 rad/s  v_corner= 77.70  [deploy.yaml]
+[INFO] Raw action clip: ±100 (training wrapper contract)
+[INFO] final_unclamped: policy history layout: term_major_oldest_first
+[INFO] Loaded TorchScript policy: /home/robotiucs/xterra_gym/logs/convergence/C75/eval/FT1_300/export/final_unclamped.pt
+[WARN] height minimum -0.3 m is below the trained 0 m; the lowest height commands extrapolate.
+[INFO] 6-D command policy: pose command (height, pitch, roll) = (+0.00 m from nominal → 0.44 m absolute, 0.00 rad, 0.00 rad) — held constant across the battery.
+[INFO] Reading deploy descriptor: /home/robotiucs/xterra_gym/logs/convergence/C75/eval/FT1_300/export/deploy.yaml
+[WARN] Could not parse /home/robotiucs/xterra_gym/logs/convergence/C75/eval/FT1_300/export/params/env.yaml for legacy obs detection: while constructing a Python object
+cannot find 'OriginType' in the module 'mjlab.viewer.viewer_config'
+  in "/home/robotiucs/xterra_gym/logs/convergence/C75/eval/FT1_300/export/params/env.yaml", line 1612, column 16
+[INFO] Actuator model: DC motor torque-speed curve (deploy.yaml+xterra2026); per-joint JOINT-side parameters:
+         hip/thigh x8         tau_lim= 38.7 N.m  sat= 38.7  v_nl= 24.30 rad/s  v_corner= 48.60  [xterra2026]
+         calf x4              tau_lim= 77.4 N.m  sat= 77.4  v_nl= 12.15 rad/s  v_corner= 24.30  [xterra2026]
+         wheel x4             tau_lim= 14.0 N.m  sat= 14.0  v_nl= 38.85 rad/s  v_corner= 77.70  [deploy.yaml]
+[INFO] Raw action clip: ±100 (training wrapper contract)
+[INFO] final_unclamped: policy history layout: term_major_oldest_first
+[INFO] Loaded TorchScript policy: /home/robotiucs/xterra_gym/logs/convergence/C75/eval/FT1_300/export/final_unclamped.pt
+[WARN] height minimum -0.3 m is below the trained 0 m; the lowest height commands extrapolate.
+[INFO] 6-D command policy: pose command (height, pitch, roll) = (+0.00 m from nominal → 0.44 m absolute, 0.00 rad, 0.00 rad) — held constant across the battery.
+[INFO] Reading deploy descriptor: /home/robotiucs/xterra_gym/logs/convergence/C75/eval/FT1_300/export/deploy.yaml
+[WARN] Could not parse /home/robotiucs/xterra_gym/logs/convergence/C75/eval/FT1_300/export/params/env.yaml for legacy obs detection: while constructing a Python object
+cannot find 'OriginType' in the module 'mjlab.viewer.viewer_config'
+  in "/home/robotiucs/xterra_gym/logs/convergence/C75/eval/FT1_300/export/params/env.yaml", line 1612, column 16
+[INFO] Actuator model: DC motor torque-speed curve (deploy.yaml+xterra2026); per-joint JOINT-side parameters:
+         hip/thigh x8         tau_lim= 38.7 N.m  sat= 38.7  v_nl= 24.30 rad/s  v_corner= 48.60  [xterra2026]
+         calf x4              tau_lim= 77.4 N.m  sat= 77.4  v_nl= 12.15 rad/s  v_corner= 24.30  [xterra2026]
+         wheel x4             tau_lim= 14.0 N.m  sat= 14.0  v_nl= 38.85 rad/s  v_corner= 77.70  [deploy.yaml]
+[INFO] Raw action clip: ±100 (training wrapper contract)
+[INFO] final_unclamped: policy history layout: term_major_oldest_first
+[INFO] Loaded TorchScript policy: /home/robotiucs/xterra_gym/logs/convergence/C75/eval/FT1_300/export/final_unclamped.pt
+[WARN] height minimum -0.3 m is below the trained 0 m; the lowest height commands extrapolate.
+[INFO] 6-D command policy: pose command (height, pitch, roll) = (+0.00 m from nominal → 0.44 m absolute, 0.00 rad, 0.00 rad) — held constant across the battery.
+[INFO] Reading deploy descriptor: /home/robotiucs/xterra_gym/logs/convergence/C75/eval/FT1_300/export/deploy.yaml
+[WARN] Could not parse /home/robotiucs/xterra_gym/logs/convergence/C75/eval/FT1_300/export/params/env.yaml for legacy obs detection: while constructing a Python object
+cannot find 'OriginType' in the module 'mjlab.viewer.viewer_config'
+  in "/home/robotiucs/xterra_gym/logs/convergence/C75/eval/FT1_300/export/params/env.yaml", line 1612, column 16
+[INFO] Actuator model: DC motor torque-speed curve (deploy.yaml+xterra2026); per-joint JOINT-side parameters:
+         hip/thigh x8         tau_lim= 38.7 N.m  sat= 38.7  v_nl= 24.30 rad/s  v_corner= 48.60  [xterra2026]
+         calf x4              tau_lim= 77.4 N.m  sat= 77.4  v_nl= 12.15 rad/s  v_corner= 24.30  [xterra2026]
+         wheel x4             tau_lim= 14.0 N.m  sat= 14.0  v_nl= 38.85 rad/s  v_corner= 77.70  [deploy.yaml]
+[INFO] Raw action clip: ±100 (training wrapper contract)
+[INFO] final_unclamped: policy history layout: term_major_oldest_first
+[INFO] Loaded TorchScript policy: /home/robotiucs/xterra_gym/logs/convergence/C75/eval/FT1_300/export/final_unclamped.pt
+[WARN] height minimum -0.3 m is below the trained 0 m; the lowest height commands extrapolate.
+[INFO] 6-D command policy: pose command (height, pitch, roll) = (+0.00 m from nominal → 0.44 m absolute, 0.00 rad, 0.00 rad) — held constant across the battery.
+[INFO] Reading deploy descriptor: /home/robotiucs/xterra_gym/logs/convergence/C75/eval/FT1_300/export/deploy.yaml
+[WARN] Could not parse /home/robotiucs/xterra_gym/logs/convergence/C75/eval/FT1_300/export/params/env.yaml for legacy obs detection: while constructing a Python object
+cannot find 'OriginType' in the module 'mjlab.viewer.viewer_config'
+  in "/home/robotiucs/xterra_gym/logs/convergence/C75/eval/FT1_300/export/params/env.yaml", line 1612, column 16
+[INFO] Actuator model: DC motor torque-speed curve (deploy.yaml+xterra2026); per-joint JOINT-side parameters:
+         hip/thigh x8         tau_lim= 38.7 N.m  sat= 38.7  v_nl= 24.30 rad/s  v_corner= 48.60  [xterra2026]
+         calf x4              tau_lim= 77.4 N.m  sat= 77.4  v_nl= 12.15 rad/s  v_corner= 24.30  [xterra2026]
+         wheel x4             tau_lim= 14.0 N.m  sat= 14.0  v_nl= 38.85 rad/s  v_corner= 77.70  [deploy.yaml]
+[INFO] Raw action clip: ±100 (training wrapper contract)
+[INFO] final_unclamped: policy history layout: term_major_oldest_first
+[INFO] Loaded TorchScript policy: /home/robotiucs/xterra_gym/logs/convergence/C75/eval/FT1_300/export/final_unclamped.pt
+[WARN] height minimum -0.3 m is below the trained 0 m; the lowest height commands extrapolate.
+[INFO] 6-D command policy: pose command (height, pitch, roll) = (+0.00 m from nominal → 0.44 m absolute, 0.00 rad, 0.00 rad) — held constant across the battery.
+[INFO] Reading deploy descriptor: /home/robotiucs/xterra_gym/logs/convergence/C75/eval/FT1_300/export/deploy.yaml
+[WARN] Could not parse /home/robotiucs/xterra_gym/logs/convergence/C75/eval/FT1_300/export/params/env.yaml for legacy obs detection: while constructing a Python object
+cannot find 'OriginType' in the module 'mjlab.viewer.viewer_config'
+  in "/home/robotiucs/xterra_gym/logs/convergence/C75/eval/FT1_300/export/params/env.yaml", line 1612, column 16
+[INFO] Actuator model: DC motor torque-speed curve (deploy.yaml+xterra2026); per-joint JOINT-side parameters:
+         hip/thigh x8         tau_lim= 38.7 N.m  sat= 38.7  v_nl= 24.30 rad/s  v_corner= 48.60  [xterra2026]
+         calf x4              tau_lim= 77.4 N.m  sat= 77.4  v_nl= 12.15 rad/s  v_corner= 24.30  [xterra2026]
+         wheel x4             tau_lim= 14.0 N.m  sat= 14.0  v_nl= 38.85 rad/s  v_corner= 77.70  [deploy.yaml]
+[INFO] Raw action clip: ±100 (training wrapper contract)
+[INFO] final_unclamped: policy history layout: term_major_oldest_first
+[INFO] Loaded TorchScript policy: /home/robotiucs/xterra_gym/logs/convergence/C75/eval/FT1_300/export/final_unclamped.pt
+[WARN] height minimum -0.3 m is below the trained 0 m; the lowest height commands extrapolate.
+[INFO] 6-D command policy: pose command (height, pitch, roll) = (+0.00 m from nominal → 0.44 m absolute, 0.00 rad, 0.00 rad) — held constant across the battery.
+policy      cmd  kg    vx   t100 | motor-side RMS N.m (worst leg) / 5 s window / %time >50 % peak
+FT1_300     6.5   0  6.43   18.1 | hip  10.1/ 11.0    6% | thigh  23.9/ 26.0   40% | calf  11.5/ 12.9   10% | wheel   2.5/  3.3
+FT1_300     6.5  10  6.03   19.3 | hip  12.5/ 13.6   15% | thigh  24.0/ 26.4   43% | calf  15.0/ 16.8   16% | wheel   3.1/  4.0
+FT1_300     7.0   0  6.71   17.6 | hip  10.2/ 11.0    6% | thigh  25.1/ 27.2   42% | calf  11.2/ 12.1    9% | wheel   2.4/  3.3
+FT1_300     7.0  10  5.99   19.6 | hip  12.4/ 14.0   15% | thigh  24.1/ 27.1   42% | calf  14.8/ 17.0   17% | wheel   3.1/  4.0
+FT1_300     7.5   0  6.81   17.4 | hip  10.2/ 11.1    7% | thigh  25.6/ 27.9   43% | calf  11.3/ 12.2   10% | wheel   2.5/  3.3
+FT1_300     7.5  10  4.93   22.5 | hip  12.8/ 13.6   20% | thigh  20.4/ 22.0   36% | calf  13.9/ 14.5   17% | wheel   3.2/  4.0

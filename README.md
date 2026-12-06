@@ -95,19 +95,22 @@ python train/run_all.py --export                                                
 XT_ACT_LAW=xterra2026 python train/eval/terrain_view_xt2026.py --model $PWD/final.pt --gamma 1.0   # watch it (MuJoCo GUI)
 ```
 
-Results below are of FT1 model_300, C75's start (simulation; GPU3's search evaluation, wheels capped at 34 rad/s), until the C75 battery lands; C75's S4V gate matches it within noise (`submission/MODEL_CARD.md`). Speed, CoT,
-push recovery, lateral / yaw tracking and payload per corner: `logs/eval/EVALUATION.md` (written by
-`python train/branches/evaluation_from_search.py` from `logs/finetune/FT1/gpu3_r01_m1/`; `run_all.py --export`
-replaces it with the full battery above):
+Results of `final.pt` = C75 model_1000 (simulation; the battery above, `logs/eval/EVALUATION.md`, files in
+`logs/convergence/C75/eval/`). FT1_300 = the same battery on C75's start checkpoint, same seeds and export flags:
 
-| measure | value |
-|---|---|
-| mean action std | 1.82 |
-| flat speed, command 6.0 / 6.5 / 7.0 m/s, 0 kg (speed probe) | 6.04 / 6.41 / 6.60 m/s |
-| flat speed, command 6.0 / 6.5 / 7.0 m/s, 10 kg | 5.70 / 5.77 / 5.04 m/s |
-| Terrain.py broad screen, 10 kg at a corner, random wheel friction (288 + 288 fresh runs) | 13 + 13 falls |
-| slope battery 15-25 deg | 0 / 72 falls |
-| deploy audit | 276 / 307 checks, 0 falls, 0 self-contacts |
+| measure | final.pt (C75) | FT1_300 |
+|---|---|---|
+| mean action std (organisers: < 0.3) | **0.25** | 1.82 |
+| Terrain.py broad screen, 10 kg at a corner, random wheel friction (288 + 288 fresh runs) | 17 + 15 falls | 18 + 18 falls |
+| the same screen with every sensor reading 20 ms late (288 runs) | 107 falls | 110 falls |
+| deploy audit | 275 / 307 checks | 275 / 307 checks |
+| slope battery 15-25 deg | 0 / 72 falls | 0 / 72 falls |
+| worst 5 s thigh RMS torque | 27.9 N.m | 27.9 N.m |
+| flat speed, command 6.0 / 6.5 / 7.0 m/s, 0 kg (speed probe) | 6.02 / 6.41 / 6.66 m/s | |
+| flat speed, command 6.0 / 6.5 / 7.0 m/s, 10 kg | 5.69 / 5.91 / 5.67 m/s | |
+| organiser starter evaluator, 0 kg @ 7.0 / 10 kg @ 6.5 m/s | 6.70 / 5.57 m/s | |
+
+Speed, CoT, push recovery, lateral / yaw tracking and payload per corner: `logs/eval/EVALUATION.md`.
 
 ## Novelty: the centre-of-gravity bound on the stroking gait
 
