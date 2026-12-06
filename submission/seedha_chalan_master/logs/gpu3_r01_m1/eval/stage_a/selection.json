@@ -1,0 +1,16 @@
+{
+ "chosen": "m300",
+ "rule": "fewest falls in the 250 N push tests, then fewest Terrain.py falls on 144 runs (seeds 200+24 and 3000+24), then fewest slow push recoveries, then speed",
+ "candidates": {
+  "last": {
+   "push_failed": [],
+   "falls144": 23,
+   "v_score": 5.873226308822631
+  },
+  "m300": {
+   "push_failed": [],
+   "falls144": 3,
+   "v_score": 5.75582259496053
+  }
+ }
+}
