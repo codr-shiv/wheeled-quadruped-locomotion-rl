@@ -38,8 +38,8 @@ Model card: `submission/MODEL_CARD.md`. Stage names and log locations: [logs/REA
 | `xterra_loco/` | the environment, rewards, curriculum, domain randomisation, robot constants, PPO extensions (KL anchor, std schedule) |
 | `logs/` | every training run on the path (TensorBoard, resolved params, console logs, the checkpoint each next stage started from), gates and evaluations |
 | `submission/` | `final.pt`, `deploy.yaml` (copies of the root files), `final_weights.pt` (C75 `model_1000`, the training checkpoint), `agent.yaml`, `MODEL_CARD.md` |
-| `docs/` | design notes the configs and code cite: `CURRICULUM_S0_S4V.md`, `speed6/`, `finetune/FT1.md`, `convergence/C75.md` + `ACTION_STD_CONVERGENCE.md`, `handover/` |
-| `report/`, `presentation/` | technical report and novelty presentation |
+| `docs/` | design notes the configs and code cite: `CURRICULUM_S0_S4V.md` (S0-S4V), `speed6/` (S5A-S75), `finetune/` (FT1 and the robustness search method it came from), `convergence/` (C75, action-std convergence methods A and B), `handover/` (training guide, slope / speed / self-collision / std-convergence notes) |
+| `report/team8914_technical_report.pdf` | technical report: findings, experiments, ablations, training setup, timeline, sources and licences |
 | `tests/` | CPU test suite |
 | `third_party/xterra_ultimate_test/` | the team's Terrain.py stress test, vendored (commit 6f3d298, one recorded patch: the 35 rad/s wheels, see `PINNED_COMMIT`) |
 
@@ -300,9 +300,8 @@ Source: `submission/MODEL_CARD.md`; files in `logs/convergence/C75/eval/`.
 | slope battery 15 / 20 / 25 deg | 0 falls | 0 falls |
 | deploy audit | 275 / 307 | 276 / 307 |
 
-The full battery has not been run on C75 yet. Until `python train/run_all.py --export` runs it,
-`logs/eval/EVALUATION.md` holds the fine-tune search's evaluation of **FT1** `model_300` (wheels capped at 34 rad/s,
-written by `train/branches/evaluation_from_search.py`), not of `final.pt`.
+The full battery of `final.pt` (speed, CoT, push recovery, lateral / yaw tracking, payload per corner) is in
+`logs/eval/EVALUATION.md`, written by `python train/run_all.py --export`; its evidence files are next to it.
 
 ## Robot and motor model
 
@@ -331,7 +330,8 @@ ground projection against the four-wheel axle rectangle:
 - a linear penalty on the offset rate;
 - a large penalty outside the rectangle.
 
-Formulation: `xterra_loco/mjlab/tasks/velocity/mdp/deploy_terms.py` (`cg_guard`) and the technical report.
+Formulation: `xterra_loco/mjlab/tasks/velocity/mdp/deploy_terms.py` (`cg_guard`) and the technical report
+(`report/team8914_technical_report.pdf`).
 
 ## Sources and licences
 
