@@ -64,7 +64,10 @@ class TestFT1Config(unittest.TestCase):
         ins = json.load(open(GPU3 / "instruction.json"))
         self.assertEqual(ins["parent"]["sha256"], sha256(S75))          # FT1 started from S75_300
         self.assertTrue(sha256(FT1 / "selected/model_300.pt").startswith("c0d8c0eff1c52357"))
-        self.assertEqual(sha256(REPO / "submission/final_weights.pt"), sha256(FT1 / "selected/model_300.pt"))
+        # final.pt's weights = the last stage on the path: C75 (FT1's convergence) once trained, else FT1 itself
+        c75 = sorted((REPO / "logs/convergence/C75/selected").glob("model_*.pt"))
+        last = c75[-1] if c75 else FT1 / "selected/model_300.pt"
+        self.assertEqual(sha256(REPO / "submission/final_weights.pt"), sha256(last))
         m = json.load(open(GPU3 / "metrics.json"))
         self.assertEqual(Path(m["ckpt"]).name, "model_300.pt")         # the search's Stage A choice
 
@@ -116,9 +119,10 @@ class TestFT1Logs(unittest.TestCase):
         steps = sorted(e.step for e in ea.Scalars("Loss/value"))
         self.assertEqual(steps, list(range(steps[-1] + 1)))            # every iteration, no gap
         st = {e.step: int(e.value) for e in ea.Scalars("Pipeline/stage")}
-        self.assertEqual(max(st.values()), 18)                         # FT1 = stage 18, the last
+        last = 19 if list((REPO / "logs/convergence/C75/selected").glob("model_*.pt")) else 18
+        self.assertEqual(max(st.values()), last)                       # FT1 = stage 18; C75 = 19 once trained
         ft = [s for s, v in st.items() if v == 18]
-        self.assertEqual(steps[-1] - min(ft), 300)                     # FT1 cut at model_300
+        self.assertEqual(max(ft) - min(ft), 300)                       # FT1 cut at model_300
 
 
 if __name__ == "__main__":

@@ -5,9 +5,11 @@ input (6 x 60 history of joint states and IMU, the provided layout, `deploy.yaml
 targets, 4 wheel velocity targets). `final.pt` is trained end to end from iteration 0 by one command
 (`python train/run_all.py`).
 
-**final.pt** = step 18 **FT1** model_300: the robustness fine-tune of S75_300 (GPU3 search, round 1, member m1:
-reward group G1 attitude / CG x1.4, frozen forces, cap 7.0; [docs/finetune/FT1.md](docs/finetune/FT1.md)). Mean action
-std 1.82 (no action-std convergence after FT1; organisers' guideline < 0.3). TorchScript of: zero-command wheel lock,
+**final.pt** = step 19 **C75** model_1000: the action-std convergence of FT1 model_300 (method A: std geometric to
+0.25 over 1000 iterations with a KL anchor to FT1_300 scaled by the current std, the removed policy noise moved into the
+environment; [docs/convergence/C75.md](docs/convergence/C75.md)). Mean action std **0.25** on every action dimension
+(organisers' guideline < 0.3; FT1: 1.82). FT1 = the robustness fine-tune of S75_300 (reward group G1 attitude / CG
+x1.4, frozen forces, cap 7.0; [docs/finetune/FT1.md](docs/finetune/FT1.md)). TorchScript of: zero-command wheel lock,
 heading hold (gain 2.0, yaw integrated from the gyro, only while moving with a zero yaw command), command clamp to the
 trained range (vx -1.5..7.0 m/s, vy +-1.0 m/s, wz +-1.5 rad/s), lateral-acceleration envelope (|wz| <= 2.943 / |vx|)
 and the actor (MLP 360-512-256-128-16, ELU). Card: `submission/MODEL_CARD.md`; logs and stage names: [logs/README.md](logs/README.md).
@@ -19,7 +21,7 @@ and the actor (MLP 360-512-256-128-16, ELU). Card: `submission/MODEL_CARD.md`; l
 | `final.pt` | the policy (TorchScript), loadable by `runners/` |
 | `runners/` | `policy.py` (architecture and loader), `run_policy.py` (50 Hz inference loop, observation builder from `deploy.yaml`) |
 | `train/`, `configs/` | `train/run_all.py` (the whole curriculum, one command), `train/run_pipeline.py` (stages S0-S4V), `train/branches/launch_speedlane.sh` (stages S5A-S75), `train/branches/launch_finetune.sh` (FT1), `scripts/mjlab/train.py` (PPO); environment, reward, curriculum and domain-randomisation code in `xterra_loco/`; every value in `configs/pipeline.yaml` and `configs/branches/<STAGE>.yaml`; seeds in the configs and `train/run_all.py` (42; FT1 3001) |
-| `logs/` | `pipeline/<S0..S4V>/`, `speed6/<08_S5A..17_S75>/` and `finetune/FT1/`: every training run of the path (TensorBoard events, resolved params, console log, the checkpoint the next stage started from), gates and evaluations; `tensorboard/curriculum/`: **one continuous TensorBoard run from S0 iteration 0 to FT1 model_300 (iteration 20 212)**; `eval/`: speed, CoT, push recovery, payload of `final.pt`; `run_all.log`; **`README.md`: old -> new stage names and where every log is**. Runs off the path: `discarded_logs/` (not tracked) |
+| `logs/` | `pipeline/<S0..S4V>/`, `speed6/<08_S5A..17_S75>/` and `finetune/FT1/`: every training run of the path (TensorBoard events, resolved params, console log, the checkpoint the next stage started from), gates and evaluations; `tensorboard/curriculum/`: **one continuous TensorBoard run from S0 iteration 0 to C75 model_1000 (iteration 21 213)**; `eval/`: speed, CoT, push recovery, payload of `final.pt`; `run_all.log`; **`README.md`: old -> new stage names and where every log is**. Runs off the path: `discarded_logs/` (not tracked) |
 | `submission/` | `final.pt`, `deploy.yaml` (copies of the root files), `final_weights.pt` (the training checkpoint), `agent.yaml`, `MODEL_CARD.md` |
 | `report/`, `presentation/` | technical report (source) and novelty presentation |
 | `docs/` | curriculum design notes for S0-S4V and S5A-S75, `docs/finetune/` for FT1, `docs/convergence/ACTION_STD_CONVERGENCE.md` (action-std convergence methods A and B, end to end); `docs/handover/`: the design notes the configs and code cite (slopes, speed, self-collision, std convergence, training guide) |
@@ -60,7 +62,8 @@ stage also has a KL anchor to an earlier checkpoint. Stage names (old -> new) an
 | 15 | SW2 | 400 | 300 | [33, 35] rad/s from step 0, speed / thermal polish, cap 6.5, KL anchor 0.25 to SW1 |
 | 16 | S70 | 300 | 299 | the SW2 setup at cap 7.0 ([docs/speed6/REPRODUCE_SX_TO_S75.md](docs/speed6/REPRODUCE_SX_TO_S75.md)) |
 | 17 | S75 | 500 | 300 | the S70 setup at cap 7.5, KL anchor 0.25 to S70 (same doc) |
-| 18 | FT1 | 501 | 300 = final.pt | robustness fine-tune of S75_300 (GPU3 search round 1, member m1): reward group G1 (attitude / CG) x1.4, force ranges frozen at S4V's, wheels weighted toward 35 rad/s, cap 7.0, KL anchor 0.15 to S75_300 at every command, seed 3001 ([docs/finetune/FT1.md](docs/finetune/FT1.md)) |
+| 18 | FT1 | 501 | 300 | robustness fine-tune of S75_300 (GPU3 search round 1, member m1): reward group G1 (attitude / CG) x1.4, force ranges frozen at S4V's, wheels weighted toward 35 rad/s, cap 7.0, KL anchor 0.15 to S75_300 at every command, seed 3001 ([docs/finetune/FT1.md](docs/finetune/FT1.md)) |
+| 19 | C75 | 1200 | 1000 = final.pt | action-std convergence of FT1_300, method A: std geometric to 0.25 over 1000 it (held to 1200), KL anchor beta 3.0 to FT1_300 scaled by the current std, removed policy noise put back into the environment, entropy 0, FT1's environment, seed 42 ([docs/convergence/C75.md](docs/convergence/C75.md)) |
 
 Stages S0-SX train on the earlier 40 rad/s wheels (`XT_WHEEL_ERA=w40`, set by `run_all.py`), SW1 onwards on the
 organisers' 33-35 rad/s wheels. Stages 8-13: [docs/speed6/SPEED6_REBUILD.md](docs/speed6/SPEED6_REBUILD.md).
@@ -92,7 +95,7 @@ python train/run_all.py --export                                                
 XT_ACT_LAW=xterra2026 python train/eval/terrain_view_xt2026.py --model $PWD/final.pt --gamma 1.0   # watch it (MuJoCo GUI)
 ```
 
-Results of `final.pt` (simulation; GPU3's search evaluation of FT1 model_300, wheels capped at 34 rad/s). Speed, CoT,
+Results below are of FT1 model_300, C75's start (simulation; GPU3's search evaluation, wheels capped at 34 rad/s), until the C75 battery lands; C75's S4V gate matches it within noise (`submission/MODEL_CARD.md`). Speed, CoT,
 push recovery, lateral / yaw tracking and payload per corner: `logs/eval/EVALUATION.md` (written by
 `python train/branches/evaluation_from_search.py` from `logs/finetune/FT1/gpu3_r01_m1/`; `run_all.py --export`
 replaces it with the full battery above):

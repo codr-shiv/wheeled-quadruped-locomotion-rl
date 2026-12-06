@@ -22,7 +22,8 @@ from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[2]
 TAG = sys.argv[2]
-OUT = REPO / "logs" / "speed6" / "eval" / TAG
+# XT_EVAL6_OUT: another output folder (run_all.py: logs/convergence/<C>/eval for a convergence stage's gate)
+OUT = Path(os.environ["XT_EVAL6_OUT"]) if os.environ.get("XT_EVAL6_OUT") else REPO / "logs" / "speed6" / "eval" / TAG
 os.environ["XT_PIPE_DIR"] = str(OUT)
 sys.path.insert(0, str(REPO / "train"))
 import run_pipeline as rp  # noqa: E402

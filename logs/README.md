@@ -2,8 +2,8 @@
 
 Every log of the training path, and only that path:
 
-S0 -> S1 -> S2 -> S3 -> S4 -> S4S -> S4T -> S4V -> S5A -> S5P -> S6 -> S7 -> S8 -> SX -> SW1 -> SW2 -> S70 -> S75 -> **FT1**
-(`final.pt` = FT1 model_300). `python train/run_all.py` reproduces it from iteration 0; each stage warm-starts from
+S0 -> S1 -> S2 -> S3 -> S4 -> S4S -> S4T -> S4V -> S5A -> S5P -> S6 -> S7 -> S8 -> SX -> SW1 -> SW2 -> S70 -> S75 -> FT1 ->
+**C75** (action-std convergence of FT1_300, method A; `final.pt` = C75 model_1000). `python train/run_all.py` reproduces it from iteration 0; each stage warm-starts from
 the checkpoint in the previous stage's `selected/` folder. Logs of runs that are not on this path are in
 `../discarded_logs/` (not tracked by git; their content is in the git history).
 
@@ -33,7 +33,8 @@ TensorBoard event files and a few raw JSON records keep the names they were writ
 | 15 | SW2 | m5, wheel_m5 / `speed6/15_wheel_m5` / branch_speed6_wheel_m5 | `speed6/15_SW2` | `configs/branches/SW2.yaml` (was speed6_wheel_m5.yaml) | model_300 |
 | 16 | S70 | hi7 / `speed6/16_wheel_m5_hi7` / branch_speed6_wheel_m5_hi7 | `speed6/16_S70` | `configs/branches/SW2.yaml`, cap 7.0 | model_299 |
 | 17 | S75 | hi75 / `speed6/17_wheel_m5_hi75` / branch_speed6_wheel_m5_hi75 | `speed6/17_S75` | `configs/branches/SW2.yaml`, cap 7.5 | model_300 (sha256 02f40d16...) |
-| 18 | **FT1** | GPU3 robustmaxnew7 round 1 member m1, "r01/m1", "seedha_chalan_master" / `submission/seedha_chalan_master/logs/gpu3_r01_m1` / rm7_r01_m1 | `finetune/FT1` | `configs/branches/FT1.yaml` (= speed6_robusthope.yaml of commit 055e690 + the fine_tune block) | model_300 = final.pt |
+| 18 | **FT1** | GPU3 robustmaxnew7 round 1 member m1, "r01/m1", "seedha_chalan_master" / `submission/seedha_chalan_master/logs/gpu3_r01_m1` / rm7_r01_m1 | `finetune/FT1` | `configs/branches/FT1.yaml` (= speed6_robusthope.yaml of commit 055e690 + the fine_tune block) | model_300 |
+| 19 | **C75** | - (new 2026-12-06; the earlier C75 of the E75 path is discarded, git `dcaa12d`) | `convergence/C75` | `configs/branches/FT1.yaml` + method A (`train/run_all.py` `CONV`, `train/branches/launch_convergence.sh`) | model_1000 = final.pt |
 
 Evaluation folders of path checkpoints were renamed the same way: `speed6/eval/S6_m200`, `S7_m399`, `S8_m399`,
 `SX_m399`, `S70_m299` (were `stage1_m200`, `stage2_m399`, `stage4_m399`, `x2_m399`, `hi7_m299`).
@@ -76,17 +77,30 @@ FT1 was trained on the GPU3 machine (2026-12-05 20:26-21:17). The run's own Tens
 |---|---|
 | `finetune/FT1/train.log` | the training console log (501 iterations, every scalar) |
 | `finetune/FT1/runs/2026-12-05_20-26-42_FT1/` | TensorBoard events **rebuilt from train.log** (`train/branches/tb_from_console.py`, every printed scalar at its printed precision) and `params/` |
-| `finetune/FT1/selected/model_300.pt` | the selected checkpoint = final.pt's weights (sha256 c0d8c0ef...) |
+| `finetune/FT1/selected/model_300.pt` | the selected checkpoint (sha256 c0d8c0ef...; C75's warm start and anchor) |
 | `finetune/FT1/selected/params/` | `agent.yaml`, `deploy.yaml`: GPU3's own; `env.yaml`: **regenerated** offline from commit 055e690's code + `configs/branches/FT1.yaml` (identical to today's code except E75 command fields that are 0 / off) |
 | `finetune/FT1/gpu3_r01_m1/` | everything else GPU3 recorded: `instruction.json` (scales, seed, parent sha), `work/launch.json` (exact command + environment), `done.json`, `worker.log`, `metrics.json` + `fresh.json` (the search's evaluation of model_300), `eval/` (Terrain.py screens, speed probes at 33/34/35 rad/s, torque RMS, self-contact, wheel-wheel probe, Stage A model_300 vs model_500, gate 300 in `eval/S4V/gates/300`), `eval_m300/`, `out/console.log.gz` |
 | `finetune/FT1/eval/<tag>/` | the submission evaluation battery (`train/branches/eval_ft.py`) of FT1_m300 and of its start S75_300, same seeds (written by `run_all.py --export`) |
 | `finetune/FT1/export/` | the export of model_300 to final.pt / deploy.yaml (clamp vx -1.5..7.0) |
 
+### `convergence/` - C75 (`train/branches/launch_convergence.sh`, `docs/convergence/C75.md`)
+
+Written by `train/run_all.py` step 4 when C75 trains.
+
+| path | contents |
+|---|---|
+| `convergence/C75.train.log` -> `convergence/C75/train.log` | the training console log (1200 iterations) |
+| `convergence/C75/runs/<ts>_C75/` | TensorBoard events (incl. `Loss/anchor`, `Loss/std_schedule_mean`, `Loss/act_perturb_sigma`) and `params/` |
+| `convergence/C75/selected/model_1000.pt` + `params/` | the selected checkpoint = final.pt's weights (sha256 09c14ae4...) |
+| `convergence/C75/eval/S4V/gates/1000/`, `convergence/C75/eval/*.json`, `gate.log` | the S4V gate of model_1000 (`eval_speed6.py`): C75's `Gate/...` point in TensorBoard |
+| `convergence/C75/eval/{C75_m1000,FT1_300}/` | the submission evaluation battery (`eval_ft.py`) of C75_m1000 and of its start, same seeds (`run_all.py --export`) |
+| `convergence/C75/export/` | the export of model_1000 to final.pt / deploy.yaml (clamp vx -1.5..7.0) |
+
 ### Across the whole path
 
 | path | contents |
 |---|---|
-| `tensorboard/curriculum/` | **one continuous TensorBoard run from S0 iteration 0 to FT1 model_300 (iteration 20 212)**; `Pipeline/stage` = 0 .. 18 in the step order above; each stage cut at the checkpoint the next one started from; `Gate/...` = gates and path evaluations. Rebuilt by `train/branches/tb_sync_final.py`; view with `tensorboard --logdir logs/tensorboard` |
+| `tensorboard/curriculum/` | **one continuous TensorBoard run from S0 iteration 0 to C75 model_1000 (iteration 21 213; FT1 ends at 20 212)**; `Pipeline/stage` = 0 .. 19 in the step order above; each stage cut at the checkpoint the next one started from; `Gate/...` = gates and path evaluations. Rebuilt by `train/branches/tb_sync_final.py`; view with `tensorboard --logdir logs/tensorboard` |
 | `eval/` | `EVALUATION.md` (speed, CoT, push recovery, lateral / yaw tracking, payload of final.pt) + its evidence files; now from FT1's search evaluation (`train/branches/evaluation_from_search.py`), rewritten with the full battery by `run_all.py --export` |
 | `run_all.log` | every step `train/run_all.py` ran on the team PC, in time order (includes runs later discarded) |
 | `him_rsl_rl/` (not tracked) | raw training output folders (every checkpoint) on the team PC; `run_all.py` collects from here |

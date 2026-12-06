@@ -7,7 +7,7 @@
     $PY train/run_all.py --export      # + evaluate the last FT stage and export it to final.pt / deploy.yaml / submission/
 
 Stage names and log locations: logs/README.md. Curriculum: S0 -> S1 -> S2 -> S3 -> S4 -> S4S -> S4T -> S4V -> S5A -> S5P -> S6 -> S7
--> S8 -> SX -> SW1 -> SW2 -> S70 -> S75 -> FT1 (final.pt = FT1 model_300).
+-> S8 -> SX -> SW1 -> SW2 -> S70 -> S75 -> FT1 -> C75 (final.pt = C75 model_1000).
 
 Steps (each step warm-starts from the previous step's selected checkpoint; nothing is picked by hand):
   1. E2E pipeline S0 -> S1 -> S2 -> S3 -> S4 -> S4S -> S4T -> S4V   (train/run_pipeline.py run, configs/pipeline.yaml)
@@ -34,12 +34,20 @@ Steps (each step warm-starts from the previous step's selected checkpoint; nothi
           CG) x1.4, force ranges frozen at S4V's carried ranges; 501 it, cap 7.0, seed 3001, warm start + KL anchor 0.15
           = S75_300 at every command; FT1_300 (`model_300.pt`) used next (= final.pt).
      -> logs/finetune/FT<n>/{runs, selected, train.log}
-  4. only with --export: logs/eval/EVALUATION.md from the last FT stage's evaluation battery (train/branches/eval_ft.py:
+  4. convergence stage C75 (train/branches/launch_convergence.sh, docs/convergence/C75.md; method A of
+     docs/convergence/ACTION_STD_CONVERGENCE.md), warm-started from the last FT stage's selected checkpoint:
+       19 C75: FT1's own environment (task E2E-PBT, FT1.yaml, cap 7.0, S4V's carried ranges); warm start AND KL anchor
+          (beta 3.0, scaled by the current std, every command) = FT1_300; std geometric 1.8 -> 0.25 over 1000 it, held
+          to 1200; the removed policy noise put back into the environment; entropy 0; seed 42; C75_1000 (`model_1000.pt`)
+          used next (= final.pt). Then the S4V gate of C75_1000 (train/branches/eval_speed6.py) -> its Gate/... point
+          in TensorBoard.
+     -> logs/convergence/C<n>/{runs, selected, train.log, eval/S4V/gates/<it>}
+  5. only with --export: logs/eval/EVALUATION.md from the last stage's (C75's) evaluation battery (train/branches/eval_ft.py:
      Terrain.py screen + fresh seeds + 20 ms sensor delay, flat speed probe 0 / 10 kg, deploy audit incl. CoT and pushes, slopes, torque,
      organiser starter evaluator), then export: scripts/export_deploy.py (clamp vx -1.5..<the stage's cap> / vy 1 / wz 1.5,
      lateral envelope 2.943, heading hold k 2.0, zero-command wheel lock) -> final.pt + deploy.yaml at the root and in
      submission/; runners/policy.py + scripts/export_final.py --check
-  5. one continuous TensorBoard run S0 -> last FT stage: train/branches/tb_sync_final.py -> logs/tensorboard/curriculum
+  6. one continuous TensorBoard run S0 -> C75: train/branches/tb_sync_final.py -> logs/tensorboard/curriculum
 Wheel plant: S0 -> SX on the earlier 40 rad/s wheels (XT_WHEEL_ERA=w40, set here), SW1 on the 35 rad/s wheels.
 Every step appends to logs/run_all.log. Reproducible = the same procedure from this one command, not bit-identical
 (GPU nondeterminism). Leg motor = the official XTerra curve (`xterra2026`) everywhere.
@@ -62,6 +70,7 @@ LOG = REPO / "logs" / "run_all.log"
 TB = REPO / "logs" / "him_rsl_rl" / "mjlab" / "e2e" / "dhav1w"
 SP6 = REPO / "logs" / "speed6"
 FTD = REPO / "logs" / "finetune"
+CVD = REPO / "logs" / "convergence"
 CAP = 7.0
 CARRIED = "logs/pipeline/S4V/carried_ranges.json"
 # (dir, run name, config, cap, iterations, checkpoint used next, warm from, anchor ref,
@@ -100,6 +109,14 @@ CHAIN = (
 # 501 it, seed 3001, warm start + KL anchor 0.15 = S75_300; model_300 (the search's Stage A choice over model_500) used.
 FT = (
     ("FT1", "FT1", "configs/branches/FT1.yaml", 7.0, 501, 300, "17_S75", "17_S75", 0.15, 3001),
+)
+# Convergence stages (step 4; docs/convergence/C75.md, method A of docs/convergence/ACTION_STD_CONVERGENCE.md):
+# (stage, run name, config, cap, iterations, checkpoint used next, warm from (= anchor reference), anchor beta, seed,
+#  std target, anneal iterations, environment-perturbation factor). Task E2E-PBT (the warm-start stage's own env).
+# 19 C75 (user 2026-12-06): FT1_300 -> std 0.25 in FT1's environment; method A = beta 3.0; model_1000 (end of the
+# anneal, every std entry exactly 0.25; the checkpoint method A was judged on in both experiments) used next.
+CONV = (
+    ("C75", "C75", "configs/branches/FT1.yaml", 7.0, 1200, 1000, "FT1", 3.0, 42, 0.25, 1000, 1.0),
 )
 WHEEL_W = "34.0"
 
@@ -145,7 +162,15 @@ def s4v_selected() -> Path | None:
 
 
 def stage_dir(tag: str) -> Path:
-    return FTD / tag if tag.startswith("FT") else SP6 / tag
+    if tag.startswith("FT"):
+        return FTD / tag
+    if tag.startswith("C"):
+        return CVD / tag
+    return SP6 / tag
+
+
+def stage_doc(tag: str) -> str:
+    return f"docs/convergence/{tag}.md" if tag.startswith("C") else f"docs/finetune/{tag}.md"
 
 
 def ckpt_of(tag: str) -> Path | None:
@@ -212,13 +237,13 @@ def step_chain(dry: bool) -> None:
 
 def step_export(ck: Path | None, dry: bool, folder: str, cap: float) -> None:
     if dry or ck is None:
-        log("[5 export] TODO")
+        log("[6 export] TODO")
         return
     out = stage_dir(folder) / "export"
     flags = subprocess.run([PY, "train/run_pipeline.py", "export-flags"], cwd=REPO, capture_output=True,
                            text=True).stdout.split()
     if sh([PY, "scripts/export_deploy.py", ck, "--out", out, *export_flags(cap), *flags]):
-        raise SystemExit("[5 export] FAILED")
+        raise SystemExit("[6 export] FAILED")
     for f in ("final.pt", "deploy.yaml"):
         shutil.copy2(out / f, REPO / f)
     for f in ("final.pt", "deploy.yaml"):
@@ -227,7 +252,7 @@ def step_export(ck: Path | None, dry: bool, folder: str, cap: float) -> None:
     shutil.copy2(ck.parent / "params" / "agent.yaml", REPO / "submission" / "agent.yaml")   # its PPO / runner config
     sh([PY, "runners/policy.py", "final.pt"])
     sh([PY, "scripts/export_final.py", "--check", "final.pt"])
-    log(f"[5 export] final.pt = {ck.relative_to(REPO)} (sha {sha(REPO / 'final.pt')[:12]})")
+    log(f"[6 export] final.pt = {ck.relative_to(REPO)} (sha {sha(REPO / 'final.pt')[:12]})")
 
 
 def step_finetune(dry: bool) -> tuple[Path | None, tuple | None]:
@@ -259,18 +284,69 @@ def step_finetune(dry: bool) -> tuple[Path | None, tuple | None]:
     return last
 
 
-def step_eval_battery(ck: Path, row: tuple, dry: bool) -> None:
-    """train/branches/eval_ft.py on the last FT stage (final.pt) and on its start checkpoint, same seeds and flags."""
-    tag, _, _, cap, _, used, warm = row[:7]
-    for t, p in ((f"{tag}_m{used}", ck), (f"{warm.split('_', 1)[-1]}_{ckpt_of(warm).stem.split('_')[1]}", ckpt_of(warm))):
-        if (FTD / tag / "eval" / t / "metrics.json").exists():
+def step_convergence(dry: bool) -> tuple[Path | None, tuple | None]:
+    """Step 4: C75 (, ...) in order, each warm-started from (and KL-anchored to) the previous stage's selected
+    checkpoint; then the S4V gate of the checkpoint used next. Returns (selected checkpoint, row) of the last done."""
+    last = (None, None)
+    for row in CONV:
+        tag, run, cfg, cap, iters, used, warm, beta, seed, std, anneal, perturb = row
+        if ckpt_of(tag):
+            log(f"[4 convergence] {tag} done: {ckpt_of(tag).relative_to(REPO)}")
+            step_conv_gate(tag, ckpt_of(tag), dry)
+            last = (ckpt_of(tag), row)
             continue
         if dry:
-            log(f"[4 eval] TODO: train/branches/eval_ft.py {tag} {t} {p.relative_to(REPO)} --cap {cap:g}")
+            log(f"[4 convergence] TODO {tag}: {run} cfg {cfg} cap {cap} {iters} it, seed {seed}, warm + anchor {warm} "
+                f"beta {beta} (current std, every command), std -> {std} over {anneal} it, perturb {perturb}, "
+                f"model_{used} used next")
+            return last
+        w = ckpt_of(warm)
+        if w is None:
+            raise SystemExit(f"[4 convergence] {tag}: missing warm start / anchor ({warm})")
+        lf = CVD / f"{run}.train.log"
+        lf.parent.mkdir(parents=True, exist_ok=True)
+        if not sorted(TB.glob(f"*_{run}/model_{iters - 1}.pt")):
+            sh(["bash", "train/branches/launch_convergence.sh", run, cfg, w.relative_to(REPO), f"{beta:g}", iters,
+                f"{cap:g}", seed, f"{std:g}", anneal, f"{perturb:g}"], lf, {"XT_WHEEL_ERA": "w35"})
+        if not sorted(TB.glob(f"*_{run}/model_{used}.pt")):
+            raise SystemExit(f"[4 convergence] {tag} FAILED: no model_{used}.pt (see {lf})")
+        p = collect(run, CVD / tag, used, lf)
+        log(f"[4 convergence] {tag} done: {p.relative_to(REPO)} sha {sha(p)[:12]} (warm + anchor {w.relative_to(REPO)} "
+            f"sha {sha(w)[:12]})")
+        step_conv_gate(tag, p, dry)
+        last = (p, row)
+    return last
+
+
+def step_conv_gate(tag: str, ck: Path, dry: bool) -> None:
+    """The S4V gate (train/run_pipeline.py gate via eval_speed6.py, the gate every speed-6 checkpoint was judged with)
+    of a convergence stage's selected checkpoint -> logs/convergence/<C>/eval/S4V/gates/<it>/gate.json: the stage's
+    Gate/... point on the continuous TensorBoard run."""
+    n = int(ck.stem.split("_")[1])
+    out = stage_dir(tag) / "eval"
+    if (out / "S4V" / "gates" / str(n) / "gate.json").exists():
+        return
+    if dry:
+        log(f"[4 convergence] TODO: S4V gate of {tag} model_{n} -> {(out / 'S4V' / 'gates' / str(n)).relative_to(REPO)}")
+        return
+    out.mkdir(parents=True, exist_ok=True)
+    if sh([PY, "train/branches/eval_speed6.py", ck.relative_to(REPO), f"{tag}_m{n}"], stage_dir(tag) / "gate.log",
+          {"XT_EVAL6_OUT": str(out)}):
+        raise SystemExit(f"[4 convergence] gate of {tag} model_{n} FAILED (see {(stage_dir(tag) / 'gate.log').relative_to(REPO)})")
+
+
+def step_eval_battery(ck: Path, row: tuple, dry: bool) -> None:
+    """train/branches/eval_ft.py on the exported stage (final.pt) and on its start checkpoint, same seeds and flags."""
+    tag, _, _, cap, _, used, warm = row[:7]
+    for t, p in ((f"{tag}_m{used}", ck), (f"{warm.split('_', 1)[-1]}_{ckpt_of(warm).stem.split('_')[1]}", ckpt_of(warm))):
+        if (stage_dir(tag) / "eval" / t / "metrics.json").exists():
+            continue
+        if dry:
+            log(f"[5 eval] TODO: train/branches/eval_ft.py {tag} {t} {p.relative_to(REPO)} --cap {cap:g}")
             continue
         if sh([PY, "train/branches/eval_ft.py", tag, t, p.relative_to(REPO), "--cap", f"{cap:g}", "--workers", "12"],
-              FTD / tag / f"eval_{t}.log"):
-            raise SystemExit(f"[4 eval] {t} FAILED (see logs/finetune/{tag}/eval_{t}.log)")
+              stage_dir(tag) / f"eval_{t}.log"):
+            raise SystemExit(f"[5 eval] {t} FAILED (see {(stage_dir(tag) / f'eval_{t}.log').relative_to(REPO)})")
 
 
 def write_evaluation(ck: Path, row: tuple) -> None:
@@ -280,7 +356,7 @@ def write_evaluation(ck: Path, row: tuple) -> None:
     are copied next to it."""
     tag, _, _, cap, _, used, warm = row[:7]
     start = f"{warm.split('_', 1)[-1]}_{ckpt_of(warm).stem.split('_')[1]}"
-    E = FTD / tag / "eval"
+    E = stage_dir(tag) / "eval"
     C = E / f"{tag}_m{used}"
     c = json.load(open(C / "metrics.json"))
     s = json.load(open(E / start / "metrics.json"))
@@ -292,11 +368,11 @@ def write_evaluation(ck: Path, row: tuple) -> None:
     f2 = lambda v: "fell" if v is None else f"{float(v):.2f}"   # noqa: E731
     row = lambda name, f: f"| {name} | {f(c)} | {f(s)} |"   # noqa: E731
     L = ["# Evaluation of final.pt (simulation: official XTerra leg curve `xterra2026`, wheels 14 N.m / 35 rad/s)", "",
-         f"`final.pt` = `{ck.relative_to(REPO)}` ({tag}, model_{used}; docs/finetune/{tag}.md), exported with the "
+         f"`final.pt` = `{ck.relative_to(REPO)}` ({tag}, model_{used}; {stage_doc(tag)}), exported with the "
          f"command clamp (vx -1.5..{cap:g}, vy +-1.0, wz +-1.5), lateral-acceleration envelope 2.943 m/s^2, heading hold "
          "k 2.0 and the zero-command wheel lock. Battery: "
          f"`train/branches/eval_ft.py`; files: `{E.relative_to(REPO)}`; the {start} column is the same "
-         "battery on the checkpoint the fine-tune started from (same seeds, same export flags).", "",
+         "battery on the checkpoint this stage started from (same seeds, same export flags).", "",
          "## Summary", "", f"| measure | final.pt | {start} |", "|---|---|---|",
          row("mean action std (organisers: < 0.3)", lambda m: f"{m['std']:.3f}"),
          row("Terrain.py broad screen falls, 10 kg at a corner + random wheel friction (seeds 200-295 / 300-395)",
@@ -354,12 +430,12 @@ def write_evaluation(ck: Path, row: tuple) -> None:
                      (C / "slope" / "audit.json", "slope_audit.json"), (C / "torque_rms.json", "torque_rms.json")):
         if src.exists():
             shutil.copy2(src, out / dst)
-    log(f"[4 eval] logs/eval/EVALUATION.md written ({tag} battery)")
+    log(f"[5 eval] logs/eval/EVALUATION.md written ({tag} battery)")
 
 
 def step_tensorboard(dry: bool) -> None:
     if dry:
-        log("[6 tensorboard] TODO: train/branches/tb_sync_final.py -> logs/tensorboard/curriculum")
+        log("[7 tensorboard] TODO: train/branches/tb_sync_final.py -> logs/tensorboard/curriculum")
         return
     sh([PY, "train/branches/tb_sync_final.py"])
 
@@ -367,7 +443,7 @@ def step_tensorboard(dry: bool) -> None:
 def from_zero() -> None:
     ts = time.strftime("%Y%m%d_%H%M%S")
     dst = REPO / "logs" / f"_previous_{ts}"
-    for p in ("pipeline", "speed6", "finetune", "eval", "tensorboard", "him_rsl_rl"):
+    for p in ("pipeline", "speed6", "finetune", "convergence", "eval", "tensorboard", "him_rsl_rl"):
         if (REPO / "logs" / p).exists():
             dst.mkdir(parents=True, exist_ok=True)
             shutil.move(str(REPO / "logs" / p), str(dst / p))
@@ -380,7 +456,7 @@ def main() -> int:
     ap.add_argument("--dry", action="store_true")
     ap.add_argument("--from-zero", action="store_true")
     ap.add_argument("--export", action="store_true",
-                    help="evaluate and export the last fine-tune stage to final.pt")
+                    help="evaluate and export the last stage (C75) to final.pt")
     a = ap.parse_args()
     if a.from_zero and not a.dry:
         from_zero()
@@ -388,14 +464,19 @@ def main() -> int:
     step_pipeline(a.dry)
     step_chain(a.dry)
     ck, row = step_finetune(a.dry)
+    if row is not None and row[0] == FT[-1][0]:   # convergence starts from the LAST fine-tune stage only
+        ck, row = step_convergence(a.dry)
+    else:
+        ck, row = None, None
+        log(f"[4 convergence] waiting for {FT[-1][0]}")
     if a.export:
-        if ck is not None and row is not None and row[0] == FT[-1][0]:   # the last FT stage: its battery = the evaluation
+        if ck is not None and row is not None and row[0] == CONV[-1][0]:   # the last stage: its battery = the evaluation
             step_eval_battery(ck, row, a.dry)
             if not a.dry:
                 write_evaluation(ck, row)
             step_export(ck, a.dry, row[0], row[3])
         else:
-            log(f"[5 export] nothing to export: {FT[-1][0]} is not trained yet")
+            log(f"[6 export] nothing to export: {CONV[-1][0]} is not trained yet")
     step_tensorboard(a.dry)
     log("[run_all] finished")
     return 0

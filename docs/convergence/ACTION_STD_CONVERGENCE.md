@@ -5,10 +5,10 @@ exist, the exact mechanism in code, every command and environment variable, the 
 the training trajectories, the evaluation batteries, the results, the decisions, and where every file is. It is written
 so that another engineer or agent can re-run any of the four runs and check the result against the numbers here.
 
-**Status on this branch (2026-12-06):** the submitted `final.pt` is **FT1 model_300** (`docs/finetune/FT1.md`,
-mean action std **1.82**). No convergence stage is applied to it. The convergence runs below were made on S75_300 and
-on E75_399 (2026-12-05); E75 and C75 are not on the current training path (their logs are in `discarded_logs/` and
-in git history). Section 9 gives the exact command to apply either method to FT1.
+**Status on this branch (2026-12-06):** the submitted `final.pt` is **C75 model_1000** = method A on FT1 model_300
+(`docs/convergence/C75.md`), mean action std **0.25** (FT1: 1.82). The convergence runs below were made on S75_300 and on E75_399
+(2026-12-05); E75 and the earlier C75 (method A on E75_399, sections 5-6) are not on the current training path (their
+logs are in `discarded_logs/` and in git history). The new C75 reuses only the name.
 
 ## 0. Summary
 
@@ -303,6 +303,7 @@ C75 model_1000 sha256 `2afa778e678ff632ed7a7ff02877beaa65c7c0f51f210611676bfeae9
    S0 -> ... -> S75 -> E75 -> C75.
 6. 2026-12-06 ~12:30 (user): the path became S0 -> ... -> S75 -> FT1 (GPU3 fine-tune); E75 and C75 moved to
    `discarded_logs/`; final.pt = FT1 model_300 (std 1.82, no convergence stage yet).
+7. 2026-12-06 13:17-15:28 (user): C75 = method A on FT1_300 trained as step 19; final.pt = C75 model_1000 (std 0.25).
 
 Why A over B for C75: in both experiments A kept the start policy's behaviour most closely (flat anchor loss, speed and
 audit within noise, closest on the hardware suite); B moved the mean further (anchor x10) and showed the worst 10 kg
@@ -334,7 +335,11 @@ Bit-identical results are not expected (GPU nondeterminism). A correct re-run sh
 | C75B (method B) run folder and console log | team PC only: `discarded_logs/c75_path_20261206/logs/him_rsl_rl/mjlab/e2e/dhav1w/2026-12-05_22-15-11_C75B/` (model_0 .. model_1199 every 100, events, params), `discarded_logs/c75_path_20261206/logs/speed6/C75B.train.log` |
 | S0 -> C75 TensorBoard run (C75 = stage 19) | git `dcaa12d:logs/tensorboard/curriculum/`; team PC `discarded_logs/c75_path_20261206/logs/tensorboard_S0_to_C75/` |
 
-## 9. Applying a method to the current final model (FT1) — not run
+## 9. Applying a method to the current final model (FT1)
+
+**Now part of the pipeline as stage C75 (method A): `docs/convergence/C75.md`, `train/run_all.py` `CONV`,
+`train/branches/launch_convergence.sh`.** The commands below are the equivalent manual runs (`launch_conv2.sh` does not
+scrub stale `XT_*` switches; the pipeline launcher does).
 
 FT1 trains in task `xTerra-Mjlab-Velocity-Dhav1w-E2E-PBT` with `configs/branches/FT1.yaml` at cap 7.0, so conv2 runs
 in that environment (the start model's own, as in both experiments):

@@ -15,6 +15,7 @@ logs/*
 # submission logs: the speed-6 chain S5A .. S75, the fine-tune stages FT1.., the continuous TensorBoard run, the runner log
 !logs/speed6/
 !logs/finetune/
+!logs/convergence/
 !logs/tensorboard/
 !logs/run_all.log
 logs/_tb_pipe/
@@ -22,6 +23,12 @@ logs/speed6/**/export/
 logs/speed6/**/*.partial.jsonl
 # FT exports duplicate final.pt / deploy.yaml at the root and in submission/
 logs/finetune/*/export/
+# convergence stages C75..: the export duplicates final.pt; gate exports are re-creatable; the console log is copied
+# into the stage folder (train.log); unfinished Terrain.py screens are not results
+logs/convergence/*/export/
+logs/convergence/**/gates/*/export/
+logs/convergence/**/*.partial.jsonl
+logs/convergence/*.train.log
 # bulky duplicates inside the tracked logs/pipeline (kept on disk, not in git): raw console logs (each stage keeps a
 # gzipped copy in runs/<run>/console.log.gz), per-gate / per-selection exports (re-creatable from the checkpoint),
 # the orchestrator's state backups and per-stage training-run copies of checkpoints other than the selected one.
