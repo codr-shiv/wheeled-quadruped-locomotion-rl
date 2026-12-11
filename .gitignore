@@ -11,7 +11,6 @@ logs/
 analysis/
 
 # sim2sim analysis output (CSVs, per-joint plots, report.pdf)
-outputs/
 videos/
 
 # MuJoCo runtime log (generated; NaN/Inf warnings from unstable sim steps)

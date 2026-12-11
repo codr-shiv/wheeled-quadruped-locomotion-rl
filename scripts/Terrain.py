@@ -44,7 +44,7 @@ import tty
 from pathlib import Path
 from typing import Any
 
-if "MUJOCO_GL" not in os.environ and not os.environ.get("DISPLAY"):
+if "MUJOCO_GL" not in os.environ and ("--video-out" in sys.argv or not os.environ.get("DISPLAY")):
     os.environ["MUJOCO_GL"] = "egl"
 
 import mujoco
@@ -287,6 +287,42 @@ def build_gamma_scene(
     return scenebuild.write_scene(xml_str, "scene_terrain_gamma.xml", robot=robot)
 
 
+def build_line_10cm_scene(
+    seed: int = 101,
+    robot: str = "dhav1w",
+) -> Path:
+    """Build flat checkerboard ground XML with evenly spaced 10 cm cylinder obstacles along +X."""
+    geoms: list[str] = []
+    r_cyl = 0.05  # radius 5 cm -> 10 cm tall cylinder resting on z=0
+    w_half = 1.50  # 3.0 m wide across Y=0
+    spacing = 12.0
+
+    for idx, x in enumerate(np.arange(3.5, 240.0, spacing)):
+        mat = "speedbump_yellow" if idx % 2 == 0 else "speedbump_white"
+        geoms.append(
+            f'    <geom name="tr_obs_{idx}" type="cylinder" material="{mat}" '
+            f'size="{r_cyl:.3f} {w_half:.3f}" pos="{x:.3f} 0.000 {r_cyl:.4f}" '
+            f'quat="0.707107 0.707107 0 0" contype="1" conaffinity="1" solref="0.002 1" solimp="0.95 0.99 0.001 0.5 2"/>'
+        )
+
+    hdr = scenebuild._scene_header(f"{robot}_terrain_line10", robot)
+    hdr = hdr.replace("  </asset>", pdr._EXTRA_MATERIALS + "  </asset>")
+    floor_geom = (
+        '    <geom name="floor" type="plane" size="0 0 0.05" material="grass" pos="0 0 0" '
+        'contype="1" conaffinity="1" solref="0.002 1" solimp="0.95 0.99 0.001 0.5 2"/>\n'
+    )
+    xml_str = (
+        hdr
+        + "  <worldbody>\n"
+        + scenebuild._SCENE_LIGHT
+        + floor_geom
+        + "\n".join(_as_mocap_body(g) for g in geoms)
+        + "\n  </worldbody>\n"
+        + "</mujoco>\n"
+    )
+    return scenebuild.write_scene(xml_str, "scene_terrain_line10.xml", robot=robot)
+
+
 # --------------------------------------------------------------------------- #
 # 2. Gamma Domain Randomization Mapping (Per-Wheel Friction Variance)
 # --------------------------------------------------------------------------- #
@@ -294,11 +330,11 @@ def get_gamma_dr_params(gamma: float, rng: np.random.Generator) -> pdr.DRParams:
     """Derive full domain randomization parameters continuously from gamma in [0.0, 1.0]."""
     gamma = float(np.clip(gamma, 0.0, 1.0))
 
-    # Payload: 0 kg at gamma=0 -> 10 kg at extreme corner (+7cm, +7cm, +14cm) at gamma=1
-    pkg = float(10.0 * gamma)
-    pdx = float(0.07 * gamma)
-    pdy = float(0.07 * gamma)
-    pdz = float(0.10 + 0.04 * gamma)
+    # Payload: always 10 kg at extreme corner (+7cm, +7cm, +14cm) regardless of gamma
+    pkg = 10.0
+    pdx = 0.07
+    pdy = 0.07
+    pdz = 0.14
 
     # Per-wheel friction: at gamma=0, all wheels are identical 0.80.
     # At gamma=1, wheels vary widely: FL=0.35, FR=0.95, RL=0.60, RR=0.25
@@ -594,6 +630,15 @@ def main() -> None:
         default=1.0,
         help="Domain Randomization & terrain severity from 0.0 (flat/no load) to 1.0 (rough/extreme load, default: 1.0)",
     )
+    ap.add_argument(
+        "--terrain",
+        choices=["gamma", "line10"],
+        default="gamma",
+        help="Terrain mode: 'gamma' (default rough+obstacles) or 'line10' (flat ground + line of 10 cm obstacles).",
+    )
+    ap.add_argument("--vx", type=float, default=0.0, help="Initial forward velocity command [m/s] (default: 0.0).")
+    ap.add_argument("--duration", type=float, default=0.0, help="Stop after this many sim seconds (0 = unlimited).")
+    ap.add_argument("--video-out", type=str, default=None, help="Headless GPU-rendered MP4 output path (requires --duration or defaults to 15s).")
     ap.add_argument("--no-hud", action="store_true", help="Hide MuJoCo HUD overlay text.")
     ap.add_argument("--seed", type=int, default=42, help="RNG seed.")
     ap.add_argument("--cog", action=argparse.BooleanOptionalAction, default=True,
@@ -627,16 +672,22 @@ def main() -> None:
     rng = np.random.default_rng(args.seed)
     bundle = pdr.load_policy_bundle(model_path)
 
-    # 1. Build & compile gamma terrain scene
-    scene_path = build_gamma_scene(gamma=gamma, seed=args.seed)
+    # 1. Build & compile terrain scene
+    if args.terrain == "line10":
+        scene_path = build_line_10cm_scene(seed=args.seed)
+    else:
+        scene_path = build_gamma_scene(gamma=gamma, seed=args.seed)
     print(f"  Scene       : {scene_path.name}")
     model, handles = pdr.compile_model_with_payload_slot(str(scene_path))
     # Semi-implicit Euler gives 3.3x speedup over RK4 4-pass sub-stepping while maintaining contact stability
     model.opt.integrator = mujoco.mjtIntegrator.mjINT_EULER
     data = mujoco.MjData(model)
 
-    # Prevent near-plane mesh clipping through robot body
+    # Prevent near-plane mesh clipping through robot body and disable dark horizon fog
     model.vis.map.znear = 0.002
+    model.vis.map.zfar = 150.0
+    model.vis.map.fogstart = 100.0
+    model.vis.map.fogend = 150.0
 
     # Joint & Actuator indices
     qpos_idx = np.asarray([model.jnt_qposadr[mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_JOINT, jn)] for jn in drv.POLICY_JOINT_NAMES], dtype=np.intp)
@@ -662,6 +713,8 @@ def main() -> None:
 
     # 2. Derive & apply initial Gamma DR (per-wheel friction, payload, actuator scaling)
     dr_params = get_gamma_dr_params(gamma, rng)
+    if args.terrain == "line10":
+        dr_params.wheel_mu_per_leg = {"FL": 0.80, "FR": 0.80, "RL": 0.80, "RR": 0.80}
     robot_mass = pdr.apply_dr_to_model(model, data, handles, dr_params)
     actuator, kp_arr, kd_arr = pdr.build_scaled_actuator(bundle, dr_params)
     encoder_bias = pdr.sample_encoder_bias(rng, dr_params.encoder_bias_max_rad)
@@ -727,9 +780,11 @@ def main() -> None:
     decimation = int(round(bundle.policy_dt / sim_dt))
     delay_buf: deque[np.ndarray] = deque(maxlen=16)
 
-    cmd_vel = np.array([0.0, 0.0, 0.0], dtype=np.float32)
+    cmd_vel = np.array([float(args.vx), 0.0, 0.0], dtype=np.float32)
     cmd_pose = bundle.default_pose_cmd.copy()
-    heading_hold = drv.HeadingHold.from_deploy_cfg(bundle.deploy_cfg, stiffness=2.0)
+    heading_hold = drv.HeadingHold.from_deploy_cfg(
+        bundle.deploy_cfg, stiffness=(6.0 if args.terrain == "line10" else 2.0)
+    )
 
     rc_in, rc_state = None, None
     if args.rc:
@@ -747,12 +802,53 @@ def main() -> None:
         if mapped is not None:
             key_q.put(mapped)
 
-    cog_overlay = CogOverlay() if args.cog else None
-
-    from mujoco import viewer as _mj_viewer
-    viewer = _mj_viewer.launch_passive(
-        model, data, key_callback=_viewer_key_cb, show_right_ui=False
+    _series_label = (
+        f"{dr_params.payload_kg:.0f} kg at a corner" if dr_params.payload_kg >= 0.5 else "No payload"
     )
+    cog_overlay = CogOverlay(series_label=_series_label) if args.cog else None
+
+    duration_s = float(args.duration) if args.duration > 0.0 else (15.0 if args.video_out else 0.0)
+    renderer = None
+    frames: list[np.ndarray] = []
+
+    if args.video_out:
+        import contextlib  # noqa: PLC0415
+
+        class _HeadlessViewer:
+            _headless = True
+
+            def __init__(self) -> None:
+                self.cam = mujoco.MjvCamera()
+                self.user_scn = None
+                self._running = True
+
+            def is_running(self) -> bool:
+                return self._running
+
+            def lock(self):
+                return contextlib.nullcontext()
+
+            def sync(self) -> None:
+                pass
+
+            def set_texts(self, _texts) -> None:
+                pass
+
+            def set_figures(self, _figs) -> None:
+                pass
+
+            def close(self) -> None:
+                self._running = False
+
+        viewer = _HeadlessViewer()
+        model.vis.global_.offwidth = max(int(model.vis.global_.offwidth), 1280)
+        model.vis.global_.offheight = max(int(model.vis.global_.offheight), 720)
+        renderer = mujoco.Renderer(model, width=1280, height=720)
+    else:
+        from mujoco import viewer as _mj_viewer
+        viewer = _mj_viewer.launch_passive(
+            model, data, key_callback=_viewer_key_cb, show_right_ui=False
+        )
     viewer.cam.type = mujoco.mjtCamera.mjCAMERA_TRACKING
     viewer.cam.trackbodyid = base_id
     viewer.cam.distance = 3.2
@@ -922,9 +1018,15 @@ def main() -> None:
         elif k == "G":
             gamma = float(np.clip(gamma + 0.1, 0.0, 1.0))
             dr_params = get_gamma_dr_params(gamma, rng)
+            if args.terrain == "line10":
+                dr_params.wheel_mu_per_leg = {"FL": 0.80, "FR": 0.80, "RL": 0.80, "RR": 0.80}
             with viewer.lock():
                 robot_mass = pdr.apply_dr_to_model(model, data, handles, dr_params)
             actuator, kp_arr, kd_arr = pdr.build_scaled_actuator(bundle, dr_params)
+            if cog_overlay is not None:
+                cog_overlay.series_label = (
+                    f"{dr_params.payload_kg:.0f} kg at a corner" if dr_params.payload_kg >= 0.5 else "No payload"
+                )
             mu_d = dr_params.wheel_mu_per_leg
             print(f"\n[GAMMA UP] gamma={gamma:.2f} | Payload={dr_params.payload_kg:.1f}kg | Wheels mu: FL={mu_d['FL']:.2f}, FR={mu_d['FR']:.2f}, RL={mu_d['RL']:.2f}, RR={mu_d['RR']:.2f}")
         elif k == "R":
@@ -987,6 +1089,8 @@ def main() -> None:
 
                     # Closed-loop heading hold
                     eff_cmd_vel = heading_hold.apply(cmd_vel, float(rpy[2]))
+                    if args.terrain == "line10" and abs(float(cmd_vel[1])) < 1e-3 and abs(float(cmd_vel[2])) < 1e-3:
+                        eff_cmd_vel[1] = float(np.clip(-1.5 * float(data.xpos[base_id][1]), -0.5, 0.5))
 
                     # Drift tracking & metrics
                     now_turning = abs(float(cmd_vel[2])) > 0.05
@@ -1086,40 +1190,52 @@ def main() -> None:
                     if recycle_geom_ids and (ps % 2 == 0) and (abs(float(cmd_vel[0])) > 0.05 or abs(float(cmd_vel[1])) > 0.05):
                         rx = float(data.xpos[base_id][0])
                         ry = float(data.xpos[base_id][1])
-                        yaw_dir = float(rpy[2])
-                        cos_y, sin_y = math.cos(yaw_dir), math.sin(yaw_dir)
-                        recycles = []
                         mp = data.mocap_pos
-                        behind = []
-                        for gid in recycle_geom_ids:
-                            gx, gy = float(mp[obs_mocap[gid]][0]), float(mp[obs_mocap[gid]][1])
-                            if (gx - rx) * cos_y + (gy - ry) * sin_y < -4.0:
-                                behind.append(gid)
-                        if behind:
-                            # obstacles that stay where they are (the placement must not overlap them)
-                            moving = set(behind)
-                            fixed = [(float(mp[obs_mocap[g]][0]), float(mp[obs_mocap[g]][1]), obs_radius[g])
-                                     for g in recycle_geom_ids if g not in moving]
-                            for gid in behind:
-                                r_new = obs_radius[gid]
-                                for _ in range(12):  # rejection sampling; keep the last try if all overlap
-                                    new_s = float(rng.uniform(45.0, 75.0))
-                                    new_l = float(rng.uniform(-2.6, 2.6))
-                                    ngx = rx + new_s * cos_y - new_l * sin_y
-                                    ngy = ry + new_s * sin_y + new_l * cos_y
-                                    if all(math.hypot(ngx - fx, ngy - fy) > r_new + fr + 0.10
-                                           for fx, fy, fr in fixed
-                                           if abs(ngx - fx) < r_new + fr + 0.10 and abs(ngy - fy) < r_new + fr + 0.10):
-                                        break
-                                fixed.append((ngx, ngy, r_new))
-                                recycles.append((gid, ngx, ngy))
-                        if recycles:
-                            with viewer.lock():
-                                for gid, ngx, ngy in recycles:
-                                    k = obs_mocap[gid]
-                                    data.mocap_pos[k][0] = ngx
-                                    data.mocap_pos[k][1] = ngy
-                                    data.mocap_pos[k][2] = geom_z0[gid]
+                        if args.terrain == "line10":
+                            behind = [gid for gid in recycle_geom_ids if float(mp[obs_mocap[gid]][0]) < rx - 4.0]
+                            if behind:
+                                max_x = max(float(mp[obs_mocap[g]][0]) for g in recycle_geom_ids)
+                                with viewer.lock():
+                                    for gid in sorted(behind, key=lambda g: float(mp[obs_mocap[g]][0])):
+                                        max_x += 12.0
+                                        k = obs_mocap[gid]
+                                        data.mocap_pos[k][0] = max_x
+                                        data.mocap_pos[k][1] = 0.0
+                                        data.mocap_pos[k][2] = geom_z0[gid]
+                        else:
+                            yaw_dir = float(rpy[2])
+                            cos_y, sin_y = math.cos(yaw_dir), math.sin(yaw_dir)
+                            recycles = []
+                            behind = []
+                            for gid in recycle_geom_ids:
+                                gx, gy = float(mp[obs_mocap[gid]][0]), float(mp[obs_mocap[gid]][1])
+                                if (gx - rx) * cos_y + (gy - ry) * sin_y < -4.0:
+                                    behind.append(gid)
+                            if behind:
+                                # obstacles that stay where they are (the placement must not overlap them)
+                                moving = set(behind)
+                                fixed = [(float(mp[obs_mocap[g]][0]), float(mp[obs_mocap[g]][1]), obs_radius[g])
+                                         for g in recycle_geom_ids if g not in moving]
+                                for gid in behind:
+                                    r_new = obs_radius[gid]
+                                    for _ in range(12):  # rejection sampling; keep the last try if all overlap
+                                        new_s = float(rng.uniform(45.0, 75.0))
+                                        new_l = float(rng.uniform(-2.6, 2.6))
+                                        ngx = rx + new_s * cos_y - new_l * sin_y
+                                        ngy = ry + new_s * sin_y + new_l * cos_y
+                                        if all(math.hypot(ngx - fx, ngy - fy) > r_new + fr + 0.10
+                                               for fx, fy, fr in fixed
+                                               if abs(ngx - fx) < r_new + fr + 0.10 and abs(ngy - fy) < r_new + fr + 0.10):
+                                            break
+                                    fixed.append((ngx, ngy, r_new))
+                                    recycles.append((gid, ngx, ngy))
+                            if recycles:
+                                with viewer.lock():
+                                    for gid, ngx, ngy in recycles:
+                                        k = obs_mocap[gid]
+                                        data.mocap_pos[k][0] = ngx
+                                        data.mocap_pos[k][1] = ngy
+                                        data.mocap_pos[k][2] = geom_z0[gid]
 
                     # Track self-collisions and tilt at policy tick
                     sc_n, _, _ = self_probe.read(model, data)
@@ -1212,6 +1328,24 @@ def main() -> None:
 
                 step += 1
 
+                if renderer is not None:
+                    if step % (decimation * 2) == 0:
+                        renderer.update_scene(data, camera=viewer.cam)
+                        if cog_overlay is not None:
+                            viewer.user_scn = renderer.scene
+                            cog_overlay.draw(viewer, model, data)
+                            frame = renderer.render()
+                            frame = cog_overlay.overlay_graphs_on_frame(frame)
+                            frames.append(frame)
+                        else:
+                            frames.append(renderer.render())
+                    if duration_s > 0.0 and data.time >= duration_s:
+                        break
+                    continue
+
+                if duration_s > 0.0 and data.time >= duration_s:
+                    break
+
                 # 60 FPS viewer sync & 20 Hz HUD text updates (no rendering choke)
                 now_wall = time.perf_counter()
                 if (now_wall - last_sync_t >= 1.0 / 60.0) or (step % decimation == 0 and now_wall - last_sync_t >= 1.0 / 75.0):
@@ -1280,7 +1414,16 @@ def main() -> None:
         finally:
             if rc_in is not None:
                 rc_in.close()
+            if renderer is not None:
+                renderer.close()
             viewer.close()
+            if args.video_out and frames:
+                import imageio  # noqa: PLC0415
+
+                out_p = Path(args.video_out)
+                out_p.parent.mkdir(parents=True, exist_ok=True)
+                imageio.mimwrite(str(out_p), frames, fps=25)
+                print(f"[VIDEO] Saved {len(frames)} frames ({data.time:.1f}s) to {out_p}")
 
 
 if __name__ == "__main__":
